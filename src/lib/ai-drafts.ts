@@ -35,18 +35,25 @@ export function loadDraft(key: string | null): string {
   }
 }
 
-export function saveDraft(key: string | null, text: string): void {
-  if (!key) return;
+/** False when the draft could not be written (no key, or storage full or blocked): it then lives only as long as the page. */
+export function saveDraft(key: string | null, text: string): boolean {
+  if (!key) return false;
   try {
     if (!text.trim()) {
       window.localStorage.removeItem(key);
-      return;
+      return true;
     }
     window.localStorage.setItem(key, JSON.stringify({ text, at: Date.now() }));
-    prune();
   } catch {
     // Storage full or blocked: the draft lives only as long as the page
+    return false;
   }
+  try {
+    prune();
+  } catch {
+    // The draft is written; an old one staying on is no loss
+  }
+  return true;
 }
 
 function prune(): void {
