@@ -3607,3 +3607,26 @@ button.marketRow:hover {
 .marketStats[aria-pressed="true"] {
   opacity: 1;
 }
+
+/* the status line's note: what the desk has to say about what is on it right now. The keys give
+   way to it, whole, as they do to the rest of the report; it is cut short itself only where no
+   key is left to give (a phone). Any share of the squeeze, however small, would put an ellipsis
+   on it, so above that width it takes none */
+.statusNote {
+  color: var(--accent);
+  flex: none;
+}
+@media (max-width: 700px) {
+  .statusNote {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* there the line has room for one thing, and the note is the one about what is on screen:
+     the keys before it and the report after it step aside */
+  footer:has(> .statusNote) > :first-child,
+  .statusNote ~ span {
+    display: none;
+  }
+}

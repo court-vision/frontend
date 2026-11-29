@@ -16,6 +16,7 @@ import { matchupKeys } from "@/hooks/useMatchup";
 import { streamersKeys } from "@/hooks/useStreamers";
 import { teamDeskKeys } from "@/hooks/useTeamDesk";
 import { teamsKeys } from "@/hooks/useTeams";
+import { overviewKeys } from "@/hooks/useTeamsOverview";
 import type { LineupState } from "@/types/lineup-editor";
 import type { RosterTransactionData, RosterTransactionRequest } from "@/types/roster-transaction";
 
@@ -60,6 +61,8 @@ export function useRosterTransactionMutation(teamId: number) {
       queryClient.invalidateQueries({ queryKey: matchupKeys.live(teamId) });
       queryClient.invalidateQueries({ queryKey: matchupKeys.week(teamId) });
       queryClient.invalidateQueries({ queryKey: [...matchupKeys.all, "daily", teamId] });
+      // What the Home desk says of this team (a move that needed making) is out of date too.
+      queryClient.invalidateQueries({ queryKey: overviewKeys.all() });
       queryClient.invalidateQueries({ queryKey: teamDeskKeys.team(teamId) });
       catchUp(
         queryClient,

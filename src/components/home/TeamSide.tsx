@@ -3,14 +3,16 @@
 import { CalendarDays, ChevronLeft, ChevronRight, MessagesSquare } from "lucide-react";
 import dk from "@/components/desk/desk.module.css";
 import { pts, shortName, signed, tip } from "@/components/week/format";
-import { COVER_WORD, STATE_WORD, benchPlaying, nextWord, untilText, type CountPart, type Duel, type DuelCell, type LastCheckin } from "@/lib/home";
+import { COVER_WORD, STATE_WORD, benchPlaying, nextWord, stageable, untilText, type CountPart, type Duel, type DuelCell, type LastCheckin } from "@/lib/home";
 import { localClock, localizeEtClocks, localizeProseClocks, localWeekdayTime } from "@/lib/local-time";
 import type { AutomationLevel, OverviewItem, TeamOverview } from "@/types/team-overview";
 import s from "./home.module.css";
 
-/** A team's two doors: its Week desk and Dime. `from` is what grows into the desk. */
+/** A team's doors: its Week desk, the Week desk with one of its moves in the tray, and Dime. `from` is what grows into the desk. */
 export interface Doors {
   week: (team: TeamOverview, from: HTMLElement | null) => void;
+  /** Opens the Week desk with this move staged in its tray. Nothing is sent from here. */
+  stage: (team: TeamOverview, item: OverviewItem, from: HTMLElement | null) => void;
   dime: (team: TeamOverview, from: HTMLElement | null, conversationId?: number | null) => void;
   /** What the mark under the pointer opens, for the status line; null when the pointer leaves. */
   hint: (text: string | null) => void;
@@ -158,7 +160,11 @@ function DuelView({ team, duel, loading, tz }: { team: TeamOverview; duel: Duel;
   );
 }
 
-function ItemRow({ item, date, now, tz }: { item: OverviewItem; date: string | null; now: number; tz: string }) {
+/** What a Stage in Week door does, for the status line. */
+export const stageHint = (team: TeamOverview) => `Opens ${team.team_name} in the Week desk with this move in the tray. Nothing is sent until you send it there.`;
+
+function ItemRow({ team, item, now, tz, doors, from }: { team: TeamOverview; item: OverviewItem; now: number; tz: string; doors: Doors; from: () => HTMLElement | null }) {
+  const date = team.nba_date;
   const deadline = item.deadline_at ? Date.parse(item.deadline_at) : null;
   const until = deadline != null ? untilText(deadline - now) : null;
   return (
@@ -180,6 +186,19 @@ function ItemRow({ item, date, now, tz }: { item: OverviewItem; date: string | n
       </div>
       <span className={s.itemSay}>{item.action.title}</span>
       {item.action.detail ? <span className={s.itemDet}>{localizeEtClocks(item.action.detail, date, { tz })}</span> : null}
+      {stageable(item) ? (
+        <button
+          type="button"
+          className={`${s.door} ${s.itemDoor}`}
+          onClick={() => doors.stage(team, item, from())}
+          onMouseEnter={() => doors.hint(stageHint(team))}
+          onMouseLeave={() => doors.hint(null)}
+          onFocus={() => doors.hint(stageHint(team))}
+          onBlur={() => doors.hint(null)}
+        >
+          Stage in Week <ChevronRight size={11} />
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -275,7 +294,7 @@ export function TeamSide({ team, duel, duelLoading, last, now, tz, doors, onBack
           <span className={dk.sub}>what stands on this team</span>
         </div>
         {team.items.length ? (
-          team.items.map((item) => <ItemRow key={item.action.id} item={item} date={team.nba_date} now={now} tz={tz} />)
+          team.items.map((item) => <ItemRow key={item.action.id} team={team} item={item} now={now} tz={tz} doors={doors} from={self} />)
         ) : (
           <span className={s.quiet}>{team.state === "cant_read" ? "Nothing can be planned until the team reads again." : "Nothing to do."}</span>
         )}

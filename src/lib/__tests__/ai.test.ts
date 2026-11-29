@@ -173,7 +173,8 @@ describe("drafts", () => {
     const a = draftKey("user_1", 3);
     const fresh = draftKey("user_1", null);
     expect(fresh).toBe("cv.ai.draft.user_1.new");
-    saveDraft(a, "who should I drop");
+    expect(saveDraft(a, "who should I drop")).toBe(true);
+    expect(saveDraft(null, "nowhere to keep it")).toBe(false);
     saveDraft(fresh, "new one");
     expect(loadDraft(a)).toBe("who should I drop");
     expect(loadDraft(fresh)).toBe("new one");
@@ -193,6 +194,8 @@ describe("drafts", () => {
     const { draftKey, loadDraft, saveDraft } = await import("../ai-drafts");
     fakeStorage(true);
     expect(() => saveDraft(draftKey("u", 1), "x")).not.toThrow();
+    // and says so, so whoever asked can keep the words another way
+    expect(saveDraft(draftKey("u", 1), "x")).toBe(false);
     expect(loadDraft(draftKey("u", 1))).toBe("");
   });
 });
