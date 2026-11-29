@@ -12,6 +12,7 @@ import type { BreakoutCandidateResp } from "@/types/breakout";
 import type { LineupState } from "@/types/lineup-editor";
 import type { StreamerPlayer } from "@/types/streamer";
 import { IR_SLOT_ID } from "./lineup-editor";
+import { etInstant } from "./local-time";
 import type { WeekDay, WeekGrid, WeekSource } from "./week-grid";
 
 /** `replaces` for an add that drops nobody (a roster with room). */
@@ -67,18 +68,34 @@ export function dropCandidates(
 }
 
 /**
+ * When today's first NBA game tips (epoch ms), off today's board
+ * (`first_game_time_et`, the earliest tip on the whole slate, not only the two
+ * rosters'); null without today's board or with no games today.
+ */
+export function firstTipAt(source: WeekSource, board: LineupState | null): number | null {
+  const today = source.todayIndex;
+  if (today == null || !board || board.nba_date !== source.days[today]?.date) return null;
+  return etInstant(board.nba_date, board.first_game_time_et);
+}
+
+/**
  * The first day an add made now counts: ESPN puts a pickup made after a day's
  * first tip on the next day. Null when today still counts (or the week is ahead).
- * Read off the week itself: any game today under way or over, for either side.
+ * The tip is the slate's first, whoever plays in it, as the backend's
+ * `next_day_period` reads it (James, 2026-11-29); a game of either roster's
+ * under way or over says so too, should the board lack a tip time.
  */
-export function addsCountFrom(source: WeekSource, board: LineupState | null): number | null {
+export function addsCountFrom(source: WeekSource, board: LineupState | null, now: number = Date.now()): number | null {
   const today = source.todayIndex;
   if (today == null) return null;
+  const tip = firstTipAt(source, board);
   const started =
+    (tip != null && now >= tip) ||
     [...source.mine, ...source.opponents].some((p) => {
       const g = p.games[today];
       return !!g && g.status !== "scheduled";
-    }) || (board?.players.some((p) => p.game_started) ?? false);
+    }) ||
+    (board?.players.some((p) => p.game_started) ?? false);
   return started ? today + 1 : null;
 }
 

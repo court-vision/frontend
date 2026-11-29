@@ -220,6 +220,8 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const latest = useRef(DEMO_ROSTER);
   // Each day's own edit (where everyone sits), ESPN's carry-forward applied on read.
   const edits = useRef<Record<number, Record<number, number>>>({});
+  // Adds made in the demo: each uses one of the matchup's, whoever is dropped later.
+  const addsMade = useRef(0);
   const [version, setVersion] = useState(1);
   const [applying, setApplying] = useState(false);
   const [scheduleTeam, setScheduleTeam] = useState<string | null>(null);
@@ -235,7 +237,7 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
 
   const boardFor = useCallback(
     (r: typeof roster, day: number, v: number) =>
-      demoBoard(r, `demo-${v}-${day}`, day, demoAssignment(r, edits.current, day)),
+      demoBoard(r, `demo-${v}-${day}`, day, demoAssignment(r, edits.current, day), addsMade.current),
     []
   );
   const boards = useMemo(
@@ -278,6 +280,7 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     setTransacting(true);
     await wait(450);
     latest.current = demoTransact(latest.current, add, drop);
+    if (add != null) addsMade.current += 1;
     setRoster(latest.current);
     setVersion((v) => v + 10);
     setTransacting(false);

@@ -12,6 +12,7 @@ import type { LineupMode, WeekDay, WeekGrid } from "@/lib/week-grid";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { useDataUpdatedAt } from "@/hooks/useDataUpdatedAt";
 import { useViewerZone } from "@/hooks/useViewerZone";
+import { addsRoom, addsSummary, type MatchupAdds } from "@/lib/matchup-adds";
 import type { BarNotice, TeamOption } from "./WeekPage";
 import { monthDay, periodRange, pts, signed, tip } from "./format";
 import dk from "@/components/desk/desk.module.css";
@@ -93,6 +94,8 @@ interface TapeProps {
   today?: React.ReactNode;
   /** The edge's race (replaces the plain edge bar). */
   edge?: React.ReactNode;
+  /** The matchup's adds (lib/matchup-adds.ts); none for a league that sends no add limits. */
+  adds?: MatchupAdds | null;
 }
 
 function Diff({ value, className }: { value: number; className?: string }) {
@@ -100,7 +103,37 @@ function Diff({ value, className }: { value: number; className?: string }) {
   return <span className={`${dk.chip} ${cls}`}>{signed(value)}</span>;
 }
 
-export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDelta, tonight, today, edge }: TapeProps) {
+/**
+ * The matchup's adds: ESPN's count of those made, of the league's total, and
+ * what is left once the pickups waiting and the tray's add are made.
+ */
+function AddsTick({ adds }: { adds: MatchupAdds }) {
+  const room = addsRoom(adds);
+  const waiting = [
+    adds.scheduled ? `${adds.scheduled} scheduled` : "",
+    adds.staged ? `${adds.staged} in tray` : "",
+  ].filter(Boolean);
+  return (
+    <div className={s.tick} title={addsSummary(adds, periodRange)}>
+      <span className={dk.label}>Adds</span>
+      <span className={s.tickValue}>
+        {adds.used}
+        {adds.kind === "total" ? (
+          <>
+            <span className={s.vs}>of</span>
+            <span className={s.tickSub}>{adds.total}</span>
+          </>
+        ) : (
+          <span className={s.tickSub}>{adds.kind === "uncounted" ? `used · ${adds.perGameDay} a game day` : "used · no limit"}</span>
+        )}
+        {waiting.length ? <span className={s.tickSub}>+{waiting.join(" · ")}</span> : null}
+        {room != null ? <span className={`${dk.chip} ${room > 0 ? dk.flat : dk.down}`}>{room} left</span> : null}
+      </span>
+    </div>
+  );
+}
+
+export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDelta, tonight, today, edge, adds }: TapeProps) {
   const tz = useViewerZone();
   const pending = [
     stagedCount > 0 ? `${stagedCount} move${stagedCount === 1 ? "" : "s"}` : "",
@@ -150,6 +183,7 @@ export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDel
           <Diff value={grid.startsLeft.you - grid.startsLeft.opp} className={grid.startsLeft.you >= grid.startsLeft.opp ? dk.up : dk.down} />
         </span>
       </div>
+      {adds ? <AddsTick adds={adds} /> : null}
       <div className={s.tick}>
         <span className={dk.label}>Tonight</span>
         <span className={s.tickValue} style={{ fontSize: 15 }}>
