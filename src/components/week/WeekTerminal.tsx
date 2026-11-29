@@ -66,7 +66,7 @@ import {
 import { Bar, EmptyState, LoadingGrid, StatusLine, Tape, Toolbar, type WeekView } from "./Chrome";
 import { MatchupView } from "./MatchupView";
 import { MarketPane, type MarketMode, type MarketPick } from "./Market";
-import { NO_DROP, addsCountFrom, dropCandidates, gainOf, oneDayTarget, openSpots, rosterRoom } from "@/lib/market";
+import { NO_DROP, addsCountFrom, dropCandidates, firstTipAt, gainOf, oneDayTarget, openSpots, rosterRoom } from "@/lib/market";
 import { dropBlockedReason, unstageEverywhere, withoutDropped, type DropLeave } from "@/lib/drops";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Tray, type PendingDay, type SwapTiming, type TrayDay, type TraySwap } from "./Tray";
@@ -142,7 +142,18 @@ export function WeekTerminal({
   // After today's first tip an add made now counts from tomorrow: ESPN puts it (and the drop it
   // rides with) on tomorrow's roster, so the player dropped plays out today. Previews, the market
   // and the tray all start it there.
-  const addFrom = useMemo(() => (source ? addsCountFrom(source, rawBoard) : null), [source, rawBoard]);
+  // The slate's first tip turns that over even when nothing on the page has changed: the clock
+  // is read again right after it (the page opened later reads it as passed already).
+  const tipAt = useMemo(() => (source ? firstTipAt(source, rawBoard) : null), [source, rawBoard]);
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (tipAt == null) return;
+    const wait = tipAt - Date.now();
+    if (wait < 0 || wait > 2 ** 31 - 1) return;
+    const t = setTimeout(() => setClock(Date.now()), wait + 1000);
+    return () => clearTimeout(t);
+  }, [tipAt]);
+  const addFrom = useMemo(() => (source ? addsCountFrom(source, rawBoard, Math.max(clock, Date.now())) : null), [source, rawBoard, clock]);
 
   // ---- drops made now: players staged to leave the roster, and the boards as they'll stand after ----
   const [drops, setDrops] = useState<number[]>([]);
