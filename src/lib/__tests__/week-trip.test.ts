@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { rowButton, type RowButton } from "../daily-actions";
-import { arrivalOf, broughtRow, leavesTrip, type BroughtMove } from "../week-trip";
+import { afterSend, arrivalOf, broughtRow, leavesTrip, type BroughtMove } from "../week-trip";
 import { useWeekStage } from "@/stores/useWeekStage";
 import type { DailyAction, DailyActionKind } from "../../types/daily-actions";
 
@@ -95,6 +95,29 @@ describe("whether the user is still only sending what Home brought", () => {
   });
   test("moving focus toward the tray, or holding a modifier, is not", () => {
     for (const key of ["Tab", "Shift", "Control", "Alt", "Meta"]) expect(leavesTrip({ type: "keydown", key, target: elsewhere })).toBe(false);
+  });
+});
+
+describe("where the desk goes once a send is over", () => {
+  const TRIP = { staged: true, alone: true };
+  test("back to Home when the move was sent, nothing waits and nothing else was done", () => {
+    expect(afterSend(TRIP, { clean: true }, true)).toBe("home");
+  });
+  test("nowhere when more was done on the desk", () => {
+    expect(afterSend({ staged: true, alone: false }, { clean: true }, true)).toBe("over");
+  });
+  test("nowhere when the move was dropped unsent: an empty tray is not a move made", () => {
+    // A pickup whose roster had moved on ESPN is taken out of the tray, and nothing was made
+    expect(afterSend(TRIP, { clean: false }, true)).toBe("over");
+    expect(afterSend({ staged: true, alone: false }, { clean: false }, true)).toBe("over");
+  });
+  test("the trip goes on while something is still in the tray: a refused day waits for its retry", () => {
+    expect(afterSend(TRIP, { clean: false }, false)).toBe("wait");
+    expect(afterSend(TRIP, { clean: true }, false)).toBe("wait");
+  });
+  test("a send with no move from Home in it changes nothing", () => {
+    expect(afterSend(null, { clean: true }, true)).toBe("wait");
+    expect(afterSend({ staged: false, alone: true }, { clean: true }, true)).toBe("wait");
   });
 });
 

@@ -95,7 +95,8 @@ export interface TodayActions {
   data: DailyActionsData | null;
   loading: boolean;
   error: string | null;
-  refetch: () => void;
+  /** Read them again; resolves with whether that read came back. */
+  refetch: () => Promise<boolean>;
 }
 
 /**
@@ -470,7 +471,7 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     protectedIds,
     setProtected,
     protecting: null,
-    actions: { data: actions, loading: false, error: null, refetch: () => {} },
+    actions: { data: actions, loading: false, error: null, refetch: () => Promise.resolve(true) },
     history: { points: demoScoreHistory(source), loading: false },
   };
 
@@ -795,7 +796,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
             data: actions.data ?? null,
             loading: actions.isLoading,
             error: actions.error ? userMessage(actions.error, "Couldn't work out today's moves") : null,
-            refetch: () => void actions.refetch(),
+            refetch: () => actions.refetch().then((r) => !r.isError),
           }
         : null,
     history: week.data ? { points: history.data?.history ?? null, loading: history.isLoading } : null,

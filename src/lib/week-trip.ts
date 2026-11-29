@@ -65,3 +65,16 @@ export function leavesTrip(e: { type: string; key?: string; target: unknown }): 
   const el = e.target as { closest?: (selector: string) => unknown } | null;
   return !el?.closest?.("[data-tray]");
 }
+
+/**
+ * What the desk does when a send has run to its end, with a move from Home in it. `clean`: every
+ * write the send set out to make was made (none refused, none put off, none dropped unsent because
+ * the roster had moved on ESPN). `home`: the move is sent and nothing waits, and nothing else was
+ * done here, so the desk goes back to Home. `over`: the tray is empty but the desk stays, because
+ * more was done here or the move was dropped unsent and the user has a board to look at. `wait`:
+ * something is still in the tray (a refused day kept for a retry), so the trip goes on.
+ */
+export function afterSend(trip: { staged: boolean; alone: boolean } | null, send: { clean: boolean }, trayEmpty: boolean): "home" | "over" | "wait" {
+  if (!trip?.staged || !trayEmpty) return "wait";
+  return send.clean && trip.alone ? "home" : "over";
+}
