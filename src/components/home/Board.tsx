@@ -12,6 +12,7 @@ import {
   edgeColor,
   edgeOf,
   leadItem,
+  leadMove,
   moreItems,
   nextWord,
   rowHead,
@@ -28,7 +29,7 @@ import {
 } from "@/lib/home";
 import { localClock, localizeEtClocks, localizeProseClocks, localWeekdayTime } from "@/lib/local-time";
 import type { TeamOverview, TeamsOverviewData } from "@/types/team-overview";
-import { DoorMarks, Parts, ordinal, type Doors } from "./TeamSide";
+import { DoorMarks, Parts, ordinal, stageHint, type Doors } from "./TeamSide";
 import s from "./home.module.css";
 
 const HOUR = 3_600_000;
@@ -265,6 +266,7 @@ function edgeStyle(team: TeamOverview): React.CSSProperties | undefined {
 
 function TeamRow({ team, demo, picked, last, now, tz, doors, onPick }: RowProps) {
   const row = rowSay(team, last, now, tz);
+  const move = leadMove(team);
   const more = moreItems(team);
   const [record, odds] = seasonLines(team);
   const m = team.matchup;
@@ -376,7 +378,24 @@ function TeamRow({ team, demo, picked, last, now, tz, doors, onPick }: RowProps)
           <span className={s.det}>{row.detail}</span>
         </div>
         <div className={`${s.ln} ${s.m}`}>
-          {row.open ? (
+          {move ? (
+            <button
+              type="button"
+              className={s.door}
+              onClick={(e) => {
+                e.stopPropagation();
+                doors.stage(team, move, strip());
+              }}
+              onDoubleClick={(e) => e.stopPropagation()}
+              onMouseEnter={() => doors.hint(stageHint(team))}
+              onMouseLeave={() => doors.hint(null)}
+              onFocus={() => doors.hint(stageHint(team))}
+              onBlur={() => doors.hint(null)}
+            >
+              Stage in Week <ChevronRight size={11} />
+            </button>
+          ) : row.open ? (
+            // A move that can't be staged as it stands (the roster is full): the Week desk is where it is sorted out
             <button
               type="button"
               className={s.door}

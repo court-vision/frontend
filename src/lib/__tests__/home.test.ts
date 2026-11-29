@@ -11,6 +11,7 @@ import {
   edgeOf,
   latestCheckins,
   leadItem,
+  leadMove,
   moreItems,
   nextNeeding,
   overviewPollMs,
@@ -18,6 +19,7 @@ import {
   seatParts,
   seatsPlaying,
   seatsTotal,
+  stageable,
   tapeOf,
   tipsAfterLock,
   todayOf,
@@ -351,5 +353,33 @@ describe("the overview's place among the queries", () => {
   });
   test("one account's overview is never another's", () => {
     expect(overviewKeys.mine("user_1")).not.toEqual(overviewKeys.mine("user_2"));
+  });
+  test("a roster or lineup write reads every overview again, and nothing else under the team list", async () => {
+    const client = new QueryClient();
+    client.setQueryData(overviewKeys.mine("user_1"), HOME_DEMO);
+    client.setQueryData(teamsKeys.list({}), []);
+    await client.invalidateQueries({ queryKey: overviewKeys.all() });
+    expect(client.getQueryState(overviewKeys.mine("user_1"))?.isInvalidated).toBe(true);
+    expect(client.getQueryState(teamsKeys.list({}))?.isInvalidated).toBe(false);
+    client.clear();
+  });
+});
+
+describe("the move a row offers to stage in the Week desk", () => {
+  const blocked = (i: OverviewItem): OverviewItem => ({ ...i, action: { ...i.action, blocked_reason: "roster_full" } });
+  test("is one still the user's to make that the Week desk can stage as it stands", () => {
+    expect(stageable(item("needs_you", "a"))).toBe(true);
+    expect(stageable(item("your_call", "b"))).toBe(true);
+    expect(stageable(item("covered", "c", null, "auto_lineup"))).toBe(false);
+    expect(stageable(blocked(item("your_call", "d")))).toBe(false);
+  });
+  test("is the one the row leads with", () => {
+    expect(leadMove(NEEDS_YOU)?.action.id).toBe(NEEDS_YOU.items[0].action.id);
+    expect(leadMove(YOUR_CALL)?.standing).toBe("your_call");
+  });
+  test("is none on a team with nothing open, or whose lead can't be staged", () => {
+    expect(leadMove(ALL_SET)).toBeNull();
+    expect(leadMove({ ...NEEDS_YOU, items: [item("covered", "c", null, "auto_lineup")] })).toBeNull();
+    expect(leadMove({ ...NEEDS_YOU, items: [blocked(item("needs_you", "a")), item("your_call", "b")] })).toBeNull();
   });
 });

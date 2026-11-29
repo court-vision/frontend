@@ -14,11 +14,12 @@ import { useTeamsOverviewQuery } from "@/hooks/useTeamsOverview";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import { userMessage } from "@/lib/api-error";
 import { zoomTo } from "@/lib/desk-zoom";
-import { duelOf, latestCheckins, nextNeeding, type Duel, type LastCheckin } from "@/lib/home";
+import { duelOf, latestCheckins, leadMove, nextNeeding, type Duel, type LastCheckin } from "@/lib/home";
 import { HOME_DEMO, HOME_DEMO_CHECKINS, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "@/lib/home-demo";
 import { localClock } from "@/lib/local-time";
 import { useDimeAsk } from "@/stores/useDimeAsk";
 import { useUIStore } from "@/stores/useUIStore";
+import { useWeekStage } from "@/stores/useWeekStage";
 import type { TeamOverview, TeamsOverviewData } from "@/types/team-overview";
 import { Board, HomeTape, rowEl, teamEl, weekEl } from "./Board";
 import { TeamSide, type Doors } from "./TeamSide";
@@ -34,6 +35,12 @@ const KEYS: Array<[string, string]> = [
 ];
 /** Where the team's page takes the rows' place, Space opens it (beside the rows it is always there). */
 const KEYS_NARROW: Array<[string, string]> = [KEYS[0], ["Space", "its page"], ...KEYS.slice(1)];
+/** Only while the picked team has a move to stage: it goes to the Week desk's tray, where it is sent. */
+const STAGE_KEY: [string, string] = ["S", "stage its move in Week"];
+const withStage = (keys: Array<[string, string]>): Array<[string, string]> => {
+  const at = keys.findIndex(([k]) => k === "⏎") + 1;
+  return [...keys.slice(0, at), STAGE_KEY, ...keys.slice(at)];
+};
 
 /** Below this the picked team's page takes the screen in the rows' place (home.module.css). */
 const NARROW = "(max-width: 1179.98px)";
@@ -194,12 +201,19 @@ function HomeDesk({ model }: { model: HomeModel }) {
   const askTeam = askFor != null ? (teams.find((t) => t.team_id === askFor) ?? null) : null;
   const { duel, loading: duelLoading } = model.useDuel(team);
 
-  // ---- the doors: a team's Week desk and its Dime. The team picked here is the team every desk is on
+  // ---- the doors: a team's Week desk (as it is, or with a move in its tray) and its Dime. The team
+  // picked here is the team every desk is on
 
   const doors = useMemo<Doors>(
     () => ({
       week: (t, from) => {
         pick(t.team_id);
+        zoomTo(from, () => router.push(demo ? `${WEEK_DESK}?demo` : WEEK_DESK));
+      },
+      stage: (t, item, from) => {
+        pick(t.team_id);
+        // Handed to the Week desk, which stages its own row for it. Home itself sends nothing anywhere.
+        useWeekStage.getState().put(demo ? null : t.team_id, { id: item.action.id, kind: item.action.kind, title: item.action.title });
         zoomTo(from, () => router.push(demo ? `${WEEK_DESK}?demo` : WEEK_DESK));
       },
       dime: (t, from, conversationId) => {
@@ -340,6 +354,12 @@ function HomeDesk({ model }: { model: HomeModel }) {
         if (!t) return;
         e.preventDefault();
         L.doors.week(t, L.pane === "team" ? document.getElementById("home-team-page") : weekEl(t.team_id));
+      } else if (e.key === "s" || e.key === "S") {
+        const t = L.teams[i];
+        const move = t ? leadMove(t) : null;
+        if (!t || !move) return;
+        e.preventDefault();
+        L.doors.stage(t, move, L.pane === "team" ? document.getElementById("home-team-page") : weekEl(t.team_id));
       } else if (e.key === "d" || e.key === "D") {
         e.preventDefault();
         L.ask();
@@ -424,6 +444,11 @@ function HomeDesk({ model }: { model: HomeModel }) {
     );
   }
 
+  const canStage = team != null && leadMove(team) != null;
+  const keys = useMemo(() => {
+    const base = narrow ? KEYS_NARROW : KEYS;
+    return canStage ? withStage(base) : base;
+  }, [narrow, canStage]);
   const read = data ? localClock(Date.parse(data.as_of), { tz }) : null;
   const report = hint ?? (model.stale ? `couldn't be read again · showing ${read}` : model.fetching && data ? "reading again…" : read ? `read ${read}` : "");
 
@@ -468,7 +493,7 @@ function HomeDesk({ model }: { model: HomeModel }) {
 
       {body}
 
-      <DeskStatus keys={narrow ? KEYS_NARROW : KEYS}>
+      <DeskStatus keys={keys}>
         <span className={hint ? s.hint : undefined}>{report}</span>
       </DeskStatus>
     </div>

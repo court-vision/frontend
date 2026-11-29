@@ -8,6 +8,7 @@ import { shareLineup } from "@/lib/lineup-sharing";
 import { lineupPollMs } from "@/lib/week-polling";
 import { matchupKeys } from "@/hooks/useMatchup";
 import { teamsKeys } from "@/hooks/useTeams";
+import { overviewKeys } from "@/hooks/useTeamsOverview";
 import type { FantasyProvider } from "@/types/team";
 import type {
   ApplyLineupMovesData,
@@ -81,6 +82,8 @@ export function useApplyLineupMovesMutation(teamId: number) {
       queryClient.invalidateQueries({ queryKey: matchupKeys.live(teamId) });
       queryClient.invalidateQueries({ queryKey: matchupKeys.week(teamId) });
       queryClient.invalidateQueries({ queryKey: [...matchupKeys.all, "daily", teamId] });
+      // What the Home desk says of this team (a move that needed making) is out of date too.
+      queryClient.invalidateQueries({ queryKey: overviewKeys.all() });
       if (data.verified) {
         toast.success("Lineup updated on ESPN");
       } else {

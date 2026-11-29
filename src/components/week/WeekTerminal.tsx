@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ROSTER_MOVE_INVALID, toApiError, userMessage } from "@/lib/api-error";
 import {
@@ -70,6 +71,9 @@ import { dropBlockedReason, unstageEverywhere, withoutDropped, type DropLeave } 
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Tray, type PendingDay, type SwapTiming, type TrayDay, type TraySwap } from "./Tray";
 import { TodayStrip, type TodayRow } from "./TodayStrip";
+import { HOME_DESK } from "@/components/desk/routes";
+import { arrivalOf, leavesTrip, type BroughtMove } from "@/lib/week-trip";
+import { useWeekStage } from "@/stores/useWeekStage";
 import { sendLineupDays } from "./lineup-send";
 import { EdgeTick } from "./EdgeTick";
 import { PlayerStats } from "./PlayerStats";
@@ -609,6 +613,61 @@ export function WeekTerminal({
     },
     [todayDay, boards, staging, setDay, actionsData, pin]
   );
+  // ---- a move brought from the Home desk: staged once today's moves are read. Sent with nothing
+  // else done here, the desk goes back to Home (the user came to send it, and has other teams to
+  // look at); anything else done here first and it stays ----
+  const router = useRouter();
+  const [trip, setTrip] = useState<{ move: BroughtMove; staged: boolean; alone: boolean } | null>(null);
+  const tripTeam = data.demo ? null : data.teamId;
+  useEffect(() => {
+    if (!data.demo && tripTeam == null) return;
+    const move = useWeekStage.getState().take(tripTeam);
+    if (move) setTrip({ move, staged: false, alone: true });
+  }, [data.demo, tripTeam]);
+  const arriving = trip && !trip.staged ? trip.move : null;
+  const actionsError = data.actions?.error ?? null;
+  const hasActions = data.actions != null;
+  const boardsLoading = lineup.loading;
+  useEffect(() => {
+    if (!arriving) return;
+    const tell = (description: string, list: boolean) => {
+      setTrip(null);
+      toast(`Not staged: ${arriving.title}`, { description });
+      // What can be staged now is in the box of today's moves
+      if (list) setTapeBox({ tick: "moves", how: "pinned" });
+    };
+    if (!hasActions) return tell("This team's moves can't be staged here.", false);
+    if (!actionsData) {
+      if (actionsError) tell(actionsError, false);
+      return;
+    }
+    // Today's lineup is still being read, or the moves are being read again against it
+    if ((!todayBoardNow && boardsLoading) || (todayBoardNow && actionsStale)) return;
+    const arrival = arrivalOf(todayRows, arriving, data.demo);
+    if (arrival.do === "tell") {
+      tell(
+        arrival.why === "gone" ? "It is no longer one of today's moves: your lineup changed since Home read it." : (arrival.reason ?? "It can't be staged right now."),
+        todayRows.length > 0
+      );
+      return;
+    }
+    if (arrival.do === "stage") onTodayButton(arrival.row);
+    setTrip((t) => (t ? { ...t, staged: true } : t));
+  }, [arriving, hasActions, actionsData, actionsError, todayBoardNow, boardsLoading, actionsStale, todayRows, data.demo, onTodayButton]);
+  const tripAlone = trip?.alone ?? false;
+  useEffect(() => {
+    if (!tripAlone) return;
+    const on = (e: Event) => {
+      if (leavesTrip({ type: e.type, key: (e as KeyboardEvent).key, target: e.target })) setTrip((t) => (t ? { ...t, alone: false } : t));
+    };
+    window.addEventListener("pointerdown", on, true);
+    window.addEventListener("keydown", on, true);
+    return () => {
+      window.removeEventListener("pointerdown", on, true);
+      window.removeEventListener("keydown", on, true);
+    };
+  }, [tripAlone]);
+
   // Stage all takes the rows that fit together; one that would overfill a slot keeps its own button.
   const stageAll = useMemo(
     () =>
@@ -1144,6 +1203,8 @@ export function WeekTerminal({
       return out;
     });
   }, [sendingDay, held, firstPendingDay, staging]);
+  // Sends that have run to their end, each leaving the tray as it now stands.
+  const [sends, setSends] = useState(0);
   const [trayHeight, setTrayHeight] = useState(0);
   const [dayErrors, setDayErrors] = useState<Record<number, string>>({});
   // The column drops made now sit in: today's, or one of their own when today isn't on the board.
@@ -1277,10 +1338,22 @@ export function WeekTerminal({
         await sendDays(chosen, rosterChanged, waiting);
       } finally {
         setSendingDay(null);
+        setSends((n) => n + 1);
       }
     },
     [rawToday, todayDay, lineup, drops, nowColumn, loneDrops, data, swap, sendSwap, paired, addFrom, sendDays]
   );
+  // The move brought from Home is sent and nothing waits in the tray: back to Home, unless more
+  // was done here. A send that left something behind (a refused day) keeps the desk for the retry.
+  const trayEmpty = !anyStaging && !pinned;
+  const sendsSeen = useRef(0);
+  useEffect(() => {
+    if (sends === sendsSeen.current) return;
+    sendsSeen.current = sends;
+    if (!trip?.staged || !trayEmpty) return;
+    setTrip(null);
+    if (trip.alone) router.push(data.demo ? `${HOME_DESK}?demo` : HOME_DESK);
+  }, [sends, trip, trayEmpty, router, data.demo]);
   const trayDays = useMemo<TrayDay[]>(() => {
     const columns = new Map<number, TrayDay>();
     const column = (day: number): TrayDay => {
@@ -1984,7 +2057,7 @@ export function WeekTerminal({
         container={root}
       />
       {body}
-      <StatusLine watch={data.updatedFrom} demo={data.demo} />
+      <StatusLine watch={data.updatedFrom} demo={data.demo} note={trip?.staged && trip.alone && !trayEmpty ? "From Home · send this and you go back to your teams" : null} />
 
       {menu?.type === "move" && menuPlayer && moveInfo ? (
         <MoveMenu

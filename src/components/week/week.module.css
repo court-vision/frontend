@@ -3607,3 +3607,14 @@ button.marketRow:hover {
 .marketStats[aria-pressed="true"] {
   opacity: 1;
 }
+
+/* the status line's note: what the desk has to say about what is on it right now. The keys give
+   way to it first, whole, as they do to the rest of the report; only with none left to give is
+   the note itself cut short (a phone) */
+.statusNote {
+  color: var(--accent);
+  flex: 0 0.001 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
