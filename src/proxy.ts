@@ -1,16 +1,16 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
-import { isDeskDemo, isDeskPath, WEEK_DESK, withFlagValues } from "@/components/desk/routes";
+import { HOME_DESK, isDeskDemo, isDeskPath, withFlagValues } from "@/components/desk/routes";
 import { hasSessionHint, isRouterRequest } from "@/lib/session-hint";
 
-// Desks that need an account. Home, Week and AI show their own sign-in prompt
-// (Home and Week a demo too), Scout and Developer are public.
+// Desks that need an account. Home, Week, Team and AI show their own sign-in prompt
+// (Home, Week and Team a demo too), Scout and Developer are public.
 const isProtectedRoute = createRouteMatcher(["/draft(.*)", "/account(.*)"]);
 
 // Where Clerk's middleware runs: the routes whose server side reads the session
 // (the two desks above and Clerk's own forms), plus Clerk's Frontend API proxy
 // path and API routes. Everywhere else the session lives in the browser alone:
-// Home, Week, Scout, AI and Developer resolve it with clerk-js, and the landing, /privacy
+// Home, Week, Team, Scout, AI and Developer resolve it with clerk-js, and the landing, /privacy
 // and the 404 have none. Running Clerk on every page cost a returning
 // signed-in user's hard load a handshake whenever the session token was over
 // 60 s old (www -> clerk.courtvision.dev/v1/client/handshake -> www, 300-550 ms
@@ -88,23 +88,23 @@ function clerkOptions() {
 export default function proxy(req: NextRequest, event: NextFetchEvent) {
   if (usesClerk(req)) return withClerk(req, event);
 
-  // The front door: the landing page signed out, your Week desk signed in. The
+  // The front door: the landing page signed out, your Home desk signed in. The
   // landing prerenders, so the call is made here, on Clerk's session cookie
   // rather than its middleware: a verified answer would cost the same
   // handshake. A stale hint (a session that ended while no Clerk page was open)
-  // shows Week's own sign-in prompt once, and clearing it is that page's first
+  // shows Home's own sign-in prompt once, and clearing it is that page's first
   // Clerk call.
   if (req.nextUrl.pathname === "/" && hasSessionHint(req.cookies.getAll())) {
     // Not for the client router, though. Every desk's wordmark links here and
     // prefetches it on load, and '/' is static now, so the router kept a
-    // redirect to /week as the answer for '/' for its static stale time (5
+    // redirect to the desk as the answer for '/' for its static stale time (5
     // min): once the hint had gone stale (clerk-js zeroes it on the desk's
     // first call) or the session had ended in another tab, the wordmark on
-    // /week did nothing at all (measured on a local build). A 204 is a miss to
+    // a desk did nothing at all (measured on a local build, on /week). A 204 is a miss to
     // a prefetch, so the cookie is read when the link is followed: the click
     // becomes a document load of '/', which lands here again.
     if (isRouterRequest(req)) return new NextResponse(null, { status: 204 });
-    return NextResponse.redirect(new URL(WEEK_DESK, req.url));
+    return NextResponse.redirect(new URL(HOME_DESK, req.url));
   }
   return pageResponse(req);
 }
