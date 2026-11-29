@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { buildWeekGrid } from "../week-grid";
+import { etInstant } from "../local-time";
 import { sourceFromStreamer } from "../week-source";
 import { DEMO_BREAKOUTS, DEMO_STREAMERS, DEMO_TODAY, demoBoard, demoDailyStreamers, demoSource } from "../week-demo";
 import {
@@ -8,6 +9,7 @@ import {
   addsCountFrom,
   better,
   dropCandidates,
+  firstTipAt,
   gainOf,
   joinBreakouts,
   matchesFilters,
@@ -57,7 +59,27 @@ describe("gains", () => {
       mine: source.mine.map((p) => ({ ...p, games: p.games.map((g, i) => (i === DEMO_TODAY && g ? { ...g, status: "scheduled" as const, fpts: null } : g)) })),
       opponents: source.opponents.map((p) => ({ ...p, games: p.games.map((g, i) => (i === DEMO_TODAY && g ? { ...g, status: "scheduled" as const, fpts: null } : g)) })),
     };
-    expect(addsCountFrom(quiet, { ...board, players: board.players.map((p) => ({ ...p, game_started: false })) })).toBeNull();
+    const calm = { ...board, players: board.players.map((p) => ({ ...p, game_started: false })) };
+    const beforeTip = etInstant(board.nba_date, "18:59")!;
+    expect(addsCountFrom(quiet, calm, beforeTip)).toBeNull();
+  });
+
+  test("the slate's first tip turns it, even when neither roster has a game under way", () => {
+    const quiet = {
+      ...source,
+      mine: source.mine.map((p) => ({ ...p, games: p.games.map((g, i) => (i === DEMO_TODAY && g ? { ...g, status: "scheduled" as const, fpts: null } : g)) })),
+      opponents: source.opponents.map((p) => ({ ...p, games: p.games.map((g, i) => (i === DEMO_TODAY && g ? { ...g, status: "scheduled" as const, fpts: null } : g)) })),
+    };
+    // The slate tips at 4 PM ET (a matinee nobody here plays in); both rosters' games come later.
+    const calm = { ...board, first_game_time_et: "16:00", players: board.players.map((p) => ({ ...p, game_started: false })) };
+    expect(firstTipAt(quiet, calm)).toBe(etInstant(board.nba_date, "16:00"));
+    expect(addsCountFrom(quiet, calm, etInstant(board.nba_date, "15:59")!)).toBeNull();
+    expect(addsCountFrom(quiet, calm, etInstant(board.nba_date, "16:00")!)).toBe(DEMO_TODAY + 1);
+    // Only today's board says when today tips: another day's, or a day without games, says nothing.
+    const tomorrow = { ...calm, nba_date: source.days[DEMO_TODAY + 1].date };
+    expect(firstTipAt(quiet, tomorrow)).toBeNull();
+    expect(addsCountFrom(quiet, tomorrow, etInstant(board.nba_date, "23:00")!)).toBeNull();
+    expect(addsCountFrom(quiet, { ...calm, first_game_time_et: null }, etInstant(board.nba_date, "23:00")!)).toBeNull();
   });
 
   test("the one-day search never asks for a played day, or one past the week", () => {
