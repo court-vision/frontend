@@ -976,6 +976,12 @@ export function WeekTerminal({
     () => new Set(openLanes.filter((l) => l.status === "active").map((l) => l.holder.player_id)),
     [openLanes]
   );
+  // Players a drop of would be refused now: the market's rows never assume one of them.
+  const heldDrops = useMemo(() => {
+    const ids = new Set(laneHolders);
+    for (const p of pendingPickups) if (p.drop) ids.add(p.drop.player_id);
+    return ids;
+  }, [laneHolders, pendingPickups]);
   /** Why this player can't be dropped now, or null when he can. */
   const dropReason = useCallback(
     (id: number) => {
@@ -1966,6 +1972,7 @@ export function WeekTerminal({
             evaluate={evaluate}
             drops={marketDrops}
             allDrops={marketAllDrops}
+            heldDrops={heldDrops}
             room={marketRoom}
             nameOf={nameOf}
             avgOf={avgOf}
@@ -2088,6 +2095,7 @@ export function WeekTerminal({
           loading={data.streamersLoading}
           highlighted={hover?.faId ?? null}
           from={menu.from}
+          addFrom={addFrom}
           onHighlight={(id) => setHover(id != null ? { faId: id, replaces: menuPlayer.id, from: menu.from } : null)}
           onPick={(fa) => {
             pin({ faId: fa.player_id, replaces: menuPlayer.id, from: menu.from });

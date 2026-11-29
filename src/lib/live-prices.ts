@@ -31,17 +31,24 @@ export interface FaValue {
 
 /**
  * What a free agent is worth a game: on `day` when one is asked for and he is priced
- * there, else across his games left this matchup; his recent average when the live
- * projection has no price for him.
+ * there, else across the games left this matchup that a pickup reaches (`from`: the
+ * first day it counts; every game left when null). His recent average when the live
+ * projection has no price for him there.
  */
-export function faValue(fa: Priced, day: number | null = null): FaValue {
+export function faValue(fa: Priced, day: number | null = null, from: number | null = null): FaValue {
+  const recent = { value: fa.avg_points_last_n ?? fa.avg_points_season, live: false };
   const prices = nightly(fa);
-  if (!prices) return { value: fa.avg_points_last_n ?? fa.avg_points_season, live: false };
+  if (!prices) return recent;
   const on = day != null ? prices.get(day) : undefined;
   if (on != null) return { value: on, live: true };
   let sum = 0;
-  for (const v of prices.values()) sum += v;
-  return { value: sum / prices.size, live: true };
+  let games = 0;
+  for (const [d, v] of prices) {
+    if (from != null && d < from) continue;
+    sum += v;
+    games += 1;
+  }
+  return games > 0 ? { value: sum / games, live: true } : recent;
 }
 
 /** What giving a roster player up costs: his rest-of-season price, or his per-game figure when he has none. */

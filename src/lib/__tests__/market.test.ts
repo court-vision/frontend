@@ -143,6 +143,18 @@ describe("roster", () => {
     expect(rankingDrops([], 0, true)).toEqual([]);
   });
 
+  test("a priced row never assumes a drop that would be refused while another is free", () => {
+    // A stream lane's holder, or a player already leaving for a scheduled pickup, is often the cheapest to lose.
+    const held = new Set([7]);
+    expect(rankingDrops([7, 8, 9], 0, true, held)).toEqual([8]);
+    expect(rankingDrops([7, 8, 9], 0, true, new Set([7, 8]))).toEqual([9]);
+    // Every candidate held: the cheapest stands, and the tray says why he cannot go.
+    expect(rankingDrops([7, 8], 0, true, new Set([7, 8]))).toEqual([7]);
+    // Room needs no drop, and without prices every candidate is tried as before.
+    expect(rankingDrops([7, 8, 9], 1, true, held)).toEqual([NO_DROP]);
+    expect(rankingDrops([7, 8, 9], 0, false, held)).toEqual([7, 8, 9]);
+  });
+
   test("a protected player is never offered as a drop", () => {
     const lowest = dropCandidates(source, board, 3);
     const without = dropCandidates(source, board, 3, new Set([lowest[0]]));
@@ -215,6 +227,17 @@ describe("a free agent's price", () => {
     expect(faValue(priced, 2)).toEqual({ value: 12, live: true });
     expect(faValue(priced, 3)).toEqual({ value: 21, live: true }); // no game that day: the week's figure
     expect(faValue(priced)).toEqual({ value: 21, live: true });
+  });
+
+  test("his figure counts only the games a pickup reaches", () => {
+    const priced = { ...camara, game_days: [2, 4], live_values: [8, 30] };
+    // After day 2's first tip an add made now counts from day 3: only the later game is his to play for you.
+    expect(faValue(priced, null, 3)).toEqual({ value: 30, live: true });
+    expect(faValue(priced, null, 2)).toEqual({ value: 19, live: true });
+    // The one-day market keeps the asked-for day's own price.
+    expect(faValue(priced, 4, 3)).toEqual({ value: 30, live: true });
+    // No game left that it reaches: nothing to price, so his recent average.
+    expect(faValue(priced, null, 5)).toEqual({ value: camara.avg_points_last_n!, live: false });
   });
 
   test("the demo's day-to-day free agent is priced lower on his first night", () => {

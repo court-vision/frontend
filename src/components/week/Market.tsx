@@ -72,6 +72,8 @@ interface MarketProps {
   drops: number[];
   /** The roster players offered as drops for the selected free agent (the weakest few). */
   allDrops: number[];
+  /** Roster players a drop of would be refused now (a stream lane's holder, one leaving for a scheduled pickup): no row assumes one. */
+  heldDrops: ReadonlySet<number>;
   /** Open roster spots: an add needs no drop. */
   room: number;
   nameOf: (id: number) => string;
@@ -101,14 +103,14 @@ interface Ranked {
 }
 
 export function MarketPane(props: MarketProps) {
-  const { days, todayIndex, open, mode, onMode, day, onDay, pool, daily, evaluate, drops, room, seasonOf, pinned, onHover, onPin, onClose } = props;
+  const { days, todayIndex, open, mode, onMode, day, onDay, pool, daily, evaluate, drops, heldDrops, room, seasonOf, pinned, onHover, onPin, onClose } = props;
   const [filters, setFilters] = useState<MarketFilters>(DEFAULT_FILTERS);
   const set = (patch: Partial<MarketFilters>) => setFilters((f) => ({ ...f, ...patch }));
   const target = mode === "day" ? day : null;
   // A drop cannot be taken back: with the roster priced on the rest of the season, a row assumes
   // the cheapest player to lose there, not whoever this week's gain would rather be rid of.
   const priced = useMemo(() => drops.some((id) => seasonOf(id) != null), [drops, seasonOf]);
-  const candidates = useMemo(() => rankingDrops(drops, room, priced), [drops, room, priced]);
+  const candidates = useMemo(() => rankingDrops(drops, room, priced, heldDrops), [drops, room, priced, heldDrops]);
 
   const ranked = useMemo<Ranked[]>(() => {
     if (mode === "breakouts") return [];
@@ -336,9 +338,9 @@ function FaItem(props: ItemProps) {
   const statsOpen = statsId === fa.player_id;
   const gain = best ? (target != null ? best.byDay[target] ?? 0 : best.week) : null;
   const injured = isInjured(fa);
-  // The price his gain is built on: the day's (or the week's) expected points when the live
-  // projection has them, his recent average when it does not.
-  const worth = faValue(fa, target);
+  // The price his gain is built on: the day's expected points, or those of the games an add made
+  // now still reaches, when the live projection has them; his recent average when it does not.
+  const worth = faValue(fa, target, props.addFrom);
   return (
     <div className={s.marketItem} data-selected={selected} role="listitem">
       <button
