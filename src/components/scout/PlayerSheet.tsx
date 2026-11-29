@@ -164,7 +164,7 @@ export function PlayerSheet(props: PlayerSheetProps) {
   return (
     <div className={s.sheetInner}>
       <header className={s.head}>
-        <Headshot nbaId={id} name={name ?? ""} size={64} />
+        <Headshot nbaId={id} name={name ?? ""} size={64} hat />
         <div className={s.headBody}>
           <div className={s.headName}>
             <span>{name ?? "Unknown player"}</span>

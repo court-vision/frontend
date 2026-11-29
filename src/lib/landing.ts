@@ -76,7 +76,18 @@ export const LANDING_DESKS: readonly LandingDesk[] = [
 export const LANDING_SHOT_SIZE = { width: 2880, height: 1800 } as const;
 
 /** The themes the pictures were taken in (scripts/landing-shots.mjs). A test checks it names every desk theme. */
-export const LANDING_SHOT_THEMES: readonly DeskThemeId[] = ["noon", "midnight", "paper", "ember", "chalk", "blacktop", "harvest", "hearth"];
+export const LANDING_SHOT_THEMES: readonly DeskThemeId[] = [
+  "noon",
+  "midnight",
+  "paper",
+  "ember",
+  "chalk",
+  "blacktop",
+  "harvest",
+  "hearth",
+  "peppermint",
+  "evergreen",
+];
 
 /**
  * A desk's picture in a theme. A theme with no pictures yet (one added since

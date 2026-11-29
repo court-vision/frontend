@@ -8,6 +8,7 @@ import { ACCOUNT_DESK, HOME_DESK } from "@/components/desk/routes";
 import { useDeskScheme, useDeskTheme } from "@/components/desk/useDeskTheme";
 import { CourtField } from "@/components/landing/CourtField";
 import { STAT_WALL } from "@/components/landing/stat-wall";
+import dk from "@/components/desk/desk.module.css";
 import s from "./auth.module.css";
 
 /**
@@ -93,7 +94,7 @@ export function AuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
       <header className={s.top}>
         <Link href="/" className={s.mark} aria-label="Court Vision">
           <span aria-hidden>
-            COURT<span className={s.markAccent}>VISION</span>
+            COURT<span className={`${s.markAccent} ${dk.markCane}`}>VISION</span>
           </span>
         </Link>
         <ThemePicker />

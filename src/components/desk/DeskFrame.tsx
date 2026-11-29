@@ -3,8 +3,9 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { Toaster } from "sonner";
 import { AlertTriangle, CheckCircle2, Info, Loader2, XCircle } from "lucide-react";
+import { Snowfall } from "./Christmas";
 import { LeafFall } from "./FallLeaves";
-import { themeLeaves } from "./themes";
+import { themeChristmas, themeLeaves } from "./themes";
 import { useDeskScheme, useDeskTheme } from "./useDeskTheme";
 import dk from "./desk.module.css";
 
@@ -31,6 +32,8 @@ export function DeskFrame({ className, children }: { className?: string; childre
       <PortalContext.Provider value={el}>{children}</PortalContext.Provider>
       {/* Keyed by theme, so switching to a theme with leaves plays its fall again. */}
       {themeLeaves(theme) ? <LeafFall key={theme} /> : null}
+      {/* Not keyed: the snow keeps falling when T swaps Peppermint for Evergreen. */}
+      {themeChristmas(theme) ? <Snowfall /> : null}
       <Toaster
         theme={scheme}
         position="bottom-right"

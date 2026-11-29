@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { SantaHat } from "@/components/desk/Christmas";
 import dk from "@/components/desk/desk.module.css";
 
 /**
  * NBA's portrait, keyed by the nba_api id (`nba.players.id`). The CDN answers
  * an unknown id with its own silhouette, so a failure means the network; initials
- * stand in then, and when there is no id at all.
+ * stand in then, and when there is no id at all. `hat` is for the one portrait
+ * a panel is about: the Christmas themes put a Santa hat on it.
  */
-export function Headshot({ nbaId, name, size = 30 }: { nbaId: number | null | undefined; name: string; size?: number }) {
+export function Headshot({ nbaId, name, size = 30, hat = false }: { nbaId: number | null | undefined; name: string; size?: number; hat?: boolean }) {
   const [failed, setFailed] = useState<number | null>(null);
   const img = useRef<HTMLImageElement>(null);
 
@@ -24,7 +26,7 @@ export function Headshot({ nbaId, name, size = 30 }: { nbaId: number | null | un
     .slice(0, 2)
     .map((w) => w[0])
     .join("");
-  return (
+  const face = (
     <span className={dk.face} style={{ width: size, height: size }} data-face aria-hidden>
       {nbaId != null && failed !== nbaId ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -40,6 +42,13 @@ export function Headshot({ nbaId, name, size = 30 }: { nbaId: number | null | un
       ) : (
         <span className={dk.faceInitials}>{initials}</span>
       )}
+    </span>
+  );
+  if (!hat) return face;
+  return (
+    <span className={dk.faceHat} style={{ width: size, height: size }}>
+      {face}
+      <SantaHat size={size} />
     </span>
   );
 }

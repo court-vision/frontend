@@ -19,7 +19,7 @@ import sharp from "sharp";
 
 const base = (process.argv[2] ?? "http://localhost:3000").replace(/\/$/, "");
 const out = join(process.cwd(), "public", "landing");
-const THEMES = ["noon", "midnight", "paper", "ember", "chalk", "blacktop", "harvest", "hearth"];
+const THEMES = ["noon", "midnight", "paper", "ember", "chalk", "blacktop", "harvest", "hearth", "peppermint", "evergreen"];
 const DESKS = [
   ["home", "/home?demo", 3000],
   ["week", "/week?demo", 2500],
@@ -79,7 +79,8 @@ try {
   await send("Page.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false });
   await send("Emulation.setTimezoneOverride", { timezoneId: "America/New_York" });
-  // Harvest and Hearth drop a few leaves as the theme opens: no motion, so none are caught mid-fall.
+  // Harvest and Hearth drop a few leaves as the theme opens, and snow falls on Peppermint and Evergreen:
+  // no motion, so no leaf or flake is caught mid-fall.
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await send("Page.navigate", { url: `${base}/week?demo` });
   await sleep(4000);

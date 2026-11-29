@@ -1,4 +1,4 @@
-import { Barlow_Semi_Condensed, Fraunces, Geist, Geist_Mono, Space_Grotesk } from "next/font/google";
+import { Barlow_Semi_Condensed, Fraunces, Geist, Geist_Mono, Nunito, Space_Grotesk } from "next/font/google";
 
 // The desks' own type: Geist for text, Geist Mono for every number. Shared by
 // the (desk) layout and the landing page, which renders a desk frame of its own.
@@ -7,8 +7,8 @@ export const deskMono = Geist_Mono({ subsets: ["latin"], variable: "--desk-mono"
 
 // Faces a theme can set as its --desk-sans (desk.module.css): Space Grotesk for
 // Chalk, Barlow Semi Condensed for Blacktop, Fraunces (with its soft axis) for
-// Harvest and Hearth. None is preloaded, so a browser fetches only the one its
-// theme draws with.
+// Harvest and Hearth, Nunito's round ends for Peppermint and Evergreen. None is
+// preloaded, so a browser fetches only the one its theme draws with.
 export const faceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: "--face-grotesk", display: "swap", preload: false });
 export const faceCondensed = Barlow_Semi_Condensed({
   subsets: ["latin"],
@@ -26,5 +26,7 @@ export const faceSerif = Fraunces({
   preload: false,
 });
 
+export const faceRounded = Nunito({ subsets: ["latin"], variable: "--face-rounded", display: "swap", preload: false });
+
 /** Every desk face's variable, for the element the frame sits in. */
-export const deskFontVariables = [deskSans, deskMono, faceGrotesk, faceCondensed, faceSerif].map((f) => f.variable).join(" ");
+export const deskFontVariables = [deskSans, deskMono, faceGrotesk, faceCondensed, faceSerif, faceRounded].map((f) => f.variable).join(" ");
