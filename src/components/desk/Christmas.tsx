@@ -254,9 +254,10 @@ export function BarTrim() {
 // ---------------------------------------------------------------------------
 
 /**
- * A Santa hat for a portrait of `size`: set on the top of the circle, where
- * NBA's portraits put the head, tipped a little, its point flopped to the right.
- * Nothing in themes without the trim.
+ * A Santa hat for a portrait of `size`: its brim on the top of the head, which
+ * NBA's portraits put at the top of the circle, tipped a little, its point
+ * flopped to the right. It stands a third of the portrait above the circle, so
+ * the wearer (Headshot) leaves that room. Nothing in themes without the trim.
  */
 export function SantaHat({ size }: { size: number }) {
   const christmas = useChristmas();
@@ -268,7 +269,7 @@ export function SantaHat({ size }: { size: number }) {
       viewBox="0 0 48 40"
       width={width}
       height={(width * 40) / 48}
-      style={{ left: size * 0.5 - width * 0.46, top: -size * 0.26, transform: "rotate(-9deg)" }}
+      style={{ left: size * 0.5 - width * 0.46, top: -size * 0.34, transform: "rotate(-9deg)" }}
       aria-hidden
     >
       <path d="M7 28C8 15 15 5 26 4c8-.5 14 5 17 14-4-4-7-4-9-2 2 4 3 8 3 12z" fill="#d7263d" />
