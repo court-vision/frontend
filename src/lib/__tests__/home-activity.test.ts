@@ -286,11 +286,24 @@ describe("a stream lane", () => {
 describe("one of Dime's check-ins", () => {
   test("a finished one counts its calls", () => {
     const l = line(checkin({ decisions: 4, changes: 1, sent: 1 }));
-    expect([l.who, l.tone, l.say, l.conversationId]).toEqual(["Dime", "done", "Morning check-in: 4 calls, 1 change, 1 move sent.", 91]);
+    expect([l.who, l.tone, l.say, l.conversationId]).toEqual(["Dime", "done", "Morning check-in: 4 calls, 1 move sent.", 91]);
     const held = line(checkin({ kind: "pre_lock", decisions: 1 }));
     expect([held.tone, held.say]).toEqual(["quiet", "Pre-lock check-in: 1 call, no changes."]);
     expect(line(checkin({ kind: "night" })).say).toBe("Night follow-up: no calls logged.");
-    expect(line(checkin({ kind: "ask", decisions: 2, changes: 2 })).say).toBe("Your ask: 2 calls, 2 changes.");
+  });
+
+  test("a change it didn't send is never said as done", () => {
+    const review = line(checkin({ decisions: 4, changes: 1 }));
+    expect([review.tone, review.say]).toEqual(["quiet", "Morning check-in: 4 calls, 1 change suggested, nothing sent."]);
+    const some = line(checkin({ decisions: 6, changes: 3, sent: 1 }));
+    expect([some.tone, some.say]).toEqual(["done", "Morning check-in: 6 calls, 1 move sent, 2 changes not sent."]);
+    const ask = line(checkin({ kind: "ask", decisions: 2, changes: 2 }));
+    expect([ask.tone, ask.say]).toEqual(["quiet", "Your ask: 2 calls, 2 changes left for you to send."]);
+  });
+
+  test("one still going says so, without a count", () => {
+    const l = line(checkin({ state: "running", kind: "pre_lock" }));
+    expect([l.tone, l.say, l.why]).toEqual(["quiet", "Pre-lock check-in is running.", null]);
   });
 
   test("one that didn't run says why", () => {

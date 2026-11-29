@@ -214,18 +214,30 @@ function checkinLabel(c: ActivityCheckin): string {
   return c.kind === "ask" || c.kind === "night" ? label : `${label} check-in`;
 }
 
+/**
+ * A check-in's calls in words. A change counts as done only when Dime sent it: one it only
+ * suggested (its row is below AI) or held back is said as not sent, and in an ask it is a chip
+ * left in the conversation.
+ */
 function checkinLine(c: ActivityCheckin): Pick<ActivityLine, "tone" | "say" | "why"> {
   const label = checkinLabel(c);
   const why = reasonWords(c.reason);
   if (c.state === "failed") return { tone: "down", say: `${label} failed.`, why: why ? sentence(why) : null };
   if (c.state === "missed") return { tone: "warn", say: `${label} missed.`, why: why ? sentence(why) : null };
   if (c.state === "skipped") return { tone: "quiet", say: `${label} skipped.`, why: why ? sentence(why) : null };
-  const parts = [
-    c.decisions ? plural(c.decisions, "call") : null,
-    c.decisions ? (c.changes ? plural(c.changes, "change") : "no changes") : null,
-    c.sent ? `${plural(c.sent, "move")} sent` : null,
-  ].filter(Boolean);
-  return { tone: c.sent || c.changes ? "done" : "quiet", say: parts.length ? `${label}: ${parts.join(", ")}.` : `${label}: no calls logged.`, why: null };
+  // The read lists a check-in once it ended; one still going is said as that, never as a count
+  if (c.state === "running") return { tone: "quiet", say: `${label} is running.`, why: null };
+  if (!c.decisions) return { tone: c.sent ? "done" : "quiet", say: c.sent ? `${label}: ${plural(c.sent, "move")} sent.` : `${label}: no calls logged.`, why: null };
+  const unsent = Math.max(0, c.changes - c.sent);
+  const waiting = !unsent
+    ? null
+    : c.kind === "ask"
+      ? `${plural(unsent, "change")} left for you to send`
+      : c.sent
+        ? `${plural(unsent, "change")} not sent`
+        : `${plural(unsent, "change")} suggested, nothing sent`;
+  const parts = [plural(c.decisions, "call"), c.sent ? `${plural(c.sent, "move")} sent` : null, waiting, !c.sent && !unsent ? "no changes" : null].filter(Boolean);
+  return { tone: c.sent ? "done" : "quiet", say: `${label}: ${parts.join(", ")}.`, why: null };
 }
 
 // ---- an email that went out
