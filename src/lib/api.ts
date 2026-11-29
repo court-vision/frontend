@@ -53,6 +53,7 @@ import type { RankingsMeta, RankingsParams, RankingsPlayer, RankingsResult } fro
 import type { TeamHolds, TeamHoldsResponse } from "@/types/team-hold";
 import type { RosterProtections, RosterProtectionsResponse } from "@/types/roster-protection";
 import type { DailyActionsData, DailyActionsResponse } from "@/types/daily-actions";
+import type { TeamActivityData, TeamActivityResponse } from "@/types/team-activity";
 import type { TeamsOverviewData, TeamsOverviewResponse } from "@/types/team-overview";
 import type {
   LeagueProjectionData,
@@ -371,6 +372,15 @@ class ApiClient {
    */
   async getTeamsOverview(getToken: GetTokenFn, opts?: RequestOptions): Promise<TeamsOverviewData> {
     const env = await fetchJson<TeamsOverviewResponse>(`${TEAMS_API}/overview`, { ...opts, getToken });
+    return unwrap(env);
+  }
+
+  /**
+   * One team's activity log: what was done on it over the last week and by what, newest first
+   * (the Home desk's team page). The server reads rows it already keeps and asks no provider.
+   */
+  async getTeamActivity(getToken: GetTokenFn, teamId: number, opts?: RequestOptions): Promise<TeamActivityData> {
+    const env = await fetchJson<TeamActivityResponse>(`${TEAMS_API}/${teamId}/activity`, { ...opts, getToken });
     return unwrap(env);
   }
 

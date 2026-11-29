@@ -1,10 +1,13 @@
 "use client";
 
-import { CalendarDays, ChevronLeft, ChevronRight, MessagesSquare } from "lucide-react";
+import { useMemo, useState } from "react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, MessagesSquare } from "lucide-react";
 import dk from "@/components/desk/desk.module.css";
 import { pts, shortName, signed, tip } from "@/components/week/format";
 import { COVER_WORD, STATE_WORD, benchPlaying, nextWord, stageable, untilText, type CountPart, type Duel, type DuelCell, type LastCheckin } from "@/lib/home";
-import { localClock, localizeEtClocks, localizeProseClocks, localWeekdayTime } from "@/lib/local-time";
+import { ACTIVITY_DAYS_OPEN, activityDays, linesIn } from "@/lib/home-activity";
+import { localClock, localDate, localizeEtClocks, localizeProseClocks, localWeekdayTime } from "@/lib/local-time";
+import type { TeamActivityData } from "@/types/team-activity";
 import type { AutomationLevel, OverviewItem, TeamOverview } from "@/types/team-overview";
 import s from "./home.module.css";
 
@@ -203,10 +206,78 @@ function ItemRow({ team, item, now, tz, doors, from }: { team: TeamOverview; ite
   );
 }
 
+/** A team's activity log as the page has it: the read, or why there is none to show. */
+export interface ActivityRead {
+  data: TeamActivityData | null;
+  /** The first read is still out. */
+  loading: boolean;
+}
+
+/**
+ * What was done on the team, and by what: its own log, by the viewer's day. The two newest days
+ * with anything in them are open; the rest of the week waits behind one press.
+ */
+function Activity({ team, activity, now, tz, doors, from }: { team: TeamOverview; activity: ActivityRead; now: number; tz: string; doors: Doors; from: () => HTMLElement | null }) {
+  const [all, setAll] = useState(false);
+  // The bands only move when the viewer's day does
+  const today = localDate(now, tz);
+  const entries = activity.data?.entries;
+  const days = useMemo(() => activityDays(entries, today, tz), [entries, today, tz]);
+  const shown = all ? days : days.slice(0, ACTIVITY_DAYS_OPEN);
+  const hidden = linesIn(days) - linesIn(shown);
+  return (
+    <div className={s.sec}>
+      <div className={s.secHead}>
+        <span className={dk.label}>Activity</span>
+        <span className={dk.sub}>what was done on this team, and by what</span>
+      </div>
+      {!activity.data ? (
+        <span className={s.quiet}>{activity.loading ? "Reading the log…" : "This team's log could not be read."}</span>
+      ) : !days.length ? (
+        <span className={s.quiet}>Nothing was done on this team in the last week.</span>
+      ) : (
+        <>
+          {shown.map((day) => (
+            <div key={day.date} className={s.actDay} role="group" aria-label={day.label}>
+              <div className={s.actBand}>{day.label}</div>
+              {day.lines.map((line) => (
+                <div key={line.id} className={s.act} data-tone={line.tone}>
+                  <span className={s.actAt}>{localClock(line.at, { tz })}</span>
+                  <div className={s.actBody}>
+                    <div className={s.actWho}>
+                      <i className={s.actDot} aria-hidden="true" />
+                      {line.by === "dime" ? <span className={dk.spectrumText}>{line.who}</span> : <span>{line.who}</span>}
+                      {line.conversationId != null ? (
+                        <button type="button" className={`${s.door} ${s.push}`} onClick={() => doors.dime(team, from(), line.conversationId)}>
+                          check-in <ChevronRight size={11} />
+                        </button>
+                      ) : null}
+                    </div>
+                    <span className={s.actSay}>{line.say}</span>
+                    {line.why ? <span className={s.actWhy}>{line.why}</span> : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
+          {hidden ? (
+            <button type="button" className={`${s.door} ${s.actMore}`} onClick={() => setAll(true)}>
+              {hidden} earlier this week <ChevronDown size={11} />
+            </button>
+          ) : null}
+          {activity.data.more && !hidden ? <span className={`${s.quiet} ${s.actMore}`}>The week held more than this. The oldest entries are not shown.</span> : null}
+        </>
+      )}
+    </div>
+  );
+}
+
 interface TeamSideProps {
   team: TeamOverview;
   duel: Duel | null;
   duelLoading: boolean;
+  /** The team's log; null where there is none to read (the read isn't there yet). */
+  activity: ActivityRead | null;
   last: LastCheckin | undefined;
   now: number;
   tz: string;
@@ -215,7 +286,7 @@ interface TeamSideProps {
 }
 
 /** The picked team's own page: tonight's matchup roster against roster, its automations, and today's moves. */
-export function TeamSide({ team, duel, duelLoading, last, now, tz, doors, onBack }: TeamSideProps) {
+export function TeamSide({ team, duel, duelLoading, activity, last, now, tz, doors, onBack }: TeamSideProps) {
   const a = team.automation;
   const m = team.matchup;
   const cats = team.scoring_format === "categories";
@@ -318,6 +389,8 @@ export function TeamSide({ team, duel, duelLoading, last, now, tz, doors, onBack
           </div>
         ) : null}
       </div>
+
+      {activity ? <Activity team={team} activity={activity} now={now} tz={tz} doors={doors} from={self} /> : null}
     </aside>
   );
 }
