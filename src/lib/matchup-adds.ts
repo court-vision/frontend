@@ -37,7 +37,7 @@ export interface MatchupAdds {
   staged: number;
   /** The total less what is used, scheduled and staged, never below 0; null without a total. */
   left: number | null;
-  /** A season cap's room after every pickup waiting and the tray's adds; null with no cap. */
+  /** A season cap's room after every pickup waiting and the tray's adds (a later matchup's too); null with no cap. */
   seasonLeft: number | null;
   seasonUsed: number;
   seasonLimit: number | null;
@@ -69,7 +69,7 @@ export function matchupAdds(
   const left = acq.limit != null ? Math.max(0, acq.limit - acq.matchup_used - (scheduled ?? 0) - stagedHere) : null;
   const seasonLeft =
     acq.season_limit != null
-      ? Math.max(0, acq.season_limit - acq.season_used - pending.length - staged.filter((d) => d != null).length)
+      ? Math.max(0, acq.season_limit - acq.season_used - pending.length - staged.length)
       : null;
   return {
     used: acq.matchup_used,
@@ -88,8 +88,13 @@ export function matchupAdds(
   };
 }
 
-/** What can still be added this matchup: the tighter of the matchup's room and the season's; null when neither caps it. */
+/**
+ * What can still be added this matchup: the tighter of the matchup's room and the season's; null
+ * when neither caps it, or when the matchup's total isn't counted yet (the season's room alone
+ * could promise more than the matchup allows; the title still gives it).
+ */
 export function addsRoom(a: MatchupAdds): number | null {
+  if (a.kind === "uncounted") return null;
   if (a.left == null) return a.seasonLeft;
   if (a.seasonLeft == null) return a.left;
   return Math.min(a.left, a.seasonLeft);

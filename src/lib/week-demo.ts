@@ -196,7 +196,9 @@ export function demoBoard(
   roster: MineSpec[] = MINE,
   version = "demo-1",
   day: number = TODAY,
-  slots?: Readonly<Record<number, number>>
+  slots?: Readonly<Record<number, number>>,
+  /** Adds the demo team has made (a player added and dropped again still used one). */
+  adds = 0
 ): LineupState {
   return {
     provider: "espn",
@@ -224,7 +226,7 @@ export function demoBoard(
     roster_version: version,
     fetched_at: `${DATES[TODAY]}T02:55:00Z`,
     // A matchup's adds as most ESPN leagues set them: one for each of its seven days with games,
-    // usable on any day. Two were made before today; each free agent the demo adds counts too.
+    // usable on any day. Two were made before today; each add made in the demo counts too.
     acquisitions: {
       per: "game_day",
       limit: 7,
@@ -233,7 +235,7 @@ export function demoBoard(
       matchup_period_id: 4,
       matchup_start: DATES[0],
       matchup_end: DATES[DATES.length - 1],
-      matchup_used: 2 + roster.filter((s) => FREE_AGENTS.some((f) => f.id === s.id)).length,
+      matchup_used: 2 + adds,
       season_limit: null,
       season_used: 9,
       waiver_hours: 24,

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { AcquisitionState } from "@/types/lineup-editor";
 import { addsRoom, addsSummary, matchupAdds } from "../matchup-adds";
-import { DEMO_ROSTER, DEMO_STREAMERS, demoBoard, demoTransact } from "../week-demo";
+import { DEMO_ROSTER, demoBoard } from "../week-demo";
 
 function acq(over: Partial<AcquisitionState> = {}): AcquisitionState {
   return {
@@ -51,6 +51,13 @@ describe("the matchup's adds", () => {
     const a = matchupAdds(acq({ limit: null, game_days: null }), ["2026-11-28"])!;
     expect(a).toMatchObject({ kind: "uncounted", total: null, perGameDay: 1, left: null, scheduled: 1 });
     expect(addsRoom(a)).toBeNull();
+    // A season cap's room is no stand-in for the matchup's unknown one: it goes in the title only.
+    const capped = matchupAdds(acq({ limit: null, game_days: null, season_limit: 40 }), [])!;
+    expect(capped.seasonLeft).toBe(19);
+    expect(addsRoom(capped)).toBeNull();
+    expect(addsSummary(capped, range)).toContain("Season: 21 of 40 used, 19 left");
+    // With no matchup limit at all, the season's room is what's left.
+    expect(addsRoom(matchupAdds(acq({ per: "matchup", limit: null, per_game_day: null, game_days: null, season_limit: 40 }), [])!)).toBe(19);
     expect(addsSummary(a, range)).toContain("total isn't counted yet");
   });
 
@@ -71,6 +78,10 @@ describe("the matchup's adds", () => {
     expect(a.seasonLeft).toBe(2);
     expect(addsRoom(a)).toBe(2);
     expect(addsSummary(a, range)).toContain("Season: 21 of 25 used, 2 left");
+    // The tray's add for the next matchup leaves this one's room alone but still takes one of the season's.
+    const later = matchupAdds(acq({ season_limit: 25, season_used: 24 }), [], [null])!;
+    expect(later).toMatchObject({ left: 4, seasonLeft: 0 });
+    expect(addsRoom(later)).toBe(0);
   });
 
   test("none when the league sends no add settings", () => {
@@ -89,10 +100,8 @@ describe("the matchup's adds", () => {
     );
   });
 
-  test("the demo's board counts the free agents it adds", () => {
-    const a = matchupAdds(demoBoard().acquisitions, [])!;
-    expect(a).toMatchObject({ used: 2, total: 7, left: 5 });
-    const added = demoTransact(DEMO_ROSTER, DEMO_STREAMERS[0].player_id, null);
-    expect(matchupAdds(demoBoard(added).acquisitions, [])!).toMatchObject({ used: 3, left: 4 });
+  test("the demo's board counts the adds it is told were made", () => {
+    expect(matchupAdds(demoBoard().acquisitions, [])!).toMatchObject({ used: 2, total: 7, left: 5 });
+    expect(matchupAdds(demoBoard(DEMO_ROSTER, "demo-1", 1, undefined, 1).acquisitions, [])!).toMatchObject({ used: 3, left: 4 });
   });
 });
