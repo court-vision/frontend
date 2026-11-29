@@ -223,16 +223,17 @@ export function demoBoard(
     write_blocked_reason: null,
     roster_version: version,
     fetched_at: `${DATES[TODAY]}T02:55:00Z`,
-    // A matchup's adds, usable on any day: four a week here, one already used.
+    // A matchup's adds as most ESPN leagues set them: one for each of its seven days with games,
+    // usable on any day. Two were made before today; each free agent the demo adds counts too.
     acquisitions: {
-      per: "matchup",
-      limit: 4,
-      per_game_day: null,
-      game_days: null,
+      per: "game_day",
+      limit: 7,
+      per_game_day: 1,
+      game_days: 7,
       matchup_period_id: 4,
       matchup_start: DATES[0],
       matchup_end: DATES[DATES.length - 1],
-      matchup_used: 1,
+      matchup_used: 2 + roster.filter((s) => FREE_AGENTS.some((f) => f.id === s.id)).length,
       season_limit: null,
       season_used: 9,
       waiver_hours: 24,

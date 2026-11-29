@@ -45,6 +45,7 @@ import {
 import { sourceFromStreamer } from "@/lib/week-source";
 import { fillOpenSpots, heldMoves, lineupsBeforeSend, planDays, unstageHeld, wholeLineup } from "@/lib/week-autoslot";
 import { pickupTiming, pickupViews } from "@/lib/pickups";
+import { matchupAdds } from "@/lib/matchup-adds";
 import { eventLine, laneCells, laneReason, laneRoomRefusal, laneStretches, passedDates, projectedSource } from "@/lib/lanes";
 import type { LaneNotify, LanePlayer } from "@/types/stream-lane";
 import { LaneSheet } from "./LaneSheet";
@@ -1677,6 +1678,15 @@ export function WeekTerminal({
       date: grid.days[todayIndex]?.date ?? null,
     };
   }, [grid, todayIndex]);
+  // The matchup's adds, as Dime reads them: ESPN's count off the board, the pickups waiting, and
+  // the tray's add on the day it counts from (made after the last day's first tip: the next matchup's).
+  const adds = useMemo(() => {
+    const acq = rawBoard?.acquisitions;
+    if (!acq) return null;
+    const lands = swapFrom ?? addFrom;
+    const stagedOn = !swap ? [] : [lands != null ? source?.days[lands]?.date ?? null : rawToday?.nba_date ?? null];
+    return matchupAdds(acq, pendingPickups.map((p) => p.nba_date), stagedOn);
+  }, [rawBoard, rawToday, swap, swapFrom, addFrom, source, pendingPickups]);
 
   const toolbarNote =
     view === "matchup"
@@ -1747,6 +1757,7 @@ export function WeekTerminal({
           dropCount={drops.length}
           previewDelta={previewDelta}
           tonight={tonight}
+          adds={adds}
           edge={
             race ? (
               <EdgeTick
