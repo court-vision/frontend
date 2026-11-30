@@ -418,8 +418,11 @@ const WEEK_KEYS: Array<[string, string]> = [
   ["esc", "clear"],
 ];
 
-/** `watch`: the queries whose last answer "Updated …" reports; the line follows them itself. */
-export function StatusLine({ watch, demo }: { watch: readonly QueryKey[]; demo: boolean }) {
+/**
+ * `watch`: the queries whose last answer "Updated …" reports; the line follows them itself.
+ * `note`: something the desk has to say about what is on it right now, ahead of the rest.
+ */
+export function StatusLine({ watch, demo, note = null }: { watch: readonly QueryKey[]; demo: boolean; note?: string | null }) {
   const updatedAt = useDataUpdatedAt(watch);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -428,6 +431,7 @@ export function StatusLine({ watch, demo }: { watch: readonly QueryKey[]; demo: 
   }, []);
   return (
     <DeskStatus keys={WEEK_KEYS}>
+      {note ? <span className={s.statusNote}>{note}</span> : null}
       {demo ? <span>Demo · sample data · nothing is sent to ESPN</span> : null}
       {!demo && updatedAt ? <span>Updated {formatRelativeTime(updatedAt, now)}</span> : null}
     </DeskStatus>

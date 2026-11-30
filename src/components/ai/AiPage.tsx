@@ -348,8 +348,8 @@ function AiDesk({ initial, monthUsd, capUsd, demo = false }: { initial: AiLocati
       const keep = (): boolean => {
         const key = draftKey(userId, origin);
         if (!key || loadDraft(key).trim()) return false;
-        saveDraft(key, message);
-        return true;
+        // False too when the browser would not store it
+        return saveDraft(key, message);
       };
       // A message that didn't go goes back: into the composer while the chat still shows `shown`,
       // else kept as the draft of the chat it was typed in. Never over newer text, or another chat's.
@@ -362,12 +362,26 @@ function AiDesk({ initial, monthUsd, capUsd, demo = false }: { initial: AiLocati
       };
       // With nowhere to put it back, the notice carries the words so they are not lost: the start
       // of a long one to read, and all of it to copy
+      const lostId = `ai-not-asked-${Date.now()}`;
       const lost = {
+        id: lostId,
         description: `Not asked: ${message.length > 280 ? `${message.slice(0, 280)}…` : message}`,
         duration: 30_000,
         action: {
           label: "Copy it",
-          onClick: () => void navigator.clipboard?.writeText(message).then(() => toast.success("Copied"), () => {}),
+          // The notice goes only once the words are on the clipboard. A click closes it otherwise, and a
+          // copy that can't be made (no clipboard, or the write refused) would take a long message with it:
+          // then the notice stays, with every word in it to select
+          onClick: (event: React.MouseEvent) => {
+            event.preventDefault();
+            const whole = () => toast.error("Couldn't copy it", { id: lostId, description: `Not asked: ${message}`, duration: Infinity, closeButton: true });
+            const copied = navigator.clipboard?.writeText(message);
+            if (!copied) return void whole();
+            void copied.then(() => {
+              toast.dismiss(lostId);
+              toast.success("Copied");
+            }, whole);
+          },
         },
       };
       let id = current;

@@ -23,6 +23,7 @@ import type { InvalidateQueryFilters, QueryClient, QueryKey } from "@tanstack/re
 import { lineupKeys } from "@/hooks/useLineupEditor";
 import { matchupKeys } from "@/hooks/useMatchup";
 import { teamsKeys } from "@/hooks/useTeams";
+import { overviewKeys } from "@/hooks/useTeamsOverview";
 import { catchUp, catchUpDelays } from "@/lib/catch-up-reads";
 import { staleLineup } from "@/lib/lineup-editor";
 import type { ApplyLineupMovesData, ApplyLineupMovesRequest, LineupMove, LineupState } from "@/types/lineup-editor";
@@ -118,6 +119,8 @@ export function settleLineupWrites(queryClient: QueryClient, teamId: number, sen
   void queryClient.invalidateQueries({ queryKey: teamsKeys.roster(teamId) });
   void queryClient.invalidateQueries({ queryKey: matchupKeys.live(teamId) });
   void queryClient.invalidateQueries({ queryKey: matchupKeys.week(teamId) });
+  // What the Home desk says of this team (a move that needed making) is out of date too.
+  void queryClient.invalidateQueries({ queryKey: overviewKeys.all() });
   // ESPN's reads can trail its writes, these re-reads included: the same again a few seconds on
   // (`catchUp`), and twice, with today's board, while a write isn't confirmed. An unconfirmed later
   // day is already among the later days; a confirmed board stays as the write returned it.

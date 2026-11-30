@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ROSTER_MOVE_INVALID, toApiError, userMessage } from "@/lib/api-error";
 import {
@@ -71,6 +72,9 @@ import { dropBlockedReason, unstageEverywhere, withoutDropped, type DropLeave } 
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Tray, type PendingDay, type SwapTiming, type TrayDay, type TraySwap } from "./Tray";
 import { TodayStrip, type TodayRow } from "./TodayStrip";
+import { HOME_DESK } from "@/components/desk/routes";
+import { afterSend, arrivalOf, leavesTrip, type BroughtMove } from "@/lib/week-trip";
+import { useWeekStage } from "@/stores/useWeekStage";
 import { sendLineupDays } from "./lineup-send";
 import { EdgeTick } from "./EdgeTick";
 import { PlayerStats } from "./PlayerStats";
@@ -580,13 +584,20 @@ export function WeekTerminal({
   const actionsStale = !!actionsData && boardMismatch(actionsData, todayBoardNow);
   const refetchActions = data.actions?.refetch;
   const askedFor = useRef<string | null>(null);
+  const staleKey =
+    actionsStale && actionsData && todayBoardNow
+      ? `${actionsData.roster_version}:${actionsData.scoring_period_id}>${todayBoardNow.roster_version}:${todayBoardNow.scoring_period_id}`
+      : null;
+  // The pair of boards whose second read failed: the rows stay as they were until the next poll.
+  const [rereadFailed, setRereadFailed] = useState<string | null>(null);
   useEffect(() => {
-    if (!actionsStale || !actionsData || !todayBoardNow || !refetchActions) return;
-    const key = `${actionsData.roster_version}:${actionsData.scoring_period_id}>${todayBoardNow.roster_version}:${todayBoardNow.scoring_period_id}`;
-    if (askedFor.current === key) return;
-    askedFor.current = key;
-    refetchActions();
-  }, [actionsStale, actionsData, todayBoardNow, refetchActions]);
+    if (!staleKey || !refetchActions) return;
+    if (askedFor.current === staleKey) return;
+    askedFor.current = staleKey;
+    void refetchActions().then((ok) => {
+      if (!ok) setRereadFailed(staleKey);
+    });
+  }, [staleKey, refetchActions]);
   const todayRows = useMemo<TodayRow[]>(() => {
     const cannot = !todayBoardNow
       ? "Today isn't on this week's grid"
@@ -621,6 +632,67 @@ export function WeekTerminal({
     },
     [todayDay, boards, staging, setDay, actionsData, pin]
   );
+  // ---- a move brought from the Home desk: staged once today's moves are read. Sent with nothing
+  // else done here, the desk goes back to Home (the user came to send it, and has other teams to
+  // look at); anything else done here first and it stays ----
+  const router = useRouter();
+  const [trip, setTrip] = useState<{ move: BroughtMove; staged: boolean; alone: boolean } | null>(null);
+  const tripTeam = data.demo ? null : data.teamId;
+  useEffect(() => {
+    if (!data.demo && tripTeam == null) return;
+    const move = useWeekStage.getState().take(tripTeam);
+    if (move) setTrip({ move, staged: false, alone: true });
+  }, [data.demo, tripTeam]);
+  const arriving = trip && !trip.staged ? trip.move : null;
+  const actionsError = data.actions?.error ?? null;
+  const hasActions = data.actions != null;
+  const boardsLoading = lineup.loading;
+  useEffect(() => {
+    if (!arriving) return;
+    const tell = (description: string, list: boolean) => {
+      setTrip(null);
+      toast(`Not staged: ${arriving.title}`, { description });
+      // What can be staged now is in the box of today's moves
+      if (list) setTapeBox({ tick: "moves", how: "pinned" });
+    };
+    if (!hasActions) return tell("This team's moves can't be staged here.", false);
+    if (!actionsData) {
+      if (actionsError) tell(actionsError, false);
+      return;
+    }
+    // Today's lineup is still being read
+    if (!todayBoardNow && boardsLoading) return;
+    if (todayBoardNow && actionsStale) {
+      // The moves are being read again against it. When that read fails they stay as worked out
+      // against the older lineup, and none of them is staged from here, now or at a later poll.
+      if (rereadFailed === staleKey) tell("Your lineup changed, and today's moves couldn't be read again.", false);
+      return;
+    }
+    const arrival = arrivalOf(todayRows, arriving, data.demo);
+    if (arrival.do === "tell") {
+      tell(
+        arrival.why === "gone" ? "It is no longer one of today's moves: your lineup changed since Home read it." : (arrival.reason ?? "It can't be staged right now."),
+        todayRows.length > 0
+      );
+      return;
+    }
+    if (arrival.do === "stage") onTodayButton(arrival.row);
+    setTrip((t) => (t ? { ...t, staged: true } : t));
+  }, [arriving, hasActions, actionsData, actionsError, todayBoardNow, boardsLoading, actionsStale, rereadFailed, staleKey, todayRows, data.demo, onTodayButton]);
+  const tripAlone = trip?.alone ?? false;
+  useEffect(() => {
+    if (!tripAlone) return;
+    const on = (e: Event) => {
+      if (leavesTrip({ type: e.type, key: (e as KeyboardEvent).key, target: e.target })) setTrip((t) => (t ? { ...t, alone: false } : t));
+    };
+    window.addEventListener("pointerdown", on, true);
+    window.addEventListener("keydown", on, true);
+    return () => {
+      window.removeEventListener("pointerdown", on, true);
+      window.removeEventListener("keydown", on, true);
+    };
+  }, [tripAlone]);
+
   // Stage all takes the rows that fit together; one that would overfill a slot keeps its own button.
   const stageAll = useMemo(
     () =>
@@ -1156,6 +1228,9 @@ export function WeekTerminal({
       return out;
     });
   }, [sendingDay, held, firstPendingDay, staging]);
+  // Sends that have run to their end, each leaving the tray as it now stands, and whether the
+  // last one made every write it set out to make.
+  const [sent, setSent] = useState({ n: 0, clean: false });
   const [trayHeight, setTrayHeight] = useState(0);
   const [dayErrors, setDayErrors] = useState<Record<number, string>>({});
   // The column drops made now sit in: today's, or one of their own when today isn't on the board.
@@ -1173,11 +1248,12 @@ export function WeekTerminal({
    * (`sendLineupDays`). After a roster change made now the boards on screen are behind
    * the roster: every day is read again before its write. While drops are still staged
    * (`waiting`), a day whose moves don't fit the roster with them on it waits for them.
+   * Resolves with whether every chosen day was written: none refused, none left waiting.
    */
   const sendDays = useCallback(
-    async (chosen: number[], rosterChanged: boolean, waiting: readonly number[]) => {
+    async (chosen: number[], rosterChanged: boolean, waiting: readonly number[]): Promise<boolean> => {
       const order = pending.filter((p) => chosen.includes(p.day));
-      if (order.length === 0) return;
+      if (order.length === 0) return true;
       setDayErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([d]) => !chosen.includes(Number(d)))));
       const snapshot = { ...stagedByDay };
       const fresh = new Map<number, LineupState | null>();
@@ -1198,7 +1274,7 @@ export function WeekTerminal({
         setDayErrors((prev) => ({ ...prev, ...Object.fromEntries(onHold.map((p) => [p.day, note])) }));
       }
       const go = order.filter((p) => !onHold.includes(p));
-      if (go.length === 0) return;
+      if (go.length === 0) return false;
       const wrote = new Set<number>();
       const { done, failed } = await sendLineupDays(go, {
         board: boardOf,
@@ -1224,11 +1300,12 @@ export function WeekTerminal({
         const reasons = e.code === ROSTER_MOVE_INVALID ? ((e.data as { errors?: MoveError[] } | null)?.errors ?? []) : [];
         setDayErrors((prev) => ({ ...prev, [failed.step.day]: reasons[0]?.message ?? userMessage(failed.error) }));
         if (sent.length) toast.success(`Lineup updated for ${sent.join(", ")}; ${failed.step.label} was refused`);
-        return;
+        return false;
       }
-      if (sent.length === 0) return;
+      if (sent.length === 0) return onHold.length === 0;
       if (data.demo) toast.success(`Lineup updated (demo): ${sent.join(", ")}`);
       else toast.success(`Lineup updated on ESPN for ${sent.join(", ")}`);
+      return onHold.length === 0;
     },
     [pending, stagedByDay, rawBoards, lineup, data.demo, dropDay, nameOf, held]
   );
@@ -1248,7 +1325,10 @@ export function WeekTerminal({
       const dropsFirst = chosen.includes(nowColumn) ? loneDrops : [];
       const first = swap && !swap.blocked && chosen.includes(swap.day) ? swap : null;
       setSendingDay(dropsFirst.length ? nowColumn : first ? first.day : chosen[0] ?? null);
+      // Whether every write this send set out to make was made (what follows a send reads it).
+      let clean = false;
       try {
+        let made = true;
         let today = rawToday;
         let moved = false;
         const readToday = async () => {
@@ -1258,26 +1338,29 @@ export function WeekTerminal({
         let rosterChanged = false;
         let waiting = drops;
         if (dropsFirst.length) {
-          const made: number[] = [];
+          const dropped: number[] = [];
           const errors: Record<number, string> = {};
           for (const id of dropsFirst) {
             await readToday();
             if (!today) break;
             const r = await data.transact(null, id, today);
-            if (r.status === "ok") made.push(id);
+            if (r.status === "ok") dropped.push(id);
             else errors[id] = r.status === "stale" ? "Your roster changed on ESPN: check it, then send again." : r.message;
             moved = r.status !== "refused";
           }
-          rosterChanged = made.length > 0;
-          waiting = waiting.filter((id) => !made.includes(id));
-          setDrops((prev) => prev.filter((id) => !made.includes(id)));
+          rosterChanged = dropped.length > 0;
+          waiting = waiting.filter((id) => !dropped.includes(id));
+          setDrops((prev) => prev.filter((id) => !dropped.includes(id)));
           setDropErrors(errors);
+          if (dropped.length < dropsFirst.length) made = false;
         }
         if (first) {
           setSendingDay(first.day);
           await readToday();
           const outcome = await sendSwap(today);
           if (outcome === "refused") return;
+          // Stale: the pickup is out of the tray and nothing was made
+          if (outcome !== "ok") made = false;
           if (first.from == null) rosterChanged = true;
           // Only an add / drop that counts today frees the spot today. Scheduled (or made after
           // today's first tip) the drop lands with the add on its day, and he stays on today's
@@ -1286,13 +1369,30 @@ export function WeekTerminal({
             waiting = waiting.filter((id) => id !== paired);
           }
         }
-        await sendDays(chosen, rosterChanged, waiting);
+        const days = await sendDays(chosen, rosterChanged, waiting);
+        clean = made && days;
       } finally {
         setSendingDay(null);
+        const ended = clean;
+        setSent((s) => ({ n: s.n + 1, clean: ended }));
       }
     },
     [rawToday, todayDay, lineup, drops, nowColumn, loneDrops, data, swap, sendSwap, paired, addFrom, sendDays]
   );
+  // The move brought from Home is sent and nothing waits in the tray: back to Home, unless more
+  // was done here. A send that left something behind (a refused day) keeps the desk for the retry,
+  // and one that emptied the tray without making the move (a pickup whose roster had moved on
+  // ESPN) keeps it too: the user is told to check the board, and it is here.
+  const trayEmpty = !anyStaging && !pinned;
+  const sendsSeen = useRef(0);
+  useEffect(() => {
+    if (sent.n === sendsSeen.current) return;
+    sendsSeen.current = sent.n;
+    const next = afterSend(trip, sent, trayEmpty);
+    if (next === "wait") return;
+    setTrip(null);
+    if (next === "home") router.push(data.demo ? `${HOME_DESK}?demo` : HOME_DESK);
+  }, [sent, trip, trayEmpty, router, data.demo]);
   const trayDays = useMemo<TrayDay[]>(() => {
     const columns = new Map<number, TrayDay>();
     const column = (day: number): TrayDay => {
@@ -1800,7 +1900,7 @@ export function WeekTerminal({
                 onButton={onTodayButton}
                 onStageAll={stageAllCount >= 2 ? stageAllToday : null}
                 stageAllCount={stageAllCount}
-                onRetry={data.actions.refetch}
+                onRetry={() => void data.actions?.refetch()}
                 container={root}
               />
             ) : null
@@ -2006,7 +2106,7 @@ export function WeekTerminal({
         container={root}
       />
       {body}
-      <StatusLine watch={data.updatedFrom} demo={data.demo} />
+      <StatusLine watch={data.updatedFrom} demo={data.demo} note={trip?.staged && trip.alone && !trayEmpty ? "From Home · send this and you go back to your teams" : null} />
 
       {menu?.type === "move" && menuPlayer && moveInfo ? (
         <MoveMenu

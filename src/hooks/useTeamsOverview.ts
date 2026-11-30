@@ -6,11 +6,13 @@ import { overviewPollMs } from "@/lib/home";
 import type { TeamsOverviewData } from "@/types/team-overview";
 
 export const overviewKeys = {
+  /** Every account's overview: what a roster or lineup write on any team invalidates, so Home reads again. */
+  all: () => [...teamsKeys.lists(), "overview"] as const,
   /**
    * Under the team list's own key, which is what adding, removing, moving or re-syncing a team
    * invalidates (`teamsKeys.lists()`), so each of those reads the overview again.
    */
-  mine: (userId: string | null | undefined) => [...teamsKeys.lists(), "overview", userId ?? null] as const,
+  mine: (userId: string | null | undefined) => [...overviewKeys.all(), userId ?? null] as const,
 };
 
 /**

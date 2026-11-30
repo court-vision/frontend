@@ -68,6 +68,20 @@ export function moreItems(team: TeamOverview): number {
   return Math.max(0, open - (leadItem(team)?.standing === "covered" ? 0 : 1));
 }
 
+/**
+ * A move the Home desk can hand to the Week desk's tray: one still the user's to make (nothing
+ * is set to make it for them) that the Week desk could stage as it stands.
+ */
+export function stageable(item: OverviewItem): boolean {
+  return item.standing !== "covered" && item.action.blocked_reason == null;
+}
+
+/** The move a team's row offers to stage: the one it leads with, when it can be staged. */
+export function leadMove(team: TeamOverview): OverviewItem | null {
+  const lead = leadItem(team);
+  return lead && stageable(lead) ? lead : null;
+}
+
 /** How many of the starting seats have a game today (on, over or still to come). */
 export function seatsPlaying(counts: Record<string, number> | null | undefined): number {
   if (!counts) return 0;
