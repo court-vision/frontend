@@ -1592,6 +1592,12 @@ export function WeekTerminal({
   useEffect(() => {
     if (!grid) return;
     const onKey = (e: KeyboardEvent) => {
+      // A drawer leaves the focus where it was (Menus' Shell), so its Escape can arrive here instead.
+      if (menu && phoneDaily && !confirm && !laneFor && e.key === "Escape" && !e.defaultPrevented) {
+        e.preventDefault();
+        closeMenu();
+        return;
+      }
       if (menu || confirm || laneFor || e.defaultPrevented) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       // Keys typed in a field or a menu belong to it (a menu's Enter also reaches
@@ -1804,7 +1810,7 @@ export function WeekTerminal({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [grid, menu, confirm, cursor, viewable, viewableList, viewDay, view, focusDay, defaultFocus, root, openMove, openReplace, autoslot, autoslotWeek, toggleTheme, toggleMode, toggleView, toggleMarket, streamable, toggleDrop, toggleProtect, toggleStats, stats, laneFor, tapeBox, data.actions]);
+  }, [grid, menu, phoneDaily, closeMenu, confirm, cursor, viewable, viewableList, viewDay, view, focusDay, defaultFocus, root, openMove, openReplace, autoslot, autoslotWeek, toggleTheme, toggleMode, toggleView, toggleMarket, streamable, toggleDrop, toggleProtect, toggleStats, stats, laneFor, tapeBox, data.actions]);
 
   // ---- render ----
   const liveMine = grid && todayIndex != null ? grid.rows.filter((r) => r.player && r.cells[todayIndex]?.state === "live").length : 0;
@@ -1956,7 +1962,8 @@ export function WeekTerminal({
         mode={marketMode}
         onMode={setMarketMode}
         day={marketDay}
-        onDay={(d) => setFocusPick(d)}
+        // A phone's pager moves with it, so a drawer left on the old day closes (showDay).
+        onDay={phoneDaily ? showDay : (d) => setFocusPick(d)}
         pool={data.streamers}
         poolLoading={data.streamersLoading}
         daily={data.daily}
