@@ -49,7 +49,12 @@
  * --figure-weight for the tape, --slot-* for the slot chips, --strip-w and
  * --strip-blur for the health strips, --today-head-image over the today
  * column's head and --today-edge-l and --today-edge-r down the focused day's
- * sides. A theme can also set --desk-sans to one of the faces in fonts.ts.
+ * sides. A theme can also set --desk-sans to one of the faces in fonts.ts,
+ * and a display face for the names and titles a desk is about (the team in
+ * the bar, a sheet's name, the player a pane is on): --display-face, with
+ * --display-scale, --display-weight and --display-track to fit it. A part
+ * reads them with fallbacks that leave every other theme as it was
+ * (.teamName here; the rest in the desks' own modules).
  * What tokens cannot carry follows the theme blocks as scoped rules.
  *
  * Chart series (the AI desk's blocks) are --series-1 to --series-4, in the
@@ -570,6 +575,10 @@
   --label-weight: 500;
   --today-head-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M0 9l4-4 4 4 4-4 4 4' fill='none' stroke='%23ffffff' stroke-opacity='0.8' stroke-width='1.6'/%3E%3Cpath d='M3 13h2v2h-2zM11 13h2v2h-2zM7 0h2v2h-2zM-1 0h2v2h-2zM15 0h2v2h-2z' fill='%23ffffff' fill-opacity='0.8'/%3E%3C/svg%3E");
   --desk-sans: var(--face-rounded);
+  --display-face: var(--face-swash), var(--desk-sans), ui-sans-serif, system-ui, sans-serif;
+  --display-scale: 1.28;
+  --display-weight: 400;
+  --display-track: 0em;
   --tape-bg: var(--flurry), #ffffff;
   --figure-weight: 500;
   --slot-bg: #1c5c40;
@@ -646,6 +655,10 @@
   --label-weight: 500;
   --today-head-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M0 9l4-4 4 4 4-4 4 4' fill='none' stroke='%230d1f17' stroke-opacity='0.45' stroke-width='1.6'/%3E%3Cpath d='M3 13h2v2h-2zM11 13h2v2h-2zM7 0h2v2h-2zM-1 0h2v2h-2zM15 0h2v2h-2z' fill='%230d1f17' fill-opacity='0.45'/%3E%3C/svg%3E");
   --desk-sans: var(--face-rounded);
+  --display-face: var(--face-swash), var(--desk-sans), ui-sans-serif, system-ui, sans-serif;
+  --display-scale: 1.28;
+  --display-weight: 400;
+  --display-track: 0em;
   --tape-bg: var(--flurry), #13291f;
   --figure-weight: 500;
   --slot-bg: #f1f7f2;
@@ -739,6 +752,34 @@
   border-radius: 3px;
   background: var(--cane);
   box-shadow: 0 0 0 1px var(--cane-edge);
+}
+
+/*
+ * The desks' names in the bar are set in the display face too, in their own
+ * case: a swash face has no small capitals to letter-space.
+ */
+.tokens[data-theme="peppermint"] .tab,
+.tokens[data-theme="evergreen"] .tab {
+  font-family: var(--display-face);
+  font-size: 16px;
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-track);
+  text-transform: none;
+}
+
+/* Phones: the six still fit beside the initials, as the small capitals did. */
+@media (max-width: 767.98px) {
+  .tokens[data-theme="peppermint"] .tab,
+  .tokens[data-theme="evergreen"] .tab {
+    padding: 0 6px;
+    font-size: 14.5px;
+  }
+
+  .tokens[data-theme="peppermint"] .tab[aria-current="page"]::after,
+  .tokens[data-theme="evergreen"] .tab[aria-current="page"]::after {
+    left: 6px;
+    right: 6px;
+  }
 }
 
 .tokens[data-theme="peppermint"] .btnPrimary,
@@ -958,6 +999,15 @@
 
 .ghost:disabled {
   cursor: default;
+}
+
+/* The team a desk is on, in the bar (TeamSwitch): in the theme's display face when it has one. */
+.teamName {
+  font-family: var(--display-face, inherit);
+  font-size: calc(1em * var(--display-scale, 1));
+  font-weight: var(--display-weight, 500);
+  letter-spacing: var(--display-track, normal);
+  white-space: nowrap;
 }
 
 .chev {

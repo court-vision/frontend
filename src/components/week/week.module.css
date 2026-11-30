@@ -3428,12 +3428,15 @@ button.marketRow:hover {
   min-width: 0;
 }
 
+/* The player the pane is on, in the theme's display face when it has one (desk.module.css). */
 .statsName {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 16px;
-  font-weight: 600;
+  font-family: var(--display-face, inherit);
+  font-size: calc(16px * var(--display-scale, 1));
+  font-weight: var(--display-weight, 600);
+  letter-spacing: var(--display-track, normal);
   color: var(--text);
 }
 

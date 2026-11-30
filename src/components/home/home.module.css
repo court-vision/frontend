@@ -46,10 +46,16 @@
   margin-left: 7px;
   letter-spacing: 0;
 }
+/* The headline, and each team's name below, in the theme's display face when it has one (desk.module.css). */
 .verdict {
-  font-family: inherit;
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-family: var(--display-face, inherit);
+  font-size: calc(21px * var(--display-scale, 1));
+  font-weight: var(--display-weight, 600);
+  letter-spacing: var(--display-track, -0.015em);
+}
+.verdict small {
+  font-family: var(--desk-sans), ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: normal;
 }
 .tileS {
   font-size: 11.5px;
@@ -188,8 +194,10 @@
   min-width: 0;
 }
 .name {
-  font-weight: 600;
-  font-size: 14.5px;
+  font-family: var(--display-face, inherit);
+  font-weight: var(--display-weight, 600);
+  font-size: calc(14.5px * var(--display-scale, 1));
+  letter-spacing: var(--display-track, normal);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -539,7 +547,10 @@
   z-index: 1;
 }
 .sideHead b {
-  font-size: 14px;
+  font-family: var(--display-face, inherit);
+  font-size: calc(14px * var(--display-scale, 1));
+  font-weight: var(--display-weight, bolder);
+  letter-spacing: var(--display-track, normal);
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
@@ -878,9 +889,10 @@
 }
 .verdictCard h1 {
   margin: 6px 0 0;
-  font-size: 23px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-family: var(--display-face, inherit);
+  font-size: calc(23px * var(--display-scale, 1));
+  font-weight: var(--display-weight, 600);
+  letter-spacing: var(--display-track, -0.02em);
   line-height: 1.15;
 }
 .slide {
@@ -944,7 +956,7 @@
   white-space: nowrap;
 }
 .r1 .name {
-  font-size: 15px;
+  font-size: calc(15px * var(--display-scale, 1));
   flex: 1;
   min-width: 0;
 }
@@ -997,6 +1009,9 @@
   }
   .tileV {
     font-size: 19px;
+  }
+  .verdict {
+    font-size: calc(19px * var(--display-scale, 1));
   }
 }
 

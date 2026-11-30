@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DESK_THEMES, themeChristmas, themeLeaves, themePair, themeScheme } from "@/components/desk/themes";
 
-const CSS = readFileSync(join(import.meta.dir, "..", "..", "components", "desk", "desk.module.css"), "utf8");
+const DESK = join(import.meta.dir, "..", "..", "components", "desk");
+const CSS = readFileSync(join(DESK, "desk.module.css"), "utf8");
+const FONTS = readFileSync(join(DESK, "fonts.ts"), "utf8");
 
 describe("the desk themes", () => {
   test("come in pairs: each names one on the other side, which names it back", () => {
@@ -44,5 +46,24 @@ describe("the desk themes", () => {
 
   test("the Christmas pair is the only one with the Christmas trim", () => {
     expect(DESK_THEMES.filter((t) => themeChristmas(t.id)).map((t) => t.id)).toEqual(["peppermint", "evergreen"]);
+  });
+
+  test("a face a theme draws with is one fonts.ts loads, or the theme falls back without a word", () => {
+    const used = [...new Set([...CSS.matchAll(/var\((--face-[a-z]+)\)/g)].map((m) => m[1]))];
+    expect(used.length).toBeGreaterThan(0);
+    expect(used.filter((v) => !FONTS.includes(`variable: "${v}"`))).toEqual([]);
+  });
+
+  test("a pair shares its display face, and a theme that has one sets all four display tokens", () => {
+    const block = (id: string) => {
+      const start = CSS.indexOf(`.tokens[data-theme="${id}"] {`);
+      return start < 0 ? "" : CSS.slice(start, CSS.indexOf("\n}", start));
+    };
+    const face = (id: string) => /--display-face:\s*([^;]+);/.exec(block(id))?.[1] ?? null;
+    for (const t of DESK_THEMES) {
+      expect(face(themePair(t.id))).toBe(face(t.id));
+      if (face(t.id)) for (const token of ["--display-scale", "--display-weight", "--display-track"]) expect(block(t.id)).toContain(`${token}:`);
+    }
+    expect(DESK_THEMES.filter((t) => face(t.id)).map((t) => t.id)).toEqual(["peppermint", "evergreen"]);
   });
 });

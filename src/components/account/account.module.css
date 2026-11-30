@@ -237,10 +237,12 @@
   gap: 8px;
 }
 
+/* The sheet's title, in the theme's display face when it has one (desk.module.css). */
 .headTitle {
-  font-size: 21px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-family: var(--display-face, inherit);
+  font-size: calc(21px * var(--display-scale, 1));
+  font-weight: var(--display-weight, 600);
+  letter-spacing: var(--display-track, -0.02em);
   line-height: 1.2;
 }
 

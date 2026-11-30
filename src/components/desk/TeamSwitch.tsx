@@ -42,7 +42,7 @@ export function TeamSwitch({ teams, teamId, onTeam, onAdd, demo = false, contain
       <Popover.Trigger asChild>
         <button type="button" className={dk.ghost} aria-label={team ? `Team: ${team.name}` : "Pick a team"}>
           {team?.warn ? <span className={dk.warnDot} title={team.warn} /> : null}
-          <span style={{ fontWeight: 500 }}>{team?.name ?? (teams.length ? "Pick a team" : "No team yet")}</span>
+          <span className={dk.teamName}>{team?.name ?? (teams.length ? "Pick a team" : "No team yet")}</span>
           {team ? <span className={dk.sub}>{team.tag}</span> : null}
           <ChevronDown size={14} className={dk.chev} />
         </button>
