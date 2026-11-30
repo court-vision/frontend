@@ -97,7 +97,7 @@ export function PlayerStats({ player, kind, days, todayIndex, categories, beside
       </div>
       <div className={s.statsScroll}>
         <div className={s.statsHead}>
-          <Headshot nbaId={player.nbaId} name={player.name} size={48} />
+          <Headshot nbaId={player.nbaId} name={player.name} size={48} hat />
           <span className={s.statsWho}>
             <span className={s.statsName}>{player.name}</span>
             <span className={s.statsMeta}>

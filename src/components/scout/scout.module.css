@@ -532,6 +532,14 @@
   line-height: 1.15;
 }
 
+/* What the sheet is about, in the theme's display face when it has one (desk.module.css). */
+.headName > span:first-child {
+  font-family: var(--display-face, inherit);
+  font-size: calc(1em * var(--display-scale, 1));
+  font-weight: var(--display-weight, inherit);
+  letter-spacing: var(--display-track, inherit);
+}
+
 .headMeta {
   display: flex;
   align-items: center;
@@ -1204,9 +1212,10 @@
 }
 
 .boardTitle {
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-family: var(--display-face, inherit);
+  font-size: calc(22px * var(--display-scale, 1));
+  font-weight: var(--display-weight, 600);
+  letter-spacing: var(--display-track, -0.02em);
 }
 
 .boardSub {

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useUser } from "@clerk/nextjs";
 import { Braces, RotateCw, Sparkles, UserRound } from "lucide-react";
+import { BarTrim, SnowYard, StringLights, useChristmas } from "./Christmas";
 import { PaletteBar } from "./CommandPalette";
 import { CrustLeaves } from "./FallLeaves";
 import { ACCOUNT, DESKS, DEVELOPER, type DeskId } from "./routes";
@@ -30,21 +31,25 @@ interface DeskBarProps {
  * The top of every desk: the mark, the desks, the desk's context, then status.
  * The mark and the desk tabs stay put; everything after them scrolls sideways
  * when it does not fit, so no control is squeezed or pushed off screen. While
- * the command palette is open its field stands where the tabs were.
+ * the command palette is open its field stands where the tabs were. A theme's
+ * trim hangs from the bar's bottom edge (Harvest's leaves, the Christmas
+ * lights), and the Christmas themes stand a tree in the bar's spare room.
  */
 export function DeskBar({ desk, demo = false, children, right, onRefresh }: DeskBarProps) {
   const paletteOpen = usePalette((s) => s.open);
   const leaves = useDeskTheme((s) => themeLeaves(s.theme));
+  const christmas = useChristmas();
   return (
     <header className={dk.bar}>
       {leaves && !paletteOpen ? <CrustLeaves /> : null}
+      {christmas && !paletteOpen ? <StringLights /> : null}
       {/* The old UI's wordmark: the full word from md, its initials on phones. */}
       <Link href="/" className={dk.mark} title="Back to Court Vision" aria-label="Court Vision">
         <span className={dk.markCompact} aria-hidden>
-          C<span className={dk.markAccent}>V</span>
+          C<span className={`${dk.markAccent} ${dk.markCane}`}>V</span>
         </span>
         <span className={dk.markText} aria-hidden>
-          COURT<span className={dk.markAccent}>VISION</span>
+          COURT<span className={`${dk.markAccent} ${dk.markCane}`}>VISION</span>
         </span>
       </Link>
       {paletteOpen ? (
@@ -66,7 +71,7 @@ export function DeskBar({ desk, demo = false, children, right, onRefresh }: Desk
       <div className={dk.barScroll}>
         <span className={dk.divider} />
         {children}
-        <span className={dk.spacer} />
+        {christmas ? <BarTrim /> : <span className={dk.spacer} />}
         {right}
         {demo ? (
           <span className={`${dk.badge} ${dk.badgeDemo}`} title="Sample data. Nothing is sent anywhere.">
@@ -126,7 +131,8 @@ function AccountDoor({ desk, demo }: { desk: DeskId; demo: boolean }) {
 /**
  * The bottom line of every desk: the keys that work here (then ⌘K, which works everywhere), then
  * whatever the desk reports. When the line runs short, the desk's own keys give way from the end,
- * whole, so ⌘K and the desk's report always show.
+ * whole, so ⌘K and the desk's report always show. The Christmas themes put their yard (trees and
+ * presents in the snow) in a strip of its own just above the line.
  */
 export function DeskStatus({ keys, children }: { keys: Array<[string, string]>; children?: React.ReactNode }) {
   const hint = ([k, label]: [string, string]) => (
@@ -134,14 +140,18 @@ export function DeskStatus({ keys, children }: { keys: Array<[string, string]>; 
       <span className={dk.kbd}>{k}</span> {label}
     </span>
   );
+  const christmas = useChristmas();
   return (
-    <footer className={dk.status}>
-      <span className={dk.keys}>
-        <div className={dk.keyList}>{keys.map(hint)}</div>
-        {hint(PALETTE_KEY)}
-      </span>
-      <span className={dk.spacer} />
-      {children}
-    </footer>
+    <>
+      {christmas ? <SnowYard /> : null}
+      <footer className={dk.status}>
+        <span className={dk.keys}>
+          <div className={dk.keyList}>{keys.map(hint)}</div>
+          {hint(PALETTE_KEY)}
+        </span>
+        <span className={dk.spacer} />
+        {children}
+      </footer>
+    </>
   );
 }

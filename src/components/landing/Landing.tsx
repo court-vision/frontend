@@ -9,6 +9,7 @@ import { Desks } from "./Desks";
 import { Jobs } from "./Jobs";
 import { SPECKS, STAT_WALL } from "./stat-wall";
 import { useClerkIntent } from "./useClerkIntent";
+import dk from "@/components/desk/desk.module.css";
 import s from "./landing.module.css";
 
 /**
@@ -71,7 +72,7 @@ export function Landing() {
         <header className={s.top}>
           <Link href="/" className={s.mark} aria-label="Court Vision">
             <span aria-hidden>
-              COURT<span className={s.markAccent}>VISION</span>
+              COURT<span className={`${s.markAccent} ${dk.markCane}`}>VISION</span>
             </span>
           </Link>
           <nav className={s.topNav} aria-label="Account">
@@ -122,7 +123,7 @@ export function Landing() {
 
       <footer className={s.footer}>
         <span className={s.footMark} aria-hidden>
-          COURT<span className={s.markAccent}>VISION</span>
+          COURT<span className={`${s.markAccent} ${dk.markCane}`}>VISION</span>
         </span>
         <nav className={s.footNav} aria-label="More">
           <Link href="/scout">Scout</Link>
