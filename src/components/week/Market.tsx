@@ -95,6 +95,31 @@ interface MarketProps {
   onHover: (pick: MarketPick | null) => void;
   onPin: (pick: MarketPick | null) => void;
   onClose: () => void;
+  /**
+   * Drawn in place under its own row (a phone's daily lineups) rather than as a
+   * pane at the edge: that row is its head, saying what is here and closing it.
+   */
+  inline?: boolean;
+}
+
+/** What the market holds, in words: its head's line, and a phone's market row. */
+export function marketSummary({
+  mode,
+  pool,
+  daily,
+  breakouts,
+  room,
+}: {
+  mode: MarketMode;
+  pool: StreamerPlayer[];
+  daily: StreamerPlayer[];
+  breakouts: BreakoutCandidateResp[];
+  room: number;
+}): string {
+  return (
+    (mode === "breakouts" ? `${breakouts.length} candidates` : `${(mode === "day" ? daily : pool).length} free agents`) +
+    (room > 0 ? ` · ${room} open roster spot${room === 1 ? "" : "s"}` : "")
+  );
 }
 
 interface Ranked {
@@ -103,7 +128,7 @@ interface Ranked {
 }
 
 export function MarketPane(props: MarketProps) {
-  const { days, todayIndex, open, mode, onMode, day, onDay, pool, daily, evaluate, drops, heldDrops, room, seasonOf, pinned, onHover, onPin, onClose } = props;
+  const { days, todayIndex, open, mode, onMode, day, onDay, pool, daily, evaluate, drops, heldDrops, room, seasonOf, pinned, onHover, onPin, onClose, inline = false } = props;
   const [filters, setFilters] = useState<MarketFilters>(DEFAULT_FILTERS);
   const set = (patch: Partial<MarketFilters>) => setFilters((f) => ({ ...f, ...patch }));
   const target = mode === "day" ? day : null;
@@ -132,10 +157,11 @@ export function MarketPane(props: MarketProps) {
 
   return (
     <motion.aside
-      className={s.market}
+      className={inline ? `${s.market} ${s.marketInline}` : s.market}
       data-market
       aria-label="Market"
-      initial={{ opacity: 0, x: 16 }}
+      // In place it opens with its row's drawer, which moves it already.
+      initial={inline ? false : { opacity: 0, x: 16 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ type: "spring", stiffness: 420, damping: 38 }}
       onMouseLeave={() => onHover(null)}
@@ -159,20 +185,19 @@ export function MarketPane(props: MarketProps) {
         }
       }}
     >
-      <div className={s.marketHead}>
-        <span className={dk.label} style={{ color: "var(--text)" }}>
-          Market
-        </span>
-        <span className={dk.sub}>
-          {mode === "breakouts" ? `${props.breakouts.length} candidates` : `${(mode === "day" ? daily : pool).length} free agents`}
-          {room > 0 ? ` · ${room} open roster spot${room === 1 ? "" : "s"}` : ""}
-        </span>
-        <span className={dk.spacer} />
-        <span className={dk.kbd}>P</span>
-        <button type="button" className={dk.iconBtn} onClick={onClose} aria-label="Close the market" title="Close (P)">
-          <X size={14} />
-        </button>
-      </div>
+      {inline ? null : (
+        <div className={s.marketHead}>
+          <span className={dk.label} style={{ color: "var(--text)" }}>
+            Market
+          </span>
+          <span className={dk.sub}>{marketSummary({ mode, pool, daily, breakouts: props.breakouts, room })}</span>
+          <span className={dk.spacer} />
+          <span className={dk.kbd}>P</span>
+          <button type="button" className={dk.iconBtn} onClick={onClose} aria-label="Close the market" title="Close (P)">
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       <div className={s.marketBar}>
         <div className={dk.rail} role="radiogroup" aria-label="Market mode">
@@ -268,7 +293,13 @@ export function MarketPane(props: MarketProps) {
         </span>
       </div>
 
-      <div className={s.marketList} role="list">
+      <div
+        className={s.marketList}
+        role="list"
+        // In place, a press keeps the focus where it is: focusing a row scrolls it into view first,
+        // and the release then lands on the row that moved under the finger.
+        onMouseDown={inline ? (e) => e.preventDefault() : undefined}
+      >
         {loading && (mode === "breakouts" ? breakoutRows.length === 0 : ranked.length === 0) ? (
           Array.from({ length: 8 }, (_, i) => (
             <div key={i} className={s.marketRow} style={{ opacity: 1 - i * 0.1 }}>

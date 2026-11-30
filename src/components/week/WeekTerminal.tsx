@@ -66,7 +66,7 @@ import {
 } from "@/lib/daily-actions";
 import { Bar, EmptyState, LoadingGrid, StatusLine, Tape, Toolbar, type WeekView } from "./Chrome";
 import { MatchupView } from "./MatchupView";
-import { MarketPane, type MarketMode, type MarketPick } from "./Market";
+import { MarketPane, marketSummary, type MarketMode, type MarketPick } from "./Market";
 import { NO_DROP, addsCountFrom, dropCandidates, firstTipAt, gainOf, oneDayTarget, openSpots, rosterRoom } from "@/lib/market";
 import { dropBlockedReason, unstageEverywhere, withoutDropped, type DropLeave } from "@/lib/drops";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -85,6 +85,7 @@ import { buildRace, categoryRace, categoryRacePoints } from "@/lib/matchup-race"
 import { MoveMenu, ReplaceMenu, type MoveTarget, type ReplaceOption } from "./Menus";
 import { WeekGrid, type Cursor, type DragApi, type DropTarget } from "./WeekGrid";
 import { DailyGrid, type SeatDragApi } from "./DailyGrid";
+import { PhoneDays } from "./PhoneDays";
 import type { TerminalData } from "./WeekPage";
 import { monthDay, shortName, signed, whenTime } from "./format";
 import dk from "@/components/desk/desk.module.css";
@@ -92,6 +93,7 @@ import s from "./week.module.css";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { useLatestCallback } from "@/hooks/useLatestCallback";
 import { useViewerZone } from "@/hooks/useViewerZone";
+import { usePhone } from "@/hooks/usePhone";
 
 const NO_STAGING: Staged = {};
 const NO_DAYS: ReadonlySet<number> = new Set();
@@ -193,6 +195,10 @@ export function WeekTerminal({
   // "daily": every day's lineup side by side; "players": one row per player across the week;
   // "matchup": one day, your lineup against the opponent's, box scores live.
   const [view, setView] = useState<View>(initialView);
+  // At phone width the daily lineups show one day at a time (`PhoneDays`): a player's menu and the
+  // market open in place, under his row and under their own row, rather than beside the grid.
+  const phone = usePhone();
+  const phoneDaily = phone && view === "daily";
 
   // ---- staging: moves per day, kept only while they still differ from that day's lineup ----
   const [stagedByDay, setStagedByDay] = useState<Record<number, Staged>>({});
@@ -759,8 +765,16 @@ export function WeekTerminal({
     [rowByKey, anchorFor, viewDay]
   );
   const openSeat = useCallback(
-    (playerId: number, day: number, el: HTMLElement) => openMove(`player-${playerId}`, el, day),
-    [openMove]
+    (playerId: number, day: number, el: HTMLElement) => {
+      // A phone's drawer has no outside to tap: his row shuts it again.
+      if (phoneDaily && menu?.day === day && menu.rowKey === `player-${playerId}`) {
+        setMenu(null);
+        setHover(null);
+        return;
+      }
+      openMove(`player-${playerId}`, el, day);
+    },
+    [openMove, phoneDaily, menu]
   );
   const { requestStreamers } = data;
   // In the daily view a later day's column schedules the pickup for that day.
@@ -783,6 +797,15 @@ export function WeekTerminal({
     setMenu(null);
     setHover(null);
   }, []);
+  // A drawer belongs to its day's page, and a menu to the layout it opened in.
+  useEffect(() => closeMenu(), [phoneDaily, closeMenu]);
+  const showDay = useCallback(
+    (day: number) => {
+      setFocusPick(day);
+      if (menu && menu.day !== day) closeMenu();
+    },
+    [menu, closeMenu]
+  );
 
   const menuRow = menu ? rowByKey(menu.rowKey) : null;
   const menuPlayer = menuRow?.player ?? null;
@@ -1569,6 +1592,12 @@ export function WeekTerminal({
   useEffect(() => {
     if (!grid) return;
     const onKey = (e: KeyboardEvent) => {
+      // A drawer leaves the focus where it was (Menus' Shell), so its Escape can arrive here instead.
+      if (menu && phoneDaily && !confirm && !laneFor && e.key === "Escape" && !e.defaultPrevented) {
+        e.preventDefault();
+        closeMenu();
+        return;
+      }
       if (menu || confirm || laneFor || e.defaultPrevented) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       // Keys typed in a field or a menu belong to it (a menu's Enter also reaches
@@ -1781,7 +1810,7 @@ export function WeekTerminal({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [grid, menu, confirm, cursor, viewable, viewableList, viewDay, view, focusDay, defaultFocus, root, openMove, openReplace, autoslot, autoslotWeek, toggleTheme, toggleMode, toggleView, toggleMarket, streamable, toggleDrop, toggleProtect, toggleStats, stats, laneFor, tapeBox, data.actions]);
+  }, [grid, menu, phoneDaily, closeMenu, confirm, cursor, viewable, viewableList, viewDay, view, focusDay, defaultFocus, root, openMove, openReplace, autoslot, autoslotWeek, toggleTheme, toggleMode, toggleView, toggleMarket, streamable, toggleDrop, toggleProtect, toggleStats, stats, laneFor, tapeBox, data.actions]);
 
   // ---- render ----
   const liveMine = grid && todayIndex != null ? grid.rows.filter((r) => r.player && r.cells[todayIndex]?.state === "live").length : 0;
@@ -1820,6 +1849,150 @@ export function WeekTerminal({
           ? "Planned: the best lineup for that day's games"
           : "Later days show the best lineup for their games"
         : "Each day as set on ESPN";
+
+  // A player's menu: beside his spot, or (a phone's daily lineups) a drawer under his row. From his
+  // moves, Replace opens the free agents in the same place, and Back returns to his moves.
+  const playerMenu =
+    menu?.type === "move" && menuPlayer && moveInfo ? (
+      <MoveMenu
+        anchor={menu.anchor}
+        inline={phoneDaily}
+        container={root}
+        onClose={closeMenu}
+        player={menuPlayer}
+        currentSlot={`${dayLabel(moveInfo.day)} · ${menuRow?.slot ?? ""}`}
+        targets={moveInfo.targets}
+        blocked={moveInfo.blocked}
+        scheduleFor={(() => {
+          const from = replaceFrom(menu.day);
+          return from != null ? source?.days[from]?.dow ?? null : null;
+        })()}
+        drop={
+          dropInfo
+            ? {
+                name: shortName(menuPlayer.name),
+                delta: dropInfo.delta,
+                note: dropInfo.note,
+                staged: dropInfo.dropped,
+                onToggle: () => {
+                  toggleDrop(menuPlayer.id);
+                  closeMenu();
+                },
+              }
+            : null
+        }
+        onStream={
+          streamable(menuPlayer.id) === null
+            ? () => {
+                const who = { id: menuPlayer.id, name: menuPlayer.name };
+                closeMenu();
+                setLaneFor(who);
+              }
+            : undefined
+        }
+        streamThrough={lastDow}
+        streamNote={streamable(menuPlayer.id)}
+        protect={
+          canProtect
+            ? {
+                on: protectedIds.has(menuPlayer.id),
+                busy: data.protecting != null,
+                onToggle: () => {
+                  toggleProtect(menuPlayer.id);
+                  closeMenu();
+                },
+              }
+            : null
+        }
+        onPick={(slot) => {
+          stageOneOn(moveInfo.day, menuPlayer.id, slot);
+          closeMenu();
+        }}
+        onStats={() => {
+          setStats({ id: menuPlayer.id });
+          closeMenu();
+        }}
+        onReplace={() => {
+          const key = menu.rowKey;
+          const anchor = menu.anchor;
+          const day = menu.day;
+          closeMenu();
+          openReplace(key, anchor, day);
+        }}
+      />
+    ) : menu?.type === "replace" && menuPlayer && source ? (
+      <ReplaceMenu
+        anchor={menu.anchor}
+        inline={phoneDaily}
+        onBack={
+          phoneDaily
+            ? () => {
+                setHover(null);
+                setMenu((m) => (m ? { ...m, type: "move", from: null } : m));
+              }
+            : undefined
+        }
+        container={root}
+        onClose={closeMenu}
+        player={menuPlayer}
+        days={source.days}
+        options={replaceOptions}
+        loading={data.streamersLoading}
+        highlighted={hover?.faId ?? null}
+        from={menu.from}
+        addFrom={addFrom}
+        onHighlight={(id) => setHover(id != null ? { faId: id, replaces: menuPlayer.id, from: menu.from } : null)}
+        onPick={(fa) => {
+          pin({ faId: fa.player_id, replaces: menuPlayer.id, from: menu.from });
+          closeMenu();
+        }}
+      />
+    ) : null;
+
+  // The market: a pane at the work area's edge, or (a phone's daily lineups) a drawer under its own row.
+  const marketPane =
+    marketOpen && grid && source ? (
+      <MarketPane
+        inline={phoneDaily}
+        days={grid.days}
+        todayIndex={todayIndex}
+        open={marketOpenSpots}
+        addFrom={addFrom}
+        lineupMode={mode}
+        mode={marketMode}
+        onMode={setMarketMode}
+        day={marketDay}
+        // A phone's pager moves with it, so a drawer left on the old day closes (showDay).
+        onDay={phoneDaily ? showDay : (d) => setFocusPick(d)}
+        pool={data.streamers}
+        poolLoading={data.streamersLoading}
+        daily={data.daily}
+        dailyLoading={data.dailyLoading}
+        breakouts={data.breakouts}
+        breakoutsLoading={data.breakoutsLoading}
+        evaluate={evaluate}
+        drops={marketDrops}
+        allDrops={marketAllDrops}
+        heldDrops={heldDrops}
+        room={marketRoom}
+        nameOf={nameOf}
+        avgOf={avgOf}
+        seasonOf={seasonOf}
+        pinned={pinned}
+        pinnedBlocked={swap?.blocked ?? null}
+        scheduled={scheduledFa}
+        // A pick keeps its day while it stays on the same free agent; a new one is made now.
+        onHover={(pick: MarketPick | null) => setHover(pick ? { ...pick, from: pinned?.faId === pick.faId ? pinned.from : null } : null)}
+        onPin={(pick: MarketPick | null) => {
+          setHover(null);
+          pin(pick ? { ...pick, from: pinned?.faId === pick.faId ? pinned.from : null } : null);
+        }}
+        onClose={closeMarket}
+        statsId={stats?.id ?? null}
+        statsFollow={statsView?.kind === "fa"}
+        onStats={(fa) => setStats(fa ? { id: fa.player_id, fa } : null)}
+      />
+    ) : null;
 
   let body: React.ReactNode;
   if (data.status === "signed-out") {
@@ -1940,6 +2113,8 @@ export function WeekTerminal({
           onView={chooseView}
           market={marketOpen}
           onMarket={toggleMarket}
+          // A phone's daily lineups carry the market as a row of their own, above the day.
+          marketButton={!phoneDaily}
         />
         <div className={s.work}>
         {/* An open tray floats over the view's bottom; the view scrolls its last rows clear of it. */}
@@ -1956,6 +2131,45 @@ export function WeekTerminal({
             todayIndex={todayIndex}
             onDay={(d) => setFocusPick(d)}
             onPlayer={toggleStats}
+          />
+        ) : phoneDaily ? (
+          <PhoneDays
+            grid={grid}
+            todayIndex={todayIndex}
+            boards={boards}
+            day={focusDay ?? defaultFocus}
+            onDay={showDay}
+            heat={heat}
+            onSeat={openSeat}
+            pickups={pickupRows}
+            onPreviewPickup={previewPickup}
+            onCancelPickup={data.cancelPickup}
+            cancelling={data.cancelling}
+            lanes={laneModels}
+            holds={data.holds}
+            onClearHold={data.clearHold}
+            clearingHold={data.clearingHold}
+            protectedIds={protectedIds}
+            drawer={
+              menu && playerMenu && menuPlayer
+                ? {
+                    day: menu.day,
+                    playerId: menuPlayer.id,
+                    slotKey: menu.anchor.closest<HTMLElement>("[data-slotkey]")?.dataset.slotkey ?? null,
+                    kind: menu.type,
+                    node: playerMenu,
+                  }
+                : null
+            }
+            market={{
+              open: marketOpen,
+              onToggle: toggleMarket,
+              summary:
+                marketOpen || data.streamers.length
+                  ? marketSummary({ mode: marketMode, pool: data.streamers, daily: data.daily, breakouts: data.breakouts, room: marketRoom })
+                  : "Free agents, ranked by what they add to your week",
+              node: marketPane,
+            }}
           />
         ) : view === "daily" ? (
           <DailyGrid
@@ -2052,46 +2266,7 @@ export function WeekTerminal({
             onClose={() => setStats(null)}
           />
         ) : null}
-        {marketOpen ? (
-          <MarketPane
-            days={grid.days}
-            todayIndex={todayIndex}
-            open={marketOpenSpots}
-            addFrom={addFrom}
-            lineupMode={mode}
-            mode={marketMode}
-            onMode={setMarketMode}
-            day={marketDay}
-            onDay={(d) => setFocusPick(d)}
-            pool={data.streamers}
-            poolLoading={data.streamersLoading}
-            daily={data.daily}
-            dailyLoading={data.dailyLoading}
-            breakouts={data.breakouts}
-            breakoutsLoading={data.breakoutsLoading}
-            evaluate={evaluate}
-            drops={marketDrops}
-            allDrops={marketAllDrops}
-            heldDrops={heldDrops}
-            room={marketRoom}
-            nameOf={nameOf}
-            avgOf={avgOf}
-            seasonOf={seasonOf}
-            pinned={pinned}
-            pinnedBlocked={swap?.blocked ?? null}
-            scheduled={scheduledFa}
-            // A pick keeps its day while it stays on the same free agent; a new one is made now.
-            onHover={(pick: MarketPick | null) => setHover(pick ? { ...pick, from: pinned?.faId === pick.faId ? pinned.from : null } : null)}
-            onPin={(pick: MarketPick | null) => {
-              setHover(null);
-              pin(pick ? { ...pick, from: pinned?.faId === pick.faId ? pinned.from : null } : null);
-            }}
-            onClose={closeMarket}
-            statsId={stats?.id ?? null}
-            statsFollow={statsView?.kind === "fa"}
-            onStats={(fa) => setStats(fa ? { id: fa.player_id, fa } : null)}
-          />
-        ) : null}
+        {phoneDaily ? null : marketPane}
         </div>
       </>
     );
@@ -2117,92 +2292,7 @@ export function WeekTerminal({
       {body}
       <StatusLine watch={data.updatedFrom} demo={data.demo} note={trip?.staged && trip.alone && !trayEmpty ? "From Home · send this and you go back to your teams" : null} />
 
-      {menu?.type === "move" && menuPlayer && moveInfo ? (
-        <MoveMenu
-          anchor={menu.anchor}
-          container={root}
-          onClose={closeMenu}
-          player={menuPlayer}
-          currentSlot={`${dayLabel(moveInfo.day)} · ${menuRow?.slot ?? ""}`}
-          targets={moveInfo.targets}
-          blocked={moveInfo.blocked}
-          scheduleFor={(() => {
-            const from = replaceFrom(menu.day);
-            return from != null ? source?.days[from]?.dow ?? null : null;
-          })()}
-          drop={
-            dropInfo
-              ? {
-                  name: shortName(menuPlayer.name),
-                  delta: dropInfo.delta,
-                  note: dropInfo.note,
-                  staged: dropInfo.dropped,
-                  onToggle: () => {
-                    toggleDrop(menuPlayer.id);
-                    closeMenu();
-                  },
-                }
-              : null
-          }
-          onStream={
-            streamable(menuPlayer.id) === null
-              ? () => {
-                  const who = { id: menuPlayer.id, name: menuPlayer.name };
-                  closeMenu();
-                  setLaneFor(who);
-                }
-              : undefined
-          }
-          streamThrough={lastDow}
-          streamNote={streamable(menuPlayer.id)}
-          protect={
-            canProtect
-              ? {
-                  on: protectedIds.has(menuPlayer.id),
-                  busy: data.protecting != null,
-                  onToggle: () => {
-                    toggleProtect(menuPlayer.id);
-                    closeMenu();
-                  },
-                }
-              : null
-          }
-          onPick={(slot) => {
-            stageOneOn(moveInfo.day, menuPlayer.id, slot);
-            closeMenu();
-          }}
-          onStats={() => {
-            setStats({ id: menuPlayer.id });
-            closeMenu();
-          }}
-          onReplace={() => {
-            const key = menu.rowKey;
-            const anchor = menu.anchor;
-            const day = menu.day;
-            closeMenu();
-            openReplace(key, anchor, day);
-          }}
-        />
-      ) : null}
-      {menu?.type === "replace" && menuPlayer && source ? (
-        <ReplaceMenu
-          anchor={menu.anchor}
-          container={root}
-          onClose={closeMenu}
-          player={menuPlayer}
-          days={source.days}
-          options={replaceOptions}
-          loading={data.streamersLoading}
-          highlighted={hover?.faId ?? null}
-          from={menu.from}
-          addFrom={addFrom}
-          onHighlight={(id) => setHover(id != null ? { faId: id, replaces: menuPlayer.id, from: menu.from } : null)}
-          onPick={(fa) => {
-            pin({ faId: fa.player_id, replaces: menuPlayer.id, from: menu.from });
-            closeMenu();
-          }}
-        />
-      ) : null}
+      {phoneDaily ? null : playerMenu}
 
       <LaneSheet
         player={laneFor}

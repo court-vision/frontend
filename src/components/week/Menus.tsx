@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
-import { BarChart3, Radio, Repeat2, Shield, ShieldOff, Undo2, UserMinus } from "lucide-react";
+import { BarChart3, ChevronLeft, Radio, Repeat2, Shield, ShieldOff, Undo2, UserMinus, X } from "lucide-react";
 import { slotName } from "@/lib/lineup-editor";
 import { faValue } from "@/lib/live-prices";
 import type { SourcePlayer, WeekDay } from "@/lib/week-grid";
@@ -17,9 +17,34 @@ interface Anchored {
   anchor: HTMLElement;
   container: HTMLElement | null;
   onClose: () => void;
+  /**
+   * Drawn in place, as a phone's drawer under the player's row, rather than
+   * floated beside `anchor`: the grid around it places it and opens it.
+   */
+  inline?: boolean;
 }
 
-function Shell({ anchor, container, onClose, wide, children }: Anchored & { wide?: boolean; children: React.ReactNode }) {
+function Shell({ anchor, container, onClose, wide, inline, children }: Anchored & { wide?: boolean; children: React.ReactNode }) {
+  if (inline) {
+    return (
+      <div
+        className={s.drawerMenu}
+        // A press keeps the focus where it is (the field aside): a browser that focuses the list it
+        // lands in scrolls that list into view first, and the release then finds another item there.
+        onMouseDown={(e) => {
+          if (!(e.target as HTMLElement).closest("input")) e.preventDefault();
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape") return;
+          e.preventDefault();
+          e.stopPropagation();
+          onClose();
+        }}
+      >
+        {children}
+      </div>
+    );
+  }
   return (
     <Popover.Root open onOpenChange={(open) => !open && onClose()}>
       <Popover.Anchor virtualRef={{ current: anchor }} />
@@ -36,6 +61,15 @@ function Shell({ anchor, container, onClose, wide, children }: Anchored & { wide
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
+  );
+}
+
+/** The drawer's own way shut: a phone has no outside to tap. */
+function DrawerClose({ onClose }: { onClose: () => void }) {
+  return (
+    <button type="button" className={`${dk.iconBtn} ${s.drawerClose}`} onClick={onClose} aria-label="Close">
+      <X size={16} />
+    </button>
   );
 }
 
@@ -118,7 +152,12 @@ export function MoveMenu({
   // Protected, he can't be replaced, dropped or streamed over: one line says so in place of the three.
   const shielded = !!protect?.on && !staged;
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.focus(), []);
+  const { inline, onClose } = shell;
+  // Typed letters reach the menu. Not a drawer's: a phone types nothing here, and cmdk, seeing its
+  // own root focused, would move the focus to its list on each pick, scrolling the page under the finger.
+  useEffect(() => {
+    if (!inline) ref.current?.focus();
+  }, [inline]);
   // The letters on the items work here too, as they do on the grid.
   const shortcuts: Record<string, (() => void) | undefined> = {
     r: shielded ? undefined : onReplace,
@@ -133,6 +172,8 @@ export function MoveMenu({
         ref={ref}
         loop
         label={`Move ${player.name}`}
+        // A finger has no hover to pick an item by: a drawer's item is picked by its tap alone.
+        disablePointerSelection={inline}
         style={{ outline: "none" }}
         onKeyDown={(e) => {
           if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -144,22 +185,32 @@ export function MoveMenu({
           run();
         }}
       >
-        <div className={dk.menuHead} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <Headshot nbaId={player.nbaId} name={player.name} size={34} />
-          <span className={s.who}>
-            <span className={dk.menuTitle}>{player.name}</span>
+        {inline ? (
+          // His row is right above, face and name: the drawer says only where he sits.
+          <div className={`${dk.menuHead} ${s.drawerHead}`}>
             <span className={dk.sub}>
               {currentSlot} · {player.team} · {pts(player.avg)} proj
             </span>
-          </span>
-        </div>
+            <DrawerClose onClose={onClose} />
+          </div>
+        ) : (
+          <div className={dk.menuHead} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <Headshot nbaId={player.nbaId} name={player.name} size={34} />
+            <span className={s.who}>
+              <span className={dk.menuTitle}>{player.name}</span>
+              <span className={dk.sub}>
+                {currentSlot} · {player.team} · {pts(player.avg)} proj
+              </span>
+            </span>
+          </div>
+        )}
         <Command.List className={dk.menuList}>
           {staged ? (
             <Command.Group heading={<span className={`${dk.label} ${dk.menuGroupLabel}`}>Staged to drop · leaves the roster when you send</span>}>
               <Command.Item value="undrop" className={dk.menuItem} onSelect={drop!.onToggle}>
                 <Undo2 size={14} style={{ color: "var(--text-2)" }} />
                 <span className={dk.grow}>Keep {drop!.name}</span>
-                <span className={dk.kbd}>X</span>
+                {inline ? null : <span className={dk.kbd}>X</span>}
               </Command.Item>
             </Command.Group>
           ) : null}
@@ -193,7 +244,7 @@ export function MoveMenu({
               <span className={dk.grow}>
                 {scheduleFor ? `Replace him from ${scheduleFor} with a free agent…` : "Replace with a free agent…"}
               </span>
-              <span className={dk.kbd}>R</span>
+              {inline ? null : <span className={dk.kbd}>R</span>}
             </Command.Item>
           )}
           {drop && !staged && !shielded ? (
@@ -206,7 +257,7 @@ export function MoveMenu({
                 <span className={`${dk.chip} ${drop.delta > 0.05 ? dk.up : drop.delta < -0.05 ? dk.down : dk.flat}`}>
                   {signed(drop.delta)}
                 </span>
-                <span className={dk.kbd}>X</span>
+                {inline ? null : <span className={dk.kbd}>X</span>}
               </Command.Item>
             )
           ) : null}
@@ -214,7 +265,7 @@ export function MoveMenu({
             <Command.Item value="stream" className={dk.menuItem} onSelect={onStream}>
               <Radio size={14} style={{ color: "var(--accent)" }} />
               <span className={dk.grow}>Stream this spot{streamThrough ? ` through ${streamThrough}` : ""}…</span>
-              <span className={dk.kbd}>S</span>
+              {inline ? null : <span className={dk.kbd}>S</span>}
             </Command.Item>
           ) : streamNote ? (
             <div className={dk.menuEmpty}>{streamNote}</div>
@@ -230,14 +281,14 @@ export function MoveMenu({
                 {protect.on ? "Unprotect him" : "Protect him"}
                 <span className={dk.sub}>{protect.on ? " · droppable again" : " · never dropped"}</span>
               </span>
-              <span className={dk.kbd}>K</span>
+              {inline ? null : <span className={dk.kbd}>K</span>}
             </Command.Item>
           ) : null}
           {onStats ? (
             <Command.Item value="stats" className={dk.menuItem} onSelect={onStats}>
               <BarChart3 size={14} style={{ color: "var(--text-2)" }} />
               <span className={dk.grow}>His stats</span>
-              <span className={dk.kbd}>I</span>
+              {inline ? null : <span className={dk.kbd}>I</span>}
             </Command.Item>
           ) : null}
         </Command.List>
@@ -269,6 +320,8 @@ interface ReplaceMenuProps extends Anchored {
   from?: number | null;
   /** The first day an add made now counts (after today's first tip, tomorrow); null while today still counts. */
   addFrom?: number | null;
+  /** In a drawer: back to the player's moves, which it was opened from. */
+  onBack?: () => void;
 }
 
 export function ReplaceMenu({
@@ -281,8 +334,10 @@ export function ReplaceMenu({
   onPick,
   from = null,
   addFrom = null,
+  onBack,
   ...shell
 }: ReplaceMenuProps) {
+  const { inline, onClose } = shell;
   const upcoming = days.filter((d) => d.kind !== "past");
   const day = from != null ? days[from] : null;
   // The first day the pickup counts: his games before it are not his to play for you.
@@ -294,22 +349,48 @@ export function ReplaceMenu({
       <Command
         loop
         label={`Replace ${player.name}`}
+        disablePointerSelection={inline}
         value={highlighted != null ? `fa-${highlighted}` : ""}
-        onValueChange={(v) => onHighlight(v.startsWith("fa-") ? Number(v.slice(3)) : null)}
+        // A drawer previews nobody: with no hover, the first free agent would show in the grid as if
+        // he were the pick. A tap stages the one tapped.
+        onValueChange={(v) => !inline && onHighlight(v.startsWith("fa-") ? Number(v.slice(3)) : null)}
       >
-        <div className={dk.menuHead}>
-          <span className={dk.menuTitle}>
-            Replace {player.name}
-            {day ? ` from ${day.dow} ${monthDay(day.date)}` : ""}
-          </span>
-          <span className={dk.sub}>
-            {day
-              ? `A pickup made for you before ${day.dow}'s games: ${shortName(player.name)} plays until then · ⏎ to keep it`
-              : "Highlight a free agent to preview his week in the grid · ⏎ to keep it"}
-          </span>
-        </div>
-        <Command.Input autoFocus className={dk.menuInput} placeholder="Search free agents" />
-        <Command.List className={dk.menuList}>
+        {inline ? (
+          <div className={dk.menuHead} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            {onBack ? (
+              <button type="button" className={`${dk.iconBtn} ${s.drawerBack}`} onClick={onBack} aria-label={`Back to ${shortName(player.name)}'s moves`}>
+                <ChevronLeft size={16} />
+              </button>
+            ) : null}
+            <span className={s.who}>
+              <span className={dk.menuTitle}>
+                Replace {player.name}
+                {day ? ` from ${day.dow} ${monthDay(day.date)}` : ""}
+              </span>
+              <span className={dk.sub}>
+                {day
+                  ? `A pickup made for you before ${day.dow}'s games: ${shortName(player.name)} plays until then`
+                  : "Best for your week first · tap one to stage it in the tray"}
+              </span>
+            </span>
+            <DrawerClose onClose={onClose} />
+          </div>
+        ) : (
+          <div className={dk.menuHead}>
+            <span className={dk.menuTitle}>
+              Replace {player.name}
+              {day ? ` from ${day.dow} ${monthDay(day.date)}` : ""}
+            </span>
+            <span className={dk.sub}>
+              {day
+                ? `A pickup made for you before ${day.dow}'s games: ${shortName(player.name)} plays until then · ⏎ to keep it`
+                : "Highlight a free agent to preview his week in the grid · ⏎ to keep it"}
+            </span>
+          </div>
+        )}
+        {/* A phone's keyboard waits for a tap on the field: it would cover the list. */}
+        <Command.Input autoFocus={!inline} className={dk.menuInput} placeholder="Search free agents" />
+        <Command.List className={inline ? `${dk.menuList} ${s.drawerList}` : dk.menuList}>
           {loading ? <div className={dk.menuEmpty}>Loading free agents…</div> : null}
           <Command.Empty className={dk.menuEmpty}>No free agent matches.</Command.Empty>
           {options.map(({ fa, gain }) => {

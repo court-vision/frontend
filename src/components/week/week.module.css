@@ -3633,3 +3633,464 @@ button.marketRow:hover {
     display: none;
   }
 }
+
+/* ---------------------------------------------------------------- phone: one day at a time */
+
+/*
+ * A phone's daily lineups (`PhoneDays`): the market's row, the day's tabs, and
+ * the days as pages side by side that snap to one, all in one column that
+ * scrolls up and down. A swipe turns the page; the tabs stay put.
+ */
+.phoneWrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  background: var(--bg);
+}
+
+.workMain[data-tray-open="true"] .phoneWrap {
+  padding-bottom: var(--tray-h, 0px);
+  scroll-padding-bottom: var(--tray-h, 0px);
+}
+
+/* The market, folded to one row above the day; it opens downward. */
+.phoneMarketRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line-2);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.phoneMarketRow[aria-expanded="true"] {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.phoneMarketIcon {
+  flex: none;
+  color: var(--accent);
+}
+
+.phoneMarketSub {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.phoneChevron {
+  flex: none;
+  color: var(--text-2);
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.phoneChevron[data-open="true"] {
+  transform: rotate(180deg);
+}
+
+.phoneMarket {
+  overflow: hidden;
+  border-bottom: 1px solid var(--line-2);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* In place the market is as wide as the screen and as tall as it needs, its list held to part of it. */
+.marketInline {
+  flex: none;
+  width: auto;
+  border-left: 0;
+  box-shadow: none;
+}
+
+.marketInline .marketBar {
+  padding-top: 12px;
+}
+
+.marketInline .marketList {
+  flex: none;
+  max-height: min(56dvh, 520px);
+  overscroll-behavior: contain;
+}
+
+.marketInline .marketRow {
+  padding-left: 14px;
+  padding-right: 12px;
+}
+
+/* The day's tabs, pinned at the top while the lineup scrolls under them. */
+.phoneDayBar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  border-bottom: 1px solid var(--line-2);
+  background: var(--surface);
+}
+
+.phoneTabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 6px 6px 0;
+}
+
+.phoneTab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: calc(6px * var(--round, 1)) calc(6px * var(--round, 1)) 0 0;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.phoneTab[data-past="true"] {
+  color: var(--text-3);
+}
+
+.phoneTab[aria-selected="true"] {
+  color: var(--text);
+}
+
+/* The picked day: lit like the desktop's focused day, square where it meets the line under the tabs. */
+.phoneTabPill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border-top: 2px solid var(--accent);
+  background: var(--today-head-image, none), var(--today-head);
+}
+
+.phoneTabDow,
+.phoneTabDate {
+  position: relative;
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.phoneTabDow {
+  font-size: 11.5px;
+}
+
+.phoneTabDate {
+  font-size: 9.5px;
+  color: var(--text-3);
+}
+
+.phoneTab[data-today="true"] .phoneTabDate {
+  color: var(--accent);
+}
+
+.phoneDayLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px 0 16px;
+  border-top: 1px solid var(--line);
+  background: var(--today-head-image, none), var(--today-head);
+}
+
+.phoneScore {
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.phoneDayStats {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.phoneScore .vs {
+  font-size: 11px;
+}
+
+/* The days, a page each; a swipe moves one page and stops. */
+.pager {
+  display: flex;
+  align-items: flex-start;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.pager::-webkit-scrollbar {
+  display: none;
+}
+
+.page {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.page .pickupLane {
+  position: static;
+}
+
+.page .groupLabel {
+  padding: 0 0 0 12px;
+  border-right: 0;
+}
+
+.page .groupFill {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 12px 0 10px;
+  overflow: hidden;
+}
+
+.page .groupFill > span:not(.laneControls) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.page .row {
+  min-height: 52px;
+}
+
+.page .seatName {
+  padding-left: 10px;
+}
+
+.page .seatNameText {
+  font-size: 13.5px;
+}
+
+.page .seatSub {
+  font-size: 10.5px;
+}
+
+/* A phone's points column: the points (or the projection), and under them the minutes. */
+.cell.phoneValue {
+  align-items: flex-end;
+  padding: 0 12px 0 4px;
+  cursor: pointer;
+}
+
+.phonePts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.phonePtsMain {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.phoneValue[data-state="upcoming"] .phonePtsMain,
+.phoneValue[data-counts="false"] .phonePtsMain {
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.phonePtsSub {
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+}
+
+.phoneValue[data-tag="BENCH"]::after {
+  content: "";
+  position: absolute;
+  inset: 6px 6px 6px 8px;
+  border: 1px dashed color-mix(in srgb, var(--warn) 80%, transparent);
+  border-radius: calc(4px * var(--round, 1));
+  pointer-events: none;
+}
+
+/* A free agent in the preview: his whole row is in the preview's colour, the points too. */
+.cell.phoneValue[data-incoming="true"] {
+  background: var(--preview-soft);
+}
+
+.phoneValue[data-incoming="true"] .phonePtsMain {
+  color: var(--preview);
+}
+
+.phoneValue[data-tag="SITS"] .phonePtsMain {
+  text-decoration: line-through;
+}
+
+/* His row while his drawer is open: lit, and joined to the drawer under it. */
+.row[data-open="true"] {
+  border-bottom-color: transparent;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.row[data-open="true"] .seatName,
+.row[data-open="true"] .cell,
+.row[data-open="true"] .slotCell {
+  background: var(--surface);
+}
+
+.row[data-open="true"] .seatName[data-cursor="true"] {
+  box-shadow: none;
+}
+
+/* A player's drawer: his moves, or the free agents to replace him, opened under his row. */
+.drawer {
+  overflow: hidden;
+  border-bottom: 1px solid var(--line-2);
+  background: var(--surface);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.drawerMenu {
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+}
+
+.drawerMenu [cmdk-root] {
+  outline: none;
+}
+
+.drawerMenu [cmdk-item] {
+  min-height: 44px;
+}
+
+.drawerMenu [cmdk-input] {
+  height: 44px;
+  font-size: 16px; /* under 16px a phone zooms the page to type */
+}
+
+.drawerMenu .drawerHead {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px 2px 14px;
+}
+
+.drawerList {
+  max-height: min(52dvh, 440px);
+  overscroll-behavior: contain;
+}
+
+.drawerClose,
+.drawerBack {
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+
+.drawerClose {
+  margin-left: auto;
+}
+
+.drawerBack {
+  margin-left: -8px;
+}
+
+/* ---------------------------------------------------------------- phone: the tray and the stats pane */
+
+@media (max-width: 767.98px) {
+  /* The tray stacks: the days (scrolled sideways when there are many), the slider, then its buttons. */
+  .tray:not([data-collapsed="true"]) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px 10px 10px;
+  }
+
+  .trayCols {
+    grid-column: 1;
+    grid-row: 1;
+    justify-content: flex-start;
+  }
+
+  .trayCol {
+    flex-basis: min(240px, calc(100vw - 48px));
+  }
+
+  .trayCol[data-swap="true"] {
+    flex-basis: min(300px, calc(100vw - 32px));
+  }
+
+  .tray > .slide {
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+  }
+
+  .trayActions {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  /* A player's stats cover the work area rather than sit beside it: there is no beside. */
+  .work {
+    position: relative;
+  }
+
+  .statsPane {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    box-shadow: none;
+    border-left: 0;
+  }
+}
+
+/* A finger has no hover: the drawer lights the item being pressed, not the one cmdk picked first. */
+.drawerMenu [cmdk-item][data-selected="true"] {
+  background: transparent;
+}
+
+.drawerMenu [cmdk-item]:active {
+  background: var(--hover);
+}
+
+/* A lane's buttons are their icons on a phone (the names stay for screen readers): its summary gets the room. */
+.page .laneBtn {
+  gap: 0;
+  height: 28px;
+  padding: 0 7px;
+  font-size: 0;
+}
+
+.page .laneSummary {
+  padding-left: 0;
+}

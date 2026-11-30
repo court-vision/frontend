@@ -261,6 +261,8 @@ interface ToolbarProps {
   /** The market pane, open or not. */
   market: boolean;
   onMarket: () => void;
+  /** Whether the toolbar carries the market's button (a phone's daily lineups give it a row of their own). */
+  marketButton?: boolean;
 }
 
 export function Toolbar({
@@ -284,6 +286,7 @@ export function Toolbar({
   onView,
   market,
   onMarket,
+  marketButton = true,
 }: ToolbarProps) {
   return (
     <div className={s.toolbar}>
@@ -384,11 +387,13 @@ export function Toolbar({
         </button>
       ) : null}
       {note ? <span className={s.note}>{note}</span> : null}
-      <button type="button" className={`${dk.btn} ${market ? dk.toggleOn : ""}`} onClick={onMarket} aria-pressed={market} title="Free agents, ranked by what they add to your week (P)">
-        <Store size={13} />
-        Market
-        <span className={dk.kbd}>P</span>
-      </button>
+      {marketButton ? (
+        <button type="button" className={`${dk.btn} ${market ? dk.toggleOn : ""}`} onClick={onMarket} aria-pressed={market} title="Free agents, ranked by what they add to your week (P)">
+          <Store size={13} />
+          Market
+          <span className={dk.kbd}>P</span>
+        </button>
+      ) : null}
     </div>
   );
 }
