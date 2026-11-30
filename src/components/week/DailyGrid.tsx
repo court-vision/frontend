@@ -83,7 +83,7 @@ interface DailyGridProps {
 }
 
 /** The focused day's box score, in this order (FPTS follows). */
-const STATS: Array<{ key: string; label: string; get: (l: StatLine) => string }> = [
+export const STATS: Array<{ key: string; label: string; get: (l: StatLine) => string }> = [
   { key: "min", label: "MIN", get: (l) => (l.min != null ? String(l.min) : "—") },
   { key: "pts", label: "P", get: (l) => String(l.pts) },
   { key: "reb", label: "R", get: (l) => String(l.reb) },
@@ -477,7 +477,7 @@ const STATUS_TAG: Record<PickupView["status"], string> = {
   cancelled: "CANCELLED",
 };
 
-function PickupRow({
+export function PickupRow({
   pickup,
   days,
   focusDay,
@@ -485,6 +485,8 @@ function PickupRow({
   cancelling,
   onPreview,
   onCancel,
+  only = null,
+  narrow = false,
 }: {
   pickup: PickupView;
   days: Grid["days"];
@@ -493,6 +495,10 @@ function PickupRow({
   cancelling: boolean;
   onPreview?: (id: number | null) => void;
   onCancel?: (id: number) => void;
+  /** Draw this day alone (a phone's one day). */
+  only?: number | null;
+  /** The focused day's value column is narrow too (a phone): no room for the note. */
+  narrow?: boolean;
 }) {
   const pending = pickup.status === "pending";
   // A lane's pickup shows here when its lane has no row (it ended, or the lanes didn't load): say whose it is.
@@ -555,7 +561,9 @@ function PickupRow({
         </div>
       ) : (
         days.map((d, i) => {
+          if (only != null && i !== only) return null;
           const focused = i === focusDay;
+          const wide = focused && !narrow;
           const at = i === pickup.day;
           const after = i > pickup.day!;
           return (
@@ -581,13 +589,13 @@ function PickupRow({
                 ) : null}
               </div>
               <div
-                className={focused ? s.pickupStat : s.pickupValue}
+                className={wide ? s.pickupStat : s.pickupValue}
                 role="gridcell"
                 data-at={at}
                 data-today={d.index === todayIndex}
               >
                 {at ? (
-                  focused ? (
+                  wide ? (
                     <>
                       {status}
                       <span className={s.pickupNote}>{pickup.note ?? first ?? ""}</span>
@@ -610,13 +618,15 @@ function PickupRow({
 // One of Dime's holds: its player on the days it covers, with what it does and why
 // ---------------------------------------------------------------------------
 
-function HoldRow({
+export function HoldRow({
   hold,
   days,
   focusDay,
   todayIndex,
   clearing,
   onClear,
+  only = null,
+  narrow = false,
 }: {
   hold: TeamHold;
   days: Grid["days"];
@@ -624,6 +634,10 @@ function HoldRow({
   todayIndex: number | null;
   clearing: boolean;
   onClear?: (holdId: number) => void;
+  /** Draw this day alone (a phone's one day). */
+  only?: number | null;
+  /** The focused day's value column is narrow too (a phone): no room for the effect. */
+  narrow?: boolean;
 }) {
   const covered = new Set(holdDays(hold, days.map((d) => d.date)));
   const first = Math.min(...covered);
@@ -662,6 +676,7 @@ function HoldRow({
         </div>
       ) : (
         days.map((d, i) => {
+          if (only != null && i !== only) return null;
           const focused = i === focusDay;
           const on = covered.has(i);
           return (
@@ -674,10 +689,10 @@ function HoldRow({
                   </span>
                 ) : null}
               </div>
-              <div className={focused ? s.pickupStat : s.pickupValue} role="gridcell" data-today={d.index === todayIndex}>
+              <div className={focused && !narrow ? s.pickupStat : s.pickupValue} role="gridcell" data-today={d.index === todayIndex}>
                 {on && (focused || i === first) ? (
                   <>
-                    {focused ? <span className={s.pickupNote}>{hold.effect}</span> : null}
+                    {focused && !narrow ? <span className={s.pickupNote}>{hold.effect}</span> : null}
                     {clearing ? <span className={s.pickupStatus}>CLEARING</span> : clear}
                   </>
                 ) : null}
@@ -713,11 +728,13 @@ interface SeatPairProps {
   onHot: (day: number) => void;
   onCursor: (c: Cursor) => void;
   onSeat: (playerId: number, day: number, el: HTMLElement) => void;
+  /** A phone's one day: the whole name and his game, and the points in a narrow column (no box score). */
+  phone?: boolean;
 }
 
 const EMPTY_CELL: GridCell = { state: "none", value: null, opp: null, note: null, counts: false, tag: null };
 
-const SeatPair = memo(function SeatPair({
+export const SeatPair = memo(function SeatPair({
   def,
   seat,
   day,
@@ -734,8 +751,11 @@ const SeatPair = memo(function SeatPair({
   onHot,
   onCursor,
   onSeat,
+  phone = false,
 }: SeatPairProps) {
   const p = seat?.player ?? null;
+  // The whole name and his game: the focused day's, and a phone's one day.
+  const full = focused || phone;
   const canDrag = dnd && !!p && !locked && !seat?.incoming && !seat?.outgoing;
   const nameRef = useRef<HTMLDivElement | null>(null);
   const tz = useViewerZone();
@@ -800,12 +820,14 @@ const SeatPair = memo(function SeatPair({
         }
       >
         {p ? (
-          // Keyed by day and player, so a move slides him to his new spot in that day's column.
-          <motion.span layoutId={`seat-${day}-${p.id}`} transition={SEAT_SPRING} className={s.seatWho}>
-            {focused ? <Headshot nbaId={p.nbaId} name={p.name} size={24} /> : null}
+          // Keyed by day and player, so a move slides him to his new spot in that day's column. Keyed by
+          // him in React too: a spot that changes hands mounts its new player fresh, rather than handing
+          // him the old one's span midway through its slide (it was left faded out, the spot looking empty).
+          <motion.span key={p.id} layoutId={`seat-${day}-${p.id}`} transition={SEAT_SPRING} className={s.seatWho}>
+            {full ? <Headshot nbaId={p.nbaId} name={p.name} size={phone ? 28 : 24} /> : null}
             <span className={s.who}>
-              <span className={s.seatNameText}>{focused ? p.name : shortName(p.name)}</span>
-              {focused ? (
+              <span className={s.seatNameText}>{full ? p.name : shortName(p.name)}</span>
+              {full ? (
                 <span className={s.seatSub}>
                   <span>{p.team}</span>
                   {cell.opp ? <span>{oppShort(cell.opp)}</span> : null}
@@ -828,7 +850,25 @@ const SeatPair = memo(function SeatPair({
           <span className={dk.sub}>—</span>
         )}
       </div>
-      {focused ? (
+      {phone ? (
+        <div
+          className={`${s.cell} ${s.seatValue} ${s.phoneValue}`}
+          role="gridcell"
+          data-day={day}
+          data-state={cell.state}
+          data-counts={cell.counts}
+          data-tag={cell.tag ?? undefined}
+          data-today={today}
+          data-incoming={seat?.incoming || undefined}
+          onClick={() => {
+            // The points are his too: a tap anywhere on his row opens him.
+            if (p && nameRef.current && !seat?.incoming && (!seat?.outgoing || seat.dropped)) onSeat(p.id, day, nameRef.current);
+          }}
+        >
+          {heatLevel > 0 ? <span className={s.heat} style={{ opacity: heatLevel }} /> : null}
+          <PhoneValue cell={cell} hasPlayer={!!p} />
+        </div>
+      ) : focused ? (
         <div
           ref={dropValue.setNodeRef}
           className={s.statCell}
@@ -897,6 +937,24 @@ function CompactValue({ cell }: { cell: GridCell }) {
     default:
       return <span className={s.cellMain}>{pts(cell.value)}</span>;
   }
+}
+
+/** A phone's one day: his points (or the projection ahead), and the minutes he played. */
+function PhoneValue({ cell, hasPlayer }: { cell: GridCell; hasPlayer: boolean }) {
+  if (!hasPlayer) return null;
+  if (cell.state === "none") return <span className={s.statNote}>no game</span>;
+  if (cell.state === "out") return <span className={s.statNote}>out</span>;
+  if (cell.state === "dnp") return <span className={s.statNote}>didn&apos;t play</span>;
+  const min = cell.line?.min;
+  return (
+    <span className={s.phonePts}>
+      <span className={s.phonePtsMain}>
+        {cell.state === "live" ? <span className={dk.liveDot} style={{ width: 5, height: 5 }} /> : null}
+        {pts(cell.value)}
+      </span>
+      <span className={s.phonePtsSub}>{cell.state === "upcoming" ? "proj" : min != null ? `${min} min` : "fpts"}</span>
+    </span>
+  );
 }
 
 /** The focused day: the box score so far, or the matchup and projection ahead. */

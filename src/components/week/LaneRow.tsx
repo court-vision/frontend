@@ -116,11 +116,17 @@ export function LaneRow({
   days,
   focusDay,
   todayIndex,
+  only = null,
+  narrow = false,
 }: {
   model: LaneRowModel;
   days: WeekDay[];
   focusDay: number | null;
   todayIndex: number | null;
+  /** Draw this day alone (a phone's one day). */
+  only?: number | null;
+  /** The focused day's value column is narrow too (a phone): the tag, not the note. */
+  narrow?: boolean;
 }) {
   const { lane, cells } = model;
   const previewable = lane.status === "active" && !!lane.projection;
@@ -139,8 +145,10 @@ export function LaneRow({
         </span>
       </div>
       {days.map((d, i) => {
+        if (only != null && i !== only) return null;
         const cell = cells[i];
         const focused = i === focusDay;
+        const wide = focused && !narrow;
         const today = d.index === todayIndex;
         const title = cell
           ? [cell.player.name, cell.state === "projected" ? "projected" : TAG[cell.state].toLowerCase(), cell.note].filter(Boolean).join(" · ")
@@ -162,13 +170,13 @@ export function LaneRow({
                 </>
               ) : null}
             </div>
-            <div className={focused ? s.pickupStat : s.pickupValue} role="gridcell" data-today={today}>
+            <div className={wide ? s.pickupStat : s.pickupValue} role="gridcell" data-today={today}>
               {cell ? (
                 cell.state === "projected" ? (
                   <span className={s.laneValue}>{cell.value != null && cell.value > 0 ? `+${pts(cell.value)}` : ""}</span>
                 ) : (
                   <span className={s.laneTag} data-state={cell.state}>
-                    {focused && cell.note ? cell.note : TAG[cell.state]}
+                    {wide && cell.note ? cell.note : TAG[cell.state]}
                   </span>
                 )
               ) : null}
