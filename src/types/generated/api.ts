@@ -10788,6 +10788,8 @@ export interface components {
             lineup_slot: string;
             /** Lineup Slot Id */
             lineup_slot_id: number;
+            /** Live Season */
+            live_season: number | null;
             /**
              * Locked
              * @default false
@@ -15266,6 +15268,8 @@ export interface components {
             end_date: string;
             /** Game Span */
             game_span: number;
+            /** Live As Of */
+            live_as_of: string | null;
             /** Matchup Number */
             matchup_number: number;
             mode: components["schemas"]["StreamerMode"];
@@ -15363,6 +15367,12 @@ export interface components {
             injured: boolean;
             /** Injury Status */
             injury_status: string | null;
+            /** Live Day */
+            live_day: number | null;
+            /** Live Values */
+            live_values: number[] | null;
+            /** Live Week */
+            live_week: number | null;
             /** Name */
             name: string;
             /** Nba Player Id */

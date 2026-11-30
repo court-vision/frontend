@@ -5,6 +5,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import { BarChart3, Radio, Repeat2, Shield, ShieldOff, Undo2, UserMinus } from "lucide-react";
 import { slotName } from "@/lib/lineup-editor";
+import { faValue } from "@/lib/live-prices";
 import type { SourcePlayer, WeekDay } from "@/lib/week-grid";
 import type { StreamerPlayer } from "@/types/streamer";
 import { Headshot } from "@/components/desk/Headshot";
@@ -266,6 +267,8 @@ interface ReplaceMenuProps extends Anchored {
   onPick: (fa: StreamerPlayer) => void;
   /** A pickup scheduled for this day (a day index) rather than made now. */
   from?: number | null;
+  /** The first day an add made now counts (after today's first tip, tomorrow); null while today still counts. */
+  addFrom?: number | null;
 }
 
 export function ReplaceMenu({
@@ -277,10 +280,15 @@ export function ReplaceMenu({
   onHighlight,
   onPick,
   from = null,
+  addFrom = null,
   ...shell
 }: ReplaceMenuProps) {
   const upcoming = days.filter((d) => d.kind !== "past");
   const day = from != null ? days[from] : null;
+  // The first day the pickup counts: his games before it are not his to play for you.
+  const start = from ?? addFrom;
+  const worths = new Map(options.map(({ fa }) => [fa.player_id, faValue(fa, null, start)]));
+  const live = options.filter(({ fa }) => worths.get(fa.player_id)?.live).length;
   return (
     <Shell {...shell} wide>
       <Command
@@ -307,6 +315,7 @@ export function ReplaceMenu({
           {options.map(({ fa, gain }) => {
             const playing = new Set(fa.game_days);
             const waivers = fa.acquisition_status === "waivers";
+            const worth = worths.get(fa.player_id) ?? faValue(fa, null, start);
             return (
               <Command.Item
                 key={fa.player_id}
@@ -328,12 +337,16 @@ export function ReplaceMenu({
                   {upcoming.map((d) => (
                     <span
                       key={d.index}
-                      className={`${s.gameTick} ${playing.has(d.index) && (from == null || d.index >= from) ? s.gameTickOn : ""}`}
+                      className={`${s.gameTick} ${playing.has(d.index) && (start == null || d.index >= start) ? s.gameTickOn : ""}`}
                     />
                   ))}
                 </span>
-                <span className={dk.mono} style={{ width: 40, textAlign: "right", color: "var(--text-2)" }}>
-                  {pts(fa.avg_points_last_n ?? fa.avg_points_season)}
+                <span
+                  className={dk.mono}
+                  style={{ width: 40, textAlign: "right", color: "var(--text-2)" }}
+                  title={worth.live ? "Expected points a game over the games this pickup reaches" : "Points a game: his recent average"}
+                >
+                  {pts(worth.value)}
                 </span>
                 <span
                   className={`${dk.chip} ${gain > 0.05 ? dk.up : gain < -0.05 ? dk.down : dk.flat}`}
@@ -346,7 +359,12 @@ export function ReplaceMenu({
           })}
         </Command.List>
         <div className={dk.menuFoot}>
-          Sorted by projected change to your week · bars are his games left · column is his recent average
+          Sorted by projected change to your week · bars are his games left · column is{" "}
+          {live === 0
+            ? "his recent average"
+            : live === options.length
+              ? "his expected points a game"
+              : "his expected points a game, or his recent average where he has no price"}
         </div>
       </Command>
     </Shell>
