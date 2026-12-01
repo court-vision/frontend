@@ -377,10 +377,12 @@ class ApiClient {
 
   /**
    * One team's activity log: what was done on it over the last week and by what, newest first
-   * (the Home desk's team page). The server reads rows it already keeps and asks no provider.
+   * (the Home desk's team page). The server reads rows it already keeps and, asked here, ESPN's
+   * own list of the team's moves, so a move made on ESPN itself is in the log too. `espn_read`
+   * says whether ESPN could be read; the log comes back either way.
    */
   async getTeamActivity(getToken: GetTokenFn, teamId: number, opts?: RequestOptions): Promise<TeamActivityData> {
-    const env = await fetchJson<TeamActivityResponse>(`${TEAMS_API}/${teamId}/activity`, { ...opts, getToken });
+    const env = await fetchJson<TeamActivityResponse>(`${TEAMS_API}/${teamId}/activity?espn=true`, { ...opts, getToken });
     return unwrap(env);
   }
 

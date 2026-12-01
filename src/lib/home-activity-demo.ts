@@ -2,10 +2,10 @@
  * The Home demo's activity logs: the last few days on each of its five made-up teams, written
  * to fit what the demo's rows say tonight (auto-lineup set the lineups at 6:15, a lane keeps a
  * spot, Dime started Hartenstein for Antetokounmpo). Only what the real log can show is here:
- * roster writes, settled pickups, lane history, Dime's check-ins and the lineup alert email.
- * Nothing is real and nothing is sent anywhere.
+ * roster writes, settled pickups, lane history, Dime's check-ins, the lineup alert email and
+ * the moves made on ESPN itself. Nothing is real and nothing is sent anywhere.
  */
-import type { ActivityBy, ActivityCheckin, ActivityEntry, ActivityMove, ActivityWrite, TeamActivityData } from "@/types/team-activity";
+import type { ActivityBy, ActivityCheckin, ActivityEntry, ActivityEspn, ActivityMove, ActivityWrite, TeamActivityData } from "@/types/team-activity";
 import type { ScheduledPickup } from "@/types/scheduled-pickup";
 import type { StreamLaneEvent } from "@/types/stream-lane";
 import { HOME_DEMO_DATE, HOME_DEMO_NOW } from "./home-demo";
@@ -35,6 +35,7 @@ function entry(by: ActivityBy, kind: ActivityEntry["kind"], date: string, hhmm: 
     lane_event: null,
     checkin: null,
     email: null,
+    espn: null,
     ...rest,
   };
 }
@@ -118,6 +119,13 @@ function lane(date: string, hhmm: string, action: StreamLaneEvent["action"], spo
   });
 }
 
+/** A move made on ESPN itself, for `day` when it was set ahead. */
+function onEspn(date: string, hhmm: string, how: ActivityEspn["how"], moves: ActivityMove[], day: string = date): ActivityEntry {
+  // ESPN stores no role: the slots say who started and who sat
+  const plain = moves.map((m) => (m.action === "add" || m.action === "drop" ? m : { ...m, note: null }));
+  return entry("espn", "espn", date, hhmm, { nba_date: day, espn: { transaction_id: `demo-${nextId + 1}`, how, moves: plain } });
+}
+
 function checkin(date: string, hhmm: string, kind: ActivityCheckin["kind"], rest: Partial<ActivityCheckin> = {}): ActivityEntry {
   const state = rest.state ?? "done";
   return entry("dime", "checkin", date, hhmm, {
@@ -142,6 +150,8 @@ const ENTRIES: Record<number, ActivityEntry[]> = {
     write("auto_lineup", THU, "18:15", [start("Jaylen Brown", "SF"), sit("Tobias Harris", "OUT")], { emailed: true }),
     write("you", WED, "16:20", [start("Jarrett Allen", "C"), sit("LaMelo Ball", "no game today")]),
     write("auto_lineup", WED, "18:15", [], { status: "noop" }),
+    // Thursday's lineup set from ESPN's app the night before
+    onEspn(WED, "23:12", "roster", [start("Tobias Harris", "PF"), sit("Nic Claxton", "")], THU),
     write("auto_lineup", TUE, "18:15", [start("Jalen Suggs", "PG"), start("Nic Claxton", "C")], { emailed: true }),
     write("you", MON, "18:31", [start("Jaylen Brown", "SF"), start("Myles Turner", "C")]),
     entry("alerts", "email", MON, "18:16", { email: { type: "lineup_alert", moves: 2, unfilled: 0, outcome: "rejected", reason: "ESPN took too long to answer" } }),
@@ -162,7 +172,10 @@ const ENTRIES: Record<number, ActivityEntry[]> = {
     write("you", WED, "22:12", [add("Naz Reid"), drop("Jalen Williams")], { status: "rejected", error: "The player to drop is locked until his game ends" }),
     write("auto_lineup", WED, "18:15", [start("Jarrett Allen", "C"), sit("OG Anunoby", "no game today")], { emailed: true }),
     write("auto_lineup", TUE, "18:15", [start("Joel Embiid", "C")], { emailed: true }),
+    // A waiver claim ESPN ran overnight, and an add made in ESPN's app
+    onEspn(TUE, "04:31", "waiver", [add("Jalen Williams"), drop("Royce O'Neale")]),
     write("you", MON, "12:03", [add("Ausar Thompson"), drop("Day'Ron Sharpe")]),
+    onEspn(MON, "09:47", "free_agent", [add("Day'Ron Sharpe"), drop("Cason Wallace")]),
   ],
   // Set and Forget: Dime drives, so its check-ins and its own moves are the log
   30: [
@@ -189,5 +202,6 @@ export function demoActivity(teamId: number | null): TeamActivityData | null {
     since: new Date(HOME_DEMO_NOW - 7 * 86_400_000).toISOString(),
     entries: [...entries].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
     more: false,
+    espn_read: true,
   };
 }

@@ -272,7 +272,8 @@
               "scheduled_pickup",
               "stream_lane",
               "dime",
-              "alerts"
+              "alerts",
+              "espn"
             ],
             "title": "By",
             "type": "string"
@@ -309,6 +310,16 @@
               }
             ]
           },
+          "espn": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityEspn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -319,7 +330,8 @@
               "pickup",
               "lane",
               "checkin",
-              "email"
+              "email",
+              "espn"
             ],
             "title": "Kind",
             "type": "string"
@@ -391,9 +403,42 @@
           "pickup",
           "lane_event",
           "checkin",
-          "email"
+          "email",
+          "espn"
         ],
         "title": "ActivityEntry",
+        "type": "object"
+      },
+      "ActivityEspn": {
+        "properties": {
+          "how": {
+            "enum": [
+              "free_agent",
+              "waiver",
+              "roster"
+            ],
+            "title": "How",
+            "type": "string"
+          },
+          "moves": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ActivityMove"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
+          "transaction_id": {
+            "title": "Transaction Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transaction_id",
+          "how",
+          "moves"
+        ],
+        "title": "ActivityEspn",
         "type": "object"
       },
       "ActivityMove": {
@@ -33011,6 +33056,18 @@
             "title": "Entries",
             "type": "array"
           },
+          "espn_read": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ESPN's own list of the team's moves: true when all of the window was read, false when some or all of it couldn't be (the log then holds Court Vision's rows and whatever was read). Null when it wasn't asked for, or the team has no ESPN side to read",
+            "title": "Espn Read"
+          },
           "more": {
             "default": false,
             "title": "More",
@@ -33031,7 +33088,8 @@
           "as_of",
           "since",
           "entries",
-          "more"
+          "more",
+          "espn_read"
         ],
         "title": "TeamActivityData",
         "type": "object"
@@ -41618,7 +41676,7 @@
     },
     "/v1/internal/teams/{team_id}/activity": {
       "get": {
-        "description": "The team's log, newest first: each entry says what did it (`by`), what it is (`kind`)\nand carries that row: a roster write with its moves, a settled pickup, a lane's event,\none of Dime's check-ins or a lineup alert email.",
+        "description": "The team's log, newest first: each entry says what did it (`by`), what it is (`kind`)\nand carries that row: a roster write with its moves, a settled pickup, a lane's event,\none of Dime's check-ins, a lineup alert email or, with `espn`, a move made on ESPN itself.",
         "operationId": "team_activity_v1_internal_teams__team_id__activity_get",
         "parameters": [
           {
@@ -41656,6 +41714,18 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Also list the moves made on ESPN itself (reads ESPN's transaction list; `espn_read` says whether it could be read)",
+            "in": "query",
+            "name": "espn",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also list the moves made on ESPN itself (reads ESPN's transaction list; `espn_read` says whether it could be read)",
+              "title": "Espn",
+              "type": "boolean"
             }
           }
         ],
