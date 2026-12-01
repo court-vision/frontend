@@ -129,6 +129,431 @@
         "title": "AcquisitionState",
         "type": "object"
       },
+      "ActivityCheckin": {
+        "properties": {
+          "changes": {
+            "default": 0,
+            "title": "Changes",
+            "type": "integer"
+          },
+          "checkin_id": {
+            "title": "Checkin Id",
+            "type": "integer"
+          },
+          "decisions": {
+            "default": 0,
+            "title": "Decisions",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "morning",
+              "weekly",
+              "pre_lock",
+              "night",
+              "event",
+              "ask"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "manual": {
+            "default": false,
+            "title": "Manual",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "sent": {
+            "default": 0,
+            "title": "Sent",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "running",
+              "done",
+              "failed",
+              "missed",
+              "skipped"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "checkin_id",
+          "kind",
+          "state",
+          "manual",
+          "reason",
+          "decisions",
+          "changes",
+          "sent"
+        ],
+        "title": "ActivityCheckin",
+        "type": "object"
+      },
+      "ActivityEmail": {
+        "properties": {
+          "moves": {
+            "default": 0,
+            "title": "Moves",
+            "type": "integer"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "type": {
+            "enum": [
+              "lineup_alert",
+              "auto_lineup"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "unfilled": {
+            "default": 0,
+            "title": "Unfilled",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "type",
+          "moves",
+          "unfilled",
+          "outcome",
+          "reason"
+        ],
+        "title": "ActivityEmail",
+        "type": "object"
+      },
+      "ActivityEntry": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "enum": [
+              "you",
+              "auto_lineup",
+              "late_scratch",
+              "daily_actions",
+              "scheduled_pickup",
+              "stream_lane",
+              "dime",
+              "alerts"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "checkin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityCheckin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Dime's: the check-in conversation that explains it",
+            "title": "Conversation Id"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityEmail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "write",
+              "pickup",
+              "lane",
+              "checkin",
+              "email"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lane_event": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StreamLaneEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nba_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nba Date"
+          },
+          "pickup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduledPickup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A stream lane's entry: the player whose roster spot the lane streams (who held it when the lane started)",
+            "title": "Spot"
+          },
+          "write": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityWrite"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "nba_date",
+          "by",
+          "kind",
+          "conversation_id",
+          "spot",
+          "write",
+          "pickup",
+          "lane_event",
+          "checkin",
+          "email"
+        ],
+        "title": "ActivityEntry",
+        "type": "object"
+      },
+      "ActivityMove": {
+        "properties": {
+          "action": {
+            "enum": [
+              "start",
+              "bench",
+              "shift",
+              "add",
+              "drop"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "from_slot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Slot"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nba_player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nba Player Id"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Id"
+          },
+          "to_slot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Slot"
+          }
+        },
+        "required": [
+          "player_id",
+          "nba_player_id",
+          "name",
+          "action",
+          "from_slot",
+          "to_slot",
+          "note"
+        ],
+        "title": "ActivityMove",
+        "type": "object"
+      },
+      "ActivityWrite": {
+        "properties": {
+          "audit_id": {
+            "title": "Audit Id",
+            "type": "integer"
+          },
+          "emailed": {
+            "default": false,
+            "title": "Emailed",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "kind": {
+            "enum": [
+              "lineup",
+              "transaction"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "moves": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ActivityMove"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "applied",
+              "applied_unverified",
+              "rejected",
+              "failed",
+              "noop"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trigger"
+          }
+        },
+        "required": [
+          "audit_id",
+          "kind",
+          "status",
+          "moves",
+          "error",
+          "emailed",
+          "trigger"
+        ],
+        "title": "ActivityWrite",
+        "type": "object"
+      },
       "AdvancedStatsData": {
         "description": "Advanced stats from pipeline - always season-level.",
         "properties": {
@@ -32571,6 +32996,98 @@
         "title": "StreamingLineResp",
         "type": "object"
       },
+      "TeamActivityData": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "entries": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ActivityEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "more": {
+            "default": false,
+            "title": "More",
+            "type": "boolean"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "team_id",
+          "as_of",
+          "since",
+          "entries",
+          "more"
+        ],
+        "title": "TeamActivityData",
+        "type": "object"
+      },
+      "TeamActivityResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeamActivityData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "TeamActivityResp",
+        "type": "object"
+      },
       "TeamAddReq": {
         "properties": {
           "league_info": {
@@ -41096,6 +41613,82 @@
         "summary": "Get Daily Actions",
         "tags": [
           "lineup editor"
+        ]
+      }
+    },
+    "/v1/internal/teams/{team_id}/activity": {
+      "get": {
+        "description": "The team's log, newest first: each entry says what did it (`by`), what it is (`kind`)\nand carries that row: a roster write with its moves, a settled pickup, a lane's event,\none of Dime's check-ins or a lineup alert email.",
+        "operationId": "team_activity_v1_internal_teams__team_id__activity_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How far back to read",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "How far back to read",
+              "maximum": 14,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "At most this many entries, the newest",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 80,
+              "description": "At most this many entries, the newest",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamActivityResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Team Activity",
+        "tags": [
+          "team activity"
         ]
       }
     },

@@ -802,6 +802,109 @@
   line-height: 1.5;
 }
 
+/* the picked team's own log: a band per day, then a clock, what did it and one sentence */
+.actDay + .actDay {
+  margin-top: 4px;
+}
+.actBand {
+  margin: 0 -16px;
+  padding: 5px 16px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.act {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  column-gap: 10px;
+  padding: 9px 0 10px;
+  border-top: 1px solid var(--line);
+}
+.actBand + .act {
+  border-top: 0;
+}
+.actAt {
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.actBody {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.actWho {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  line-height: 1.6;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.actWho > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.actWho .door {
+  letter-spacing: 0;
+  text-transform: none;
+}
+.actDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--up);
+}
+.act[data-tone="quiet"] .actDot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--text-3);
+}
+.act[data-tone="warn"] .actDot {
+  background: var(--warn);
+}
+.act[data-tone="down"] .actDot {
+  background: var(--down);
+}
+.actSay {
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.act[data-tone="quiet"] .actSay {
+  color: var(--text-2);
+}
+.actWhy {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.act[data-tone="down"] .actWhy {
+  color: var(--down);
+}
+.act[data-tone="warn"] .actWhy {
+  color: var(--warn);
+}
+.actMore {
+  margin-top: 10px;
+}
+
 /* the hero: signed out, nothing yet, or it couldn't be read */
 .hero {
   flex: 1;

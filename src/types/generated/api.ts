@@ -2195,6 +2195,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/teams/{team_id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Team Activity
+         * @description The team's log, newest first: each entry says what did it (`by`), what it is (`kind`)
+         *     and carries that row: a roster write with its moves, a settled pickup, a lane's event,
+         *     one of Dime's check-ins or a lineup alert email.
+         */
+        get: operations["team_activity_v1_internal_teams__team_id__activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/internal/teams/{team_id}/availability": {
         parameters: {
             query?: never;
@@ -3587,6 +3609,151 @@ export interface components {
             season_used: number;
             /** Waiver Hours */
             waiver_hours: number | null;
+        };
+        /** ActivityCheckin */
+        ActivityCheckin: {
+            /**
+             * Changes
+             * @default 0
+             */
+            changes: number;
+            /** Checkin Id */
+            checkin_id: number;
+            /**
+             * Decisions
+             * @default 0
+             */
+            decisions: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "morning" | "weekly" | "pre_lock" | "night" | "event" | "ask";
+            /**
+             * Manual
+             * @default false
+             */
+            manual: boolean;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Sent
+             * @default 0
+             */
+            sent: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "done" | "failed" | "missed" | "skipped";
+        };
+        /** ActivityEmail */
+        ActivityEmail: {
+            /**
+             * Moves
+             * @default 0
+             */
+            moves: number;
+            /** Outcome */
+            outcome: string | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "lineup_alert" | "auto_lineup";
+            /**
+             * Unfilled
+             * @default 0
+             */
+            unfilled: number;
+        };
+        /** ActivityEntry */
+        ActivityEntry: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "you" | "auto_lineup" | "late_scratch" | "daily_actions" | "scheduled_pickup" | "stream_lane" | "dime" | "alerts";
+            checkin: components["schemas"]["ActivityCheckin"] | null;
+            /**
+             * Conversation Id
+             * @description Dime's: the check-in conversation that explains it
+             */
+            conversation_id: number | null;
+            email: components["schemas"]["ActivityEmail"] | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "write" | "pickup" | "lane" | "checkin" | "email";
+            lane_event: components["schemas"]["StreamLaneEvent"] | null;
+            /** Nba Date */
+            nba_date: string | null;
+            pickup: components["schemas"]["ScheduledPickup"] | null;
+            /**
+             * Spot
+             * @description A stream lane's entry: the player whose roster spot the lane streams (who held it when the lane started)
+             */
+            spot: string | null;
+            write: components["schemas"]["ActivityWrite"] | null;
+        };
+        /** ActivityMove */
+        ActivityMove: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "start" | "bench" | "shift" | "add" | "drop";
+            /** From Slot */
+            from_slot: string | null;
+            /** Name */
+            name: string;
+            /** Nba Player Id */
+            nba_player_id: number | null;
+            /** Note */
+            note: string | null;
+            /** Player Id */
+            player_id: number | null;
+            /** To Slot */
+            to_slot: string | null;
+        };
+        /** ActivityWrite */
+        ActivityWrite: {
+            /** Audit Id */
+            audit_id: number;
+            /**
+             * Emailed
+             * @default false
+             */
+            emailed: boolean;
+            /** Error */
+            error: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lineup" | "transaction";
+            /**
+             * Moves
+             * @default []
+             */
+            moves: components["schemas"]["ActivityMove"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "applied" | "applied_unverified" | "rejected" | "failed" | "noop";
+            /** Trigger */
+            trigger: string | null;
         };
         /**
          * AdvancedStatsData
@@ -15484,6 +15651,42 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
+        /** TeamActivityData */
+        TeamActivityData: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /**
+             * Entries
+             * @default []
+             */
+            entries: components["schemas"]["ActivityEntry"][];
+            /**
+             * More
+             * @default false
+             */
+            more: boolean;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Team Id */
+            team_id: number;
+        };
+        /** TeamActivityResp */
+        TeamActivityResp: {
+            data: components["schemas"]["TeamActivityData"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
         /** TeamAddReq */
         TeamAddReq: {
             league_info: components["schemas"]["LeagueInfoWrite"];
@@ -20801,6 +21004,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DailyActionsResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    team_activity_v1_internal_teams__team_id__activity_get: {
+        parameters: {
+            query?: {
+                /** @description How far back to read */
+                days?: number;
+                /** @description At most this many entries, the newest */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamActivityResp"];
                 };
             };
             /** @description Validation Error */

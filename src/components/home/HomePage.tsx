@@ -10,11 +10,13 @@ import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { useAiCheckinsQuery, useAiUsageQuery } from "@/hooks/useAi";
 import { useGamesOnDateQuery } from "@/hooks/useGames";
 import { useLiveMatchupQuery } from "@/hooks/useMatchup";
+import { useTeamActivityQuery } from "@/hooks/useTeamActivity";
 import { useTeamsOverviewQuery } from "@/hooks/useTeamsOverview";
 import { useViewerZone } from "@/hooks/useViewerZone";
-import { userMessage } from "@/lib/api-error";
+import { toApiError, userMessage } from "@/lib/api-error";
 import { zoomTo } from "@/lib/desk-zoom";
 import { duelOf, latestCheckins, leadMove, nextNeeding, type Duel, type LastCheckin } from "@/lib/home";
+import { demoActivity } from "@/lib/home-activity-demo";
 import { HOME_DEMO, HOME_DEMO_CHECKINS, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "@/lib/home-demo";
 import { localClock } from "@/lib/local-time";
 import { useDimeAsk } from "@/stores/useDimeAsk";
@@ -22,7 +24,7 @@ import { useUIStore } from "@/stores/useUIStore";
 import { useWeekStage } from "@/stores/useWeekStage";
 import type { TeamOverview, TeamsOverviewData } from "@/types/team-overview";
 import { Board, HomeTape, rowEl, teamEl, weekEl } from "./Board";
-import { TeamSide, type Doors } from "./TeamSide";
+import { TeamSide, type ActivityRead, type Doors } from "./TeamSide";
 import dk from "@/components/desk/desk.module.css";
 import s from "./home.module.css";
 
@@ -89,6 +91,8 @@ interface HomeModel {
   pick: (teamId: number) => void;
   /** Tonight's matchup for the picked team, seat against seat. */
   useDuel: (team: TeamOverview | null) => DuelRead;
+  /** The picked team's own log; null where there is none to read. */
+  useActivity: (team: TeamOverview | null) => ActivityRead | null;
 }
 
 function useNow(everyMs: number): number {
@@ -106,6 +110,16 @@ function useLiveDuel(team: TeamOverview | null): DuelRead {
   const slate = useGamesOnDateQuery(team?.nba_date ?? "");
   const duel = useMemo(() => (team ? duelOf(team, live.data, slate.data) : null), [team, live.data, slate.data]);
   return { duel, loading: live.isLoading };
+}
+
+/**
+ * The picked team's log. An API that doesn't have the read yet (a page deployed ahead of it)
+ * answers 404: the page then shows no log at all instead of a failure that isn't the team's.
+ */
+function useLiveActivity(team: TeamOverview | null): ActivityRead | null {
+  const read = useTeamActivityQuery(team?.team_id ?? null);
+  if (!read.data && read.error && toApiError(read.error).status === 404) return null;
+  return { data: read.data ?? null, loading: read.isLoading };
 }
 
 function useLiveHome(): HomeModel {
@@ -135,11 +149,16 @@ function useLiveHome(): HomeModel {
     picked,
     pick,
     useDuel: useLiveDuel,
+    useActivity: useLiveActivity,
   };
 }
 
 function useDemoDuel(team: TeamOverview | null): DuelRead {
   return useMemo(() => ({ duel: team ? duelOf(team, demoLiveMatchup(team.team_id), HOME_DEMO_SLATE) : null, loading: false }), [team]);
+}
+
+function useDemoActivity(team: TeamOverview | null): ActivityRead | null {
+  return useMemo(() => ({ data: demoActivity(team?.team_id ?? null), loading: false }), [team?.team_id]);
 }
 
 /** The demo's picked team, kept for the visit so coming back from a desk lands on the same row. */
@@ -165,6 +184,7 @@ function useDemoHome(): HomeModel {
     picked,
     pick,
     useDuel: useDemoDuel,
+    useActivity: useDemoActivity,
   };
 }
 
@@ -200,6 +220,7 @@ function HomeDesk({ model }: { model: HomeModel }) {
   const team = teams.find((t) => t.team_id === picked) ?? null;
   const askTeam = askFor != null ? (teams.find((t) => t.team_id === askFor) ?? null) : null;
   const { duel, loading: duelLoading } = model.useDuel(team);
+  const activity = model.useActivity(team);
 
   // ---- the doors: a team's Week desk (as it is, or with a move in its tray) and its Dime. The team
   // picked here is the team every desk is on
@@ -437,7 +458,7 @@ function HomeDesk({ model }: { model: HomeModel }) {
         <div className={s.body} data-pane={pane}>
           <Board data={data} picked={picked} lasts={model.lasts} now={now} tz={tz} demo={demo} doors={doors} onPick={onPick} />
           {team ? (
-            <TeamSide key={team.team_id} team={team} duel={duel} duelLoading={duelLoading} last={model.lasts.get(team.team_id)} now={now} tz={tz} doors={doors} onBack={back} />
+            <TeamSide key={team.team_id} team={team} duel={duel} duelLoading={duelLoading} activity={activity} last={model.lasts.get(team.team_id)} now={now} tz={tz} doors={doors} onBack={back} />
           ) : null}
         </div>
       </>
