@@ -55,9 +55,13 @@ const drop = (name: string) => move(name, "drop", null, null);
 
 function write(by: ActivityBy, date: string, hhmm: string, moves: ActivityMove[], rest: Partial<ActivityWrite> = {}, conversationId: number | null = null): ActivityEntry {
   const kind = moves.some((m) => m.action === "add" || m.action === "drop") ? "transaction" : "lineup";
+  // Only the automations' planner stores a role and a reason: a lineup sent from the desk or by
+  // Dime arrives with every move a "shift" and no note, and the slots say who started and who sat
+  const planned = by !== "you" && by !== "dime";
+  const stored = kind === "lineup" && !planned ? moves.map((m) => ({ ...m, action: "shift" as const, note: null })) : moves;
   return entry(by, "write", date, hhmm, {
     conversation_id: conversationId,
-    write: { audit_id: nextId + 1, kind, status: "applied", moves, error: null, emailed: false, trigger: null, ...rest },
+    write: { audit_id: nextId + 1, kind, status: "applied", moves: stored, error: null, emailed: false, trigger: null, ...rest },
   });
 }
 
