@@ -4,6 +4,7 @@
  * server decides each team's state and writes each move's copy; this file only arranges them.
  * Pure: no React, no fetching, and the clock is always passed in.
  */
+import { etInstant } from "@/lib/local-time";
 import { gameState, type GameState } from "@/lib/scout";
 import type { AiCheckin } from "@/types/ai";
 import type { GamesOnDateData } from "@/types/games";
@@ -321,8 +322,9 @@ export function tapeOf(data: TeamsOverviewData, now: number): Tape {
 
 /**
  * The kinds of thing a team can have open, in the order they matter: a lineup fix nothing is set
- * to make (a starter who sits tonight, a bench player who plays), a team that can't be read, a
- * pickup worth making, an IR move, and last what an automation is set to do without the user.
+ * to make (a starter who sits tonight, a bench player who plays, a healthy player still on IR who
+ * plays), a team that can't be read, a pickup worth making, an IR move, and last what an
+ * automation is set to do without the user.
  */
 export const TIERS = ["lineup", "cant_read", "pickup", "ir", "covered"] as const;
 export type Tier = (typeof TIERS)[number];
@@ -337,11 +339,25 @@ export interface TierCount {
   deadlineAt: number | null;
 }
 
+/**
+ * A healthy player on IR whose game is tonight (the move's tip is his). Until he comes off IR he
+ * sits it out, the same as a bench player who plays: a lineup fix, not IR housekeeping.
+ */
+export function sitsOnIr(item: OverviewItem): boolean {
+  return item.action.kind === "ir_out" && !!item.action.game_time_et;
+}
+
+/** When a move is lost: the server's deadline for a lineup move; for a player to bring off IR, his own tip. */
+function lostAt(item: OverviewItem, date: string | null | undefined): number | null {
+  if (item.deadline_at) return Date.parse(item.deadline_at);
+  return sitsOnIr(item) && date ? etInstant(date, item.action.game_time_et!) : null;
+}
+
 /** Where a move stands among the tiers: what it is, unless something is set to make it. */
 export function tierOf(item: OverviewItem): Exclude<Tier, "cant_read"> {
   if (item.standing === "covered") return "covered";
   const kind = item.action.kind;
-  if (kind === "scratch" || kind === "start") return "lineup";
+  if (kind === "scratch" || kind === "start" || sitsOnIr(item)) return "lineup";
   if (kind === "add" || kind === "add_drop") return "pickup";
   return "ir";
 }
@@ -349,16 +365,19 @@ export function tierOf(item: OverviewItem): Exclude<Tier, "cant_read"> {
 /** Every tier with its count, most severe first. A team that can't be read has its own tier only when there is one. */
 export function tiersOf(data: TeamsOverviewData, now: number): TierCount[] {
   const by = new Map<Tier, TierCount>(TIERS.map((tier) => [tier, { tier, n: 0, teamIds: [], deadlineAt: null }]));
-  const count = (tier: Tier, teamId: number, deadline: string | null | undefined) => {
+  const count = (tier: Tier, teamId: number, at: number | null) => {
     const t = by.get(tier)!;
     t.n += 1;
     if (!t.teamIds.includes(teamId)) t.teamIds.push(teamId);
-    const at = deadline ? Date.parse(deadline) : NaN;
-    if (at > now && (t.deadlineAt == null || at < t.deadlineAt)) t.deadlineAt = at;
+    if (at != null && at > now && (t.deadlineAt == null || at < t.deadlineAt)) t.deadlineAt = at;
   };
   for (const team of data.teams) {
-    if (team.state === "cant_read") count("cant_read", team.team_id, null);
-    for (const item of team.items) count(tierOf(item), team.team_id, item.deadline_at);
+    if (team.state === "cant_read") {
+      // Its row shows only why it couldn't be read: a move it came with would be counted and never seen
+      count("cant_read", team.team_id, null);
+      continue;
+    }
+    for (const item of team.items) count(tierOf(item), team.team_id, lostAt(item, team.nba_date));
   }
   return TIERS.map((tier) => by.get(tier)!).filter((t) => t.tier !== "cant_read" || t.n > 0);
 }

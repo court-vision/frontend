@@ -166,10 +166,10 @@ const TIER_LABEL: Record<Tier, string> = { lineup: "Lineup", cant_read: "Can't r
 
 /** What a tier counts, for the status line. */
 const TIER_HINT: Record<Tier, string> = {
-  lineup: "Lineup fixes nothing is set to make: a starter who sits tonight, or a bench player who plays.",
+  lineup: "Lineup fixes nothing is set to make: a starter who sits tonight, a bench player who plays, or a healthy player on IR who plays.",
   cant_read: "Teams whose board could not be read, so nothing is known about them.",
   pickup: "Free agents worth picking up today. Yours to make or skip.",
-  ir: "Players to move on or off IR. Yours to make or skip.",
+  ir: "Players to move onto IR, or off it on a night they don't play. Yours to make or skip.",
   covered: "Moves an automation is set to make today without you.",
 };
 
@@ -667,6 +667,8 @@ function TeamCard({ team, last, now, tz, games, doors, onPick }: Omit<RowProps, 
           // The card is one control, so its players open nothing here: the team's page has their doors
           <div className={s.r3} data-rows="true">
             <MoveRows rows={row.diff.rows} date={team.nba_date} tz={tz} size="line" max={ROW_LINES} linked={false} />
+            {/* A line left over takes what no row says (the add's open seat, the full roster), as the team's row does */}
+            {row.diff.rows.length < ROW_LINES && row.diff.note ? <span className={`${s.mvNote} ${s.mvNoteLine}`}>{row.diff.note}</span> : null}
           </div>
         ) : (
           <div className={s.r3}>{row.say}</div>

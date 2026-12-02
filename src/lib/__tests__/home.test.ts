@@ -30,7 +30,8 @@ import {
   untilText,
   weekCells,
 } from "../home";
-import { HOME_DEMO, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "../home-demo";
+import { HOME_DEMO, HOME_DEMO_DATE, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "../home-demo";
+import { etInstant } from "../local-time";
 import type { AiCheckin } from "@/types/ai";
 import type { OverviewDay, OverviewItem, TeamOverview, TeamsOverviewData } from "@/types/team-overview";
 
@@ -96,11 +97,27 @@ describe("what stands across the teams, by severity", () => {
   const of = (tier: string) => tiers.find((t) => t.tier === tier);
 
   test("a move is a lineup fix, a pickup or an IR move, unless something is set to make it", () => {
-    const kind = (k: string, standing: OverviewItem["standing"] = "your_call") => ({ ...item(standing, k), action: { ...NEEDS_YOU.items[0].action, kind: k } }) as OverviewItem;
+    const kind = (k: string, standing: OverviewItem["standing"] = "your_call", tip: string | null = null) =>
+      ({ ...item(standing, k), action: { ...NEEDS_YOU.items[0].action, kind: k, game_time_et: tip } }) as OverviewItem;
     expect(["scratch", "start"].map((k) => tierOf(kind(k, "needs_you")))).toEqual(["lineup", "lineup"]);
     expect(["add", "add_drop"].map((k) => tierOf(kind(k)))).toEqual(["pickup", "pickup"]);
     expect(["ir_in", "ir_out"].map((k) => tierOf(kind(k)))).toEqual(["ir", "ir"]);
     expect(["scratch", "add", "ir_in"].map((k) => tierOf(kind(k, "covered")))).toEqual(["covered", "covered", "covered"]);
+  });
+  test("a healthy player on IR who plays tonight is a lineup fix, with his tip as its deadline", () => {
+    const back = (tip: string | null, standing: OverviewItem["standing"] = "your_call") =>
+      ({ ...item(standing, "back"), action: { ...NEEDS_YOU.items[0].action, kind: "ir_out", game_time_et: tip } }) as OverviewItem;
+    expect(tierOf(back("22:00"))).toBe("lineup");
+    // No game tonight: bringing him back is housekeeping. Set to be made: covered, like any other
+    expect(tierOf(back(null))).toBe("ir");
+    expect(tierOf(back("22:00", "covered"))).toBe("covered");
+    // Going onto IR is never a lineup fix, whatever his night
+    expect(tierOf({ ...back("22:00"), action: { ...back("22:00").action, kind: "ir_in" } } as OverviewItem)).toBe("ir");
+    const [lineup, , ir] = tiersOf({ ...HOME_DEMO, teams: [{ ...YOUR_CALL, items: [back("22:00"), back(null)] }] }, HOME_DEMO_NOW);
+    expect(lineup).toMatchObject({ n: 1, teamIds: [21], deadlineAt: etInstant(HOME_DEMO_DATE, "22:00") });
+    expect(ir).toMatchObject({ n: 1, deadlineAt: null });
+    // Once he has tipped there is no deadline left to show
+    expect(tiersOf({ ...HOME_DEMO, teams: [{ ...YOUR_CALL, items: [back("19:00")] }] }, HOME_DEMO_NOW)[0]).toMatchObject({ n: 1, deadlineAt: null });
   });
   test("the tiers stand most severe first, each with its count and its teams", () => {
     expect(tiers.map((t) => [t.tier, t.n, t.teamIds])).toEqual([
@@ -125,6 +142,9 @@ describe("what stands across the teams, by severity", () => {
     expect(tiersOf({ ...HOME_DEMO, teams: [NEEDS_YOU, unread] }, HOME_DEMO_NOW).map((t) => [t.tier, t.n])).toEqual([
       ["lineup", 1], ["cant_read", 1], ["pickup", 1], ["ir", 0], ["covered", 0],
     ]);
+    // A move that came with a team that can't be read is not counted: its row shows only the error
+    const stale = tiersOf({ ...HOME_DEMO, teams: [{ ...unread, items: NEEDS_YOU.items }] }, HOME_DEMO_NOW);
+    expect(stale.map((t) => [t.tier, t.n, t.teamIds])).toEqual([["lineup", 0, []], ["cant_read", 1, [23]], ["pickup", 0, []], ["ir", 0, []], ["covered", 0, []]]);
   });
   test("a press on a tier picks the next team that has it, round and round", () => {
     const second = { ...YOUR_CALL, items: [item("needs_you", "also")] };
