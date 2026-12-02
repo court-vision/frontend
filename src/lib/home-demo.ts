@@ -1,14 +1,16 @@
 /**
  * The Home desk's demo: a made-up account with five teams on one Thursday night, two games
- * under way. One team needs a swap before a tip, one has an IR move to take or leave, two are
- * set and Dime drives the last. They stand as the server orders them, most pressing first: what
+ * under way. One team needs a swap before a tip and has a pickup to weigh, one has an IR move to
+ * take or leave, two are set, and Dime drives the last, with a start it is set to make itself. They
+ * stand as the server orders them, most pressing first: what
  * can be done on a team weighed by how close its week is, the weeks all but settled last.
  * Nothing here is real and nothing is sent anywhere: the page
  * opens signed out, so team, league and opponent names are invented too (the first team carries
  * the Week demo's names).
  */
-import type { DailyAction } from "@/types/daily-actions";
+import type { DailyAction, DailyActionPlayer } from "@/types/daily-actions";
 import type { GamesOnDateData } from "@/types/games";
+import type { LineupMoveResult } from "@/types/lineup-editor";
 import type { LiveMatchupData, LiveMatchupPlayer } from "@/types/matchup";
 import type { OverviewDay, OverviewItem, OverviewSeat, SeatMark, TeamOverview, TeamsOverviewData } from "@/types/team-overview";
 import { etInstant } from "./local-time";
@@ -65,6 +67,19 @@ let nextId = 9000;
 const ids = new Map<string, number>();
 const idOf = (name: string) => ids.get(name) ?? (ids.set(name, ++nextId), nextId);
 
+/** The NBA ids the players in the demo's moves go by, for their portraits and their Scout sheets. */
+const NBA_ID: Record<string, number> = {
+  "Kyrie Irving": 202681,
+  "Donovan Clingan": 1642270,
+  "Tyrese Maxey": 1630178,
+  "Fred VanVleet": 1627832,
+  "Isaiah Joe": 1630198,
+  "Tobias Harris": 202699,
+  "Rudy Gobert": 203497,
+  "LaMelo Ball": 1630163,
+};
+const nbaOf = (name: string): number | null => NBA_ID[name] ?? null;
+
 function markOf([, team, , status]: P): SeatMark {
   const g = TIP.get(team);
   if (!g) return "idle";
@@ -82,7 +97,7 @@ function seat(slot: string, slotId: number, p: P | null): OverviewSeat {
     slot_id: slotId,
     mark,
     player_id: idOf(p[0]),
-    nba_player_id: null,
+    nba_player_id: nbaOf(p[0]),
     name: p[0],
     team: p[1],
     injury_status: p[3] === "OUT" ? "OUT" : p[3] === "Q" ? "QUESTIONABLE" : null,
@@ -176,20 +191,40 @@ function weekOf(past: Array<[number, number]>, today: [number, number], ahead: A
   ];
 }
 
-function action(kind: DailyAction["kind"], id: string, title: string, detail: string, player: P, slot: string, tip: string | null): DailyAction {
-  return {
-    id,
-    kind,
-    title,
-    detail,
-    blocked_reason: null,
-    game_time_et: tip,
-    counterpart: null,
-    transaction: null,
-    moves: [],
-    player: { player_id: idOf(player[0]), nba_player_id: null, name: player[0], team: player[1], lineup_slot: slot, lineup_slot_id: null, avg_points: 34, injury_status: player[3] === "OUT" ? "OUT" : null },
-  };
-}
+// ---- today's moves, in the shapes the server sends them
+
+const SLOT_ID: Record<string, number> = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4, G: 5, F: 6, UT: 11, BE: 12, IR: 13 };
+
+const playerOf = (p: P, slot: string | null, avg: number): DailyActionPlayer => ({
+  player_id: idOf(p[0]),
+  nba_player_id: nbaOf(p[0]),
+  name: p[0],
+  team: p[1],
+  lineup_slot: slot,
+  lineup_slot_id: slot ? SLOT_ID[slot] : null,
+  avg_points: avg,
+  injury_status: p[3] === "OUT" ? "OUT" : p[3] === "Q" ? "QUESTIONABLE" : null,
+});
+
+const move = (p: P, from: string, to: string, role: LineupMoveResult["role"], note: string | null): LineupMoveResult => ({
+  player_id: idOf(p[0]),
+  name: p[0],
+  from_slot: from,
+  from_slot_id: SLOT_ID[from],
+  to_slot: to,
+  to_slot_id: SLOT_ID[to],
+  role,
+  note,
+});
+
+const action = (a: Pick<DailyAction, "id" | "kind" | "title" | "detail" | "player"> & Partial<DailyAction>): DailyAction => ({
+  blocked_reason: null,
+  game_time_et: null,
+  counterpart: null,
+  transaction: null,
+  moves: [],
+  ...a,
+});
 
 const item = (standing: OverviewItem["standing"], a: DailyAction, deadline: string | null = null, coveredBy: OverviewItem["covered_by"] = null): OverviewItem => ({
   standing,
@@ -203,14 +238,18 @@ const item = (standing: OverviewItem["standing"], a: DailyAction, deadline: stri
 
 const IRVING: P = ["Kyrie Irving", "DAL", 0, "OUT"];
 const CLINGAN: P = ["Donovan Clingan", "POR"];
+const MAXEY: P = ["Tyrese Maxey", "PHI"];
+const VANVLEET: P = ["Fred VanVleet", "NYK"];
 const HARRIS: P = ["Tobias Harris", "DET", 0, "OUT"];
+/** A free agent with a game tonight. */
+const JOE: P = ["Isaiah Joe", "OKC"];
 
 const BEASTS: Side = {
   starters: [
     ["Daniel Jenkins", "DET", 11.5], ["Anthony Black", "ORL", 14], ["Jayson Tatum", "BOS", 16], ["Cameron Boozer", "UTA"], ["Aday Mara", "DEN"],
-    IRVING, ["Andrew Wiggins", "MIA"], ["Tyrese Maxey", "PHI"], ["Donovan Mitchell", "CLE"], ["Josh Giddey", "CHI"],
+    IRVING, ["Andrew Wiggins", "MIA"], MAXEY, ["Donovan Mitchell", "CLE"], ["Josh Giddey", "CHI"],
   ],
-  bench: [CLINGAN, ["Fred VanVleet", "NYK"], ["Keyonte George", "GSW"]],
+  bench: [CLINGAN, VANVLEET, ["Keyonte George", "GSW"]],
 };
 const SPLASH: Side = {
   starters: [
@@ -231,6 +270,79 @@ const POOL: P[] = [
   ["Ausar Thompson", "DET", 10], ["Onyeka Okongwu", "ATL", 9], ["Giannis Antetokounmpo", "MIL", 0, "OUT"], ["Isaiah Hartenstein", "OKC"], ["Tyrese Haliburton", "LAL", 0, "Q"],
 ];
 const pick = (from: number[]): Array<P | null> => from.map((i) => (i < 0 ? null : POOL[i]));
+const GOBERT = POOL[21];
+const BALL = POOL[31];
+
+/** A starter ruled out before his tip: the bench player who plays takes a seat, another shifts to make room. */
+const SCRATCH = action({
+  id: `scratch:${idOf(CLINGAN[0])}`,
+  kind: "scratch",
+  title: "Kyrie Irving ruled out: start Donovan Clingan",
+  detail: "vs PHI · 10:00 PM · UT · left calf strain, per the team's injury report",
+  player: playerOf(CLINGAN, "BE", 31.2),
+  counterpart: playerOf(IRVING, "G", 38.4),
+  moves: [move(CLINGAN, "BE", "UT", "start", "vs PHI · 10:00 PM"), move(MAXEY, "UT", "G", "shift", null), move(IRVING, "G", "BE", "bench", "OUT")],
+  game_time_et: "22:00",
+});
+
+/** A pickup who plays tonight for a bench player who doesn't. */
+const STREAM = action({
+  id: `add_drop:${idOf(JOE[0])}:${idOf(VANVLEET[0])}`,
+  kind: "add_drop",
+  title: "Drop Fred VanVleet, pick up Isaiah Joe",
+  detail: "Fred VanVleet has no game today (next plays Sat) · Isaiah Joe plays tonight @ LAL · 10:00 PM · 21.4 vs 24.8",
+  player: playerOf(JOE, null, 22.6),
+  counterpart: playerOf(VANVLEET, "BE", 21.4),
+  transaction: {
+    drop_player_id: idOf(VANVLEET[0]),
+    pickup: {
+      player_id: idOf(JOE[0]),
+      nba_player_id: nbaOf(JOE[0]),
+      name: JOE[0],
+      team: JOE[1],
+      valid_positions: ["SG", "G", "UT"],
+      default_position_id: 2,
+      acquisition_status: "free_agent",
+      waivers_until: null,
+      avg_points_season: 22.6,
+      avg_points_last_n: 24.8,
+      avg_source: null,
+      games_remaining: 3,
+      game_days: [3, 5, 6],
+      has_b2b: false,
+      b2b_game_count: 0,
+      injured: false,
+      injury_status: null,
+      live_day: null,
+      live_week: null,
+      live_values: null,
+      streamer_score: 61.5,
+    },
+  },
+  game_time_et: "22:00",
+});
+
+const IR_IN = action({
+  id: `ir_in:${idOf(HARRIS[0])}`,
+  kind: "ir_in",
+  title: "Move Tobias Harris to IR",
+  detail: "OUT · frees BE",
+  player: playerOf(HARRIS, "BE", 27.9),
+  moves: [move(HARRIS, "BE", "IR", "shift", "OUT")],
+  game_time_et: "19:00",
+});
+
+/** A start Dime is set to make on its own team: a bench player with a game over a starter without one. */
+const DIME_START = action({
+  id: `start:${idOf(GOBERT[0])}`,
+  kind: "start",
+  title: "Start Rudy Gobert",
+  detail: "@ UTA · 9:00 PM · UT over LaMelo Ball (no game today)",
+  player: playerOf(GOBERT, "BE", 33.5),
+  counterpart: playerOf(BALL, "UT", 41.8),
+  moves: [move(GOBERT, "BE", "UT", "start", "@ UTA · 9:00 PM"), move(BALL, "UT", "BE", "bench", "no game today")],
+  game_time_et: "21:00",
+});
 
 const SIDES: Record<number, { mine: Side; theirs: Side }> = {
   25: { mine: BEASTS, theirs: SPLASH },
@@ -308,8 +420,8 @@ const TEAMS: TeamOverview[] = [
     score: [596.5, 641], proj: [1339, 1328], win: 0.54, season: [4, 0, 1, 10, 0.81],
     week: weekOf([[214, 230], [188, 186], [153, 187]], [41.5, 38], [[5, 8], [9, 6], [8, 5]]),
     items: [
-      item("needs_you", action("scratch", "scratch-irving", "Irving is out. Start Clingan in his place.", "Clingan to UT, Maxey to G, Irving to the bench", IRVING, "G", "20:00"), "20:00"),
-      item("your_call", action("add_drop", "stream-1", "Stream Sensabaugh for VanVleet.", "Four games left this week against VanVleet's two", ["Brice Sensabaugh", "UTA"], "BE", null)),
+      item("needs_you", SCRATCH, "20:00"),
+      item("your_call", STREAM),
     ],
     next: { kind: "lane", at: at("03:02", "2026-11-20"), label: "Stream lane keeps Wiggins through Friday" },
   }),
@@ -317,7 +429,7 @@ const TEAMS: TeamOverview[] = [
     id: 21, name: "Nine Lives", league: "Office Cats League", state: "your_call", opp: "Board Men",
     score: [3, 5], proj: [4, 5], win: 0.41, season: [2, 2, 5, 8, null], categories: [3, 5, 0],
     week: weekOf([[4, 4], [3, 5], [3, 5]], [3, 5], [[4, 6], [7, 7], [6, 4]], true),
-    items: [item("your_call", action("ir_in", "ir-harris", "Harris is out and IR has an open seat.", "T. Harris moves to IR, which frees a roster spot", HARRIS, "BE", null))],
+    items: [item("your_call", IR_IN)],
     next: { kind: "auto_lineup", at: at("18:15", "2026-11-20"), label: "Auto-lineup sets the lineup" },
   }),
   team({
@@ -338,7 +450,7 @@ const TEAMS: TeamOverview[] = [
     id: 30, name: "Set and Forget", league: "Beginner H2H · 10 teams", state: "autopilot", opp: "Net Profits",
     score: [655, 512.5], proj: [1362, 1023], win: 0.98, season: [3, 1, 2, 10, 0.96],
     week: weekOf([[201, 163], [220, 188], [192, 128]], [42, 33], [[6, 7], [8, 6], [8, 8]]),
-    items: [],
+    items: [item("covered", DIME_START, "21:00", "dime")],
     next: { kind: "checkin", at: at("06:00", "2026-11-20"), label: "Morning check-in" },
     automation: { autopilot: true, dime: true, lineup: "ai", daily_actions: "ai", lanes: "ai", late_scratch: "ai" },
   }),

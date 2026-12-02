@@ -6,6 +6,7 @@ import { insetOf } from "../desk-zoom";
 import {
   benchPlaying,
   chanceText,
+  coveredWords,
   duelOf,
   edgeColor,
   edgeOf,
@@ -13,6 +14,7 @@ import {
   leadItem,
   leadMove,
   moreItems,
+  nextInTier,
   nextNeeding,
   overviewPollMs,
   rowHead,
@@ -21,6 +23,8 @@ import {
   seatsTotal,
   stageable,
   tapeOf,
+  tierOf,
+  tiersOf,
   tipsAfterLock,
   todayOf,
   untilText,
@@ -74,7 +78,7 @@ describe("what a row leads with", () => {
   });
   test("a team with nothing to do says how its lineup stands", () => {
     expect(rowHead(ALL_SET).say).toBe("Lineup is set. 10 of 10 starters play tonight.");
-    expect(rowHead(AUTOPILOT).say).toStartWith("Dime is driving. Lineup is set.");
+    expect(rowHead({ ...AUTOPILOT, items: [] }).say).toStartWith("Dime is driving. Lineup is set.");
     const idle = { ...ALL_SET, tonight: { ...ALL_SET.tonight!, counts: { idle: 10 } } };
     expect(rowHead(idle).say).toBe("No games tonight.");
   });
@@ -84,6 +88,60 @@ describe("what a row leads with", () => {
     expect(head.say).toBe("ESPN would not let us in.");
     expect(head.detail).toContain("reconnect it in Account");
     expect(rowHead({ ...t, error: null }).say).toBe("This team's board could not be read.");
+  });
+});
+
+describe("what stands across the teams, by severity", () => {
+  const tiers = tiersOf(HOME_DEMO, HOME_DEMO_NOW);
+  const of = (tier: string) => tiers.find((t) => t.tier === tier);
+
+  test("a move is a lineup fix, a pickup or an IR move, unless something is set to make it", () => {
+    const kind = (k: string, standing: OverviewItem["standing"] = "your_call") => ({ ...item(standing, k), action: { ...NEEDS_YOU.items[0].action, kind: k } }) as OverviewItem;
+    expect(["scratch", "start"].map((k) => tierOf(kind(k, "needs_you")))).toEqual(["lineup", "lineup"]);
+    expect(["add", "add_drop"].map((k) => tierOf(kind(k)))).toEqual(["pickup", "pickup"]);
+    expect(["ir_in", "ir_out"].map((k) => tierOf(kind(k)))).toEqual(["ir", "ir"]);
+    expect(["scratch", "add", "ir_in"].map((k) => tierOf(kind(k, "covered")))).toEqual(["covered", "covered", "covered"]);
+  });
+  test("the tiers stand most severe first, each with its count and its teams", () => {
+    expect(tiers.map((t) => [t.tier, t.n, t.teamIds])).toEqual([
+      ["lineup", 1, [25]],
+      ["pickup", 1, [25]],
+      ["ir", 1, [21]],
+      ["covered", 1, [30]],
+    ]);
+  });
+  test("a lineup fix carries the soonest deadline still ahead", () => {
+    const deadline = Date.parse(NEEDS_YOU.items[0].deadline_at!);
+    expect(of("lineup")!.deadlineAt).toBe(deadline);
+    expect(of("pickup")!.deadlineAt).toBeNull();
+    expect(tiersOf(HOME_DEMO, deadline + MIN).find((t) => t.tier === "lineup")!.deadlineAt).toBeNull();
+    const later = { ...YOUR_CALL, items: [item("needs_you", "later", new Date(deadline + 30 * MIN).toISOString())] };
+    expect(tiersOf({ ...HOME_DEMO, teams: [later, NEEDS_YOU] }, HOME_DEMO_NOW)[0]).toMatchObject({ n: 2, teamIds: [21, 25], deadlineAt: deadline });
+  });
+  test("a tier with nothing in it stays, at zero; teams that can't be read have one only when there are any", () => {
+    const quiet = tiersOf({ ...HOME_DEMO, teams: [ALL_SET] }, HOME_DEMO_NOW);
+    expect(quiet.map((t) => [t.tier, t.n])).toEqual([["lineup", 0], ["pickup", 0], ["ir", 0], ["covered", 0]]);
+    const unread = { ...ALL_SET, state: "cant_read", items: [], tonight: null } as TeamOverview;
+    expect(tiersOf({ ...HOME_DEMO, teams: [NEEDS_YOU, unread] }, HOME_DEMO_NOW).map((t) => [t.tier, t.n])).toEqual([
+      ["lineup", 1], ["cant_read", 1], ["pickup", 1], ["ir", 0], ["covered", 0],
+    ]);
+  });
+  test("a press on a tier picks the next team that has it, round and round", () => {
+    const second = { ...YOUR_CALL, items: [item("needs_you", "also")] };
+    const teams = [NEEDS_YOU, second, ALL_SET];
+    const lineup = tiersOf({ ...HOME_DEMO, teams }, HOME_DEMO_NOW)[0];
+    expect(nextInTier(lineup, teams, null)).toBe(25);
+    expect(nextInTier(lineup, teams, 25)).toBe(21);
+    expect(nextInTier(lineup, teams, 21)).toBe(25);
+    expect(nextInTier(lineup, teams, 23)).toBe(25);
+    expect(nextInTier(of("pickup")!, HOME_DEMO.teams, 25)).toBe(25);
+    expect(nextInTier({ tier: "ir", n: 0, teamIds: [], deadlineAt: null }, teams, 25)).toBeNull();
+  });
+  test("a covered move names what is set to make it", () => {
+    expect(coveredWords("auto_lineup")).toBe("covered by Auto-lineup");
+    expect(coveredWords("late_scratch")).toBe("covered by the late-scratch swap");
+    expect(coveredWords("dime")).toBe("covered by Dime");
+    expect(coveredWords(null)).toBe("covered for you");
   });
 });
 
