@@ -88,10 +88,15 @@ describe("a lineup move as a diff", () => {
     expect(moveDiff(IR_IN, team(21)).note).toBeNull();
   });
   test("a move that came with no lineup moves shows its own players, and what blocks it", () => {
-    const blocked = { ...IR_IN, kind: "ir_out", moves: [], blocked_reason: "roster_full" } as DailyAction;
+    // He can't come off IR while the roster is full: the row still says off IR, the note what is in the way
+    const blocked = { ...IR_IN, kind: "ir_out", title: "Move Tobias Harris off IR", moves: [], blocked_reason: "roster_full", player: { ...IR_IN.player, lineup_slot: "IR" } } as DailyAction;
     const diff = moveDiff(blocked, team(21));
-    expect(diff.rows.map((r) => [r.tone, r.name, slotChange(r), rowEnd(r)])).toEqual([["slot", "Tobias Harris", "", "27.9 avg"]]);
+    expect(diff.rows.map((r) => [r.tone, r.name, slotChange(r), rowEnd(r)])).toEqual([["slot", "Tobias Harris", "IR → BE", "IR → BE"]]);
     expect(diff.note).toBe("the roster is full, so a seat has to open first");
+    expect(diffWords(diff)).toBe("moves Tobias Harris IR to BE");
+    // The same when his slot didn't come with him, and onto IR the other way
+    expect(slotChange(moveDiff({ ...blocked, player: { ...blocked.player, lineup_slot: null } }, team(21)).rows[0])).toBe("IR → BE");
+    expect(slotChange(moveDiff({ ...IR_IN, moves: [] }, team(21)).rows[0])).toBe("BE → IR");
     const bare = moveDiff({ ...SCRATCH, moves: [] }, BEASTS);
     expect(bare.rows.map((r) => [r.tone, r.name])).toEqual([["in", "Donovan Clingan"], ["out", "Kyrie Irving"]]);
   });

@@ -153,7 +153,10 @@ export function moveDiff(action: DailyAction, team: TeamOverview, games?: Map<st
     // No lineup moves came with it: the move's two players are all there is to show
     const p = action.player;
     const subject: MoveTone = action.kind === "start" || action.kind === "scratch" ? "in" : "slot";
-    rows.push(onRoster(p.player_id, p.name, subject, p.lineup_slot ?? null, action.kind === "ir_in" ? "IR" : null));
+    // An IR move still says where he goes: onto IR, or off it to the bench, where a seat has to open first when the roster is full
+    const onIr = action.kind === "ir_in";
+    const offIr = action.kind === "ir_out";
+    rows.push(onRoster(p.player_id, p.name, subject, p.lineup_slot ?? (offIr ? "IR" : null), onIr ? "IR" : offIr ? "BE" : null));
     const c = action.counterpart;
     if (c) rows.push(onRoster(c.player_id, c.name, "out", c.lineup_slot ?? null, null));
   }
