@@ -81,6 +81,32 @@ export function listed(names: readonly string[], max = 3): string {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
+/** How a line names a player: his surname, unless the log holds another player with the same one. */
+export type Namer = (name: string) => string;
+
+/**
+ * The names a team's log goes by. Two players who share a surname (Keyonte and Kyshawn George on
+ * one roster) each keep their full name, so "sat George" never leaves you guessing which.
+ */
+export function namerOf(entries: readonly ActivityEntry[] | null | undefined): Namer {
+  const full = new Map<string, Set<string>>();
+  const see = (name: string | null | undefined) => {
+    if (!name) return;
+    const key = surname(name);
+    const have = full.get(key);
+    if (have) have.add(name);
+    else full.set(key, new Set([name]));
+  };
+  for (const e of entries ?? []) {
+    for (const m of e.write?.moves ?? []) see(m.name);
+    see(e.write?.trigger);
+    see(e.pickup?.add.name);
+    see(e.pickup?.drop?.name);
+    see(e.spot);
+  }
+  return (name) => ((full.get(surname(name))?.size ?? 0) > 1 ? name : surname(name));
+}
+
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** A sentence: its first letter capital, a full stop unless it already ends one. */
@@ -123,29 +149,44 @@ function sitNote(note: string | null | undefined): string | null {
   return /^[A-Za-z+ ]{1,14}$/.test(note) ? note.toLowerCase() : null;
 }
 
-function sitList(moves: readonly ActivityMove[]): string {
+function sitList(moves: readonly ActivityMove[], short: Namer): string {
   const notes = moves.map((m) => sitNote(m.note));
-  const names = moves.map((m) => surname(m.name));
+  const names = moves.map((m) => short(m.name));
   // One reason for all of them is said once
   if (notes[0] && notes.every((n) => n === notes[0])) return `${listed(names)} (${notes[0]})`;
   return listed(moves.map((m, i) => (notes[i] ? `${names[i]} (${notes[i]})` : names[i])));
 }
 
+const BENCH = "BE";
+
+/**
+ * Off the bench into a seat is a start and a seat to the bench is a sit, whatever role the row
+ * stored: only the automations' planner writes one, so a lineup sent from the desk or by Dime
+ * arrives with every move a "shift". The role decides only when a slot is missing.
+ */
+function isStart(m: ActivityMove): boolean {
+  return m.from_slot && m.to_slot ? m.from_slot === BENCH && m.to_slot !== BENCH : m.action === "start";
+}
+
+function isSit(m: ActivityMove): boolean {
+  return m.from_slot && m.to_slot ? m.to_slot === BENCH && m.from_slot !== BENCH : m.action === "bench";
+}
+
 /** A lineup's moves as clauses: IR first, then who starts and who sits; slot shuffles only when they are all there is. */
-function lineupClauses(moves: readonly ActivityMove[], tense: Tense): string[] {
+function lineupClauses(moves: readonly ActivityMove[], tense: Tense, short: Namer): string[] {
   const toIr = moves.filter((m) => m.to_slot === "IR");
   const fromIr = moves.filter((m) => m.from_slot === "IR" && m.to_slot !== "IR");
   const rest = moves.filter((m) => m.to_slot !== "IR" && m.from_slot !== "IR");
-  const starts = rest.filter((m) => m.action === "start");
-  const sits = rest.filter((m) => m.action === "bench");
+  const starts = rest.filter(isStart);
+  const sits = rest.filter(isSit);
   const out: string[] = [];
-  if (toIr.length) out.push(`${VERB.ir[tense]} ${listed(toIr.map((m) => surname(m.name)))} to IR`);
-  if (fromIr.length) out.push(`${VERB.back[tense]} ${listed(fromIr.map((m) => surname(m.name)))} back from IR`);
-  if (starts.length) out.push(`${VERB.start[tense]} ${listed(starts.map((m) => surname(m.name)))}`);
-  if (sits.length) out.push(`${VERB.sit[tense]} ${sitList(sits)}`);
+  if (toIr.length) out.push(`${VERB.ir[tense]} ${listed(toIr.map((m) => short(m.name)))} to IR`);
+  if (fromIr.length) out.push(`${VERB.back[tense]} ${listed(fromIr.map((m) => short(m.name)))} back from IR`);
+  if (starts.length) out.push(`${VERB.start[tense]} ${listed(starts.map((m) => short(m.name)))}`);
+  if (sits.length) out.push(`${VERB.sit[tense]} ${sitList(sits, short)}`);
   if (!out.length) {
-    const shifts = rest.filter((m) => m.action === "shift" && m.to_slot);
-    if (shifts.length) out.push(`${VERB.move[tense]} ${listed(shifts.map((m) => `${surname(m.name)} to ${m.to_slot}`))}`);
+    const shifts = rest.filter((m) => m.to_slot && m.to_slot !== m.from_slot);
+    if (shifts.length) out.push(`${VERB.move[tense]} ${listed(shifts.map((m) => `${short(m.name)} to ${m.to_slot}`))}`);
   }
   return out;
 }
@@ -160,7 +201,7 @@ function transactionClauses(moves: readonly ActivityMove[], tense: Tense): strin
   return out;
 }
 
-function writeLine(e: ActivityEntry, w: ActivityWrite, filed: string): Pick<ActivityLine, "tone" | "say" | "why"> {
+function writeLine(e: ActivityEntry, w: ActivityWrite, filed: string, short: Namer): Pick<ActivityLine, "tone" | "say" | "why"> {
   const lineup = w.kind === "lineup";
   // A lineup is one fantasy day's: say which when it isn't the day the line is filed under
   const other = lineup && e.nba_date && e.nba_date !== filed ? `${dowOf(e.nba_date)}'s lineup` : null;
@@ -169,7 +210,7 @@ function writeLine(e: ActivityEntry, w: ActivityWrite, filed: string): Pick<Acti
     return { tone: "quiet", say: sentence(other ? `${other}: nothing to change` : lineup ? "Nothing to change in the lineup" : "Nothing to change"), why: null };
   }
   const tried = w.status === "rejected" || w.status === "failed";
-  const clauses = (lineup ? lineupClauses : transactionClauses)(w.moves, tried ? "to" : "past");
+  const clauses = lineup ? lineupClauses(w.moves, tried ? "to" : "past", short) : transactionClauses(w.moves, tried ? "to" : "past");
   if (tried) {
     const what = clauses.length ? `tried to ${clauses.join(" and ")}` : lineup ? "tried to set the lineup" : "tried a roster move";
     const words = errorWords(w.error);
@@ -183,7 +224,7 @@ function writeLine(e: ActivityEntry, w: ActivityWrite, filed: string): Pick<Acti
   }
   const what = clauses.length ? clauses.join(", ") : lineup ? "set the lineup" : "made a roster move";
   const notes = [
-    w.trigger ? `After ${surname(w.trigger)}'s status changed.` : null,
+    w.trigger ? `After ${short(w.trigger)}'s status changed.` : null,
     w.status === "applied_unverified" ? "ESPN hasn't confirmed it yet." : null,
     w.emailed ? "Emailed you the summary." : null,
   ].filter(Boolean);
@@ -215,9 +256,9 @@ function checkinLabel(c: ActivityCheckin): string {
 }
 
 /**
- * A check-in's calls in words. A change counts as done only when Dime sent it: one it only
- * suggested (its row is below AI) or held back is said as not sent, and in an ask it is a chip
- * left in the conversation.
+ * A check-in's calls in words. A change counts as done only when Dime sent it. One it didn't
+ * send is said as that, whether its row is below AI (a review) or the send was held or refused;
+ * in an ask it is a chip left in the conversation.
  */
 function checkinLine(c: ActivityCheckin): Pick<ActivityLine, "tone" | "say" | "why"> {
   const label = checkinLabel(c);
@@ -229,13 +270,7 @@ function checkinLine(c: ActivityCheckin): Pick<ActivityLine, "tone" | "say" | "w
   if (c.state === "running") return { tone: "quiet", say: `${label} is running.`, why: null };
   if (!c.decisions) return { tone: c.sent ? "done" : "quiet", say: c.sent ? `${label}: ${plural(c.sent, "move")} sent.` : `${label}: no calls logged.`, why: null };
   const unsent = Math.max(0, c.changes - c.sent);
-  const waiting = !unsent
-    ? null
-    : c.kind === "ask"
-      ? `${plural(unsent, "change")} left for you to send`
-      : c.sent
-        ? `${plural(unsent, "change")} not sent`
-        : `${plural(unsent, "change")} suggested, nothing sent`;
+  const waiting = !unsent ? null : `${plural(unsent, "change")} ${c.kind === "ask" ? "left for you to send" : "not sent"}`;
   const parts = [plural(c.decisions, "call"), c.sent ? `${plural(c.sent, "move")} sent` : null, waiting, !c.sent && !unsent ? "no changes" : null].filter(Boolean);
   return { tone: c.sent ? "done" : "quiet", say: `${label}: ${parts.join(", ")}.`, why: null };
 }
@@ -263,14 +298,14 @@ function emailLine(e: ActivityEntry, m: ActivityEmail, filed: string): Pick<Acti
 // ---- the log
 
 /** One entry as a line, or null when it carries nothing to word (a kind this build doesn't know). */
-export function activityLine(e: ActivityEntry, tz: string): ActivityLine | null {
+export function activityLine(e: ActivityEntry, tz: string, short: Namer = surname): ActivityLine | null {
   const at = Date.parse(e.at);
   if (Number.isNaN(at)) return null;
   const filed = localDate(at, tz);
-  const spot = e.spot ? ` · ${surname(e.spot)}'s spot` : "";
+  const spot = e.spot ? ` · ${short(e.spot)}'s spot` : "";
   let body: Pick<ActivityLine, "tone" | "say" | "why"> | null = null;
   let who = `${WHO[e.by] ?? "Court Vision"}${e.by === "stream_lane" ? spot : ""}`;
-  if (e.kind === "write" && e.write) body = writeLine(e, e.write, filed);
+  if (e.kind === "write" && e.write) body = writeLine(e, e.write, filed, short);
   else if (e.kind === "pickup" && e.pickup) body = pickupLine(e, e.pickup, filed);
   else if (e.kind === "lane" && e.lane_event) {
     const a = e.lane_event.action;
@@ -305,7 +340,8 @@ function dayLabel(date: string, today: string): string {
  */
 export function activityDays(entries: readonly ActivityEntry[] | null | undefined, today: string, tz: string): ActivityDay[] {
   const days = new Map<string, ActivityLine[]>();
-  const lines = (entries ?? []).flatMap((e) => activityLine(e, tz) ?? []).sort((a, b) => b.at - a.at);
+  const short = namerOf(entries);
+  const lines = (entries ?? []).flatMap((e) => activityLine(e, tz, short) ?? []).sort((a, b) => b.at - a.at);
   for (const line of lines) {
     const date = localDate(line.at, tz);
     const have = days.get(date);

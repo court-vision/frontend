@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
 import { activityKeys } from "@/hooks/useTeamActivity";
 import { overviewKeys } from "@/hooks/useTeamsOverview";
-import { ACTIVITY_DAYS_OPEN, activityDays, activityLine, dowOf, linesIn, listed, sentence, surname } from "../home-activity";
+import { ACTIVITY_DAYS_OPEN, activityDays, activityLine, dowOf, linesIn, listed, namerOf, sentence, surname } from "../home-activity";
 import { demoActivity } from "../home-activity-demo";
 import { HOME_DEMO, HOME_DEMO_NOW } from "../home-demo";
 import { localDate } from "../local-time";
@@ -152,6 +152,38 @@ describe("a roster write", () => {
     expect(line(write([shuffle])).say).toBe("Moved Maxey to G.");
   });
 
+  test("a lineup sent from the desk or by Dime stores no roles: the slots say who started and who sat", () => {
+    // Rows as production keeps them: every move a "shift", no note
+    const mine = [
+      move("Tyrese Maxey", "shift", "BE", "PG"),
+      move("Josh Giddey", "shift", "BE", "G"),
+      move("Daniss Jenkins", "shift", "G", "BE"),
+      move("Davion Mitchell", "shift", "PG", "UT"),
+      move("Cameron Boozer", "shift", "PF", "BE"),
+    ];
+    expect(line(write(mine, {}, { by: "you" })).say).toBe("Started Maxey and Giddey, sat Jenkins and Boozer.");
+    const dimes = [move("RJ Barrett", "shift", "BE", "IR"), move("Austin Reaves", "shift", "IR", "UT"), move("Jalen Smith", "shift", "UT", "BE")];
+    expect(line(write(dimes, {}, { by: "dime" })).say).toBe("Moved Barrett to IR, brought Reaves back from IR, sat Smith.");
+    // Seats traded among starters, nobody on or off the bench
+    const seats = [move("Walker Kessler", "shift", "UT", "C"), move("Jusuf Nurkić", "shift", "C", "UT")];
+    expect(line(write(seats, {}, { by: "you" })).say).toBe("Moved Kessler to C and Nurkić to UT.");
+  });
+
+  test("a row without slots falls back on its stored role", () => {
+    expect(line(write([move("Aday Mara", "start"), move("Fred VanVleet", "bench", null, null, "OUT")])).say).toBe("Started Mara, sat VanVleet (out).");
+  });
+
+  test("two players with one surname in a team's log go by their full names", () => {
+    const fill = write([move("Kyshawn George", "start", "BE", "SG"), move("Dylan Harper", "bench", "SG", "BE", "no game today")], {}, { id: "w:1" });
+    const other = write([move("Keyonte George", "bench", "UT", "BE", "no game today")], {}, { id: "w:2", at: "2026-11-18T23:15:00Z", nba_date: "2026-11-18" });
+    const short = namerOf([fill, other]);
+    expect([short("Kyshawn George"), short("Keyonte George"), short("Dylan Harper")]).toEqual(["Kyshawn George", "Keyonte George", "Harper"]);
+    const says = activityDays([fill, other], DAY, ET).flatMap((d) => d.lines.map((l) => l.say));
+    expect(says).toEqual(["Started Kyshawn George, sat Harper (no game).", "Sat Keyonte George (no game)."]);
+    // One spelling seen twice is one player
+    expect(namerOf([fill, fill])("Kyshawn George")).toBe("George");
+  });
+
   test("an add and a drop keep full names", () => {
     const add = move("Ayo Dosunmu", "add");
     const drop = move("Kyle Anderson", "drop");
@@ -293,8 +325,9 @@ describe("one of Dime's check-ins", () => {
   });
 
   test("a change it didn't send is never said as done", () => {
+    // A review on a row below AI and a send that was held or refused read the same: not sent
     const review = line(checkin({ decisions: 4, changes: 1 }));
-    expect([review.tone, review.say]).toEqual(["quiet", "Morning check-in: 4 calls, 1 change suggested, nothing sent."]);
+    expect([review.tone, review.say]).toEqual(["quiet", "Morning check-in: 4 calls, 1 change not sent."]);
     const some = line(checkin({ decisions: 6, changes: 3, sent: 1 }));
     expect([some.tone, some.say]).toEqual(["done", "Morning check-in: 6 calls, 1 move sent, 2 changes not sent."]);
     const ask = line(checkin({ kind: "ask", decisions: 2, changes: 2 }));
