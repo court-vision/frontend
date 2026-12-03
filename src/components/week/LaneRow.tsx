@@ -7,6 +7,7 @@ import type { LaneCell } from "@/lib/lanes";
 import type { WeekDay } from "@/lib/week-grid";
 import type { StreamLane } from "@/types/stream-lane";
 import { Headshot } from "@/components/desk/Headshot";
+import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
 import { pts, shortName } from "./format";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
@@ -28,6 +29,8 @@ export interface LaneRowModel {
   onResume: () => void;
   onNotify: (mode: StreamLane["notify"]) => void;
   onStop: () => void;
+  /** What a day's player opens (his stats, or his Scout sheet). */
+  playerDoor?: PlayerDoor;
 }
 
 const TAG: Record<LaneCell["state"], string> = {
@@ -166,7 +169,9 @@ export function LaneRow({
               {cell ? (
                 <>
                   {focused ? <Headshot nbaId={cell.player.nba_player_id ?? null} name={cell.player.name} size={22} /> : null}
-                  <span className={s.laneName}>{focused ? cell.player.name : shortName(cell.player.name)}</span>
+                  <PlayerLink nbaId={null} onOpen={model.playerDoor?.(cell.player.player_id, cell.player.nba_player_id)} className={s.laneName}>
+                    {focused ? cell.player.name : shortName(cell.player.name)}
+                  </PlayerLink>
                 </>
               ) : null}
             </div>

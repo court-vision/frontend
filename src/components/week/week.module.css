@@ -2537,6 +2537,8 @@ button.marketRow:hover {
 }
 
 .traySign {
+  /* Its own box: a hover underline on the player's name leaves the sign alone */
+  display: inline-block;
   font-weight: 600;
 }
 

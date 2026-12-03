@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import { Headshot } from "@/components/desk/Headshot";
+import { PlayerLink } from "@/components/desk/PlayerLink";
 import { AI_DESK } from "@/components/desk/routes";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import dk from "@/components/desk/desk.module.css";
@@ -275,7 +276,9 @@ function PickTick({ label, pick, gradedBy }: { label: string; pick: RecapPick; g
       <span className={dk.label}>{label}</span>
       <span className={s.tickValue} style={{ fontSize: 15, alignItems: "center" }}>
         <Headshot nbaId={pick.player_id} name={pick.player_name ?? "?"} size={24} />
-        <span style={{ fontFamily: "var(--desk-sans)" }}>{shortName(pick.player_name ?? "—")}</span>
+        <PlayerLink nbaId={pick.player_id} style={{ fontFamily: "var(--desk-sans)" }}>
+          {shortName(pick.player_name ?? "—")}
+        </PlayerLink>
         <span className={s.tickSub}>
           #{pick.overall_pick} · <span style={{ color: v == null ? undefined : v >= 0 ? "var(--up)" : "var(--down)" }}>{signed(v)}</span>
         </span>
@@ -386,9 +389,9 @@ function PickCell({ column, pick, graded, marks }: { column: PickColumn; pick: R
       return (
         <span className={s.player}>
           <Headshot nbaId={pick.player_id} name={pick.player_name ?? "?"} size={22} />
-          <span className={s.playerName} style={{ fontSize: 12.5 }}>
+          <PlayerLink nbaId={pick.player_id} className={s.playerName} style={{ fontSize: 12.5 }}>
             {pick.player_name ?? "—"}
-          </span>
+          </PlayerLink>
           {glyph ? (
             <span className={s.tag} title={glyph.title}>
               {glyph.glyph}

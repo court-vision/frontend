@@ -73,6 +73,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { Tray, type PendingDay, type SwapTiming, type TrayDay, type TraySwap } from "./Tray";
 import { TodayStrip, type TodayRow } from "./TodayStrip";
 import { HOME_DESK } from "@/components/desk/routes";
+import { scoutPlayerHref } from "@/components/desk/PlayerLink";
 import { afterSend, arrivalOf, leavesTrip, type BroughtMove } from "@/lib/week-trip";
 import { useWeekStage } from "@/stores/useWeekStage";
 import { sendLineupDays } from "./lineup-send";
@@ -643,6 +644,23 @@ export function WeekTerminal({
   // else done here, the desk goes back to Home (the user came to send it, and has other teams to
   // look at); anything else done here first and it stays ----
   const router = useRouter();
+  // ---- a player shown outside the grid's own rows (today's moves, the tray, a pickup, a hold, a
+  // lane's pickups): his stats in the pane when the desk knows him (yours, the opponent's, the
+  // market's), else his sheet on the Scout desk, as the pane's own link goes; null when neither ----
+  const playerDoor = useCallback(
+    (id: number, nbaId?: number | null): (() => void) | null => {
+      const known =
+        roster.some((p) => p.id === id) ||
+        faById.has(id) ||
+        !!source?.gone?.mine.some((p) => p.id === id) ||
+        !!source?.opponents.some((p) => p.id === id) ||
+        !!source?.gone?.opp.some((p) => p.id === id);
+      if (known) return () => toggleStats(id);
+      if (nbaId != null) return () => router.push(scoutPlayerHref(nbaId));
+      return null;
+    },
+    [roster, faById, source, toggleStats, router]
+  );
   const [trip, setTrip] = useState<{ move: BroughtMove; staged: boolean; alone: boolean } | null>(null);
   const tripTeam = data.demo ? null : data.teamId;
   useEffect(() => {
@@ -1557,10 +1575,11 @@ export function WeekTerminal({
           onResume: () => updateLane(lane.id, { status: "active" }),
           onNotify: (mode: LaneNotify) => updateLane(lane.id, { notify: mode }),
           onStop: () => setConfirm({ stopLane: lane.id }),
+          playerDoor,
         },
       ];
     });
-  }, [openLanes, source, laneCellsById, data.laneBusy, root, requestPool, updateLane, tz]);
+  }, [openLanes, source, laneCellsById, data.laneBusy, root, requestPool, updateLane, tz, playerDoor]);
   const stoppingLane = confirm ? openLanes.find((l) => l.id === confirm.stopLane) ?? null : null;
   // A poll can end the lane under its dialog, which closes without onOpenChange: let go of the
   // confirmation so the desk keys work again.
@@ -2082,6 +2101,7 @@ export function WeekTerminal({
                 stageAllCount={stageAllCount}
                 onRetry={() => void data.actions?.refetch()}
                 container={root}
+                playerDoor={playerDoor}
               />
             ) : null
           }
@@ -2150,6 +2170,7 @@ export function WeekTerminal({
             onClearHold={data.clearHold}
             clearingHold={data.clearingHold}
             protectedIds={protectedIds}
+            playerDoor={playerDoor}
             drawer={
               menu && playerMenu && menuPlayer
                 ? {
@@ -2194,6 +2215,7 @@ export function WeekTerminal({
             onClearHold={data.clearHold}
             clearingHold={data.clearingHold}
             protectedIds={protectedIds}
+            playerDoor={playerDoor}
           />
         ) : (
           <WeekGrid
@@ -2251,6 +2273,7 @@ export function WeekTerminal({
             onCancelSwap={() => pin(null)}
             onSend={sendAll}
             onHeight={setTrayHeight}
+            playerDoor={playerDoor}
           />
         ) : null}
         </div>

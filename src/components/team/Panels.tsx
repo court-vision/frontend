@@ -16,6 +16,7 @@ import {
   type Track,
 } from "@/lib/team-desk";
 import type { LeagueProjectionData, LinePlayerValue, StreamingLineData, ValueWindowKey } from "@/types/team-desk";
+import { PlayerLink, usePlayerRow } from "@/components/desk/PlayerLink";
 import dk from "@/components/desk/desk.module.css";
 import s from "./team.module.css";
 
@@ -257,6 +258,7 @@ export function Tracks({ tracks }: { tracks: Track[] }) {
 export function Tiers({ rows, starters }: { rows: TierRow[]; starters: number }) {
   const scale = Math.max(1, ...rows.map((r) => Math.abs(r.diff ?? 0)));
   const edge = tierEdge(rows, starters);
+  const open = usePlayerRow();
   return (
     <>
       <table className={`${s.table} ${s.tierTable}`}>
@@ -284,12 +286,14 @@ export function Tiers({ rows, starters }: { rows: TierRow[]; starters: number })
                     </td>
                   </tr>
                 ) : null}
-                <tr>
+                <tr className={r.player?.player_id != null ? dk.playerRow : undefined} onClick={open(r.player?.player_id)}>
                   <td className={`${s.l} ${s.dim}`}>{r.tier}</td>
                   <td className={s.l}>
                     {r.player ? (
                       <span className={s.playerCell} title={`${r.player.name}${r.player.nba_team ? ` · ${r.player.nba_team}` : ""} · ${r.player.games.toFixed(1)} of ${r.player.team_games} games`}>
-                        <span className={s.pname}>{shortName(r.player.name)}</span>
+                        <PlayerLink nbaId={r.player.player_id} className={s.pname}>
+                          {shortName(r.player.name)}
+                        </PlayerLink>
                         <span className={s.ppos}>{r.player.positions.join("-")}</span>
                         <InjuryChip status={r.player.injury_status} />
                       </span>
@@ -338,11 +342,14 @@ export function Tiers({ rows, starters }: { rows: TierRow[]; starters: number })
 
 function LineRow({ p, line }: { p: LinePlayerValue; line: number | null }) {
   const d = line != null ? p.per_game - line : null;
+  const open = usePlayerRow();
   return (
-    <tr className={p.below_line ? s.belowRow : undefined}>
+    <tr className={`${p.below_line ? s.belowRow : ""} ${p.player_id != null ? dk.playerRow : ""}`} onClick={open(p.player_id)}>
       <td className={s.l}>
         <span className={s.playerCell} title={`${p.name}${p.nba_team ? ` · ${p.nba_team}` : ""}${p.protected ? " · protected: never dropped or streamed" : ""}`}>
-          <span className={s.pname}>{shortName(p.name)}</span>
+          <PlayerLink nbaId={p.player_id} className={s.pname}>
+            {shortName(p.name)}
+          </PlayerLink>
           <span className={s.ppos}>{p.positions.join("-")}</span>
           {p.on_ir ? <span className={`${dk.chip} ${dk.flat} ${s.injury}`}>IR</span> : <InjuryChip status={p.injury_status} />}
           {p.protected ? <Lock size={11} className={s.lock} aria-label="Protected" /> : null}

@@ -2,12 +2,13 @@
 
 import { Check, X } from "lucide-react";
 import { changeLabel, chipState, patchChip, type ChipPatch } from "@/lib/ai-proposals";
-import { applyLabel, daySpan, doneLabel, holdLine, holdTag, isSteering, shortDay, steerHow } from "@/lib/steering";
+import { applyLabel, daySpan, doneLabel, holdTag, holdVerb, isSteering, shortDay, steerHow } from "@/lib/steering";
 import { monthDay, weekdayTime } from "@/components/week/format";
 import { localizeEtClocks } from "@/lib/local-time";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import { Tray, type TrayDay } from "@/components/week/Tray";
 import type { AiProposalChip, AiProposalMove } from "@/types/ai";
+import { PlayerLink } from "@/components/desk/PlayerLink";
 import dk from "@/components/desk/desk.module.css";
 import s from "./ai.module.css";
 
@@ -81,7 +82,7 @@ export function ProposalChip({ chip: raw, actions }: { chip: AiProposalChip; act
             {chip.moves.map((m) => (
               <li key={m.espn_id} data-role={m.role}>
                 <b className={s.chipSign}>{ROLE_SIGN[m.role]}</b>
-                {m.name}
+                <PlayerLink nbaId={m.nba_player_id}>{m.name}</PlayerLink>
                 <span className={s.chipTeam}>
                   {m.from_slot} → {m.to_slot}
                   {m.note ? ` · ${localizeEtClocks(m.note, chip.date, { tz })}` : ""}
@@ -93,14 +94,14 @@ export function ProposalChip({ chip: raw, actions }: { chip: AiProposalChip; act
         {chip.add ? (
           <span>
             <b className={s.chipSign}>+</b>
-            {chip.add.name}
+            <PlayerLink nbaId={chip.add.nba_player_id}>{chip.add.name}</PlayerLink>
             {chip.add.team ? <span className={s.chipTeam}>{chip.add.team}</span> : null}
           </span>
         ) : null}
         {chip.drop ? (
           <span>
             <b className={s.chipSign}>−</b>
-            {chip.drop.name}
+            <PlayerLink nbaId={chip.drop.nba_player_id}>{chip.drop.name}</PlayerLink>
             {chip.drop.team ? <span className={s.chipTeam}>{chip.drop.team}</span> : null}
           </span>
         ) : chip.add ? (
@@ -163,13 +164,13 @@ function SteeringBody({ chip }: { chip: AiProposalChip }) {
         {chip.steer.holds.map((h) => (
           <li key={`${h.kind}-${h.player.espn_id}`} title={h.effect}>
             <b className={s.chipSign}>{holdTag(h.kind, h.share)}</b>
-            {holdLine(h)}
+            {holdVerb(h.kind, h.share)} <PlayerLink nbaId={h.player.nba_player_id}>{h.player.name}</PlayerLink> · {daySpan(h.starts_on, h.ends_on)}
           </li>
         ))}
         {chip.steer.clear.map((h) => (
           <li key={`clear-${h.hold_id}`} title={`Set for: ${h.reason}`}>
             <b className={s.chipSign}>×</b>
-            Clear the {h.kind} on {h.player.name}
+            Clear the {h.kind} on <PlayerLink nbaId={h.player.nba_player_id}>{h.player.name}</PlayerLink>
             <span className={s.chipTeam}>{daySpan(h.starts_on, h.ends_on)}</span>
           </li>
         ))}
@@ -182,7 +183,7 @@ function SteeringBody({ chip }: { chip: AiProposalChip }) {
     return (
       <span>
         <b className={s.chipSign}>{a.op === "start" ? "↻" : a.op === "stop" ? "■" : a.op === "pause" ? "Ⅱ" : "▶"}</b>
-        {verb} {a.holder.name}&apos;s spot
+        {verb} <PlayerLink nbaId={a.holder.nba_player_id}>{a.holder.name}</PlayerLink>&apos;s spot
         <span className={s.chipTeam}>through {shortDay(a.end_date)}</span>
         {a.op === "start" && a.adds != null ? <span className={dk.sub}>{a.adds} add{a.adds === 1 ? "" : "s"}</span> : null}
       </span>
@@ -193,8 +194,12 @@ function SteeringBody({ chip }: { chip: AiProposalChip }) {
     return (
       <span>
         <b className={s.chipSign}>×</b>
-        Cancel + {p.add.name}
-        {p.drop ? <span className={s.chipTeam}>for {p.drop.name}</span> : null}
+        Cancel + <PlayerLink nbaId={p.add.nba_player_id}>{p.add.name}</PlayerLink>
+        {p.drop ? (
+          <span className={s.chipTeam}>
+            for <PlayerLink nbaId={p.drop.nba_player_id}>{p.drop.name}</PlayerLink>
+          </span>
+        ) : null}
         <span className={dk.sub}>
           {shortDay(p.date)}
           {p.lane_id != null ? " · a stream lane's" : ""}

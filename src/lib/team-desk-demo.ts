@@ -36,8 +36,8 @@ interface Fixture {
     // matchup, status, you, rank, median, low, high, line, best, worst, opponent id, opponent score, win chance, start, end, playoffs, incomplete
     m: Array<[number, string, Num, Num, Num, Num, Num, Num, Num, Num, Num, Num, Num, string, string, number, number]>;
   };
-  // name, NBA team, positions, team id, slot, injury, per game
-  players: Array<[string, string, string, number, string, string | null, number]>;
+  // name, NBA team, positions, team id, slot, injury, per game, NBA id
+  players: Array<[string, string, string, number, string, string | null, number, number]>;
   // per window: its range, notes, and each player's [team games, games, value, started, window rank]
   windows: Array<{ w: ValueWindow; notes: string[]; p: Array<[number, number, number, number, number]> }>;
   lines: Record<
@@ -168,11 +168,11 @@ function tiers(players: PlayerWindowValue[]): TierBenchmark[] {
 
 function values(key: ValueWindowKey): LeagueValuesData {
   const win = F.windows.find((w) => w.w.key === key) ?? F.windows[F.windows.length - 1];
-  const players: PlayerWindowValue[] = F.players.map(([name, nbaTeam, positions, teamId, slot, injury, perGame], i) => {
+  const players: PlayerWindowValue[] = F.players.map(([name, nbaTeam, positions, teamId, slot, injury, perGame, nbaId], i) => {
     const [teamGames, games, value, started, rank] = win.p[i];
     return {
       name,
-      player_id: null,
+      player_id: nbaId,
       espn_id: i + 1,
       nba_team: nbaTeam,
       positions: positions.split("/"),
@@ -215,7 +215,7 @@ function values(key: ValueWindowKey): LeagueValuesData {
 function line(key: ValueWindowKey): StreamingLineData | null {
   const l = F.lines[key];
   if (!l) return null;
-  const byName = new Map(F.players.map(([name, nbaTeam, positions, , , injury], i) => [name, { nbaTeam, positions, injury, id: i + 1 }]));
+  const byName = new Map(F.players.map(([name, nbaTeam, positions, , , injury, , nbaId], i) => [name, { nbaTeam, positions, injury, id: i + 1, nbaId }]));
   return {
     league_name: LEAGUE,
     today: F.proj.today,
@@ -248,7 +248,7 @@ function line(key: ValueWindowKey): StreamingLineData | null {
       const p = byName.get(name);
       return {
         name,
-        player_id: null,
+        player_id: p?.nbaId ?? null,
         espn_id: p?.id ?? 0,
         nba_team: p?.nbaTeam ?? null,
         positions: p?.positions.split("/") ?? [],

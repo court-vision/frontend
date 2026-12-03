@@ -423,6 +423,8 @@ export function overviewPollMs(data: TeamsOverviewData | null | undefined, now: 
 
 export interface DuelCell {
   name: string;
+  /** His NBA id, which opens him on the Scout desk; null when the read has none. */
+  nbaId: number | null;
   mark: SeatMark;
   /** Tonight's fantasy points, once his game is on (points leagues). */
   points: number | null;
@@ -470,21 +472,22 @@ export function tipsOf(slate: GamesOnDateData | null | undefined): Map<string, T
 }
 
 function youCell(seat: OverviewSeat): DuelCell | null {
-  if (seat.player_id == null) return { name: "Empty", mark: "empty", points: null, tipEt: null };
-  return { name: seat.name ?? "—", mark: seat.mark, points: seat.points ?? null, tipEt: seat.game_time_et ?? null };
+  if (seat.player_id == null) return { name: "Empty", nbaId: null, mark: "empty", points: null, tipEt: null };
+  return { name: seat.name ?? "—", nbaId: seat.nba_player_id ?? null, mark: seat.mark, points: seat.points ?? null, tipEt: seat.game_time_et ?? null };
 }
 
 /** `line`: his box-score line for this NBA date, null when he has none (or the read is another day's). */
 function oppCell(p: LiveMatchupPlayer, line: LiveMatchupPlayer["live"], tips: Map<string, Tip>): DuelCell {
   const out = /^(out|o)$/i.test(p.injury_status ?? "") || (p.injured && /out/i.test(p.injury_status ?? ""));
   const status = line?.game_status ?? 0;
-  if (line && status >= 2) return { name: p.name, mark: status >= 3 ? "final" : "live", points: line.live_fpts, tipEt: null };
+  const who = { name: p.name, nbaId: p.nba_player_id ?? null };
+  if (line && status >= 2) return { ...who, mark: status >= 3 ? "final" : "live", points: line.live_fpts, tipEt: null };
   const tip = tips.get(p.team);
-  if (!tip) return { name: p.name, mark: "idle", points: null, tipEt: null };
-  if (out) return { name: p.name, mark: "out", points: null, tipEt: null };
+  if (!tip) return { ...who, mark: "idle", points: null, tipEt: null };
+  if (out) return { ...who, mark: "out", points: null, tipEt: null };
   // No line of his own in a game that is on or over (he has not played in it): not one still to come
-  if (tip.state !== "scheduled") return { name: p.name, mark: tip.state, points: null, tipEt: null };
-  return { name: p.name, mark: "later", points: null, tipEt: tip.tipEt };
+  if (tip.state !== "scheduled") return { ...who, mark: tip.state, points: null, tipEt: null };
+  return { ...who, mark: "later", points: null, tipEt: tip.tipEt };
 }
 
 function sumSide(cells: Array<DuelCell | null>): DuelSideSum {

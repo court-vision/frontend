@@ -349,8 +349,8 @@ describe("tonight's matchup, seat against seat", () => {
     };
     expect(markOn("scheduled")).toMatchObject({ mark: "later", points: null });
     expect(markOn("scheduled").tipEt).not.toBeNull();
-    expect(markOn("in_progress")).toEqual({ name: p.name, mark: "live", points: null, tipEt: null });
-    expect(markOn("final")).toEqual({ name: p.name, mark: "final", points: null, tipEt: null });
+    expect(markOn("in_progress")).toEqual({ name: p.name, nbaId: p.nba_player_id ?? null, mark: "live", points: null, tipEt: null });
+    expect(markOn("final")).toEqual({ name: p.name, nbaId: p.nba_player_id ?? null, mark: "final", points: null, tipEt: null });
   });
   test("box scores read for another NBA date are not tonight's", () => {
     // From the 3 AM ET rollover until the post-game run, the live read is still last night's
@@ -360,6 +360,15 @@ describe("tonight's matchup, seat against seat", () => {
     // Their lineup still stands, slot for slot
     expect(stale.rows.map((r) => r.opp?.name)).toEqual(duel.rows.map((r) => r.opp?.name));
     expect(stale.rows.every((r) => r.opp == null || r.opp.points == null)).toBe(true);
+  });
+  test("each player carries his NBA id, which opens him on the Scout desk", () => {
+    const seats = new Map(NEEDS_YOU.tonight!.seats.map((s) => [s.name, s.nba_player_id ?? null]));
+    const theirs = new Map(live.opponent_team.roster.map((p) => [p.name, p.nba_player_id ?? null]));
+    for (const r of duel.rows) {
+      if (r.you && r.you.mark !== "empty") expect(r.you.nbaId).toBe(seats.get(r.you.name) ?? null);
+      if (r.opp) expect(r.opp.nbaId).toBe(theirs.get(r.opp.name) ?? null);
+    }
+    expect(duel.rows.some((r) => r.you?.nbaId != null && r.opp?.nbaId != null)).toBe(true);
   });
   test("without the opponent's roster the rows carry your side alone", () => {
     const alone = duelOf(NEEDS_YOU, null, HOME_DEMO_SLATE)!;

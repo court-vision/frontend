@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import { DeskDialog } from "@/components/desk/DeskDialog";
 import { Headshot } from "@/components/desk/Headshot";
+import { PlayerLink } from "@/components/desk/PlayerLink";
 import { SegRail } from "@/components/desk/SegRail";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import dk from "@/components/desk/desk.module.css";
@@ -408,7 +409,9 @@ function RoomDetail({
               <div key={p.overall_pick} className={s.pickLine}>
                 <span className={dk.sub}>#{p.overall_pick}</span>
                 <Headshot nbaId={p.player_id} name={p.player_name ?? "?"} size={24} />
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.player_name ?? "—"}</span>
+                <PlayerLink nbaId={p.player_id} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {p.player_name ?? "—"}
+                </PlayerLink>
                 <span className={dk.sub}>
                   {p.source === "keeper" ? "keeper · " : ""}
                   {p.round != null ? `R${p.round}` : ""}
