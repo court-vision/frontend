@@ -29,7 +29,7 @@ export interface LaneRowModel {
   onResume: () => void;
   onNotify: (mode: StreamLane["notify"]) => void;
   onStop: () => void;
-  /** What a day's player opens (his stats, or his Scout sheet). */
+  /** Opens a day's player in the stats pane; one it doesn't know links to Scout. */
   playerDoor?: PlayerDoor;
 }
 
@@ -169,7 +169,7 @@ export function LaneRow({
               {cell ? (
                 <>
                   {focused ? <Headshot nbaId={cell.player.nba_player_id ?? null} name={cell.player.name} size={22} /> : null}
-                  <PlayerLink nbaId={null} onOpen={model.playerDoor?.(cell.player.player_id, cell.player.nba_player_id)} className={s.laneName}>
+                  <PlayerLink nbaId={cell.player.nba_player_id} onOpen={model.playerDoor?.(cell.player.player_id)} className={s.laneName}>
                     {focused ? cell.player.name : shortName(cell.player.name)}
                   </PlayerLink>
                 </>

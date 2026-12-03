@@ -56,7 +56,7 @@ interface PhoneDaysProps {
   onClearHold?: (holdId: number) => void;
   clearingHold?: number | null;
   protectedIds?: ReadonlySet<number>;
-  /** What a pickup's or a hold's player opens (his stats, or his Scout sheet). */
+  /** Opens a pickup's or a hold's player in the stats pane; one it doesn't know links to Scout. */
   playerDoor?: PlayerDoor;
   drawer: PhoneDrawer | null;
   market: PhoneMarket | null;

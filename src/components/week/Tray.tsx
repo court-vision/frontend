@@ -90,7 +90,7 @@ interface TrayProps {
   onSend: (days: number[]) => Promise<void>;
   /** The tray floats over the view: its height, so the view can scroll its last rows clear of it. */
   onHeight?: (px: number) => void;
-  /** What a player's name opens (his stats, or his Scout sheet); null when nothing can. */
+  /** Opens a staged player in the stats pane (every one of them is the desk's). */
   playerDoor?: PlayerDoor;
 }
 

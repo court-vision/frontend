@@ -10,10 +10,14 @@ import dk from "./desk.module.css";
 export const scoutPlayerHref = (nbaId: number) => `${SCOUT_DESK}?p=${nbaId}`;
 
 /**
- * What a player shown in a desk opens, by his provider (ESPN) id and his NBA id: a function that
- * opens him (the desk's own pane, or Scout), or null when nothing can.
+ * What a player shown in a desk opens in the desk's own pane, by his provider (ESPN) id: a function
+ * that opens him there, or null when the pane doesn't know him (his name then links to Scout by his
+ * NBA id, a real link).
  */
-export type PlayerDoor = (id: number, nbaId?: number | null) => (() => void) | null;
+export type PlayerDoor = (id: number) => (() => void) | null;
+
+/** An NBA id Scout can open: a stand-in id (a draft roster's negative one for a pick with none) is not. */
+const sheetId = (nbaId: number | null | undefined): number | null => (nbaId != null && nbaId > 0 ? nbaId : null);
 
 /** What a player's link opens, for a desk's status line. */
 export const scoutHint = (name: string) => `Opens ${name} on the Scout desk`;
@@ -64,7 +68,8 @@ export function PlayerLink({ nbaId, onOpen, className, newTab = false, title, st
       </button>
     );
   }
-  if (nbaId == null) {
+  const id = sheetId(nbaId);
+  if (id == null) {
     return (
       <span className={className} title={title} style={style} {...data}>
         {children}
@@ -73,7 +78,7 @@ export function PlayerLink({ nbaId, onOpen, className, newTab = false, title, st
   }
   return (
     <Link
-      href={scoutPlayerHref(nbaId)}
+      href={scoutPlayerHref(id)}
       className={cls}
       title={title}
       style={style}
@@ -100,12 +105,13 @@ export function usePlayerRow() {
   const router = useRouter();
   return useCallback(
     (nbaId: number | null | undefined) => {
-      if (nbaId == null) return undefined;
+      const id = sheetId(nbaId);
+      if (id == null) return undefined;
       return (e: React.MouseEvent) => {
         if ((e.target as HTMLElement).closest("a, button, input, label")) return;
         // Text being selected in the row is not a click on it
         if (window.getSelection()?.toString()) return;
-        router.push(scoutPlayerHref(nbaId));
+        router.push(scoutPlayerHref(id));
       };
     },
     [router]

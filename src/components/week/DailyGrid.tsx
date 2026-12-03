@@ -81,7 +81,7 @@ interface DailyGridProps {
   clearingHold?: number | null;
   /** The players the user protected (the roster lock): a shield beside each name. */
   protectedIds?: ReadonlySet<number>;
-  /** What a pickup's or a hold's player opens (his stats, or his Scout sheet). */
+  /** Opens a pickup's or a hold's player in the stats pane; one it doesn't know links to Scout. */
   playerDoor?: PlayerDoor;
 }
 
@@ -509,7 +509,7 @@ export function PickupRow({
   playerDoor?: PlayerDoor;
 }) {
   const pending = pickup.status === "pending";
-  const openAdd = playerDoor?.(pickup.add.player_id, pickup.add.nba_player_id) ?? null;
+  const openAdd = playerDoor?.(pickup.add.player_id) ?? null;
   // A lane's pickup shows here when its lane has no row (it ended, or the lanes didn't load): say whose it is.
   const forWhom = `${pickup.drop ? `for ${shortName(pickup.drop.name)}` : "into an open spot"}${pickup.lane ? " · stream lane" : ""}`;
   const tz = useViewerZone();
@@ -560,7 +560,7 @@ export function PickupRow({
       {pickup.day == null ? (
         // Another week's day: one line across the days.
         <div className={s.pickupSpan} role="gridcell">
-          <PlayerLink nbaId={null} onOpen={openAdd} className={s.pickupName}>
+          <PlayerLink nbaId={pickup.add.nba_player_id} onOpen={openAdd} className={s.pickupName}>
             + {pickup.add.name}
           </PlayerLink>
           <span className={dk.sub}>
@@ -591,7 +591,7 @@ export function PickupRow({
                   <>
                     {focused ? <Headshot nbaId={pickup.add.nba_player_id ?? null} name={pickup.add.name} size={24} /> : null}
                     <span className={s.who}>
-                      <PlayerLink nbaId={null} onOpen={openAdd} className={s.pickupName}>
+                      <PlayerLink nbaId={pickup.add.nba_player_id} onOpen={openAdd} className={s.pickupName}>
                         {focused ? `+ ${pickup.add.name}` : shortName(pickup.add.name)}
                       </PlayerLink>
                       {focused ? <span className={s.seatSub}>{forWhom}</span> : null}
@@ -655,7 +655,7 @@ export function HoldRow({
   playerDoor?: PlayerDoor;
 }) {
   const covered = new Set(holdDays(hold, days.map((d) => d.date)));
-  const openPlayer = playerDoor?.(hold.player.espn_id, hold.player.nba_player_id) ?? null;
+  const openPlayer = playerDoor?.(hold.player.espn_id) ?? null;
   const first = Math.min(...covered);
   const title = `${hold.effect} · ${daySpan(hold.starts_on, hold.ends_on)} · Dime${hold.applied_by === "dime" ? ", on its own" : ""}: ${hold.reason}`;
   const clear = onClear ? (
@@ -683,7 +683,7 @@ export function HoldRow({
       {covered.size === 0 ? (
         // Its days are another week's: one line across the days.
         <div className={s.pickupSpan} role="gridcell">
-          <PlayerLink nbaId={null} onOpen={openPlayer} className={s.holdName}>
+          <PlayerLink nbaId={hold.player.nba_player_id} onOpen={openPlayer} className={s.holdName}>
             {hold.player.name}
           </PlayerLink>
           <span className={dk.sub}>
@@ -702,7 +702,7 @@ export function HoldRow({
               <div className={s.holdCell} role="gridcell" data-on={on} data-today={d.index === todayIndex}>
                 {on ? (
                   <span className={s.who}>
-                    <PlayerLink nbaId={null} onOpen={openPlayer} className={s.holdName}>
+                    <PlayerLink nbaId={hold.player.nba_player_id} onOpen={openPlayer} className={s.holdName}>
                       {focused || i === first ? hold.player.name : shortName(hold.player.name)}
                     </PlayerLink>
                     {focused ? <span className={s.seatSub}>{hold.reason}</span> : null}

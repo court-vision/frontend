@@ -38,7 +38,7 @@ export interface TodayStripProps {
   stageAllCount: number;
   onRetry: () => void;
   container: HTMLElement | null;
-  /** What a move's player opens (his stats, or his Scout sheet); null when nothing can. */
+  /** Opens a move's player in the stats pane; one it doesn't know links to Scout. */
   playerDoor?: PlayerDoor;
 }
 
@@ -282,7 +282,7 @@ function MovesBox({ status, rows, error, hint, dayLabel, date, open, onOpen, onB
         <div className={s.todayList}>
           {rows.map((r, i) => {
             const a = r.action;
-            const door = playerDoor?.(a.player.player_id, a.player.nba_player_id) ?? null;
+            const door = playerDoor?.(a.player.player_id) ?? null;
             return (
               <div key={a.id} data-row className={`${s.todayRow} ${i === at ? s.todayRowOn : ""}`} onPointerEnter={() => onPick(i)} onFocus={() => onPick(i)}>
                 <span className={s.todayKind} style={{ color: TONE[a.kind] }}>
@@ -292,7 +292,7 @@ function MovesBox({ status, rows, error, hint, dayLabel, date, open, onOpen, onB
                 <span className={s.todayText}>
                   {/* The move's player: a click on it opens him, and the box steps aside for his stats */}
                   <PlayerLink
-                    nbaId={null}
+                    nbaId={a.player.nba_player_id}
                     onOpen={
                       door
                         ? () => {

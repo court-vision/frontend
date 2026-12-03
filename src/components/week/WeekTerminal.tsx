@@ -73,7 +73,6 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { Tray, type PendingDay, type SwapTiming, type TrayDay, type TraySwap } from "./Tray";
 import { TodayStrip, type TodayRow } from "./TodayStrip";
 import { HOME_DESK } from "@/components/desk/routes";
-import { scoutPlayerHref } from "@/components/desk/PlayerLink";
 import { afterSend, arrivalOf, leavesTrip, type BroughtMove } from "@/lib/week-trip";
 import { useWeekStage } from "@/stores/useWeekStage";
 import { sendLineupDays } from "./lineup-send";
@@ -646,20 +645,18 @@ export function WeekTerminal({
   const router = useRouter();
   // ---- a player shown outside the grid's own rows (today's moves, the tray, a pickup, a hold, a
   // lane's pickups): his stats in the pane when the desk knows him (yours, the opponent's, the
-  // market's), else his sheet on the Scout desk, as the pane's own link goes; null when neither ----
+  // market's); null otherwise, and his name links to Scout instead, as the pane's own link goes ----
   const playerDoor = useCallback(
-    (id: number, nbaId?: number | null): (() => void) | null => {
+    (id: number): (() => void) | null => {
       const known =
         roster.some((p) => p.id === id) ||
         faById.has(id) ||
         !!source?.gone?.mine.some((p) => p.id === id) ||
         !!source?.opponents.some((p) => p.id === id) ||
         !!source?.gone?.opp.some((p) => p.id === id);
-      if (known) return () => toggleStats(id);
-      if (nbaId != null) return () => router.push(scoutPlayerHref(nbaId));
-      return null;
+      return known ? () => toggleStats(id) : null;
     },
-    [roster, faById, source, toggleStats, router]
+    [roster, faById, source, toggleStats]
   );
   const [trip, setTrip] = useState<{ move: BroughtMove; staged: boolean; alone: boolean } | null>(null);
   const tripTeam = data.demo ? null : data.teamId;
