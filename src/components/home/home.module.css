@@ -13,6 +13,96 @@
   border-bottom: 1px solid var(--line);
   overflow: hidden;
 }
+/* what stands across the teams: a box a tier, most severe first, its count the big number */
+.sev {
+  flex: 2.15;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+  padding: 9px 14px 10px 17px;
+  border-right: 1px solid var(--line);
+}
+.sevBox {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px 7px;
+  border: 1px solid var(--line);
+  border-radius: calc(6px * var(--round, 1));
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+  outline: none;
+}
+.sevBox[data-on="true"] {
+  cursor: pointer;
+  border-color: var(--line-2);
+}
+.sevBox:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+/* the desk's own label (desk.module.css), cut where the box is narrow */
+.sevLabel {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sevN {
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 25px;
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.sevSub {
+  font-size: 11px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sevBox[data-on="true"] .sevLabel,
+.sevBox[data-on="true"] .sevSub {
+  color: var(--text-2);
+}
+/* a lineup fix only the user will make: the one box that is an alarm */
+.sevBox[data-on="true"][data-tier="lineup"] {
+  border-color: color-mix(in srgb, var(--down) 55%, transparent);
+  background: color-mix(in srgb, var(--down) 12%, transparent);
+}
+.sevBox[data-on="true"][data-tier="lineup"] .sevN {
+  color: var(--down);
+}
+.sevBox[data-on="true"][data-tier="cant_read"] {
+  border-color: color-mix(in srgb, var(--warn) 50%, transparent);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+}
+.sevBox[data-on="true"][data-tier="cant_read"] .sevN {
+  color: var(--warn);
+}
+/* a move that is the user's call: the row chip's own colours */
+.sevBox[data-on="true"][data-tier="pickup"] {
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--accent-soft);
+}
+.sevBox[data-on="true"][data-tier="pickup"] .sevN {
+  color: var(--accent);
+}
+.sevBox[data-on="true"][data-tier="ir"] .sevN {
+  color: var(--text);
+}
+.sevBox[data-on="true"][data-tier="covered"] .sevN {
+  color: var(--up);
+}
+.sevBox[data-on="true"]:hover {
+  border-color: var(--text-3);
+}
 .tile {
   flex: 1;
   min-width: 0;
@@ -21,9 +111,6 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-.tile:first-child {
-  flex: 2.15;
 }
 .tile:last-child {
   border-right: 0;
@@ -45,17 +132,6 @@
   font-weight: 400;
   margin-left: 7px;
   letter-spacing: 0;
-}
-/* The headline, and each team's name below, in the theme's display face when it has one (desk.module.css). */
-.verdict {
-  font-family: var(--display-face, inherit);
-  font-size: calc(21px * var(--display-scale, 1));
-  font-weight: var(--display-weight, 600);
-  letter-spacing: var(--display-track, -0.015em);
-}
-.verdict small {
-  font-family: var(--desk-sans), ui-sans-serif, system-ui, sans-serif;
-  letter-spacing: normal;
 }
 .tileS {
   font-size: 11.5px;
@@ -796,6 +872,150 @@
   align-self: flex-start;
   margin-top: 2px;
 }
+
+/* ---- a move as a diff of player rows: who comes in, who goes out, who only changes slot */
+
+.mv {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  outline: none;
+}
+/* one line a player, in a team's row and on its card */
+.mv[data-size="line"] {
+  flex: 1;
+  height: 22px;
+  padding: 0 6px 0 4px;
+  margin: 0 -6px 0 -4px;
+  border-radius: calc(4px * var(--round, 1));
+}
+/* his name over his night, on the team's page */
+.mv[data-size="full"] {
+  gap: 9px;
+  padding: 5px 8px 5px 6px;
+  margin: 0 -8px 0 -6px;
+  border-radius: calc(5px * var(--round, 1));
+}
+.mv[data-size="full"][data-tone="in"] {
+  background: color-mix(in srgb, var(--up) 9%, transparent);
+}
+.mv[data-size="full"][data-tone="out"] {
+  background: color-mix(in srgb, var(--down) 9%, transparent);
+}
+.mv[data-linked="true"] {
+  cursor: pointer;
+}
+.mv[data-linked="true"]:hover .mvName {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.mv[data-linked="true"]:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.mvSign {
+  flex: none;
+  width: 9px;
+  text-align: center;
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-3);
+}
+.mv[data-tone="in"] .mvSign {
+  color: var(--up);
+}
+.mv[data-tone="out"] .mvSign {
+  color: var(--down);
+}
+.mvWho {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.mv[data-size="line"] .mvWho {
+  align-items: baseline;
+  gap: 8px;
+}
+.mv[data-size="full"] .mvWho {
+  flex-direction: column;
+  gap: 2px;
+}
+.mvName {
+  font-size: 13px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* the name gives way last: his night is cut before he is */
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.mv[data-size="line"] .mvName {
+  flex-shrink: 0.2;
+}
+.mvFacts {
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.mv[data-size="line"] .mvFacts {
+  flex: 1 1 0;
+}
+.mvEnd,
+.mvRest {
+  flex: none;
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 11.5px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.mvRest {
+  color: var(--text-3);
+}
+/* a slot change beside a real coming or going: grey, the way a diff greys what only moved */
+.mv[data-quiet="true"] .mvName {
+  color: var(--text-3);
+  font-weight: 400;
+}
+.mv[data-quiet="true"] .mvEnd {
+  color: var(--text-3);
+}
+.mv[data-quiet="true"] [data-face] {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+/* what no row says: the add takes an open seat */
+.mvNote {
+  font-size: 12px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mv[data-size="full"] + .mvNote {
+  padding-left: 18px;
+}
+/* on a line of a team's row, under the player the row above it names */
+.mvNoteLine {
+  padding-left: 16px;
+}
+/* a move's rows on the team's page: tight against each other, one block */
+.mvList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* the deadline over a move that has one; the red is for a move that needs the user */
+.itemTop[data-standing="needs_you"] b {
+  color: var(--down);
+}
 .quiet {
   font-size: 12.5px;
   color: var(--text-3);
@@ -990,13 +1210,16 @@
   border-bottom: 1px solid var(--line);
   flex: none;
 }
-.verdictCard h1 {
-  margin: 6px 0 0;
-  font-family: var(--display-face, inherit);
-  font-size: calc(23px * var(--display-scale, 1));
-  font-weight: var(--display-weight, 600);
-  letter-spacing: var(--display-track, -0.02em);
-  line-height: 1.15;
+/* the phone's boxes: the card's own width, no strip around them */
+.verdictCard .sev {
+  flex: none;
+  padding: 0;
+  border: 0;
+  margin-top: 9px;
+  gap: 6px;
+}
+.verdictCard .sevBox {
+  padding: 6px 8px 7px;
 }
 .slide {
   position: relative;
@@ -1083,6 +1306,14 @@
   color: var(--text-2);
   line-height: 1.35;
 }
+/* the card's move as its players, a line each */
+.r3[data-rows="true"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text);
+  margin-top: 6px;
+}
 .tscore {
   padding: 12px 16px;
   border-bottom: 1px solid var(--line);
@@ -1107,14 +1338,18 @@
     padding-left: 14px;
     padding-right: 14px;
   }
-  .tile:first-child {
-    flex: 1.7;
+  .sev {
+    flex: 1.9;
+    gap: 6px;
+    padding-left: 13px;
+    padding-right: 10px;
+  }
+  .sevBox {
+    padding-left: 8px;
+    padding-right: 8px;
   }
   .tileV {
     font-size: 19px;
-  }
-  .verdict {
-    font-size: calc(19px * var(--display-scale, 1));
   }
 }
 

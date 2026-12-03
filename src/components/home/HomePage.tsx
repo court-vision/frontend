@@ -16,6 +16,7 @@ import { useViewerZone } from "@/hooks/useViewerZone";
 import { toApiError, userMessage } from "@/lib/api-error";
 import { zoomTo } from "@/lib/desk-zoom";
 import { duelOf, latestCheckins, leadMove, nextNeeding, type Duel, type LastCheckin } from "@/lib/home";
+import { gamesOf, type MoveGame } from "@/lib/home-moves";
 import { demoActivity } from "@/lib/home-activity-demo";
 import { HOME_DEMO, HOME_DEMO_CHECKINS, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "@/lib/home-demo";
 import { localClock } from "@/lib/local-time";
@@ -93,6 +94,8 @@ interface HomeModel {
   useDuel: (team: TeamOverview | null) => DuelRead;
   /** The picked team's own log; null where there is none to read. */
   useActivity: (team: TeamOverview | null) => ActivityRead | null;
+  /** The night's games by NBA team, for a free agent a move picks up; null until the slate is read. */
+  useGames: (date: string) => Map<string, MoveGame> | null;
 }
 
 function useNow(everyMs: number): number {
@@ -120,6 +123,12 @@ function useLiveActivity(team: TeamOverview | null): ActivityRead | null {
   const read = useTeamActivityQuery(team?.team_id ?? null);
   if (!read.data && read.error && toApiError(read.error).status === 404) return null;
   return { data: read.data ?? null, loading: read.isLoading };
+}
+
+/** The same slate the picked team's matchup reads: one request between them. */
+function useLiveGames(date: string): Map<string, MoveGame> | null {
+  const slate = useGamesOnDateQuery(date);
+  return useMemo(() => (slate.data ? gamesOf(slate.data) : null), [slate.data]);
 }
 
 function useLiveHome(): HomeModel {
@@ -150,6 +159,7 @@ function useLiveHome(): HomeModel {
     pick,
     useDuel: useLiveDuel,
     useActivity: useLiveActivity,
+    useGames: useLiveGames,
   };
 }
 
@@ -160,6 +170,9 @@ function useDemoDuel(team: TeamOverview | null): DuelRead {
 function useDemoActivity(team: TeamOverview | null): ActivityRead | null {
   return useMemo(() => ({ data: demoActivity(team?.team_id ?? null), loading: false }), [team?.team_id]);
 }
+
+const DEMO_GAMES = gamesOf(HOME_DEMO_SLATE);
+const useDemoGames = () => DEMO_GAMES;
 
 /** The demo's picked team, kept for the visit so coming back from a desk lands on the same row. */
 let demoPicked: number | null = HOME_DEMO.teams[0]?.team_id ?? null;
@@ -185,6 +198,7 @@ function useDemoHome(): HomeModel {
     pick,
     useDuel: useDemoDuel,
     useActivity: useDemoActivity,
+    useGames: useDemoGames,
   };
 }
 
@@ -221,6 +235,8 @@ function HomeDesk({ model }: { model: HomeModel }) {
   const askTeam = askFor != null ? (teams.find((t) => t.team_id === askFor) ?? null) : null;
   const { duel, loading: duelLoading } = model.useDuel(team);
   const activity = model.useActivity(team);
+  // Every team is on the same NBA date; the first that has one names it
+  const games = model.useGames(teams.find((t) => t.nba_date)?.nba_date ?? "");
 
   // ---- the doors: a team's Week desk (as it is, or with a move in its tray) and its Dime. The team
   // picked here is the team every desk is on
@@ -454,11 +470,11 @@ function HomeDesk({ model }: { model: HomeModel }) {
   } else {
     body = (
       <>
-        <HomeTape data={data} now={now} tz={tz} />
+        <HomeTape data={data} now={now} tz={tz} picked={picked} onJump={(t) => onPick(t, true)} hint={doors.hint} />
         <div className={s.body} data-pane={pane}>
-          <Board data={data} picked={picked} lasts={model.lasts} now={now} tz={tz} demo={demo} doors={doors} onPick={onPick} />
+          <Board data={data} picked={picked} lasts={model.lasts} now={now} tz={tz} demo={demo} games={games} doors={doors} onPick={onPick} />
           {team ? (
-            <TeamSide key={team.team_id} team={team} duel={duel} duelLoading={duelLoading} activity={activity} last={model.lasts.get(team.team_id)} now={now} tz={tz} doors={doors} onBack={back} />
+            <TeamSide key={team.team_id} team={team} duel={duel} duelLoading={duelLoading} activity={activity} last={model.lasts.get(team.team_id)} now={now} tz={tz} games={games} doors={doors} onBack={back} />
           ) : null}
         </div>
       </>

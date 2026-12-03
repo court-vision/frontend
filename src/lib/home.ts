@@ -4,6 +4,7 @@
  * server decides each team's state and writes each move's copy; this file only arranges them.
  * Pure: no React, no fetching, and the clock is always passed in.
  */
+import { etInstant } from "@/lib/local-time";
 import { gameState, type GameState } from "@/lib/scout";
 import type { AiCheckin } from "@/types/ai";
 import type { GamesOnDateData } from "@/types/games";
@@ -315,6 +316,85 @@ export function tapeOf(data: TeamsOverviewData, now: number): Tape {
     }
   }
   return t;
+}
+
+// ---- what stands across the teams, most severe first
+
+/**
+ * The kinds of thing a team can have open, in the order they matter: a lineup fix nothing is set
+ * to make (a starter who sits tonight, a bench player who plays, a healthy player still on IR who
+ * plays), a team that can't be read, a pickup worth making, an IR move, and last what an
+ * automation is set to do without the user.
+ */
+export const TIERS = ["lineup", "cant_read", "pickup", "ir", "covered"] as const;
+export type Tier = (typeof TIERS)[number];
+
+export interface TierCount {
+  tier: Tier;
+  /** Moves of this kind across the teams; for `cant_read`, teams. */
+  n: number;
+  /** The teams they are on, in the board's order. */
+  teamIds: number[];
+  /** The soonest deadline among them that is still ahead (a lineup fix has one). */
+  deadlineAt: number | null;
+}
+
+/**
+ * A healthy player on IR whose game is tonight (the move's tip is his). Until he comes off IR he
+ * sits it out, the same as a bench player who plays: a lineup fix, not IR housekeeping.
+ */
+export function sitsOnIr(item: OverviewItem): boolean {
+  return item.action.kind === "ir_out" && !!item.action.game_time_et;
+}
+
+/** When a move is lost: the server's deadline for a lineup move; for a player to bring off IR, his own tip. */
+function lostAt(item: OverviewItem, date: string | null | undefined): number | null {
+  if (item.deadline_at) return Date.parse(item.deadline_at);
+  return sitsOnIr(item) && date ? etInstant(date, item.action.game_time_et!) : null;
+}
+
+/** Where a move stands among the tiers: what it is, unless something is set to make it. */
+export function tierOf(item: OverviewItem): Exclude<Tier, "cant_read"> {
+  if (item.standing === "covered") return "covered";
+  const kind = item.action.kind;
+  if (kind === "scratch" || kind === "start" || sitsOnIr(item)) return "lineup";
+  if (kind === "add" || kind === "add_drop") return "pickup";
+  return "ir";
+}
+
+/** Every tier with its count, most severe first. A team that can't be read has its own tier only when there is one. */
+export function tiersOf(data: TeamsOverviewData, now: number): TierCount[] {
+  const by = new Map<Tier, TierCount>(TIERS.map((tier) => [tier, { tier, n: 0, teamIds: [], deadlineAt: null }]));
+  const count = (tier: Tier, teamId: number, at: number | null) => {
+    const t = by.get(tier)!;
+    t.n += 1;
+    if (!t.teamIds.includes(teamId)) t.teamIds.push(teamId);
+    if (at != null && at > now && (t.deadlineAt == null || at < t.deadlineAt)) t.deadlineAt = at;
+  };
+  for (const team of data.teams) {
+    if (team.state === "cant_read") {
+      // Its row shows only why it couldn't be read: a move it came with would be counted and never seen
+      count("cant_read", team.team_id, null);
+      continue;
+    }
+    for (const item of team.items) count(tierOf(item), team.team_id, lostAt(item, team.nba_date));
+  }
+  return TIERS.map((tier) => by.get(tier)!).filter((t) => t.tier !== "cant_read" || t.n > 0);
+}
+
+/** The team a press on a tier's box picks: the next one after `picked` that has it, round and round. Null when no team does. */
+export function nextInTier(tier: TierCount, teams: readonly TeamOverview[], picked: number | null): number | null {
+  if (!tier.teamIds.length) return null;
+  const order = teams.map((t) => t.team_id).filter((id) => tier.teamIds.includes(id));
+  if (!order.length) return null;
+  const at = picked != null ? teams.findIndex((t) => t.team_id === picked) : -1;
+  const after = teams.slice(at + 1).find((t) => order.includes(t.team_id));
+  return after?.team_id ?? order[0];
+}
+
+/** "covered by Auto-lineup", "covered by the late-scratch swap": which automation is set to make a move. */
+export function coveredWords(by: CoveredBy | null | undefined): string {
+  return by ? `covered by ${COVER_WORD[by].replace(/^The /, "the ")}` : "covered for you";
 }
 
 // ---- when to read again

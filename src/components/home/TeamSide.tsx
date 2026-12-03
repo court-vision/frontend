@@ -6,9 +6,11 @@ import dk from "@/components/desk/desk.module.css";
 import { pts, shortName, signed, tip } from "@/components/week/format";
 import { COVER_WORD, STATE_WORD, benchPlaying, nextWord, stageable, untilText, type CountPart, type Duel, type DuelCell, type LastCheckin } from "@/lib/home";
 import { ACTIVITY_DAYS_OPEN, activityDays, linesIn } from "@/lib/home-activity";
-import { localClock, localDate, localizeEtClocks, localizeProseClocks, localWeekdayTime } from "@/lib/local-time";
+import { diffWords, moveDiff, type MoveGame } from "@/lib/home-moves";
+import { localClock, localDate, localizeProseClocks, localWeekdayTime } from "@/lib/local-time";
 import type { TeamActivityData } from "@/types/team-activity";
 import type { AutomationLevel, OverviewItem, TeamOverview } from "@/types/team-overview";
+import { MoveRows } from "./MoveRows";
 import s from "./home.module.css";
 
 /** A team's doors: its Week desk, the Week desk with one of its moves in the tray, and Dime. `from` is what grows into the desk. */
@@ -166,29 +168,36 @@ function DuelView({ team, duel, loading, tz }: { team: TeamOverview; duel: Duel;
 /** What a Stage in Week door does, for the status line. */
 export const stageHint = (team: TeamOverview) => `Opens ${team.team_name} in the Week desk with this move in the tray. Nothing is sent until you send it there.`;
 
-function ItemRow({ team, item, now, tz, doors, from }: { team: TeamOverview; item: OverviewItem; now: number; tz: string; doors: Doors; from: () => HTMLElement | null }) {
-  const date = team.nba_date;
+/**
+ * One of today's moves as a diff of its players: who comes in, who goes out, and in grey who only
+ * changes slot. Over it, only what a glance needs: its deadline when it has one, or what is set to
+ * make it. The move's own sentence stays for a screen reader.
+ */
+function ItemRow({ team, item, now, tz, games, doors, from }: { team: TeamOverview; item: OverviewItem; now: number; tz: string; games: Map<string, MoveGame> | null; doors: Doors; from: () => HTMLElement | null }) {
   const deadline = item.deadline_at ? Date.parse(item.deadline_at) : null;
   const until = deadline != null ? untilText(deadline - now) : null;
+  const diff = useMemo(() => moveDiff(item.action, team, games), [item.action, team, games]);
+  const covered = item.standing === "covered";
+  const standing = item.standing === "covered" ? "Covered" : STATE_WORD[item.standing];
   return (
-    <div className={s.item}>
-      <div className={s.itemTop}>
-        <span className={s.st} data-state={item.standing}>
-          {item.standing === "covered" ? "Covered" : STATE_WORD[item.standing]}
-        </span>
-        <span className={s.m}>
-          {item.standing === "covered" && item.covered_by ? `${COVER_WORD[item.covered_by]} is set to make it` : null}
-          {item.standing !== "covered" && deadline != null ? (
-            <>
-              <b>before {localClock(deadline, { tz })}</b>
-              {` · ${until ?? "passed"}`}
-            </>
-          ) : null}
-          {item.standing === "your_call" && deadline == null ? "any time today" : null}
-        </span>
-      </div>
-      <span className={s.itemSay}>{item.action.title}</span>
-      {item.action.detail ? <span className={s.itemDet}>{localizeEtClocks(item.action.detail, date, { tz })}</span> : null}
+    <div className={s.item} role="group" aria-label={`${standing}: ${item.action.title}${diff.rows.length ? ` (${diffWords(diff)})` : ""}`}>
+      {covered && item.covered_by ? (
+        <div className={`${s.itemTop} ${s.m}`}>{COVER_WORD[item.covered_by]} is set to make it</div>
+      ) : deadline != null ? (
+        <div className={`${s.itemTop} ${s.m}`} data-standing={item.standing}>
+          <b>before {localClock(deadline, { tz })}</b>
+          {` · ${until ?? "passed"}`}
+        </div>
+      ) : null}
+      {diff.rows.length ? (
+        <div className={s.mvList}>
+          <MoveRows rows={diff.rows} date={team.nba_date} tz={tz} size="full" hint={doors.hint} />
+          {diff.note ? <span className={s.mvNote}>{diff.note}</span> : null}
+        </div>
+      ) : (
+        // A move with no player to show: its sentence is all there is
+        <span className={s.itemSay}>{item.action.title}</span>
+      )}
       {stageable(item) ? (
         <button
           type="button"
@@ -281,12 +290,14 @@ interface TeamSideProps {
   last: LastCheckin | undefined;
   now: number;
   tz: string;
+  /** The night's games by NBA team: where a free agent a move picks up plays. */
+  games: Map<string, MoveGame> | null;
   doors: Doors;
   onBack: () => void;
 }
 
 /** The picked team's own page: tonight's matchup roster against roster, its automations, and today's moves. */
-export function TeamSide({ team, duel, duelLoading, activity, last, now, tz, doors, onBack }: TeamSideProps) {
+export function TeamSide({ team, duel, duelLoading, activity, last, now, tz, games, doors, onBack }: TeamSideProps) {
   const a = team.automation;
   const m = team.matchup;
   const cats = team.scoring_format === "categories";
@@ -365,7 +376,7 @@ export function TeamSide({ team, duel, duelLoading, activity, last, now, tz, doo
           <span className={dk.sub}>what stands on this team</span>
         </div>
         {team.items.length ? (
-          team.items.map((item) => <ItemRow key={item.action.id} team={team} item={item} now={now} tz={tz} doors={doors} from={self} />)
+          team.items.map((item) => <ItemRow key={item.action.id} team={team} item={item} now={now} tz={tz} games={games} doors={doors} from={self} />)
         ) : (
           <span className={s.quiet}>{team.state === "cant_read" ? "Nothing can be planned until the team reads again." : "Nothing to do."}</span>
         )}

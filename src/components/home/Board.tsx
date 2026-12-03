@@ -9,6 +9,7 @@ import { pts, signed } from "@/components/week/format";
 import {
   STATE_WORD,
   chanceText,
+  coveredWords,
   edgeColor,
   edgeOf,
   leadItem,
@@ -22,13 +23,19 @@ import {
   tapeOf,
   tipsAfterLock,
   todayOf,
+  nextInTier,
+  tiersOf,
   untilText,
   weekCells,
   type LastCheckin,
   type Tape,
+  type Tier,
+  type TierCount,
 } from "@/lib/home";
+import { diffWords, moveDiff, type MoveDiff, type MoveGame } from "@/lib/home-moves";
 import { localClock, localizeEtClocks, localizeProseClocks, localWeekdayTime } from "@/lib/local-time";
 import type { TeamOverview, TeamsOverviewData } from "@/types/team-overview";
+import { MoveRows } from "./MoveRows";
 import { DoorMarks, Parts, ordinal, stageHint, type Doors } from "./TeamSide";
 import s from "./home.module.css";
 
@@ -52,17 +59,21 @@ const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 interface RowSay {
   say: string;
   detail: string | null;
-  /** "before 5:30 PM" and "in 48 min", or the quiet words for a team that needs nothing. */
+  /** "before 5:30 PM" and "in 48 min", or the quiet words for a team that needs nothing. Nothing for a move with no deadline. */
   when: React.ReactNode;
   whenText: string;
   /** The team has a move the user could make (the row offers its Week desk). */
   open: boolean;
+  /** The move the row leads with, as player rows; null when it leads with words (no move, or a team that can't be read). */
+  diff: MoveDiff | null;
 }
 
-function rowSay(team: TeamOverview, last: LastCheckin | undefined, now: number, tz: string): RowSay {
+function rowSay(team: TeamOverview, last: LastCheckin | undefined, now: number, tz: string, games: Map<string, MoveGame> | null): RowSay {
   const head = rowHead(team);
   const lead = leadItem(team);
   const open = lead != null && lead.standing !== "covered";
+  const made = lead && team.state !== "cant_read" ? moveDiff(lead.action, team, games) : null;
+  const diff = made?.rows.length ? made : null;
   let say = head.say;
   let detail = localizeEtClocks(head.detail, team.nba_date, { tz }) ?? null;
   // A team Dime drives with nothing open leads with Dime's own last word on it
@@ -70,7 +81,7 @@ function rowSay(team: TeamOverview, last: LastCheckin | undefined, now: number, 
     detail = say.replace(/^Dime is driving\. /, "");
     say = localizeProseClocks(last.title, team.nba_date, { tz });
   }
-  if (team.state === "cant_read") return { say, detail, when: null, whenText: "", open: false };
+  if (team.state === "cant_read") return { say, detail, when: null, whenText: "", open: false, diff: null };
   if (open) {
     if (head.deadlineAt != null) {
       const before = `before ${localClock(head.deadlineAt, { tz })}`;
@@ -80,6 +91,7 @@ function rowSay(team: TeamOverview, last: LastCheckin | undefined, now: number, 
         say,
         detail,
         open,
+        diff,
         whenText: before,
         when: (
           <>
@@ -88,11 +100,15 @@ function rowSay(team: TeamOverview, last: LastCheckin | undefined, now: number, 
         ),
       };
     }
-    return { say, detail, open, whenText: "any time today", when: <span>any time today</span> };
+    // A move with no deadline says nothing about when: it can be made any time today
+    return { say, detail, open, diff, whenText: "", when: null };
   }
-  const quiet = team.state === "autopilot" ? "Dime is driving" : lead ? "covered for you" : "nothing to do";
-  return { say, detail, open, whenText: quiet, when: <span>{quiet}</span> };
+  const quiet = team.state === "autopilot" ? "Dime is driving" : lead ? coveredWords(lead.covered_by) : "nothing to do";
+  return { say, detail, open, diff, whenText: quiet, when: <span>{quiet}</span> };
 }
+
+/** The lead move's player rows in a team's row or card: two lines of it, the rest counted. */
+const ROW_LINES = 2;
 
 /** "5:10 PM" for a check-in in the last day, "Wed 5:10 PM" for an older one. */
 function checkinWhen(last: LastCheckin, now: number, tz: string): string {
@@ -144,17 +160,79 @@ function WinBar({ chance, width = 84 }: { chance: number; width?: number }) {
 
 // ---- the strip above the rows
 
-function verdictOf(t: Tape): { n: number | null; tone: string | undefined; text: string } {
-  if (t.needs) return { n: t.needs, tone: s.downText, text: t.needs === 1 ? "thing needs you" : "things need you" };
-  if (t.calls) return { n: t.calls, tone: s.accentText, text: t.calls === 1 ? "idea to take or leave" : "ideas to take or leave" };
-  return { n: null, tone: undefined, text: "Nothing needs you" };
+// ---- what stands across the teams: a box a tier, most severe first, its count the big number
+
+const TIER_LABEL: Record<Tier, string> = { lineup: "Lineup", cant_read: "Can't read", pickup: "Pickups", ir: "IR moves", covered: "Covered" };
+
+/** What a tier counts, for the status line. */
+const TIER_HINT: Record<Tier, string> = {
+  lineup: "Lineup fixes nothing is set to make: a starter who sits tonight, a bench player who plays, or a healthy player on IR who plays.",
+  cant_read: "Teams whose board could not be read, so nothing is known about them.",
+  pickup: "Free agents worth picking up today. Yours to make or skip.",
+  ir: "Players to move onto IR, or off it on a night they don't play. Yours to make or skip.",
+  covered: "Moves an automation is set to make today without you.",
+};
+
+/** The line under a box's number. Short: the boxes share one tile's width. */
+function tierSub(t: TierCount, tz: string): string {
+  if (!t.n) return "none";
+  if (t.tier === "cant_read") return t.n === 1 ? "team" : "teams";
+  if (t.tier === "lineup" && t.deadlineAt != null) return `by ${localClock(t.deadlineAt, { tz })}`;
+  if (t.tier === "covered") return "automatic";
+  return `on ${plural(t.teamIds.length, "team", "teams")}`;
 }
 
-function Tile({ label, value, small, sub, verdict = false }: { label: string; value: React.ReactNode; small?: string | null; sub: string; verdict?: boolean }) {
+interface SeverityProps {
+  data: TeamsOverviewData;
+  picked: number | null;
+  now: number;
+  tz: string;
+  /** A press on a box goes to the next team that has what it counts, as a click on that team would. */
+  onJump: (team: TeamOverview) => void;
+  hint: (text: string | null) => void;
+}
+
+function Severity({ data, picked, now, tz, onJump, hint }: SeverityProps) {
+  const tiers = tiersOf(data, now);
+  return (
+    <div className={s.sev} role="group" aria-label="What stands across your teams, most severe first">
+      {tiers.map((t) => {
+        const sub = tierSub(t, tz);
+        const say = t.n ? `${TIER_HINT[t.tier]} A press picks the next team with one.` : TIER_HINT[t.tier];
+        return (
+          <button
+            key={t.tier}
+            type="button"
+            className={s.sevBox}
+            data-tier={t.tier}
+            data-on={t.n > 0}
+            aria-disabled={t.n === 0}
+            aria-label={`${TIER_LABEL[t.tier]}: ${t.n}, ${sub}`}
+            onClick={() => {
+              const to = nextInTier(t, data.teams, picked);
+              const team = to != null ? data.teams.find((x) => x.team_id === to) : null;
+              if (team) onJump(team);
+            }}
+            onMouseEnter={() => hint(say)}
+            onMouseLeave={() => hint(null)}
+            onFocus={() => hint(say)}
+            onBlur={() => hint(null)}
+          >
+            <span className={`${dk.label} ${s.sevLabel}`}>{TIER_LABEL[t.tier]}</span>
+            <span className={s.sevN}>{t.n}</span>
+            <span className={s.sevSub}>{sub}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Tile({ label, value, small, sub }: { label: string; value: React.ReactNode; small?: string | null; sub: string }) {
   return (
     <div className={s.tile}>
       <span className={dk.label}>{label}</span>
-      <span className={verdict ? `${s.tileV} ${s.verdict}` : s.tileV}>
+      <span className={s.tileV}>
         {value}
         {small ? <small>{small}</small> : null}
       </span>
@@ -163,14 +241,7 @@ function Tile({ label, value, small, sub, verdict = false }: { label: string; va
   );
 }
 
-function TapeStrip({ data, tape, now, tz }: { data: TeamsOverviewData; tape: Tape; now: number; tz: string }) {
-  const v = verdictOf(tape);
-  const under: string[] = [];
-  if (tape.needs && tape.calls) under.push(`${plural(tape.calls, "idea", "ideas")} to take or leave`);
-  if (tape.quiet) under.push(`${plural(tape.quiet, "team needs", "teams need")} nothing`);
-  if (tape.cantRead) under.push(`${plural(tape.cantRead, "team", "teams")} can't be read`);
-  const deadline = tape.needs && tape.deadlineAt != null && tape.deadlineAt > now ? `before ${localClock(tape.deadlineAt, { tz })}` : null;
-
+function TapeStrip({ data, tape, now, tz, severity }: { data: TeamsOverviewData; tape: Tape; now: number; tz: string; severity: Omit<SeverityProps, "data" | "now" | "tz"> }) {
   const tonight: string[] = [];
   if (tape.seats.live) tonight.push(`${tape.seats.live} live`);
   if (tape.seats.toCome) tonight.push(`${tape.seats.toCome} to come`);
@@ -181,21 +252,7 @@ function TapeStrip({ data, tape, now, tz }: { data: TeamsOverviewData; tape: Tap
 
   return (
     <div className={s.tape}>
-      <Tile
-        verdict
-        label="Right now"
-        value={
-          v.n != null ? (
-            <>
-              <span className={v.tone}>{v.n}</span> {v.text}
-            </>
-          ) : (
-            v.text
-          )
-        }
-        small={deadline}
-        sub={under.join(" · ") || "No teams yet"}
-      />
+      <Severity data={data} now={now} tz={tz} {...severity} />
       <Tile
         label="Next lock"
         value={tape.nextLockAt != null ? localClock(tape.nextLockAt, { tz }) : "—"}
@@ -238,6 +295,8 @@ interface RowProps {
   last: LastCheckin | undefined;
   now: number;
   tz: string;
+  /** The night's games by NBA team: where a free agent a move picks up plays. */
+  games: Map<string, MoveGame> | null;
   doors: Doors;
   onPick: (team: TeamOverview, open: boolean) => void;
 }
@@ -264,8 +323,8 @@ function edgeStyle(team: TeamOverview): React.CSSProperties | undefined {
   return color ? ({ "--edge": color } as React.CSSProperties) : undefined;
 }
 
-function TeamRow({ team, demo, picked, last, now, tz, doors, onPick }: RowProps) {
-  const row = rowSay(team, last, now, tz);
+function TeamRow({ team, demo, picked, last, now, tz, games, doors, onPick }: RowProps) {
+  const row = rowSay(team, last, now, tz, games);
   const move = leadMove(team);
   const more = moreItems(team);
   const [record, odds] = seasonLines(team);
@@ -288,7 +347,7 @@ function TeamRow({ team, demo, picked, last, now, tz, doors, onPick }: RowProps)
       data-picked={picked}
       tabIndex={0}
       aria-current={picked ? "true" : undefined}
-      aria-label={`${team.team_name}: ${STATE_WORD[team.state]}. ${row.say}${chance ? ` ${chance}.` : ""}`}
+      aria-label={`${team.team_name}: ${STATE_WORD[team.state]}. ${row.say}${row.diff ? ` (${diffWords(row.diff)})` : ""}${chance ? ` ${chance}.` : ""}`}
       onClick={() => onPick(team, true)}
       onFocus={(e) => {
         if (e.target === e.currentTarget && !picked) onPick(team, false);
@@ -371,12 +430,30 @@ function TeamRow({ team, demo, picked, last, now, tz, doors, onPick }: RowProps)
             </button>
           ) : null}
         </div>
-        <div className={s.ln}>
-          <span className={s.say}>{row.say}</span>
-        </div>
-        <div className={s.ln}>
-          <span className={s.det}>{row.detail}</span>
-        </div>
+        {row.diff ? (
+          // The move as its players: who comes in, who goes out. Its sentence stays for a screen reader (the row's label)
+          <>
+            <div className={s.ln}>
+              <MoveRows rows={row.diff.rows} date={team.nba_date} tz={tz} size="line" max={1} counted={false} hint={doors.hint} />
+            </div>
+            <div className={s.ln}>
+              {row.diff.rows.length > 1 ? (
+                <MoveRows rows={row.diff.rows} date={team.nba_date} tz={tz} size="line" start={1} max={ROW_LINES - 1} hint={doors.hint} />
+              ) : row.diff.note ? (
+                <span className={`${s.mvNote} ${s.mvNoteLine}`}>{row.diff.note}</span>
+              ) : null}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className={s.ln}>
+              <span className={s.say}>{row.say}</span>
+            </div>
+            <div className={s.ln}>
+              <span className={s.det}>{row.detail}</span>
+            </div>
+          </>
+        )}
         <div className={`${s.ln} ${s.m}`}>
           {move ? (
             <button
@@ -495,8 +572,8 @@ function TeamRow({ team, demo, picked, last, now, tz, doors, onPick }: RowProps)
 const SLIDE_OPEN = 76;
 const SLIDE_MAX = 112;
 
-function TeamCard({ team, last, now, tz, doors, onPick }: Omit<RowProps, "picked" | "demo">) {
-  const row = rowSay(team, last, now, tz);
+function TeamCard({ team, last, now, tz, games, doors, onPick }: Omit<RowProps, "picked" | "demo">) {
+  const row = rowSay(team, last, now, tz, games);
   const m = team.matchup;
   const cats = team.scoring_format === "categories";
   const card = useRef<HTMLButtonElement>(null);
@@ -536,7 +613,7 @@ function TeamCard({ team, last, now, tz, doors, onPick }: Omit<RowProps, "picked
         data-state={team.state}
         data-settling={settling}
         style={{ ...edgeStyle(team), transform: dx ? `translateX(${dx}px)` : undefined }}
-        aria-label={`${team.team_name}: ${STATE_WORD[team.state]}. ${row.say} Opens the team. Slide right for its Week desk, left for Dime.`}
+        aria-label={`${team.team_name}: ${STATE_WORD[team.state]}. ${row.say}${row.diff ? ` (${diffWords(row.diff)})` : ""} Opens the team. Slide right for its Week desk, left for Dime.`}
         onPointerDown={(e) => {
           if (e.pointerType === "mouse" && e.button !== 0) return;
           // A second finger does not take over a slide under way
@@ -576,7 +653,7 @@ function TeamCard({ team, last, now, tz, doors, onPick }: Omit<RowProps, "picked
         </div>
         <div className={s.r2}>
           <StateChip team={team} />
-          <span className={s.el}>{row.whenText}</span>
+          {row.whenText ? <span className={s.el}>{row.whenText}</span> : null}
           {m?.win_chance != null ? (
             <span className={s.push} style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
               <WinBar chance={m.win_chance} width={50} />
@@ -586,7 +663,16 @@ function TeamCard({ team, last, now, tz, doors, onPick }: Omit<RowProps, "picked
             <span className={s.push}>categories</span>
           ) : null}
         </div>
-        <div className={s.r3}>{row.say}</div>
+        {row.diff ? (
+          // The card is one control, so its players open nothing here: the team's page has their doors
+          <div className={s.r3} data-rows="true">
+            <MoveRows rows={row.diff.rows} date={team.nba_date} tz={tz} size="line" max={ROW_LINES} linked={false} />
+            {/* A line left over takes what no row says (the add's open seat, the full roster), as the team's row does */}
+            {row.diff.rows.length < ROW_LINES && row.diff.note ? <span className={`${s.mvNote} ${s.mvNoteLine}`}>{row.diff.note}</span> : null}
+          </div>
+        ) : (
+          <div className={s.r3}>{row.say}</div>
+        )}
       </button>
     </div>
   );
@@ -602,19 +688,20 @@ interface BoardProps {
   now: number;
   tz: string;
   demo: boolean;
+  /** The night's games by NBA team. */
+  games: Map<string, MoveGame> | null;
   doors: Doors;
   /** `open`: the pick came from a click or tap, which also opens the team's page where the page takes the screen. */
   onPick: (team: TeamOverview, open: boolean) => void;
 }
 
 /** The strip of what stands across the teams. Outside the body, above the rows and the picked team's page. */
-export function HomeTape({ data, now, tz }: { data: TeamsOverviewData; now: number; tz: string }) {
-  return <TapeStrip data={data} tape={tapeOf(data, now)} now={now} tz={tz} />;
+export function HomeTape({ data, now, tz, ...severity }: { data: TeamsOverviewData; now: number; tz: string } & Omit<SeverityProps, "data" | "now" | "tz">) {
+  return <TapeStrip data={data} tape={tapeOf(data, now)} now={now} tz={tz} severity={severity} />;
 }
 
-export function Board({ data, picked, lasts, now, tz, demo, doors, onPick }: BoardProps) {
+export function Board({ data, picked, lasts, now, tz, demo, games, doors, onPick }: BoardProps) {
   const tape = tapeOf(data, now);
-  const v = verdictOf(tape);
   const line: string[] = [];
   if (tape.ahead || tape.behind) line.push(`${tape.ahead} ahead`, `${tape.behind} behind`);
   if (tape.nextLockAt != null) line.push(`next lock ${localClock(tape.nextLockAt, { tz })}`);
@@ -630,7 +717,7 @@ export function Board({ data, picked, lasts, now, tz, demo, doors, onPick }: Boa
         <span className={`${dk.label} ${s.headTonight}`}>Tonight</span>
       </div>
       {data.teams.map((team) => (
-        <TeamRow key={team.team_id} team={team} demo={demo} picked={team.team_id === picked} last={lasts.get(team.team_id)} now={now} tz={tz} doors={doors} onPick={onPick} />
+        <TeamRow key={team.team_id} team={team} demo={demo} picked={team.team_id === picked} last={lasts.get(team.team_id)} now={now} tz={tz} games={games} doors={doors} onPick={onPick} />
       ))}
       <div className={s.addRow}>
         <Link href={addHref}>
@@ -667,7 +754,7 @@ export function Board({ data, picked, lasts, now, tz, demo, doors, onPick }: Boa
       <div className={s.cards}>
         <div className={s.verdictCard}>
           <span className={dk.label}>Right now · {localWeekdayTime(now, { tz })}</span>
-          <h1>{v.n != null ? <><span className={v.tone}>{v.n}</span> {v.text}</> : v.text}</h1>
+          <Severity data={data} picked={picked} now={now} tz={tz} onJump={(t) => onPick(t, true)} hint={doors.hint} />
           {line.length ? (
             <div className={s.m} style={{ marginTop: 7 }}>
               {line.join(" · ")}
@@ -675,7 +762,7 @@ export function Board({ data, picked, lasts, now, tz, demo, doors, onPick }: Boa
           ) : null}
         </div>
         {data.teams.map((team) => (
-          <TeamCard key={team.team_id} team={team} last={lasts.get(team.team_id)} now={now} tz={tz} doors={doors} onPick={onPick} />
+          <TeamCard key={team.team_id} team={team} last={lasts.get(team.team_id)} now={now} tz={tz} games={games} doors={doors} onPick={onPick} />
         ))}
         <div className={s.quiet} style={{ padding: "12px 16px" }}>
           Tap a team for its page. Slide it right for its Week desk, left for Dime.
