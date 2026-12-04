@@ -222,17 +222,25 @@ describe("the live store", () => {
 describe("votes on an answer", () => {
   const KEY = ["ai", "conversation", 7] as const;
 
-  /** A cached conversation with answer 31, and a vote whose saves each wait for the test to end them. */
+  const OTHER = ["ai", "conversation", 8] as const;
+
+  /**
+   * Cached conversations 7 (answer 31) and 8 (answer 41), and votes whose saves each wait for the
+   * test to end them.
+   */
   function votes() {
     const client = new QueryClient();
     client.setQueryData<AiConversation>(KEY, conversation({ history: [stored(31)] }));
+    client.setQueryData<AiConversation>(OTHER, conversation({ id: 8, history: [stored(41)] }));
     const saves: Array<{ ok: () => void; fail: () => void }> = [];
     const send = () =>
       new Promise<void>((ok, fail) => {
         saves.push({ ok: () => ok(), fail: () => fail(new Error("Couldn't save that")) });
       });
-    const vote = (feedback: "up" | "down" | null) =>
-      new MutationObserver(client, voteOptions(client, KEY, send)).mutate({ turnId: 31, feedback }).catch(() => undefined);
+    const vote = (feedback: "up" | "down" | null, key: typeof KEY | typeof OTHER = KEY) =>
+      new MutationObserver(client, voteOptions(client, key, send))
+        .mutate({ turnId: key === KEY ? 31 : 41, feedback })
+        .catch(() => undefined);
     const shown = () => client.getQueryData<AiConversation>(KEY)!;
     return { client, saves, vote, shown };
   }
@@ -279,5 +287,26 @@ describe("votes on an answer", () => {
     saves[1].fail();
     await down;
     expect(shown().history[0].feedback).toBe("up");
+  });
+
+  test("both votes failing in one conversation while the last vote ends in another reads both again", async () => {
+    const { client, saves, vote, shown } = votes();
+    const up = vote("up");
+    await tick();
+    const down = vote("down");
+    await tick();
+    const other = vote("up", OTHER);
+    await tick();
+    saves[0].fail();
+    await up;
+    saves[1].fail();
+    await down;
+    // Down put back the Up it replaced, which the server never took: only a read can settle it
+    expect(shown().history[0].feedback).toBe("up");
+    expect(client.getQueryState(KEY)?.isInvalidated).toBe(false);   // a vote is still on its way
+    saves[2].ok();
+    await other;
+    expect(client.getQueryState(KEY)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(OTHER)?.isInvalidated).toBe(true);
   });
 });
