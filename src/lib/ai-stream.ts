@@ -159,10 +159,12 @@ export async function streamTurn(
   const parser = new SseParser();
   let finished = false;
   try {
-    for (;;) {
+    // Nothing comes after `done`: the turn is whole, and what the connection does next changes nothing
+    while (!finished) {
       const { value, done } = await reader.read();
       if (done) break;
       for (const event of parser.push(value)) {
+        if (finished) break;
         if (event.event === "done") finished = true;
         onEvent(event);
       }
@@ -171,7 +173,12 @@ export async function streamTurn(
     if (signal?.aborted) throw err;
     throw new StreamCut(err);
   } finally {
-    reader.releaseLock();
+    if (finished) void reader.cancel().catch(() => undefined);
+    try {
+      reader.releaseLock();
+    } catch {
+      // the outcome stands
+    }
   }
   // The server always ends with `done`: a stream that stops short was cut off
   if (!finished) throw new StreamCut(new Error("The answer's stream ended before it finished"));

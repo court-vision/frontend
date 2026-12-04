@@ -70,7 +70,7 @@ export const DimeChat = forwardRef<ComposerHandle, { session: DraftSession; chat
   // ---- the live turn: shown until the stored copy of it arrives, or followed from the conversation
   // while it runs with no stream here (as on the AI desk, lib/ai-live.ts)
   const turns = useMemo(() => conversation?.history ?? [], [conversation]);
-  const { turn: showLive, running } = useShownTurn(current != null ? turn.live : null, conversation, detail.dataUpdatedAt);
+  const { turn: showLive, running } = useShownTurn(current != null ? turn.live : null, conversation);
 
   // Keep the newest text in view while it streams, unless the user scrolled up
   const threadEl = useRef<HTMLDivElement>(null);

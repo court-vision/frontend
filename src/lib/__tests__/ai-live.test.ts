@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { FOLLOW_MS, fromPending, shownTurn, unstored, withEvent, writing, type LiveTurn } from "../ai-live";
+import { FOLLOW_MS, fromPending, markRead, readStartOf, shareRead, shownTurn, unstored, withEvent, writing, type LiveTurn } from "../ai-live";
 import { nextKey, turnToReopen, useAiLive } from "@/stores/useAiLive";
+import { useDimeAsk } from "@/stores/useDimeAsk";
 import type { AiConversation, AiPendingTurn, AiTurn } from "@/types/ai";
 
 function live(over: Partial<LiveTurn> = {}): LiveTurn {
@@ -124,6 +125,40 @@ describe("shownTurn", () => {
     // A turn that ran here and failed is its own answer, not another's
     const failed = live({ phase: "failed", status: null, error: { code: "AI_ERROR", message: "x" }, done: { ...DONE, turn_id: null, outcome: "error" } });
     expect(shownTurn(failed, conversation({ pending: PENDING }), 0).turn).toBe(failed);
+    // Another refusal keeps its reason, even next to a stale read of a turn that ran before it
+    const budget = live({ phase: "failed", status: null, error: { code: "AI_USER_BUDGET_REACHED", message: "spent" } });
+    expect(shownTurn(budget, conversation({ pending: PENDING }), 0)).toEqual({ turn: budget, follow: false, settled: false });
+  });
+
+  test("only a read begun after the loss settles a lost turn: never the page's own copies", () => {
+    const lost = live({ phase: "lost", status: "Still answering", lostAt: 1_000 });
+    // A read sent before the loss that answers after it (the cut joins a read already on its way)
+    const early = markRead(conversation(), 900);
+    expect(readStartOf(early)).toBe(900);
+    expect(shownTurn(lost, early, readStartOf(early))).toEqual({ turn: lost, follow: true, settled: false });
+    // A copy the page wrote (an optimistic vote) carries no read
+    const optimistic = { ...early, title: "voted" };
+    expect(readStartOf(optimistic)).toBe(0);
+    expect(readStartOf(undefined)).toBe(0);
+    // A rollback restores a copy with the read it came from
+    const following = markRead(conversation({ pending: PENDING }), 1_500);
+    const rolledBack = shareRead(following, early) as AiConversation;
+    expect(readStartOf(rolledBack)).toBe(900);
+    expect(shownTurn(lost, rolledBack, readStartOf(rolledBack)).settled).toBe(false);
+    // A later read that finds the conversation unchanged keeps the cached snapshot and dates it anew
+    const again = markRead(conversation(), 2_000);
+    const shared = shareRead(early, again) as AiConversation;
+    expect(shared).toBe(early);
+    expect(readStartOf(shared)).toBe(2_000);
+    expect(shownTurn(lost, shared, readStartOf(shared))).toEqual({ turn: null, follow: false, settled: true });
+  });
+
+  test("a question from the Home desk holds back the reopen only while it can still be asked", () => {
+    useDimeAsk.getState().put(21, "who do I drop?", 1_000);
+    expect(useDimeAsk.getState().waiting(30_000)).toBe(true);
+    expect(useDimeAsk.getState().waiting(1_000 + 61_000)).toBe(false);
+    useDimeAsk.setState({ pending: null });
+    expect(useDimeAsk.getState().waiting()).toBe(false);
   });
 
   test("FOLLOW_MS reads often enough to watch the answer arrive", () => {

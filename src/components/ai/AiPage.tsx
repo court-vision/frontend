@@ -188,7 +188,7 @@ function AiDesk({ initial, monthUsd, capUsd, demo = false }: { initial: AiLocati
   // the user left: its conversation opens in the chat. Not for a question the Home desk sent here,
   // which is asked in a new conversation
   const [start] = useState<AiLocation>(() => {
-    if (demo || initial.conversation != null || useDimeAsk.getState().pending) return initial;
+    if (demo || initial.conversation != null || useDimeAsk.getState().waiting()) return initial;
     const back = turnToReopen(useAiLive.getState(), userId);
     return back != null ? { ...initial, conversation: back } : initial;
   });
@@ -338,7 +338,7 @@ function AiDesk({ initial, monthUsd, capUsd, demo = false }: { initial: AiLocati
   // A draft room's Dime chat, opened from the room ("Open on the AI desk") to stage what it proposed
   const isRoom = conversation?.kind === "room";
   const turns = useMemo(() => conversation?.history ?? [], [conversation]);
-  const { turn: showLive, running } = useShownTurn(live, conversation, detail.dataUpdatedAt);
+  const { turn: showLive, running } = useShownTurn(live, conversation);
 
   // Keep the newest text in view while it streams, unless the user scrolled up
   const pinned = useRef(true);

@@ -111,6 +111,24 @@ describe("streamTurn", () => {
     expect(seen.map((e) => e.event)).toEqual(["text"]);
   });
 
+  test("an answer that arrived whole stays whole, whatever the connection does after done", async () => {
+    let reads = 0;
+    globalThis.fetch = (async () =>
+      new Response(
+        new ReadableStream({
+          pull(c) {
+            reads += 1;
+            if (reads === 1) c.enqueue(new TextEncoder().encode('event: text\ndata: {"delta":"Hi"}\n\nevent: done\ndata: {"turn_id":3,"outcome":"ok"}\n\n'));
+            else c.error(new TypeError("The network connection was lost."));
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "text/event-stream" } }
+      )) as unknown as typeof fetch;
+    const seen: AiStreamEvent[] = [];
+    await streamTurn(async () => "tok", "https://api/x", "hello", (e) => seen.push(e));
+    expect(seen.map((e) => e.event)).toEqual(["text", "done"]);
+  });
+
   test("a request that never reached the server is not cut: nothing was asked", async () => {
     globalThis.fetch = (async () => {
       throw new TypeError("Failed to fetch");

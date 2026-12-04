@@ -12,6 +12,7 @@
  *   not failed: the chat follows the turn from the conversation's `pending` instead;
  * - a page that never had the stream (a reload, another device) shows `pending` the same way.
  */
+import { replaceEqualDeep } from "@tanstack/react-query";
 import type { AiStreamEvent, AiTurnDone } from "./ai-stream";
 import type { AiBlock, AiConversation, AiPendingTurn } from "@/types/ai";
 
@@ -106,13 +107,17 @@ export interface Shown {
  *   followed until the turn is written;
  * - a lost stream with no `pending` yet: the page's own copy, followed, until a read made after
  *   the loss shows no running turn (the turn is written by then);
- * - a send refused before it started (busy: another tab or device has a turn running) gives way
- *   to that turn's `pending` once the conversation is read again, and is dropped.
+ * - a send refused as busy (another tab or device has a turn running) gives way to that turn's
+ *   `pending` once the conversation is read again, and is dropped. Other refusals (budget,
+ *   invite) stay, with their reason.
+ *
+ * `readAt` is when the read that gave `conversation` started (`readStartOf`): only a read begun
+ * after the stream was lost can say its turn is done.
  */
 export function shownTurn(live: LiveTurn | null, conversation: AiConversation | undefined, readAt: number): Shown {
   const pending = conversation?.pending ?? null;
   if (live && live.phase !== "lost") {
-    if (conversation && pending && live.phase === "failed" && live.done == null) {
+    if (conversation && pending && live.phase === "failed" && live.error?.code === "AI_CONVERSATION_BUSY") {
       return { turn: fromPending(conversation.id, pending, live.desk), follow: true, settled: true };
     }
     const id = live.done?.turn_id;
@@ -127,4 +132,35 @@ export function shownTurn(live: LiveTurn | null, conversation: AiConversation | 
     return { turn: live, follow: true, settled: false };
   }
   return { turn: null, follow: false, settled: false };
+}
+
+// ---- when a conversation was read
+
+/**
+ * When the read that gave each conversation snapshot started (ms). The query cache also holds
+ * copies the page wrote itself (an optimistic vote, its rollback, a new conversation): those
+ * carry no read, or the read of the copy they restore, so they never settle a lost turn.
+ */
+const readStarts = new WeakMap<object, number>();
+
+/** `conversation` as read by a request that started at `startedAt`. */
+export function markRead<T extends object>(conversation: T, startedAt: number): T {
+  readStarts.set(conversation, startedAt);
+  return conversation;
+}
+
+/** When the read that gave `conversation` started; 0 for a copy no read gave. */
+export function readStartOf(conversation: AiConversation | undefined): number {
+  return conversation ? (readStarts.get(conversation) ?? 0) : 0;
+}
+
+/**
+ * The query's structural sharing, keeping the read: a read that finds the conversation unchanged
+ * hands its start to the snapshot the cache keeps.
+ */
+export function shareRead(previous: unknown, next: unknown): unknown {
+  const out = replaceEqualDeep(previous, next);
+  const at = next !== null && typeof next === "object" ? readStarts.get(next) : undefined;
+  if (at != null && out !== null && typeof out === "object") readStarts.set(out, at);
+  return out;
 }

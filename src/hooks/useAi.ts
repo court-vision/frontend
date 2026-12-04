@@ -1,11 +1,11 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDeskAuth, useIsDemo } from "@/lib/demo-auth";
 import { apiClient } from "@/lib/api";
 import { toApiError, userMessage } from "@/lib/api-error";
 import type { GetTokenFn } from "@/lib/http";
 import { StreamCut, streamTurn } from "@/lib/ai-stream";
-import { FOLLOW_MS, shownTurn, withEvent, writing, type LiveTurn } from "@/lib/ai-live";
+import { FOLLOW_MS, markRead, readStartOf, shareRead, shownTurn, unstored, withEvent, writing, type LiveTurn } from "@/lib/ai-live";
 import { holdStream, nextKey, releaseStream, useAiLive } from "@/stores/useAiLive";
 import { VerdictSaves, verdictOf, withVerdict } from "@/lib/ai-checkins";
 import { askSoon, timelineVerdictOf, timelineWithVerdict } from "@/lib/ai-timeline";
@@ -94,11 +94,15 @@ export function useAiConversationQuery(id: number | null, enabled: boolean, live
   const { getToken, isSignedIn, userId } = useDeskAuth();
   return useQuery<AiConversation>({
     queryKey: aiKeys.conversation(userId, id!),
-    queryFn: ({ signal }) => apiClient.getAiConversation(getToken, id!, { signal }),
+    queryFn: async ({ signal }) => {
+      const startedAt = Date.now();
+      return markRead(await apiClient.getAiConversation(getToken, id!, { signal }), startedAt);
+    },
+    structuralSharing: shareRead,
     enabled: enabled && id != null && isSignedIn === true,
     staleTime: 30_000,
     refetchInterval: (query) =>
-      shownTurn(live, query.state.data, query.state.dataUpdatedAt).follow ? FOLLOW_MS : false,
+      shownTurn(live, query.state.data, readStartOf(query.state.data)).follow ? FOLLOW_MS : false,
     meta: { toast: false },
   });
 }
@@ -450,8 +454,16 @@ export function useAiTurn(conversationId: number | null, desk: LiveTurn["desk"])
   useEffect(() => {
     if (!demo && userId !== undefined) useAiLive.getState().own(userId);
   }, [demo, userId]);
-  // A refusal is shown where it was sent, not on coming back
-  useEffect(() => () => useAiLive.getState().dropUnstored(), []);
+  // A refusal is shown where it was sent, not on coming back: dropped when the chat goes, and a send
+  // that ends unstored after it went (refused late) is dropped as it ends
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+      useAiLive.getState().dropUnstored();
+    };
+  }, []);
 
   const send = useCallback(
     async (conversationId: number, message: string): Promise<boolean> => {
@@ -494,6 +506,8 @@ export function useAiTurn(conversationId: number | null, desk: LiveTurn["desk"])
         return false;
       } finally {
         releaseStream(key);
+        const ended = useAiLive.getState().turns[conversationId];
+        if (!here.current && ended?.key === key && unstored(ended)) useAiLive.getState().clear(conversationId);
         void queryClient.invalidateQueries({ queryKey: aiKeys.conversation(userId, conversationId) });
         void queryClient.invalidateQueries({ queryKey: aiKeys.conversations(userId) });
         void queryClient.invalidateQueries({ queryKey: aiKeys.usage(userId) });
@@ -510,8 +524,8 @@ export function useAiTurn(conversationId: number | null, desk: LiveTurn["desk"])
  * The turn a chat shows under the stored ones (`shownTurn`), with the page's own copy dropped once
  * the conversation holds it, and whether the chat waits on it.
  */
-export function useShownTurn(live: LiveTurn | null, conversation: AiConversation | undefined, readAt: number) {
-  const shown = shownTurn(live, conversation, readAt);
+export function useShownTurn(live: LiveTurn | null, conversation: AiConversation | undefined) {
+  const shown = shownTurn(live, conversation, readStartOf(conversation));
   const settledId = shown.settled && live ? live.conversationId : null;
   const settledKey = shown.settled && live ? live.key : null;
   useEffect(() => {
