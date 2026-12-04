@@ -11,7 +11,7 @@ import { Thread } from "@/components/ai/Thread";
 import type { ChipActions } from "@/components/ai/Chips";
 import dk from "@/components/desk/desk.module.css";
 import { AI_DESK } from "@/components/desk/routes";
-import { aiMessage, useAiComment, useAiConversationQuery, useAiFeedback, useAiTurn } from "@/hooks/useAi";
+import { aiMessage, useAiComment, useAiConversationQuery, useAiFeedback, useAiTurn, useShownTurn } from "@/hooks/useAi";
 import { dimeDraftKey, useOpenDimeChat } from "@/hooks/useDimeDraft";
 import { userMessage, toApiError } from "@/lib/api-error";
 import { loadDraft, roomDraftKey } from "@/lib/ai-drafts";
@@ -52,7 +52,8 @@ export const DimeChat = forwardRef<ComposerHandle, { session: DraftSession; chat
     fill: (text: string) => composer.current?.fill(text),
   }), []);
 
-  const detail = useAiConversationQuery(chatId, chatId != null);
+  const turn = useAiTurn(chatId, "draft");
+  const detail = useAiConversationQuery(chatId, chatId != null, turn.live);
   // The chat was deleted on the AI desk: the room has none until the next message starts one
   const gone = chatId != null && detail.isError && toApiError(detail.error).status === 404;
   useEffect(() => {
@@ -63,17 +64,13 @@ export const DimeChat = forwardRef<ComposerHandle, { session: DraftSession; chat
   const open = useOpenDimeChat(session.id);
   const feedback = useAiFeedback(current);
   const comment = useAiComment(current);
-  const { live, running, send, clear } = useAiTurn();
+  const { send } = turn;
   const boxKey = roomDraftKey(userId, session.id);
 
-  // ---- the live turn: shown until the stored copy of it arrives (as on the AI desk)
+  // ---- the live turn: shown until the stored copy of it arrives, or followed from the conversation
+  // while it runs with no stream here (as on the AI desk, lib/ai-live.ts)
   const turns = useMemo(() => conversation?.history ?? [], [conversation]);
-  const liveHere = live && live.conversationId === current ? live : null;
-  const stored = liveHere?.done?.turn_id != null && turns.some((t) => t.id === liveHere.done!.turn_id);
-  useEffect(() => {
-    if (stored) clear();
-  }, [stored, clear]);
-  const showLive = liveHere && !stored ? liveHere : null;
+  const { turn: showLive, running } = useShownTurn(current != null ? turn.live : null, conversation, detail.dataUpdatedAt);
 
   // Keep the newest text in view while it streams, unless the user scrolled up
   const threadEl = useRef<HTMLDivElement>(null);

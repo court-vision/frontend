@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { prose, spans } from "../ai-prose";
-import { SseParser, streamTurn, type AiStreamEvent } from "../ai-stream";
+import { SseParser, StreamCut, streamTurn, type AiStreamEvent } from "../ai-stream";
 import { apiClient } from "../api";
 
 describe("SseParser", () => {
@@ -85,9 +85,39 @@ describe("streamTurn", () => {
     ]);
   });
 
-  test("a stream that ends without done is an error, not a finished turn", async () => {
+  test("a stream that ends without done is cut, not a finished turn", async () => {
     serve('event: text\ndata: {"delta":"Hi"}\n\n');
-    await expect(streamTurn(async () => "tok", "https://api/x", "hello", () => {})).rejects.toThrow();
+    await expect(streamTurn(async () => "tok", "https://api/x", "hello", () => {})).rejects.toBeInstanceOf(StreamCut);
+  });
+
+  test("a connection that drops mid-answer is cut: the server took the turn", async () => {
+    let reads = 0;
+    globalThis.fetch = (async () =>
+      new Response(
+        new ReadableStream({
+          pull(c) {
+            // The first read gets the answer's start; the next finds the connection gone
+            reads += 1;
+            if (reads === 1) c.enqueue(new TextEncoder().encode('event: text\ndata: {"delta":"Hi"}\n\n'));
+            else c.error(new TypeError("The network connection was lost."));
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "text/event-stream" } }
+      )) as unknown as typeof fetch;
+    const seen: AiStreamEvent[] = [];
+    const err = await streamTurn(async () => "tok", "https://api/x", "hello", (e) => seen.push(e)).catch((e) => e);
+    expect(err).toBeInstanceOf(StreamCut);
+    expect(err).toMatchObject({ kind: "network" });
+    expect(seen.map((e) => e.event)).toEqual(["text"]);
+  });
+
+  test("a request that never reached the server is not cut: nothing was asked", async () => {
+    globalThis.fetch = (async () => {
+      throw new TypeError("Failed to fetch");
+    }) as unknown as typeof fetch;
+    const err = await streamTurn(async () => "tok", "https://api/x", "hello", () => {}).catch((e) => e);
+    expect(err).not.toBeInstanceOf(StreamCut);
+    expect(err).toMatchObject({ kind: "network" });
   });
 
   test("a refusal before the stream is an ApiError with the server's code", async () => {
@@ -96,10 +126,9 @@ describe("streamTurn", () => {
         status: 409,
         headers: { "Content-Type": "application/json" },
       })) as unknown as typeof fetch;
-    await expect(streamTurn(async () => "tok", "https://api/x", "hello", () => {})).rejects.toMatchObject({
-      status: 409,
-      code: "AI_CONVERSATION_BUSY",
-    });
+    const err = await streamTurn(async () => "tok", "https://api/x", "hello", () => {}).catch((e) => e);
+    expect(err).toMatchObject({ status: 409, code: "AI_CONVERSATION_BUSY" });
+    expect(err).not.toBeInstanceOf(StreamCut);
   });
 });
 

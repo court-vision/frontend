@@ -395,6 +395,7 @@ const STREAMING: AiConversation = {
   updated_at: at("19:31"),
   full: false,
   checkin: null,
+  pending: null,
   turns: 2,
   history: [
     turn("How's my matchup looking?", at("19:20"), [
@@ -459,6 +460,7 @@ const SCRATCH_CHAT: AiConversation = {
   updated_at: SCRATCH.finished_at!,
   full: false,
   checkin: checkinSummary(SCRATCH),
+  pending: null,
   turns: 1,
   history: [
     turn("Event check-in: Antetokounmpo ruled out vs HOU (left knee) at 6:08 PM ET. First tip 7:00 PM ET.", SCRATCH.started_at, [
@@ -479,6 +481,7 @@ const MORNING_CHAT: AiConversation = {
   updated_at: MORNING.finished_at!,
   full: false,
   checkin: checkinSummary(MORNING),
+  pending: null,
   turns: 1,
   history: [
     turn("Morning check-in · Thursday, Nov 19. Up 655 to 512.5 against Net Profits; 23 games left to their 21.", MORNING.started_at, [
@@ -498,6 +501,7 @@ const OLDER_CHAT: AiConversation = {
   updated_at: at("21:06", "2026-11-17"),
   full: false,
   checkin: null,
+  pending: null,
   turns: 1,
   history: [
     turn("Is Naz Reid worth keeping over a streamer?", at("21:05", "2026-11-17"), [

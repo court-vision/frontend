@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useDeskAuth } from "@/lib/demo-auth";
+import { useDeskAuth, useIsDemo } from "@/lib/demo-auth";
 import { apiClient } from "@/lib/api";
 import { toApiError, userMessage } from "@/lib/api-error";
 import type { GetTokenFn } from "@/lib/http";
-import { streamTurn, type AiTurnDone } from "@/lib/ai-stream";
+import { StreamCut, streamTurn } from "@/lib/ai-stream";
+import { FOLLOW_MS, shownTurn, withEvent, writing, type LiveTurn } from "@/lib/ai-live";
+import { holdStream, nextKey, releaseStream, useAiLive } from "@/stores/useAiLive";
 import { VerdictSaves, verdictOf, withVerdict } from "@/lib/ai-checkins";
 import { askSoon, timelineVerdictOf, timelineWithVerdict } from "@/lib/ai-timeline";
 import { writesOverride } from "@/lib/ai-autonomy";
@@ -13,7 +15,6 @@ import type {
   AiAsks,
   AiAutopilotChange,
   AiFeatures,
-  AiBlock,
   AiCheckinRunKind,
   AiCheckins,
   AiConversation,
@@ -85,13 +86,19 @@ export function useAiConversationsQuery(enabled: boolean) {
   });
 }
 
-export function useAiConversationQuery(id: number | null, enabled: boolean) {
+/**
+ * One conversation. While a turn runs in it with no stream on this page (`live` lost, or one the
+ * page never sent: `shownTurn`), it is read every FOLLOW_MS until the turn is written.
+ */
+export function useAiConversationQuery(id: number | null, enabled: boolean, live: LiveTurn | null = null) {
   const { getToken, isSignedIn, userId } = useDeskAuth();
   return useQuery<AiConversation>({
     queryKey: aiKeys.conversation(userId, id!),
     queryFn: ({ signal }) => apiClient.getAiConversation(getToken, id!, { signal }),
     enabled: enabled && id != null && isSignedIn === true,
     staleTime: 30_000,
+    refetchInterval: (query) =>
+      shownTurn(live, query.state.data, query.state.dataUpdatedAt).follow ? FOLLOW_MS : false,
     meta: { toast: false },
   });
 }
@@ -419,80 +426,63 @@ export function useMoveOutcomesQuery(teamId: number | null, scope: MoveScope, en
   });
 }
 
-// ---- the live turn
+// ---- the live turn (lib/ai-live.ts)
 
-export type LivePart = { kind: "text"; text: string } | { kind: "block"; block: AiBlock };
-
-export interface LiveTurn {
-  conversationId: number;
-  message: string;
-  parts: LivePart[];
-  /** What the agent is doing right now; null once it is writing or finished. */
-  status: string | null;
-  phase: "sending" | "streaming" | "done" | "failed";
-  error: { code: string; message: string } | null;
-  done: AiTurnDone | null;
-}
+export type { LivePart, LiveTurn } from "@/lib/ai-live";
 
 /**
- * One turn at a time, streamed into state as it arrives. When it ends, the
- * conversation, the list and the month's spend are read again; the page shows
- * the stored turn in place of the live one once the conversation has it.
+ * The page's own turn in a conversation, streamed into the store as it arrives (stores/useAiLive.ts),
+ * so leaving the desk leaves it running. When it ends, the conversation, the list and the month's
+ * spend are read again; the chat shows the stored turn in place of the live one once the
+ * conversation has it. A stream cut after the server took the turn is `lost`, not failed: the turn
+ * goes on there, and the chat follows it from the conversation (`shownTurn`).
  */
-export function useAiTurn() {
+export function useAiTurn(conversationId: number | null, desk: LiveTurn["desk"]) {
   const { getToken, userId } = useDeskAuth();
+  const demo = useIsDemo();
   const queryClient = useQueryClient();
-  const [live, setLive] = useState<LiveTurn | null>(null);
-  const abort = useRef<AbortController | null>(null);
+  const live = useAiLive((s) =>
+    conversationId != null && userId != null && s.owner === userId ? (s.turns[conversationId] ?? null) : null
+  );
 
-  useEffect(() => () => abort.current?.abort(), []);
-  // Another account signed in: the last one's turn is not theirs to see
+  // Another account signed in, or none: the last one's turns are not theirs to see. A demo's nobody
+  // is not a sign-out: the account's own turns keep running behind it
   useEffect(() => {
-    abort.current?.abort();
-    setLive(null);
-  }, [userId]);
+    if (!demo && userId !== undefined) useAiLive.getState().own(userId);
+  }, [demo, userId]);
+  // A refusal is shown where it was sent, not on coming back
+  useEffect(() => () => useAiLive.getState().dropUnstored(), []);
 
   const send = useCallback(
     async (conversationId: number, message: string): Promise<boolean> => {
+      const store = useAiLive.getState();
+      if (userId != null) store.own(userId);
+      const key = nextKey();
       const controller = new AbortController();
-      abort.current = controller;
-      setLive({ conversationId, message, parts: [], status: "Thinking", phase: "sending", error: null, done: null });
-      const update = (fn: (t: LiveTurn) => LiveTurn) => setLive((t) => (t && t.conversationId === conversationId ? fn(t) : t));
+      holdStream(key, controller);
+      store.put({
+        key,
+        conversationId,
+        message,
+        parts: [],
+        status: "Thinking",
+        phase: "sending",
+        error: null,
+        done: null,
+        lostAt: null,
+        desk,
+      });
+      const update = (fn: (t: LiveTurn) => LiveTurn) => useAiLive.getState().update(conversationId, key, fn);
       try {
-        await streamTurn(
-          getToken,
-          apiClient.aiTurnUrl(conversationId),
-          message,
-          (e) => {
-            switch (e.event) {
-              case "status":
-                update((t) => ({ ...t, phase: "streaming", status: e.data.text }));
-                break;
-              case "text":
-                update((t) => {
-                  const parts = [...t.parts];
-                  const last = parts[parts.length - 1];
-                  if (last?.kind === "text") parts[parts.length - 1] = { kind: "text", text: last.text + e.data.delta };
-                  else parts.push({ kind: "text", text: e.data.delta });
-                  return { ...t, phase: "streaming", status: null, parts };
-                });
-                break;
-              case "block":
-                update((t) => ({ ...t, phase: "streaming", parts: [...t.parts, { kind: "block", block: e.data }] }));
-                break;
-              case "error":
-                update((t) => ({ ...t, error: e.data }));
-                break;
-              case "done":
-                update((t) => ({ ...t, status: null, done: e.data, phase: t.error || e.data.outcome !== "ok" ? "failed" : "done" }));
-                break;
-            }
-          },
-          controller.signal
-        );
+        await streamTurn(getToken, apiClient.aiTurnUrl(conversationId), message, (e) => update((t) => withEvent(t, e)), controller.signal);
         return true;
       } catch (err) {
         if (controller.signal.aborted) return false;
+        if (err instanceof StreamCut) {
+          // The server has the turn and finishes it: the chat follows it from the conversation
+          update((t) => ({ ...t, phase: "lost", status: "Still answering", lostAt: Date.now() }));
+          return true;
+        }
         const apiError = toApiError(err);
         update((t) => ({
           ...t,
@@ -503,16 +493,32 @@ export function useAiTurn() {
         // Refused before it started (busy, budget, invite): nothing was stored
         return false;
       } finally {
-        if (abort.current === controller) abort.current = null;
+        releaseStream(key);
         void queryClient.invalidateQueries({ queryKey: aiKeys.conversation(userId, conversationId) });
         void queryClient.invalidateQueries({ queryKey: aiKeys.conversations(userId) });
         void queryClient.invalidateQueries({ queryKey: aiKeys.usage(userId) });
       }
     },
-    [getToken, queryClient, userId]
+    [getToken, queryClient, userId, desk]
   );
 
-  const clear = useCallback(() => setLive(null), []);
-  const running = live != null && (live.phase === "sending" || live.phase === "streaming");
-  return { live, running, send, clear };
+  const clear = useCallback((conversationId: number) => useAiLive.getState().clear(conversationId), []);
+  return { live, send, clear };
+}
+
+/**
+ * The turn a chat shows under the stored ones (`shownTurn`), with the page's own copy dropped once
+ * the conversation holds it, and whether the chat waits on it.
+ */
+export function useShownTurn(live: LiveTurn | null, conversation: AiConversation | undefined, readAt: number) {
+  const shown = shownTurn(live, conversation, readAt);
+  const settledId = shown.settled && live ? live.conversationId : null;
+  const settledKey = shown.settled && live ? live.key : null;
+  useEffect(() => {
+    if (settledId == null || settledKey == null) return;
+    // Only the turn that settled: a newer one sent meanwhile stays
+    const turn = useAiLive.getState().turns[settledId];
+    if (turn?.key === settledKey) useAiLive.getState().clear(settledId);
+  }, [settledId, settledKey]);
+  return { turn: shown.turn, follow: shown.follow, running: shown.turn != null && writing(shown.turn) };
 }

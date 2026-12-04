@@ -13,7 +13,10 @@
  *
  * Lines starting with `:` are keepalives. An error before the stream starts
  * (invite-only, busy, budget spent) is an ordinary JSON error response, thrown
- * as an `ApiError` like any other request's.
+ * as an `ApiError` like any other request's. Once the stream has started, the
+ * server runs the turn to the end whatever happens to the stream: a stream cut
+ * short is a `StreamCut`, and the turn is followed from its conversation
+ * (lib/ai-live.ts).
  *
  * Not `fetchJson`: it reads the whole body and times out at 15 s, while a turn
  * streams for as long as the agent works (the server bounds it at 150 s).
@@ -39,6 +42,22 @@ export interface AiTurnDone {
 }
 
 const KNOWN = new Set(["status", "text", "block", "error", "done"]);
+
+/**
+ * The stream stopped after the server took the turn (a dropped connection, or a stream that
+ * ended without `done`). The turn was not refused: it goes on on the server and is written there.
+ */
+export class StreamCut extends ApiError {
+  constructor(cause: unknown) {
+    super({
+      message: cause instanceof Error && cause.message ? cause.message : "The answer's stream was cut before it finished",
+      status: 0,
+      kind: "network",
+      cause,
+    });
+    this.name = "StreamCut";
+  }
+}
 
 /** The commit this build is of, so CV AI reads the app map of the app the user
  * has open; a local build without one gets the newest map. A full SHA only: the
@@ -93,9 +112,10 @@ function parseEvent(raw: string): AiStreamEvent | null {
 
 /**
  * Send one message and call `onEvent` for each event as it arrives. Resolves
- * once `done` has arrived. Throws `ApiError` for a refusal before the stream,
- * a dropped connection, or a stream that ends without `done`; a failure the
- * server reports during the turn arrives as an `error` event.
+ * once `done` has arrived. Throws `ApiError` for a refusal or a failed request
+ * before the stream, and `StreamCut` for a stream that drops or ends without
+ * `done` (the turn goes on on the server); a failure the server reports during
+ * the turn arrives as an `error` event.
  */
 export async function streamTurn(
   getToken: GetTokenFn,
@@ -149,10 +169,10 @@ export async function streamTurn(
     }
   } catch (err) {
     if (signal?.aborted) throw err;
-    throw ApiError.network(err);
+    throw new StreamCut(err);
   } finally {
     reader.releaseLock();
   }
   // The server always ends with `done`: a stream that stops short was cut off
-  if (!finished) throw ApiError.network(new Error("The answer's stream ended before it finished"));
+  if (!finished) throw new StreamCut(new Error("The answer's stream ended before it finished"));
 }

@@ -22,6 +22,7 @@ export type AiConversation = S["AiConversationDetail"];
 export type AiConversationResponse = S["AiConversationResp"];
 export type AiConversationListResponse = S["AiConversationListResp"];
 export type AiTurn = S["AiTurnView"];
+export type AiPendingTurn = S["AiPendingTurn"];
 export type AiTable = S["AiTable"];
 export type AiChart = S["AiChart"];
 export type AiChartSeries = S["AiChartSeries"];
