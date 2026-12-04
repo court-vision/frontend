@@ -58,10 +58,12 @@ export function MatchupView({ grid, heldGrid, source, day, todayIndex, onDay, sc
   const md = days[day] ?? days[0];
   const [barScope, setBarScope] = useState<"day" | "week">("day");
   const bars = useMemo(() => (barScope === "day" ? dayBars(md, source) : weekBars(days, source, grid)), [barScope, md, days, source, grid]);
-  // The week's summary counts what ESPN holds: the days built above carry any staging or preview.
+  // The week's summary, its scoreboard included, reads what ESPN holds: the days built above carry
+  // any staging or preview.
+  const held = heldGrid ?? grid;
   const summary = useMemo(
-    () => (scope === "week" ? weekSummary(source, heldGrid ?? grid, heldGrid && heldGrid !== grid ? undefined : days) : null),
-    [scope, source, heldGrid, grid, days]
+    () => (scope === "week" ? weekSummary(source, held, held !== grid ? undefined : days) : null),
+    [scope, source, held, grid, days]
   );
   if (!md) return null;
   const d = source.days[md.day];
@@ -77,7 +79,7 @@ export function MatchupView({ grid, heldGrid, source, day, todayIndex, onDay, sc
     <div className={s.mu}>
       <div className={s.muScore}>
         {summary ? (
-          <WeekScoreSide name={source.you.name} now={grid.now.you} projected={grid.projected.you} live={liveCount(summary.you)} />
+          <WeekScoreSide name={source.you.name} now={held.now.you} projected={held.projected.you} live={liveCount(summary.you)} />
         ) : (
           <ScoreSide name={source.you.name} side={md.you} kind={md.kind} />
         )}
@@ -108,14 +110,14 @@ export function MatchupView({ grid, heldGrid, source, day, todayIndex, onDay, sc
           )}
         </div>
         {summary ? (
-          <WeekScoreSide name={source.opp.name} now={grid.now.opp} projected={grid.projected.opp} live={liveCount(summary.opp)} mirror />
+          <WeekScoreSide name={source.opp.name} now={held.now.opp} projected={held.projected.opp} live={liveCount(summary.opp)} mirror />
         ) : (
           <ScoreSide name={source.opp.name} side={md.opp} kind={md.kind} mirror />
         )}
       </div>
 
       {summary ? (
-        <WeekBoard summary={summary} source={source} now={grid.now} playerDoor={playerDoor} />
+        <WeekBoard summary={summary} source={source} now={held.now} playerDoor={playerDoor} />
       ) : (
         <>
           <div className={s.muTable} style={{ minWidth: MIN_WIDTH }}>
@@ -318,7 +320,7 @@ function WeekList({ name, side, top, who, playerDoor }: { name: string; side: We
           <span className={dk.label}>Counted</span>
         </span>
         <span className={s.mwAvg} />
-        <span className={s.mwBench}>{side.benched > 0 ? pts(side.benched) : ""}</span>
+        <span className={s.mwBench}>{side.benched !== 0 ? pts(side.benched) : ""}</span>
         <span className={s.mwFpts}>{pts(side.counted)}</span>
       </div>
     </section>
@@ -351,8 +353,8 @@ function WeekRow({ p, rank, top, playerDoor }: { p: WeekScorer; rank: number; to
         </span>
       </span>
       <span className={s.mwAvg}>{p.games ? pts(p.counted / p.games) : ""}</span>
-      <span className={s.mwBench} title={p.benched > 0 ? `${pts(p.benched)} on the bench or IR: didn't count` : undefined}>
-        {p.benched > 0 ? pts(p.benched) : ""}
+      <span className={s.mwBench} title={p.benchGames ? `${pts(p.benched)} on the bench or IR: didn't count` : undefined}>
+        {p.benchGames ? pts(p.benched) : ""}
       </span>
       <span className={s.mwFpts} data-live={p.live}>
         {p.games ? pts(p.counted) : "—"}
