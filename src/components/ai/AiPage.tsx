@@ -185,10 +185,11 @@ function AiDesk({ initial, monthUsd, capUsd, demo = false }: { initial: AiLocati
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const { userId } = useDeskAuth();
   // Back on the desk (its link names no conversation) while a turn sent from it runs, or ended since
-  // the user left: its conversation opens in the chat. Not for a question the Home desk sent here,
-  // which is asked in a new conversation
+  // the user left: its conversation opens in the chat. Not for a question the Home desk sent here for
+  // the team the desk is on (Home picks it; none picked yet is not another team), which is asked in a
+  // new conversation
   const [start] = useState<AiLocation>(() => {
-    if (demo || initial.conversation != null || useDimeAsk.getState().waiting()) return initial;
+    if (demo || initial.conversation != null || useDimeAsk.getState().waiting(useUIStore.getState().selectedTeam)) return initial;
     const back = turnToReopen(useAiLive.getState(), userId);
     return back != null ? { ...initial, conversation: back } : initial;
   });

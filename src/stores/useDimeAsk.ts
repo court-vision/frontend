@@ -9,8 +9,8 @@ interface DimeAsk {
   put: (teamId: number, message: string, now?: number) => void;
   /** The question waiting for this team, handed over once; null when there is none or it is stale. */
   take: (teamId: number | null, now?: number) => string | null;
-  /** Whether a question is still waiting to be asked (not yet stale). */
-  waiting: (now?: number) => boolean;
+  /** Whether a question is still waiting to be asked (not yet stale), for `teamId` when it is known. */
+  waiting: (teamId?: number | null, now?: number) => boolean;
 }
 
 /**
@@ -26,8 +26,8 @@ export const useDimeAsk = create<DimeAsk>()((set, get) => ({
     set({ pending: null });
     return now - p.at <= ASK_TTL_MS ? p.message : null;
   },
-  waiting: (now = Date.now()) => {
+  waiting: (teamId = null, now = Date.now()) => {
     const p = get().pending;
-    return p != null && now - p.at <= ASK_TTL_MS;
+    return p != null && now - p.at <= ASK_TTL_MS && (teamId == null || p.teamId === teamId);
   },
 }));

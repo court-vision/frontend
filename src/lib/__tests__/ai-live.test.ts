@@ -166,8 +166,12 @@ describe("shownTurn", () => {
 
   test("a question from the Home desk holds back the reopen only while it can still be asked", () => {
     useDimeAsk.getState().put(21, "who do I drop?", 1_000);
-    expect(useDimeAsk.getState().waiting(30_000)).toBe(true);
-    expect(useDimeAsk.getState().waiting(1_000 + 61_000)).toBe(false);
+    expect(useDimeAsk.getState().waiting(21, 30_000)).toBe(true);
+    // No team picked yet is not another team
+    expect(useDimeAsk.getState().waiting(null, 30_000)).toBe(true);
+    // Opened on another team: that team's desk can't ask it, so its running turn reopens
+    expect(useDimeAsk.getState().waiting(22, 30_000)).toBe(false);
+    expect(useDimeAsk.getState().waiting(21, 1_000 + 61_000)).toBe(false);
     useDimeAsk.setState({ pending: null });
     expect(useDimeAsk.getState().waiting()).toBe(false);
   });
