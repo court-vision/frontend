@@ -10,6 +10,7 @@ import { diffWords, moveDiff, type MoveGame } from "@/lib/home-moves";
 import { localClock, localDate, localizeProseClocks, localWeekdayTime } from "@/lib/local-time";
 import type { TeamActivityData } from "@/types/team-activity";
 import type { AutomationLevel, OverviewItem, TeamOverview } from "@/types/team-overview";
+import { PlayerLink } from "@/components/desk/PlayerLink";
 import { MoveRows } from "./MoveRows";
 import s from "./home.module.css";
 
@@ -93,7 +94,7 @@ function cellValue(c: DuelCell | null, date: string | null, tz: string): string 
   return "–";
 }
 
-function DuelView({ team, duel, loading, tz }: { team: TeamOverview; duel: Duel; loading: boolean; tz: string }) {
+function DuelView({ team, duel, loading, tz, hint }: { team: TeamOverview; duel: Duel; loading: boolean; tz: string; hint: (text: string | null) => void }) {
   const points = team.scoring_format !== "categories";
   const opp = duel.opp;
   const d = opp ? duel.you.points - opp.points : 0;
@@ -125,9 +126,15 @@ function DuelView({ team, duel, loading, tz }: { team: TeamOverview; duel: Duel;
       </div>
       {duel.rows.map((r) => (
         <div key={r.key} className={s.du}>
-          <span className={s.dn} data-mark={r.you?.mark}>
-            {r.you ? shortName(r.you.name) : ""}
-          </span>
+          {r.you && r.you.mark !== "empty" ? (
+            <PlayerLink nbaId={r.you.nbaId} className={s.dn} data-mark={r.you.mark} name={r.you.name} hint={hint}>
+              {shortName(r.you.name)}
+            </PlayerLink>
+          ) : (
+            <span className={s.dn} data-mark={r.you?.mark}>
+              {r.you ? shortName(r.you.name) : ""}
+            </span>
+          )}
           <span className={s.dv} data-mark={r.you?.mark}>
             {cellValue(r.you, team.nba_date, tz)}
           </span>
@@ -137,9 +144,13 @@ function DuelView({ team, duel, loading, tz }: { team: TeamOverview; duel: Duel;
           <span className={s.dv} data-mirror="true" data-mark={r.opp?.mark}>
             {cellValue(r.opp, team.nba_date, tz)}
           </span>
-          <span className={s.dn} data-mirror="true" data-mark={r.opp?.mark}>
-            {r.opp ? shortName(r.opp.name) : ""}
-          </span>
+          {r.opp ? (
+            <PlayerLink nbaId={r.opp.nbaId} className={s.dn} data-mirror="true" data-mark={r.opp.mark} name={r.opp.name} hint={hint}>
+              {shortName(r.opp.name)}
+            </PlayerLink>
+          ) : (
+            <span className={s.dn} data-mirror="true" />
+          )}
         </div>
       ))}
       <div className={s.dbe}>
@@ -350,7 +361,7 @@ export function TeamSide({ team, duel, duelLoading, activity, last, now, tz, gam
             <span className={dk.sub}>next lock {localClock(Date.parse(team.tonight.next_lock_at), { tz })}</span>
           ) : null}
         </div>
-        {duel ? <DuelView team={team} duel={duel} loading={duelLoading} tz={tz} /> : <span className={s.quiet}>{team.error?.message ?? "Tonight's lineup could not be read."}</span>}
+        {duel ? <DuelView team={team} duel={duel} loading={duelLoading} tz={tz} hint={doors.hint} /> : <span className={s.quiet}>{team.error?.message ?? "Tonight's lineup could not be read."}</span>}
         {levels.length ? (
           <div className={s.chips}>
             {a?.autopilot ? (

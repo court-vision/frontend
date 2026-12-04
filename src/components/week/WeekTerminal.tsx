@@ -643,6 +643,21 @@ export function WeekTerminal({
   // else done here, the desk goes back to Home (the user came to send it, and has other teams to
   // look at); anything else done here first and it stays ----
   const router = useRouter();
+  // ---- a player shown outside the grid's own rows (today's moves, the tray, a pickup, a hold, a
+  // lane's pickups): his stats in the pane when the desk knows him (yours, the opponent's, the
+  // market's); null otherwise, and his name links to Scout instead, as the pane's own link goes ----
+  const playerDoor = useCallback(
+    (id: number): (() => void) | null => {
+      const known =
+        roster.some((p) => p.id === id) ||
+        faById.has(id) ||
+        !!source?.gone?.mine.some((p) => p.id === id) ||
+        !!source?.opponents.some((p) => p.id === id) ||
+        !!source?.gone?.opp.some((p) => p.id === id);
+      return known ? () => toggleStats(id) : null;
+    },
+    [roster, faById, source, toggleStats]
+  );
   const [trip, setTrip] = useState<{ move: BroughtMove; staged: boolean; alone: boolean } | null>(null);
   const tripTeam = data.demo ? null : data.teamId;
   useEffect(() => {
@@ -1557,10 +1572,11 @@ export function WeekTerminal({
           onResume: () => updateLane(lane.id, { status: "active" }),
           onNotify: (mode: LaneNotify) => updateLane(lane.id, { notify: mode }),
           onStop: () => setConfirm({ stopLane: lane.id }),
+          playerDoor,
         },
       ];
     });
-  }, [openLanes, source, laneCellsById, data.laneBusy, root, requestPool, updateLane, tz]);
+  }, [openLanes, source, laneCellsById, data.laneBusy, root, requestPool, updateLane, tz, playerDoor]);
   const stoppingLane = confirm ? openLanes.find((l) => l.id === confirm.stopLane) ?? null : null;
   // A poll can end the lane under its dialog, which closes without onOpenChange: let go of the
   // confirmation so the desk keys work again.
@@ -2082,6 +2098,7 @@ export function WeekTerminal({
                 stageAllCount={stageAllCount}
                 onRetry={() => void data.actions?.refetch()}
                 container={root}
+                playerDoor={playerDoor}
               />
             ) : null
           }
@@ -2150,6 +2167,7 @@ export function WeekTerminal({
             onClearHold={data.clearHold}
             clearingHold={data.clearingHold}
             protectedIds={protectedIds}
+            playerDoor={playerDoor}
             drawer={
               menu && playerMenu && menuPlayer
                 ? {
@@ -2194,6 +2212,7 @@ export function WeekTerminal({
             onClearHold={data.clearHold}
             clearingHold={data.clearingHold}
             protectedIds={protectedIds}
+            playerDoor={playerDoor}
           />
         ) : (
           <WeekGrid
@@ -2251,6 +2270,7 @@ export function WeekTerminal({
             onCancelSwap={() => pin(null)}
             onSend={sendAll}
             onHeight={setTrayHeight}
+            playerDoor={playerDoor}
           />
         ) : null}
         </div>

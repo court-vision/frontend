@@ -7,6 +7,7 @@ import { ChevronDown, Store } from "lucide-react";
 import type { SlotRowDef, WeekGrid as Grid } from "@/lib/week-grid";
 import type { PickupView } from "@/lib/pickups";
 import type { TeamHold } from "@/types/team-hold";
+import type { PlayerDoor } from "@/components/desk/PlayerLink";
 import type { LineupState } from "@/types/lineup-editor";
 import { HoldRow, PickupRow, SeatPair } from "./DailyGrid";
 import { LaneGroupRow, LaneRow, type LaneRowModel } from "./LaneRow";
@@ -55,6 +56,8 @@ interface PhoneDaysProps {
   onClearHold?: (holdId: number) => void;
   clearingHold?: number | null;
   protectedIds?: ReadonlySet<number>;
+  /** Opens a pickup's or a hold's player in the stats pane; one it doesn't know links to Scout. */
+  playerDoor?: PlayerDoor;
   drawer: PhoneDrawer | null;
   market: PhoneMarket | null;
 }
@@ -91,6 +94,7 @@ export function PhoneDays({
   onClearHold,
   clearingHold = null,
   protectedIds = NO_PROTECTED,
+  playerDoor,
   drawer,
   market,
 }: PhoneDaysProps) {
@@ -352,6 +356,7 @@ export function PhoneDays({
                           onCancel={onCancelPickup}
                           only={i}
                           narrow
+                          playerDoor={playerDoor}
                         />
                       ))}
                     </>
@@ -379,6 +384,7 @@ export function PhoneDays({
                           onClear={onClearHold}
                           only={i}
                           narrow
+                          playerDoor={playerDoor}
                         />
                       ))}
                     </>

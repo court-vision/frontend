@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { Headshot } from "@/components/desk/Headshot";
+import { PlayerLink } from "@/components/desk/PlayerLink";
 import dk from "@/components/desk/desk.module.css";
 import { needBar, needsByUrgency, paceLabel } from "@/lib/draft-board";
 import {
@@ -189,7 +190,14 @@ export function Roster({ session, board, keepers, onEditKeepers, onRecordKeepers
               return (
                 <div key={`${slot.slot}-${i}`} className={s.slot} data-bench={slot.slot === "BE"} data-open={!p}>
                   <span className={s.slotChip}>{slot.slot}</span>
-                  <span className={s.slotName}>{p ? p.name : "open"}</span>
+                  {/* Scout in a tab of its own: the room, and its ESPN sync, stay open */}
+                  {p ? (
+                    <PlayerLink nbaId={p.player_id} newTab className={s.slotName}>
+                      {p.name}
+                    </PlayerLink>
+                  ) : (
+                    <span className={s.slotName}>open</span>
+                  )}
                   <span className={s.slotPick}>
                     {p?.keeper ? "K · " : ""}
                     {p?.overall_pick != null ? (
@@ -216,7 +224,9 @@ export function Roster({ session, board, keepers, onEditKeepers, onRecordKeepers
             {lineup.overflow.map((p) => (
               <div key={p.player_id} className={s.slot}>
                 <span className={s.slotChip} style={{ color: "var(--warn)" }}>+</span>
-                <span className={s.slotName}>{p.name}</span>
+                <PlayerLink nbaId={p.player_id} newTab className={s.slotName}>
+                  {p.name}
+                </PlayerLink>
                 <span className={s.slotPick}>no slot</span>
               </div>
             ))}

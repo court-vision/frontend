@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Headshot } from "@/components/desk/Headshot";
-import { SCOUT_DESK } from "@/components/desk/routes";
+import { scoutHint, scoutPlayerHref } from "@/components/desk/PlayerLink";
 import { rowEnd, rowFacts, type MoveRow, type MoveTone } from "@/lib/home-moves";
 import s from "./home.module.css";
 
@@ -10,9 +10,6 @@ import s from "./home.module.css";
 const SIGN: Record<MoveTone, string> = { in: "+", out: "−", slot: "~" };
 /** The marks in words, for a screen reader. */
 const SAID: Record<MoveTone, string> = { in: "In", out: "Out", slot: "Moves" };
-
-/** What a player's row opens, for the status line. */
-export const scoutHint = (name: string) => `Opens ${name} on the Scout desk`;
 
 interface MoveRowsProps {
   rows: MoveRow[];
@@ -78,7 +75,7 @@ export function MoveRows({ rows, date, tz, size, start = 0, max, counted = true,
         return (
           <Link
             key={row.key}
-            href={`${SCOUT_DESK}?p=${row.nbaId}`}
+            href={scoutPlayerHref(row.nbaId)}
             className={s.mv}
             data-tone={row.tone}
             data-size={size}

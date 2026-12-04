@@ -855,6 +855,32 @@
   text-decoration: underline;
 }
 
+/* A player's name that opens him (PlayerLink): it looks as the name did, until hovered or focused. */
+.plink {
+  cursor: pointer;
+  text-align: inherit;
+}
+
+.plink:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.plink:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+
+/* A row that opens its player (usePlayerRow) */
+.playerRow {
+  cursor: pointer;
+}
+
+.playerRow:hover > td {
+  background: var(--hover);
+}
+
 /* ---------------------------------------------------------------- bar */
 
 .bar {

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronUp, X } from "lucide-react";
 import { slotName, type MoveRole } from "@/lib/lineup-editor";
 import type { LineupMove, MoveError } from "@/types/lineup-editor";
+import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
 import { shortName, signed } from "./format";
 import { SlideToSend } from "./SlideToSend";
 import dk from "@/components/desk/desk.module.css";
@@ -89,6 +90,8 @@ interface TrayProps {
   onSend: (days: number[]) => Promise<void>;
   /** The tray floats over the view: its height, so the view can scroll its last rows clear of it. */
   onHeight?: (px: number) => void;
+  /** Opens a staged player in the stats pane (every one of them is the desk's). */
+  playerDoor?: PlayerDoor;
 }
 
 /** A confirmation is of a day's moves as they stand: change them and it lapses. */
@@ -103,7 +106,7 @@ const keyOf = (d: TrayDay) =>
  * end) writes the confirmed days, earliest first, since each day's edit carries
  * into the days after it.
  */
-export function Tray({ days, blocked, sendingDay, onUnstage, onUndrop, onDiscardDay, onDiscardAll, onTiming, onCancelSwap, onSend, onHeight }: TrayProps) {
+export function Tray({ days, blocked, sendingDay, onUnstage, onUndrop, onDiscardDay, onDiscardAll, onTiming, onCancelSwap, onSend, onHeight, playerDoor }: TrayProps) {
   const rootRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = rootRef.current;
@@ -232,9 +235,9 @@ export function Tray({ days, blocked, sendingDay, onUnstage, onUndrop, onDiscard
               <ul className={s.trayMoves}>
                 {d.moves.map((m) => (
                   <li key={m.playerId} className={s.trayMove} data-role={m.role}>
-                    <span className={s.trayMoveName} title={m.name}>
+                    <PlayerLink nbaId={null} onOpen={playerDoor?.(m.playerId)} className={s.trayMoveName} title={m.name}>
                       {shortName(m.name)}
-                    </span>
+                    </PlayerLink>
                     <span className={s.trayMoveSlots}>
                       {slotName(m.from)}
                       <span className={s.arrow}>→</span>
@@ -254,9 +257,9 @@ export function Tray({ days, blocked, sendingDay, onUnstage, onUndrop, onDiscard
                 ))}
                 {d.drops.map((x) => (
                   <li key={`drop-${x.id}`} className={s.trayMove} data-role="drop">
-                    <span className={s.trayMoveName} title={x.name}>
+                    <PlayerLink nbaId={null} onOpen={playerDoor?.(x.id)} className={s.trayMoveName} title={x.name}>
                       <b className={s.traySign}>−</b> {shortName(x.name)}
-                    </span>
+                    </PlayerLink>
                     <span className={s.trayMoveSlots}>drop</span>
                     <button
                       type="button"
@@ -273,9 +276,9 @@ export function Tray({ days, blocked, sendingDay, onUnstage, onUndrop, onDiscard
                 {sw ? (
                   <>
                     <li className={s.trayMove} data-role="add">
-                      <span className={s.trayMoveName} title={sw.add.name}>
+                      <PlayerLink nbaId={null} onOpen={playerDoor?.(sw.add.id)} className={s.trayMoveName} title={sw.add.name}>
                         <b className={s.traySign}>+</b> {shortName(sw.add.name)}
-                      </span>
+                      </PlayerLink>
                       <span className={s.trayMoveSlots} title={sw.add.games}>
                         {sw.add.team}
                       </span>
@@ -292,9 +295,9 @@ export function Tray({ days, blocked, sendingDay, onUnstage, onUndrop, onDiscard
                     </li>
                     <li className={s.trayMove} data-role="drop">
                       {sw.drop ? (
-                        <span className={s.trayMoveName} title={sw.drop.name}>
+                        <PlayerLink nbaId={null} onOpen={playerDoor?.(sw.drop.id)} className={s.trayMoveName} title={sw.drop.name}>
                           <b className={s.traySign}>−</b> {shortName(sw.drop.name)}
-                        </span>
+                        </PlayerLink>
                       ) : (
                         <span className={`${s.trayMoveName} ${dk.sub}`}>Into an open roster spot</span>
                       )}

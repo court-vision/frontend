@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { BarChart3, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
+import { PlayerLink } from "@/components/desk/PlayerLink";
 import dk from "@/components/desk/desk.module.css";
 import {
   DEFAULT_FILTERS,
@@ -517,7 +518,10 @@ function BreakoutItem({ row, ...props }: MarketProps & { row: BreakoutRow; candi
         <div className={`${s.marketRow} ${s.marketRowStatic}`}>
           <Headshot nbaId={candidate.beneficiary.nba_player_id ?? null} name={candidate.beneficiary.name} size={30} />
           <span className={s.marketWho}>
-            <span className={s.marketName}>{candidate.beneficiary.name}</span>
+            {/* Not a free agent here, so the desk's pane has nothing on him: his sheet on Scout */}
+            <PlayerLink nbaId={candidate.beneficiary.nba_player_id} className={s.marketName}>
+              {candidate.beneficiary.name}
+            </PlayerLink>
             <span className={s.marketMeta}>
               {candidate.beneficiary.team} · {candidate.beneficiary.position}
             </span>

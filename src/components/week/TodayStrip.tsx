@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
+import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
 import { KIND_WORD, moveLine, type RowButton } from "@/lib/daily-actions";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import { localTip, localizeEtClocks } from "@/lib/local-time";
@@ -37,6 +38,8 @@ export interface TodayStripProps {
   stageAllCount: number;
   onRetry: () => void;
   container: HTMLElement | null;
+  /** Opens a move's player in the stats pane; one it doesn't know links to Scout. */
+  playerDoor?: PlayerDoor;
 }
 
 const CYCLE_MS = 4500;
@@ -238,7 +241,7 @@ interface BoxProps extends TodayStripProps {
   hover: { onEnter: () => void; onLeave: () => void };
 }
 
-function MovesBox({ status, rows, error, hint, dayLabel, date, open, onOpen, onButton, onStageAll, stageAllCount, onRetry, container, at, onPick, anchor, reduced, hover }: BoxProps) {
+function MovesBox({ status, rows, error, hint, dayLabel, date, open, onOpen, onButton, onStageAll, stageAllCount, onRetry, container, playerDoor, at, onPick, anchor, reduced, hover }: BoxProps) {
   const tz = useViewerZone();
   return (
     <TickBox
@@ -279,6 +282,7 @@ function MovesBox({ status, rows, error, hint, dayLabel, date, open, onOpen, onB
         <div className={s.todayList}>
           {rows.map((r, i) => {
             const a = r.action;
+            const door = playerDoor?.(a.player.player_id) ?? null;
             return (
               <div key={a.id} data-row className={`${s.todayRow} ${i === at ? s.todayRowOn : ""}`} onPointerEnter={() => onPick(i)} onFocus={() => onPick(i)}>
                 <span className={s.todayKind} style={{ color: TONE[a.kind] }}>
@@ -286,7 +290,21 @@ function MovesBox({ status, rows, error, hint, dayLabel, date, open, onOpen, onB
                 </span>
                 <Headshot nbaId={a.player.nba_player_id} name={a.player.name} size={26} />
                 <span className={s.todayText}>
-                  <span className={s.todayTitle}>{a.title}</span>
+                  {/* The move's player: a click on it opens him, and the box steps aside for his stats */}
+                  <PlayerLink
+                    nbaId={a.player.nba_player_id}
+                    onOpen={
+                      door
+                        ? () => {
+                            onOpen(null);
+                            door();
+                          }
+                        : null
+                    }
+                    className={s.todayTitle}
+                  >
+                    {a.title}
+                  </PlayerLink>
                   {a.detail || r.button.reason ? <span className={s.todayDetail}>{r.button.reason && r.button.disabled ? r.button.reason : localizeEtClocks(a.detail, date, { tz })}</span> : null}
                 </span>
                 <span className={s.todayTip} title={a.game_time_et ? localTip(a.game_time_et, date, { tz, label: true }) : undefined}>
