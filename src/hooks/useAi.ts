@@ -5,7 +5,7 @@ import { apiClient } from "@/lib/api";
 import { toApiError, userMessage } from "@/lib/api-error";
 import type { GetTokenFn } from "@/lib/http";
 import { StreamCut, streamTurn } from "@/lib/ai-stream";
-import { FOLLOW_MS, markRead, readStartOf, shareRead, shownTurn, unstored, withEvent, writing, type LiveTurn } from "@/lib/ai-live";
+import { FOLLOW_MS, markRead, readStartOf, shareRead, shownTurn, unstored, withEvent, withFeedback, writing, type LiveTurn } from "@/lib/ai-live";
 import { holdStream, nextKey, releaseStream, useAiLive } from "@/stores/useAiLive";
 import { VerdictSaves, verdictOf, withVerdict } from "@/lib/ai-checkins";
 import { askSoon, timelineVerdictOf, timelineWithVerdict } from "@/lib/ai-timeline";
@@ -154,17 +154,17 @@ export function useAiFeedback(conversationId: number | null) {
     onMutate: ({ turnId, feedback }) => {
       if (conversationId == null) return undefined;
       const key = aiKeys.conversation(userId, conversationId);
-      const before = queryClient.getQueryData<AiConversation>(key);
-      if (before) {
-        queryClient.setQueryData<AiConversation>(key, {
-          ...before,
-          history: before.history.map((t) => (t.id === turnId ? { ...t, feedback } : t)),
-        });
-      }
-      return before;
+      const before = queryClient.getQueryData<AiConversation>(key)?.history.find((t) => t.id === turnId);
+      if (!before) return undefined;
+      queryClient.setQueryData<AiConversation>(key, (c) => (c ? withFeedback(c, turnId, feedback) : c));
+      return { turnId, feedback: before.feedback };
     },
-    onError: (_err, _vars, before) => {
-      if (conversationId != null && before) queryClient.setQueryData(aiKeys.conversation(userId, conversationId), before);
+    onError: (_err, _vars, undo) => {
+      // Only the vote goes back: the conversation as read since (a turn running in another tab) stays
+      if (conversationId == null || !undo) return;
+      queryClient.setQueryData<AiConversation>(aiKeys.conversation(userId, conversationId), (c) =>
+        c ? withFeedback(c, undo.turnId, undo.feedback) : c
+      );
     },
   });
 }

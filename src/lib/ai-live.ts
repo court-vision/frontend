@@ -164,3 +164,12 @@ export function shareRead(previous: unknown, next: unknown): unknown {
   if (at != null && out !== null && typeof out === "object") readStarts.set(out, at);
   return out;
 }
+
+/**
+ * `conversation` with one answer's vote set. The page's vote and its undo both write this over the
+ * conversation as it is now, never over an older copy, so a running turn (`pending`) or a turn
+ * written meanwhile stays in view.
+ */
+export function withFeedback(conversation: AiConversation, turnId: number, feedback: AiConversation["history"][number]["feedback"]): AiConversation {
+  return { ...conversation, history: conversation.history.map((t) => (t.id === turnId ? { ...t, feedback } : t)) };
+}

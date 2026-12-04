@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { FOLLOW_MS, fromPending, markRead, readStartOf, shareRead, shownTurn, unstored, withEvent, writing, type LiveTurn } from "../ai-live";
+import { FOLLOW_MS, fromPending, markRead, readStartOf, shareRead, shownTurn, unstored, withEvent, withFeedback, writing, type LiveTurn } from "../ai-live";
 import { nextKey, turnToReopen, useAiLive } from "@/stores/useAiLive";
 import { useDimeAsk } from "@/stores/useDimeAsk";
 import type { AiConversation, AiPendingTurn, AiTurn } from "@/types/ai";
@@ -151,6 +151,17 @@ describe("shownTurn", () => {
     expect(shared).toBe(early);
     expect(readStartOf(shared)).toBe(2_000);
     expect(shownTurn(lost, shared, readStartOf(shared))).toEqual({ turn: null, follow: false, settled: true });
+  });
+
+  test("a vote that fails goes back on the conversation as read since: another tab's running turn stays followed", () => {
+    // Voted while nothing ran; a read then found a turn another tab started; the vote failed
+    const voted = withFeedback(conversation({ history: [stored(31)] }), 31, "up");
+    expect(voted.history[0].feedback).toBe("up");
+    const readSince = { ...voted, pending: PENDING };
+    const undone = withFeedback(readSince, 31, null);
+    expect(undone.history[0].feedback).toBeNull();
+    expect(undone.pending).toEqual(PENDING);
+    expect(shownTurn(null, undone, readStartOf(undone))).toMatchObject({ follow: true, settled: false });
   });
 
   test("a question from the Home desk holds back the reopen only while it can still be asked", () => {
