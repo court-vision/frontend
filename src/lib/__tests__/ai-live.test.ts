@@ -115,6 +115,17 @@ describe("shownTurn", () => {
     expect(writing(refused)).toBe(false);
   });
 
+  test("refused as busy: the turn another tab or device is running shows instead, and is followed", () => {
+    const refused = live({ phase: "failed", status: null, desk: "draft", error: { code: "AI_CONVERSATION_BUSY", message: "busy" } });
+    const shown = shownTurn(refused, conversation({ pending: PENDING }), 0);
+    expect(shown.turn).toMatchObject({ message: PENDING.message, phase: "streaming", desk: "draft" });
+    expect(shown).toMatchObject({ follow: true, settled: true });
+    expect(writing(shown.turn!)).toBe(true);
+    // A turn that ran here and failed is its own answer, not another's
+    const failed = live({ phase: "failed", status: null, error: { code: "AI_ERROR", message: "x" }, done: { ...DONE, turn_id: null, outcome: "error" } });
+    expect(shownTurn(failed, conversation({ pending: PENDING }), 0).turn).toBe(failed);
+  });
+
   test("FOLLOW_MS reads often enough to watch the answer arrive", () => {
     expect(FOLLOW_MS).toBeLessThanOrEqual(3_000);
   });

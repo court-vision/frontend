@@ -105,15 +105,20 @@ export interface Shown {
  * - else the conversation's `pending` (a lost stream, or a turn this page never streamed),
  *   followed until the turn is written;
  * - a lost stream with no `pending` yet: the page's own copy, followed, until a read made after
- *   the loss shows no running turn (the turn is written by then).
+ *   the loss shows no running turn (the turn is written by then);
+ * - a send refused before it started (busy: another tab or device has a turn running) gives way
+ *   to that turn's `pending` once the conversation is read again, and is dropped.
  */
 export function shownTurn(live: LiveTurn | null, conversation: AiConversation | undefined, readAt: number): Shown {
+  const pending = conversation?.pending ?? null;
   if (live && live.phase !== "lost") {
+    if (conversation && pending && live.phase === "failed" && live.done == null) {
+      return { turn: fromPending(conversation.id, pending, live.desk), follow: true, settled: true };
+    }
     const id = live.done?.turn_id;
     const stored = id != null && !!conversation?.history.some((t) => t.id === id);
     return stored ? { turn: null, follow: false, settled: true } : { turn: live, follow: false, settled: false };
   }
-  const pending = conversation?.pending ?? null;
   if (conversation && pending) {
     return { turn: fromPending(conversation.id, pending, live?.desk ?? "ai"), follow: true, settled: false };
   }
