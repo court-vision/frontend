@@ -4,11 +4,13 @@ import { useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
+import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
 import dk from "@/components/desk/desk.module.css";
 import { buildMatchupDay, dayBars, weekBars, type DuelRow, type DuelSide, type MatchupDay, type StatBar } from "@/lib/matchup-day";
+import { weekSummary, type WeekScorer, type WeekSide, type WeekSummary } from "@/lib/matchup-week";
 import { healthOf, type StatLine, type WeekGrid, type WeekSource } from "@/lib/week-grid";
 import { useViewerZone } from "@/hooks/useViewerZone";
-import { monthDay, oppShort, pts, tip } from "./format";
+import { monthDay, oppShort, periodRange, pts, tip } from "./format";
 import s from "./week.module.css";
 
 /** The box score columns, read outward from the middle on the opponent's side. */
@@ -32,21 +34,35 @@ const MIRROR = [...STATS].reverse();
 const TEMPLATE = [NAME, statTracks(STATS), `${FPTS}px`, `${SPINE}px`, `${FPTS}px`, statTracks(MIRROR), NAME].join(" ");
 const MIN_WIDTH = 2 * (190 + STATS.reduce((a, c) => a + c.width, 0) + FPTS) + SPINE;
 
+/** One day, spot against spot; or the week so far, each side's players ranked by the points that counted. */
+export type MatchupScope = "day" | "week";
+
 interface MatchupViewProps {
   grid: WeekGrid;
+  /** The week as ESPN holds it (no staged moves, no previewed add): what the week's summary counts. */
+  heldGrid?: WeekGrid | null;
   source: WeekSource;
   day: number;
   todayIndex: number | null;
   onDay: (day: number) => void;
+  scope?: MatchupScope;
+  onScope?: (scope: MatchupScope) => void;
   /** Open a player's stats (either side's), by ESPN id. */
   onPlayer?: (id: number) => void;
+  /** What a player's name opens in the week's summary (the stats pane, else Scout). */
+  playerDoor?: PlayerDoor;
 }
 
-export function MatchupView({ grid, source, day, todayIndex, onDay, onPlayer }: MatchupViewProps) {
+export function MatchupView({ grid, heldGrid, source, day, todayIndex, onDay, scope = "day", onScope, onPlayer, playerDoor }: MatchupViewProps) {
   const days = useMemo(() => source.days.map((d) => buildMatchupDay(source, grid, d.index)), [source, grid]);
   const md = days[day] ?? days[0];
-  const [scope, setScope] = useState<"day" | "week">("day");
-  const bars = useMemo(() => (scope === "day" ? dayBars(md, source) : weekBars(days, source, grid)), [scope, md, days, source, grid]);
+  const [barScope, setBarScope] = useState<"day" | "week">("day");
+  const bars = useMemo(() => (barScope === "day" ? dayBars(md, source) : weekBars(days, source, grid)), [barScope, md, days, source, grid]);
+  // The week's summary counts what ESPN holds: the days built above carry any staging or preview.
+  const summary = useMemo(
+    () => (scope === "week" ? weekSummary(source, heldGrid ?? grid, heldGrid && heldGrid !== grid ? undefined : days) : null),
+    [scope, source, heldGrid, grid, days]
+  );
   if (!md) return null;
   const d = source.days[md.day];
   // A spot neither side fills (an empty IR) is not worth a row.
@@ -60,108 +76,288 @@ export function MatchupView({ grid, source, day, todayIndex, onDay, onPlayer }: 
   return (
     <div className={s.mu}>
       <div className={s.muScore}>
-        <ScoreSide name={source.you.name} side={md.you} kind={md.kind} />
-        <div className={s.muDay}>
-          <button type="button" className={dk.iconBtn} disabled={md.day === 0} onClick={() => onDay(md.day - 1)} aria-label="Previous day" title="Previous day ([)">
-            <ChevronLeft size={15} />
-          </button>
-          <span className={s.muDayText}>
-            <span className={s.muDayName}>
-              {d.dow} {monthDay(d.date)}
+        {summary ? (
+          <WeekScoreSide name={source.you.name} now={grid.now.you} projected={grid.projected.you} live={liveCount(summary.you)} />
+        ) : (
+          <ScoreSide name={source.you.name} side={md.you} kind={md.kind} />
+        )}
+        <div className={s.muCenter}>
+          {onScope ? <ScopeRail scope={scope} onScope={onScope} /> : null}
+          {summary ? (
+            <span className={s.muDayText}>
+              <span className={s.muDayName}>Week {source.period}</span>
+              <span className={dk.label}>{source.days.length ? periodRange(source.days[0].date, source.days[source.days.length - 1].date) : ""}</span>
             </span>
-            <span className={dk.label} style={d.kind === "today" ? { color: "var(--accent)" } : undefined}>
-              {d.index === todayIndex && d.kind === "today" ? "Live · today" : label}
-            </span>
-          </span>
-          <button type="button" className={dk.iconBtn} disabled={md.day === source.days.length - 1} onClick={() => onDay(md.day + 1)} aria-label="Next day" title="Next day (])">
-            <ChevronRight size={15} />
-          </button>
+          ) : (
+            <div className={s.muDay}>
+              <button type="button" className={dk.iconBtn} disabled={md.day === 0} onClick={() => onDay(md.day - 1)} aria-label="Previous day" title="Previous day ([)">
+                <ChevronLeft size={15} />
+              </button>
+              <span className={s.muDayText}>
+                <span className={s.muDayName}>
+                  {d.dow} {monthDay(d.date)}
+                </span>
+                <span className={dk.label} style={d.kind === "today" ? { color: "var(--accent)" } : undefined}>
+                  {d.index === todayIndex && d.kind === "today" ? "Live · today" : label}
+                </span>
+              </span>
+              <button type="button" className={dk.iconBtn} disabled={md.day === source.days.length - 1} onClick={() => onDay(md.day + 1)} aria-label="Next day" title="Next day (])">
+                <ChevronRight size={15} />
+              </button>
+            </div>
+          )}
         </div>
-        <ScoreSide name={source.opp.name} side={md.opp} kind={md.kind} mirror />
+        {summary ? (
+          <WeekScoreSide name={source.opp.name} now={grid.now.opp} projected={grid.projected.opp} live={liveCount(summary.opp)} mirror />
+        ) : (
+          <ScoreSide name={source.opp.name} side={md.opp} kind={md.kind} mirror />
+        )}
       </div>
 
-      <div className={s.muTable} style={{ minWidth: MIN_WIDTH }}>
-        <div className={`${s.muRow} ${s.muHead}`} style={{ gridTemplateColumns: TEMPLATE }}>
-          <span className={s.muHeadName}>{source.you.name}</span>
-          {STATS.map((c) => (
-            <span key={c.key} className={s.muHeadCell}>
-              {c.label}
-            </span>
-          ))}
-          <span className={s.muHeadCell}>FPTS</span>
-          <span className={s.muHeadCell} />
-          <span className={s.muHeadCell}>FPTS</span>
-          {MIRROR.map((c) => (
-            <span key={c.key} className={s.muHeadCell}>
-              {c.label}
-            </span>
-          ))}
-          <span className={s.muHeadName} style={{ textAlign: "right" }}>
-            {source.opp.name}
-          </span>
-        </div>
-        {active.map((r) => (
-          <Duel key={r.key} row={r} past={md.kind === "past"} date={d?.date} onPlayer={onPlayer} />
-        ))}
-        <TotalRow md={md} />
-        {bench.length ? <GroupRow label="Bench" note="games here don't count" /> : null}
-        {bench.map((r) => (
-          <Duel key={r.key} row={r} past={md.kind === "past"} date={d?.date} onPlayer={onPlayer} />
-        ))}
-        {ir.length ? <GroupRow label="IR" /> : null}
-        {ir.map((r) => (
-          <Duel key={r.key} row={r} past={md.kind === "past"} date={d?.date} onPlayer={onPlayer} />
-        ))}
-        {drop.length ? <GroupRow label="Dropping" note="leaves the roster for the free agent: his games stop counting" tone="var(--down)" /> : null}
-        {drop.map((r) => (
-          <Duel key={r.key} row={r} past={md.kind === "past"} date={d?.date} onPlayer={onPlayer} />
-        ))}
-      </div>
+      {summary ? (
+        <WeekBoard summary={summary} source={source} now={grid.now} playerDoor={playerDoor} />
+      ) : (
+        <>
+          <div className={s.muTable} style={{ minWidth: MIN_WIDTH }}>
+            <div className={`${s.muRow} ${s.muHead}`} style={{ gridTemplateColumns: TEMPLATE }}>
+              <span className={s.muHeadName}>{source.you.name}</span>
+              {STATS.map((c) => (
+                <span key={c.key} className={s.muHeadCell}>
+                  {c.label}
+                </span>
+              ))}
+              <span className={s.muHeadCell}>FPTS</span>
+              <span className={s.muHeadCell} />
+              <span className={s.muHeadCell}>FPTS</span>
+              {MIRROR.map((c) => (
+                <span key={c.key} className={s.muHeadCell}>
+                  {c.label}
+                </span>
+              ))}
+              <span className={s.muHeadName} style={{ textAlign: "right" }}>
+                {source.opp.name}
+              </span>
+            </div>
+            {active.map((r) => (
+              <Duel key={r.key} row={r} past={md.kind === "past"} date={d?.date} onPlayer={onPlayer} />
+            ))}
+            <TotalRow md={md} />
+            {bench.length ? <GroupRow label="Bench" note="games here don't count" /> : null}
+            {bench.map((r) => (
+              <Duel key={r.key} row={r} past={md.kind === "past"} date={d?.date} onPlayer={onPlayer} />
+            ))}
+            {ir.length ? <GroupRow label="IR" /> : null}
+            {ir.map((r) => (
+              <Duel key={r.key} row={r} past={md.kind === "past"} date={d?.date} onPlayer={onPlayer} />
+            ))}
+            {drop.length ? <GroupRow label="Dropping" note="leaves the roster for the free agent: his games stop counting" tone="var(--down)" /> : null}
+            {drop.map((r) => (
+              <Duel key={r.key} row={r} past={md.kind === "past"} date={d?.date} onPlayer={onPlayer} />
+            ))}
+          </div>
 
-      {md.spotsAsToday.you || md.spotsAsToday.opp ? (
+          {md.spotsAsToday.you || md.spotsAsToday.opp ? (
+            <div className={s.muNote}>
+              {md.kind !== "past"
+                ? "The opponent's spots are today's, carried forward as ESPN does unless they set this day themselves."
+                : md.spotsAsToday.you && md.spotsAsToday.opp
+                  ? "No lineup is on record for this day: both sides sit in today's spots, so stat totals are approximate. Point totals are ESPN's."
+                  : `No lineup is on record for ${md.spotsAsToday.you ? "your side" : "their side"} this day: it sits in today's spots, so its stat totals are approximate. Point totals are ESPN's.`}
+            </div>
+          ) : null}
+
+          <section className={s.muBars} aria-label="Who's winning">
+            <div className={s.muBarsHead}>
+              <span className={dk.label}>Who&apos;s winning</span>
+              <div className={dk.rail} role="radiogroup" aria-label="Scope">
+                {(["day", "week"] as const).map((x) => {
+                  const on = barScope === x;
+                  return (
+                    <button key={x} type="button" role="radio" aria-checked={on} className={`${dk.seg} ${on ? dk.segOn : ""}`} onClick={() => setBarScope(x)}>
+                      {on ? <motion.span layoutId="scope-pill" className={dk.segPill} transition={{ type: "spring", stiffness: 600, damping: 45 }} /> : null}
+                      <span className={dk.segLabel}>{x === "day" ? `${d.dow.toUpperCase()} ${monthDay(d.date)}` : `WEEK ${source.period}`}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <span className={dk.spacer} />
+              <span className={s.muLegend}>
+                <span className={s.muSwatchYou} /> {source.you.name}
+                <span className={s.muSwatchOpp} style={{ marginLeft: 14 }} /> {source.opp.name}
+              </span>
+            </div>
+            {bars.length === 0 ? (
+              <div className={dk.sub} style={{ padding: "6px 0 4px" }}>
+                Nothing to compare yet.
+              </div>
+            ) : (
+              bars.map((b) => <Bar key={b.key} bar={b} />)
+            )}
+            {barScope === "week" && source.format !== "categories" ? (
+              <div className={dk.sub} style={{ paddingTop: 8 }}>
+                Stats sum the counted box scores of the days played so far
+                {days.some((x) => x.kind === "past" && (x.spotsAsToday.you || x.spotsAsToday.opp)) ? " (a past day with no lineup on record in today's spots)" : ""}.
+              </div>
+            ) : null}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Day or week: one day spot against spot, or the week so far player by player. */
+function ScopeRail({ scope, onScope }: { scope: MatchupScope; onScope: (scope: MatchupScope) => void }) {
+  return (
+    <div className={dk.rail} role="radiogroup" aria-label="Matchup view">
+      {(["day", "week"] as const).map((x) => {
+        const on = scope === x;
+        return (
+          <button
+            key={x}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            className={`${dk.seg} ${on ? dk.segOn : ""}`}
+            onClick={() => !on && onScope(x)}
+            title={x === "day" ? "One day, your lineup against theirs, spot by spot (W)" : "The week so far: each side's players ranked by the points that counted (W)"}
+          >
+            {on ? <motion.span layoutId="mu-scope-pill" className={dk.segPill} transition={{ type: "spring", stiffness: 600, damping: 45 }} /> : null}
+            <span className={dk.segLabel}>{x === "day" ? "DAY" : "WEEK"}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const liveCount = (side: WeekSide) => side.players.filter((p) => p.live).length;
+
+/** A side's score for the week: ESPN's so far, and where it is headed. */
+function WeekScoreSide({ name, now, projected, live, mirror = false }: { name: string; now: number; projected: number; live: number; mirror?: boolean }) {
+  const parts = [`proj ${pts(projected)}`, live ? `${live} live` : null].filter(Boolean);
+  return (
+    <div className={s.muSide} data-mirror={mirror}>
+      <span className={dk.label}>{name}</span>
+      <span className={s.muBig}>{pts(now)}</span>
+      <span className={dk.sub}>{parts.join(" · ")}</span>
+    </div>
+  );
+}
+
+/** The week so far: your players down the left, theirs down the right, each side best first. */
+function WeekBoard({
+  summary,
+  source,
+  now,
+  playerDoor,
+}: {
+  summary: WeekSummary;
+  source: WeekSource;
+  now: { you: number; opp: number };
+  playerDoor?: PlayerDoor;
+}) {
+  if (!summary.started) {
+    const first = source.days[0];
+    return <div className={s.muNote}>{first ? `The week starts ${first.dow} ${monthDay(first.date)}: nothing has scored yet.` : "Nothing has scored yet."}</div>;
+  }
+  // Every bar is a share of the week's best counted total, on either side.
+  const top = Math.max(1, ...summary.you.players.map((p) => p.counted), ...summary.opp.players.map((p) => p.counted));
+  const cats = source.format === "categories";
+  const dayName = (i: number) => {
+    const x = source.days[i];
+    return x ? `${x.dow} ${monthDay(x.date)}` : "";
+  };
+  // Points the players add up to that aren't ESPN's score: a day with no lineup on record, or a stat correction.
+  const off = (side: WeekSide, espn: number) => !cats && Math.abs(side.counted - espn) >= 0.5;
+  return (
+    <>
+      <div className={s.mw}>
+        <WeekList name={source.you.name} side={summary.you} top={top} who="you" playerDoor={playerDoor} />
+        <WeekList name={source.opp.name} side={summary.opp} top={top} who="opp" playerDoor={playerDoor} />
+      </div>
+      {summary.approximate.length || cats || off(summary.you, now.you) || off(summary.opp, now.opp) ? (
         <div className={s.muNote}>
-          {md.kind !== "past"
-            ? "The opponent's spots are today's, carried forward as ESPN does unless they set this day themselves."
-            : md.spotsAsToday.you && md.spotsAsToday.opp
-              ? "No lineup is on record for this day: both sides sit in today's spots, so stat totals are approximate. Point totals are ESPN's."
-              : `No lineup is on record for ${md.spotsAsToday.you ? "your side" : "their side"} this day: it sits in today's spots, so its stat totals are approximate. Point totals are ESPN's.`}
+          {[
+            cats ? "Your league scores categories: players are ranked by fantasy points." : null,
+            summary.approximate.length
+              ? `No lineup is on record for ${summary.approximate.map(dayName).join(", ")}, so who counted ${summary.approximate.length > 1 ? "those days" : "that day"} is approximate.`
+              : null,
+            off(summary.you, now.you) || off(summary.opp, now.opp)
+              ? `Players' counted points add up to ${pts(summary.you.counted)} and ${pts(summary.opp.counted)}; ESPN's score is ${pts(now.you)} to ${pts(now.opp)}.`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" ")}
         </div>
       ) : null}
+    </>
+  );
+}
 
-      <section className={s.muBars} aria-label="Who's winning">
-        <div className={s.muBarsHead}>
-          <span className={dk.label}>Who&apos;s winning</span>
-          <div className={dk.rail} role="radiogroup" aria-label="Scope">
-            {(["day", "week"] as const).map((x) => {
-              const on = scope === x;
-              return (
-                <button key={x} type="button" role="radio" aria-checked={on} className={`${dk.seg} ${on ? dk.segOn : ""}`} onClick={() => setScope(x)}>
-                  {on ? <motion.span layoutId="scope-pill" className={dk.segPill} transition={{ type: "spring", stiffness: 600, damping: 45 }} /> : null}
-                  <span className={dk.segLabel}>{x === "day" ? `${d.dow.toUpperCase()} ${monthDay(d.date)}` : `WEEK ${source.period}`}</span>
-                </button>
-              );
-            })}
-          </div>
-          <span className={dk.spacer} />
-          <span className={s.muLegend}>
-            <span className={s.muSwatchYou} /> {source.you.name}
-            <span className={s.muSwatchOpp} style={{ marginLeft: 14 }} /> {source.opp.name}
+function WeekList({ name, side, top, who, playerDoor }: { name: string; side: WeekSide; top: number; who: "you" | "opp"; playerDoor?: PlayerDoor }) {
+  return (
+    <section className={s.mwList} data-side={who} aria-label={`${name}: players by points this week`}>
+      <div className={`${s.mwRow} ${s.mwHead}`}>
+        <span className={s.mwRank}>#</span>
+        <span className={s.mwHeadName}>{name}</span>
+        <span className={s.mwNum} title="Counted points per game that counted">
+          /G
+        </span>
+        <span className={s.mwNum} title="Points scored on the bench or IR: they didn't count">
+          BENCH
+        </span>
+        <span className={s.mwNum}>FPTS</span>
+      </div>
+      {side.players.map((p, i) => (
+        <WeekRow key={p.id} p={p} rank={i + 1} top={top} playerDoor={playerDoor} />
+      ))}
+      <div className={`${s.mwRow} ${s.mwTotal}`}>
+        <span className={s.mwRank} />
+        <span className={s.mwName}>
+          <span className={dk.label}>Counted</span>
+        </span>
+        <span className={s.mwAvg} />
+        <span className={s.mwBench}>{side.benched > 0 ? pts(side.benched) : ""}</span>
+        <span className={s.mwFpts}>{pts(side.counted)}</span>
+      </div>
+    </section>
+  );
+}
+
+function WeekRow({ p, rank, top, playerDoor }: { p: WeekScorer; rank: number; top: number; playerDoor?: PlayerDoor }) {
+  const played = p.games + p.benchGames > 0;
+  const meta = [
+    p.games ? `${p.games} ${p.games === 1 ? "game" : "games"}` : null,
+    p.benchGames ? `${p.benchGames} on bench` : null,
+    played ? null : "no games",
+  ].filter(Boolean);
+  return (
+    <div className={s.mwRow} data-played={played} data-gone={p.gone || undefined}>
+      <span className={s.mwRank}>{played ? rank : ""}</span>
+      <span className={s.mwName}>
+        <Headshot nbaId={p.nbaId} name={p.name} size={28} />
+        <span className={s.muWho}>
+          <PlayerLink nbaId={p.nbaId} onOpen={playerDoor?.(p.id) ?? null} className={s.muPlayer} title={`${p.name}'s stats`}>
+            {p.name}
+          </PlayerLink>
+          <span className={s.muMeta}>
+            {p.team || "—"}
+            {" · "}
+            {meta.join(" · ")}
+            {p.live ? <span className={s.mwLive}>live</span> : null}
+            {p.gone ? <span className={s.mwGone}>dropped</span> : null}
           </span>
-        </div>
-        {bars.length === 0 ? (
-          <div className={dk.sub} style={{ padding: "6px 0 4px" }}>
-            Nothing to compare yet.
-          </div>
-        ) : (
-          bars.map((b) => <Bar key={b.key} bar={b} />)
-        )}
-        {scope === "week" && source.format !== "categories" ? (
-          <div className={dk.sub} style={{ paddingTop: 8 }}>
-            Stats sum the counted box scores of the days played so far
-            {days.some((x) => x.kind === "past" && (x.spotsAsToday.you || x.spotsAsToday.opp)) ? " (a past day with no lineup on record in today's spots)" : ""}.
-          </div>
-        ) : null}
-      </section>
+        </span>
+      </span>
+      <span className={s.mwAvg}>{p.games ? pts(p.counted / p.games) : ""}</span>
+      <span className={s.mwBench} title={p.benched > 0 ? `${pts(p.benched)} on the bench or IR: didn't count` : undefined}>
+        {p.benched > 0 ? pts(p.benched) : ""}
+      </span>
+      <span className={s.mwFpts} data-live={p.live}>
+        {p.games ? pts(p.counted) : "—"}
+      </span>
+      {p.counted > 0 ? <span className={s.mwShare} style={{ width: `${(p.counted / top) * 100}%` }} aria-hidden /> : null}
     </div>
   );
 }

@@ -1587,6 +1587,229 @@ button.dayHead:hover {
   color: var(--down);
 }
 
+/* The scoreboard's middle: day or week, then the day (or the week) it shows. */
+.muCenter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The week so far: each side's players best first, the two lists facing each other. */
+.mw {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  border-bottom: 1px solid var(--line);
+}
+
+.mwList[data-side="you"] {
+  border-right: 1px solid var(--line-2);
+}
+
+.mwRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 56px 64px 68px;
+  align-items: center;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+}
+
+.mwRow:hover {
+  background: var(--hover-col);
+}
+
+.mwHead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 32px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line-2);
+}
+
+.mwHead:hover,
+.mwTotal:hover {
+  background: var(--surface);
+}
+
+.mwHeadName,
+.mwNum {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mwHeadName {
+  padding: 0 12px 0 4px;
+  color: var(--text-2);
+}
+
+.mwNum {
+  justify-content: center;
+}
+
+.mwRank {
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  text-align: center;
+  color: var(--text-3);
+}
+
+.mwName {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 12px 0 4px;
+}
+
+.mwAvg,
+.mwBench,
+.mwFpts {
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.mwAvg,
+.mwBench {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.mwFpts {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.mwFpts[data-live="true"] {
+  color: var(--live);
+}
+
+.mwLive,
+.mwGone {
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mwLive {
+  color: var(--live);
+}
+
+.mwGone {
+  color: var(--down);
+}
+
+/* No game counted or benched yet: listed, unranked. */
+.mwRow[data-played="false"] .muPlayer,
+.mwRow[data-gone] .muPlayer {
+  color: var(--text-2);
+}
+
+.mwRow[data-played="false"] [data-face] {
+  opacity: 0.6;
+  filter: grayscale(0.6);
+}
+
+/* His share of the week's best counted total, growing from the middle. */
+.mwShare {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.mwList[data-side="opp"] .mwShare {
+  background: color-mix(in srgb, var(--text-3) 70%, transparent);
+}
+
+.mwTotal {
+  min-height: 40px;
+  background: var(--surface);
+  border-bottom: 0;
+}
+
+.mwTotal .mwFpts {
+  font-size: 14px;
+}
+
+/* Side by side, the opponent's list reads from the middle out, like the day's spots. */
+@media (min-width: 768px) {
+  .mwList[data-side="opp"] .mwRow {
+    direction: rtl;
+  }
+
+  .mwList[data-side="opp"] .mwRow > * {
+    direction: ltr;
+  }
+
+  .mwList[data-side="opp"] .mwName {
+    flex-direction: row-reverse;
+    text-align: right;
+    padding: 0 4px 0 12px;
+  }
+
+  .mwList[data-side="opp"] .mwHeadName {
+    justify-content: flex-end;
+    padding: 0 4px 0 12px;
+  }
+
+  .mwList[data-side="opp"] .muMeta {
+    justify-content: flex-end;
+  }
+
+  .mwList[data-side="opp"] .mwShare {
+    right: auto;
+    left: 0;
+  }
+}
+
+/* A phone: the scoreboard's middle on a line of its own, and one list under the other. */
+@media (max-width: 767.98px) {
+  .muScore {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 12px;
+    padding: 12px 16px;
+  }
+
+  .muCenter {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .mw {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mwList[data-side="you"] {
+    border-right: 0;
+    border-bottom: 1px solid var(--line-2);
+  }
+
+  .mwRow {
+    grid-template-columns: 28px minmax(0, 1fr) 44px 50px 58px;
+  }
+
+  .mwAvg,
+  .mwBench {
+    font-size: 11px;
+  }
+}
+
 /* ---------------------------------------------------------------- work area + market */
 
 /* The view and, when it is open, the market beside it. */

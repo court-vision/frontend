@@ -414,6 +414,7 @@ const WEEK_KEYS: Array<[string, string]> = [
   ["⇧A", "autoslot week"],
   ["L", "as set / best"],
   ["V", "view"],
+  ["W", "day / week"],
   ["[ ]", "day"],
   ["H", "heat"],
   ["P", "market"],

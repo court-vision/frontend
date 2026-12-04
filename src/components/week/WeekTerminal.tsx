@@ -65,7 +65,7 @@ import {
   unstagedLineupActions,
 } from "@/lib/daily-actions";
 import { Bar, EmptyState, LoadingGrid, StatusLine, Tape, Toolbar, type WeekView } from "./Chrome";
-import { MatchupView } from "./MatchupView";
+import { MatchupView, type MatchupScope } from "./MatchupView";
 import { MarketPane, marketSummary, type MarketMode, type MarketPick } from "./Market";
 import { NO_DROP, addsCountFrom, dropCandidates, firstTipAt, gainOf, oneDayTarget, openSpots, rosterRoom } from "@/lib/market";
 import { dropBlockedReason, unstageEverywhere, withoutDropped, type DropLeave } from "@/lib/drops";
@@ -195,6 +195,8 @@ export function WeekTerminal({
   // "daily": every day's lineup side by side; "players": one row per player across the week;
   // "matchup": one day, your lineup against the opponent's, box scores live.
   const [view, setView] = useState<View>(initialView);
+  // The matchup view's day (spot against spot) or week (each side's players by the points that counted).
+  const [matchupScope, setMatchupScope] = useState<MatchupScope>("day");
   // At phone width the daily lineups show one day at a time (`PhoneDays`): a player's menu and the
   // market open in place, under his row and under their own row, rather than beside the grid.
   const phone = usePhone();
@@ -1663,12 +1665,17 @@ export function WeekTerminal({
 
       if (view === "matchup") {
         // One day at a time: the arrows and [ ] step it, shared with the daily view's expanded day.
+        // W turns to the week so far, where there is no day to step.
         const lastDay = grid.days.length - 1;
         const at = focusDay ?? defaultFocus;
-        if (e.key === "[" || e.key === "ArrowLeft") {
+        const stepping = matchupScope === "day";
+        if (e.key === "w") {
+          e.preventDefault();
+          setMatchupScope((x) => (x === "day" ? "week" : "day"));
+        } else if (stepping && (e.key === "[" || e.key === "ArrowLeft")) {
           e.preventDefault();
           setFocusPick(Math.max(0, at - 1));
-        } else if (e.key === "]" || e.key === "ArrowRight") {
+        } else if (stepping && (e.key === "]" || e.key === "ArrowRight")) {
           e.preventDefault();
           setFocusPick(Math.min(lastDay, at + 1));
         } else if (e.key === "i") {
@@ -1826,7 +1833,7 @@ export function WeekTerminal({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [grid, menu, phoneDaily, closeMenu, confirm, cursor, viewable, viewableList, viewDay, view, focusDay, defaultFocus, root, openMove, openReplace, autoslot, autoslotWeek, toggleTheme, toggleMode, toggleView, toggleMarket, streamable, toggleDrop, toggleProtect, toggleStats, stats, laneFor, tapeBox, data.actions]);
+  }, [grid, menu, phoneDaily, closeMenu, confirm, cursor, viewable, viewableList, viewDay, view, matchupScope, focusDay, defaultFocus, root, openMove, openReplace, autoslot, autoslotWeek, toggleTheme, toggleMode, toggleView, toggleMarket, streamable, toggleDrop, toggleProtect, toggleStats, stats, laneFor, tapeBox, data.actions]);
 
   // ---- render ----
   const liveMine = grid && todayIndex != null ? grid.rows.filter((r) => r.player && r.cells[todayIndex]?.state === "live").length : 0;
@@ -1853,7 +1860,9 @@ export function WeekTerminal({
 
   const toolbarNote =
     view === "matchup"
-      ? todayIndex != null && (focusDay ?? defaultFocus) === todayIndex
+      ? matchupScope === "week"
+        ? "The week so far: each side's players by the points that counted · bench points apart"
+        : todayIndex != null && (focusDay ?? defaultFocus) === todayIndex
         ? "Live box scores, refreshed every 15 s while games are on · the spot's leader is underlined"
         : "Spot against spot · the leader is underlined"
       : view === "daily"
@@ -2110,7 +2119,15 @@ export function WeekTerminal({
             view === "players"
               ? { day: viewDay, enabled: viewable, onDay: setViewDay }
               : view === "matchup"
-                ? { day: focusDay ?? defaultFocus, enabled: null, onDay: (d) => setFocusPick(d) }
+                ? {
+                    // The week's summary has no day: picking one goes back to that day's spots.
+                    day: matchupScope === "week" ? -1 : focusDay ?? defaultFocus,
+                    enabled: null,
+                    onDay: (d) => {
+                      setFocusPick(d);
+                      setMatchupScope("day");
+                    },
+                  }
                 : null
           }
           canAutoslot={editableOn(autoslotDay)}
@@ -2143,11 +2160,15 @@ export function WeekTerminal({
         {view === "matchup" ? (
           <MatchupView
             grid={grid}
+            heldGrid={gridUnstaged}
             source={source}
             day={focusDay ?? defaultFocus}
             todayIndex={todayIndex}
             onDay={(d) => setFocusPick(d)}
+            scope={matchupScope}
+            onScope={setMatchupScope}
             onPlayer={toggleStats}
+            playerDoor={playerDoor}
           />
         ) : phoneDaily ? (
           <PhoneDays
