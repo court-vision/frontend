@@ -250,8 +250,16 @@ function espnLine(e: ActivityEntry, x: ActivityEspn, filed: string, short: Namer
     adds.length === 1 && drops.length === 1
       ? [`claimed ${adds[0]} off waivers for ${drops[0]}`]
       : [adds.length ? `claimed ${listed(adds)} off waivers` : null, drops.length ? `dropped ${listed(drops)}` : null].flatMap((c) => c ?? []);
-  const clauses = [...(x.how === "waiver" ? claim : transactionClauses(roster, "past")), ...lineupClauses(seats, "past", short)];
-  const other = seats.length && !roster.length && e.nba_date && e.nba_date !== filed ? `${dowOf(e.nba_date)}'s lineup` : null;
+  // The day a lineup change is for, when that isn't the day the line is filed under. A lineup
+  // change alone leads with it; beside an add or a drop (whose day is the line's own) it rides
+  // on the lineup's part of the sentence.
+  const ahead = seats.length && e.nba_date && e.nba_date !== filed ? dowOf(e.nba_date) : null;
+  const seated = lineupClauses(seats, "past", short);
+  const clauses = [
+    ...(x.how === "waiver" ? claim : transactionClauses(roster, "past")),
+    ...(ahead && roster.length && seated.length ? [`${seated.join(", ")} for ${ahead}`] : seated),
+  ];
+  const other = ahead && !roster.length ? `${ahead}'s lineup` : null;
   const what = clauses.length ? clauses.join(", ") : seats.length ? "changed the lineup" : "made a roster move";
   return { tone: "done", say: sentence(other ? `${other}: ${what}` : what), why: null };
 }

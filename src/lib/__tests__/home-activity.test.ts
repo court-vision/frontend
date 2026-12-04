@@ -411,9 +411,11 @@ describe("a move made on ESPN itself", () => {
     expect(say(onEspn([move("Tyrese Maxey", "start", "BE", "UT")]))).toBe("Started Maxey.");
   });
 
-  test("a drop with the lineup move it made room for is one sentence, and the day is the drop's", () => {
-    const both = onEspn([move("Evan Mobley", "shift", "IR", "C"), drop("Kyle Anderson")], "roster", { nba_date: "2026-11-20" });
-    expect(say(both)).toBe("Dropped Kyle Anderson, brought Mobley back from IR.");
+  test("a drop with the lineup move it made room for is one sentence, and a lineup move for another day says its day", () => {
+    const moves = [move("Evan Mobley", "shift", "IR", "C"), drop("Kyle Anderson")];
+    expect(say(onEspn(moves, "roster", { nba_date: "2026-11-20" }))).toBe("Dropped Kyle Anderson, brought Mobley back from IR for Fri.");
+    // Made for the day it is filed under, the sentence needs no day
+    expect(say(onEspn(moves))).toBe("Dropped Kyle Anderson, brought Mobley back from IR.");
   });
 
   test("a transaction with no moves this build can word still gets a line", () => {
