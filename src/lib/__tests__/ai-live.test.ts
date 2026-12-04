@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { FOLLOW_MS, fromPending, markRead, readStartOf, shareRead, shownTurn, unstored, withEvent, withFeedback, writing, type LiveTurn } from "../ai-live";
+import { MutationObserver, QueryClient } from "@tanstack/react-query";
+import { FOLLOW_MS, fromPending, markRead, readStartOf, shareRead, shownTurn, unstored, voteOptions, withEvent, writing, type LiveTurn } from "../ai-live";
 import { nextKey, turnToReopen, useAiLive } from "@/stores/useAiLive";
 import { useDimeAsk } from "@/stores/useDimeAsk";
 import type { AiConversation, AiPendingTurn, AiTurn } from "@/types/ai";
@@ -153,17 +154,6 @@ describe("shownTurn", () => {
     expect(shownTurn(lost, shared, readStartOf(shared))).toEqual({ turn: null, follow: false, settled: true });
   });
 
-  test("a vote that fails goes back on the conversation as read since: another tab's running turn stays followed", () => {
-    // Voted while nothing ran; a read then found a turn another tab started; the vote failed
-    const voted = withFeedback(conversation({ history: [stored(31)] }), 31, "up");
-    expect(voted.history[0].feedback).toBe("up");
-    const readSince = { ...voted, pending: PENDING };
-    const undone = withFeedback(readSince, 31, null);
-    expect(undone.history[0].feedback).toBeNull();
-    expect(undone.pending).toEqual(PENDING);
-    expect(shownTurn(null, undone, readStartOf(undone))).toMatchObject({ follow: true, settled: false });
-  });
-
   test("a question from the Home desk holds back the reopen only while it can still be asked", () => {
     useDimeAsk.getState().put(21, "who do I drop?", 1_000);
     expect(useDimeAsk.getState().waiting(21, 30_000)).toBe(true);
@@ -226,5 +216,68 @@ describe("the live store", () => {
     expect(Object.keys(useAiLive.getState().turns)).toHaveLength(1);
     store.own("user_b");
     expect(useAiLive.getState()).toMatchObject({ owner: "user_b", turns: {} });
+  });
+});
+
+describe("votes on an answer", () => {
+  const KEY = ["ai", "conversation", 7] as const;
+
+  /** A cached conversation with answer 31, and a vote whose saves each wait for the test to end them. */
+  function votes() {
+    const client = new QueryClient();
+    client.setQueryData<AiConversation>(KEY, conversation({ history: [stored(31)] }));
+    const saves: Array<{ ok: () => void; fail: () => void }> = [];
+    const send = () =>
+      new Promise<void>((ok, fail) => {
+        saves.push({ ok: () => ok(), fail: () => fail(new Error("Couldn't save that")) });
+      });
+    const vote = (feedback: "up" | "down" | null) =>
+      new MutationObserver(client, voteOptions(client, KEY, send)).mutate({ turnId: 31, feedback }).catch(() => undefined);
+    const shown = () => client.getQueryData<AiConversation>(KEY)!;
+    return { client, saves, vote, shown };
+  }
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  test("a vote that fails goes back on the conversation as read since: another tab's running turn stays followed", async () => {
+    const { client, saves, vote, shown } = votes();
+    const up = vote("up");
+    await tick();
+    expect(shown().history[0].feedback).toBe("up");
+    // A read lands meanwhile and finds a turn another tab started
+    client.setQueryData<AiConversation>(KEY, (c) => ({ ...c!, pending: PENDING }));
+    saves[0].fail();
+    await up;
+    expect(shown().history[0].feedback).toBeNull();
+    expect(shown().pending).toEqual(PENDING);
+    expect(shownTurn(null, shown(), readStartOf(shown()))).toMatchObject({ follow: true, settled: false });
+  });
+
+  test("Up then Down, with Up failing after Down saved, keeps Down and reads the conversation again", async () => {
+    const { client, saves, vote, shown } = votes();
+    const up = vote("up");
+    await tick();
+    const down = vote("down");
+    await tick();
+    expect(shown().history[0].feedback).toBe("down");
+    saves[1].ok();
+    await down;
+    expect(client.getQueryState(KEY)?.isInvalidated).toBe(false);   // Up is still on its way
+    saves[0].fail();
+    await up;
+    expect(shown().history[0].feedback).toBe("down");
+    expect(client.getQueryState(KEY)?.isInvalidated).toBe(true);
+  });
+
+  test("the newest vote failing puts back the vote it replaced", async () => {
+    const { saves, vote, shown } = votes();
+    const up = vote("up");
+    await tick();
+    saves[0].ok();
+    await up;
+    const down = vote("down");
+    await tick();
+    saves[1].fail();
+    await down;
+    expect(shown().history[0].feedback).toBe("up");
   });
 });

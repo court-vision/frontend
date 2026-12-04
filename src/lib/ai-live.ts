@@ -12,9 +12,10 @@
  *   not failed: the chat follows the turn from the conversation's `pending` instead;
  * - a page that never had the stream (a reload, another device) shows `pending` the same way.
  */
-import { replaceEqualDeep } from "@tanstack/react-query";
+import { replaceEqualDeep, type QueryClient, type QueryKey } from "@tanstack/react-query";
+import { VerdictSaves } from "./ai-checkins";
 import type { AiStreamEvent, AiTurnDone } from "./ai-stream";
-import type { AiBlock, AiConversation, AiPendingTurn } from "@/types/ai";
+import type { AiBlock, AiConversation, AiFeedback, AiPendingTurn } from "@/types/ai";
 
 export type LivePart = { kind: "text"; text: string } | { kind: "block"; block: AiBlock };
 
@@ -172,4 +173,36 @@ export function shareRead(previous: unknown, next: unknown): unknown {
  */
 export function withFeedback(conversation: AiConversation, turnId: number, feedback: AiConversation["history"][number]["feedback"]): AiConversation {
   return { ...conversation, history: conversation.history.map((t) => (t.id === turnId ? { ...t, feedback } : t)) };
+}
+
+// Votes on answers in flight, counted across every conversation (keyed by turn id)
+const voteSaves = new VerdictSaves();
+
+/**
+ * The vote mutation on the conversation cached at `key`: shown at once; a save that fails puts the
+ * answer's vote back only while it is still the newest vote on that answer, so Up then Down, with
+ * Up failing last, keeps Down. Once no vote is in flight the conversation is read again, so the
+ * stored turns settle which vote was kept.
+ */
+export function voteOptions(client: QueryClient, key: QueryKey | null, send: (turnId: number, feedback: AiFeedback | null) => Promise<void>) {
+  return {
+    mutationFn: ({ turnId, feedback }: { turnId: number; feedback: AiFeedback | null }) => send(turnId, feedback),
+    onMutate: ({ turnId, feedback }: { turnId: number; feedback: AiFeedback | null }) => {
+      const save = voteSaves.start(turnId);
+      const before = key ? client.getQueryData<AiConversation>(key)?.history.find((t) => t.id === turnId) : undefined;
+      if (!key || !before) return { save, undo: undefined };
+      client.setQueryData<AiConversation>(key, (c) => (c ? withFeedback(c, turnId, feedback) : c));
+      return { save, undo: { turnId, feedback: before.feedback } };
+    },
+    onError: (_err: unknown, { turnId }: { turnId: number }, ctx: { save: number; undo?: { turnId: number; feedback: AiFeedback | null } } | undefined) => {
+      // Only the vote goes back: the conversation as read since (a turn running in another tab) stays
+      const undo = ctx?.undo;
+      if (!key || !ctx || !undo || !voteSaves.isNewest(turnId, ctx.save)) return;
+      client.setQueryData<AiConversation>(key, (c) => (c ? withFeedback(c, undo.turnId, undo.feedback) : c));
+    },
+    onSettled: () => {
+      // Reading sooner could show an earlier vote over a newer one still on its way
+      if (voteSaves.settle() && key) void client.invalidateQueries({ queryKey: key });
+    },
+  };
 }
