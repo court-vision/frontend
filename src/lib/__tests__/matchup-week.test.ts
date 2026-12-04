@@ -68,4 +68,16 @@ describe("weekSummary", () => {
     const g = buildWeekGrid({ source: bare, board, staged: {}, incoming: null, viewDay: DEMO_TODAY });
     expect(weekSummary(bare, g).approximate).toEqual([0]);
   });
+
+  test("a day with no lineup on record splits points by the spots it is shown in", () => {
+    // Derrick White sits on today's bench; give him a game on Monday, a day with no record.
+    const mine = source.mine.map((p) =>
+      p.name !== "Derrick White"
+        ? p
+        : { ...p, games: [{ opp: "vs LAL", time: null, status: "final" as const, fpts: 20, clock: null, remaining: 0, out: false, line: null }, ...p.games.slice(1)] }
+    );
+    const bare = { ...source, mine, gone: undefined, pastLineups: undefined };
+    const g = buildWeekGrid({ source: bare, board, staged: {}, incoming: null, viewDay: DEMO_TODAY });
+    expect(weekSummary(bare, g).you.players.find((p) => p.name === "Derrick White")).toMatchObject({ counted: 0, games: 0, benched: 20, benchGames: 1 });
+  });
 });

@@ -68,8 +68,10 @@ function tally(into: Map<number, WeekScorer>, side: DuelSide | null, group: Seat
   }
   // `projected` is a game still to come (or none): nothing scored.
   if (side.projected || side.fpts == null || !side.game) return;
-  // An active spot's game counts, even under a stale "out".
-  if (side.counts || group === "active") {
+  // An active spot's game counts (even under a stale "out"); a bench or IR spot's never does. A
+  // finished day with no lineup on record sits in today's spots, and is split by them too, though
+  // its day total counts every game.
+  if (group === "active") {
     p.counted += side.fpts;
     p.games += 1;
     if (side.game.status === "live") p.live = true;
