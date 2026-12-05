@@ -88,7 +88,7 @@ export interface DayGame {
 
 /** Our verdict on a player's game (the availability pipeline's), with what decided it. */
 export interface Ruling {
-  verdict: "out" | "doubtful" | "questionable" | "probable" | "available";
+  verdict: "out" | "doubtful" | "questionable" | "day_to_day" | "probable" | "available";
   /** The source that decided it: nba_report, nba_boxscore, espn_injuries, espn_fantasy or news. */
   decidedBy: string | null;
   /** "Left Ankle; Sprain". */

@@ -2,8 +2,9 @@
  * Our availability verdicts on the Week desk (the news plan's step 6).
  *
  * data-platform's availability pipeline keeps one verdict per player per game
- * date (nba.player_availability): out, doubtful, questionable, probable or
- * available, with the source that decided it. The desk asks for the matchup's
+ * date (nba.player_availability): out, doubtful, questionable, day-to-day (ESPN's
+ * word for a player between out and playing, when the news names no status for
+ * the game), probable or available, with the source that decided it. The desk asks for the matchup's
  * two rosters over today and the days left (`verdictAsk`), and `withVerdicts`
  * lays the answer over the week's games:
  *
@@ -38,6 +39,7 @@ const VERDICT_WORDS: Record<VerdictWord, string> = {
   out: "Out",
   doubtful: "Doubtful",
   questionable: "Questionable",
+  day_to_day: "Day-to-day",
   probable: "Probable",
   available: "Available",
 };
@@ -47,6 +49,7 @@ const STATUS_WORDS: Record<VerdictWord, string> = {
   out: "OUT",
   doubtful: "DOUBTFUL",
   questionable: "QUESTIONABLE",
+  day_to_day: "DAY_TO_DAY",
   probable: "PROBABLE",
   available: "ACTIVE",
 };

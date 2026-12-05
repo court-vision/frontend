@@ -91,6 +91,14 @@ describe("withVerdicts", () => {
     expect(withVerdicts(suspended, [verdict(109, "2026-11-10", "out")]).opponents[0].injury).toBe("SUSPENSION");
   });
 
+  test("day-to-day is ESPN's own in-between word: DAY_TO_DAY on the strip, Day-to-day in the tooltip", () => {
+    const s = withVerdicts(src, [verdict(101, "2026-11-10", "day_to_day")]);
+    expect(mine(s, 1).injury).toBe("DAY_TO_DAY");
+    expect(mine(s, 1).games[1]).toMatchObject({ out: false, ruling: { verdict: "day_to_day" } });
+    expect(rulingTitle({ verdict: "day_to_day", decidedBy: "espn_injuries", reason: "Ankle", expectedReturn: null, changedAt: null }))
+      .toBe("Day-to-day: Ankle (ESPN's injury list)");
+  });
+
   test("played days and players without an NBA id are left alone", () => {
     const s = withVerdicts(src, [verdict(101, "2026-11-09", "out")]);
     expect(mine(s, 1)).toBe(mine(src, 1));

@@ -2232,7 +2232,7 @@ export interface paths {
         /**
          * Get Team Availability
          * @description Our verdict on each player for each game date in the range (out, doubtful, questionable,
-         *     probable, available), the source that decided it and when it changed. A player with no
+         *     day_to_day, probable, available), the source that decided it and when it changed. A player with no
          *     verdict that day has no row: ESPN's own status stands for him. Never reads ESPN.
          */
         get: operations["get_team_availability_v1_internal_teams__team_id__availability_get"];
@@ -16505,7 +16505,7 @@ export interface components {
              * Verdict
              * @enum {string}
              */
-            verdict: "out" | "doubtful" | "questionable" | "probable" | "available";
+            verdict: "out" | "doubtful" | "questionable" | "day_to_day" | "probable" | "available";
         };
         /**
          * VerdictChangeIn

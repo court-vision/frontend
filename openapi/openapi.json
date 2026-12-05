@@ -35479,6 +35479,7 @@
               "out",
               "doubtful",
               "questionable",
+              "day_to_day",
               "probable",
               "available"
             ],
@@ -41834,7 +41835,7 @@
     },
     "/v1/internal/teams/{team_id}/availability": {
       "get": {
-        "description": "Our verdict on each player for each game date in the range (out, doubtful, questionable,\nprobable, available), the source that decided it and when it changed. A player with no\nverdict that day has no row: ESPN's own status stands for him. Never reads ESPN.",
+        "description": "Our verdict on each player for each game date in the range (out, doubtful, questionable,\nday_to_day, probable, available), the source that decided it and when it changed. A player with no\nverdict that day has no row: ESPN's own status stands for him. Never reads ESPN.",
         "operationId": "get_team_availability_v1_internal_teams__team_id__availability_get",
         "parameters": [
           {
