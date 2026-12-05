@@ -255,9 +255,12 @@ function espnLine(e: ActivityEntry, x: ActivityEspn, filed: string, short: Namer
   // on the lineup's part of the sentence.
   const ahead = seats.length && e.nba_date && e.nba_date !== filed ? dowOf(e.nba_date) : null;
   const seated = lineupClauses(seats, "past", short);
+  // Beside an add or a drop the lineup's part is one clause, so its day has one place to go; a
+  // lineup change whose seats ESPN didn't give is still said there, as it is on its own
+  const lineup = seated.length ? seated.join(", ") : seats.length ? "changed the lineup" : null;
   const clauses = [
     ...(x.how === "waiver" ? claim : transactionClauses(roster, "past")),
-    ...(ahead && roster.length && seated.length ? [`${seated.join(", ")} for ${ahead}`] : seated),
+    ...(roster.length && lineup ? [ahead ? `${lineup} for ${ahead}` : lineup] : seated),
   ];
   const other = ahead && !roster.length ? `${ahead}'s lineup` : null;
   const what = clauses.length ? clauses.join(", ") : seats.length ? "changed the lineup" : "made a roster move";

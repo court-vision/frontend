@@ -418,6 +418,12 @@ describe("a move made on ESPN itself", () => {
     expect(say(onEspn(moves))).toBe("Dropped Kyle Anderson, brought Mobley back from IR.");
   });
 
+  test("a lineup change ESPN gave no seats for is still said beside a drop, with its day", () => {
+    const moves = [move("Jayson Tatum", "shift", null, null), drop("Kyle Anderson")];
+    expect(say(onEspn(moves, "roster", { nba_date: "2026-11-20" }))).toBe("Dropped Kyle Anderson, changed the lineup for Fri.");
+    expect(say(onEspn(moves))).toBe("Dropped Kyle Anderson, changed the lineup.");
+  });
+
   test("a transaction with no moves this build can word still gets a line", () => {
     expect(say(onEspn([]))).toBe("Made a roster move.");
   });
