@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { QueryKey } from "@tanstack/react-query";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
@@ -237,7 +237,7 @@ interface ToolbarProps {
   days: WeekDay[];
   todayIndex: number | null;
   /** The day rail: the players view's lineup day, the matchup's day; none in the daily view. */
-  rail: { day: number; enabled: ReadonlySet<number> | null; onDay: (d: number) => void } | null;
+  rail: DayRailProps["rail"] | null;
   canAutoslot: boolean;
   /** The day autoslot acts on, e.g. "Thu 11/12". */
   autoslotLabel: string;
@@ -340,28 +340,7 @@ export function Toolbar({
       {rail ? (
         <>
           <span className={dk.label}>Day</span>
-          <div className={dk.rail} role="radiogroup" aria-label="Day">
-            {days.map((d) => {
-              const on = d.index === rail.day;
-              return (
-                <button
-                  key={d.date}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  className={`${dk.seg} ${on ? dk.segOn : ""}`}
-                  disabled={rail.enabled != null && !rail.enabled.has(d.index)}
-                  onClick={() => rail.onDay(d.index)}
-                >
-                  {on ? <motion.span layoutId="day-pill" className={dk.segPill} transition={{ type: "spring", stiffness: 600, damping: 45 }} /> : null}
-                  <span className={dk.segLabel}>
-                    {d.index === todayIndex ? <span className={s.todayDot} /> : null}
-                    {d.dow.toUpperCase()} {monthDay(d.date).split("/")[1]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <DayRail days={days} todayIndex={todayIndex} rail={rail} />
           <span className={dk.divider} />
         </>
       ) : null}
@@ -398,6 +377,125 @@ export function Toolbar({
   );
 }
 
+interface DayRailProps {
+  days: WeekDay[];
+  todayIndex: number | null;
+  rail: {
+    day: number;
+    enabled: ReadonlySet<number> | null;
+    onDay: (d: number) => void;
+    /** The matchup's week so far, a choice at the rail's end that stays in sight while the days scroll. */
+    week?: { on: boolean; onSelect: () => void } | null;
+  };
+}
+
+const PILL = { type: "spring", stiffness: 600, damping: 45 } as const;
+
+/**
+ * The days of the matchup, one segment each, and (the matchup view) the week before them. When the
+ * toolbar is short of room (a long matchup, a narrow window) the days scroll inside the rail, behind
+ * the week, which stays pinned to its left end.
+ */
+function DayRail({ days, todayIndex, rail }: DayRailProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const weekOn = !!rail.week?.on;
+  const picked = weekOn ? null : rail.day;
+  // Days scrolled out of sight at either end (on the left, behind the week): each edge fades them out.
+  const [edges, setEdges] = useState({ less: false, more: false });
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const read = () => {
+      const less = el.scrollLeft > 1;
+      const more = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setEdges((e) => (e.less === less && e.more === more ? e : { less, more }));
+    };
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(el);
+    el.addEventListener("scroll", read, { passive: true });
+    return () => {
+      watch.disconnect();
+      el.removeEventListener("scroll", read);
+    };
+  }, [days.length]);
+
+  // Focus on the picker follows the choice when the arrows (or [ ]) move it.
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !el.contains(document.activeElement)) return;
+    el.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true });
+  }, [picked, weekOn]);
+
+  // Keep the picked day in sight, clear of the pinned week.
+  useEffect(() => {
+    const el = box.current;
+    if (!el || picked == null) return;
+    const seg = el.querySelector<HTMLElement>(`[data-day="${picked}"]`);
+    if (!seg) return;
+    const edge = el.getBoundingClientRect();
+    const at = seg.getBoundingClientRect();
+    const pinned = el.querySelector<HTMLElement>("[data-pinned]")?.getBoundingClientRect();
+    const start = pinned ? pinned.right + 2 : edge.left + 4;
+    const end = edge.right - 4;
+    if (at.left < start) el.scrollLeft -= start - at.left;
+    else if (at.right > end) el.scrollLeft += Math.ceil(at.right - end);
+  }, [picked, days.length]);
+
+  return (
+    <div
+      ref={box}
+      className={`${dk.rail} ${s.dayRail}`}
+      data-less={edges.less || undefined}
+      data-more={edges.more || undefined}
+      role="radiogroup"
+      aria-label={rail.week ? "Day or week" : "Day"}
+      // A wheel scrolls the days sideways when they overflow.
+      onWheel={(e) => {
+        const el = box.current;
+        if (el && el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY;
+      }}
+    >
+      {rail.week ? (
+        <button
+          type="button"
+          role="radio"
+          aria-checked={weekOn}
+          data-pinned
+          className={`${dk.seg} ${weekOn ? dk.segOn : ""} ${s.dayRailWeek}`}
+          onClick={() => !weekOn && rail.week!.onSelect()}
+          title="The week so far: each side's players ranked by the points that counted (W)"
+        >
+          {weekOn ? <motion.span layoutId="day-pill" className={dk.segPill} transition={PILL} /> : null}
+          <span className={dk.segLabel}>WEEK</span>
+        </button>
+      ) : null}
+      {days.map((d) => {
+        const on = d.index === picked;
+        return (
+          <button
+            key={d.date}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            data-day={d.index}
+            className={`${dk.seg} ${on ? dk.segOn : ""}`}
+            disabled={rail.enabled != null && !rail.enabled.has(d.index)}
+            onClick={() => rail.onDay(d.index)}
+          >
+            {on ? <motion.span layoutId="day-pill" className={dk.segPill} transition={PILL} /> : null}
+            <span className={dk.segLabel}>
+              {d.index === todayIndex ? <span className={s.todayDot} /> : null}
+              {d.dow.toUpperCase()} {monthDay(d.date).split("/")[1]}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Status line
 // ---------------------------------------------------------------------------
@@ -414,6 +512,7 @@ const WEEK_KEYS: Array<[string, string]> = [
   ["⇧A", "autoslot week"],
   ["L", "as set / best"],
   ["V", "view"],
+  ["W", "day / week"],
   ["[ ]", "day"],
   ["H", "heat"],
   ["P", "market"],
