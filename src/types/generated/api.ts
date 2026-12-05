@@ -2206,7 +2206,7 @@ export interface paths {
          * Team Activity
          * @description The team's log, newest first: each entry says what did it (`by`), what it is (`kind`)
          *     and carries that row: a roster write with its moves, a settled pickup, a lane's event,
-         *     one of Dime's check-ins or a lineup alert email.
+         *     one of Dime's check-ins, a lineup alert email or, with `espn`, a move made on ESPN itself.
          */
         get: operations["team_activity_v1_internal_teams__team_id__activity_get"];
         put?: never;
@@ -3680,7 +3680,7 @@ export interface components {
              * By
              * @enum {string}
              */
-            by: "you" | "auto_lineup" | "late_scratch" | "daily_actions" | "scheduled_pickup" | "stream_lane" | "dime" | "alerts";
+            by: "you" | "auto_lineup" | "late_scratch" | "daily_actions" | "scheduled_pickup" | "stream_lane" | "dime" | "alerts" | "espn";
             checkin: components["schemas"]["ActivityCheckin"] | null;
             /**
              * Conversation Id
@@ -3688,13 +3688,14 @@ export interface components {
              */
             conversation_id: number | null;
             email: components["schemas"]["ActivityEmail"] | null;
+            espn: components["schemas"]["ActivityEspn"] | null;
             /** Id */
             id: string;
             /**
              * Kind
              * @enum {string}
              */
-            kind: "write" | "pickup" | "lane" | "checkin" | "email";
+            kind: "write" | "pickup" | "lane" | "checkin" | "email" | "espn";
             lane_event: components["schemas"]["StreamLaneEvent"] | null;
             /** Nba Date */
             nba_date: string | null;
@@ -3705,6 +3706,21 @@ export interface components {
              */
             spot: string | null;
             write: components["schemas"]["ActivityWrite"] | null;
+        };
+        /** ActivityEspn */
+        ActivityEspn: {
+            /**
+             * How
+             * @enum {string}
+             */
+            how: "free_agent" | "waiver" | "roster";
+            /**
+             * Moves
+             * @default []
+             */
+            moves: components["schemas"]["ActivityMove"][];
+            /** Transaction Id */
+            transaction_id: string;
         };
         /** ActivityMove */
         ActivityMove: {
@@ -15664,6 +15680,11 @@ export interface components {
              */
             entries: components["schemas"]["ActivityEntry"][];
             /**
+             * Espn Read
+             * @description ESPN's own list of the team's moves: true when all of the window was read, false when some or all of it couldn't be (the log then holds Court Vision's rows and whatever was read). Null when it wasn't asked for, or the team has no ESPN side to read
+             */
+            espn_read: boolean | null;
+            /**
              * More
              * @default false
              */
@@ -21024,6 +21045,8 @@ export interface operations {
                 days?: number;
                 /** @description At most this many entries, the newest */
                 limit?: number;
+                /** @description Also list the moves made on ESPN itself (reads ESPN's transaction list; `espn_read` says whether it could be read) */
+                espn?: boolean;
             };
             header?: never;
             path: {

@@ -16,3 +16,4 @@ export type ActivityWrite = S["ActivityWrite"];
 export type ActivityMove = S["ActivityMove"];
 export type ActivityCheckin = S["ActivityCheckin"];
 export type ActivityEmail = S["ActivityEmail"];
+export type ActivityEspn = S["ActivityEspn"];

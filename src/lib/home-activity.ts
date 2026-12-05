@@ -1,13 +1,14 @@
 /**
  * A team's activity log in words: what was done on the team, and by what (the Home desk's
- * team page). The server sends rows it already keeps, merged by time (`GET /teams/{id}/activity`);
+ * team page). The server sends rows it already keeps, merged by time (`GET /teams/{id}/activity`),
+ * and the moves ESPN recorded that Court Vision didn't send (made on ESPN itself);
  * this turns each into a line: who did it, one sentence, and why when it didn't go through.
  *
  * Pure: the clocks and the day bands are the viewer's (`tz`), while a lineup or a pickup is for
  * a fantasy day (`nba_date`, ET), so a line names that day whenever it isn't the day it is filed
  * under ("Fri's lineup: ...", "... starting at UT on Fri").
  */
-import type { ActivityBy, ActivityCheckin, ActivityEmail, ActivityEntry, ActivityMove, ActivityWrite } from "@/types/team-activity";
+import type { ActivityBy, ActivityCheckin, ActivityEmail, ActivityEntry, ActivityEspn, ActivityMove, ActivityWrite } from "@/types/team-activity";
 import type { ScheduledPickup } from "@/types/scheduled-pickup";
 import { KIND_LABEL, reasonWords } from "./ai-checkins";
 import { eventLine } from "./lanes";
@@ -23,6 +24,7 @@ export const WHO: Record<ActivityBy, string> = {
   stream_lane: "Stream lane",
   dime: "Dime",
   alerts: "Lineup alert",
+  espn: "On ESPN",
 };
 
 /** done: it happened. quiet: it ran and changed nothing. warn: it didn't go through. down: it failed. */
@@ -102,6 +104,7 @@ export function namerOf(entries: readonly ActivityEntry[] | null | undefined): N
     see(e.write?.trigger);
     see(e.pickup?.add.name);
     see(e.pickup?.drop?.name);
+    for (const m of e.espn?.moves ?? []) see(m.name);
     see(e.spot);
   }
   return (name) => ((full.get(surname(name))?.size ?? 0) > 1 ? name : surname(name));
@@ -231,6 +234,28 @@ function writeLine(e: ActivityEntry, w: ActivityWrite, filed: string, short: Nam
   return { tone: "done", say: lead(what), why: notes.length ? notes.join(" ") : null };
 }
 
+// ---- a move made on ESPN itself
+
+/**
+ * A move ESPN recorded that Court Vision didn't send: made in ESPN's app or on its site. An add
+ * and a drop read as a write's do, a waiver claim says it was one, and a lineup change names its
+ * day when that isn't the day the line is filed under (a lineup set ahead).
+ */
+function espnLine(e: ActivityEntry, x: ActivityEspn, filed: string, short: Namer): Pick<ActivityLine, "tone" | "say" | "why"> {
+  const roster = x.moves.filter((m) => m.action === "add" || m.action === "drop");
+  const seats = x.moves.filter((m) => m.action !== "add" && m.action !== "drop");
+  const adds = roster.filter((m) => m.action === "add").map((m) => m.name);
+  const drops = roster.filter((m) => m.action === "drop").map((m) => m.name);
+  const claim =
+    adds.length === 1 && drops.length === 1
+      ? [`claimed ${adds[0]} off waivers for ${drops[0]}`]
+      : [adds.length ? `claimed ${listed(adds)} off waivers` : null, drops.length ? `dropped ${listed(drops)}` : null].flatMap((c) => c ?? []);
+  const clauses = [...(x.how === "waiver" ? claim : transactionClauses(roster, "past")), ...lineupClauses(seats, "past", short)];
+  const other = seats.length && !roster.length && e.nba_date && e.nba_date !== filed ? `${dowOf(e.nba_date)}'s lineup` : null;
+  const what = clauses.length ? clauses.join(", ") : seats.length ? "changed the lineup" : "made a roster move";
+  return { tone: "done", say: sentence(other ? `${other}: ${what}` : what), why: null };
+}
+
 // ---- a scheduled pickup
 
 function pickupLine(e: ActivityEntry, p: ScheduledPickup, filed: string): Pick<ActivityLine, "tone" | "say" | "why"> {
@@ -323,6 +348,7 @@ export function activityLine(e: ActivityEntry, tz: string, short: Namer = surnam
     body = checkinLine(e.checkin);
     if (e.checkin.manual && e.checkin.kind !== "ask") who = `${who} · you ran it`;
   } else if (e.kind === "email" && e.email) body = emailLine(e, e.email, filed);
+  else if (e.kind === "espn" && e.espn) body = espnLine(e, e.espn, filed, short);
   if (!body) return null;
   return { id: e.id, at, by: e.by, who, conversationId: e.conversation_id ?? null, ...body };
 }

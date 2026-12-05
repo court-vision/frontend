@@ -6,7 +6,7 @@ import { ACTIVITY_DAYS_OPEN, activityDays, activityLine, dowOf, linesIn, listed,
 import { demoActivity } from "../home-activity-demo";
 import { HOME_DEMO, HOME_DEMO_NOW } from "../home-demo";
 import { localDate } from "../local-time";
-import type { ActivityCheckin, ActivityEmail, ActivityEntry, ActivityMove, ActivityWrite } from "@/types/team-activity";
+import type { ActivityCheckin, ActivityEmail, ActivityEntry, ActivityEspn, ActivityMove, ActivityWrite } from "@/types/team-activity";
 import type { ScheduledPickup } from "@/types/scheduled-pickup";
 import type { StreamLaneEvent } from "@/types/stream-lane";
 
@@ -17,7 +17,7 @@ const DAY = "2026-11-19"; // a Thursday
 const AT = "2026-11-19T23:15:00Z";
 
 function entry(rest: Partial<ActivityEntry>): ActivityEntry {
-  return { id: "x:1", at: AT, nba_date: DAY, by: "you", kind: "write", conversation_id: null, spot: null, write: null, pickup: null, lane_event: null, checkin: null, email: null, ...rest };
+  return { id: "x:1", at: AT, nba_date: DAY, by: "you", kind: "write", conversation_id: null, spot: null, write: null, pickup: null, lane_event: null, checkin: null, email: null, espn: null, ...rest };
 }
 
 const move = (name: string, action: ActivityMove["action"], from: string | null = null, to: string | null = null, note: string | null = null): ActivityMove => ({
@@ -374,6 +374,65 @@ describe("an email that went out", () => {
   });
 });
 
+describe("a move made on ESPN itself", () => {
+  /** As the server sends one: no roles beyond what the slots say, no notes. */
+  function onEspn(moves: ActivityMove[], how: ActivityEspn["how"] = "roster", on: Partial<ActivityEntry> = {}): ActivityEntry {
+    return entry({ id: "x:f63f2ee3", by: "espn", kind: "espn", espn: { transaction_id: "f63f2ee3", how, moves }, ...on });
+  }
+  const add = (name: string) => move(name, "add", null, "BE");
+  const drop = (name: string) => move(name, "drop", "UT", null);
+  const say = (e: ActivityEntry) => activityLine(e, ET)?.say;
+
+  test("it is said to be ESPN's, as something that happened", () => {
+    const line = activityLine(onEspn([add("Ayo Dosunmu"), drop("Kyle Anderson")], "free_agent"), ET)!;
+    expect([line.who, line.by, line.tone, line.why, line.conversationId]).toEqual(["On ESPN", "espn", "done", null, null]);
+    expect(line.say).toBe("Added Ayo Dosunmu for Kyle Anderson.");
+  });
+
+  test("an add alone, a drop alone and a waiver claim each read as what they were", () => {
+    expect(say(onEspn([add("Ayo Dosunmu")], "free_agent"))).toBe("Added Ayo Dosunmu.");
+    expect(say(onEspn([drop("Kyle Anderson")]))).toBe("Dropped Kyle Anderson.");
+    expect(say(onEspn([add("Ayo Dosunmu"), drop("Kyle Anderson")], "waiver"))).toBe("Claimed Ayo Dosunmu off waivers for Kyle Anderson.");
+    expect(say(onEspn([add("Ayo Dosunmu")], "waiver"))).toBe("Claimed Ayo Dosunmu off waivers.");
+  });
+
+  test("a lineup change says who started and who sat, by the slots", () => {
+    const moves = [move("Tyrese Maxey", "start", "BE", "UT"), move("Daniss Jenkins", "bench", "PG", "BE"), move("Jayson Tatum", "shift", "UT", "PF")];
+    expect(say(onEspn(moves))).toBe("Started Maxey, sat Jenkins.");
+    expect(say(onEspn([move("Evan Mobley", "shift", "C", "IR")]))).toBe("Moved Mobley to IR.");
+    expect(say(onEspn([move("Jayson Tatum", "shift", "UT", "PF")]))).toBe("Moved Tatum to PF.");
+    expect(say(onEspn([move("Jayson Tatum", "shift", null, null)]))).toBe("Changed the lineup.");
+  });
+
+  test("a lineup set ahead names the day it is for", () => {
+    const friday = onEspn([move("Tyrese Maxey", "start", "BE", "UT")], "roster", { nba_date: "2026-11-20" });
+    expect(say(friday)).toBe("Fri's lineup: started Maxey.");
+    // The same change for the day it was made on needs no day
+    expect(say(onEspn([move("Tyrese Maxey", "start", "BE", "UT")]))).toBe("Started Maxey.");
+  });
+
+  test("a drop with the lineup move it made room for is one sentence, and the day is the drop's", () => {
+    const both = onEspn([move("Evan Mobley", "shift", "IR", "C"), drop("Kyle Anderson")], "roster", { nba_date: "2026-11-20" });
+    expect(say(both)).toBe("Dropped Kyle Anderson, brought Mobley back from IR.");
+  });
+
+  test("a transaction with no moves this build can word still gets a line", () => {
+    expect(say(onEspn([]))).toBe("Made a roster move.");
+  });
+
+  test("its players count when two share a surname", () => {
+    const entries = [onEspn([move("Keyonte George", "start", "BE", "UT")]), write([sit("Kyshawn George")], {}, { id: "w:2" })];
+    const lines = activityDays(entries, DAY, ET).flatMap((d) => d.lines.map((l) => l.say));
+    expect(lines).toEqual(["Started Keyonte George.", "Sat Kyshawn George (no game)."]);
+  });
+
+  test("it files under the day it was made, among the team's own lines", () => {
+    const made = onEspn([add("Ayo Dosunmu")], "free_agent", { at: "2026-11-19T15:00:00Z" });
+    const [day] = activityDays([write([start("Ayo Dosunmu")]), made], DAY, ET);
+    expect(day.lines.map((l) => l.who)).toEqual(["Auto-lineup", "On ESPN"]);
+  });
+});
+
 describe("the log by day", () => {
   const entries = [
     write([start("Aday Mara")], {}, { id: "w:3", at: "2026-11-19T23:15:00Z" }),
@@ -444,7 +503,7 @@ describe("the demo's logs", () => {
   test("only what the real log can show is in the demo", () => {
     for (const team of HOME_DEMO.teams) {
       for (const e of demoActivity(team.team_id)!.entries) {
-        const set = [e.write, e.pickup, e.lane_event, e.checkin, e.email].filter(Boolean);
+        const set = [e.write, e.pickup, e.lane_event, e.checkin, e.email, e.espn].filter(Boolean);
         expect(set.length).toBe(1);
         if (e.email) expect(["lineup_alert", "auto_lineup"]).toContain(e.email.type);
       }

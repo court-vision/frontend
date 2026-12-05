@@ -13,9 +13,10 @@ export const activityKeys = {
 };
 
 /**
- * One team's activity log, for the team's page on Home. The server only reads rows it already
- * keeps, so it is cheap: read when a team's page opens, again every two minutes while it stays
- * open, and when the tab comes back.
+ * One team's activity log, for the team's page on Home. The server reads rows it already keeps
+ * and ESPN's own list of the team's moves, which it keeps for a minute, so it stays cheap: read
+ * when a team's page opens, again every two minutes while it stays open, and when the tab
+ * comes back.
  */
 export function useTeamActivityQuery(teamId: number | null) {
   const { getToken, isSignedIn, userId } = useAuth();

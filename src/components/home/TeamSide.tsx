@@ -288,6 +288,10 @@ function Activity({ team, activity, now, tz, doors, from }: { team: TeamOverview
           {activity.data.more && !hidden ? <span className={`${s.quiet} ${s.actMore}`}>The week held more than this. The oldest entries are not shown.</span> : null}
         </>
       )}
+      {/* The log is Court Vision's own rows either way; only ESPN's side is missing */}
+      {activity.data?.espn_read === false ? (
+        <span className={`${s.quiet} ${s.actMore}`}>ESPN couldn&apos;t be read just now, so a move made on ESPN itself may be missing here.</span>
+      ) : null}
     </div>
   );
 }
