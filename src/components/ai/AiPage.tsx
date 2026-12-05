@@ -22,6 +22,7 @@ import {
   useAiFeedback,
   useAiTurn,
   useAiUsageQuery,
+  useShownTurn,
   aiMessage,
   useCreateAiConversation,
   useDeleteAiConversation,
@@ -36,6 +37,7 @@ import { DEMO_REFUSAL, DemoAuth, useDeskAuth } from "@/lib/demo-auth";
 import { pausedLine, showsTimeline } from "@/lib/ai-timeline";
 import { toApiError, userMessage } from "@/lib/api-error";
 import { teamName, teamTag } from "@/lib/account";
+import { turnToReopen, useAiLive } from "@/stores/useAiLive";
 import { useDimeAsk } from "@/stores/useDimeAsk";
 import { useUIStore } from "@/stores/useUIStore";
 import type { AiConversationSummary, AiFeedback, AiVerdict } from "@/types/ai";
@@ -181,12 +183,22 @@ function AiGate({ initial }: { initial: AiLocation }) {
 
 function AiDesk({ initial, monthUsd, capUsd, demo = false }: { initial: AiLocation; monthUsd: number; capUsd: number; demo?: boolean }) {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
-  const [loc, setLoc] = useState<AiLocation>(initial);
+  const { userId } = useDeskAuth();
+  // Back on the desk (its link names no conversation) while a turn sent from it runs, or ended since
+  // the user left: its conversation opens in the chat. Not for a question the Home desk sent here for
+  // the team the desk is on (Home picks it; none picked yet is not another team), which is asked in a
+  // new conversation
+  const [start] = useState<AiLocation>(() => {
+    if (demo || initial.conversation != null || useDimeAsk.getState().waiting(useUIStore.getState().selectedTeam)) return initial;
+    const back = turnToReopen(useAiLive.getState(), userId);
+    return back != null ? { ...initial, conversation: back } : initial;
+  });
+  const [loc, setLoc] = useState<AiLocation>(start);
   const current = loc.conversation;
   // Which pane is expanded: the desk's own state, not the URL's
   const [expand, setExpand] = useState<AiExpand>("none");
   // Narrow screens show one pane at a time: the chat once a conversation is open, else the day
-  const [narrow, setNarrow] = useState<NarrowPane>(initial.conversation != null ? "chat" : "timeline");
+  const [narrow, setNarrow] = useState<NarrowPane>(start.conversation != null ? "chat" : "timeline");
   const [confirmDelete, setConfirmDelete] = useState(false);
   // The chats unroll under the chat pane's header, in the pane (no menu floating over it)
   const [chatsOpen, setChatsOpen] = useState(false);
@@ -196,15 +208,14 @@ function AiDesk({ initial, monthUsd, capUsd, demo = false }: { initial: AiLocati
   const threadEl = useRef<HTMLDivElement>(null);
 
   const list = useAiConversationsQuery(true);
-  const detail = useAiConversationQuery(current, true);
+  const { live, send } = useAiTurn(current, "ai");
+  const detail = useAiConversationQuery(current, true, live);
   const checkins = useAiCheckinsQuery(true);
   const verdict = useAiDecisionVerdict(current);
   const create = useCreateAiConversation();
   const remove = useDeleteAiConversation();
   const feedback = useAiFeedback(current);
   const comment = useAiComment(current);
-  const { userId } = useDeskAuth();
-  const { live, running, send, clear } = useAiTurn();
   // The chips staged in this conversation: the Week desk's tray under the thread sends them
   const tray = useChipTray(current);
   const chipActions = useMemo<ChipActions>(
@@ -291,6 +302,13 @@ function AiDesk({ initial, monthUsd, capUsd, demo = false }: { initial: AiLocati
     [go]
   );
 
+  // A conversation reopened on coming back: the address says so, as if it had been opened
+  useEffect(() => {
+    if (start !== initial) go({}, "replace", "chat");
+    // Once, on arriving
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
       const q = new URLSearchParams(window.location.search);
@@ -311,7 +329,8 @@ function AiDesk({ initial, monthUsd, capUsd, demo = false }: { initial: AiLocati
     if (missing) go({ conversation: null }, "replace");
   }, [missing, go]);
 
-  // ---- the live turn: shown until the stored copy of it arrives
+  // ---- the live turn: shown until the stored copy of it arrives, or followed from the conversation
+  // while it runs with no stream here (lib/ai-live.ts)
 
   const conversation = current != null && detail.data?.id === current ? detail.data : undefined;
   const isCheckin = conversation?.kind === "checkin";
@@ -320,12 +339,7 @@ function AiDesk({ initial, monthUsd, capUsd, demo = false }: { initial: AiLocati
   // A draft room's Dime chat, opened from the room ("Open on the AI desk") to stage what it proposed
   const isRoom = conversation?.kind === "room";
   const turns = useMemo(() => conversation?.history ?? [], [conversation]);
-  const liveHere = live && live.conversationId === current ? live : null;
-  const stored = liveHere?.done?.turn_id != null && turns.some((t) => t.id === liveHere.done!.turn_id);
-  useEffect(() => {
-    if (stored) clear();
-  }, [stored, clear]);
-  const showLive = liveHere && !stored ? liveHere : null;
+  const { turn: showLive, running } = useShownTurn(live, conversation);
 
   // Keep the newest text in view while it streams, unless the user scrolled up
   const pinned = useRef(true);
@@ -355,7 +369,7 @@ function AiDesk({ initial, monthUsd, capUsd, demo = false }: { initial: AiLocati
       // else kept as the draft of the chat it was typed in. Never over newer text, or another chat's.
       // False when newer text was in the way and the message could not be kept
       const giveBack = (shown: number | null): boolean => {
-        if (locRef.current.conversation !== shown) return keep();
+        if (!mounted.current || locRef.current.conversation !== shown) return keep();
         if (loadDraft(draftKey(userId, shown)).trim()) return false;
         composer.current?.fill(message);
         return true;

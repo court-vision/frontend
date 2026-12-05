@@ -6,7 +6,7 @@ import { prose } from "@/lib/ai-prose";
 import { localizeProseClocks } from "@/lib/local-time";
 import { getTodayDate } from "@/lib/nba-date";
 import { useViewerZone } from "@/hooks/useViewerZone";
-import type { LivePart, LiveTurn } from "@/hooks/useAi";
+import { writing as stillWriting, type LivePart, type LiveTurn } from "@/lib/ai-live";
 import type { AiFeedback, AiPart, AiTurn, AiVerdict } from "@/types/ai";
 import dk from "@/components/desk/desk.module.css";
 import { AskBlock } from "./Asks";
@@ -181,7 +181,8 @@ function NoteEditor({ initial, onSave, onCancel }: { initial: string; onSave: (t
 }
 
 function Live({ turn, chips }: { turn: LiveTurn; chips: ChipActions }) {
-  const writing = turn.phase === "sending" || turn.phase === "streaming";
+  // A turn followed from its conversation (its stream was lost) is still being written
+  const writing = stillWriting(turn);
   const lastText = turn.parts[turn.parts.length - 1]?.kind === "text";
   return (
     <section className={s.turn} aria-label="Question and answer" aria-busy={writing}>

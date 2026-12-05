@@ -281,7 +281,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One conversation with every turn */
+        /**
+         * One conversation with every turn
+         * @description Its stored turns, and the user's turn running now as `pending` (null when none runs).
+         */
         get: operations["get_conversation_v1_internal_ai_conversations__conversation_id__get"];
         put?: never;
         post?: never;
@@ -312,6 +315,8 @@ export interface paths {
          *     - `done` `{turn_id, outcome, cost_usd, model_calls, duration_ms, spend}`: always last.
          *
          *     Text and blocks arrive in the order the user should see them. Lines starting with `:` are keepalives. Errors before the stream starts are ordinary JSON errors.
+         *
+         *     The turn runs to the end and is written whether or not anyone still reads the stream. Until it is written, the conversation (`GET /ai/conversations/{id}`) shows it as `pending`, as the stream had it about a second ago: what a page that lost the stream shows in its place.
          */
         post: operations["send_turn_v1_internal_ai_conversations__conversation_id__turns_post"];
         delete?: never;
@@ -4749,6 +4754,8 @@ export interface components {
              * @enum {string}
              */
             kind: "chat" | "checkin" | "draft" | "room";
+            /** @description The user's turn running now, until it is written: read this again every few seconds while it is set */
+            pending: components["schemas"]["AiPendingTurn"] | null;
             /** Team Id */
             team_id: number | null;
             /**
@@ -5225,6 +5232,34 @@ export interface components {
             status: components["schemas"]["ApiStatus"];
             /** Timestamp */
             timestamp: string | null;
+        };
+        /**
+         * AiPendingTurn
+         * @description The user's turn running now, as its stream had shown it about a second ago: what a page
+         *     that lost the stream (left the desk, reloaded, dropped the connection) shows until the
+         *     turn is written and joins `history`.
+         */
+        AiPendingTurn: {
+            /**
+             * Message
+             * @description The user's message
+             */
+            message: string;
+            /**
+             * Parts
+             * @description The answer so far: text and blocks, in order
+             */
+            parts: (components["schemas"]["AiTextPart"] | components["schemas"]["AiBlockPart"])[];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Status
+             * @description What the agent is doing, as the stream's last `status` said; null while it writes the answer
+             */
+            status: string | null;
         };
         /**
          * AiPlace
