@@ -124,48 +124,60 @@
   flex-shrink: 0;
 }
 
-/* Days scrolled off the rail's left end fade out there too. It takes no room (the margin gives back its width and the gap). */
-.dayRail::before {
+/* Days scrolled off either end of the rail fade out there. Neither edge takes room: the margin gives back
+   its width and the gap. (A rail with the matchup's WEEK covers the left one with WEEK's own.) */
+.dayRail::before,
+.dayRail::after {
   content: "";
   position: sticky;
-  left: -2px;
   z-index: 2;
   flex: 0 0 14px;
   align-self: stretch;
-  margin-right: -16px;
-  background: linear-gradient(to right, var(--surface-2), transparent);
   opacity: 0;
   transition: opacity 120ms ease;
   pointer-events: none;
 }
 
-.dayRail[data-less]::before {
+.dayRail::before {
+  left: -2px;
+  margin-right: -16px;
+  background: linear-gradient(to right, var(--surface-2), transparent);
+}
+
+.dayRail::after {
+  right: -2px;
+  margin-left: -16px;
+  background: linear-gradient(to left, var(--surface-2), transparent);
+}
+
+.dayRail[data-less]::before,
+.dayRail[data-more]::after {
   opacity: 1;
 }
 
-/* The matchup's WEEK, pinned to the rail's right end: the days pass behind it, fading out as they go. */
+/* The matchup's WEEK, pinned to the rail's left end: the days pass behind it, fading out as they go. */
 .dayRail > .dayRailWeek {
   position: sticky;
-  right: 0;
-  z-index: 2;
+  left: 0;
+  z-index: 3;
   background: var(--surface-2);
-  box-shadow: 2px 0 0 var(--surface-2);
+  box-shadow: -2px 0 0 var(--surface-2);
 }
 
-.dayRail > .dayRailWeek::before {
+.dayRail > .dayRailWeek::after {
   content: "";
   position: absolute;
   top: 0;
   bottom: 0;
-  right: 100%;
+  left: 100%;
   width: 18px;
-  background: linear-gradient(to right, transparent, var(--surface-2));
+  background: linear-gradient(to left, transparent, var(--surface-2));
   opacity: 0;
   transition: opacity 120ms ease;
   pointer-events: none;
 }
 
-.dayRail[data-more] > .dayRailWeek::before {
+.dayRail[data-less] > .dayRailWeek::after {
   opacity: 1;
 }
 

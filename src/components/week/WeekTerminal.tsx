@@ -1665,19 +1665,25 @@ export function WeekTerminal({
 
       if (view === "matchup") {
         // One day at a time: the arrows and [ ] step it, shared with the daily view's expanded day.
-        // W turns to the week so far, where there is no day to step.
+        // They walk the day picker as it reads, so before the first day is the week so far (W turns to
+        // it from any day) and on from the week is the first day.
         const lastDay = grid.days.length - 1;
         const at = focusDay ?? defaultFocus;
-        const stepping = matchupScope === "day";
+        const inWeek = matchupScope === "week";
         if (e.key === "w") {
           e.preventDefault();
           setMatchupScope((x) => (x === "day" ? "week" : "day"));
-        } else if (stepping && (e.key === "[" || e.key === "ArrowLeft")) {
+        } else if (e.key === "[" || e.key === "ArrowLeft") {
           e.preventDefault();
-          setFocusPick(Math.max(0, at - 1));
-        } else if (stepping && (e.key === "]" || e.key === "ArrowRight")) {
+          if (inWeek) return;
+          if (at <= 0) setMatchupScope("week");
+          else setFocusPick(at - 1);
+        } else if (e.key === "]" || e.key === "ArrowRight") {
           e.preventDefault();
-          setFocusPick(Math.min(lastDay, at + 1));
+          if (inWeek) {
+            setFocusPick(0);
+            setMatchupScope("day");
+          } else setFocusPick(Math.min(lastDay, at + 1));
         } else if (e.key === "i") {
           // No cursor here: I only closes them (a name opens a player's).
           setStats(null);

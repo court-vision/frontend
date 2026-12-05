@@ -392,15 +392,15 @@ interface DayRailProps {
 const PILL = { type: "spring", stiffness: 600, damping: 45 } as const;
 
 /**
- * The days of the matchup, one segment each, and (the matchup view) the week after them. When the
+ * The days of the matchup, one segment each, and (the matchup view) the week before them. When the
  * toolbar is short of room (a long matchup, a narrow window) the days scroll inside the rail, behind
- * the week, which stays pinned to its right end.
+ * the week, which stays pinned to its left end.
  */
 function DayRail({ days, todayIndex, rail }: DayRailProps) {
   const box = useRef<HTMLDivElement>(null);
   const weekOn = !!rail.week?.on;
   const picked = weekOn ? null : rail.day;
-  // Days scrolled out of sight at either end (on the right, behind the week): each edge fades them out.
+  // Days scrolled out of sight at either end (on the left, behind the week): each edge fades them out.
   const [edges, setEdges] = useState({ less: false, more: false });
 
   useEffect(() => {
@@ -421,6 +421,13 @@ function DayRail({ days, todayIndex, rail }: DayRailProps) {
     };
   }, [days.length]);
 
+  // Focus on the picker follows the choice when the arrows (or [ ]) move it.
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !el.contains(document.activeElement)) return;
+    el.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true });
+  }, [picked, weekOn]);
+
   // Keep the picked day in sight, clear of the pinned week.
   useEffect(() => {
     const el = box.current;
@@ -430,8 +437,8 @@ function DayRail({ days, todayIndex, rail }: DayRailProps) {
     const edge = el.getBoundingClientRect();
     const at = seg.getBoundingClientRect();
     const pinned = el.querySelector<HTMLElement>("[data-pinned]")?.getBoundingClientRect();
-    const start = edge.left + 4;
-    const end = pinned ? pinned.left - 2 : edge.right - 4;
+    const start = pinned ? pinned.right + 2 : edge.left + 4;
+    const end = edge.right - 4;
     if (at.left < start) el.scrollLeft -= start - at.left;
     else if (at.right > end) el.scrollLeft += Math.ceil(at.right - end);
   }, [picked, days.length]);
@@ -450,6 +457,20 @@ function DayRail({ days, todayIndex, rail }: DayRailProps) {
         if (el && el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY;
       }}
     >
+      {rail.week ? (
+        <button
+          type="button"
+          role="radio"
+          aria-checked={weekOn}
+          data-pinned
+          className={`${dk.seg} ${weekOn ? dk.segOn : ""} ${s.dayRailWeek}`}
+          onClick={() => !weekOn && rail.week!.onSelect()}
+          title="The week so far: each side's players ranked by the points that counted (W)"
+        >
+          {weekOn ? <motion.span layoutId="day-pill" className={dk.segPill} transition={PILL} /> : null}
+          <span className={dk.segLabel}>WEEK</span>
+        </button>
+      ) : null}
       {days.map((d) => {
         const on = d.index === picked;
         return (
@@ -471,20 +492,6 @@ function DayRail({ days, todayIndex, rail }: DayRailProps) {
           </button>
         );
       })}
-      {rail.week ? (
-        <button
-          type="button"
-          role="radio"
-          aria-checked={weekOn}
-          data-pinned
-          className={`${dk.seg} ${weekOn ? dk.segOn : ""} ${s.dayRailWeek}`}
-          onClick={() => !weekOn && rail.week!.onSelect()}
-          title="The week so far: each side's players ranked by the points that counted (W)"
-        >
-          {weekOn ? <motion.span layoutId="day-pill" className={dk.segPill} transition={PILL} /> : null}
-          <span className={dk.segLabel}>WEEK</span>
-        </button>
-      ) : null}
     </div>
   );
 }
