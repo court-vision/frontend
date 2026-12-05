@@ -2120,13 +2120,14 @@ export function WeekTerminal({
               ? { day: viewDay, enabled: viewable, onDay: setViewDay }
               : view === "matchup"
                 ? {
-                    // The week's summary has no day: picking one goes back to that day's spots.
-                    day: matchupScope === "week" ? -1 : focusDay ?? defaultFocus,
+                    day: focusDay ?? defaultFocus,
                     enabled: null,
+                    // Picking a day leaves the week's summary for that day's spots.
                     onDay: (d) => {
                       setFocusPick(d);
                       setMatchupScope("day");
                     },
+                    week: { on: matchupScope === "week", onSelect: () => setMatchupScope("week") },
                   }
                 : null
           }

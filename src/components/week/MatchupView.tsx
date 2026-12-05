@@ -84,6 +84,7 @@ export function MatchupView({ grid, heldGrid, source, day, todayIndex, onDay, sc
           <ScoreSide name={source.you.name} side={md.you} kind={md.kind} />
         )}
         <div className={s.muCenter}>
+          {/* A phone's toolbar scrolls its day picker out of sight; elsewhere the picker carries WEEK. */}
           {onScope ? <ScopeRail scope={scope} onScope={onScope} /> : null}
           {summary ? (
             <span className={s.muDayText}>
@@ -211,7 +212,7 @@ export function MatchupView({ grid, heldGrid, source, day, todayIndex, onDay, sc
 /** Day or week: one day spot against spot, or the week so far player by player. */
 function ScopeRail({ scope, onScope }: { scope: MatchupScope; onScope: (scope: MatchupScope) => void }) {
   return (
-    <div className={dk.rail} role="radiogroup" aria-label="Matchup view">
+    <div className={`${dk.rail} ${s.muScope}`} role="radiogroup" aria-label="Matchup view">
       {(["day", "week"] as const).map((x) => {
         const on = scope === x;
         return (

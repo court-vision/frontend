@@ -106,6 +106,76 @@
   flex-shrink: 0;
 }
 
+/* Save the day rail: short of room (a long matchup, a narrow window), its days scroll inside it. */
+.toolbar > .dayRail {
+  position: relative;
+  flex-shrink: 1;
+  min-width: 200px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.dayRail::-webkit-scrollbar {
+  display: none;
+}
+
+.dayRail > * {
+  flex-shrink: 0;
+}
+
+/* Days scrolled off the rail's left end fade out there too. It takes no room (the margin gives back its width and the gap). */
+.dayRail::before {
+  content: "";
+  position: sticky;
+  left: -2px;
+  z-index: 2;
+  flex: 0 0 14px;
+  align-self: stretch;
+  margin-right: -16px;
+  background: linear-gradient(to right, var(--surface-2), transparent);
+  opacity: 0;
+  transition: opacity 120ms ease;
+  pointer-events: none;
+}
+
+.dayRail[data-less]::before {
+  opacity: 1;
+}
+
+/* The matchup's WEEK, pinned to the rail's right end: the days pass behind it, fading out as they go. */
+.dayRail > .dayRailWeek {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: var(--surface-2);
+  box-shadow: 2px 0 0 var(--surface-2);
+}
+
+.dayRail > .dayRailWeek::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 100%;
+  width: 18px;
+  background: linear-gradient(to right, transparent, var(--surface-2));
+  opacity: 0;
+  transition: opacity 120ms ease;
+  pointer-events: none;
+}
+
+.dayRail[data-more] > .dayRailWeek::before {
+  opacity: 1;
+}
+
+/* A phone scrolls the whole bar, so the rail keeps every day (the scoreboard has its own day or week). */
+@media (max-width: 767.98px) {
+  .toolbar > .dayRail {
+    flex-shrink: 0;
+  }
+}
+
 /* ---------------------------------------------------------------- grid */
 
 .gridWrap {
@@ -1587,12 +1657,19 @@ button.dayHead:hover {
   color: var(--down);
 }
 
-/* The scoreboard's middle: day or week, then the day (or the week) it shows. */
+/* The scoreboard's middle: (a phone) day or week, then the day (or the week) it shows. */
 .muCenter {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
+}
+
+/* Beyond a phone the toolbar's day picker carries WEEK, so the scoreboard needs no switch of its own. */
+@media (min-width: 768px) {
+  .muScope {
+    display: none;
+  }
 }
 
 /* The week so far: each side's players best first, the two lists facing each other. */
