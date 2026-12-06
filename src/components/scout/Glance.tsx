@@ -310,10 +310,16 @@ export function Glance(props: GlanceProps) {
             <span className={g.key}>Next</span>
             {next.length
               ? next.slice(0, 4).map((n) => (
-                  <span key={n.date} className={g.footGame} title={n.opponent_def_rating != null ? `${n.opponent} defensive rating ${n.opponent_def_rating.toFixed(1)}` : undefined}>
+                  <button
+                    type="button"
+                    key={n.date}
+                    className={g.footGame}
+                    onClick={() => open(gameFocus(n.date, null, n.home ? n.opponent : team ?? "", n.home ? team ?? "" : n.opponent))}
+                    title={n.opponent_def_rating != null ? `${n.opponent} defensive rating ${n.opponent_def_rating.toFixed(1)}` : undefined}
+                  >
                     {dow(n.date)} {n.home ? "vs" : "@"} <TeamLogo abbrev={n.opponent} size={14} /> {n.opponent}
                     {n.back_to_back ? <span className={g.b2b}>B2B</span> : null}
-                  </span>
+                  </button>
                 ))
               : "no games ahead"}
           </span>
