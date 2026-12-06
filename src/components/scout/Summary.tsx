@@ -23,12 +23,12 @@ import m from "./summary.module.css";
 // ?sum=a|b|c. Box scores first: the last game, the few before it, and where
 // he stands against his own season.
 
-export type SummaryVariant = "a" | "b" | "c";
+export type SummaryVariant = "a" | "b" | "c" | "d";
 
 export function summaryVariant(
   v: string | null | undefined,
 ): SummaryVariant | null {
-  return v === "a" || v === "b" || v === "c" ? v : null;
+  return v === "a" || v === "b" || v === "c" || v === "d" ? v : null;
 }
 
 const SUMMARY_KEY = "cv.scout.summary-draft";

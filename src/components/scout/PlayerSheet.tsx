@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Columns3, Pin, PinOff, Shield } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { TeamLogo } from "@/components/desk/TeamLogo";
@@ -50,6 +50,7 @@ import { Block, KV, MoveChip, PercentBar, Skeleton, StatTile, StatusChip, ZBar, 
 import { RankBlock } from "./LiveRankings";
 import { NewsBlock } from "./NewsBlock";
 import { Summary, useSummaryVariant } from "./Summary";
+import { Glance } from "./Glance";
 import dk from "@/components/desk/desk.module.css";
 import s from "./scout.module.css";
 
@@ -121,6 +122,7 @@ export function PlayerSheet(props: PlayerSheetProps) {
   const ownership = usePlayerOwnershipQuery(id);
   const tz = useViewerZone();
   const summary = useSummaryVariant();
+  const newsRef = useRef<HTMLDivElement>(null);
   // While flipping through the pool with the arrow keys the extras wait until
   // the sheet rests on a player: four requests a flip, not eleven. A click, a
   // search pick or a link asks for all of them at once; waiting there only
@@ -276,9 +278,29 @@ export function PlayerSheet(props: PlayerSheetProps) {
         </div>
       </header>
 
-      {summary && logs.length ? (
+      {summary === "d" && logs.length ? (
+        <Glance
+          key={id}
+          playerId={id}
+          name={name}
+          logs={logs}
+          seasonLine={seasonLine}
+          window={window}
+          today={today}
+          team={team}
+          status={status.data}
+          next={schedule.data?.schedule ?? []}
+          rank={rank.data?.[liveBoard] ?? null}
+          espnRank={rank.data?.espn?.[liveBoard]?.rank ?? null}
+          owned={ownership.data?.current_ownership ?? null}
+          owned7d={trends.data?.ownership?.change_7d ?? null}
+          settled={settled}
+          open={open}
+          onAllNews={() => newsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+        />
+      ) : summary && summary !== "d" && logs.length ? (
         <Summary
-          variant={summary}
+          variant={summary as "a" | "b" | "c"}
           logs={logs}
           seasonLine={seasonLine}
           team={team}
@@ -289,7 +311,9 @@ export function PlayerSheet(props: PlayerSheetProps) {
         />
       ) : null}
 
-      <NewsBlock playerId={id} name={name} settled={settled} open={open} />
+      <div ref={newsRef} style={{ scrollMarginTop: 8 }}>
+        <NewsBlock playerId={id} name={name} settled={settled} open={open} />
+      </div>
 
       {live ? (
         <Block title="On the floor" note={live.game_status >= 3 ? "final" : `${periodName(live.period)} ${clockText(live.game_clock)}`} right={<span className={`${s.live} ${dk.sub}`}>live</span>}>
