@@ -302,7 +302,7 @@ function Scoreboard({
         <span className={m.footItem}>
           <span className={m.footKey}>Status</span>
           {status?.status &&
-          !["ACTIVE", "HEALTHY"].includes(status.status.toUpperCase()) ? (
+          !["ACTIVE", "HEALTHY", "AVAILABLE"].includes(status.status.toUpperCase()) ? (
             <StatusChip status={status} />
           ) : (
             <b>Healthy</b>
@@ -372,7 +372,7 @@ function Agate({ rows, seasonLine, team, status, next, rank, open }: Inner) {
     );
   const hurt =
     status?.status &&
-    !["ACTIVE", "HEALTHY"].includes(status.status.toUpperCase());
+    !["ACTIVE", "HEALTHY", "AVAILABLE"].includes(status.status.toUpperCase());
   const dek = [
     hurt ? null : "Healthy",
     rank != null ? `#${rank} rest of season` : null,
@@ -490,7 +490,7 @@ function Tape({ rows, seasonLine, team, status, next, rank, open }: Inner) {
   const g = sel.log;
   const hurt =
     status?.status &&
-    !["ACTIVE", "HEALTHY"].includes(status.status.toUpperCase());
+    !["ACTIVE", "HEALTHY", "AVAILABLE"].includes(status.status.toUpperCase());
   const openGame = (x: GameLog) =>
     open(
       gameFocus(
