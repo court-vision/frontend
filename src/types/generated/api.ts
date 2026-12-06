@@ -7390,6 +7390,8 @@ export interface components {
              * @default []
              */
             actions: components["schemas"]["DailyAction"][];
+            /** Adds Blocked */
+            adds_blocked: string | null;
             /**
              * Can Write
              * @default false

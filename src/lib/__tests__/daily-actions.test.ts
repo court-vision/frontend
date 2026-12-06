@@ -12,6 +12,7 @@ import {
   stageAllOrder,
   stageRow,
   streamersHint,
+  emptyMovesCopy,
   surname,
   unstageRow,
   unstagedLineupActions,
@@ -223,9 +224,17 @@ describe("rows and staging", () => {
   });
 
   test("only a real free-agent failure is worth a hint", () => {
-    expect(streamersHint({ streamers_error: null })).toBeNull();
-    expect(streamersHint({ streamers_error: "day_mismatch" })).toBeNull();
-    expect(streamersHint({ streamers_error: "provider_error" })).toContain("Free agents unavailable");
+    expect(streamersHint({ streamers_error: null, adds_blocked: null })).toBeNull();
+    expect(streamersHint({ streamers_error: "day_mismatch", adds_blocked: null })).toBeNull();
+    expect(streamersHint({ streamers_error: "provider_error", adds_blocked: null })).toContain("Free agents unavailable");
+  });
+
+  test("adds used up say why there is no pickup, ahead of a failed search", () => {
+    const spent = "Every add this matchup allows is used (7 of 7)";
+    expect(streamersHint({ streamers_error: null, adds_blocked: spent })).toBe("No pickup today: every add this matchup allows is used (7 of 7)");
+    expect(streamersHint({ streamers_error: "provider_error", adds_blocked: spent })).toContain("every add this matchup");
+    expect(emptyMovesCopy(true)).not.toContain("free agent");
+    expect(emptyMovesCopy(false)).toContain("no free agent beats your idle players");
   });
 });
 

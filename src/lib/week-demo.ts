@@ -363,6 +363,7 @@ export function demoDailyActions(board: LineupState, pool: StreamerPlayer[]): Da
   }
   return {
     actions,
+    adds_blocked: null,
     can_write: true,
     lineup: board,
     nba_date: board.nba_date,
