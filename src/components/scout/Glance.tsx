@@ -28,6 +28,8 @@ export interface GlanceProps {
   team: string | null;
   status: PlayerStatusData | null | undefined;
   next: ScheduleGame[];
+  /** Whether `next` has been read: an empty list only means "no games ahead" once it is "ready". */
+  nextState: "loading" | "error" | "ready";
   rank: { rank: number; move_1d: number | null; move_7d: number | null } | null;
   espnRank: number | null;
   owned: number | null;
@@ -67,7 +69,7 @@ function useMinute(): number {
 }
 
 export function Glance(props: GlanceProps) {
-  const { playerId, name, logs, seasonLine, window, today, team, status, next, rank, espnRank, owned, owned7d, settled, open, onAllNews } = props;
+  const { playerId, name, logs, seasonLine, window, today, team, status, next, nextState, rank, espnRank, owned, owned7d, settled, open, onAllNews } = props;
 
   // ---- the span: a start day from his first game to today, one day a step.
   // The page's window is a separate control, but changing it moves the slider
@@ -96,7 +98,9 @@ export function Glance(props: GlanceProps) {
   const tz = useViewerZone();
   const now = useMinute();
 
-  const hurt = status?.status && !["ACTIVE", "HEALTHY", "AVAILABLE"].includes(status.status.toUpperCase());
+  // "Healthy" only when the status says so; unknown (loading, failed, no record) shows a dash.
+  const statusWord = status?.status?.toUpperCase() ?? null;
+  const healthy = statusWord != null && ["ACTIVE", "HEALTHY", "AVAILABLE"].includes(statusWord);
   const pctPos = (i: number) => (total <= 1 ? 1 : i / (total - 1));
 
   return (
@@ -271,7 +275,12 @@ export function Glance(props: GlanceProps) {
                     const r = gameResult(x);
                     return (
                       <tr key={keyOf(x)} data-on={hover === keyOf(x)} onMouseEnter={() => setHover(keyOf(x))} onMouseLeave={() => setHover(null)} onClick={() => openGame(x)}>
-                        <td className={g.text}>{monthDay(x.date)}</td>
+                        <td className={g.text}>
+                          {/* The row opens the night on a click; this button is the same action for the keyboard. */}
+                          <button type="button" className={g.rowOpen} aria-label={`Open ${monthDay(x.date)} ${where(x)} ${x.opponent ?? ""}`.trim()} onClick={(e) => { e.stopPropagation(); openGame(x); }} onFocus={() => setHover(keyOf(x))} onBlur={() => setHover(null)}>
+                            {monthDay(x.date)}
+                          </button>
+                        </td>
                         <td className={g.text}>
                           <span className={g.muted}>{where(x)}</span> {x.opponent}
                           {r ? (
@@ -321,7 +330,13 @@ export function Glance(props: GlanceProps) {
                     {n.back_to_back ? <span className={g.b2b}>B2B</span> : null}
                   </button>
                 ))
-              : "no games ahead"}
+              : !team
+                ? "no team"
+                : nextState === "loading"
+                  ? "…"
+                  : nextState === "error"
+                    ? "schedule unavailable"
+                    : "no games ahead"}
           </span>
           <span className={g.footRight}>
             <span className={g.footItem}>
@@ -335,7 +350,7 @@ export function Glance(props: GlanceProps) {
             </span>
             <span className={g.footItem}>
               <span className={g.key}>Status</span>
-              {hurt ? <StatusChip status={status} detail /> : "Healthy"}
+              {statusWord == null ? "—" : healthy ? "Healthy" : <StatusChip status={status} detail />}
             </span>
           </span>
         </footer>

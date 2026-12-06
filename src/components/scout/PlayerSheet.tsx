@@ -288,6 +288,7 @@ export function PlayerSheet(props: PlayerSheetProps) {
           team={team}
           status={status.data}
           next={schedule.data?.schedule ?? []}
+          nextState={schedule.isSuccess ? "ready" : schedule.isError ? "error" : "loading"}
           rank={rank.data?.[liveBoard] ?? null}
           espnRank={rank.data?.espn?.[liveBoard]?.rank ?? null}
           owned={ownership.data?.current_ownership ?? null}

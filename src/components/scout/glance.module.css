@@ -601,6 +601,16 @@
   color: var(--accent);
 }
 
+.rowOpen {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.rowOpen:focus-visible,
 .footGame:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
