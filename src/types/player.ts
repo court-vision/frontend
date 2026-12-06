@@ -6,6 +6,10 @@ export interface GameLog {
   opponent: string | null;
   /** True when the player's team hosted; null when the fixture is unknown. */
   home: boolean | null;
+  /** His team's final score; null (or absent from an older server) until the game is final. */
+  team_score?: number | null;
+  /** The opponent's final score, likewise. */
+  opp_score?: number | null;
   fpts: number;
   pts: number;
   reb: number;

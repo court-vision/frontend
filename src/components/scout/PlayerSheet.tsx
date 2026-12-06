@@ -49,7 +49,6 @@ import type { LivePlayerData } from "@/types/live";
 import { Block, KV, MoveChip, PercentBar, Skeleton, StatTile, StatusChip, ZBar, useSettled, type KVItem } from "./blocks";
 import { RankBlock } from "./LiveRankings";
 import { NewsBlock } from "./NewsBlock";
-import { Summary, useSummaryVariant } from "./Summary";
 import { Glance } from "./Glance";
 import dk from "@/components/desk/desk.module.css";
 import s from "./scout.module.css";
@@ -121,7 +120,6 @@ export function PlayerSheet(props: PlayerSheetProps) {
   const status = usePlayerStatusQuery(id);
   const ownership = usePlayerOwnershipQuery(id);
   const tz = useViewerZone();
-  const summary = useSummaryVariant();
   const newsRef = useRef<HTMLDivElement>(null);
   // While flipping through the pool with the arrow keys the extras wait until
   // the sheet rests on a player: four requests a flip, not eleven. A click, a
@@ -278,7 +276,7 @@ export function PlayerSheet(props: PlayerSheetProps) {
         </div>
       </header>
 
-      {summary === "d" && logs.length ? (
+      {logs.length ? (
         <Glance
           key={id}
           playerId={id}
@@ -297,17 +295,6 @@ export function PlayerSheet(props: PlayerSheetProps) {
           settled={settled}
           open={open}
           onAllNews={() => newsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-        />
-      ) : summary && summary !== "d" && logs.length ? (
-        <Summary
-          variant={summary as "a" | "b" | "c"}
-          logs={logs}
-          seasonLine={seasonLine}
-          team={team}
-          status={status.data}
-          next={schedule.data?.schedule ?? []}
-          rank={rank.data?.[liveBoard]?.rank ?? null}
-          open={open}
         />
       ) : null}
 
@@ -506,8 +493,9 @@ export function PlayerSheet(props: PlayerSheetProps) {
         </Block>
       </div>
 
-      {/* DRAFT: with a summary on top, its Next line stands in for Next up, and Trend repeats Form, the rank block and the owned chip. */}
-      {summary ? null : (
+      {/* The summary's Next line stands in for Next up, and its slider and owned
+          figure for Trend. A player with no games this season has no summary. */}
+      {logs.length ? null : (
       <div className={s.two}>
         <Block title="Next up" note={team ? `${team} · next ${schedule.data?.schedule.length ?? 7}` : undefined}>
           {schedule.data?.schedule.length ? (

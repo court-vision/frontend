@@ -9913,6 +9913,11 @@ export interface components {
              */
             min: number;
             /**
+             * Opp Score
+             * @description The opponent's final score; null until the game is final or when the game is unknown
+             */
+            opp_score: number | null;
+            /**
              * Opponent
              * @description Opponent team abbreviation
              */
@@ -9932,6 +9937,11 @@ export interface components {
              * @description Steals
              */
             stl: number;
+            /**
+             * Team Score
+             * @description His team's final score; null until the game is final or when the game is unknown
+             */
+            team_score: number | null;
             /**
              * Tov
              * @description Turnovers

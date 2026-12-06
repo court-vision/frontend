@@ -1,24 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
-import { useQueries } from "@tanstack/react-query";
 import { TeamLogo } from "@/components/desk/TeamLogo";
-import { gamesKeys } from "@/hooks/useGames";
 import { usePlayerNewsQuery } from "@/hooks/usePlayerNews";
 import { useViewerZone } from "@/hooks/useViewerZone";
-import { apiClient } from "@/lib/api";
 import { kindLabel, newsAge, newsStories } from "@/lib/player-news";
 import { averageLine, dow, fmtDelta, fmtPct, fmtStat, gameFocus, monthDay, deltaSign, type Focus, type StatLine, type Window } from "@/lib/scout";
-import { windowGames } from "@/lib/statWindow";
-import type { GamesOnDateData, ScheduleGame } from "@/types/games";
+import { MESH, dayAt, dayIndex, gameResult, gamesFrom, meshParts, meshRange, niceStep, spanDays, startFor } from "@/lib/scout-glance";
+import type { ScheduleGame } from "@/types/games";
 import type { GameLog, PlayerStatusData } from "@/types/player";
 import { StatusChip } from "./blocks";
 import g from "./glance.module.css";
 
-// DRAFT (?sum=d): the summary James laid out on 2026-12-06. The newest story,
-// his rank and averages, a last-N-days slider on the border, then the games
-// in that span twice: a chart of what each stat was worth and their box scores.
+// The player sheet's summary, laid out by James on 2026-12-06: the newest story,
+// his rank and averages, a last-N-days slider on the border, then the games in
+// that span twice: a chart of what each stat was worth, and their box scores.
 
 export interface GlanceProps {
   playerId: number;
@@ -40,64 +37,8 @@ export interface GlanceProps {
   onAllNews: () => void;
 }
 
-const DAY = 86_400_000;
-const dayMs = (d: string) => Date.parse(`${d}T00:00:00Z`);
-const DEFAULT_DAYS = 14;
 /** At or under this many games each stat gets its own bar. */
 const SPLIT_AT = 5;
-
-// ---------------------------------------------------------------------------
-// What each stat was worth: the house formula, one term per stat
-// pts + reb + 2ast + 4stl + 4blk - 2to + 3pm + (2fgm - fga) + (ftm - fta)
-// ---------------------------------------------------------------------------
-
-interface MeshCat {
-  key: string;
-  label: string;
-  worth: (x: GameLog) => number;
-  raw: (x: GameLog) => string;
-}
-
-export const MESH: MeshCat[] = [
-  { key: "pts", label: "PTS", worth: (x) => x.pts, raw: (x) => `${x.pts}` },
-  { key: "reb", label: "REB", worth: (x) => x.reb, raw: (x) => `${x.reb}` },
-  { key: "ast", label: "AST", worth: (x) => 2 * x.ast, raw: (x) => `${x.ast}` },
-  { key: "stl", label: "STL", worth: (x) => 4 * x.stl, raw: (x) => `${x.stl}` },
-  { key: "blk", label: "BLK", worth: (x) => 4 * x.blk, raw: (x) => `${x.blk}` },
-  { key: "fg3m", label: "3PM", worth: (x) => x.fg3m, raw: (x) => `${x.fg3m}` },
-  { key: "shot", label: "Shooting", worth: (x) => 2 * x.fgm - x.fga + x.ftm - x.fta, raw: (x) => `${x.fgm}/${x.fga} FG, ${x.ftm}/${x.fta} FT` },
-  { key: "tov", label: "TO", worth: (x) => -2 * x.tov, raw: (x) => `${x.tov}` },
-];
-
-interface Result {
-  won: boolean;
-  us: number;
-  them: number;
-}
-
-/** Each game's final score, from the nights the slate already reads. */
-function useResults(logs: GameLog[], team: string | null): Map<string, Result> {
-  const dates = useMemo(() => [...new Set(logs.map((x) => x.date))], [logs]);
-  const nights = useQueries({
-    queries: dates.map((date) => ({
-      queryKey: gamesKeys.onDate(date),
-      queryFn: ({ signal }: { signal: AbortSignal }) => apiClient.getGamesOnDate(date, { signal }),
-      staleTime: 1000 * 60 * 30,
-      enabled: !!team,
-    })),
-  });
-  const out = new Map<string, Result>();
-  logs.forEach((log) => {
-    const night = nights[dates.indexOf(log.date)]?.data as GamesOnDateData | null | undefined;
-    const game = night?.games?.find((x) => (log.game_id && x.game_id === log.game_id) || ((x.home_team === team || x.away_team === team) && (x.home_team === log.opponent || x.away_team === log.opponent)));
-    if (!game || game.home_score == null || game.away_score == null || game.status !== "final") return;
-    const home = game.home_team === team;
-    const us = home ? game.home_score : game.away_score;
-    const them = home ? game.away_score : game.home_score;
-    out.set(`${log.date}-${log.game_id}`, { won: us > them, us, them });
-  });
-  return out;
-}
 
 const keyOf = (x: GameLog) => `${x.date}-${x.game_id}`;
 const where = (x: GameLog) => (x.home === false ? "@" : "vs");
@@ -128,38 +69,25 @@ function useMinute(): number {
 export function Glance(props: GlanceProps) {
   const { playerId, name, logs, seasonLine, window, today, team, status, next, rank, espnRank, owned, owned7d, settled, open, onAllNews } = props;
 
-  // ---- the span: a start day from his first game to today, one day a step
+  // ---- the span: a start day from his first game to today, one day a step.
+  // The page's window is a separate control, but changing it moves the slider
+  // to the same span (James's rule); the slider never moves the page.
   const first = logs[0].date;
-  const total = Math.max(1, Math.round((dayMs(today) - dayMs(first)) / DAY) + 1);
-  const idxOf = useCallback((d: string) => Math.max(0, Math.round((dayMs(d) - dayMs(first)) / DAY)), [first]);
-  const startFor = (w: Window | "default"): number => {
-    if (w === "season") return 0;
-    if (w === "default") {
-      const s14 = Math.max(0, total - DEFAULT_DAYS);
-      const inIt = logs.filter((x) => idxOf(x.date) >= s14).length;
-      // Two weeks, reaching back to his fifth-latest game when he played fewer than three in them.
-      return inIt >= 3 ? s14 : idxOf(logs[Math.max(0, logs.length - 5)].date);
-    }
-    const k = windowGames(w) ?? logs.length;
-    return idxOf(logs[Math.max(0, logs.length - k)].date);
-  };
-  const [start, setStart] = useState(() => startFor("default"));
-  const lastWindow = useRef(window);
-  useEffect(() => {
-    if (lastWindow.current === window) return;
-    lastWindow.current = window;
-    setStart(startFor(window));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [window]);
+  const total = spanDays(first, today);
+  const [start, setStart] = useState(() => startFor(logs, today, "default"));
+  const [lastWindow, setLastWindow] = useState(window);
+  if (lastWindow !== window) {
+    setLastWindow(window);
+    setStart(startFor(logs, today, window));
+  }
 
   const days = total - start;
-  const games = useMemo(() => logs.filter((x) => idxOf(x.date) >= start), [logs, start, idxOf]); // oldest first
+  const games = useMemo(() => gamesFrom(logs, start), [logs, start]); // oldest first
   const line = useMemo(() => averageLine(games), [games]);
-  const results = useResults(logs.slice(-30), team);
   const [hover, setHover] = useState<string | null>(null);
   const shown = games.find((x) => keyOf(x) === hover) ?? games[games.length - 1] ?? null;
   const openGame = (x: GameLog) => open(gameFocus(x.date, x.game_id, x.home === false ? team ?? "" : x.opponent ?? "", x.home === false ? x.opponent ?? "" : team ?? ""));
-  const fromText = monthDay(new Date(dayMs(first) + start * DAY).toISOString().slice(0, 10));
+  const fromText = monthDay(dayAt(first, start));
 
   // ---- news
   const news = usePlayerNewsQuery(playerId, settled);
@@ -259,7 +187,7 @@ export function Glance(props: GlanceProps) {
           <div className={g.track}>
             <span className={g.trackOn} style={{ left: `calc(8px + (100% - 16px) * ${pctPos(start)})` }} />
             {logs.map((x) => (
-              <span key={keyOf(x)} className={g.tick} data-in={idxOf(x.date) >= start} style={{ left: `calc(8px + (100% - 16px) * ${pctPos(idxOf(x.date))})` }} />
+              <span key={keyOf(x)} className={g.tick} data-in={dayIndex(first, x.date) >= start} style={{ left: `calc(8px + (100% - 16px) * ${pctPos(dayIndex(first, x.date))})` }} />
             ))}
             <input
               type="range"
@@ -340,7 +268,7 @@ export function Glance(props: GlanceProps) {
                 </thead>
                 <tbody>
                   {[...games].reverse().map((x) => {
-                    const r = results.get(keyOf(x));
+                    const r = gameResult(x);
                     return (
                       <tr key={keyOf(x)} data-on={hover === keyOf(x)} onMouseEnter={() => setHover(keyOf(x))} onMouseLeave={() => setHover(null)} onClick={() => openGame(x)}>
                         <td className={g.text}>{monthDay(x.date)}</td>
@@ -382,7 +310,7 @@ export function Glance(props: GlanceProps) {
             <span className={g.key}>Next</span>
             {next.length
               ? next.slice(0, 4).map((n) => (
-                  <span key={n.date} className={g.footGame}>
+                  <span key={n.date} className={g.footGame} title={n.opponent_def_rating != null ? `${n.opponent} defensive rating ${n.opponent_def_rating.toFixed(1)}` : undefined}>
                     {dow(n.date)} {n.home ? "vs" : "@"} <TeamLogo abbrev={n.opponent} size={14} /> {n.opponent}
                     {n.back_to_back ? <span className={g.b2b}>B2B</span> : null}
                   </span>
@@ -431,24 +359,11 @@ function Mesh({ games, mean, hover, setHover, onOpen }: { games: GameLog[]; mean
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
 
-  const parts = games.map((x) => MESH.map((c) => c.worth(x)));
-  let hi = 1;
-  let lo = 0;
-  parts.forEach((p) => {
-    if (split) {
-      p.forEach((v) => {
-        hi = Math.max(hi, v);
-        lo = Math.min(lo, v);
-      });
-    } else {
-      hi = Math.max(hi, p.filter((v) => v > 0).reduce((a, b) => a + b, 0));
-      lo = Math.min(lo, p.filter((v) => v < 0).reduce((a, b) => a + b, 0));
-    }
-  });
-  if (!split && mean != null) hi = Math.max(hi, mean);
-  const step = niceStep((hi - lo) / 4);
-  hi = Math.ceil(hi / step) * step;
-  lo = Math.floor(lo / step) * step;
+  const parts = games.map(meshParts);
+  const range = meshRange(games, split, mean);
+  const step = niceStep((range.hi - range.lo) / 4);
+  const hi = Math.ceil(range.hi / step) * step;
+  const lo = Math.floor(range.lo / step) * step;
   const y = (v: number) => pad.top + ((hi - v) / (hi - lo)) * plotH;
   const slot = plotW / games.length;
   const ticks: number[] = [];
@@ -489,9 +404,7 @@ function Mesh({ games, mean, hover, setHover, onOpen }: { games: GameLog[]; mean
               const bw = Math.min(24, slot * 0.62);
               let up = 0;
               let down = 0;
-              const order = [0, 1, 2, 3, 4, 5, 6, 7];
-              order.forEach((j) => {
-                const v = p[j];
+              p.forEach((v, j) => {
                 if (v === 0) return;
                 const from = v > 0 ? up : down;
                 const to = from + v;
@@ -528,10 +441,4 @@ function Mesh({ games, mean, hover, setHover, onOpen }: { games: GameLog[]; mean
       ) : null}
     </div>
   );
-}
-
-function niceStep(raw: number): number {
-  const p = Math.pow(10, Math.floor(Math.log10(Math.max(raw, 1e-9))));
-  const m = raw / p;
-  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
 }

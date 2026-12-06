@@ -16089,6 +16089,18 @@
             "title": "Min",
             "type": "integer"
           },
+          "opp_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The opponent's final score; null until the game is final or when the game is unknown",
+            "title": "Opp Score"
+          },
           "opponent": {
             "anyOf": [
               {
@@ -16116,6 +16128,18 @@
             "title": "Stl",
             "type": "integer"
           },
+          "team_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "His team's final score; null until the game is final or when the game is unknown",
+            "title": "Team Score"
+          },
           "tov": {
             "description": "Turnovers",
             "title": "Tov",
@@ -16127,6 +16151,8 @@
           "game_id",
           "opponent",
           "home",
+          "team_score",
+          "opp_score",
           "fpts",
           "pts",
           "reb",
