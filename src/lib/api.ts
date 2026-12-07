@@ -58,6 +58,8 @@ import type { TeamsOverviewData, TeamsOverviewResponse } from "@/types/team-over
 import type {
   LeagueProjectionData,
   LeagueProjectionResponse,
+  LeagueTradesData,
+  LeagueTradesResponse,
   LeagueValuesData,
   LeagueValuesResponse,
   StreamingLineData,
@@ -409,6 +411,21 @@ class ApiClient {
   /** The streaming line over a window of up to four matchups, and each of the team's players against it. */
   async getStreamingLine(getToken: GetTokenFn, teamId: number, window: ValueWindowKey, opts?: RequestOptions): Promise<StreamingLineData> {
     const env = await fetchJson<StreamingLineResponse>(`${TEAMS_API}/${teamId}/league/streaming-line?window=${window}`, {
+      ...opts,
+      getToken,
+      timeoutMs: LEAGUE_READ_TIMEOUT_MS,
+    });
+    return unwrap(env);
+  }
+
+  /**
+   * The trades both teams gain from over a window, best for you first (the Team desk). `partner`
+   * (a league team id) searches that team only. Nothing here sends a trade.
+   */
+  async getLeagueTrades(getToken: GetTokenFn, teamId: number, window: ValueWindowKey, partner: number | null, opts?: RequestOptions): Promise<LeagueTradesData> {
+    const q = new URLSearchParams({ window });
+    if (partner != null) q.set("partner", String(partner));
+    const env = await fetchJson<LeagueTradesResponse>(`${TEAMS_API}/${teamId}/league/trades?${q}`, {
       ...opts,
       getToken,
       timeoutMs: LEAGUE_READ_TIMEOUT_MS,

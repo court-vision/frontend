@@ -339,6 +339,7 @@
 }
 .paneLine {
   background: var(--surface);
+  border-right: 0;
 }
 .phead {
   display: flex;
@@ -709,6 +710,155 @@
   min-width: 0;
 }
 
+/* trades both teams gain from */
+
+.paneTrades {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  border-right: 0;
+}
+.partnerPick {
+  height: 24px;
+  max-width: 220px;
+  margin: -4px 0 -4px 4px;
+  padding: 0 24px 0 8px;
+  border-radius: calc(5px * var(--round, 1));
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%), linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
+  background-position: calc(100% - 13px) 10px, calc(100% - 9px) 10px;
+  background-size: 4px 4px, 4px 4px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.partnerPick:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.partnerPick:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.tradeWarn {
+  margin: 0;
+  padding: 9px 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+  border-bottom: 1px solid var(--line);
+}
+.tradeFirst {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 16px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.pickups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pickup {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.pickup b {
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.pickup b small {
+  margin-left: 1px;
+  font-weight: 400;
+  color: var(--text-3);
+}
+.tradeFirstNote {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.tradeScroll {
+  overflow-x: auto;
+}
+.tradeTable td {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+.tradeTable .partnerCell {
+  width: 1%;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--desk-sans), ui-sans-serif, system-ui, sans-serif;
+  color: var(--text-2);
+}
+.movers {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 2px 6px;
+}
+.mover {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--desk-sans), ui-sans-serif, system-ui, sans-serif;
+}
+.plus {
+  color: var(--text-3);
+}
+.kindChip {
+  height: 16px;
+  margin-left: 8px;
+  padding: 0 5px;
+  font-size: 9.5px;
+}
+.tradeTable .hug {
+  width: 1%;
+}
+.tradeTable .alsoCell {
+  width: 100%;
+  white-space: normal;
+  font-family: var(--desk-sans), ui-sans-serif, system-ui, sans-serif;
+  font-size: 11.5px;
+  color: var(--text-3);
+  min-width: 200px;
+}
+.also .mover {
+  color: var(--text-2);
+}
+.tradeEmpty {
+  margin: 0;
+  padding: 14px 16px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.tradeFoot {
+  padding: 10px 16px 12px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+.tradeFoot p {
+  margin: 0 0 4px;
+}
+.tradeSummary {
+  color: var(--text-2);
+}
+
 /* the reads' notes */
 
 .notes {
@@ -759,6 +909,9 @@
   .paneLine {
     border-top: 0;
   }
+  .paneTrades {
+    border-top: 0;
+  }
   .legend {
     margin-left: 0;
   }
@@ -790,6 +943,63 @@
   }
   .psub {
     margin-left: 0;
+  }
+  /* a trade in three lines: its partner and gains, the deal, what else it has either side do */
+  .tradeTable thead {
+    display: none;
+  }
+  .tradeTable tbody tr {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "partner partner partner you them"
+      "give arrow get get get"
+      "also also also also also";
+    gap: 3px 8px;
+    padding: 8px 16px;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  }
+  .tradeTable tbody td,
+  .tradeTable tbody td:first-child,
+  .tradeTable tbody td:last-child {
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  .tradeTable .hug,
+  .tradeTable .tdPartner {
+    width: auto;
+    max-width: none;
+  }
+  .tradeTable .tdPartner {
+    grid-area: partner;
+  }
+  .tradeTable .tdGive {
+    grid-area: give;
+  }
+  .tradeTable .tdArrow {
+    grid-area: arrow;
+  }
+  .tradeTable .tdGet {
+    grid-area: get;
+  }
+  .tradeTable .alsoCell {
+    grid-area: also;
+    width: auto;
+  }
+  .tradeTable .alsoCell:has(> .dim) {
+    display: none;
+  }
+  .tradeTable .tdYou {
+    grid-area: you;
+  }
+  .tradeTable .tdThem {
+    grid-area: them;
+  }
+  .tdYou::before,
+  .tdThem::before {
+    content: attr(data-label) " ";
+    color: var(--text-3);
   }
   /* the league's average and the bar give way: the difference says both */
   .tierTable td:nth-child(4),

@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { apiClient } from "@/lib/api";
-import type { LeagueProjectionData, LeagueValuesData, StreamingLineData, ValueWindowKey } from "@/types/team-desk";
+import type { LeagueProjectionData, LeagueTradesData, LeagueValuesData, StreamingLineData, ValueWindowKey } from "@/types/team-desk";
 
 export const teamDeskKeys = {
   all: ["team-desk"] as const,
@@ -12,6 +12,9 @@ export const teamDeskKeys = {
   /** Every window's streaming line: invalidated when a protection changes which spots it may stream. */
   lines: (teamId: number) => [...teamDeskKeys.team(teamId), "line"] as const,
   line: (teamId: number, window: ValueWindowKey) => [...teamDeskKeys.lines(teamId), window] as const,
+  /** Every trade search: invalidated when a protection changes which players may be offered. */
+  tradeSearches: (teamId: number) => [...teamDeskKeys.team(teamId), "trades"] as const,
+  trades: (teamId: number, window: ValueWindowKey, partner: number | null) => [...teamDeskKeys.tradeSearches(teamId), window, partner ?? "all"] as const,
 };
 
 /**
@@ -54,6 +57,20 @@ export function useStreamingLineQuery(teamId: number | null, window: ValueWindow
     queryKey: teamDeskKeys.line(teamId!, window!),
     queryFn: ({ signal }) => apiClient.getStreamingLine(getToken, teamId!, window!, { signal }),
     enabled: enabled && !!teamId && !!window && isSignedIn === true,
+    staleTime: KEEP_MS,
+    gcTime: KEEP_MS,
+    placeholderData: (prev, query) => (query?.queryKey[1] === teamId ? keepPreviousData(prev) : undefined),
+    meta: { toast: false },
+  });
+}
+
+/** The trades both teams gain from over a window, with every team or one (`partner`). */
+export function useLeagueTradesQuery(teamId: number | null, window: ValueWindowKey, partner: number | null, enabled = true) {
+  const { getToken, isSignedIn } = useAuth();
+  return useQuery<LeagueTradesData>({
+    queryKey: teamDeskKeys.trades(teamId!, window, partner),
+    queryFn: ({ signal }) => apiClient.getLeagueTrades(getToken, teamId!, window, partner, { signal }),
+    enabled: enabled && !!teamId && isSignedIn === true,
     staleTime: KEEP_MS,
     gcTime: KEEP_MS,
     placeholderData: (prev, query) => (query?.queryKey[1] === teamId ? keepPreviousData(prev) : undefined),

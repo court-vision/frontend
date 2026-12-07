@@ -7,6 +7,8 @@
  *   priced over a window of matchups, and each roster's tiers against the league's.
  * - `GET /teams/{id}/league/streaming-line?window=`: the points per game of the free agents
  *   optimal streaming picks up, and each of your players against it (up to four matchups).
+ * - `GET /teams/{id}/league/trades?window=&partner=`: the trades both teams gain from over a
+ *   window, best for you first, after the free-agent moves each side would make on its own.
  */
 import type { components } from "./generated/api";
 
@@ -28,6 +30,14 @@ export type StreamingLineData = S["StreamingLineData"];
 export type StreamingLineResponse = S["StreamingLineResp"];
 export type MatchupStreamingLine = S["MatchupStreamingLine"];
 export type LinePlayerValue = S["LinePlayerValue"];
+
+export type LeagueTradesData = S["LeagueTradesData"];
+export type LeagueTradesResponse = S["LeagueTradesResp"];
+export type FoundTrade = S["FoundTrade"];
+export type MovePlayer = S["MovePlayer"];
+export type FreeAgentMove = S["FreeAgentMove"];
+export type PartnerFreeAgentMove = S["PartnerFreeAgentMove"];
+export type TradeWindow = S["TradeWindow"];
 
 /** The preset windows both priced reads take. */
 export type ValueWindowKey = NonNullable<StreamingLineData["key"]>;

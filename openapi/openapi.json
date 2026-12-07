@@ -15646,6 +15646,177 @@
         "title": "FantasyProvider",
         "type": "string"
       },
+      "FoundTrade": {
+        "properties": {
+          "add": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MovePlayer"
+            },
+            "title": "Add",
+            "type": "array"
+          },
+          "drop": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MovePlayer"
+            },
+            "title": "Drop",
+            "type": "array"
+          },
+          "get": {
+            "items": {
+              "$ref": "#/components/schemas/MovePlayer"
+            },
+            "title": "Get",
+            "type": "array"
+          },
+          "give": {
+            "items": {
+              "$ref": "#/components/schemas/MovePlayer"
+            },
+            "title": "Give",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "partner_adds": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MovePlayer"
+            },
+            "title": "Partner Adds",
+            "type": "array"
+          },
+          "partner_drops": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MovePlayer"
+            },
+            "title": "Partner Drops",
+            "type": "array"
+          },
+          "partner_league_team_id": {
+            "title": "Partner League Team Id",
+            "type": "integer"
+          },
+          "partner_name": {
+            "title": "Partner Name",
+            "type": "string"
+          },
+          "them_gain": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Them Gain"
+          },
+          "them_gain_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Them Gain Week"
+          },
+          "you_gain": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "You Gain"
+          },
+          "you_gain_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "You Gain Week"
+          }
+        },
+        "required": [
+          "kind",
+          "partner_league_team_id",
+          "partner_name",
+          "give",
+          "get",
+          "add",
+          "drop",
+          "partner_adds",
+          "partner_drops",
+          "you_gain",
+          "them_gain",
+          "you_gain_week",
+          "them_gain_week"
+        ],
+        "title": "FoundTrade",
+        "type": "object"
+      },
+      "FreeAgentMove": {
+        "description": "A free-agent move a side gains from without any trade: the trades count from after it.",
+        "properties": {
+          "add": {
+            "$ref": "#/components/schemas/MovePlayer"
+          },
+          "drop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MovePlayer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gain": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gain"
+          },
+          "gain_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gain Week"
+          }
+        },
+        "required": [
+          "add",
+          "drop",
+          "gain",
+          "gain_week"
+        ],
+        "title": "FreeAgentMove",
+        "type": "object"
+      },
       "GameDetailData": {
         "description": "One game as it stood at its last read: the final buzzer, for a game that is over.",
         "properties": {
@@ -17435,6 +17606,211 @@
         "title": "LeagueInfoWrite",
         "type": "object"
       },
+      "LeagueMoveReq": {
+        "description": "A move by ESPN ids: yours out (`give` in a trade, `drop` to waivers), others in (`get`\nfrom the trade partner, `add` from the free agents).",
+        "properties": {
+          "add": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 4,
+            "title": "Add",
+            "type": "array"
+          },
+          "drop": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 4,
+            "title": "Drop",
+            "type": "array"
+          },
+          "get": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 4,
+            "title": "Get",
+            "type": "array"
+          },
+          "give": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 4,
+            "title": "Give",
+            "type": "array"
+          },
+          "partner_league_team_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner League Team Id"
+          }
+        },
+        "title": "LeagueMoveReq",
+        "type": "object"
+      },
+      "LeagueMoveTestData": {
+        "properties": {
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "from_day": {
+            "title": "From Day",
+            "type": "string"
+          },
+          "in_playoffs": {
+            "default": false,
+            "title": "In Playoffs",
+            "type": "boolean"
+          },
+          "incomplete_weeks": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Incomplete Weeks",
+            "type": "array"
+          },
+          "league_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "League Name"
+          },
+          "matchups": {
+            "items": {
+              "$ref": "#/components/schemas/MoveMatchup"
+            },
+            "title": "Matchups",
+            "type": "array"
+          },
+          "move": {
+            "$ref": "#/components/schemas/MoveSummary"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SideChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "projection_as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projection As Of"
+          },
+          "simulations": {
+            "title": "Simulations",
+            "type": "integer"
+          },
+          "today": {
+            "title": "Today",
+            "type": "string"
+          },
+          "you": {
+            "$ref": "#/components/schemas/SideChange"
+          }
+        },
+        "required": [
+          "league_name",
+          "format",
+          "today",
+          "projection_as_of",
+          "from_day",
+          "move",
+          "you",
+          "partner",
+          "matchups",
+          "simulations",
+          "in_playoffs",
+          "incomplete_weeks",
+          "notes"
+        ],
+        "title": "LeagueMoveTestData",
+        "type": "object"
+      },
+      "LeagueMoveTestResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeagueMoveTestData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "LeagueMoveTestResp",
+        "type": "object"
+      },
       "LeagueProjectionData": {
         "properties": {
           "benchmarks": {
@@ -17812,6 +18188,184 @@
           "timestamp"
         ],
         "title": "LeagueSyncResp",
+        "type": "object"
+      },
+      "LeagueTradesData": {
+        "properties": {
+          "both_gain": {
+            "title": "Both Gain",
+            "type": "integer"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "free_agent_moves": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FreeAgentMove"
+            },
+            "title": "Free Agent Moves",
+            "type": "array"
+          },
+          "from_day": {
+            "title": "From Day",
+            "type": "string"
+          },
+          "league_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "League Name"
+          },
+          "min_gain_week": {
+            "title": "Min Gain Week",
+            "type": "number"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "partner_free_agent_moves": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PartnerFreeAgentMove"
+            },
+            "title": "Partner Free Agent Moves",
+            "type": "array"
+          },
+          "projection_as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projection As Of"
+          },
+          "protected": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Protected",
+            "type": "array"
+          },
+          "protections_read": {
+            "default": true,
+            "title": "Protections Read",
+            "type": "boolean"
+          },
+          "today": {
+            "title": "Today",
+            "type": "string"
+          },
+          "trades": {
+            "items": {
+              "$ref": "#/components/schemas/FoundTrade"
+            },
+            "title": "Trades",
+            "type": "array"
+          },
+          "tried": {
+            "title": "Tried",
+            "type": "integer"
+          },
+          "valued": {
+            "title": "Valued",
+            "type": "integer"
+          },
+          "window": {
+            "$ref": "#/components/schemas/TradeWindow"
+          }
+        },
+        "required": [
+          "league_name",
+          "format",
+          "today",
+          "projection_as_of",
+          "from_day",
+          "window",
+          "trades",
+          "free_agent_moves",
+          "partner_free_agent_moves",
+          "tried",
+          "valued",
+          "both_gain",
+          "complete",
+          "min_gain_week",
+          "protected",
+          "protections_read",
+          "notes"
+        ],
+        "title": "LeagueTradesData",
+        "type": "object"
+      },
+      "LeagueTradesResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeagueTradesData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "LeagueTradesResp",
         "type": "object"
       },
       "LeagueValuesData": {
@@ -22331,6 +22885,62 @@
         "title": "MatchupTeamResp",
         "type": "object"
       },
+      "MatchupView": {
+        "properties": {
+          "opponent_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opponent Score"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "win_chance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Win Chance"
+          },
+          "you": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "You"
+          }
+        },
+        "required": [
+          "you",
+          "rank",
+          "opponent_score",
+          "win_chance"
+        ],
+        "title": "MatchupView",
+        "type": "object"
+      },
       "MockAdvanceRequest": {
         "description": "How far to play the draft forward.",
         "properties": {
@@ -22485,6 +23095,101 @@
           "timestamp"
         ],
         "title": "MockAdvanceResponse",
+        "type": "object"
+      },
+      "MoveMatchup": {
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/MatchupView"
+          },
+          "before": {
+            "$ref": "#/components/schemas/MatchupView"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "matchup": {
+            "title": "Matchup",
+            "type": "integer"
+          },
+          "opponent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opponent"
+          },
+          "opponent_league_team_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opponent League Team Id"
+          },
+          "playoffs": {
+            "default": false,
+            "title": "Playoffs",
+            "type": "boolean"
+          },
+          "schedule_incomplete": {
+            "default": false,
+            "title": "Schedule Incomplete",
+            "type": "boolean"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "weeks": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "matchup",
+          "status",
+          "playoffs",
+          "weeks",
+          "start",
+          "end",
+          "schedule_incomplete",
+          "opponent",
+          "opponent_league_team_id",
+          "before",
+          "after"
+        ],
+        "title": "MoveMatchup",
         "type": "object"
       },
       "MoveOutcome": {
@@ -22721,6 +23426,118 @@
         "title": "MoveOutcomePlayer",
         "type": "object"
       },
+      "MovePlayer": {
+        "properties": {
+          "espn_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espn Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nba_team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nba Team"
+          },
+          "per_game": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Game"
+          },
+          "player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Id"
+          },
+          "positions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "projected": {
+            "default": true,
+            "title": "Projected",
+            "type": "boolean"
+          },
+          "season_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Value"
+          },
+          "slot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot"
+          },
+          "window_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Value"
+          }
+        },
+        "required": [
+          "name",
+          "espn_id",
+          "player_id",
+          "nba_team",
+          "positions",
+          "slot",
+          "per_game",
+          "season_value",
+          "window_value",
+          "projected"
+        ],
+        "title": "MovePlayer",
+        "type": "object"
+      },
       "MoveSourceSummary": {
         "properties": {
           "ahead": {
@@ -22809,6 +23626,98 @@
           "categories_lost"
         ],
         "title": "MoveSourceSummary",
+        "type": "object"
+      },
+      "MoveSummary": {
+        "properties": {
+          "add": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MovePlayer"
+            },
+            "title": "Add",
+            "type": "array"
+          },
+          "drop": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MovePlayer"
+            },
+            "title": "Drop",
+            "type": "array"
+          },
+          "get": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MovePlayer"
+            },
+            "title": "Get",
+            "type": "array"
+          },
+          "give": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MovePlayer"
+            },
+            "title": "Give",
+            "type": "array"
+          },
+          "open_spots": {
+            "default": 0,
+            "title": "Open Spots",
+            "type": "integer"
+          },
+          "partner_adds": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MovePlayer"
+            },
+            "title": "Partner Adds",
+            "type": "array"
+          },
+          "partner_drops": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MovePlayer"
+            },
+            "title": "Partner Drops",
+            "type": "array"
+          },
+          "partner_league_team_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner League Team Id"
+          },
+          "partner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Name"
+          }
+        },
+        "required": [
+          "partner_league_team_id",
+          "partner_name",
+          "give",
+          "get",
+          "add",
+          "drop",
+          "partner_drops",
+          "partner_adds",
+          "open_spots"
+        ],
+        "title": "MoveSummary",
         "type": "object"
       },
       "NBATeamLiveGameData": {
@@ -25316,6 +26225,63 @@
           "rankings"
         ],
         "title": "PageTarget",
+        "type": "object"
+      },
+      "PartnerFreeAgentMove": {
+        "properties": {
+          "add": {
+            "$ref": "#/components/schemas/MovePlayer"
+          },
+          "drop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MovePlayer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gain": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gain"
+          },
+          "gain_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gain Week"
+          },
+          "partner_league_team_id": {
+            "title": "Partner League Team Id",
+            "type": "integer"
+          },
+          "partner_name": {
+            "title": "Partner Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "add",
+          "drop",
+          "gain",
+          "gain_week",
+          "partner_league_team_id",
+          "partner_name"
+        ],
+        "title": "PartnerFreeAgentMove",
         "type": "object"
       },
       "PercentileData": {
@@ -31571,6 +32537,129 @@
         "title": "SeasonSummaryResp",
         "type": "object"
       },
+      "SideChange": {
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/SideNumbers"
+          },
+          "before": {
+            "$ref": "#/components/schemas/SideNumbers"
+          },
+          "change": {
+            "$ref": "#/components/schemas/SideNumbers"
+          },
+          "league_team_id": {
+            "title": "League Team Id",
+            "type": "integer"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "league_team_id",
+          "team_name",
+          "before",
+          "after",
+          "change"
+        ],
+        "title": "SideChange",
+        "type": "object"
+      },
+      "SideNumbers": {
+        "description": "One team's projection: points a week (regular season, playoffs) and rank among the\nleague's rosters (1 = most), projected wins, playoff and title odds.",
+        "properties": {
+          "playoff_odds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playoff Odds"
+          },
+          "playoff_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playoff Rank"
+          },
+          "playoff_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playoff Week"
+          },
+          "projected_wins": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected Wins"
+          },
+          "regular_season_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regular Season Rank"
+          },
+          "regular_season_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regular Season Week"
+          },
+          "title_odds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Odds"
+          }
+        },
+        "required": [
+          "regular_season_week",
+          "regular_season_rank",
+          "playoff_week",
+          "playoff_rank",
+          "projected_wins",
+          "playoff_odds",
+          "title_odds"
+        ],
+        "title": "SideNumbers",
+        "type": "object"
+      },
       "SlimGene-Input": {
         "properties": {
           "Additions": {
@@ -34927,6 +36016,79 @@
           "fg3m"
         ],
         "title": "TopPerformer",
+        "type": "object"
+      },
+      "TradeWindow": {
+        "properties": {
+          "days": {
+            "default": 0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "first_matchup": {
+            "title": "First Matchup",
+            "type": "integer"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "enum": [
+                  "this_week",
+                  "next_4",
+                  "to_playoffs",
+                  "playoffs",
+                  "rest_of_season"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "last_matchup": {
+            "title": "Last Matchup",
+            "type": "integer"
+          },
+          "playoffs": {
+            "default": false,
+            "title": "Playoffs",
+            "type": "boolean"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          }
+        },
+        "required": [
+          "key",
+          "first_matchup",
+          "last_matchup",
+          "start",
+          "end",
+          "days",
+          "playoffs"
+        ],
+        "title": "TradeWindow",
         "type": "object"
       },
       "TrendPeriod": {
@@ -42214,6 +43376,64 @@
         ]
       }
     },
+    "/v1/internal/teams/{team_id}/league/moves/test": {
+      "post": {
+        "description": "A trade, an add or a drop tested against the league: both teams' projected week and\nrank, playoff weeks, projected wins, playoff and title odds before and after, with your\nmatchups to come (ESPN points leagues). Never sends the move.",
+        "operationId": "test_team_league_move_v1_internal_teams__team_id__league_moves_test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeagueMoveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueMoveTestResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Test Team League Move",
+        "tags": [
+          "team management"
+        ]
+      }
+    },
     "/v1/internal/teams/{team_id}/league/projections": {
       "get": {
         "description": "Every roster in the team's league projected under the league's scoring, the league's\nprojections as the team's benchmark, and playoff odds (ESPN points leagues).",
@@ -42416,6 +43636,136 @@
           }
         ],
         "summary": "Sync Team League",
+        "tags": [
+          "team management"
+        ]
+      }
+    },
+    "/v1/internal/teams/{team_id}/league/trades": {
+      "get": {
+        "description": "The 1-for-1 and 2-for-1 trades with every other roster that both teams gain from over a\nwindow, best for you first; your protected players are never offered (ESPN points\nleagues). Never sends a trade.",
+        "operationId": "get_team_league_trades_v1_internal_teams__team_id__league_trades_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A preset window; rest_of_season when no matchups are given",
+            "in": "query",
+            "name": "window",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "this_week",
+                    "next_4",
+                    "to_playoffs",
+                    "playoffs",
+                    "rest_of_season"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A preset window; rest_of_season when no matchups are given",
+              "title": "Window"
+            }
+          },
+          {
+            "description": "The window's first matchup (wins over the preset)",
+            "in": "query",
+            "name": "first_matchup",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The window's first matchup (wins over the preset)",
+              "title": "First Matchup"
+            }
+          },
+          {
+            "description": "The window's last matchup",
+            "in": "query",
+            "name": "last_matchup",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The window's last matchup",
+              "title": "Last Matchup"
+            }
+          },
+          {
+            "description": "Search one team only, by its league team id",
+            "in": "query",
+            "name": "partner",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Search one team only, by its league team id",
+              "title": "Partner"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueTradesResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Team League Trades",
         "tags": [
           "team management"
         ]

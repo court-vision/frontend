@@ -10,7 +10,7 @@ import { SegRail } from "@/components/desk/SegRail";
 import { TeamSwitch, type DeskTeam } from "@/components/desk/TeamSwitch";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { useSelectedTeam } from "@/hooks/useSelectedTeam";
-import { useLeagueProjectionsQuery, useLeagueValuesQuery, useStreamingLineQuery } from "@/hooks/useTeamDesk";
+import { useLeagueProjectionsQuery, useLeagueTradesQuery, useLeagueValuesQuery, useStreamingLineQuery } from "@/hooks/useTeamDesk";
 import { teamName, teamTag } from "@/lib/account";
 import { toApiError, userMessage } from "@/lib/api-error";
 import {
@@ -22,6 +22,7 @@ import {
   startersOf,
   teamTracks,
   tierRows,
+  tradePartners,
   weekBars,
   windowDef,
   windowFromParam,
@@ -29,8 +30,8 @@ import {
 import type { TeamDemo } from "@/lib/team-desk-demo";
 import { useUIStore } from "@/stores/useUIStore";
 import { toScoringFormat } from "@/types/scoring";
-import type { LeagueProjectionData, LeagueValuesData, StreamingLineData, ValueWindowKey } from "@/types/team-desk";
-import { Pane, PaneError, PaneSkeleton, StreamLine, Tape, Tiers, Tracks } from "./Panels";
+import type { LeagueProjectionData, LeagueTradesData, LeagueValuesData, StreamingLineData, ValueWindowKey } from "@/types/team-desk";
+import { Pane, PaneError, PaneSkeleton, PartnerPick, StreamLine, Tape, Tiers, Trades, Tracks } from "./Panels";
 import { WeekChart } from "./WeekChart";
 import dk from "@/components/desk/desk.module.css";
 import s from "./team.module.css";
@@ -71,6 +72,15 @@ interface TeamModel {
   line: Read<StreamingLineData>;
   /** The window the line was asked for (the desk's, or the next four when the desk's is longer). */
   lineKey: ValueWindowKey;
+  trades: Read<LeagueTradesData>;
+  /** The team the trade finder searches alone (a league team id), when one is picked. */
+  partner: number | null;
+}
+
+/** A partner picked on the desk, for the team it was picked on: a league team id means nothing in another league. */
+export interface PartnerPickState {
+  teamId: number | null;
+  id: number;
 }
 
 const NOTHING = () => {};
@@ -83,7 +93,13 @@ function readOf<T>(q: { data: T | undefined; error: unknown; isLoading: boolean;
   return { data: q.data, error: q.error, loading: q.isLoading, fetching: q.isFetching, refetch: () => void q.refetch() };
 }
 
-function useLiveTeam(window: ValueWindowKey): TeamModel {
+/** The partner picked for this team, when it is still one of its league's other teams (unknown until the league is read). */
+function pickedPartner(pick: PartnerPickState | null, teamId: number | null, p: LeagueProjectionData | undefined): number | null {
+  if (!pick || pick.teamId !== teamId || !p) return null;
+  return p.teams.some((t) => !t.mine && t.league_team_id === pick.id) ? pick.id : null;
+}
+
+function useLiveTeam(window: ValueWindowKey, pick: PartnerPickState | null): TeamModel {
   const { isLoaded, isSignedIn } = useAuth();
   const selected = useSelectedTeam();
   const setSelectedTeam = useUIStore((st) => st.setSelectedTeam);
@@ -110,6 +126,8 @@ function useLiveTeam(window: ValueWindowKey): TeamModel {
   const lineKey = lineWindow(window, projections.data?.playoff_matchups.length ?? null);
   const values = useLeagueValuesQuery(teamId, window, on && !refused);
   const line = useStreamingLineQuery(teamId, lineKey, on && !refused);
+  const partner = pickedPartner(pick, teamId, projections.data);
+  const trades = useLeagueTradesQuery(teamId, window, partner, on && !refused);
 
   const status: TeamModel["status"] = !isLoaded
     ? "loading"
@@ -134,10 +152,12 @@ function useLiveTeam(window: ValueWindowKey): TeamModel {
     values: readOf(values),
     line: readOf(line),
     lineKey,
+    trades: readOf(trades),
+    partner,
   };
 }
 
-function useDemoTeam(window: ValueWindowKey): TeamModel {
+function useDemoTeam(window: ValueWindowKey, pick: PartnerPickState | null): TeamModel {
   const [demo, setDemo] = useState<TeamDemo | null>(null);
   const [team, setTeam] = useState<DeskTeam | null>(null);
   useEffect(() => {
@@ -154,6 +174,8 @@ function useDemoTeam(window: ValueWindowKey): TeamModel {
   const lineKey = lineWindow(window, demo?.projections.playoff_matchups.length ?? null);
   const values = useMemo(() => demo?.values(window), [demo, window]);
   const line = useMemo(() => demo?.line(lineKey) ?? undefined, [demo, lineKey]);
+  const partner = pickedPartner(pick, team?.id ?? null, demo?.projections);
+  const trades = useMemo(() => demo?.trades(window, partner), [demo, window, partner]);
   return {
     demo: true,
     status: demo ? "ready" : "loading",
@@ -166,6 +188,8 @@ function useDemoTeam(window: ValueWindowKey): TeamModel {
     values: idle(values),
     line: idle(line),
     lineKey,
+    trades: idle(trades),
+    partner,
   };
 }
 
@@ -183,20 +207,24 @@ export function TeamPage({ demo, initialWindow }: { demo: boolean; initialWindow
     const search = q.toString().replace(/(^|&)demo=(?=&|$)/, "$1demo");
     globalThis.history?.replaceState(globalThis.history.state, "", `${TEAM_DESK}?${search}`);
   }, []);
-  return demo ? <DemoTeam window={window} onWindow={onWindow} /> : <LiveTeam window={window} onWindow={onWindow} />;
+  const [pick, setPick] = useState<PartnerPickState | null>(null);
+  const props = { window, onWindow, pick, onPick: setPick };
+  return demo ? <DemoTeam {...props} /> : <LiveTeam {...props} />;
 }
 
 interface DeskProps {
   window: ValueWindowKey;
   onWindow: (w: ValueWindowKey) => void;
+  pick: PartnerPickState | null;
+  onPick: (pick: PartnerPickState | null) => void;
 }
 
 function LiveTeam(props: DeskProps) {
-  return <TeamDesk model={useLiveTeam(props.window)} {...props} />;
+  return <TeamDesk model={useLiveTeam(props.window, props.pick)} {...props} />;
 }
 
 function DemoTeam(props: DeskProps) {
-  return <TeamDesk model={useDemoTeam(props.window)} {...props} />;
+  return <TeamDesk model={useDemoTeam(props.window, props.pick)} {...props} />;
 }
 
 /** The reads' notes, each said once: two reads note the calendar's gap in their own words, so the first word of it stands. */
@@ -220,11 +248,11 @@ function Hero({ title, sub, children }: { title: string; sub: string; children?:
   );
 }
 
-function TeamDesk({ model, window, onWindow }: { model: TeamModel } & DeskProps) {
+function TeamDesk({ model, window, onWindow, onPick }: { model: TeamModel } & DeskProps) {
   const router = useRouter();
   const toggleTheme = useDeskTheme((st) => st.toggle);
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
-  const { demo, projections, values, line } = model;
+  const { demo, projections, values, line, trades } = model;
   const p = projections.data;
   const v = values.data;
   const def = windowDef(window);
@@ -236,12 +264,18 @@ function TeamDesk({ model, window, onWindow }: { model: TeamModel } & DeskProps)
   const tracks = useMemo(() => (v ? teamTracks(v, { starters, playoffTeams }) : null), [v, starters, playoffTeams]);
   const winRange = v ? { first: v.window.first_matchup, last: v.window.last_matchup } : null;
   const windowLabel = v ? `${matchupSpan(v.window.first_matchup, v.window.last_matchup)} · ${dayRange(v.window.start, v.window.end)}` : def.label;
+  const partners = useMemo(() => tradePartners(p), [p]);
+  const partner = partners.find((t) => t.id === model.partner) ?? null;
+  // Injuries the league's values know, for the players a trade moves
+  const injuries = useMemo(() => new Map((v?.players ?? []).filter((x) => x.espn_id != null).map((x) => [x.espn_id!, x.injury_status ?? null])), [v]);
+  const t = trades.data;
 
   const refetch = useCallback(() => {
     projections.refetch();
     values.refetch();
     line.refetch();
-  }, [projections, values, line]);
+    trades.refetch();
+  }, [projections, values, line, trades]);
 
   // ---- keys: 1 to 5 the window, T the theme
 
@@ -386,6 +420,23 @@ function TeamDesk({ model, window, onWindow }: { model: TeamModel } & DeskProps)
               <PaneSkeleton rows={9} />
             )}
           </Pane>
+
+          <Pane
+            title="Trades both teams gain from"
+            sub={t ? `${def.label.toLowerCase()} · ${dayRange(t.window.start, t.window.end)} · 1-for-1 and 2-for-1` : def.label.toLowerCase()}
+            tools={<PartnerPick partners={partners} partner={model.partner} onPartner={(id) => onPick(id == null ? null : { teamId: model.teamId, id })} />}
+            className={s.paneTrades}
+          >
+            {t ? (
+              <div className={trades.fetching ? s.stale : undefined}>
+                <Trades data={t} phrase={def.phrase} partner={partner} injuries={injuries} />
+              </div>
+            ) : trades.error ? (
+              <PaneError message={userMessage(trades.error, "The trades could not be worked out.")} onRetry={trades.refetch} />
+            ) : (
+              <PaneSkeleton rows={6} />
+            )}
+          </Pane>
         </div>
 
         {p || v ? (
@@ -399,7 +450,7 @@ function TeamDesk({ model, window, onWindow }: { model: TeamModel } & DeskProps)
     );
   }
 
-  const busy = projections.fetching || values.fetching || line.fetching;
+  const busy = projections.fetching || values.fetching || line.fetching || trades.fetching;
   const report = demo
     ? "Sample league · Nov 27, 2026"
     : busy && (p || v)
