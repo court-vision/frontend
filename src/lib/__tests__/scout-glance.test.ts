@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { GameLog } from "@/types/player";
-import { DEFAULT_DAYS, MESH, dayAt, dayIndex, gameResult, gamesFrom, meshParts, meshRange, niceStep, spanDays, startFor } from "@/lib/scout-glance";
+import { DEFAULT_DAYS, MESH, dayAt, dayAtX, dayIndex, gameResult, gamesIn, meshParts, meshRange, moveSpan, nearerHandle, niceStep, spanDays, startFor } from "@/lib/scout-glance";
 
 function log(date: string, over: Partial<GameLog> = {}): GameLog {
   return {
@@ -92,19 +92,19 @@ describe("the span", () => {
   test("opens on the last two weeks", () => {
     const start = startFor(season, today, "default");
     expect(spanDays(season[0].date, today) - start).toBe(DEFAULT_DAYS);
-    expect(gamesFrom(season, start).map((x) => x.date)[0]).toBe("2026-11-24");
+    expect(gamesIn(season, start).map((x) => x.date)[0]).toBe("2026-11-24");
   });
 
   test("reaches back to his fifth-latest game when he played under three in two weeks", () => {
     const hurt = season.filter((x) => x.date <= "2026-11-12").concat(log("2026-12-04"));
     const start = startFor(hurt, today, "default");
-    expect(gamesFrom(hurt, start)).toHaveLength(5);
+    expect(gamesIn(hurt, start)).toHaveLength(5);
     expect(dayAt(hurt[0].date, start)).toBe("2026-11-06");
   });
 
   test("a last-N window starts on the day of his Nth-latest game", () => {
     const start = startFor(season, today, "l5");
-    expect(gamesFrom(season, start)).toHaveLength(5);
+    expect(gamesIn(season, start)).toHaveLength(5);
     expect(dayAt(season[0].date, start)).toBe("2026-11-26");
   });
 
@@ -116,8 +116,52 @@ describe("the span", () => {
   test("a one-game season still works", () => {
     const one = [log("2026-12-04")];
     expect(startFor(one, today, "default")).toBe(0);
-    expect(gamesFrom(one, 0)).toHaveLength(1);
-    expect(gamesFrom([], 0)).toEqual([]);
+    expect(gamesIn(one, 0)).toHaveLength(1);
+    expect(gamesIn([], 0)).toEqual([]);
+  });
+});
+
+describe("the two handles", () => {
+  // Every other day from Oct 21 to Dec 4.
+  const season = Array.from({ length: 23 }, (_, i) => log(dayAt("2026-10-21", 2 * i)));
+
+  test("the games between the first and the last day, both included", () => {
+    // Day 10 is Oct 31, day 20 is Nov 10.
+    expect(gamesIn(season, 10, 20).map((x) => x.date)).toEqual(["2026-10-31", "2026-11-02", "2026-11-04", "2026-11-06", "2026-11-08", "2026-11-10"]);
+    expect(gamesIn(season, 11, 11)).toEqual([]);
+    expect(gamesIn(season, 40)).toHaveLength(3);
+  });
+
+  test("a handle stops at the other one", () => {
+    expect(moveSpan({ start: 10, end: 20 }, "start", 4)).toEqual({ start: 4, end: 20 });
+    expect(moveSpan({ start: 10, end: 20 }, "start", 25)).toEqual({ start: 20, end: 20 });
+    expect(moveSpan({ start: 10, end: 20 }, "end", 30)).toEqual({ start: 10, end: 30 });
+    expect(moveSpan({ start: 10, end: 20 }, "end", 3)).toEqual({ start: 10, end: 10 });
+  });
+
+  test("a press takes the nearer handle", () => {
+    expect(nearerHandle({ start: 10, end: 20 }, 2)).toBe("start");
+    expect(nearerHandle({ start: 10, end: 20 }, 14)).toBe("start");
+    expect(nearerHandle({ start: 10, end: 20 }, 15)).toBe("start");
+    expect(nearerHandle({ start: 10, end: 20 }, 16)).toBe("end");
+    expect(nearerHandle({ start: 10, end: 20 }, 40)).toBe("end");
+  });
+
+  test("on two handles at one day, the side of the press decides, and a press on them waits for the first move", () => {
+    expect(nearerHandle({ start: 12, end: 12 }, 11)).toBe("start");
+    expect(nearerHandle({ start: 12, end: 12 }, 13)).toBe("end");
+    expect(nearerHandle({ start: 12, end: 12 }, 12)).toBeNull();
+  });
+
+  test("the day under the pointer, with the handles' half-width inset at each end", () => {
+    // 47 days on a 476 px track: centers from 8 px to 468 px, 10 px a day.
+    expect(dayAtX(8, 476, 47, 8)).toBe(0);
+    expect(dayAtX(0, 476, 47, 8)).toBe(0);
+    expect(dayAtX(468, 476, 47, 8)).toBe(46);
+    expect(dayAtX(500, 476, 47, 8)).toBe(46);
+    expect(dayAtX(112, 476, 47, 8)).toBe(10);
+    expect(dayAtX(117, 476, 47, 8)).toBe(11);
+    expect(dayAtX(50, 476, 1, 8)).toBe(0);
   });
 });
 

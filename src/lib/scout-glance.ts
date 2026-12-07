@@ -115,11 +115,51 @@ export function startFor(logs: readonly GameLog[], today: string, w: Window | "d
   return dayIndex(first, logs[Math.max(0, logs.length - k)].date);
 }
 
-/** The games from day `start` on, oldest first. */
-export function gamesFrom<T extends { date: string }>(logs: readonly T[], start: number): T[] {
+/** The games from day `start` through day `end` (through today when left out), oldest first. */
+export function gamesIn<T extends { date: string }>(logs: readonly T[], start: number, end = Infinity): T[] {
   if (!logs.length) return [];
   const first = logs[0].date;
-  return logs.filter((x) => dayIndex(first, x.date) >= start);
+  return logs.filter((x) => {
+    const i = dayIndex(first, x.date);
+    return i >= start && i <= end;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The slider's two handles: a first day and a last day, both day indexes.
+// ---------------------------------------------------------------------------
+
+export interface Span {
+  start: number;
+  end: number;
+}
+
+export type Handle = "start" | "end";
+
+/** Moves one handle to day `to`. A handle stops at the other one, so the span always keeps at least one day. */
+export function moveSpan(span: Span, which: Handle, to: number): Span {
+  return which === "start" ? { start: Math.min(to, span.end), end: span.end } : { start: span.start, end: Math.max(to, span.start) };
+}
+
+/**
+ * The handle a press on day `d` takes: the nearer one (the first on a tie). When
+ * both handles sit on one day and the press lands on it, there is no telling
+ * yet: null, and the first move decides (left takes the first day, right the last).
+ */
+export function nearerHandle(span: Span, d: number): Handle | null {
+  if (span.start === span.end) return d < span.start ? "start" : d > span.end ? "end" : null;
+  return Math.abs(d - span.start) <= Math.abs(d - span.end) ? "start" : "end";
+}
+
+/**
+ * The day under a pointer `x` pixels from the track's left edge. The handles'
+ * centers run from `inset` to `width - inset` (half a handle in from each end),
+ * the way a range input places its thumb.
+ */
+export function dayAtX(x: number, width: number, days: number, inset: number): number {
+  if (days <= 1) return 0;
+  const p = (x - inset) / Math.max(1, width - 2 * inset);
+  return Math.min(days - 1, Math.max(0, Math.round(p * (days - 1))));
 }
 
 // ---------------------------------------------------------------------------

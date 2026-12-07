@@ -7,14 +7,14 @@ import { usePlayerNewsQuery } from "@/hooks/usePlayerNews";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import { kindLabel, newsAge, newsStories } from "@/lib/player-news";
 import { averageLine, dow, fmtDelta, fmtPct, fmtStat, gameFocus, monthDay, deltaSign, type Focus, type StatLine, type Window } from "@/lib/scout";
-import { MESH, dayAt, dayIndex, gameResult, gamesFrom, meshParts, meshRange, niceStep, spanDays, startFor } from "@/lib/scout-glance";
+import { MESH, dayAt, dayAtX, dayIndex, gameResult, gamesIn, meshParts, meshRange, moveSpan, nearerHandle, niceStep, spanDays, startFor, type Handle, type Span } from "@/lib/scout-glance";
 import type { ScheduleGame } from "@/types/games";
 import type { GameLog, PlayerStatusData } from "@/types/player";
 import { StatusChip } from "./blocks";
 import g from "./glance.module.css";
 
 // The player sheet's summary, laid out by James on 2026-12-06: the newest story,
-// his rank and averages, a last-N-days slider on the border, then the games in
+// his rank and averages, a slider on the border for the span of days, then the games in
 // that span twice: a chart of what each stat was worth, and their box scores.
 
 export interface GlanceProps {
@@ -41,6 +41,8 @@ export interface GlanceProps {
 
 /** At or under this many games each stat gets its own bar. */
 const SPLIT_AT = 5;
+/** The slider handles' width in px; their centers run half of it in from each end of the track. */
+const HANDLE = 16;
 
 const keyOf = (x: GameLog) => `${x.date}-${x.game_id}`;
 const where = (x: GameLog) => (x.home === false ? "@" : "vs");
@@ -71,25 +73,31 @@ function useMinute(): number {
 export function Glance(props: GlanceProps) {
   const { playerId, name, logs, seasonLine, window, today, team, status, next, nextState, rank, espnRank, owned, owned7d, settled, open, onAllNews } = props;
 
-  // ---- the span: a start day from his first game to today, one day a step.
-  // The page's window is a separate control, but changing it moves the slider
-  // to the same span (James's rule); the slider never moves the page.
+  // ---- the span: a first and a last day between his first game and today,
+  // one day a step, each on its own handle. The page's window is a separate
+  // control, but changing it moves the span to the same games, ending today
+  // (James's rule); the slider never moves the page.
   const first = logs[0].date;
   const total = spanDays(first, today);
-  const [start, setStart] = useState(() => startFor(logs, today, "default"));
+  const last = total - 1;
+  const [span, setSpan] = useState<Span>(() => ({ start: startFor(logs, today, "default"), end: last }));
   const [lastWindow, setLastWindow] = useState(window);
   if (lastWindow !== window) {
     setLastWindow(window);
-    setStart(startFor(logs, today, window));
+    setSpan({ start: startFor(logs, today, window), end: last });
   }
+  const { start, end } = span;
+  const toToday = end === last;
 
-  const days = total - start;
-  const games = useMemo(() => gamesFrom(logs, start), [logs, start]); // oldest first
+  const days = end - start + 1;
+  const games = useMemo(() => gamesIn(logs, start, end), [logs, start, end]); // oldest first
   const line = useMemo(() => averageLine(games), [games]);
   const [hover, setHover] = useState<string | null>(null);
   const shown = games.find((x) => keyOf(x) === hover) ?? games[games.length - 1] ?? null;
   const openGame = (x: GameLog) => open(gameFocus(x.date, x.game_id, x.home === false ? team ?? "" : x.opponent ?? "", x.home === false ? x.opponent ?? "" : team ?? ""));
   const fromText = monthDay(dayAt(first, start));
+  const toText = toToday ? "today" : monthDay(dayAt(first, end));
+  const rangeText = start === end ? (toToday ? "today" : fromText) : `${fromText} – ${toText}`;
 
   // ---- news
   const news = usePlayerNewsQuery(playerId, settled);
@@ -102,6 +110,47 @@ export function Glance(props: GlanceProps) {
   const statusWord = status?.status?.toUpperCase() ?? null;
   const healthy = statusWord != null && ["ACTIVE", "HEALTHY", "AVAILABLE"].includes(statusWord);
   const pctPos = (i: number) => (total <= 1 ? 1 : i / (total - 1));
+  const at = (i: number) => `calc(${HANDLE / 2}px + (100% - ${HANDLE}px) * ${pctPos(i)})`;
+
+  // ---- dragging. The two range inputs carry the keyboard and screen readers;
+  // the pointer works on the track, which hands each press to the nearer handle.
+  const trackRef = useRef<HTMLDivElement>(null);
+  const startRef = useRef<HTMLInputElement>(null);
+  const endRef = useRef<HTMLInputElement>(null);
+  const drag = useRef<{ which: Handle | null; from: number } | null>(null);
+  const dayUnder = (clientX: number) => {
+    const r = trackRef.current!.getBoundingClientRect();
+    return dayAtX(clientX - r.left, r.width, total, HANDLE / 2);
+  };
+  const take = (which: Handle, d: number) => {
+    setSpan((s) => moveSpan(s, which, d));
+    // Arrow keys carry on from the handle just moved.
+    const el = (which === "start" ? startRef : endRef).current;
+    if (el && document.activeElement !== el) el.focus({ preventScroll: true });
+  };
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const d = dayUnder(e.clientX);
+    const which = nearerHandle(span, d);
+    drag.current = { which, from: d };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (which) take(which, d);
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const now = drag.current;
+    if (!now) return;
+    const d = dayUnder(e.clientX);
+    if (!now.which) {
+      // Both handles on one day: the first move says which one he meant.
+      if (d === now.from) return;
+      now.which = d < now.from ? "start" : "end";
+    }
+    take(now.which, d);
+  };
+  const endDrag = () => {
+    drag.current = null;
+  };
 
   return (
     <div className={g.wrap}>
@@ -186,27 +235,44 @@ export function Glance(props: GlanceProps) {
         {/* ---------------------------------------------------------- the slider, on the border */}
         <div className={g.rule}>
           <span className={g.ruleTab}>
-            Last <b>{days}</b> {days === 1 ? "day" : "days"} · <b>{games.length}</b> {games.length === 1 ? "game" : "games"}
+            {toToday ? "Last " : ""}
+            <b>{days}</b> {days === 1 ? "day" : "days"} · <b>{games.length}</b> {games.length === 1 ? "game" : "games"}
+            {/* On a phone the dates beside the track are hidden, so a span that stops before today names them here. */}
+            {toToday ? null : <span className={g.tabDates}>· {rangeText}</span>}
           </span>
-          <div className={g.track}>
-            <span className={g.trackOn} style={{ left: `calc(8px + (100% - 16px) * ${pctPos(start)})` }} />
-            {logs.map((x) => (
-              <span key={keyOf(x)} className={g.tick} data-in={dayIndex(first, x.date) >= start} style={{ left: `calc(8px + (100% - 16px) * ${pctPos(dayIndex(first, x.date))})` }} />
-            ))}
+          <div ref={trackRef} className={g.track} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag}>
+            <span className={g.trackOn} style={{ left: at(start), width: `calc((100% - ${HANDLE}px) * ${pctPos(end) - pctPos(start)})` }} />
+            {logs.map((x) => {
+              const i = dayIndex(first, x.date);
+              return <span key={keyOf(x)} className={g.tick} data-in={i >= start && i <= end} style={{ left: at(i) }} />;
+            })}
             <input
+              ref={startRef}
               type="range"
               className={g.range}
               min={0}
-              max={total - 1}
+              max={last}
               step={1}
               value={start}
-              onChange={(e) => setStart(Number(e.target.value))}
-              aria-label="How far back the summary looks"
-              aria-valuetext={`Last ${days} days, ${games.length} games, from ${fromText}`}
+              onChange={(e) => setSpan((s) => moveSpan(s, "start", Number(e.target.value)))}
+              aria-label="First day of the summary"
+              aria-valuetext={`From ${fromText}: ${days} days, ${games.length} games`}
+            />
+            <input
+              ref={endRef}
+              type="range"
+              className={g.range}
+              min={0}
+              max={last}
+              step={1}
+              value={end}
+              onChange={(e) => setSpan((s) => moveSpan(s, "end", Number(e.target.value)))}
+              aria-label="Last day of the summary"
+              aria-valuetext={`To ${toText}: ${days} days, ${games.length} games`}
             />
           </div>
           <span className={g.ruleEnd}>
-            {fromText} – today
+            {rangeText}
           </span>
         </div>
 
@@ -217,7 +283,7 @@ export function Glance(props: GlanceProps) {
               <span className={g.key}>Fantasy points by stat</span>
               <span className={g.boxNote}>{games.length <= SPLIT_AT ? "each stat its own bar" : "stacked per game"}</span>
             </div>
-            {games.length ? <Mesh games={games} mean={seasonLine?.fpts ?? null} hover={hover} setHover={setHover} onOpen={openGame} /> : <div className={g.empty}>No games in the last {days} days. Drag the line left for earlier ones.</div>}
+            {games.length ? <Mesh games={games} mean={seasonLine?.fpts ?? null} hover={hover} setHover={setHover} onOpen={openGame} /> : <div className={g.empty}>No games in {toToday ? `the last ${days} ${days === 1 ? "day" : "days"}` : days === 1 ? "that day" : "those days"}. Widen the span for more.</div>}
             <ul className={g.legend} aria-label="Legend">
               {MESH.map((c, i) => (
                 <li key={c.key}>
