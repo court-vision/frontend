@@ -20,7 +20,8 @@ export const matchupKeys = {
     [...matchupKeys.all, "daily", teamId, date] as const,
   week: (teamId: number) => [...matchupKeys.all, "week", teamId] as const,
   pastWeek: (teamId: number, matchupPeriod: number) => [...matchupKeys.all, "past-week", teamId, matchupPeriod] as const,
-  pastWeeks: (teamId: number) => [...matchupKeys.all, "past-weeks", teamId] as const,
+  pastWeeks: (teamId: number, currentPeriod: number | null) =>
+    [...matchupKeys.all, "past-weeks", teamId, currentPeriod] as const,
   seasonSummary: (teamId: number) => [...matchupKeys.all, "season-summary", teamId] as const,
 };
 
@@ -122,16 +123,19 @@ export function usePastWeekQuery(teamId: number | null, matchupPeriod: number | 
 
 /**
  * The team's finished weeks, for the Week desk's week picker: read when the picker
- * first opens (`enabled`), and again at most hourly (a week ends once a week).
+ * first opens (`enabled`), and again whenever the week under way (`currentPeriod`)
+ * moves on, since that is when a week finishes. The last list stands in meanwhile.
  */
-export function usePastWeeksQuery(teamId: number | null, enabled: boolean) {
+export function usePastWeeksQuery(teamId: number | null, currentPeriod: number | null, enabled: boolean) {
   const { getToken, isSignedIn } = useAuth();
   return useQuery({
-    queryKey: matchupKeys.pastWeeks(teamId!),
+    queryKey: matchupKeys.pastWeeks(teamId!, currentPeriod),
     queryFn: ({ signal }) => apiClient.getPastWeeks(getToken, teamId!, { signal }),
     enabled: enabled && !!teamId && isSignedIn === true,
     staleTime: 1000 * 60 * 60,
     refetchOnWindowFocus: false,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[2] === teamId ? previous : undefined,
     meta: { toast: false },
   });
 }

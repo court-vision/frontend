@@ -679,8 +679,10 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const espn = selected.provider === "espn";
   const [pastPick, setPastPick] = useState<{ team: number; period: number } | null>(null);
   const pastPeriod = espn && pastPick && pastPick.team === teamId ? pastPick.period : null;
+  const weekData0 = week.data;
+  const current = useMemo(() => currentWeek(weekData0), [weekData0]);
   const [wantWeeks, setWantWeeks] = useState(false);
-  const pastWeeks = usePastWeeksQuery(espn ? teamId : null, wantWeeks);
+  const pastWeeks = usePastWeeksQuery(espn ? teamId : null, current?.period ?? null, wantWeeks);
   const pastWeek = usePastWeekQuery(teamId, pastPeriod);
   const pastRead = usePastRead(pastWeek.data);
   const lastView = useRef<WeekView>(view ?? "daily");
@@ -890,8 +892,6 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     () => (teamId != null && pastPeriod != null ? [matchupKeys.pastWeek(teamId, pastPeriod)] : NOTHING_WATCHED),
     [teamId, pastPeriod]
   );
-  const weekData0 = week.data;
-  const current = useMemo(() => currentWeek(weekData0), [weekData0]);
   const pastList = pastWeeks.data?.weeks ?? null;
   const pastListError = pastWeeks.error ? userMessage(pastWeeks.error, "Couldn't read the finished weeks") : null;
   const refetchPastList = pastWeeks.refetch;
