@@ -74,12 +74,14 @@ export function MatchupView({ grid, heldGrid, source, day, todayIndex, onDay, sc
   const ir = filled.filter((r) => r.group === "ir");
   const drop = filled.filter((r) => r.group === "drop");
   const label = d.kind === "today" ? "Today" : d.kind === "past" ? "Final" : "Ahead";
+  // A finished week (every day played): its scores are finals, with nothing left to project.
+  const over = source.days.length > 0 && source.days.every((x) => x.kind === "past");
 
   return (
     <div className={s.mu}>
       <div className={s.muScore}>
         {summary ? (
-          <WeekScoreSide name={source.you.name} now={held.now.you} projected={held.projected.you} live={liveCount(summary.you)} />
+          <WeekScoreSide name={source.you.name} now={held.now.you} projected={over ? null : held.projected.you} live={liveCount(summary.you)} />
         ) : (
           <ScoreSide name={source.you.name} side={md.you} kind={md.kind} />
         )}
@@ -111,7 +113,7 @@ export function MatchupView({ grid, heldGrid, source, day, todayIndex, onDay, sc
           )}
         </div>
         {summary ? (
-          <WeekScoreSide name={source.opp.name} now={held.now.opp} projected={held.projected.opp} live={liveCount(summary.opp)} mirror />
+          <WeekScoreSide name={source.opp.name} now={held.now.opp} projected={over ? null : held.projected.opp} live={liveCount(summary.opp)} mirror />
         ) : (
           <ScoreSide name={source.opp.name} side={md.opp} kind={md.kind} mirror />
         )}
@@ -236,9 +238,9 @@ function ScopeRail({ scope, onScope }: { scope: MatchupScope; onScope: (scope: M
 
 const liveCount = (side: WeekSide) => side.players.filter((p) => p.live).length;
 
-/** A side's score for the week: ESPN's so far, and where it is headed. */
-function WeekScoreSide({ name, now, projected, live, mirror = false }: { name: string; now: number; projected: number; live: number; mirror?: boolean }) {
-  const parts = [`proj ${pts(projected)}`, live ? `${live} live` : null].filter(Boolean);
+/** A side's score for the week: ESPN's so far, and where it is headed (`projected` null: the week is over). */
+function WeekScoreSide({ name, now, projected, live, mirror = false }: { name: string; now: number; projected: number | null; live: number; mirror?: boolean }) {
+  const parts = [projected == null ? "final" : `proj ${pts(projected)}`, live ? `${live} live` : null].filter(Boolean);
   return (
     <div className={s.muSide} data-mirror={mirror}>
       <span className={dk.label}>{name}</span>

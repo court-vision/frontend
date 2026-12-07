@@ -136,6 +136,8 @@ import type {
   DailyMatchupResponse,
   WeeklyMatchupData,
   WeeklyMatchupResponse,
+  PastWeeksData,
+  PastWeeksResponse,
   MatchupScoreHistory,
   MatchupScoreHistoryResponse,
 } from "@/types/matchup";
@@ -700,13 +702,27 @@ class ApiClient {
     return unwrap(env);
   }
 
+  /**
+   * Every day of the current matchup period, or (`matchupPeriod`) of a finished
+   * one, built from the stored lineups with its `final`.
+   */
   async getWeeklyMatchup(
     getToken: GetTokenFn,
-    teamId: number
+    teamId: number,
+    matchupPeriod?: number | null,
+    opts?: RequestOptions
   ): Promise<WeeklyMatchupData> {
-    const env = await fetchJson<WeeklyMatchupResponse>(`${MATCHUPS_API}/week/${teamId}`, {
+    const query = matchupPeriod != null ? `?matchup_period=${matchupPeriod}` : "";
+    const env = await fetchJson<WeeklyMatchupResponse>(`${MATCHUPS_API}/week/${teamId}${query}`, {
+      ...opts,
       getToken,
     });
+    return unwrap(env);
+  }
+
+  /** The team's finished weeks, oldest first: dates, opponent and final (ESPN teams). */
+  async getPastWeeks(getToken: GetTokenFn, teamId: number, opts?: RequestOptions): Promise<PastWeeksData> {
+    const env = await fetchJson<PastWeeksResponse>(`${MATCHUPS_API}/past-weeks/${teamId}`, { ...opts, getToken });
     return unwrap(env);
   }
 

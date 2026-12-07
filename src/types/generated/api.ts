@@ -1722,6 +1722,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/matchups/past-weeks/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Past Weeks
+         * @description Every finished week of the team's season (ESPN teams), oldest first: its
+         *     dates, opponent and final, from the stored lineups. The Week desk's week
+         *     picker. No provider read.
+         */
+        get: operations["get_past_weeks_v1_internal_matchups_past_weeks__team_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/internal/matchups/season-summary/{team_id}": {
         parameters: {
             query?: never;
@@ -1754,16 +1776,19 @@ export interface paths {
         };
         /**
          * Get Weekly Matchup
-         * @description Get all days in the current matchup period in a single request.
+         * @description Get all days in a matchup period in a single request.
          *
-         *     Makes one ESPN/Yahoo API call and returns per-day player data for every
-         *     day in the matchup period. Use this instead of N parallel getDailyMatchup
-         *     calls when rendering the matchup bar chart.
+         *     The current week (no `matchup_period`): one ESPN/Yahoo API call returns
+         *     per-day player data for every day in the matchup period. Today is ESPN's
+         *     own current day (the team's lineup board's), so the day ESPN rolled past at
+         *     3 AM ET is past at once. Past days carry both sides' lineups as they stood
+         *     (stored nightly; ESPN's history read live for last night when it isn't
+         *     stored yet), and their totals count the active slots.
          *
-         *     Today is ESPN's own current day (the team's lineup board's), so the day
-         *     ESPN rolled past at 3 AM ET is past at once. Past days carry both sides'
-         *     lineups as they stood (stored nightly; ESPN's history read live for last
-         *     night when it isn't stored yet), and their totals count the active slots.
+         *     A finished week (`matchup_period`, ESPN teams): built from the stored
+         *     lineups and box scores with no provider read, every day past, plus `final`.
+         *     404 WEEK_NOT_STORED when none of its lineups are stored, 400
+         *     WEEK_NOT_FINISHED for a week not over yet.
          */
         get: operations["get_weekly_matchup_v1_internal_matchups_week__team_id__get"];
         put?: never;
@@ -13405,6 +13430,43 @@ export interface components {
             /** Partner Name */
             partner_name: string;
         };
+        /**
+         * PastWeek
+         * @description One finished week of the team's season, for the Week desk's week picker.
+         */
+        PastWeek: {
+            /** Days */
+            days: number;
+            /** End Date */
+            end_date: string;
+            final: components["schemas"]["WeekFinal"] | null;
+            /** Matchup Period */
+            matchup_period: number;
+            /** Opponent Team Name */
+            opponent_team_name: string | null;
+            /** Start Date */
+            start_date: string;
+            /** Stored Days */
+            stored_days: number;
+        };
+        /** PastWeeksData */
+        PastWeeksData: {
+            /** Team Id */
+            team_id: number;
+            /** Weeks */
+            weeks: components["schemas"]["PastWeek"][];
+        };
+        /** PastWeeksResp */
+        PastWeeksResp: {
+            data: components["schemas"]["PastWeeksData"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
         /** PercentileData */
         PercentileData: {
             /** Avg Assists */
@@ -16936,6 +16998,44 @@ export interface components {
             /** Player Id */
             player_id: number;
         };
+        /**
+         * WeekFinal
+         * @description How a finished week ended (a past week read by number; never the current week).
+         *
+         *     Points leagues: each side's points. Category leagues: categories won and
+         *     lost (`your_score` / `opponent_score`), with the comparison behind them.
+         *     `score_source` says whose numbers: "provider" is ESPN's own day totals
+         *     summed (every day of both sides on record), "box_scores" our box scores
+         *     scored with the league's settings.
+         */
+        WeekFinal: {
+            category_comparison: components["schemas"]["CategoryComparison"] | null;
+            /** Opponent Score */
+            opponent_score: number;
+            /** Opponent Team Name */
+            opponent_team_name: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "win" | "loss" | "tie";
+            /**
+             * Score Source
+             * @default box_scores
+             * @enum {string}
+             */
+            score_source: "provider" | "box_scores";
+            /**
+             * Scoring Format
+             * @default points
+             * @enum {string}
+             */
+            scoring_format: "points" | "categories";
+            /** Your Score */
+            your_score: number;
+            /** Your Team Name */
+            your_team_name: string;
+        };
         /** WeekResult */
         WeekResult: {
             /** Categories Lost */
@@ -16957,17 +17057,19 @@ export interface components {
         };
         /**
          * WeeklyMatchupData
-         * @description All days in the current matchup period, computed in a single ESPN call.
+         * @description Every day of a matchup period: the current one (one provider read), or a
+         *     finished one by number (stored lineups only, every day past, with `final`).
          */
         WeeklyMatchupData: {
             /** Days */
             days: components["schemas"]["DailyMatchupData"][];
+            final: components["schemas"]["WeekFinal"] | null;
             /** Matchup Period */
             matchup_period: number;
         };
         /**
          * WeeklyMatchupResp
-         * @description Response containing all days for the current matchup period.
+         * @description Response containing all days for a matchup period.
          */
         WeeklyMatchupResp: {
             data: components["schemas"]["WeeklyMatchupData"] | null;
@@ -20714,6 +20816,37 @@ export interface operations {
             };
         };
     };
+    get_past_weeks_v1_internal_matchups_past_weeks__team_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PastWeeksResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_season_summary_v1_internal_matchups_season_summary__team_id__get: {
         parameters: {
             query?: never;
@@ -20747,7 +20880,10 @@ export interface operations {
     };
     get_weekly_matchup_v1_internal_matchups_week__team_id__get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A finished matchup period (week number) to read from the stored lineups. Omitted: the current week. */
+                matchup_period?: number | null;
+            };
             header?: never;
             path: {
                 team_id: number;
