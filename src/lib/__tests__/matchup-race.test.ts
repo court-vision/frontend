@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { buildRace, categoryLeader, categoryRace, categoryRacePoints, leadChanges, marginText, type RacePoint } from "../matchup-race";
+import {
+  buildRace,
+  categoryFinalRace,
+  categoryLeader,
+  categoryRace,
+  categoryRacePoints,
+  leadChanges,
+  marginText,
+  type RacePoint,
+} from "../matchup-race";
 import type { DayTotal, MatchupCategory, WeekDay } from "../week-grid";
 import type { DailyScorePoint } from "../../types/matchup";
 
@@ -129,6 +138,18 @@ describe("the category race", () => {
       [2.5, 0, "now"],
     ]);
     expect(race.end.kind).toBe("now");
+  });
+
+  test("a finished week's race is its final comparison, on its last day", () => {
+    const final = [
+      { key: "pts", you: 700, opp: 650 },
+      { key: "tov", you: 40, opp: 35 },
+      { key: "fg_pct", you: 0.49, opp: 0.47 },
+    ];
+    const cols = categoryFinalRace(CATS, week(null), final);
+    expect(cols.map((c) => [c.day, c.kind, c.won, c.lost, c.tied])).toEqual([[6, "final", 2, 1, 0]]);
+    expect(categoryRacePoints(cols).end.margin).toBe(1);
+    expect(categoryFinalRace(CATS, week(null), null)).toEqual([]);
   });
 });
 

@@ -240,12 +240,15 @@ const refused = () => Promise.resolve("refused" as const);
  * or send. `base` is the week under way's (the team, the bar, the picker).
  */
 function pastData(base: TerminalData, week: PastRead, onBack: () => void): TerminalData {
-  const status: TerminalStatus = week.loading ? "loading" : week.error ? "error" : week.final === undefined ? "empty" : "ready";
+  // A read with no days (never sent: a week with nothing stored is refused) says so,
+  // rather than the preseason's empty state.
+  const blank = !week.loading && !week.error && week.final === undefined;
+  const status: TerminalStatus = week.loading ? "loading" : week.error || blank ? "error" : "ready";
   return {
     ...base,
     // Signed out or teamless, the desk says so whichever week was picked.
     status: base.status === "signed-out" || base.status === "no-team" ? base.status : status,
-    message: week.error,
+    message: blank ? "No lineups of this week are on record" : week.error,
     makeSource: week.makeSource,
     lineup: NO_LINEUPS,
     updatedFrom: week.watch,
@@ -616,7 +619,7 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
       <WeekTerminal data={data} initialView={view} initialMarket={market} hidden={pastPick != null} onView={rememberView} />
       {pastPick != null ? (
         <WeekTerminal
-          key="past"
+          key={`past-${pastPick}`}
           data={pastData(data, { ...pastRead, loading: false, error: null, refetch: () => {}, watch: NOTHING_WATCHED }, () => setPastPick(null))}
           initialView={lastView.current}
         />
@@ -935,6 +938,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
       void week.refetch();
       void live.refetch();
       if (liveFailed) void matchup.refetch();
+      if (wantWeeks) void pastWeeks.refetch();
     },
     streamers: streamers.data?.streamers ?? NO_STREAMERS,
     streamersLoading: wantStreamers && streamers.isLoading,
@@ -1006,7 +1010,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
       />
       {pastPeriod != null ? (
         <WeekTerminal
-          key={`past-${teamId}`}
+          key={`past-${teamId}-${pastPeriod}`}
           data={pastData(
             data,
             {

@@ -224,6 +224,22 @@ export function categoryRace(
   return out;
 }
 
+/**
+ * A finished category week's race: no nightly snapshot holds a week's last day, so
+ * its final comparison is the one column, on its last day.
+ */
+export function categoryFinalRace(
+  categories: readonly MatchupCategory[],
+  days: readonly WeekDay[],
+  final: ReadonlyArray<{ key: string; you: number; opp: number }> | null | undefined
+): CategoryColumn[] {
+  const last = days[days.length - 1];
+  if (!last || !final?.length) return [];
+  const you = Object.fromEntries(final.map((c) => [c.key, c.you]));
+  const opp = Object.fromEntries(final.map((c) => [c.key, c.opp]));
+  return [column(categories, last.index, last.index + 1, "final", you, opp)];
+}
+
 /** The category race as a race: categories won against lost at each column, no projection. */
 export function categoryRacePoints(columns: readonly CategoryColumn[]): Race {
   const points: RacePoint[] = [point(0, 0, 0, "start")];

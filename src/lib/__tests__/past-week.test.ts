@@ -86,6 +86,10 @@ describe("weekResult", () => {
         category_comparison: { wins: 5, losses: 3, ties: 1, items: [] },
       })
     ).toEqual({ kind: "win", letter: "W", score: "5–3–1" });
+    // No comparison: the ties aren't known, so none are claimed.
+    expect(
+      weekResult({ ...FINAL, scoring_format: "categories", your_score: 5, opponent_score: 3, result: "win" })?.score
+    ).toBe("5–3");
     expect(weekResult(null)).toBeNull();
   });
 });
@@ -98,13 +102,20 @@ const listed = (period: number, opp: string | null, final: WeekFinal | null = FI
 describe("weekChoices", () => {
   test("this week first, then the finished weeks newest first", () => {
     const rows = weekChoices({ period: 8, start: "2026-12-07", end: "2026-12-13", opp: "Glass Cleaners" }, [
-      listed(6, "Fast Break Co."), listed(7, null), listed(8, "stale read"),
+      listed(6, "Fast Break Co."), listed(7, null), listed(9, "never past this one"),
     ]);
     expect(rows.map((r) => [r.period, r.current, r.opp])).toEqual([
       [8, true, "Glass Cleaners"], [7, false, "Splash Dept."], [6, false, "Fast Break Co."],
     ]);
     expect(rows[1].result?.letter).toBe("L");
     expect(rows[0].result).toBeNull();
+  });
+
+  test("a list that already has this week finished wins over a week read from before the rollover", () => {
+    const rows = weekChoices({ period: 7, start: "2026-11-30", end: "2026-12-06", opp: "Splash Dept." }, [
+      listed(6, "Fast Break Co."), listed(7, "Splash Dept."),
+    ]);
+    expect(rows.map((r) => [r.period, r.current])).toEqual([[7, false], [6, false]]);
   });
 
   test("with no current week, only the finished ones", () => {

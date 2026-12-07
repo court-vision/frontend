@@ -81,7 +81,7 @@ import { PlayerStats } from "./PlayerStats";
 import { opponentAsPlayer, type StatsKind } from "@/lib/player-stats";
 import { tickOf, type TapeBox } from "./TickBox";
 import { keyStaysIn } from "./tape-box";
-import { buildRace, categoryRace, categoryRacePoints } from "@/lib/matchup-race";
+import { buildRace, categoryFinalRace, categoryRace, categoryRacePoints } from "@/lib/matchup-race";
 import { MoveMenu, ReplaceMenu, type MoveTarget, type ReplaceOption } from "./Menus";
 import { WeekGrid, type Cursor, type DragApi, type DropTarget } from "./WeekGrid";
 import { DailyGrid, type SeatDragApi } from "./DailyGrid";
@@ -749,9 +749,11 @@ export function WeekTerminal({
   const raceColumns = useMemo(
     () =>
       grid && source?.format === "categories" && source.categories?.length
-        ? categoryRace(source.categories, grid.days, historyPoints, source.weekCategories)
+        ? past
+          ? categoryFinalRace(source.categories, grid.days, source.weekCategories)
+          : categoryRace(source.categories, grid.days, historyPoints, source.weekCategories)
         : [],
-    [grid, source, historyPoints]
+    [grid, source, historyPoints, past]
   );
   const race = useMemo(() => {
     if (!grid || !source) return null;

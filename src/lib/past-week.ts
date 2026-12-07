@@ -59,7 +59,7 @@ export interface WeekResult {
   kind: WeekFinal["result"];
   /** "W" / "L" / "T". */
   letter: string;
-  /** "1,040.0–1,072.0" (points), "5–3–1" (categories: won, lost, tied). */
+  /** "1,040.0–1,072.0" (points), "5–3–1" (categories: won, lost, tied; "5–3" when ties aren't known). */
   score: string;
 }
 
@@ -72,22 +72,27 @@ export function weekResult(final: WeekFinal | null | undefined): WeekResult | nu
   if (!final) return null;
   const score =
     final.scoring_format === "categories"
-      ? [final.your_score, final.opponent_score, final.category_comparison?.ties ?? 0].map((n) => Math.round(n)).join("–")
+      ? [final.your_score, final.opponent_score, ...(final.category_comparison ? [final.category_comparison.ties] : [])]
+          .map((n) => Math.round(n))
+          .join("–")
       : `${points(final.your_score)}–${points(final.opponent_score)}`;
   return { kind: final.result, letter: LETTER[final.result], score };
 }
 
 /**
  * The picker's rows, newest first: the week under way (when known), then each
- * finished week the server lists. A listed week at or past the current one (a
- * read from before ESPN's rollover) is left to the current row.
+ * finished week the server lists. A listed week past the current one (a list
+ * read before ESPN's rollover) is left out. When the list already holds the
+ * current week, the week read is the stale one (from before the rollover): the
+ * finished week is listed and the current row waits for the week's next read.
  */
 export function weekChoices(
   current: CurrentWeek | null,
   past: readonly PastWeek[]
 ): WeekChoice[] {
+  const live = current != null && past.some((w) => w.matchup_period === current.period) ? null : current;
   const done = past
-    .filter((w) => current == null || w.matchup_period < current.period)
+    .filter((w) => current == null || w.matchup_period <= current.period)
     .map<WeekChoice>((w) => ({
       period: w.matchup_period,
       start: w.start_date,
@@ -98,7 +103,7 @@ export function weekChoices(
       partial: w.stored_days < w.days ? `${w.stored_days} of ${w.days} days on record` : null,
     }))
     .sort((a, b) => b.period - a.period);
-  return current ? [{ ...current, current: true, result: null, partial: null }, ...done] : done;
+  return live ? [{ ...live, current: true, result: null, partial: null }, ...done] : done;
 }
 
 /**
