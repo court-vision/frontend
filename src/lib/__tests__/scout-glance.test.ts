@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { GameLog } from "@/types/player";
-import { DEFAULT_DAYS, MESH, dayAt, dayAtX, dayIndex, gameResult, gamesIn, meshParts, meshRange, moveSpan, nearerHandle, niceStep, spanDays, startFor } from "@/lib/scout-glance";
+import { DEFAULT_DAYS, MESH, dayAt, dayAtX, dayIndex, gameResult, gamesIn, meshParts, meshRange, moveSpan, nearerHandle, niceStep, rangeOf, spanDays, spanOf, startFor } from "@/lib/scout-glance";
 
 function log(date: string, over: Partial<GameLog> = {}): GameLog {
   return {
@@ -151,6 +151,24 @@ describe("the two handles", () => {
     expect(nearerHandle({ start: 12, end: 12 }, 11)).toBe("start");
     expect(nearerHandle({ start: 12, end: 12 }, 13)).toBe("end");
     expect(nearerHandle({ start: 12, end: 12 }, 12)).toBeNull();
+  });
+
+  test("the span is kept as dates, so logs that reach further back keep the same days", () => {
+    // Opened on the page window's games (first game Nov 20), then the season arrives (first game Oct 21).
+    const kept = rangeOf({ start: 3, end: 8 }, "2026-11-20", "2026-12-07");
+    expect(kept).toEqual({ from: "2026-11-23", to: "2026-11-28" });
+    expect(spanOf(kept, "2026-10-21", "2026-12-07")).toEqual({ start: 33, end: 38 });
+  });
+
+  test("a last handle on today stays on today, even when the logs change", () => {
+    const kept = rangeOf({ start: 3, end: 17 }, "2026-11-20", "2026-12-07");
+    expect(kept).toEqual({ from: "2026-11-23", to: null });
+    expect(spanOf(kept, "2026-10-21", "2026-12-07")).toEqual({ start: 33, end: 47 });
+    expect(spanOf(kept, "2026-10-21", "2026-12-08")).toEqual({ start: 33, end: 48 });
+  });
+
+  test("dates outside his games fold onto the first game and today", () => {
+    expect(spanOf({ from: "2026-10-01", to: "2027-01-01" }, "2026-10-21", "2026-12-07")).toEqual({ start: 0, end: 47 });
   });
 
   test("the day under the pointer, with the handles' half-width inset at each end", () => {

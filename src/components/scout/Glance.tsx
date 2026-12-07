@@ -7,7 +7,7 @@ import { usePlayerNewsQuery } from "@/hooks/usePlayerNews";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import { kindLabel, newsAge, newsStories } from "@/lib/player-news";
 import { averageLine, dow, fmtDelta, fmtPct, fmtStat, gameFocus, monthDay, deltaSign, type Focus, type StatLine, type Window } from "@/lib/scout";
-import { MESH, dayAt, dayAtX, dayIndex, gameResult, gamesIn, meshParts, meshRange, moveSpan, nearerHandle, niceStep, spanDays, startFor, type Handle, type Span } from "@/lib/scout-glance";
+import { MESH, dayAt, dayAtX, dayIndex, gameResult, gamesIn, meshParts, meshRange, moveSpan, nearerHandle, niceStep, rangeOf, spanDays, spanOf, startFor, type DateSpan, type Handle, type Span } from "@/lib/scout-glance";
 import type { ScheduleGame } from "@/types/games";
 import type { GameLog, PlayerStatusData } from "@/types/player";
 import { StatusChip } from "./blocks";
@@ -80,12 +80,15 @@ export function Glance(props: GlanceProps) {
   const first = logs[0].date;
   const total = spanDays(first, today);
   const last = total - 1;
-  const [span, setSpan] = useState<Span>(() => ({ start: startFor(logs, today, "default"), end: last }));
+  // Kept as dates (see DateSpan): the sheet may swap in logs that start earlier.
+  const [range, setRange] = useState<DateSpan>(() => ({ from: dayAt(first, startFor(logs, today, "default")), to: null }));
   const [lastWindow, setLastWindow] = useState(window);
   if (lastWindow !== window) {
     setLastWindow(window);
-    setSpan({ start: startFor(logs, today, window), end: last });
+    setRange({ from: dayAt(first, startFor(logs, today, window)), to: null });
   }
+  const span = spanOf(range, first, today);
+  const setSpan = (next: Span) => setRange(rangeOf(next, first, today));
   const { start, end } = span;
   const toToday = end === last;
 
@@ -123,7 +126,7 @@ export function Glance(props: GlanceProps) {
     return dayAtX(clientX - r.left, r.width, total, HANDLE / 2);
   };
   const take = (which: Handle, d: number) => {
-    setSpan((s) => moveSpan(s, which, d));
+    setSpan(moveSpan(span, which, d));
     // Arrow keys carry on from the handle just moved.
     const el = (which === "start" ? startRef : endRef).current;
     if (el && document.activeElement !== el) el.focus({ preventScroll: true });
@@ -254,7 +257,7 @@ export function Glance(props: GlanceProps) {
               max={last}
               step={1}
               value={start}
-              onChange={(e) => setSpan((s) => moveSpan(s, "start", Number(e.target.value)))}
+              onChange={(e) => setSpan(moveSpan(span, "start", Number(e.target.value)))}
               aria-label="First day of the summary"
               aria-valuetext={`From ${fromText}: ${days} days, ${games.length} games`}
             />
@@ -266,7 +269,7 @@ export function Glance(props: GlanceProps) {
               max={last}
               step={1}
               value={end}
-              onChange={(e) => setSpan((s) => moveSpan(s, "end", Number(e.target.value)))}
+              onChange={(e) => setSpan(moveSpan(span, "end", Number(e.target.value)))}
               aria-label="Last day of the summary"
               aria-valuetext={`To ${toText}: ${days} days, ${games.length} games`}
             />

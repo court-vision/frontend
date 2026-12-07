@@ -136,6 +136,32 @@ export interface Span {
 
 export type Handle = "start" | "end";
 
+/**
+ * The span as dates: what the summary keeps between renders. Indexes count from
+ * his first game in the logs at hand, and the sheet can swap in logs that reach
+ * further back (the page's window answers before the season does), so an index
+ * kept across that swap would point at another day. `to: null` is "today", which
+ * keeps an untouched last handle on today.
+ */
+export interface DateSpan {
+  from: string;
+  to: string | null;
+}
+
+/** The handles' day indexes for a date span, counted from `first`, within his first game and today. */
+export function spanOf(range: DateSpan, first: string, today: string): Span {
+  const last = spanDays(first, today) - 1;
+  const start = Math.min(dayIndex(first, range.from), last);
+  const end = range.to == null ? last : Math.max(start, Math.min(dayIndex(first, range.to), last));
+  return { start, end };
+}
+
+/** The date span for the handles' day indexes; a last handle on today keeps following today. */
+export function rangeOf(span: Span, first: string, today: string): DateSpan {
+  const last = spanDays(first, today) - 1;
+  return { from: dayAt(first, span.start), to: span.end >= last ? null : dayAt(first, span.end) };
+}
+
 /** Moves one handle to day `to`. A handle stops at the other one, so the span always keeps at least one day. */
 export function moveSpan(span: Span, which: Handle, to: number): Span {
   return which === "start" ? { start: Math.min(to, span.end), end: span.end } : { start: span.start, end: Math.max(to, span.start) };
