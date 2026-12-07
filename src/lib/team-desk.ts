@@ -1,12 +1,15 @@
 /**
  * The Team desk's arithmetic: your team against the league's other rosters, projected the same
- * way. Everything here is pure over the desk's three reads (src/types/team-desk.ts), so the desk
- * and its tests share it.
+ * way. Everything here is pure over the desk's reads (src/types/team-desk.ts), so the desk and its
+ * tests share it.
  */
 import type {
+  FoundTrade,
   LeagueProjectionData,
+  LeagueTradesData,
   LeagueValuesData,
   MatchupBenchmark,
+  MovePlayer,
   PlayerWindowValue,
   TierBenchmark,
   ValueWindowKey,
@@ -415,4 +418,52 @@ export function chartRange(bars: readonly WeekBar[]): { lo: number; hi: number; 
   const span = Math.max(hi - lo, 40);
   const step = [10, 20, 25, 50, 100, 200, 250, 500, 1000].find((s) => span / s <= 5) ?? 1000;
   return { lo: Math.floor((lo - span * 0.06) / step) * step, hi: Math.ceil((hi + span * 0.1) / step) * step, step };
+}
+
+// ---------------------------------------------------------------------------
+// Trades both teams gain from
+// ---------------------------------------------------------------------------
+
+export interface TradePartner {
+  id: number;
+  name: string;
+}
+
+/** The league's other teams by name: the trade finder searches every one of them, or one. */
+export function tradePartners(p: LeagueProjectionData | undefined): TradePartner[] {
+  return (p?.teams ?? [])
+    .filter((t) => !t.mine)
+    .map((t) => ({ id: t.league_team_id, name: t.team_name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export interface TradeMove {
+  side: "you" | "they";
+  verb: "add" | "drop";
+  players: MovePlayer[];
+}
+
+/** What else a trade has each side do: your pickup or drop, then the partner's. */
+export function tradeMoves(t: FoundTrade): TradeMove[] {
+  const moves: TradeMove[] = [
+    { side: "you", verb: "add", players: t.add },
+    { side: "you", verb: "drop", players: t.drop },
+    { side: "they", verb: "add", players: t.partner_adds },
+    { side: "they", verb: "drop", players: t.partner_drops },
+  ];
+  return moves.filter((m) => m.players.length > 0);
+}
+
+/** The search in a line: "6 of 2,095 trades tried gain both teams", and how many are listed when not all. */
+export function tradesSummary(d: LeagueTradesData): string {
+  const n = (v: number) => v.toLocaleString("en-US");
+  const head = `${n(d.both_gain)} of ${n(d.tried)} ${d.tried === 1 ? "trade" : "trades"} tried ${d.both_gain === 1 ? "gains" : "gain"} both teams`;
+  return d.trades.length < d.both_gain ? `${head}, the best ${n(d.trades.length)} listed` : head;
+}
+
+/** Why the list is empty, over the window (`phrase`: "the next 4 matchups") and with one partner or all. */
+export function noTradesText(d: LeagueTradesData, phrase: string, partner: string | null): string {
+  if (!d.window.days) return "The window has no days left once a trade counts, so no trade can gain in it.";
+  const min = d.min_gain_week === 1 ? "a point" : `${d.min_gain_week} points`;
+  return `No trade${partner ? ` with ${partner}` : ""} gains both teams at least ${min} a week over ${phrase}.`;
 }

@@ -2331,6 +2331,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/teams/{team_id}/league/moves/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Team League Move
+         * @description A trade, an add or a drop tested against the league: both teams' projected week and
+         *     rank, playoff weeks, projected wins, playoff and title odds before and after, with your
+         *     matchups to come (ESPN points leagues). Never sends the move.
+         */
+        post: operations["test_team_league_move_v1_internal_teams__team_id__league_moves_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/internal/teams/{team_id}/league/projections": {
         parameters: {
             query?: never;
@@ -2392,6 +2414,28 @@ export interface paths {
          *     that the client renders, so it stays a 200.
          */
         post: operations["sync_team_league_v1_internal_teams__team_id__league_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/teams/{team_id}/league/trades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Team League Trades
+         * @description The 1-for-1 and 2-for-1 trades with every other roster that both teams gain from over a
+         *     window, best for you first; your protected players are never offered (ESPN points
+         *     leagues). Never sends a trade.
+         */
+        get: operations["get_team_league_trades_v1_internal_teams__team_id__league_trades_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9678,6 +9722,59 @@ export interface components {
          * @enum {string}
          */
         FantasyProvider: "espn" | "yahoo";
+        /** FoundTrade */
+        FoundTrade: {
+            /**
+             * Add
+             * @default []
+             */
+            add: components["schemas"]["MovePlayer"][];
+            /**
+             * Drop
+             * @default []
+             */
+            drop: components["schemas"]["MovePlayer"][];
+            /** Get */
+            get: components["schemas"]["MovePlayer"][];
+            /** Give */
+            give: components["schemas"]["MovePlayer"][];
+            /** Kind */
+            kind: string;
+            /**
+             * Partner Adds
+             * @default []
+             */
+            partner_adds: components["schemas"]["MovePlayer"][];
+            /**
+             * Partner Drops
+             * @default []
+             */
+            partner_drops: components["schemas"]["MovePlayer"][];
+            /** Partner League Team Id */
+            partner_league_team_id: number;
+            /** Partner Name */
+            partner_name: string;
+            /** Them Gain */
+            them_gain: number | null;
+            /** Them Gain Week */
+            them_gain_week: number | null;
+            /** You Gain */
+            you_gain: number | null;
+            /** You Gain Week */
+            you_gain_week: number | null;
+        };
+        /**
+         * FreeAgentMove
+         * @description A free-agent move a side gains from without any trade: the trades count from after it.
+         */
+        FreeAgentMove: {
+            add: components["schemas"]["MovePlayer"];
+            drop: components["schemas"]["MovePlayer"] | null;
+            /** Gain */
+            gain: number | null;
+            /** Gain Week */
+            gain_week: number | null;
+        };
         /**
          * GameDetailData
          * @description One game as it stood at its last read: the final buzzer, for a game that is over.
@@ -10464,6 +10561,69 @@ export interface components {
              */
             year: number;
         };
+        /**
+         * LeagueMoveReq
+         * @description A move by ESPN ids: yours out (`give` in a trade, `drop` to waivers), others in (`get`
+         *     from the trade partner, `add` from the free agents).
+         */
+        LeagueMoveReq: {
+            /** Add */
+            add?: number[];
+            /** Drop */
+            drop?: number[];
+            /** Get */
+            get?: number[];
+            /** Give */
+            give?: number[];
+            /** Partner League Team Id */
+            partner_league_team_id?: number | null;
+        };
+        /** LeagueMoveTestData */
+        LeagueMoveTestData: {
+            /** Format */
+            format: string;
+            /** From Day */
+            from_day: string;
+            /**
+             * In Playoffs
+             * @default false
+             */
+            in_playoffs: boolean;
+            /**
+             * Incomplete Weeks
+             * @default []
+             */
+            incomplete_weeks: number[];
+            /** League Name */
+            league_name: string | null;
+            /** Matchups */
+            matchups: components["schemas"]["MoveMatchup"][];
+            move: components["schemas"]["MoveSummary"];
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            partner: components["schemas"]["SideChange"] | null;
+            /** Projection As Of */
+            projection_as_of: string | null;
+            /** Simulations */
+            simulations: number;
+            /** Today */
+            today: string;
+            you: components["schemas"]["SideChange"];
+        };
+        /** LeagueMoveTestResp */
+        LeagueMoveTestResp: {
+            data: components["schemas"]["LeagueMoveTestData"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
         /** LeagueProjectionData */
         LeagueProjectionData: {
             benchmarks: components["schemas"]["LeagueBenchmarks"];
@@ -10568,6 +10728,68 @@ export interface components {
         /** LeagueSyncResp */
         LeagueSyncResp: {
             data: components["schemas"]["LeagueSummary"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /** LeagueTradesData */
+        LeagueTradesData: {
+            /** Both Gain */
+            both_gain: number;
+            /** Complete */
+            complete: boolean;
+            /** Format */
+            format: string;
+            /**
+             * Free Agent Moves
+             * @default []
+             */
+            free_agent_moves: components["schemas"]["FreeAgentMove"][];
+            /** From Day */
+            from_day: string;
+            /** League Name */
+            league_name: string | null;
+            /** Min Gain Week */
+            min_gain_week: number;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /**
+             * Partner Free Agent Moves
+             * @default []
+             */
+            partner_free_agent_moves: components["schemas"]["PartnerFreeAgentMove"][];
+            /** Projection As Of */
+            projection_as_of: string | null;
+            /**
+             * Protected
+             * @default []
+             */
+            protected: string[];
+            /**
+             * Protections Read
+             * @default true
+             */
+            protections_read: boolean;
+            /** Today */
+            today: string;
+            /** Trades */
+            trades: components["schemas"]["FoundTrade"][];
+            /** Tried */
+            tried: number;
+            /** Valued */
+            valued: number;
+            window: components["schemas"]["TradeWindow"];
+        };
+        /** LeagueTradesResp */
+        LeagueTradesResp: {
+            data: components["schemas"]["LeagueTradesData"] | null;
             /** Error Code */
             error_code: string | null;
             /** Message */
@@ -12050,6 +12272,17 @@ export interface components {
             /** Team Name */
             team_name: string;
         };
+        /** MatchupView */
+        MatchupView: {
+            /** Opponent Score */
+            opponent_score: number | null;
+            /** Rank */
+            rank: number | null;
+            /** Win Chance */
+            win_chance: number | null;
+            /** You */
+            you: number | null;
+        };
         /**
          * MockAdvanceRequest
          * @description How far to play the draft forward.
@@ -12128,6 +12361,38 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
+        /** MoveMatchup */
+        MoveMatchup: {
+            after: components["schemas"]["MatchupView"];
+            before: components["schemas"]["MatchupView"];
+            /** End */
+            end: string | null;
+            /** Matchup */
+            matchup: number;
+            /** Opponent */
+            opponent: string | null;
+            /** Opponent League Team Id */
+            opponent_league_team_id: number | null;
+            /**
+             * Playoffs
+             * @default false
+             */
+            playoffs: boolean;
+            /**
+             * Schedule Incomplete
+             * @default false
+             */
+            schedule_incomplete: boolean;
+            /** Start */
+            start: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Weeks
+             * @default []
+             */
+            weeks: number[];
+        };
         /** MoveOutcome */
         MoveOutcome: {
             add: components["schemas"]["MoveOutcomePlayer"] | null;
@@ -12197,6 +12462,35 @@ export interface components {
             /** Player Id */
             player_id: number | null;
         };
+        /** MovePlayer */
+        MovePlayer: {
+            /** Espn Id */
+            espn_id: number | null;
+            /** Name */
+            name: string;
+            /** Nba Team */
+            nba_team: string | null;
+            /** Per Game */
+            per_game: number | null;
+            /** Player Id */
+            player_id: number | null;
+            /**
+             * Positions
+             * @default []
+             */
+            positions: string[];
+            /**
+             * Projected
+             * @default true
+             */
+            projected: boolean;
+            /** Season Value */
+            season_value: number | null;
+            /** Slot */
+            slot: string | null;
+            /** Window Value */
+            window_value: number | null;
+        };
         /** MoveSourceSummary */
         MoveSourceSummary: {
             /** Ahead */
@@ -12218,6 +12512,48 @@ export interface components {
              * @enum {string}
              */
             source: "you" | "scheduled" | "lane" | "dime" | "outside";
+        };
+        /** MoveSummary */
+        MoveSummary: {
+            /**
+             * Add
+             * @default []
+             */
+            add: components["schemas"]["MovePlayer"][];
+            /**
+             * Drop
+             * @default []
+             */
+            drop: components["schemas"]["MovePlayer"][];
+            /**
+             * Get
+             * @default []
+             */
+            get: components["schemas"]["MovePlayer"][];
+            /**
+             * Give
+             * @default []
+             */
+            give: components["schemas"]["MovePlayer"][];
+            /**
+             * Open Spots
+             * @default 0
+             */
+            open_spots: number;
+            /**
+             * Partner Adds
+             * @default []
+             */
+            partner_adds: components["schemas"]["MovePlayer"][];
+            /**
+             * Partner Drops
+             * @default []
+             */
+            partner_drops: components["schemas"]["MovePlayer"][];
+            /** Partner League Team Id */
+            partner_league_team_id: number | null;
+            /** Partner Name */
+            partner_name: string | null;
         };
         /**
          * NBATeamLiveGameData
@@ -13055,6 +13391,19 @@ export interface components {
              * @enum {string}
              */
             type: "page";
+        };
+        /** PartnerFreeAgentMove */
+        PartnerFreeAgentMove: {
+            add: components["schemas"]["MovePlayer"];
+            drop: components["schemas"]["MovePlayer"] | null;
+            /** Gain */
+            gain: number | null;
+            /** Gain Week */
+            gain_week: number | null;
+            /** Partner League Team Id */
+            partner_league_team_id: number;
+            /** Partner Name */
+            partner_name: string;
         };
         /** PercentileData */
         PercentileData: {
@@ -15160,6 +15509,37 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
+        /** SideChange */
+        SideChange: {
+            after: components["schemas"]["SideNumbers"];
+            before: components["schemas"]["SideNumbers"];
+            change: components["schemas"]["SideNumbers"];
+            /** League Team Id */
+            league_team_id: number;
+            /** Team Name */
+            team_name: string;
+        };
+        /**
+         * SideNumbers
+         * @description One team's projection: points a week (regular season, playoffs) and rank among the
+         *     league's rosters (1 = most), projected wins, playoff and title odds.
+         */
+        SideNumbers: {
+            /** Playoff Odds */
+            playoff_odds: number | null;
+            /** Playoff Rank */
+            playoff_rank: number | null;
+            /** Playoff Week */
+            playoff_week: number | null;
+            /** Projected Wins */
+            projected_wins: number | null;
+            /** Regular Season Rank */
+            regular_season_rank: number | null;
+            /** Regular Season Week */
+            regular_season_week: number | null;
+            /** Title Odds */
+            title_odds: number | null;
+        };
         /** SlimGene */
         "SlimGene-Input": {
             /** Additions */
@@ -16284,6 +16664,29 @@ export interface components {
             reb: number;
             /** Stl */
             stl: number;
+        };
+        /** TradeWindow */
+        TradeWindow: {
+            /**
+             * Days
+             * @default 0
+             */
+            days: number;
+            /** End */
+            end: string | null;
+            /** First Matchup */
+            first_matchup: number;
+            /** Key */
+            key: ("this_week" | "next_4" | "to_playoffs" | "playoffs" | "rest_of_season") | null;
+            /** Last Matchup */
+            last_matchup: number;
+            /**
+             * Playoffs
+             * @default false
+             */
+            playoffs: boolean;
+            /** Start */
+            start: string | null;
         };
         /**
          * TrendPeriod
@@ -21321,6 +21724,41 @@ export interface operations {
             };
         };
     };
+    test_team_league_move_v1_internal_teams__team_id__league_moves_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeagueMoveReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueMoveTestResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_team_league_projections_v1_internal_teams__team_id__league_projections_get: {
         parameters: {
             query?: never;
@@ -21408,6 +21846,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LeagueSyncResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_team_league_trades_v1_internal_teams__team_id__league_trades_get: {
+        parameters: {
+            query?: {
+                /** @description A preset window; rest_of_season when no matchups are given */
+                window?: ("this_week" | "next_4" | "to_playoffs" | "playoffs" | "rest_of_season") | null;
+                /** @description The window's first matchup (wins over the preset) */
+                first_matchup?: number | null;
+                /** @description The window's last matchup */
+                last_matchup?: number | null;
+                /** @description Search one team only, by its league team id */
+                partner?: number | null;
+            };
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueTradesResp"];
                 };
             };
             /** @description Validation Error */

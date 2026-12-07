@@ -60,6 +60,8 @@ export function useSetProtectionMutation(teamId: number) {
       void queryClient.invalidateQueries({ queryKey: lineupKeys.actions(teamId) });
       // The streaming line never streams a protected spot
       void queryClient.invalidateQueries({ queryKey: teamDeskKeys.lines(teamId) });
+      // nor does the trade finder offer a protected player
+      void queryClient.invalidateQueries({ queryKey: teamDeskKeys.tradeSearches(teamId) });
     },
     onError: (err, { on }) => {
       toast.error(userMessage(err, on ? "Couldn't protect him" : "Couldn't unprotect him"));

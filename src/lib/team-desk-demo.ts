@@ -2,16 +2,25 @@
  * The Team desk's demo (`/team?demo`): one real league's reads from Nov 27, 2026, with every
  * team renamed (the demo opens signed out). The fixture is kept compact; this builds the three
  * reads' shapes from it. Loaded only by the demo, so the live desk never ships it.
+ *
+ * Its trades are the trades route's own answers for that league (`league_moves_service.find_trades`
+ * over the fixture's rosters, per window and per partner, at the Rust finder's cap). The fixture
+ * keeps no free agents, so no side picks anyone up.
  */
 import raw from "@/__fixtures__/team-desk-demo.json";
+import rawTrades from "@/__fixtures__/team-desk-demo-trades.json";
 import type {
+  FoundTrade,
   LeagueProjectionData,
+  LeagueTradesData,
   LeagueValuesData,
   MatchupBenchmark,
+  MovePlayer,
   PlayerWindowValue,
   StreamingLineData,
   TeamProjection,
   TierBenchmark,
+  TradeWindow,
   ValueWindow,
   ValueWindowKey,
 } from "@/types/team-desk";
@@ -56,7 +65,38 @@ interface Fixture {
   >;
 }
 
+// kind, give, get, add, drop, partner adds, partner drops (players by their index), you, them, you a week, them a week
+type TradeRow = [string, number[], number[], number[], number[], number[], number[], Num, Num, Num, Num];
+
+interface Search {
+  tried: number;
+  valued: number;
+  both: number;
+  complete: boolean;
+  t: TradeRow[];
+}
+
+interface TradesFixture {
+  protected: string[];
+  windows: Record<
+    string,
+    Omit<Search, "t"> & {
+      w: TradeWindow;
+      from: string;
+      min: number;
+      notes: string[];
+      // player index -> [season value, window value]
+      v: Record<string, [number, number]>;
+      // every team's search: the partner's league team id leads each row
+      t: Array<[string, number, number[], number[], number[], number[], number[], number[], Num, Num, Num, Num]>;
+      // one partner's search, by league team id
+      by: Record<string, Search>;
+    }
+  >;
+}
+
 const F = raw as unknown as Fixture;
+const T = rawTrades as unknown as TradesFixture;
 const MINE = 1;
 const LEAGUE = "The Sunday Run";
 
@@ -266,10 +306,71 @@ function line(key: ValueWindowKey): StreamingLineData | null {
   };
 }
 
+const NO_FREE_AGENTS = "The sample league keeps no free agent list, so no side picks anyone up.";
+
+/** The trades route's answer for the demo league over a window, every team's or one partner's. */
+function trades(key: ValueWindowKey, partner: number | null): LeagueTradesData {
+  const win = T.windows[key] ?? T.windows.rest_of_season;
+  const one = partner != null ? win.by[String(partner)] : null;
+  const mover = (i: number): MovePlayer => {
+    const [name, nbaTeam, positions, , slot, , perGame, nbaId] = F.players[i];
+    const [season, value] = win.v[String(i)] ?? [null, null];
+    return {
+      name,
+      espn_id: i + 1,
+      player_id: nbaId,
+      nba_team: nbaTeam,
+      positions: positions.split("/"),
+      slot,
+      per_game: perGame,
+      season_value: season,
+      window_value: value,
+      projected: true,
+    };
+  };
+  const found = (partnerId: number, [kind, give, get, add, drop, pAdds, pDrops, you, them, youWeek, themWeek]: TradeRow): FoundTrade => ({
+    kind,
+    partner_league_team_id: partnerId,
+    partner_name: teamName(partnerId) ?? "",
+    give: give.map(mover),
+    get: get.map(mover),
+    add: add.map(mover),
+    drop: drop.map(mover),
+    partner_adds: pAdds.map(mover),
+    partner_drops: pDrops.map(mover),
+    you_gain: you,
+    them_gain: them,
+    you_gain_week: youWeek,
+    them_gain_week: themWeek,
+  });
+  const list = one ? one.t.map((r) => found(partner!, r)) : win.t.map(([kind, partnerId, ...rest]) => found(partnerId, [kind, ...rest]));
+  const search = one ?? win;
+  return {
+    league_name: LEAGUE,
+    format: "points",
+    today: F.proj.today,
+    projection_as_of: F.proj.today,
+    from_day: win.from,
+    window: win.w,
+    trades: list,
+    free_agent_moves: [],
+    partner_free_agent_moves: [],
+    tried: search.tried,
+    valued: search.valued,
+    both_gain: search.both,
+    complete: search.complete,
+    min_gain_week: win.min,
+    protected: T.protected,
+    protections_read: true,
+    notes: [...win.notes, NO_FREE_AGENTS],
+  };
+}
+
 export const TEAM_DEMO = {
   projections: projections(),
   values,
   line,
+  trades,
 };
 
 export type TeamDemo = typeof TEAM_DEMO;

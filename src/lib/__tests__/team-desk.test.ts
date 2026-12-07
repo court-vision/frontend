@@ -5,6 +5,7 @@ import {
   dayRange,
   groupShares,
   lineWindow,
+  noTradesText,
   pct,
   pts,
   rankTone,
@@ -16,11 +17,14 @@ import {
   tierEdge,
   tierRows,
   trackPos,
+  tradeMoves,
+  tradePartners,
+  tradesSummary,
   weekBars,
   windowFromParam,
 } from "@/lib/team-desk";
 import { TEAM_DEMO } from "@/lib/team-desk-demo";
-import type { LeagueValuesData, PlayerWindowValue } from "@/types/team-desk";
+import type { FoundTrade, LeagueTradesData, LeagueValuesData, MovePlayer, PlayerWindowValue } from "@/types/team-desk";
 
 function player(p: Partial<PlayerWindowValue> & { name: string; league_team_id: number | null }): PlayerWindowValue {
   return {
@@ -228,8 +232,97 @@ describe("the demo", () => {
     expect(TEAM_DEMO.line("rest_of_season")).toBeNull();
   });
 
+  test("its trades are the route's answers: you give your own players and get the partner's", () => {
+    const owner = new Map(TEAM_DEMO.values("rest_of_season").players.map((p) => [p.espn_id, p.league_team_id]));
+    for (const w of ["this_week", "next_4", "to_playoffs", "playoffs", "rest_of_season"] as const) {
+      const d = TEAM_DEMO.trades(w, null);
+      expect(d.window.key).toBe(w);
+      expect(d.trades.length).toBeGreaterThan(0);
+      expect(d.both_gain).toBeGreaterThanOrEqual(d.trades.length);
+      for (const t of d.trades) {
+        expect(t.give.every((p) => owner.get(p.espn_id) === 1)).toBe(true);
+        expect(t.get.every((p) => owner.get(p.espn_id) === t.partner_league_team_id)).toBe(true);
+        expect(t.you_gain_week!).toBeGreaterThanOrEqual(d.min_gain_week);
+        expect(t.them_gain_week!).toBeGreaterThanOrEqual(d.min_gain_week);
+      }
+    }
+    const best = TEAM_DEMO.trades("rest_of_season", null).trades[0];
+    expect([best.partner_name, best.give[0].name, best.get[0].name, best.you_gain_week]).toEqual(["Hack-a-Team", "Naz Reid", "VJ Edgecombe", 9.9]);
+  });
+
+  test("its trades with one partner are that partner's own search", () => {
+    const d = TEAM_DEMO.trades("next_4", 3);
+    expect(d.trades.length).toBe(12);
+    expect(d.trades.every((t) => t.partner_league_team_id === 3 && t.partner_name === "Hack-a-Team")).toBe(true);
+    expect(TEAM_DEMO.trades("this_week", 4).trades).toEqual([]);
+    expect(TEAM_DEMO.trades("next_4", null).trades.some((t) => t.kind === "2-for-1" && t.partner_drops.length === 1)).toBe(true);
+  });
+
   test("no real team or league names", () => {
     const names = [TEAM_DEMO.projections.league_name, ...TEAM_DEMO.projections.teams.map((t) => t.team_name)];
     expect(names).toEqual(["The Sunday Run", "Hack-a-Team", "Splash Dept.", "Paint Beasts", "Full Court Press", "Backdoor Cuts", "Iso Lab", "And-One Club", "Glass Cleaners"]);
+  });
+});
+
+describe("trades both teams gain from", () => {
+  const mover = (name: string, espn: number): MovePlayer => ({
+    name,
+    espn_id: espn,
+    player_id: null,
+    nba_team: null,
+    positions: [],
+    slot: null,
+    per_game: null,
+    season_value: null,
+    window_value: null,
+    projected: true,
+  });
+  const trade = (over: Partial<FoundTrade> = {}): FoundTrade => ({
+    kind: "1-for-1",
+    partner_league_team_id: 3,
+    partner_name: "Hack-a-Team",
+    give: [mover("A", 1)],
+    get: [mover("B", 2)],
+    add: [],
+    drop: [],
+    partner_adds: [],
+    partner_drops: [],
+    you_gain: 20,
+    them_gain: 10,
+    you_gain_week: 2,
+    them_gain_week: 1,
+    ...over,
+  });
+  const read = (over: Partial<LeagueTradesData> = {}): LeagueTradesData => ({
+    ...TEAM_DEMO.trades("next_4", null),
+    ...over,
+  });
+
+  test("the partners are the league's other teams, by name", () => {
+    const partners = tradePartners(TEAM_DEMO.projections);
+    expect(partners.length).toBe(7);
+    expect(partners.some((p) => p.id === 1)).toBe(false);
+    expect(partners.map((p) => p.name)).toEqual([...partners.map((p) => p.name)].sort((a, b) => a.localeCompare(b)));
+    expect(tradePartners(undefined)).toEqual([]);
+  });
+
+  test("what else a trade has each side do, yours first", () => {
+    expect(tradeMoves(trade())).toEqual([]);
+    const t = trade({ kind: "2-for-1", give: [mover("A", 1), mover("C", 3)], add: [mover("F", 9)], partner_drops: [mover("D", 4)] });
+    expect(tradeMoves(t).map((m) => `${m.side} ${m.verb} ${m.players.map((p) => p.name).join("+")}`)).toEqual(["you add F", "they drop D"]);
+  });
+
+  test("the search in a line", () => {
+    expect(tradesSummary(read({ tried: 2095, both_gain: 22, trades: Array.from({ length: 18 }, () => trade()) }))).toBe(
+      "22 of 2,095 trades tried gain both teams, the best 18 listed",
+    );
+    expect(tradesSummary(read({ tried: 140, both_gain: 1, trades: [trade()] }))).toBe("1 of 140 trades tried gains both teams");
+  });
+
+  test("an empty list says why", () => {
+    expect(noTradesText(read({ trades: [] }), "the next 4 matchups", null)).toBe("No trade gains both teams at least a point a week over the next 4 matchups.");
+    expect(noTradesText(read({ trades: [], min_gain_week: 2 }), "this matchup", "Iso Lab")).toBe("No trade with Iso Lab gains both teams at least 2 points a week over this matchup.");
+    const none = read({ trades: [], window: { ...read().window, days: 0 } });
+    expect(noTradesText(none, "this matchup", null)).toBe("The window has no days left once a trade counts, so no trade can gain in it.");
   });
 });
