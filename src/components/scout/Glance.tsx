@@ -43,6 +43,8 @@ export interface GlanceProps {
 const SPLIT_AT = 5;
 /** The slider handles' width in px; their centers run half of it in from each end of the track. */
 const HANDLE = 16;
+/** How far a finger moves before the track decides between a drag and a scroll. */
+const TOUCH_SLOP = 6;
 
 const keyOf = (x: GameLog) => `${x.date}-${x.game_id}`;
 const where = (x: GameLog) => (x.home === false ? "@" : "vs");
@@ -120,7 +122,17 @@ export function Glance(props: GlanceProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLInputElement>(null);
-  const drag = useRef<{ which: Handle | null; from: number } | null>(null);
+  // One drag at a time, bound to the pointer that started it. A mouse takes the
+  // press at once; a finger or pen waits until it moves sideways (or lifts as a
+  // tap), so scrolling the page over the track never moves a handle.
+  const drag = useRef<{
+    id: number;
+    which: Handle | null;
+    from: number;
+    x0: number;
+    y0: number;
+    live: boolean;
+  } | null>(null);
   const dayUnder = (clientX: number) => {
     const r = trackRef.current!.getBoundingClientRect();
     return dayAtX(clientX - r.left, r.width, total, HANDLE / 2);
@@ -132,17 +144,30 @@ export function Glance(props: GlanceProps) {
     if (el && document.activeElement !== el) el.focus({ preventScroll: true });
   };
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
+    if (drag.current || e.button !== 0) return;
     const d = dayUnder(e.clientX);
     const which = nearerHandle(span, d);
-    drag.current = { which, from: d };
+    const mouse = e.pointerType === "mouse";
+    drag.current = { id: e.pointerId, which, from: d, x0: e.clientX, y0: e.clientY, live: mouse };
+    if (!mouse) return;
+    e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     if (which) take(which, d);
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const now = drag.current;
-    if (!now) return;
+    if (!now || e.pointerId !== now.id) return;
+    if (!now.live) {
+      const dx = Math.abs(e.clientX - now.x0);
+      const dy = Math.abs(e.clientY - now.y0);
+      if (dx < TOUCH_SLOP && dy < TOUCH_SLOP) return;
+      if (dy > dx) {
+        drag.current = null; // a scroll, not a drag
+        return;
+      }
+      now.live = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
     const d = dayUnder(e.clientX);
     if (!now.which) {
       // Both handles on one day: the first move says which one he meant.
@@ -151,8 +176,15 @@ export function Glance(props: GlanceProps) {
     }
     take(now.which, d);
   };
-  const endDrag = () => {
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const now = drag.current;
+    if (!now || e.pointerId !== now.id) return;
+    // A finger lifted without moving is a tap: it jumps the nearer handle, as a click does.
+    if (!now.live && now.which) take(now.which, now.from);
     drag.current = null;
+  };
+  const onPointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (drag.current?.id === e.pointerId) drag.current = null;
   };
 
   return (
@@ -241,9 +273,9 @@ export function Glance(props: GlanceProps) {
             {toToday ? "Last " : ""}
             <b>{days}</b> {days === 1 ? "day" : "days"} · <b>{games.length}</b> {games.length === 1 ? "game" : "games"}
             {/* On a phone the dates beside the track are hidden, so a span that stops before today names them here. */}
-            {toToday ? null : <span className={g.tabDates}>· {rangeText}</span>}
+            {toToday ? null : <span className={g.tabDates}> · {rangeText}</span>}
           </span>
-          <div ref={trackRef} className={g.track} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag}>
+          <div ref={trackRef} className={g.track} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}>
             <span className={g.trackOn} style={{ left: at(start), width: `calc((100% - ${HANDLE}px) * ${pctPos(end) - pctPos(start)})` }} />
             {logs.map((x) => {
               const i = dayIndex(first, x.date);
