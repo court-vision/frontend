@@ -9703,6 +9703,17 @@
             "title": "Actions",
             "type": "array"
           },
+          "adds_blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adds Blocked"
+          },
           "can_write": {
             "default": false,
             "title": "Can Write",
@@ -9810,7 +9821,8 @@
           "value_kind",
           "unfilled",
           "actions",
-          "streamers_error"
+          "streamers_error",
+          "adds_blocked"
         ],
         "title": "DailyActionsData",
         "type": "object"

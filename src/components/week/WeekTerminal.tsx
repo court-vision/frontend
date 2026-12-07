@@ -2104,6 +2104,7 @@ export function WeekTerminal({
                 rows={todayRows}
                 error={data.actions.error}
                 hint={actionsStale ? "Your lineup changed since these were worked out: reading them again." : actionsData ? streamersHint(actionsData) : null}
+                addsBlocked={!!actionsData?.adds_blocked}
                 dayLabel={todayDay != null ? dayLabel(todayDay) : "Today"}
                 date={actionsData?.nba_date ?? null}
                 open={movesTick.open}

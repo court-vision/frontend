@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
-import { KIND_WORD, moveLine, type RowButton } from "@/lib/daily-actions";
+import { KIND_WORD, emptyMovesCopy, moveLine, type RowButton } from "@/lib/daily-actions";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import { localTip, localizeEtClocks } from "@/lib/local-time";
 import type { DailyAction, DailyActionKind } from "@/types/daily-actions";
@@ -24,8 +24,10 @@ export interface TodayStripProps {
   status: "loading" | "error" | "ready";
   rows: TodayRow[];
   error: string | null;
-  /** A muted line for the box's foot (the free-agent search failed, the rows are refreshing). */
+  /** A muted line for the box's foot (no adds left, the free-agent search failed, the rows are refreshing). */
   hint: string | null;
+  /** The league's adds are used up, so the list offers no pickup (the hint says why). */
+  addsBlocked?: boolean;
   /** "Tue 10/20": the day the moves are for. */
   dayLabel: string;
   /** That day's NBA date: the tips are ET wall times on it, printed in the viewer's zone. */
@@ -241,7 +243,7 @@ interface BoxProps extends TodayStripProps {
   hover: { onEnter: () => void; onLeave: () => void };
 }
 
-function MovesBox({ status, rows, error, hint, dayLabel, date, open, onOpen, onButton, onStageAll, stageAllCount, onRetry, container, playerDoor, at, onPick, anchor, reduced, hover }: BoxProps) {
+function MovesBox({ status, rows, error, hint, addsBlocked = false, dayLabel, date, open, onOpen, onButton, onStageAll, stageAllCount, onRetry, container, playerDoor, at, onPick, anchor, reduced, hover }: BoxProps) {
   const tz = useViewerZone();
   return (
     <TickBox
@@ -277,7 +279,7 @@ function MovesBox({ status, rows, error, hint, dayLabel, date, open, onOpen, onB
           </button>
         </div>
       ) : rows.length === 0 ? (
-        <div className={s.todayEmpty}>Nothing to do: everyone who plays today starts, IR is in order, and no free agent beats your idle players.</div>
+        <div className={s.todayEmpty}>{emptyMovesCopy(addsBlocked)}</div>
       ) : (
         <div className={s.todayList}>
           {rows.map((r, i) => {

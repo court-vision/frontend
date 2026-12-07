@@ -206,11 +206,24 @@ export function boardMismatch(
 
 const SILENT_STREAMER_ERRORS = new Set(["day_mismatch", "value_kind_mismatch"]);
 
-/** A muted hint when the free-agent search genuinely failed; the day/scale guards stay silent. */
-export function streamersHint(data: Pick<DailyActionsData, "streamers_error">): string | null {
+/**
+ * A muted hint for why the list has no pickup: the league's adds are used up (the server leaves
+ * the pickup out and says why, `adds_blocked`), or the free-agent search genuinely failed; the
+ * day/scale guards stay silent.
+ */
+export function streamersHint(data: Pick<DailyActionsData, "streamers_error" | "adds_blocked">): string | null {
+  const spent = data.adds_blocked;
+  if (spent) return `No pickup today: ${spent.charAt(0).toLowerCase()}${spent.slice(1)}`;
   const err = data.streamers_error;
   if (!err || SILENT_STREAMER_ERRORS.has(err)) return null;
   return "Free agents unavailable: no pickup today";
+}
+
+/** What an empty list says; with the adds used up no free agent was weighed, so it doesn't say none beats your idle players. */
+export function emptyMovesCopy(addsBlocked: boolean): string {
+  return addsBlocked
+    ? "Nothing to do: everyone who plays today starts, and IR is in order."
+    : "Nothing to do: everyone who plays today starts, IR is in order, and no free agent beats your idle players.";
 }
 
 // ---------------------------------------------------------------------------
