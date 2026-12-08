@@ -75,26 +75,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/analytics/generate-lineup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Generate optimized lineup
-         * @description Auto-fetch roster and free agents from stored ESPN/Yahoo credentials, then generate an optimized lineup. Requires API key with 'analytics' scope.
-         */
-        post: operations["generate_lineup_v1_analytics_generate_lineup_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/games/{game_date}": {
         parameters: {
             query?: never;
@@ -1545,23 +1525,6 @@ export interface paths {
         get: operations["get_lineups_v1_internal_lineups_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/lineups/generate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Generate Lineup */
-        post: operations["generate_lineup_v1_internal_lineups_generate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10130,73 +10093,6 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
-        /** GenerateLineupReq */
-        GenerateLineupReq: {
-            /**
-             * Avg Mode
-             * @description FPTS averaging mode: season avg or decay-weighted last-14-day avg
-             * @default season
-             * @enum {string}
-             */
-            avg_mode?: "season" | "recent";
-            /**
-             * Streaming Slots
-             * @description Number of roster spots to use for streaming
-             */
-            streaming_slots: number;
-            /**
-             * Team Id
-             * @description Team ID must be positive
-             */
-            team_id: number;
-            /**
-             * Week
-             * @description Fantasy week (1-based); must exist in the season calendar
-             */
-            week: number;
-        };
-        /**
-         * GenerateLineupRequest
-         * @description Request body for lineup generation from a connected team.
-         */
-        GenerateLineupRequest: {
-            /**
-             * Streaming Slots
-             * @description Number of streaming add/drop moves to consider
-             * @default 2
-             */
-            streaming_slots?: number;
-            /**
-             * Team Id
-             * @description ID of the user's stored team (from the Account desk)
-             */
-            team_id: number;
-            /**
-             * Use Recent Stats
-             * @description Use decay-weighted recent stats instead of season averages
-             * @default false
-             */
-            use_recent_stats?: boolean;
-            /**
-             * Week
-             * @description Fantasy week to optimize for
-             */
-            week: number;
-        };
-        /**
-         * GenerateLineupResp
-         * @description Generate lineup response
-         */
-        GenerateLineupResp: {
-            data: components["schemas"]["LineupInfo-Output"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
         /**
          * GetLineupsResp
          * @description Get user lineups response
@@ -13036,80 +12932,6 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
-        /**
-         * OptimizeData
-         * @description Response data for lineup optimization.
-         */
-        OptimizeData: {
-            /**
-             * Daily Lineups
-             * @description Optimized lineup for each day
-             * @default []
-             */
-            daily_lineups: components["schemas"]["OptimizedDay"][];
-            /**
-             * Optimization Notes
-             * @description Additional notes about optimization
-             * @default []
-             */
-            optimization_notes: string[];
-            /**
-             * Projected Total Fpts
-             * @description Total projected fpts for week
-             */
-            projected_total_fpts: number;
-            /**
-             * Recommended Moves
-             * @description Recommended roster moves
-             * @default []
-             */
-            recommended_moves: components["schemas"]["RecommendedMove"][];
-            /**
-             * Week
-             * @description Fantasy week
-             */
-            week: number;
-        };
-        /**
-         * OptimizeResp
-         * @description Response for POST /v1/analytics/generate-lineup.
-         */
-        OptimizeResp: {
-            data: components["schemas"]["OptimizeData"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
-        /**
-         * OptimizedDay
-         * @description Optimized lineup for a single day.
-         */
-        OptimizedDay: {
-            /**
-             * Active Players
-             * @description Player names in active slots
-             */
-            active_players: string[];
-            /**
-             * Bench Players
-             * @description Player names on bench
-             */
-            bench_players: string[];
-            /**
-             * Date
-             * @description Date (YYYY-MM-DD)
-             */
-            date: string;
-            /**
-             * Projected Fpts
-             * @description Projected fantasy points
-             */
-            projected_fpts: number;
-        };
         /** OverviewAutomation */
         OverviewAutomation: {
             /**
@@ -13637,42 +13459,6 @@ export interface components {
             status: components["schemas"]["ApiStatus"];
             /** Timestamp */
             timestamp: string | null;
-        };
-        /**
-         * PlayerInput
-         * @description Player data for optimization input.
-         */
-        PlayerInput: {
-            /**
-             * Avg Fpts
-             * @description Average fantasy points
-             */
-            avg_fpts: number;
-            /**
-             * Id
-             * @description ESPN player ID
-             */
-            id: number;
-            /**
-             * Injury Status
-             * @description Injury status if any
-             */
-            injury_status: string | null;
-            /**
-             * Name
-             * @description Player name
-             */
-            name: string;
-            /**
-             * Position
-             * @description Player position (PG, SG, SF, PF, C)
-             */
-            position: string;
-            /**
-             * Team
-             * @description Team abbreviation
-             */
-            team: string;
         };
         /**
          * PlayerListItem
@@ -15029,31 +14815,6 @@ export interface components {
             label: string;
             /** Value */
             value: number;
-        };
-        /**
-         * RecommendedMove
-         * @description A recommended roster move.
-         */
-        RecommendedMove: {
-            /**
-             * Action
-             * @description Action type: 'add', 'drop', 'stream'
-             */
-            action: string;
-            /** @description Player to add */
-            player_add: components["schemas"]["PlayerInput"] | null;
-            /** @description Player to drop */
-            player_drop: components["schemas"]["PlayerInput"] | null;
-            /**
-             * Projected Gain
-             * @description Projected fpts gain from move
-             */
-            projected_gain: number;
-            /**
-             * Reason
-             * @description Explanation for the move
-             */
-            reason: string;
         };
         /**
          * RevokeApiKeyResp
@@ -17265,67 +17026,6 @@ export interface operations {
             };
             /** @description API key lacks required scope */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Rate limit exceeded */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    generate_lineup_v1_analytics_generate_lineup_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GenerateLineupRequest"];
-            };
-        };
-        responses: {
-            /** @description Lineup generated successfully */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OptimizeResp"];
-                };
-            };
-            /** @description API key required or invalid */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description API key lacks required scope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Team not found or does not belong to this API key */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -20537,39 +20237,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GetLineupsResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    generate_lineup_v1_internal_lineups_generate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GenerateLineupReq"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GenerateLineupResp"];
                 };
             };
             /** @description Validation Error */

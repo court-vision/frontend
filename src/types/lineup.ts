@@ -1,5 +1,5 @@
 /**
- * Lineup-generation & schedule types — generated from the backend's OpenAPI
+ * Saved-lineup & schedule types — generated from the backend's OpenAPI
  * schema. Shim over `src/types/generated/api.ts`; regenerate with `bun run
  * generate:api`.
  *
@@ -20,8 +20,6 @@ export type SlimGene = S["SlimGene-Output"];
 
 export type Lineup = S["LineupInfo-Output"];
 
-export type LineupGenerationRequest = S["GenerateLineupReq"];
-
 export type ScheduleWeek = S["ScheduleWeek"];
 
 /** The active season as the server calendar sees it (`GET /schedule/weeks` → `season`). */
@@ -33,7 +31,6 @@ export type LineupSaveRequest = S["SaveLineupReq"];
 
 // Backend API Response Types
 export type ScheduleWeeksResponse = S["ScheduleWeeksResp"];
-export type GenerateLineupResponse = S["GenerateLineupResp"];
 export type GetLineupsResponse = S["GetLineupsResp"];
 export type SaveLineupResponse = S["SaveLineupResp"];
 export type DeleteLineupResponse = S["DeleteLineupResp"];

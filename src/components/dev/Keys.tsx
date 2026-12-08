@@ -14,7 +14,7 @@ import s from "./dev.module.css";
 
 const SCOPES: Array<{ id: string; label: string; help: string }> = [
   { id: "read", label: "read", help: "The default. Reads of your own data, when routes for it arrive." },
-  { id: "analytics", label: "analytics", help: "The Analytics routes: lineup generation and breakout streamers." },
+  { id: "analytics", label: "analytics", help: "The Analytics route: breakout streamers." },
 ];
 
 /** Past its expiry, by the clock now; kept out of render for the compiler's sake. */
@@ -187,7 +187,7 @@ export function KeysSheet({ model, openPlayground }: { model: KeysModel; openPla
         <div className={s.prose}>
           <ul>
             <li>
-              Unlocks <code>POST /v1/analytics/generate-lineup</code> and <code>GET /v1/analytics/breakout-streamers</code> with the <code>analytics</code> scope, at 1,000 requests a minute.
+              Unlocks <code>GET /v1/analytics/breakout-streamers</code> with the <code>analytics</code> scope, at 1,000 requests a minute.
             </li>
             <li>Does nothing for the public routes: they need no key and run at 100 a minute per address regardless.</li>
             <li>Is never shown again after creation. Lose it, revoke it, make another.</li>
