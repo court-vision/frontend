@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { QueryKey } from "@tanstack/react-query";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import { motion } from "motion/react";
-import { AlertTriangle, Flame, Store } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Flame, Store } from "lucide-react";
 import { TeamSwitch } from "@/components/desk/TeamSwitch";
 import { AutopilotMark } from "@/components/desk/AutopilotMark";
 import type { LineupMode, WeekDay, WeekGrid } from "@/lib/week-grid";
@@ -13,8 +13,11 @@ import { formatRelativeTime } from "@/lib/relative-time";
 import { useDataUpdatedAt } from "@/hooks/useDataUpdatedAt";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import { addsRoom, addsSummary, type MatchupAdds } from "@/lib/matchup-adds";
+import { weekResult } from "@/lib/past-week";
+import type { WeekFinal } from "@/types/matchup";
 import type { BarNotice, TeamOption } from "./WeekPage";
 import { monthDay, periodRange, pts, signed, tip } from "./format";
+import { WeekPicker, type WeekLabel, type WeekPickerModel } from "./WeekPicker";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 
@@ -32,16 +35,17 @@ interface BarProps {
   notice: BarNotice | null;
   /** Dime Autopilot is running this team: the bar carries its mark. */
   autopilot?: boolean;
-  period: number | null;
-  days: WeekDay[];
-  oppName: string | null;
+  /** The week on screen; null before it is read. */
+  week: WeekLabel | null;
+  /** The week picker (ESPN teams): the label becomes its button. Without it the label is plain. */
+  weeks: WeekPickerModel | null;
   liveGames: number;
   demo: boolean;
   onRefresh: () => void;
   container: HTMLElement | null;
 }
 
-export function Bar({ teams, teamId, onTeam, onAdd, notice, autopilot = false, period, days, oppName, liveGames, demo, onRefresh, container }: BarProps) {
+export function Bar({ teams, teamId, onTeam, onAdd, notice, autopilot = false, week, weeks, liveGames, demo, onRefresh, container }: BarProps) {
   return (
     <DeskBar
       desk="week"
@@ -65,10 +69,12 @@ export function Bar({ teams, teamId, onTeam, onAdd, notice, autopilot = false, p
       }
     >
       <TeamSwitch teams={teams} teamId={teamId} onTeam={onTeam} onAdd={onAdd} demo={demo} container={container} />
-      {period != null && days.length ? (
+      {weeks ? (
+        <WeekPicker label={week} model={weeks} container={container} />
+      ) : week ? (
         <span className={dk.label} style={{ color: "var(--text-2)" }}>
-          Week {period} · {periodRange(days[0].date, days[days.length - 1].date)}
-          {oppName ? ` · vs ${oppName}` : ""}
+          Week {week.period} · {periodRange(week.start, week.end)}
+          {week.opp ? ` · vs ${week.opp}` : ""}
         </span>
       ) : null}
     </DeskBar>
@@ -221,6 +227,50 @@ export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDel
   );
 }
 
+/**
+ * A finished week's tape: how it ended (ESPN's final where it has one for every
+ * day, else the box scores summed), the race day by day, and the way back.
+ */
+export function PastTape({ grid, final, edge, onBack }: { grid: WeekGrid; final: WeekFinal | null; edge?: React.ReactNode; onBack: () => void }) {
+  const result = weekResult(final);
+  const cats = final?.scoring_format === "categories";
+  const you = final?.your_score ?? grid.now.you;
+  const opp = final?.opponent_score ?? grid.now.opp;
+  return (
+    <section className={s.tape} aria-label="Finished week">
+      <div className={s.tick}>
+        <span className={dk.label}>Final</span>
+        <span className={s.tickValue}>
+          {cats ? Math.round(you) : pts(you)}
+          <span className={s.vs}>vs</span>
+          <span className={s.tickSub}>{cats ? Math.round(opp) : pts(opp)}</span>
+          {cats ? <span className={s.tickSub}>categories</span> : <Diff value={you - opp} />}
+        </span>
+      </div>
+      {result ? (
+        <div className={s.tick}>
+          <span className={dk.label}>Result</span>
+          <span className={s.tickValue} style={{ fontSize: 15 }}>
+            <span className={`${dk.chip} ${result.kind === "win" ? dk.up : result.kind === "loss" ? dk.down : dk.flat}`}>
+              {result.kind === "win" ? "Won" : result.kind === "loss" ? "Lost" : "Tied"} {result.score}
+            </span>
+            <span className={s.tickNote}>
+              {final?.score_source === "provider" ? "ESPN's final" : "Summed from box scores"}
+            </span>
+          </span>
+        </div>
+      ) : null}
+      {edge}
+      <div className={`${s.tick} ${s.tickBack}`}>
+        <button type="button" className={dk.btn} onClick={onBack} title="Back to the week under way">
+          <ArrowLeft size={13} />
+          This week
+        </button>
+      </div>
+    </section>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Toolbar: the lineup day rail and the grid's switches
 // ---------------------------------------------------------------------------
@@ -263,6 +313,8 @@ interface ToolbarProps {
   onMarket: () => void;
   /** Whether the toolbar carries the market's button (a phone's daily lineups give it a row of their own). */
   marketButton?: boolean;
+  /** A finished week: nothing to change, so no lineup switch, autoslot or market. */
+  past?: boolean;
 }
 
 export function Toolbar({
@@ -287,6 +339,7 @@ export function Toolbar({
   market,
   onMarket,
   marketButton = true,
+  past = false,
 }: ToolbarProps) {
   return (
     <div className={s.toolbar}>
@@ -312,6 +365,8 @@ export function Toolbar({
       </div>
       <span className={dk.kbd}>V</span>
       <span className={dk.divider} />
+      {past ? null : (
+      <>
       <span className={dk.label}>Lineup</span>
       <div className={dk.rail} role="radiogroup" aria-label="Lineup view">
         {(["espn", "best"] as const).map((m) => {
@@ -337,6 +392,8 @@ export function Toolbar({
       </div>
       <span className={dk.kbd}>L</span>
       <span className={dk.divider} />
+      </>
+      )}
       {rail ? (
         <>
           <span className={dk.label}>Day</span>
@@ -344,6 +401,8 @@ export function Toolbar({
           <span className={dk.divider} />
         </>
       ) : null}
+      {past ? null : (
+      <>
       <button type="button" className={dk.btn} onClick={onAutoslot} disabled={!canAutoslot || autoslotting != null} title="Fill that day's lineup: the best lineup for its games (A)">
         {autoslotting === "day" ? "Planning…" : `Autoslot ${autoslotLabel}`}
         <span className={dk.kbd}>A</span>
@@ -358,6 +417,8 @@ export function Toolbar({
         {autoslotting === "week" ? "Planning…" : "Autoslot week"}
         <span className={dk.kbd}>⇧A</span>
       </button>
+      </>
+      )}
       {view !== "matchup" ? (
         <button type="button" className={`${dk.btn} ${heat ? dk.toggleOn : ""}`} onClick={onHeat} aria-pressed={heat} title="Shade cells by points (H)">
           <Flame size={13} />
@@ -366,7 +427,7 @@ export function Toolbar({
         </button>
       ) : null}
       {note ? <span className={s.note}>{note}</span> : null}
-      {marketButton ? (
+      {marketButton && !past ? (
         <button type="button" className={`${dk.btn} ${market ? dk.toggleOn : ""}`} onClick={onMarket} aria-pressed={market} title="Free agents, ranked by what they add to your week (P)">
           <Store size={13} />
           Market
@@ -522,11 +583,26 @@ const WEEK_KEYS: Array<[string, string]> = [
   ["esc", "clear"],
 ];
 
+/** A finished week's keys: nothing in it can be changed. */
+const PAST_WEEK_KEYS: Array<[string, string]> = [
+  ["↑↓←→", "move"],
+  ["⏎", "stats"],
+  ["I", "stats"],
+  ["V", "view"],
+  ["W", "day / week"],
+  ["[ ]", "day"],
+  ["H", "heat"],
+  ["E", "edge"],
+  ["T", "theme"],
+  ["esc", "clear"],
+];
+
 /**
  * `watch`: the queries whose last answer "Updated …" reports; the line follows them itself.
  * `note`: something the desk has to say about what is on it right now, ahead of the rest.
+ * `past`: a finished week is on screen (its keys, none that change anything).
  */
-export function StatusLine({ watch, demo, note = null }: { watch: readonly QueryKey[]; demo: boolean; note?: string | null }) {
+export function StatusLine({ watch, demo, note = null, past = false }: { watch: readonly QueryKey[]; demo: boolean; note?: string | null; past?: boolean }) {
   const updatedAt = useDataUpdatedAt(watch);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -534,7 +610,7 @@ export function StatusLine({ watch, demo, note = null }: { watch: readonly Query
     return () => clearInterval(t);
   }, []);
   return (
-    <DeskStatus keys={WEEK_KEYS}>
+    <DeskStatus keys={past ? PAST_WEEK_KEYS : WEEK_KEYS}>
       {note ? <span className={s.statusNote}>{note}</span> : null}
       {demo ? <span>Demo · sample data · nothing is sent to ESPN</span> : null}
       {!demo && updatedAt ? <span>Updated {formatRelativeTime(updatedAt, now)}</span> : null}

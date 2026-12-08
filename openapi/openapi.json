@@ -26284,6 +26284,136 @@
         "title": "PartnerFreeAgentMove",
         "type": "object"
       },
+      "PastWeek": {
+        "description": "One finished week of the team's season, for the Week desk's week picker.",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "end_date": {
+            "title": "End Date",
+            "type": "string"
+          },
+          "final": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekFinal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "matchup_period": {
+            "title": "Matchup Period",
+            "type": "integer"
+          },
+          "opponent_team_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opponent Team Name"
+          },
+          "start_date": {
+            "title": "Start Date",
+            "type": "string"
+          },
+          "stored_days": {
+            "title": "Stored Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "matchup_period",
+          "start_date",
+          "end_date",
+          "opponent_team_name",
+          "days",
+          "stored_days",
+          "final"
+        ],
+        "title": "PastWeek",
+        "type": "object"
+      },
+      "PastWeeksData": {
+        "properties": {
+          "team_id": {
+            "title": "Team Id",
+            "type": "integer"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/PastWeek"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "team_id",
+          "weeks"
+        ],
+        "title": "PastWeeksData",
+        "type": "object"
+      },
+      "PastWeeksResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PastWeeksData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "PastWeeksResp",
+        "type": "object"
+      },
       "PercentileData": {
         "properties": {
           "avg_assists": {
@@ -36724,6 +36854,76 @@
         "title": "VerdictChangeIn",
         "type": "object"
       },
+      "WeekFinal": {
+        "description": "How a finished week ended (a past week read by number; never the current week).\n\nPoints leagues: each side's points. Category leagues: categories won and\nlost (`your_score` / `opponent_score`), with the comparison behind them.\n`score_source` says whose numbers: \"provider\" is ESPN's own day totals\nsummed (every day of both sides on record), \"box_scores\" our box scores\nscored with the league's settings.",
+        "properties": {
+          "category_comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryComparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opponent_score": {
+            "title": "Opponent Score",
+            "type": "number"
+          },
+          "opponent_team_name": {
+            "title": "Opponent Team Name",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "win",
+              "loss",
+              "tie"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "score_source": {
+            "default": "box_scores",
+            "enum": [
+              "provider",
+              "box_scores"
+            ],
+            "title": "Score Source",
+            "type": "string"
+          },
+          "scoring_format": {
+            "default": "points",
+            "enum": [
+              "points",
+              "categories"
+            ],
+            "title": "Scoring Format",
+            "type": "string"
+          },
+          "your_score": {
+            "title": "Your Score",
+            "type": "number"
+          },
+          "your_team_name": {
+            "title": "Your Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "your_team_name",
+          "opponent_team_name",
+          "your_score",
+          "opponent_score",
+          "result",
+          "scoring_format",
+          "category_comparison",
+          "score_source"
+        ],
+        "title": "WeekFinal",
+        "type": "object"
+      },
       "WeekResult": {
         "properties": {
           "categories_lost": {
@@ -36794,7 +36994,7 @@
         "type": "object"
       },
       "WeeklyMatchupData": {
-        "description": "All days in the current matchup period, computed in a single ESPN call.",
+        "description": "Every day of a matchup period: the current one (one provider read), or a\nfinished one by number (stored lineups only, every day past, with `final`).",
         "properties": {
           "days": {
             "items": {
@@ -36803,6 +37003,16 @@
             "title": "Days",
             "type": "array"
           },
+          "final": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekFinal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "matchup_period": {
             "title": "Matchup Period",
             "type": "integer"
@@ -36810,13 +37020,14 @@
         },
         "required": [
           "matchup_period",
-          "days"
+          "days",
+          "final"
         ],
         "title": "WeeklyMatchupData",
         "type": "object"
       },
       "WeeklyMatchupResp": {
-        "description": "Response containing all days for the current matchup period.",
+        "description": "Response containing all days for a matchup period.",
         "properties": {
           "data": {
             "anyOf": [
@@ -41789,6 +42000,54 @@
         ]
       }
     },
+    "/v1/internal/matchups/past-weeks/{team_id}": {
+      "get": {
+        "description": "Every finished week of the team's season (ESPN teams), oldest first: its\ndates, opponent and final, from the stored lineups. The Week desk's week\npicker. No provider read.",
+        "operationId": "get_past_weeks_v1_internal_matchups_past_weeks__team_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastWeeksResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Past Weeks",
+        "tags": [
+          "matchups"
+        ]
+      }
+    },
     "/v1/internal/matchups/season-summary/{team_id}": {
       "get": {
         "description": "Get the full-season W/L record, total points, and per-week results for a team.\n\nAggregates DailyMatchupScore snapshots across all matchup periods.\nThe last snapshot per period is used as the final score for that week.",
@@ -41839,7 +42098,7 @@
     },
     "/v1/internal/matchups/week/{team_id}": {
       "get": {
-        "description": "Get all days in the current matchup period in a single request.\n\nMakes one ESPN/Yahoo API call and returns per-day player data for every\nday in the matchup period. Use this instead of N parallel getDailyMatchup\ncalls when rendering the matchup bar chart.\n\nToday is ESPN's own current day (the team's lineup board's), so the day\nESPN rolled past at 3 AM ET is past at once. Past days carry both sides'\nlineups as they stood (stored nightly; ESPN's history read live for last\nnight when it isn't stored yet), and their totals count the active slots.",
+        "description": "Get all days in a matchup period in a single request.\n\nThe current week (no `matchup_period`): one ESPN/Yahoo API call returns\nper-day player data for every day in the matchup period. Today is ESPN's\nown current day (the team's lineup board's), so the day ESPN rolled past at\n3 AM ET is past at once. Past days carry both sides' lineups as they stood\n(stored nightly; ESPN's history read live for last night when it isn't\nstored yet), and their totals count the active slots.\n\nA finished week (`matchup_period`, ESPN teams): built from the stored\nlineups and box scores with no provider read, every day past, plus `final`.\n404 WEEK_NOT_STORED when none of its lineups are stored, 400\nWEEK_NOT_FINISHED for a week not over yet.",
         "operationId": "get_weekly_matchup_v1_internal_matchups_week__team_id__get",
         "parameters": [
           {
@@ -41849,6 +42108,25 @@
             "schema": {
               "title": "Team Id",
               "type": "integer"
+            }
+          },
+          {
+            "description": "A finished matchup period (week number) to read from the stored lineups. Omitted: the current week.",
+            "in": "query",
+            "name": "matchup_period",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A finished matchup period (week number) to read from the stored lineups. Omitted: the current week.",
+              "title": "Matchup Period"
             }
           }
         ],

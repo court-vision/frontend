@@ -64,7 +64,7 @@ import {
   unstageRow,
   unstagedLineupActions,
 } from "@/lib/daily-actions";
-import { Bar, EmptyState, LoadingGrid, StatusLine, Tape, Toolbar, type WeekView } from "./Chrome";
+import { Bar, EmptyState, LoadingGrid, PastTape, StatusLine, Tape, Toolbar, type WeekView } from "./Chrome";
 import { MatchupView, type MatchupScope } from "./MatchupView";
 import { MarketPane, marketSummary, type MarketMode, type MarketPick } from "./Market";
 import { NO_DROP, addsCountFrom, dropCandidates, firstTipAt, gainOf, oneDayTarget, openSpots, rosterRoom } from "@/lib/market";
@@ -81,7 +81,7 @@ import { PlayerStats } from "./PlayerStats";
 import { opponentAsPlayer, type StatsKind } from "@/lib/player-stats";
 import { tickOf, type TapeBox } from "./TickBox";
 import { keyStaysIn } from "./tape-box";
-import { buildRace, categoryRace, categoryRacePoints } from "@/lib/matchup-race";
+import { buildRace, categoryFinalRace, categoryRace, categoryRacePoints } from "@/lib/matchup-race";
 import { MoveMenu, ReplaceMenu, type MoveTarget, type ReplaceOption } from "./Menus";
 import { WeekGrid, type Cursor, type DragApi, type DropTarget } from "./WeekGrid";
 import { DailyGrid, type SeatDragApi } from "./DailyGrid";
@@ -118,18 +118,31 @@ type PreviewRef = { faId: number; replaces: number; from: number | null; pickup?
 type Planned = DropTarget & { moves: Array<{ player_id: number; to_slot_id: number }> };
 /** Whose stats are open, by ESPN id; a free agent opened from the market brings his row along. */
 type StatsRef = { id: number; fa?: StreamerPlayer };
+/** A finished week's keys that would change something: none of them do anything there. */
+const PAST_BLOCKED = new Set(["a", "A", "l", "p", "d", "m", "r", "x", "k", "s"]);
 
 export function WeekTerminal({
   data,
   initialView = "daily",
   initialMarket,
+  hidden = false,
+  onView,
 }: {
   data: TerminalData;
   initialView?: View;
   /** Open the market on arrival, in this mode. */
   initialMarket?: MarketMode;
+  /**
+   * Kept but out of sight (a finished week is on screen instead): everything staged stays,
+   * and its keys are off.
+   */
+  hidden?: boolean;
+  /** The view picked, so a finished week opens in the same one. */
+  onView?: (view: View) => void;
 }) {
   const tz = useViewerZone();
+  // A finished week: read-only, every day as its lineups stood.
+  const past = data.past;
   const lineup = data.lineup;
   const rawBoards = lineup.boards;
   const todayDay = lineup.todayDay;
@@ -195,8 +208,10 @@ export function WeekTerminal({
   // "daily": every day's lineup side by side; "players": one row per player across the week;
   // "matchup": one day, your lineup against the opponent's, box scores live.
   const [view, setView] = useState<View>(initialView);
+  useEffect(() => onView?.(view), [view, onView]);
   // The matchup view's day (spot against spot) or week (each side's players by the points that counted).
-  const [matchupScope, setMatchupScope] = useState<MatchupScope>("day");
+  // A finished week opens on its week: who scored what.
+  const [matchupScope, setMatchupScope] = useState<MatchupScope>(past ? "week" : "day");
   // At phone width the daily lineups show one day at a time (`PhoneDays`): a player's menu and the
   // market open in place, under his row and under their own row, rather than beside the grid.
   const phone = usePhone();
@@ -662,11 +677,13 @@ export function WeekTerminal({
   );
   const [trip, setTrip] = useState<{ move: BroughtMove; staged: boolean; alone: boolean } | null>(null);
   const tripTeam = data.demo ? null : data.teamId;
+  const tripPast = past != null;
   useEffect(() => {
-    if (!data.demo && tripTeam == null) return;
+    // Home's move is the week under way's to stage, never a finished week's.
+    if (tripPast || (!data.demo && tripTeam == null)) return;
     const move = useWeekStage.getState().take(tripTeam);
     if (move) setTrip({ move, staged: false, alone: true });
-  }, [data.demo, tripTeam]);
+  }, [data.demo, tripTeam, tripPast]);
   const arriving = trip && !trip.staged ? trip.move : null;
   const actionsError = data.actions?.error ?? null;
   const hasActions = data.actions != null;
@@ -732,9 +749,11 @@ export function WeekTerminal({
   const raceColumns = useMemo(
     () =>
       grid && source?.format === "categories" && source.categories?.length
-        ? categoryRace(source.categories, grid.days, historyPoints, source.weekCategories)
+        ? past
+          ? categoryFinalRace(source.categories, grid.days, source.weekCategories)
+          : categoryRace(source.categories, grid.days, historyPoints, source.weekCategories)
         : [],
-    [grid, source, historyPoints]
+    [grid, source, historyPoints, past]
   );
   const race = useMemo(() => {
     if (!grid || !source) return null;
@@ -777,9 +796,14 @@ export function WeekTerminal({
       const anchor = el ?? anchorFor(key);
       if (!row?.player || row.kind !== "player" || !anchor) return;
       if (day === undefined) setCursor({ key, col: 0 });
+      // Nothing in a finished week moves: a player opens his stats.
+      if (past) {
+        toggleStats(row.player.id);
+        return;
+      }
       setMenu({ type: "move", rowKey: key, anchor, day: day ?? viewDay, from: null });
     },
-    [rowByKey, anchorFor, viewDay]
+    [rowByKey, anchorFor, viewDay, past, toggleStats]
   );
   const openSeat = useCallback(
     (playerId: number, day: number, el: HTMLElement) => {
@@ -799,7 +823,7 @@ export function WeekTerminal({
     (key: string, el?: HTMLElement | null, day?: number) => {
       const row = rowByKey(key);
       const anchor = el ?? anchorFor(key);
-      if (!row?.player || row.kind !== "player" || !anchor) return;
+      if (past || !row?.player || row.kind !== "player" || !anchor) return;
       if (protectedIds.has(row.player.id)) {
         toast(`${row.player.name} is protected: unprotect him to replace him.`);
         return;
@@ -808,7 +832,7 @@ export function WeekTerminal({
       if (view === "players") setCursor({ key, col: 0 });
       setMenu({ type: "replace", rowKey: key, anchor, day: day ?? viewDay, from: replaceFrom(day) });
     },
-    [rowByKey, anchorFor, requestStreamers, view, viewDay, replaceFrom, protectedIds]
+    [rowByKey, anchorFor, requestStreamers, view, viewDay, replaceFrom, protectedIds, past]
   );
   const closeMenu = useCallback(() => {
     setMenu(null);
@@ -1608,7 +1632,7 @@ export function WeekTerminal({
 
   // ---- keyboard ----
   useEffect(() => {
-    if (!grid) return;
+    if (!grid || hidden) return;
     const onKey = (e: KeyboardEvent) => {
       // A drawer leaves the focus where it was (Menus' Shell), so its Escape can arrive here instead.
       if (menu && phoneDaily && !confirm && !laneFor && e.key === "Escape" && !e.defaultPrevented) {
@@ -1623,6 +1647,7 @@ export function WeekTerminal({
       const target = e.target as HTMLElement | null;
       if (keyStaysIn(target, e.key)) return;
       if ((e.key === "Enter" || e.key === " ") && target?.closest("button, a")) return;
+      if (past && PAST_BLOCKED.has(e.key)) return;
 
       // Keys that work the same in both views.
       switch (e.key) {
@@ -1839,7 +1864,7 @@ export function WeekTerminal({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [grid, menu, phoneDaily, closeMenu, confirm, cursor, viewable, viewableList, viewDay, view, matchupScope, focusDay, defaultFocus, root, openMove, openReplace, autoslot, autoslotWeek, toggleTheme, toggleMode, toggleView, toggleMarket, streamable, toggleDrop, toggleProtect, toggleStats, stats, laneFor, tapeBox, data.actions]);
+  }, [grid, menu, phoneDaily, closeMenu, confirm, cursor, viewable, viewableList, viewDay, view, matchupScope, focusDay, defaultFocus, root, openMove, openReplace, autoslot, autoslotWeek, toggleTheme, toggleMode, toggleView, toggleMarket, streamable, toggleDrop, toggleProtect, toggleStats, stats, laneFor, tapeBox, data.actions, hidden, past]);
 
   // ---- render ----
   const liveMine = grid && todayIndex != null ? grid.rows.filter((r) => r.player && r.cells[todayIndex]?.state === "live").length : 0;
@@ -1864,8 +1889,13 @@ export function WeekTerminal({
     return matchupAdds(acq, pendingPickups.map((p) => p.nba_date), stagedOn);
   }, [rawBoard, rawToday, swap, swapFrom, addFrom, source, pendingPickups]);
 
-  const toolbarNote =
-    view === "matchup"
+  const toolbarNote = past
+    ? view === "matchup"
+      ? matchupScope === "week"
+        ? "The week: each side's players by the points that counted · bench points apart"
+        : "Spot against spot, as the lineups stood · the leader is underlined"
+      : "Each day as its lineup stood · bench and IR points didn't count"
+    : view === "matchup"
       ? matchupScope === "week"
         ? "The week so far: each side's players by the points that counted · bench points apart"
         : todayIndex != null && (focusDay ?? defaultFocus) === todayIndex
@@ -2070,8 +2100,26 @@ export function WeekTerminal({
       />
     );
   } else {
+    const edge = race ? (
+      <EdgeTick
+        race={race}
+        format={source.format === "categories" && source.categories?.length ? "categories" : "points"}
+        categories={source.categories ?? []}
+        columns={raceColumns}
+        days={grid.days}
+        youName={source.you.name}
+        oppName={source.opp.name}
+        lineupNote={past ? "lineups as they stood" : mode === "best" ? "best lineups" : "lineups as set"}
+        open={edgeTick.open}
+        onOpen={edgeTick.onOpen}
+        container={root}
+      />
+    ) : null;
     body = (
       <>
+        {past ? (
+          <PastTape grid={grid} final={past.final} edge={edge} onBack={past.onBack} />
+        ) : (
         <Tape
           grid={grid}
           stagedDelta={stagedDelta}
@@ -2080,23 +2128,7 @@ export function WeekTerminal({
           previewDelta={previewDelta}
           tonight={tonight}
           adds={adds}
-          edge={
-            race ? (
-              <EdgeTick
-                race={race}
-                format={source.format === "categories" && source.categories?.length ? "categories" : "points"}
-                categories={source.categories ?? []}
-                columns={raceColumns}
-                days={grid.days}
-                youName={source.you.name}
-                oppName={source.opp.name}
-                lineupNote={mode === "best" ? "best lineups" : "lineups as set"}
-                open={edgeTick.open}
-                onOpen={edgeTick.onOpen}
-                container={root}
-              />
-            ) : null
-          }
+          edge={edge}
           today={
             data.actions ? (
               <TodayStrip
@@ -2119,6 +2151,7 @@ export function WeekTerminal({
             ) : null
           }
         />
+        )}
         <Toolbar
           days={grid.days}
           todayIndex={todayIndex}
@@ -2157,6 +2190,7 @@ export function WeekTerminal({
           onMarket={toggleMarket}
           // A phone's daily lineups carry the market as a row of their own, above the day.
           marketButton={!phoneDaily}
+          past={!!past}
         />
         <div className={s.work}>
         {/* An open tray floats over the view's bottom; the view scrolls its last rows clear of it. */}
@@ -2208,7 +2242,7 @@ export function WeekTerminal({
                   }
                 : null
             }
-            market={{
+            market={past ? null : {
               open: marketOpen,
               onToggle: toggleMarket,
               summary:
@@ -2261,6 +2295,7 @@ export function WeekTerminal({
             mode={mode}
             onStats={toggleStats}
             protectedIds={protectedIds}
+            readOnly={!!past}
           />
         )}
         {trayDays.length ? (
@@ -2322,7 +2357,7 @@ export function WeekTerminal({
   }
 
   return (
-    <div ref={setRoot} className={dk.desk}>
+    <div ref={setRoot} className={dk.desk} hidden={hidden} style={hidden ? { display: "none" } : undefined}>
       <Bar
         teams={data.teams}
         teamId={data.teamId}
@@ -2330,16 +2365,38 @@ export function WeekTerminal({
         onAdd={data.addTeam ?? undefined}
         notice={data.notice}
         autopilot={data.autopilot}
-        period={source?.period ?? null}
-        days={source?.days ?? []}
-        oppName={source?.opp.name ?? null}
+        week={
+          source && source.days.length
+            ? {
+                period: source.period,
+                start: source.days[0].date,
+                end: source.days[source.days.length - 1].date,
+                opp: source.opp.name || null,
+                final: past?.final ?? null,
+              }
+            : null
+        }
+        weeks={data.weeks}
         liveGames={liveMine}
         demo={data.demo}
         onRefresh={data.refetch}
         container={root}
       />
       {body}
-      <StatusLine watch={data.updatedFrom} demo={data.demo} note={trip?.staged && trip.alone && !trayEmpty ? "From Home · send this and you go back to your teams" : null} />
+      <StatusLine
+        watch={data.updatedFrom}
+        demo={data.demo}
+        past={!!past}
+        note={
+          past
+            ? source
+              ? `Week ${source.period} is over · each day as its lineups stood · read-only`
+              : null
+            : trip?.staged && trip.alone && !trayEmpty
+              ? "From Home · send this and you go back to your teams"
+              : null
+        }
+      />
 
       {phoneDaily ? null : playerMenu}
 

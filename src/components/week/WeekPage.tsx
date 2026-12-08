@@ -11,6 +11,8 @@ import {
   useLiveMatchupQuery,
   useMatchupQuery,
   useMatchupScoreHistoryQuery,
+  usePastWeekQuery,
+  usePastWeeksQuery,
   useWeeklyMatchupQuery,
 } from "@/hooks/useMatchup";
 import { useRosterTransactionMutation } from "@/hooks/useRosterTransaction";
@@ -69,7 +71,7 @@ import type { ScheduleGame } from "@/types/games";
 import type { StreamerPlayer } from "@/types/streamer";
 import type { BreakoutCandidateResp } from "@/types/breakout";
 import type { DailyActionsData } from "@/types/daily-actions";
-import type { DailyScorePoint } from "@/types/matchup";
+import type { DailyScorePoint, WeekFinal, WeeklyMatchupData } from "@/types/matchup";
 import type { ScheduledPickup, ScheduledPickupList } from "@/types/scheduled-pickup";
 import type { LaneNotify, StreamLane, StreamLaneList, StreamLanePlan, StreamLaneUpdateRequest } from "@/types/stream-lane";
 import { useBreakoutStreamersQuery } from "@/hooks/useBreakoutStreamers";
@@ -77,6 +79,9 @@ import type { WeekSource } from "@/lib/week-grid";
 import { useDayBoards, type DayLineups } from "./useDayBoards";
 import { WeekTerminal } from "./WeekTerminal";
 import type { WeekView } from "./Chrome";
+import type { WeekPickerModel } from "./WeekPicker";
+import { currentWeek, pastSourceFromApi } from "@/lib/past-week";
+import { DEMO_PAST_WEEKS, demoPastWeek } from "@/lib/week-demo-past";
 import type { MarketMode } from "./Market";
 
 export type TerminalStatus = "ready" | "loading" | "signed-out" | "no-team" | "error" | "empty";
@@ -193,6 +198,15 @@ export interface TerminalData {
   actions: TodayActions | null;
   /** The matchup's nightly score snapshots (the edge's race); null while there is no week to ask about. */
   history: { points: DailyScorePoint[] | null; loading: boolean } | null;
+  /** The bar's week picker (ESPN teams); null where no finished week is kept. */
+  weeks: WeekPickerModel | null;
+  /** A finished week is on screen (read-only): how it ended, and the way back to the week under way. */
+  past: PastView | null;
+}
+
+export interface PastView {
+  final: WeekFinal | null;
+  onBack: () => void;
 }
 
 /** The demo has no Dime to set holds. */
@@ -203,6 +217,104 @@ const NO_PROTECTED: ReadonlySet<number> = new Set();
 
 /** The demo's status line watches no query (and a signed-out desk has none to watch). */
 const NOTHING_WATCHED: readonly QueryKey[] = [];
+
+/** A finished week has no lineups to read or write: every day is read from what was stored. */
+const NO_LINEUPS: DayLineups = {
+  boards: [],
+  todayDay: null,
+  boardDate: null,
+  periodOf: () => null,
+  loading: false,
+  apply: () => Promise.reject(new Error("A finished week can't be changed")),
+  settle: () => {},
+  refresh: async () => null,
+  planToday: () => Promise.reject(new Error("A finished week can't be changed")),
+  applying: false,
+};
+const NO_PICKUPS: ScheduledPickupList = { pending: [], recent: [] };
+const NO_LANES: StreamLaneList = { open: [], recent: [] };
+const refused = () => Promise.resolve("refused" as const);
+
+/**
+ * The terminal's data for a finished week: its days as stored, nothing to stage
+ * or send. `base` is the week under way's (the team, the bar, the picker).
+ */
+function pastData(base: TerminalData, week: PastRead, onBack: () => void): TerminalData {
+  // A read with no days (never sent: a week with nothing stored is refused) says so,
+  // rather than the preseason's empty state.
+  const blank = !week.loading && !week.error && week.final === undefined;
+  const status: TerminalStatus = week.loading ? "loading" : week.error || blank ? "error" : "ready";
+  return {
+    ...base,
+    // Signed out or teamless, the desk says so whichever week was picked.
+    status: base.status === "signed-out" || base.status === "no-team" ? base.status : status,
+    message: blank ? "No lineups of this week are on record" : week.error,
+    makeSource: week.makeSource,
+    lineup: NO_LINEUPS,
+    updatedFrom: week.watch,
+    refetch: week.refetch,
+    streamers: NO_STREAMERS,
+    streamersLoading: false,
+    requestStreamers: () => {},
+    daily: NO_STREAMERS,
+    dailyLoading: false,
+    dailyDay: null,
+    setDailyDay: () => {},
+    breakouts: NO_BREAKOUTS,
+    breakoutsLoading: false,
+    requestBreakouts: () => {},
+    schedule: null,
+    scheduleOf: null,
+    setScheduleTeam: () => {},
+    transact: () => Promise.resolve({ status: "refused", message: "A finished week can't be changed" }),
+    transacting: false,
+    transactError: null,
+    clearTransactError: () => {},
+    pickups: NO_PICKUPS,
+    schedulePickup: refused,
+    scheduling: false,
+    scheduleError: null,
+    clearScheduleError: () => {},
+    cancelPickup: () => {},
+    cancelling: null,
+    lanes: NO_LANES,
+    planLane: () => Promise.reject(new Error("A finished week can't be changed")),
+    startLane: refused,
+    startingLane: false,
+    laneError: null,
+    clearLaneError: () => {},
+    updateLane: () => {},
+    stopLane: refused,
+    laneBusy: false,
+    holds: NO_HOLDS,
+    clearHold: () => {},
+    clearingHold: null,
+    protectedIds: NO_PROTECTED,
+    setProtected: () => {},
+    protecting: null,
+    actions: null,
+    // The race sums each stored day: the nightly snapshots never hold a week's last day.
+    history: null,
+    past: { final: week.final ?? null, onBack },
+  };
+}
+
+/** A finished week's read, as `pastData` takes it. `final` is undefined until a week with days is in. */
+interface PastRead {
+  makeSource: TerminalData["makeSource"];
+  final: WeekFinal | null | undefined;
+  loading: boolean;
+  error: string | null;
+  refetch: () => void;
+  watch: readonly QueryKey[];
+}
+
+/** The terminal's source for a finished week, kept while the read is the same. */
+function usePastRead(data: WeeklyMatchupData | null | undefined): Pick<PastRead, "makeSource" | "final"> {
+  const source = useMemo(() => (data && data.days.length ? pastSourceFromApi(data) : null), [data]);
+  const makeSource = useCallback(() => source, [source]);
+  return { makeSource, final: source ? data?.final ?? null : undefined };
+}
 
 export function WeekPage({ demo, view, market }: { demo: boolean; view?: WeekView; market?: MarketMode }) {
   return demo ? <DemoWeek view={view} market={market} /> : <LiveWeek view={view} market={market} />;
@@ -415,6 +527,27 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     [roster, pickups, lanes.open]
   );
 
+  // The week picker: the demo's finished weeks 1 to 3, always at hand.
+  const [pastPick, setPastPick] = useState<number | null>(null);
+  const pastRead = usePastRead(pastPick != null ? demoPastWeek(pastPick) : null);
+  const weeks = useMemo<WeekPickerModel>(
+    () => ({
+      current: { period: source.period, start: DEMO_DAYS[0].date, end: DEMO_DAYS[DEMO_DAYS.length - 1].date, opp: source.opp.name },
+      past: DEMO_PAST_WEEKS,
+      loading: false,
+      error: null,
+      picked: pastPick,
+      onOpen: () => {},
+      onPick: setPastPick,
+      onRetry: () => {},
+    }),
+    [source.period, source.opp.name, pastPick]
+  );
+  const lastView = useRef<WeekView>(view ?? "daily");
+  const rememberView = useCallback((v: WeekView) => {
+    lastView.current = v;
+  }, []);
+
   const todayBoard = boards[DEMO_TODAY];
   const autopilot = useDemoAutopilot(1);
   const actions = useMemo(
@@ -476,9 +609,23 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     protecting: null,
     actions: { data: actions, loading: false, error: null, refetch: () => Promise.resolve(true) },
     history: { points: demoScoreHistory(source), loading: false },
+    weeks,
+    past: null,
   };
 
-  return <WeekTerminal data={data} initialView={view} initialMarket={market} />;
+  // A finished week opens beside the week under way, which stays as it was (staged moves and all).
+  return (
+    <>
+      <WeekTerminal data={data} initialView={view} initialMarket={market} hidden={pastPick != null} onView={rememberView} />
+      {pastPick != null ? (
+        <WeekTerminal
+          key={`past-${pastPick}`}
+          data={pastData(data, { ...pastRead, loading: false, error: null, refetch: () => {}, watch: NOTHING_WATCHED }, () => setPastPick(null))}
+          initialView={lastView.current}
+        />
+      ) : null}
+    </>
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -530,6 +677,21 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
 
   const week = useWeeklyMatchupQuery(teamId);
   const weekDays = useMemo(() => (week.data ? weekDaysFromApi(week.data) : null), [week.data]);
+  // A finished week picked in the bar (ESPN teams keep them): read from the stored lineups, shown
+  // read-only beside the week under way. It belongs to the team it was picked on.
+  const espn = selected.provider === "espn";
+  const [pastPick, setPastPick] = useState<{ team: number; period: number } | null>(null);
+  const pastPeriod = espn && pastPick && pastPick.team === teamId ? pastPick.period : null;
+  const weekData0 = week.data;
+  const current = useMemo(() => currentWeek(weekData0), [weekData0]);
+  const [wantWeeks, setWantWeeks] = useState(false);
+  const pastWeeks = usePastWeeksQuery(espn ? teamId : null, current?.period ?? null, wantWeeks);
+  const pastWeek = usePastWeekQuery(teamId, pastPeriod);
+  const pastRead = usePastRead(pastWeek.data);
+  const lastView = useRef<WeekView>(view ?? "daily");
+  const rememberView = useCallback((v: WeekView) => {
+    lastView.current = v;
+  }, []);
   const lineup = useDayBoards(teamId, selected.provider, weekDays);
   const todayBoard = lineup.todayDay != null ? lineup.boards[lineup.todayDay] ?? null : null;
   // ESPN rolls its day at 3 AM ET and the board's poll follows it; the week,
@@ -729,6 +891,29 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     () => (teamId != null ? [matchupKeys.week(teamId), matchupKeys.live(teamId)] : NOTHING_WATCHED),
     [teamId]
   );
+  const pastWatch = useMemo(
+    () => (teamId != null && pastPeriod != null ? [matchupKeys.pastWeek(teamId, pastPeriod)] : NOTHING_WATCHED),
+    [teamId, pastPeriod]
+  );
+  const pastList = pastWeeks.data?.weeks ?? null;
+  const pastListError = pastWeeks.error ? userMessage(pastWeeks.error, "Couldn't read the finished weeks") : null;
+  const refetchPastList = pastWeeks.refetch;
+  const weeks = useMemo<WeekPickerModel | null>(
+    () =>
+      espn && teamId != null
+        ? {
+            current,
+            past: pastList,
+            loading: pastList == null && !pastListError,
+            error: pastListError,
+            picked: pastPeriod,
+            onOpen: () => setWantWeeks(true),
+            onPick: (period) => setPastPick(period != null ? { team: teamId, period } : null),
+            onRetry: () => void refetchPastList(),
+          }
+        : null,
+    [espn, teamId, current, pastList, pastListError, pastPeriod, refetchPastList]
+  );
   const notice: BarNotice | null =
     expired && expired.status === "expired"
       ? expired.provider === "yahoo"
@@ -753,6 +938,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
       void week.refetch();
       void live.refetch();
       if (liveFailed) void matchup.refetch();
+      if (wantWeeks) void pastWeeks.refetch();
     },
     streamers: streamers.data?.streamers ?? NO_STREAMERS,
     streamersLoading: wantStreamers && streamers.isLoading,
@@ -803,14 +989,42 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
           }
         : null,
     history: week.data ? { points: history.data?.history ?? null, loading: history.isLoading } : null,
+    weeks,
+    past: null,
   };
 
   // Everything the terminal holds (staged moves, a picked free agent and its
   // timing, an open confirm, a hovered pickup) is one team's: another team gets
-  // a fresh terminal, so nothing staged for one can be sent for the other.
+  // a fresh terminal, so nothing staged for one can be sent for the other. A
+  // finished week opens in a terminal of its own, the week under way's kept
+  // out of sight meanwhile, so nothing staged is lost by looking back.
   return (
     <>
-      <WeekTerminal key={teamId ?? "none"} data={data} initialView={view} initialMarket={market} />
+      <WeekTerminal
+        key={teamId ?? "none"}
+        data={data}
+        initialView={view}
+        initialMarket={market}
+        hidden={pastPeriod != null}
+        onView={rememberView}
+      />
+      {pastPeriod != null ? (
+        <WeekTerminal
+          key={`past-${teamId}-${pastPeriod}`}
+          data={pastData(
+            data,
+            {
+              ...pastRead,
+              loading: pastWeek.isLoading,
+              error: pastWeek.error ? userMessage(pastWeek.error, "Couldn't read this week") : null,
+              refetch: () => void pastWeek.refetch(),
+              watch: pastWatch,
+            },
+            () => setPastPick(null)
+          )}
+          initialView={lastView.current}
+        />
+      ) : null}
       <AddTeamTray
         open={add != null}
         onOpenChange={(o) => {

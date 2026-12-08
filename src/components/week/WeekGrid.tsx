@@ -66,6 +66,8 @@ interface WeekGridProps {
   onStats?: (playerId: number) => void;
   /** The players the user protected (the roster lock): a shield beside each name. */
   protectedIds?: ReadonlySet<number>;
+  /** A finished week: no move or replace buttons on the rows (a name opens the player's stats). */
+  readOnly?: boolean;
 }
 
 const NO_PROTECTED: ReadonlySet<number> = new Set();
@@ -106,6 +108,7 @@ export function WeekGrid({
   mode,
   onStats,
   protectedIds = NO_PROTECTED,
+  readOnly = false,
 }: WeekGridProps) {
   const [hotCol, setHotCol] = useState<number | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -189,6 +192,7 @@ export function WeekGrid({
           onMove={onMove}
           onReplace={onReplace}
           onStats={onStats}
+          readOnly={readOnly}
         />
       </Fragment>
     );
@@ -389,6 +393,7 @@ interface GridRowViewProps {
   onMove: (rowKey: string, el: HTMLElement) => void;
   onReplace: (rowKey: string, el: HTMLElement) => void;
   onStats?: (playerId: number) => void;
+  readOnly: boolean;
 }
 
 function GridRowView({
@@ -411,6 +416,7 @@ function GridRowView({
   onMove,
   onReplace,
   onStats,
+  readOnly,
 }: GridRowViewProps) {
   const { setNodeRef } = useDroppable({ id: row.key, disabled: !droppable });
   return (
@@ -437,6 +443,7 @@ function GridRowView({
         onMove={(el) => onMove(row.key, el)}
         onReplace={(el) => onReplace(row.key, el)}
         onStats={onStats && row.player ? () => onStats(row.player!.id) : undefined}
+        readOnly={readOnly}
       />
       {row.cells.map((cell, i) => (
         <DayCell
@@ -515,9 +522,10 @@ interface RosterCellProps {
   onMove: (el: HTMLElement) => void;
   onReplace: (el: HTMLElement) => void;
   onStats?: () => void;
+  readOnly: boolean;
 }
 
-const RosterCell = memo(function RosterCell({ row, group, board, shielded, isToday, draggable, cursor, onFocus, onMove, onReplace, onStats }: RosterCellProps) {
+const RosterCell = memo(function RosterCell({ row, group, board, shielded, isToday, draggable, cursor, onFocus, onMove, onReplace, onStats, readOnly }: RosterCellProps) {
   const p = row.player;
   const cellRef = useRef<HTMLDivElement | null>(null);
   const { setNodeRef, listeners, attributes } = useDraggable({
@@ -620,6 +628,8 @@ const RosterCell = memo(function RosterCell({ row, group, board, shielded, isTod
               <BarChart3 size={13} />
             </button>
           ) : null}
+          {readOnly ? null : (
+          <>
           <button
             type="button"
             className={dk.iconBtn}
@@ -642,6 +652,8 @@ const RosterCell = memo(function RosterCell({ row, group, board, shielded, isTod
           >
             <Repeat2 size={13} />
           </button>
+          </>
+          )}
         </span>
       ) : null}
     </div>

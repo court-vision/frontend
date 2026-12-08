@@ -255,6 +255,7 @@ export function weekOf(opts: { today?: number; mine?: Spec[]; theirs?: Spec[]; c
   const theirs = opts.theirs ?? THEIRS;
   return {
     matchup_period: PERIOD,
+    final: null,
     days: DATES.map((date, i) => {
       const kind = i < today ? "past" : i === today ? "today" : "future";
       // Rows follow the server's rule: box scores up to today, the schedule after.
