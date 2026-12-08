@@ -33,7 +33,7 @@ NBA ids (\`nba.players.id\`, what nba_api uses) are the canonical ones: every \`
     id: "auth",
     title: "Keys & scopes",
     summary: "When you need a key, and what it unlocks.",
-    body: `Public routes need no key. A key is for the **Analytics** routes, which act on your connected teams: send it as \`X-API-Key\`.
+    body: `Public routes need no key. A key is for the **Analytics** route (breakout streamers: players likely to gain minutes while a teammate is out, filterable by NBA team): send it as \`X-API-Key\`.
 
 \`\`\`bash
 curl 'https://api.courtvision.dev/v1/analytics/breakout-streamers?limit=10' \\

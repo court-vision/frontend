@@ -88,7 +88,7 @@ export function KeysSheet({ model, openPlayground }: { model: KeysModel; openPla
         <div className={s.headBody}>
           <span className={s.headTitle}>Keys</span>
           <span className={s.headSub}>
-            A key is for calling the Analytics routes about your teams from your own code. Send it as <code>X-API-Key</code>. The full key is shown once, on creation; keep it somewhere safe.
+            A key is for calling the Analytics route (breakout streamers) from your own code. Send it as <code>X-API-Key</code>. The full key is shown once, on creation; keep it somewhere safe.
           </span>
         </div>
         <div className={s.headActions}>
