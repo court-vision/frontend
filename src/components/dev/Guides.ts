@@ -15,7 +15,7 @@ export const GUIDES: Guide[] = [
     id: "quickstart",
     title: "Quickstart",
     summary: "One request, no key.",
-    body: `Everything under \`/v1\` is public except \`/v1/internal\` (the app's own routes) and the two \`/v1/analytics\` routes, which take a key. No account, no key: call it.
+    body: `Everything under \`/v1\` is public except \`/v1/internal\` (the app's own routes) and the \`/v1/analytics\` route, which takes a key. No account, no key: call it.
 
 \`\`\`bash
 curl 'https://api.courtvision.dev/v1/rankings/?window=14' -H 'Accept: application/json'
@@ -33,7 +33,7 @@ NBA ids (\`nba.players.id\`, what nba_api uses) are the canonical ones: every \`
     id: "auth",
     title: "Keys & scopes",
     summary: "When you need a key, and what it unlocks.",
-    body: `Public routes need no key. A key is for the **Analytics** routes, which act on your connected teams: send it as \`X-API-Key\`.
+    body: `Public routes need no key. A key is for the **Analytics** route (breakout streamers: players likely to gain minutes while a teammate is out, filterable by NBA team): send it as \`X-API-Key\`.
 
 \`\`\`bash
 curl 'https://api.courtvision.dev/v1/analytics/breakout-streamers?limit=10' \\
@@ -41,7 +41,7 @@ curl 'https://api.courtvision.dev/v1/analytics/breakout-streamers?limit=10' \\
 \`\`\`
 
 - Keys start with \`cv_\`. The full key is shown once, when it is created; only its prefix is kept.
-- Scopes: \`read\` (the default) and \`analytics\`. The Analytics routes need \`analytics\`; a key without it gets a 403 \`API_KEY_SCOPE\`.
+- Scopes: \`read\` (the default) and \`analytics\`. The Analytics route needs \`analytics\`; a key without it gets a 403 \`API_KEY_SCOPE\`.
 - A key can expire on a day you choose, and can be revoked at any time. A revoked or expired key gets a 401 \`INVALID_API_KEY\`.
 - Keyed routes run at 1,000 requests a minute per key, counted across every replica.
 
