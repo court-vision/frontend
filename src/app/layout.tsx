@@ -9,6 +9,7 @@ import { DeskFrame } from "@/components/desk/DeskFrame";
 import { deskFontVariables } from "@/components/desk/fonts";
 import { API_BASE } from "@/endpoints";
 import { QueryProvider } from "@/providers/QueryProvider";
+import { NetworkTiming } from "@/providers/NetworkTiming";
 import "./globals.css";
 
 // The wordmark's face. Everything else is the desks' Geist (desk/fonts.ts).
@@ -127,6 +128,7 @@ export default function RootLayout({
           <DeskFrame>{children}</DeskFrame>
         </QueryProvider>
 
+        <NetworkTiming />
         <SpeedInsights />
         <Analytics />
       </body>
