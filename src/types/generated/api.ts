@@ -10361,8 +10361,18 @@ export interface components {
             already_answered: number;
             /** Answered */
             answered: components["schemas"]["LateScratchAnswer"][];
+            /**
+             * Busy
+             * @default 0
+             */
+            busy: number;
             /** Changes */
             changes: number;
+            /**
+             * Superseded
+             * @default 0
+             */
+            superseded: number;
             /** Unreadable */
             unreadable: number;
         };

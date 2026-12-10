@@ -17091,8 +17091,18 @@
             "title": "Answered",
             "type": "array"
           },
+          "busy": {
+            "default": 0,
+            "title": "Busy",
+            "type": "integer"
+          },
           "changes": {
             "title": "Changes",
+            "type": "integer"
+          },
+          "superseded": {
+            "default": 0,
+            "title": "Superseded",
             "type": "integer"
           },
           "unreadable": {
@@ -17104,6 +17114,8 @@
           "changes",
           "answered",
           "already_answered",
+          "superseded",
+          "busy",
           "unreadable"
         ],
         "title": "LateScratchEventsData",
