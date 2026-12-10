@@ -20243,6 +20243,15 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description A change's answer raised, or another call still holds it (INTERNAL_ERROR); send the events again. The counts in `data` are still filled. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LateScratchEventsResp"];
+                };
+            };
         };
     };
     run_move_ledger_v1_internal_jobs_ledger_run_post: {

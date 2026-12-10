@@ -41182,6 +41182,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LateScratchEventsResp"
+                }
+              }
+            },
+            "description": "A change's answer raised, or another call still holds it (INTERNAL_ERROR); send the events again. The counts in `data` are still filled."
           }
         },
         "security": [
