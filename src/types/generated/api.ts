@@ -1288,8 +1288,9 @@ export interface paths {
          *     stored. Each becomes an event on every team Dime runs that rosters the player, and a team with a
          *     new one gets a check-in about it (or the scheduled one about to run takes it).
          *
-         *     Called by data-platform's availability pipeline (its late-scratch events, every 2-minute tick that
-         *     has one) and its news feed (every 5 minutes). Keys only: the verdicts and items are read here. Only
+         *     Keys only: the verdicts and items are read here. Until the trigger runner's step 2 the availability
+         *     pipeline and the news feed called this; now cron-runner's dime-events job calls /events/dime with
+         *     the events themselves, and this route stays for a hand call. Only
          *     teams of accounts with CV AI, with Late scratches at AI, hear them; the check-ins run on here after
          *     the response.
          */
@@ -1346,6 +1347,51 @@ export interface paths {
          *     or failed (nothing went).
          */
         post: operations["run_daily_actions_v1_internal_jobs_daily_actions_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/jobs/events/dime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dime Events
+         * @description cron-runner's dime-events job: news.stored and verdict.reaction events become Dime's events, as
+         *     POST /checkins/events does with keys (services/event_jobs.py). An event sent twice records nothing
+         *     new.
+         */
+        post: operations["dime_events_v1_internal_jobs_events_dime_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/jobs/events/late-scratch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Late Scratch Events
+         * @description cron-runner's late-scratch job: each change a verdict.reaction event carries is answered on every
+         *     team at notify or act, in the order the verdicts changed, and the owner emailed what it did or
+         *     suggests (services/event_jobs.py). Each change is answered once, however often the event is sent.
+         *     Answers 500 when a change's answer raised, so the events are sent again; the rest stay answered.
+         */
+        post: operations["late_scratch_events_v1_internal_jobs_events_late_scratch_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1415,8 +1461,10 @@ export interface paths {
          *     on every team that may swap: bench him or start him when a move answers it, and
          *     nothing else on the board.
          *
-         *     Called by data-platform's availability pipeline once per change. Each team's
-         *     outcome is reported in `data.teams`, never raised.
+         *     Each team's outcome is reported in `data.teams`, never raised. Until the trigger
+         *     runner's step 2 the availability pipeline called this once per change; now
+         *     cron-runner's late-scratch job calls /events/late-scratch, which answers each change
+         *     through the same service and emails the owners. This route stays for a hand call.
          */
         post: operations["react_to_verdict_v1_internal_jobs_lineup_react_post"];
         delete?: never;
@@ -8121,6 +8169,34 @@ export interface components {
              */
             on: boolean;
         };
+        /** DimeEventsData */
+        DimeEventsData: {
+            /** Facts */
+            facts: number;
+            /** News */
+            news: number;
+            /** Off */
+            off: boolean;
+            /** Recorded */
+            recorded: number;
+            /** Started */
+            started: components["schemas"]["CheckinStarted"][];
+            /** Teams */
+            teams: number;
+            /** Verdicts */
+            verdicts: number;
+        };
+        /** DimeEventsResp */
+        DimeEventsResp: {
+            data: components["schemas"]["DimeEventsData"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
         /** DraftBoardMeta */
         DraftBoardMeta: {
             /** Available */
@@ -9704,6 +9780,33 @@ export interface components {
              */
             unchanged_since: string;
         };
+        /** EventIn */
+        EventIn: {
+            /** At */
+            at?: string | null;
+            /** Id */
+            id: number;
+            /** Keys */
+            keys?: {
+                [key: string]: unknown;
+            };
+            /** Kind */
+            kind: string;
+        };
+        /**
+         * EventsReq
+         * @description POST body of an event job. cron-runner sends at most 200 events a call.
+         */
+        EventsReq: {
+            /** Events */
+            events?: components["schemas"]["EventIn"][];
+            /**
+             * Trigger
+             * @default event
+             * @enum {string}
+             */
+            trigger?: "event" | "clock";
+        };
         /**
          * FantasyProvider
          * @description Supported fantasy basketball providers.
@@ -10229,6 +10332,50 @@ export interface components {
             switch: boolean;
             /** Value */
             value: number;
+        };
+        /** LateScratchAnswer */
+        LateScratchAnswer: {
+            /** Applied */
+            applied: number;
+            /** Emailed */
+            emailed: number;
+            /** Error */
+            error: string | null;
+            /** Event Id */
+            event_id: number;
+            /**
+             * Game Date
+             * Format: date
+             */
+            game_date: string;
+            /** Player Id */
+            player_id: number;
+            /** Teams */
+            teams: number;
+            /** Verdict */
+            verdict: string;
+        };
+        /** LateScratchEventsData */
+        LateScratchEventsData: {
+            /** Already Answered */
+            already_answered: number;
+            /** Answered */
+            answered: components["schemas"]["LateScratchAnswer"][];
+            /** Changes */
+            changes: number;
+            /** Unreadable */
+            unreadable: number;
+        };
+        /** LateScratchEventsResp */
+        LateScratchEventsResp: {
+            data: components["schemas"]["LateScratchEventsData"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
         };
         /** LeagueBenchmarks */
         LeagueBenchmarks: {
@@ -20009,6 +20156,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DailyActionsRunResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dime_events_v1_internal_jobs_events_dime_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventsReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DimeEventsResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    late_scratch_events_v1_internal_jobs_events_late_scratch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventsReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LateScratchEventsResp"];
                 };
             };
             /** @description Validation Error */

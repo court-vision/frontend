@@ -11647,6 +11647,104 @@
         "title": "DimeDraftSeatReq",
         "type": "object"
       },
+      "DimeEventsData": {
+        "properties": {
+          "facts": {
+            "title": "Facts",
+            "type": "integer"
+          },
+          "news": {
+            "title": "News",
+            "type": "integer"
+          },
+          "off": {
+            "title": "Off",
+            "type": "boolean"
+          },
+          "recorded": {
+            "title": "Recorded",
+            "type": "integer"
+          },
+          "started": {
+            "items": {
+              "$ref": "#/components/schemas/CheckinStarted"
+            },
+            "title": "Started",
+            "type": "array"
+          },
+          "teams": {
+            "title": "Teams",
+            "type": "integer"
+          },
+          "verdicts": {
+            "title": "Verdicts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "off",
+          "verdicts",
+          "news",
+          "teams",
+          "facts",
+          "recorded",
+          "started"
+        ],
+        "title": "DimeEventsData",
+        "type": "object"
+      },
+      "DimeEventsResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DimeEventsData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "DimeEventsResp",
+        "type": "object"
+      },
       "DraftBoardMeta": {
         "properties": {
           "available": {
@@ -15637,6 +15735,67 @@
         "title": "EspnRankAge",
         "type": "object"
       },
+      "EventIn": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "keys": {
+            "additionalProperties": true,
+            "title": "Keys",
+            "type": "object"
+          },
+          "kind": {
+            "maxLength": 64,
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "title": "EventIn",
+        "type": "object"
+      },
+      "EventsReq": {
+        "description": "POST body of an event job. cron-runner sends at most 200 events a call.",
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventIn"
+            },
+            "maxItems": 1000,
+            "title": "Events",
+            "type": "array"
+          },
+          "trigger": {
+            "default": "event",
+            "enum": [
+              "event",
+              "clock"
+            ],
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "title": "EventsReq",
+        "type": "object"
+      },
       "FantasyProvider": {
         "description": "Supported fantasy basketball providers.",
         "enum": [
@@ -16861,6 +17020,145 @@
           "switch"
         ],
         "title": "LaneProjectionDay",
+        "type": "object"
+      },
+      "LateScratchAnswer": {
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "integer"
+          },
+          "emailed": {
+            "title": "Emailed",
+            "type": "integer"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "integer"
+          },
+          "game_date": {
+            "format": "date",
+            "title": "Game Date",
+            "type": "string"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "integer"
+          },
+          "teams": {
+            "title": "Teams",
+            "type": "integer"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "player_id",
+          "game_date",
+          "verdict",
+          "teams",
+          "applied",
+          "emailed",
+          "error"
+        ],
+        "title": "LateScratchAnswer",
+        "type": "object"
+      },
+      "LateScratchEventsData": {
+        "properties": {
+          "already_answered": {
+            "title": "Already Answered",
+            "type": "integer"
+          },
+          "answered": {
+            "items": {
+              "$ref": "#/components/schemas/LateScratchAnswer"
+            },
+            "title": "Answered",
+            "type": "array"
+          },
+          "changes": {
+            "title": "Changes",
+            "type": "integer"
+          },
+          "unreadable": {
+            "title": "Unreadable",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changes",
+          "answered",
+          "already_answered",
+          "unreadable"
+        ],
+        "title": "LateScratchEventsData",
+        "type": "object"
+      },
+      "LateScratchEventsResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LateScratchEventsData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "LateScratchEventsResp",
         "type": "object"
       },
       "LeagueBenchmarks": {
@@ -40672,7 +40970,7 @@
     },
     "/v1/internal/jobs/checkins/events": {
       "post": {
-        "description": "What came in about players: verdicts that changed for games not yet tipped, news items just\nstored. Each becomes an event on every team Dime runs that rosters the player, and a team with a\nnew one gets a check-in about it (or the scheduled one about to run takes it).\n\nCalled by data-platform's availability pipeline (its late-scratch events, every 2-minute tick that\nhas one) and its news feed (every 5 minutes). Keys only: the verdicts and items are read here. Only\nteams of accounts with CV AI, with Late scratches at AI, hear them; the check-ins run on here after\nthe response.",
+        "description": "What came in about players: verdicts that changed for games not yet tipped, news items just\nstored. Each becomes an event on every team Dime runs that rosters the player, and a team with a\nnew one gets a check-in about it (or the scheduled one about to run takes it).\n\nKeys only: the verdicts and items are read here. Until the trigger runner's step 2 the availability\npipeline and the news feed called this; now cron-runner's dime-events job calls /events/dime with\nthe events themselves, and this route stays for a hand call. Only\nteams of accounts with CV AI, with Late scratches at AI, hear them; the check-ins run on here after\nthe response.",
         "operationId": "checkin_events_v1_internal_jobs_checkins_events_post",
         "requestBody": {
           "content": {
@@ -40791,6 +41089,100 @@
         ]
       }
     },
+    "/v1/internal/jobs/events/dime": {
+      "post": {
+        "description": "cron-runner's dime-events job: news.stored and verdict.reaction events become Dime's events, as\nPOST /checkins/events does with keys (services/event_jobs.py). An event sent twice records nothing\nnew.",
+        "operationId": "dime_events_v1_internal_jobs_events_dime_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventsReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DimeEventsResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dime Events",
+        "tags": [
+          "internal jobs"
+        ]
+      }
+    },
+    "/v1/internal/jobs/events/late-scratch": {
+      "post": {
+        "description": "cron-runner's late-scratch job: each change a verdict.reaction event carries is answered on every\nteam at notify or act, in the order the verdicts changed, and the owner emailed what it did or\nsuggests (services/event_jobs.py). Each change is answered once, however often the event is sent.\nAnswers 500 when a change's answer raised, so the events are sent again; the rest stay answered.",
+        "operationId": "late_scratch_events_v1_internal_jobs_events_late_scratch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventsReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LateScratchEventsResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Late Scratch Events",
+        "tags": [
+          "internal jobs"
+        ]
+      }
+    },
     "/v1/internal/jobs/ledger/run": {
       "post": {
         "description": "Rebuild the move ledger (usr.move_outcomes) of every league with a recent snapshot,\nor of the one named.\n\nCalled by data-platform's move_ledger pipeline each night, after the lineup\nsnapshots. Each league's rows are replaced whole in one transaction, so a rerun\nis always safe; a league that fails is reported in `data.leagues`, never raised.",
@@ -40887,7 +41279,7 @@
     },
     "/v1/internal/jobs/lineup/react": {
       "post": {
-        "description": "Answer one player's verdict change (out, doubtful or available, before his game)\non every team that may swap: bench him or start him when a move answers it, and\nnothing else on the board.\n\nCalled by data-platform's availability pipeline once per change. Each team's\noutcome is reported in `data.teams`, never raised.",
+        "description": "Answer one player's verdict change (out, doubtful or available, before his game)\non every team that may swap: bench him or start him when a move answers it, and\nnothing else on the board.\n\nEach team's outcome is reported in `data.teams`, never raised. Until the trigger\nrunner's step 2 the availability pipeline called this once per change; now\ncron-runner's late-scratch job calls /events/late-scratch, which answers each change\nthrough the same service and emails the owners. This route stays for a hand call.",
         "operationId": "react_to_verdict_v1_internal_jobs_lineup_react_post",
         "requestBody": {
           "content": {
