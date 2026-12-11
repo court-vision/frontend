@@ -2,7 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { apiClient } from "@/lib/api";
-import { LIVE_TICK } from "@/lib/live-beat";
+import { LIVE_TICK, pipelineWriting } from "@/lib/live-beat";
+import { useLiveWire } from "@/hooks/useLiveWire";
 import { livePollMs, readLiveMatchup, type Span } from "@/lib/week-polling";
 import type { AvgWindow, LiveMatchupData } from "@/types/matchup";
 
@@ -49,12 +50,14 @@ export function useMatchupQuery(
  * one (`span`, from today's board, and any live box score in its own answer)
  * every 30 s, and every few minutes otherwise. See `livePollMs` and
  * `readLiveMatchup`. A return to the tab reads it again once it is a write old.
+ * While the live wire is up, a pushed line of one of its players reads it
+ * instead of the beat.
  */
 export function useLiveMatchupQuery(teamId: number | null, span: Span | null = null) {
   const { getToken, isSignedIn } = useAuth();
   const queryClient = useQueryClient();
 
-  return useQuery<LiveMatchupData>({
+  const query = useQuery<LiveMatchupData>({
     queryKey: matchupKeys.live(teamId!),
     queryFn: ({ signal }) =>
       readLiveMatchup(queryClient, matchupKeys.live(teamId!), (reuseFrom) =>
@@ -69,6 +72,9 @@ export function useLiveMatchupQuery(teamId: number | null, span: Span | null = n
     retry: false,
     meta: { toast: false },
   });
+  // While box scores are written, a pushed line of one of its players reads it (src/lib/live-wire.ts).
+  useLiveWire(query.isEnabled && pipelineWriting(query.data?.live_age_ms, query.dataUpdatedAt));
+  return query;
 }
 
 /**

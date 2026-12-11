@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api";
-import { onLiveBeat } from "@/lib/live-beat";
+import { onLiveBeat, pipelineWriting } from "@/lib/live-beat";
+import { useLiveWire } from "@/hooks/useLiveWire";
 import { getTodayDate } from "@/lib/nba-date";
 import { gameDetailPollMs } from "@/lib/scout";
 import type { GamesOnDateData } from "@/types/games";
@@ -17,7 +18,7 @@ export const gamesKeys = {
 /**
  * Today's slate's own timer: a second after each write of its scores and
  * clocks while the live pipeline is writing them (every 15 s: `liveReadMs`),
- * every minute otherwise.
+ * every minute otherwise, and every minute while the live wire pushes them.
  */
 export const todaySlatePollMs = onLiveBeat<GamesOnDateData | null>((slate) => slate?.live_age_ms, 60 * 1000);
 
@@ -25,7 +26,7 @@ export const todaySlatePollMs = onLiveBeat<GamesOnDateData | null>((slate) => sl
 export function useGamesOnDateQuery(date: string) {
   const isToday = date === getTodayDate();
 
-  return useQuery({
+  const query = useQuery({
     queryKey: gamesKeys.onDate(date),
     queryFn: ({ signal }) => apiClient.getGamesOnDate(date, { signal }),
     staleTime: isToday ? 0 : 1000 * 60 * 5,
@@ -34,6 +35,9 @@ export function useGamesOnDateQuery(date: string) {
     // Live polling: the next poll is the retry, and the panel shows its own badge
     ...(isToday ? { retry: false, meta: { toast: false } } : {}),
   });
+  // While the pipeline writes, the live wire pushes the scores here instead (src/lib/live-wire.ts).
+  useLiveWire(isToday && pipelineWriting(query.data?.live_age_ms, query.dataUpdatedAt));
+  return query;
 }
 
 /**

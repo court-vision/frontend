@@ -35,6 +35,7 @@
  */
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { liveReadMs } from "@/lib/live-beat";
+import { wireLive } from "@/lib/live-wire";
 import { etInstant } from "@/lib/local-time";
 import type { LineupState } from "@/types/lineup-editor";
 import type { LiveMatchupData } from "@/types/matchup";
@@ -112,10 +113,12 @@ function pace(span: Span | null, now: number, fast: number, slow: number): numbe
 /**
  * The live matchup's next read, in ms. `readAt` is when `live` arrived: with
  * it, and rostered box scores being written, the read lands a second after the
- * next write (`liveReadMs`).
+ * next write (`liveReadMs`). While the live wire is up there is no beat: a
+ * pushed line of one of its players reads it, and this is the timer between.
  */
 export function livePollMs(span: Span | null, live: LiveMatchupData | null | undefined, now: number, readAt: number = 0): number {
-  const beat = liveReadMs(live?.live_age_ms, readAt, now);
+  // While the live wire is up, a pushed line of this matchup's reads it (src/lib/live-wire.ts).
+  const beat = wireLive() ? null : liveReadMs(live?.live_age_ms, readAt, now);
   if (beat != null) return beat;
   if (gameOn(live)) return LIVE_FAST;
   return pace(span, now, LIVE_FAST, LIVE_SLOW);
