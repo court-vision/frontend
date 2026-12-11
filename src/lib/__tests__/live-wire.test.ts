@@ -125,6 +125,15 @@ describe("patchSlate", () => {
     const once = patchSlate(slate(), [game()]);
     expect(patchSlate(once, [game()])).toBe(once);
   });
+
+  test("a listed game without an NBA id is found by its teams and takes the id", () => {
+    const s = slate();
+    const noId = { ...s, games: [{ ...s.games[0], game_id: null }, s.games[1]] };
+    const out = patchSlate(noId, [game()]);
+    expect(out.games[0]).toMatchObject({ game_id: SPURS, home_score: 61, away_score: 58, period: 3 });
+    expect(out.games[1]).toBe(s.games[1]);
+    expect(patchSlate(noId, [game({ home_team: "LAL" })])).toBe(noId); // other teams: not this game
+  });
 });
 
 describe("matchupTouched", () => {
@@ -276,6 +285,50 @@ describe("LiveWire", () => {
     src.emit("final", { game_date: DATE, game_id: SPURS });
     await settle();
     expect(slateReads()).toBe(1); // the server's own final word on the game
+  });
+
+  test("a push that changes nothing on a query leaves its polling timer alone", () => {
+    const h = harness();
+    h.client.setQueryData(slateKey(DATE), null); // the slate read came back empty
+    h.client.setQueryData(LEADERS_KEY, { gameDate: "2026-12-10", players: [], liveAgeMs: 4_000 });
+    const nullAt = h.client.getQueryState(slateKey(DATE))!.dataUpdatedAt;
+    const leadersAt = h.client.getQueryState(LEADERS_KEY)!.dataUpdatedAt;
+    h.wire.want(true);
+    h.sources[0].open();
+    h.sources[0].emit("snapshot", sheet());
+    expect(h.client.getQueryState(slateKey(DATE))!.dataUpdatedAt).toBe(nullAt);
+    expect(h.client.getQueryState(LEADERS_KEY)!.dataUpdatedAt).toBe(leadersAt); // another night's leaders
+
+    // A slate the pushes already hold: the same games again write nothing.
+    h.client.setQueryData(slateKey(DATE), patchSlate(slate(), [game()]));
+    const heldAt = h.client.getQueryState(slateKey(DATE))!.dataUpdatedAt;
+    const updates: string[] = [];
+    const unsub = h.client.getQueryCache().subscribe((e) => {
+      if (e.type === "updated" && JSON.stringify(e.query.queryKey) === JSON.stringify(slateKey(DATE))) updates.push(e.action.type);
+    });
+    h.sources[0].emit("lines", sheet({ games: [game()], lines: [line({ fpts: 44 })] }));
+    unsub();
+    expect(updates).toEqual([]);
+    expect(h.client.getQueryState(slateKey(DATE))!.dataUpdatedAt).toBe(heldAt);
+  });
+
+  test("a stream back after the tab was hidden still refreshes the matchups whose lines moved", async () => {
+    const h = harness();
+    const mine = h.watch(matchupKeys.live(23), matchup([{ nba: WEMBY, espn: WEMBY_ESPN }]));
+    const theirs = h.watch(matchupKeys.live(24), matchup([{ nba: 1, espn: 2 }]));
+    h.wire.want(true);
+    h.sources[0].open();
+    h.sources[0].emit("snapshot", sheet());
+    h.hide();
+    expect(h.wire.live()).toBe(false);
+    h.show();
+    const back = h.sources[1];
+    back.open();
+    expect(h.wire.live()).toBe(false); // the old sheet is a baseline, not a sheet to be live on
+    back.emit("snapshot", sheet({ lines: [line({ fpts: 47 }), fox()] }));
+    await settle();
+    expect([mine(), theirs()]).toEqual([1, 0]);
+    expect(h.wire.live()).toBe(true);
   });
 
   test("a lines event with no sheet to go on is left for the next snapshot", () => {

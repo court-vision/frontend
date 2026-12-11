@@ -115,20 +115,25 @@ export function leadersFrom(sheet: WireSheet): LeadersData {
 const STATUS: Record<number, string> = { 1: "scheduled", 2: "in_progress", 3: "final" };
 const STATUS_ORDER: Record<string, number> = { scheduled: 1, in_progress: 2, final: 3 };
 
+const matchKey = (away: string, home: string) => `${away}@${home}`;
+
 /**
  * Today's slate with the pushed games' scores, status, period and clock, as the
  * backend lays a snapshot over a game (services/games_service.py): before the
  * tip a period of 0 and an empty clock are null, and a status never goes back.
- * The same object when nothing on it changed.
+ * A listed game without an NBA id is found by its teams (as GameSheet finds
+ * one) and takes the pushed game's id. The same object when nothing on it changed.
  */
 export function patchSlate(slate: GamesOnDateData, games: WireGame[]): GamesOnDateData {
   const pushed = new Map(games.map((g) => [g.game_id, g]));
+  const byTeams = new Map(games.map((g) => [matchKey(g.away_team, g.home_team), g]));
   let changed = false;
   const next = slate.games.map((game) => {
-    const g = game.game_id ? pushed.get(game.game_id) : undefined;
+    const g = game.game_id ? pushed.get(game.game_id) : byTeams.get(matchKey(game.away_team, game.home_team));
     if (!g) return game;
     const status = STATUS[g.game_status] ?? game.status;
     const fields = {
+      game_id: game.game_id ?? g.game_id,
       home_score: g.home_score,
       away_score: g.away_score,
       status: (STATUS_ORDER[status] ?? 0) < (STATUS_ORDER[game.status] ?? 0) ? game.status : status,
@@ -179,6 +184,10 @@ export class LiveWire {
   private demand = 0;
   private source: WireSource | null = null;
   private sheet: WireSheet | null = null;
+  // The sheet a closed stream left (the tab was hidden): what the next stream's
+  // first snapshot is compared with, so the lines that moved meanwhile still
+  // refresh their matchups. Not a sheet to be live on.
+  private baseline: WireSheet | null = null;
   private grace: unknown = null;
 
   constructor(private readonly deps: WireDeps) {}
@@ -203,6 +212,7 @@ export class LiveWire {
   stop(): void {
     this.demand = 0;
     this.close();
+    this.baseline = null;
   }
 
   private sync(): void {
@@ -231,6 +241,7 @@ export class LiveWire {
   private close(): void {
     this.source?.close();
     this.source = null;
+    this.baseline = this.sheet ?? this.baseline;
     this.sheet = null;
     this.cancelGrace();
   }
@@ -269,8 +280,9 @@ export class LiveWire {
   private onSnapshot(data: string): void {
     const next = this.parse(data);
     if (!next) return;
-    const changed = changedLines(this.sheet, next);
+    const changed = changedLines(this.sheet ?? this.baseline, next);
     this.sheet = next;
+    this.baseline = null;
     this.cancelGrace();
     this.write(next, next.games, changed);
   }
@@ -291,13 +303,20 @@ export class LiveWire {
     if (final) void this.deps.client.refetchQueries({ queryKey: slateKey(final.game_date), type: "active" });
   }
 
+  // Each updater returns undefined when it has nothing to write: any write,
+  // even of the same data, restarts that query's polling timer, and a query
+  // the push can't fill must keep polling.
   private write(sheet: WireSheet, games: WireGame[], lines: LivePlayerData[]): void {
     const { client } = this.deps;
     client.setQueryData<LeadersData>(LEADERS_KEY, (old) =>
-      old && old.gameDate === sheet.game_date ? leadersFrom(sheet) : old
+      old && old.gameDate === sheet.game_date ? leadersFrom(sheet) : undefined
     );
     if (games.length > 0) {
-      client.setQueryData<GamesOnDateData | null>(slateKey(sheet.game_date), (old) => (old ? patchSlate(old, games) : old));
+      client.setQueryData<GamesOnDateData | null>(slateKey(sheet.game_date), (old) => {
+        if (!old) return undefined;
+        const patched = patchSlate(old, games);
+        return patched === old ? undefined : patched;
+      });
     }
     if (lines.length === 0) return;
     for (const [queryKey, live] of client.getQueriesData<LiveMatchupData>({ queryKey: LIVE_MATCHUPS_KEY })) {
