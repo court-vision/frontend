@@ -1,7 +1,8 @@
 import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api";
 import { getTodayDate } from "@/hooks/useGames";
-import { onLiveBeat } from "@/lib/live-beat";
+import { onLiveBeat, pipelineWriting } from "@/lib/live-beat";
+import { useLiveWire } from "@/hooks/useLiveWire";
 import { addDays } from "@/lib/scout";
 import type { ESPNMarketPlayer, MarketDirection, MarketSort } from "@/types/scout";
 
@@ -139,10 +140,11 @@ export function useLivePlayerRankQuery(playerId: number | null, enabled: boolean
 /**
  * Today's live box-score lines for everyone on the floor. While the live
  * pipeline is writing them it is read a second after each write (every 15 s:
- * `liveReadMs`), every minute otherwise. Off while nothing on the desk shows them.
+ * `liveReadMs`), or pushed each write by the live wire when it is up; every
+ * minute otherwise. Off while nothing on the desk shows them.
  */
 export function useLiveLeadersQuery(enabled: boolean = true) {
-  return useQuery({
+  const query = useQuery({
     // Its own key: the old terminal caches a bare list under ["live", "players", "today", "all"].
     queryKey: ["live", "players", "today", "scout"],
     queryFn: async ({ signal }) => {
@@ -161,4 +163,7 @@ export function useLiveLeadersQuery(enabled: boolean = true) {
     retry: false,
     meta: { toast: false },
   });
+  // While the pipeline writes, the live wire pushes the lines here instead (src/lib/live-wire.ts).
+  useLiveWire(enabled && pipelineWriting(query.data?.liveAgeMs, query.dataUpdatedAt));
+  return query;
 }

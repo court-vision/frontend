@@ -26,7 +26,11 @@
  * A read costs the server a table read (the Week matchup hands its provider
  * read back instead of repeating it: `readLiveMatchup`), so a late write costs
  * three small requests, not three ESPN reads.
+ *
+ * While the live wire is up (`wireLive`, src/lib/live-wire.ts) the writes are
+ * pushed to the tab instead, and the screens keep only their slow timers.
  */
+import { wireLive } from "@/lib/live-wire";
 
 /** cron-runner's live-stats schedule: one write every 15 s while games are on. */
 export const LIVE_TICK = 15_000;
@@ -61,6 +65,15 @@ export function liveReadMs(ageMs: number | null | undefined, readAt: number, now
   return Math.max(MIN_WAIT, step - (past % step));
 }
 
+/**
+ * Whether the live pipeline is writing, by an answer's `live_age_ms` (its
+ * newest write under 90 s old, counting on from when it arrived): when the
+ * beat would run, and the live wire is worth a stream.
+ */
+export function pipelineWriting(ageMs: number | null | undefined, readAt: number, now: number = Date.now()): boolean {
+  return liveReadMs(ageMs, readAt, now) != null;
+}
+
 /** What `onLiveBeat` reads of a query: its answer, and when that arrived. */
 interface Answered<T> {
   state: { data: T | undefined; dataUpdatedAt: number };
@@ -68,9 +81,12 @@ interface Answered<T> {
 
 /**
  * A `refetchInterval` on the beat. `ageOf` picks the answer's `live_age_ms`;
- * `slow` is the timer while there is no beat (false for none).
+ * `slow` is the timer while there is no beat (false for none), and while the
+ * live wire pushes the writes instead.
  */
 export function onLiveBeat<T>(ageOf: (data: T | undefined) => number | null | undefined, slow: number | false) {
-  return (query: Answered<T>): number | false =>
-    liveReadMs(ageOf(query.state.data), query.state.dataUpdatedAt, Date.now()) ?? slow;
+  return (query: Answered<T>): number | false => {
+    if (wireLive()) return slow; // pushed: each push re-arms the slow timer
+    return liveReadMs(ageOf(query.state.data), query.state.dataUpdatedAt, Date.now()) ?? slow;
+  };
 }

@@ -8,8 +8,9 @@ import {
 } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { toast } from "sonner";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError, isEmptyResult, toApiError, userMessage } from "@/lib/api-error";
+import { startLiveWire } from "@/lib/live-wire";
 import { captureError, recordBreadcrumb } from "@/lib/report-error";
 
 const SIGN_IN_URL = process.env.NEXT_PUBLIC_CLERK_SIGN_IN_URL ?? "/sign-in";
@@ -92,6 +93,9 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
         },
       })
   );
+
+  // The tab's live wire, which writes pushed box scores into this cache (src/lib/live-wire.ts).
+  useEffect(() => startLiveWire(queryClient), [queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>
