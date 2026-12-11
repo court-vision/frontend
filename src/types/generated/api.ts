@@ -1172,6 +1172,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/jobs/ai/questions/redact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Redact Questions
+         * @description cron-runner's question-retention job, once a day: the text and context of AI questions older
+         *     than 90 days are nulled (services/ai/questions.py). A sweep that fails answers 500, so the job is
+         *     reported failed; the next day's tries again.
+         */
+        post: operations["redact_questions_v1_internal_jobs_ai_questions_redact_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/internal/jobs/ai/spend": {
         parameters: {
             query?: never;
@@ -1259,8 +1281,9 @@ export interface paths {
          * Run Asks
          * @description The asks that fell due: start each one's check-in (services/ai/asks.py).
          *
-         *     Called by data-platform's dime_asks pipeline every minute (its route gates on
-         *     whether any ask is due, so an idle minute never reaches here). An ask is saved
+         *     Called by cron-runner's dime-asks job every minute (until the trigger runner's
+         *     step 3, through the data platform, whose route first asked whether any ask was
+         *     due; this reads the due asks itself). An ask is saved
          *     to the minute, so it starts at its minute. One per team a call: a team with a
          *     check-in running keeps its ask waiting for the next call, and one an hour past
          *     its time is missed. Check-ins left running by a dead process are failed first.
@@ -1314,8 +1337,9 @@ export interface paths {
          * Run Checkins
          * @description One tick of Dime's check-ins: start what is due on each switched-on team.
          *
-         *     Called by data-platform's dime_checkins pipeline every fifteen minutes (its
-         *     route gates on whether any team is switched on). Each team gets at most one
+         *     Called by cron-runner's dime-checkins job every fifteen minutes (until the
+         *     trigger runner's step 3, through the data platform, whose route first asked
+         *     whether any team was switched on; this tick reads that itself). Each team gets at most one
          *     check-in a tick, one at a time; a window that closed before its check-in
          *     could run is recorded as missed. The check-ins run on here after the
          *     response, as detached turns, so this answers in a second or two.
@@ -1484,10 +1508,11 @@ export interface paths {
         put?: never;
         /**
          * Execute Pickups
-         * @description Attempt every scheduled pickup that is due, up to `limit` rows.
+         * @description Attempt every scheduled pickup that is due, up to `limit` rows, and email no one.
          *
-         *     Called by data-platform's scheduled-pickups pipeline every minute (its route
-         *     gates on whether anything is due). Each row's outcome is reported in
+         *     Until the trigger runner's step 3 the data platform's scheduled-pickups pipeline
+         *     called this every minute and emailed the outcomes; now cron-runner calls
+         *     /pickups/run, which emails them too, and this route stays for a hand call. Each row's outcome is reported in
          *     `data.results`, never raised: executed, skipped (the player is gone — the
          *     no-op), failed, expired, or deferred (a lock, a waiver period or a writer
          *     outage; the row waits for `next_attempt_at`). A write is sent at most once:
@@ -1496,6 +1521,30 @@ export interface paths {
          *     is attempted and due rows are pushed back ten minutes.
          */
         post: operations["execute_pickups_v1_internal_jobs_pickups_execute_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/jobs/pickups/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Pickups
+         * @description cron-runner's scheduled-pickups tick, every minute (services/clock_jobs.py): one query says
+         *     whether a pickup or a stream lane decision is due, and an idle minute ends there. Otherwise the
+         *     due lane decisions are made and the due rows attempted (as /pickups/execute does), and each owner
+         *     is emailed what became of theirs: a settled pickup, a lane that paused or missed a day (a
+         *     desk-only lane emails nothing; a deferred row waits silently).
+         */
+        post: operations["run_pickups_v1_internal_jobs_pickups_run_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13573,6 +13622,51 @@ export interface components {
             verified: boolean | null;
         };
         /**
+         * PickupRunData
+         * @description cron-runner's scheduled-pickups tick (POST /jobs/pickups/run): whether anything was due, and if
+         *     so the run's results and lane notices, as /pickups/execute answers them, and the emails sent.
+         */
+        PickupRunData: {
+            /**
+             * Due
+             * @default 0
+             */
+            due: number;
+            /**
+             * Email Failed
+             * @default 0
+             */
+            email_failed: number;
+            /**
+             * Emailed
+             * @default 0
+             */
+            emailed: number;
+            /**
+             * Lanes
+             * @default []
+             */
+            lanes: components["schemas"]["LaneNotice"][];
+            /** Ran */
+            ran: boolean;
+            /**
+             * Results
+             * @default []
+             */
+            results: components["schemas"]["PickupResult"][];
+        };
+        /** PickupRunResp */
+        PickupRunResp: {
+            data: components["schemas"]["PickupRunData"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /**
          * PlayerGamesData
          * @description Response data for a player's game log.
          */
@@ -14507,6 +14601,22 @@ export interface components {
              */
             created: boolean;
             data: components["schemas"]["ProviderConnectionInfo"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /** QuestionRetentionData */
+        QuestionRetentionData: {
+            /** Redacted */
+            redacted: number;
+        };
+        /** QuestionRetentionResp */
+        QuestionRetentionResp: {
+            data: components["schemas"]["QuestionRetentionData"] | null;
             /** Error Code */
             error_code: string | null;
             /** Message */
@@ -19988,6 +20098,26 @@ export interface operations {
             };
         };
     };
+    redact_questions_v1_internal_jobs_ai_questions_redact_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionRetentionResp"];
+                };
+            };
+        };
+    };
     ai_spend_v1_internal_jobs_ai_spend_get: {
         parameters: {
             query?: {
@@ -20373,6 +20503,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PickupExecuteResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_pickups_v1_internal_jobs_pickups_run_post: {
+        parameters: {
+            query?: {
+                /** @description Due rows a run takes; each is several ESPN calls */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupRunResp"];
                 };
             };
             /** @description Validation Error */
