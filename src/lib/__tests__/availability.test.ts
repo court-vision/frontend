@@ -130,6 +130,8 @@ describe("rulingTitle and gridCellTitle", () => {
     expect(rulingTitle({ ...ruling, expectedReturn: "2026-11-20", decidedBy: "nba_report" }, { tz, now }))
       .toBe("Out: Left Ankle; Sprain, back Nov 20 (the NBA injury report, 4:30 PM)");
     expect(rulingTitle({ ...ruling, decidedBy: "rotowire", changedAt: null }, { tz, now })).toBe("Out: Left Ankle; Sprain (rotowire)");
+    // The news reader's claims decide verdicts since 2026-12-11, under the report log's name for them.
+    expect(rulingTitle({ ...ruling, reason: null, decidedBy: "news_claim" }, { tz, now })).toBe("Out (a news report, 4:30 PM)");
     expect(rulingTitle({ verdict: "probable", decidedBy: null, reason: null, expectedReturn: "2026-11-20", changedAt: null })).toBe("Probable: back Nov 20");
     expect(rulingTitle({ verdict: "available", decidedBy: null, reason: null, expectedReturn: "2026-11-20", changedAt: null })).toBe("Available");
   });

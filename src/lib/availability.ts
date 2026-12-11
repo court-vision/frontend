@@ -32,7 +32,7 @@ export const SOURCE_WORDS: Record<string, string> = {
   nba_boxscore: "the NBA box score",
   espn_injuries: "ESPN's injury list",
   espn_fantasy: "ESPN fantasy",
-  news: "the news",
+  news_claim: "a news report",
 };
 
 const VERDICT_WORDS: Record<VerdictWord, string> = {
