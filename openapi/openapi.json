@@ -26829,6 +26829,108 @@
         "title": "PickupResult",
         "type": "object"
       },
+      "PickupRunData": {
+        "description": "cron-runner's scheduled-pickups tick (POST /jobs/pickups/run): whether anything was due, and if\nso the run's results and lane notices, as /pickups/execute answers them, and the emails sent.",
+        "properties": {
+          "due": {
+            "default": 0,
+            "title": "Due",
+            "type": "integer"
+          },
+          "email_failed": {
+            "default": 0,
+            "title": "Email Failed",
+            "type": "integer"
+          },
+          "emailed": {
+            "default": 0,
+            "title": "Emailed",
+            "type": "integer"
+          },
+          "lanes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LaneNotice"
+            },
+            "title": "Lanes",
+            "type": "array"
+          },
+          "ran": {
+            "title": "Ran",
+            "type": "boolean"
+          },
+          "results": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PickupResult"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ran",
+          "due",
+          "results",
+          "lanes",
+          "emailed",
+          "email_failed"
+        ],
+        "title": "PickupRunData",
+        "type": "object"
+      },
+      "PickupRunResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PickupRunData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "PickupRunResp",
+        "type": "object"
+      },
       "PlayerGamesData": {
         "description": "Response data for a player's game log.",
         "properties": {
@@ -29667,6 +29769,71 @@
           "created"
         ],
         "title": "ProviderConnectionResp",
+        "type": "object"
+      },
+      "QuestionRetentionData": {
+        "properties": {
+          "redacted": {
+            "title": "Redacted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "redacted"
+        ],
+        "title": "QuestionRetentionData",
+        "type": "object"
+      },
+      "QuestionRetentionResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionRetentionData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "QuestionRetentionResp",
         "type": "object"
       },
       "RankingsMeta": {
@@ -40826,6 +40993,33 @@
         ]
       }
     },
+    "/v1/internal/jobs/ai/questions/redact": {
+      "post": {
+        "description": "cron-runner's question-retention job, once a day: the text and context of AI questions older\nthan 90 days are nulled (services/ai/questions.py). A sweep that fails answers 500, so the job is\nreported failed; the next day's tries again.",
+        "operationId": "redact_questions_v1_internal_jobs_ai_questions_redact_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionRetentionResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Redact Questions",
+        "tags": [
+          "internal jobs"
+        ]
+      }
+    },
     "/v1/internal/jobs/ai/spend": {
       "get": {
         "description": "What AI has spent, for the data platform's AI spend page: this month against\neach line's cap (the desk, Dime's check-ins, the analyst) and against the whole\napp's, the ledger over the window split by day, feature, user and team, what each call's record says it used\n(model and tokens), and every user with spend or a cap, with their caps.",
@@ -40955,7 +41149,7 @@
     },
     "/v1/internal/jobs/asks/run": {
       "post": {
-        "description": "The asks that fell due: start each one's check-in (services/ai/asks.py).\n\nCalled by data-platform's dime_asks pipeline every minute (its route gates on\nwhether any ask is due, so an idle minute never reaches here). An ask is saved\nto the minute, so it starts at its minute. One per team a call: a team with a\ncheck-in running keeps its ask waiting for the next call, and one an hour past\nits time is missed. Check-ins left running by a dead process are failed first.\nThe check-ins run on here after the response, so this answers in a second or two.",
+        "description": "The asks that fell due: start each one's check-in (services/ai/asks.py).\n\nCalled by cron-runner's dime-asks job every minute (until the trigger runner's\nstep 3, through the data platform, whose route first asked whether any ask was\ndue; this reads the due asks itself). An ask is saved\nto the minute, so it starts at its minute. One per team a call: a team with a\ncheck-in running keeps its ask waiting for the next call, and one an hour past\nits time is missed. Check-ins left running by a dead process are failed first.\nThe check-ins run on here after the response, so this answers in a second or two.",
         "operationId": "run_asks_v1_internal_jobs_asks_run_post",
         "responses": {
           "200": {
@@ -41029,7 +41223,7 @@
     },
     "/v1/internal/jobs/checkins/run": {
       "post": {
-        "description": "One tick of Dime's check-ins: start what is due on each switched-on team.\n\nCalled by data-platform's dime_checkins pipeline every fifteen minutes (its\nroute gates on whether any team is switched on). Each team gets at most one\ncheck-in a tick, one at a time; a window that closed before its check-in\ncould run is recorded as missed. The check-ins run on here after the\nresponse, as detached turns, so this answers in a second or two.",
+        "description": "One tick of Dime's check-ins: start what is due on each switched-on team.\n\nCalled by cron-runner's dime-checkins job every fifteen minutes (until the\ntrigger runner's step 3, through the data platform, whose route first asked\nwhether any team was switched on; this tick reads that itself). Each team gets at most one\ncheck-in a tick, one at a time; a window that closed before its check-in\ncould run is recorded as missed. The check-ins run on here after the\nresponse, as detached turns, so this answers in a second or two.",
         "operationId": "run_checkins_v1_internal_jobs_checkins_run_post",
         "responses": {
           "200": {
@@ -41348,7 +41542,7 @@
     },
     "/v1/internal/jobs/pickups/execute": {
       "post": {
-        "description": "Attempt every scheduled pickup that is due, up to `limit` rows.\n\nCalled by data-platform's scheduled-pickups pipeline every minute (its route\ngates on whether anything is due). Each row's outcome is reported in\n`data.results`, never raised: executed, skipped (the player is gone \u2014 the\nno-op), failed, expired, or deferred (a lock, a waiver period or a writer\noutage; the row waits for `next_attempt_at`). A write is sent at most once:\none that got no answer is settled by the next attempt from the board alone\n(executed, or failed `interrupted`). With roster writes switched off nothing\nis attempted and due rows are pushed back ten minutes.",
+        "description": "Attempt every scheduled pickup that is due, up to `limit` rows, and email no one.\n\nUntil the trigger runner's step 3 the data platform's scheduled-pickups pipeline\ncalled this every minute and emailed the outcomes; now cron-runner calls\n/pickups/run, which emails them too, and this route stays for a hand call. Each row's outcome is reported in\n`data.results`, never raised: executed, skipped (the player is gone \u2014 the\nno-op), failed, expired, or deferred (a lock, a waiver period or a writer\noutage; the row waits for `next_attempt_at`). A write is sent at most once:\none that got no answer is settled by the next attempt from the board alone\n(executed, or failed `interrupted`). With roster writes switched off nothing\nis attempted and due rows are pushed back ten minutes.",
         "operationId": "execute_pickups_v1_internal_jobs_pickups_execute_post",
         "requestBody": {
           "content": {
@@ -41388,6 +41582,59 @@
           }
         ],
         "summary": "Execute Pickups",
+        "tags": [
+          "internal jobs"
+        ]
+      }
+    },
+    "/v1/internal/jobs/pickups/run": {
+      "post": {
+        "description": "cron-runner's scheduled-pickups tick, every minute (services/clock_jobs.py): one query says\nwhether a pickup or a stream lane decision is due, and an idle minute ends there. Otherwise the\ndue lane decisions are made and the due rows attempted (as /pickups/execute does), and each owner\nis emailed what became of theirs: a settled pickup, a lane that paused or missed a day (a\ndesk-only lane emails nothing; a deferred row waits silently).",
+        "operationId": "run_pickups_v1_internal_jobs_pickups_run_post",
+        "parameters": [
+          {
+            "description": "Due rows a run takes; each is several ESPN calls",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "description": "Due rows a run takes; each is several ESPN calls",
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickupRunResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Run Pickups",
         "tags": [
           "internal jobs"
         ]
