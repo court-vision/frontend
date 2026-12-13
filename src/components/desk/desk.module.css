@@ -767,7 +767,7 @@
   text-transform: none;
 }
 
-/* Phones: the six still fit beside the initials, as the small capitals did. */
+/* Phones: the six share the bottom bar evenly, the stick lying under the bar's top edge. */
 @media (max-width: 767.98px) {
   .tokens[data-theme="peppermint"] .tab,
   .tokens[data-theme="evergreen"] .tab {
@@ -777,8 +777,10 @@
 
   .tokens[data-theme="peppermint"] .tab[aria-current="page"]::after,
   .tokens[data-theme="evergreen"] .tab[aria-current="page"]::after {
-    left: 6px;
-    right: 6px;
+    top: 3px;
+    bottom: auto;
+    left: 14%;
+    right: 14%;
   }
 }
 
@@ -1100,6 +1102,109 @@
 .iconLink[aria-current="page"] .avatarInitials {
   color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/*
+ * The frame on a phone. The desk tabs leave the top bar for a bar of their own
+ * along the bottom edge (.phoneTabs, under the status line), so the top bar's
+ * room goes to the desk's context and controls; the account door, pinned after
+ * the scrolling row, is always on screen. Both bars keep clear of the notch and
+ * the home indicator (the viewport extends under them: viewportFit cover).
+ */
+.phoneOnly,
+.phoneTabs {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  /* Toasts (DeskFrame) clear the status line and the desk tabs. */
+  .root {
+    --desk-toast-bottom: calc(48px + 24px + 12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .bar {
+    height: calc(46px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+    gap: 12px;
+  }
+
+  .bar > .tabs,
+  .wideOnly {
+    display: none;
+  }
+
+  .phoneOnly {
+    display: inline-flex;
+  }
+
+  /*
+   * When the row runs past the screen, its cut edge fades, so it reads as more
+   * to swipe to rather than a word cut short. The fades follow the row's own
+   * scroll; a row that fits has no scroll to follow, so nothing fades.
+   */
+  .barScroll {
+    --fade-l: 0px;
+    --fade-r: 0px;
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
+    animation: barScrollFade linear both;
+    animation-timeline: scroll(self inline);
+  }
+
+  /* The palette's field takes the row's place, between the mark and the account door. */
+  .bar[data-palette] > .barScroll {
+    display: none;
+  }
+
+  .bar[data-palette] > .palette {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* Last in the frame's column whatever the desk renders after the bar: the status line sits above it. */
+  .phoneTabs {
+    order: 100;
+    display: flex;
+    flex-shrink: 0;
+    height: calc(48px + env(safe-area-inset-bottom, 0px));
+    padding: 0 max(4px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(4px, env(safe-area-inset-left, 0px));
+    border-top: 1px solid var(--line);
+    background: var(--bar-bg, var(--surface));
+  }
+
+  .phoneTabs .tab {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    padding: 0 2px;
+  }
+
+  /* The tab you are on: the top bar's mark, turned to sit on this bar's top edge. */
+  .phoneTabs .tab[aria-current="page"]::after {
+    top: -1px;
+    bottom: auto;
+    left: 18%;
+    right: 18%;
+    border-radius: 0 0 calc(2px * var(--round, 1)) calc(2px * var(--round, 1));
+  }
+}
+
+@property --fade-l {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes barScrollFade {
+  0% { --fade-l: 0px; --fade-r: 28px; }
+  8% { --fade-l: 28px; --fade-r: 28px; }
+  92% { --fade-l: 28px; --fade-r: 28px; }
+  100% { --fade-l: 28px; --fade-r: 0px; }
 }
 
 /* Something needs doing where this sits: an account the provider rejected. */
@@ -1912,6 +2017,28 @@
 
 .keyList > span {
   height: 100%;
+}
+
+/* Phones: no keys to press, so the line is the desk's report alone, cut short rather than run over; with no report, no line. */
+@media (max-width: 767.98px) {
+  .status {
+    height: 24px;
+    padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+  }
+
+  .status > .keys {
+    display: none;
+  }
+
+  .status > :not(.keys, .spacer) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .status:not(:has(> :not(.keys, .spacer, :empty))) {
+    display: none;
+  }
 }
 
 /* ---------------------------------------------------------------- menus */
