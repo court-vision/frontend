@@ -1376,10 +1376,36 @@ button.dayHead:hover {
   }
 
   .rosterCell [data-face],
-  .rosterCell .rowActions,
   .rosterCell .lock,
   .rosterCell .shield {
     display: none;
+  }
+
+  /*
+   * The row's buttons (stats, move, replace) stay in the Tab order but out of
+   * sight and out of a finger's way: they show over the name's end only while
+   * one of them has the keyboard's focus.
+   */
+  .rosterCell .rowActions,
+  .row:hover .rosterCell .rowActions,
+  .rosterCell[data-cursor="true"] .rowActions,
+  .rosterCell:focus-within .rowActions {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    z-index: 1;
+    padding: 2px;
+    border-radius: calc(6px * var(--round, 1));
+    background: var(--raised);
+    box-shadow: var(--shadow);
+    transform: translateY(-50%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .rosterCell .rowActions:has(:focus-visible) {
+    opacity: 1;
+    pointer-events: auto;
   }
 
   .rosterCell .name {
@@ -2202,6 +2228,22 @@ button.dayHead:hover {
 
   .muSpine .slotChip {
     min-width: 30px;
+  }
+
+  /* A long game line gives way inside its name cell (the tip cut short), never into the points; OUT and DTD stay. */
+  .muMeta {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .muMeta > .muGameNote {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .muMeta > .inj {
+    flex-shrink: 0;
   }
 
   /* Who's winning: the legend takes a line under the label and the day-or-week switch. */
