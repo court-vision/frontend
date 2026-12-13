@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useUser } from "@clerk/nextjs";
-import { Braces, RotateCw, Sparkles, UserRound } from "lucide-react";
+import { Braces, RotateCw, Search, Sparkles, UserRound } from "lucide-react";
 import { BarTrim, SnowYard, StringLights, useChristmas } from "./Christmas";
 import { PaletteBar } from "./CommandPalette";
 import { CrustLeaves } from "./FallLeaves";
@@ -34,68 +34,102 @@ interface DeskBarProps {
  * the command palette is open its field stands where the tabs were. A theme's
  * trim hangs from the bar's bottom edge (Harvest's leaves, the Christmas
  * lights), and the Christmas themes stand a tree in the bar's spare room.
+ *
+ * Phones: the desk tabs move to a bar of their own at the bottom of the screen
+ * (`PhoneTabs`), so the top bar keeps its room for the desk's context and
+ * controls. The account door stays pinned at the end, a search button opens
+ * the command palette (no ⌘K on a phone), and the Developer desk is reached
+ * through the palette.
  */
 export function DeskBar({ desk, demo = false, children, right, onRefresh }: DeskBarProps) {
   const paletteOpen = usePalette((s) => s.open);
+  const openPalette = usePalette((s) => s.setOpen);
   const leaves = useDeskTheme((s) => themeLeaves(s.theme));
   const christmas = useChristmas();
   return (
-    <header className={dk.bar}>
-      {leaves && !paletteOpen ? <CrustLeaves /> : null}
-      {christmas && !paletteOpen ? <StringLights /> : null}
-      {/* The old UI's wordmark: the full word from md, its initials on phones. */}
-      <Link href="/" className={dk.mark} title="Back to Court Vision" aria-label="Court Vision">
-        <span className={dk.markCompact} aria-hidden>
-          C<span className={`${dk.markAccent} ${dk.markCane}`}>V</span>
-        </span>
-        <span className={dk.markText} aria-hidden>
-          COURT<span className={`${dk.markAccent} ${dk.markCane}`}>VISION</span>
-        </span>
-      </Link>
-      {paletteOpen ? (
-        <PaletteBar />
-      ) : (
-        <nav className={dk.tabs} aria-label="Desks">
-          {DESKS.map((x) => (
-            <Link
-              key={x.id}
-              href={demo ? `${x.href}?demo` : x.href}
-              className={dk.tab}
-              aria-current={x.id === desk ? "page" : undefined}
-            >
-              {x.label}
-            </Link>
-          ))}
-        </nav>
-      )}
-      <div className={dk.barScroll}>
-        <span className={dk.divider} />
-        {children}
-        {christmas ? <BarTrim /> : <span className={dk.spacer} />}
-        {right}
-        {demo ? (
-          <span className={`${dk.badge} ${dk.badgeDemo}`} title="Sample data. Nothing is sent anywhere.">
-            <Sparkles size={11} /> Demo
+    <>
+      <header className={dk.bar} data-palette={paletteOpen ? "" : undefined}>
+        {leaves && !paletteOpen ? <CrustLeaves /> : null}
+        {christmas && !paletteOpen ? <StringLights /> : null}
+        {/* The old UI's wordmark: the full word from md, its initials on phones. */}
+        <Link href="/" className={dk.mark} title="Back to Court Vision" aria-label="Court Vision">
+          <span className={dk.markCompact} aria-hidden>
+            C<span className={`${dk.markAccent} ${dk.markCane}`}>V</span>
           </span>
-        ) : null}
-        {onRefresh ? (
-          <button type="button" className={dk.iconBtn} onClick={onRefresh} aria-label="Refresh" title="Refresh">
-            <RotateCw size={14} />
-          </button>
-        ) : null}
-        <ThemePicker />
-        <Link
-          href={demo ? `${DEVELOPER.href}?demo` : DEVELOPER.href}
-          className={`${dk.iconBtn} ${dk.iconLink}`}
-          aria-label="Developer desk"
-          aria-current={desk === DEVELOPER.id ? "page" : undefined}
-          title="Developer desk: the API, keys and the query builder"
-        >
-          <Braces size={14} />
+          <span className={dk.markText} aria-hidden>
+            COURT<span className={`${dk.markAccent} ${dk.markCane}`}>VISION</span>
+          </span>
         </Link>
+        {paletteOpen ? (
+          <PaletteBar />
+        ) : (
+          <nav className={dk.tabs} aria-label="Desks">
+            {DESKS.map((x) => (
+              <Link
+                key={x.id}
+                href={demo ? `${x.href}?demo` : x.href}
+                className={dk.tab}
+                aria-current={x.id === desk ? "page" : undefined}
+              >
+                {x.label}
+              </Link>
+            ))}
+          </nav>
+        )}
+        <div className={dk.barScroll}>
+          <span className={dk.divider} />
+          {children}
+          {christmas ? <BarTrim /> : <span className={dk.spacer} />}
+          {right}
+          {demo ? (
+            <span className={`${dk.badge} ${dk.badgeDemo}`} title="Sample data. Nothing is sent anywhere.">
+              <Sparkles size={11} /> Demo
+            </span>
+          ) : null}
+          {onRefresh ? (
+            <button type="button" className={dk.iconBtn} onClick={onRefresh} aria-label="Refresh" title="Refresh">
+              <RotateCw size={14} />
+            </button>
+          ) : null}
+          <ThemePicker />
+          <Link
+            href={demo ? `${DEVELOPER.href}?demo` : DEVELOPER.href}
+            className={`${dk.iconBtn} ${dk.iconLink} ${dk.wideOnly}`}
+            aria-label="Developer desk"
+            aria-current={desk === DEVELOPER.id ? "page" : undefined}
+            title="Developer desk: the API, keys and the query builder"
+          >
+            <Braces size={14} />
+          </Link>
+        </div>
+        {paletteOpen ? null : (
+          <button type="button" className={`${dk.iconBtn} ${dk.phoneOnly}`} onClick={() => openPalette(true)} aria-label="Search and commands">
+            <Search size={15} />
+          </button>
+        )}
+        {/* After the scrolling row, not in it, so a phone always shows it; on a wide screen it stands where it did. */}
         <AccountDoor desk={desk} demo={demo} />
-      </div>
-    </header>
+      </header>
+      <PhoneTabs desk={desk} demo={demo} />
+    </>
+  );
+}
+
+/**
+ * The desk tabs on a phone: a bar of their own along the bottom edge, under
+ * the status line, where a thumb reaches them. The tab you are on carries the
+ * same mark as in the top bar, on the edge it sits against. Hidden on wider
+ * screens, where the tabs stay in the top bar.
+ */
+function PhoneTabs({ desk, demo }: { desk: DeskId; demo: boolean }) {
+  return (
+    <nav className={dk.phoneTabs} aria-label="Desks">
+      {DESKS.map((x) => (
+        <Link key={x.id} href={demo ? `${x.href}?demo` : x.href} className={dk.tab} aria-current={x.id === desk ? "page" : undefined}>
+          {x.label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -132,7 +166,8 @@ function AccountDoor({ desk, demo }: { desk: DeskId; demo: boolean }) {
  * The bottom line of every desk: the keys that work here (then ⌘K, which works everywhere), then
  * whatever the desk reports. When the line runs short, the desk's own keys give way from the end,
  * whole, so ⌘K and the desk's report always show. The Christmas themes put their yard (trees and
- * presents in the snow) in a strip of its own just above the line.
+ * presents in the snow) in a strip of its own just above the line. Phones have no keys: the line
+ * shows the desk's report alone, above the desk tabs, and none at all when there is no report.
  */
 export function DeskStatus({ keys, children }: { keys: Array<[string, string]>; children?: React.ReactNode }) {
   const hint = ([k, label]: [string, string]) => (
