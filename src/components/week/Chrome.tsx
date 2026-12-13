@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { QueryKey } from "@tanstack/react-query";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import { motion } from "motion/react";
-import { AlertTriangle, ArrowLeft, Flame, Store } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ChevronDown, Flame, SlidersHorizontal, Store } from "lucide-react";
 import { TeamSwitch } from "@/components/desk/TeamSwitch";
 import { AutopilotMark } from "@/components/desk/AutopilotMark";
 import type { LineupMode, WeekDay, WeekGrid } from "@/lib/week-grid";
@@ -104,9 +104,10 @@ interface TapeProps {
   adds?: MatchupAdds | null;
 }
 
-function Diff({ value, className }: { value: number; className?: string }) {
+function Diff({ value, className, pin = false }: { value: number; className?: string; pin?: boolean }) {
   const cls = className ?? (value > 0.05 ? dk.up : value < -0.05 ? dk.down : dk.flat);
-  return <span className={`${dk.chip} ${cls}`}>{signed(value)}</span>;
+  // Pinned: on a phone the margin sits at the end of the tick's label, so the figures keep the line.
+  return <span className={`${dk.chip} ${cls}${pin ? ` ${s.tickPin}` : ""}`}>{signed(value)}</span>;
 }
 
 /**
@@ -120,7 +121,7 @@ function AddsTick({ adds }: { adds: MatchupAdds }) {
     adds.staged ? `${adds.staged} in tray` : "",
   ].filter(Boolean);
   return (
-    <div className={s.tick} title={addsSummary(adds, periodRange)}>
+    <div className={s.tick} data-tick="adds" title={addsSummary(adds, periodRange)}>
       <span className={dk.label}>Adds</span>
       <span className={s.tickValue}>
         {adds.used}
@@ -151,28 +152,44 @@ export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDel
   const projDiff = grid.projected.you - grid.projected.opp;
   const share = grid.projected.you + grid.projected.opp > 0 ? grid.projected.you / (grid.projected.you + grid.projected.opp) : 0.5;
   const shown = Math.min(1, Math.max(0, 0.5 + (share - 0.5) * 4));
+  // A phone shows the score now and where it's headed (and today's moves while there are any); the
+  // rest of the tape folds under them.
+  const [more, setMore] = useState(false);
+  const folded = ["edge", "starts left", adds ? "adds" : "", "tonight", pending || previewDelta != null ? "pending" : ""].filter(Boolean).join(" · ");
   return (
-    <section className={s.tape} aria-label="This week">
-      <div className={s.tick}>
+    <section className={s.tape} aria-label="This week" data-fold={more ? "open" : "shut"}>
+      <div className={s.tick} data-tick="now">
         <span className={dk.label}>Now</span>
         <span className={s.tickValue}>
           {pts(grid.now.you)}
           <span className={s.vs}>vs</span>
           <span className={s.tickSub}>{pts(grid.now.opp)}</span>
-          <Diff value={nowDiff} />
+          <Diff value={nowDiff} pin />
         </span>
       </div>
-      <div className={s.tick}>
-        <span className={dk.label}>Projected finish</span>
+      <div className={s.tick} data-tick="proj">
+        <span className={dk.label}>
+          Projected<span className={dk.wideOnly}> finish</span>
+        </span>
         <span className={s.tickValue}>
           {pts(grid.projected.you)}
           <span className={s.vs}>vs</span>
           <span className={s.tickSub}>{pts(grid.projected.opp)}</span>
-          <Diff value={projDiff} />
+          <Diff value={projDiff} pin />
         </span>
       </div>
+      <button
+        type="button"
+        className={s.tapeFold}
+        onClick={() => setMore((m) => !m)}
+        aria-expanded={more}
+        aria-label={more ? "Fewer of the week's numbers" : `More of the week's numbers: ${folded}`}
+        title={more ? "Fold the week's numbers" : folded}
+      >
+        <ChevronDown size={15} />
+      </button>
       {edge ?? (
-        <div className={s.tick} style={{ justifyContent: "center" }}>
+        <div className={s.tick} data-tick="edge" style={{ justifyContent: "center" }}>
           <span className={dk.label}>Edge</span>
           <span className={s.edgeBar} title={`${Math.round(share * 1000) / 10}% of projected points`}>
             <span className={s.edgeFill} style={{ width: `${shown * 100}%` }} />
@@ -180,17 +197,17 @@ export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDel
           </span>
         </div>
       )}
-      <div className={s.tick}>
+      <div className={s.tick} data-tick="starts">
         <span className={dk.label}>Starts left</span>
         <span className={s.tickValue}>
           {grid.startsLeft.you}
           <span className={s.vs}>vs</span>
           <span className={s.tickSub}>{grid.startsLeft.opp}</span>
-          <Diff value={grid.startsLeft.you - grid.startsLeft.opp} className={grid.startsLeft.you >= grid.startsLeft.opp ? dk.up : dk.down} />
+          <Diff value={grid.startsLeft.you - grid.startsLeft.opp} className={grid.startsLeft.you >= grid.startsLeft.opp ? dk.up : dk.down} pin />
         </span>
       </div>
       {adds ? <AddsTick adds={adds} /> : null}
-      <div className={s.tick}>
+      <div className={s.tick} data-tick="tonight">
         <span className={dk.label}>Tonight</span>
         <span className={s.tickValue} style={{ fontSize: 15 }}>
           {tonight.live > 0 ? (
@@ -205,7 +222,7 @@ export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDel
       </div>
       {today}
       {pending || previewDelta != null ? (
-        <div className={s.tick}>
+        <div className={s.tick} data-tick="pending">
           <span className={dk.label}>Pending</span>
           <span className={s.tickValue} style={{ fontSize: 15 }}>
             {pending ? (
@@ -238,17 +255,17 @@ export function PastTape({ grid, final, edge, onBack }: { grid: WeekGrid; final:
   const opp = final?.opponent_score ?? grid.now.opp;
   return (
     <section className={s.tape} aria-label="Finished week">
-      <div className={s.tick}>
+      <div className={s.tick} data-tick="final">
         <span className={dk.label}>Final</span>
         <span className={s.tickValue}>
           {cats ? Math.round(you) : pts(you)}
           <span className={s.vs}>vs</span>
           <span className={s.tickSub}>{cats ? Math.round(opp) : pts(opp)}</span>
-          {cats ? <span className={s.tickSub}>categories</span> : <Diff value={you - opp} />}
+          {cats ? <span className={s.tickSub}>categories</span> : <Diff value={you - opp} pin />}
         </span>
       </div>
       {result ? (
-        <div className={s.tick}>
+        <div className={s.tick} data-tick="result">
           <span className={dk.label}>Result</span>
           <span className={s.tickValue} style={{ fontSize: 15 }}>
             <span className={`${dk.chip} ${result.kind === "win" ? dk.up : result.kind === "loss" ? dk.down : dk.flat}`}>
@@ -341,10 +358,14 @@ export function Toolbar({
   marketButton = true,
   past = false,
 }: ToolbarProps) {
+  // A phone: the view switch across the width, everything else in a drawer under it.
+  const [tools, setTools] = useState(false);
+  // The day autoslot acts on, named on its button: "Thu 11/12" reads THU.
+  const autoslotDow = /^[A-Z][a-z]{2} /.test(autoslotLabel) ? autoslotLabel.slice(0, 3).toUpperCase() : null;
   return (
-    <div className={s.toolbar}>
-      <span className={dk.label}>View</span>
-      <div className={dk.rail} role="radiogroup" aria-label="Grid view">
+    <div className={s.toolbar} data-tools={tools ? "open" : "shut"}>
+      <span className={`${dk.label} ${dk.wideOnly}`}>View</span>
+      <div className={`${dk.rail} ${s.viewRail}`} role="radiogroup" aria-label="Grid view">
         {VIEWS.map((v) => {
           const on = view === v.id;
           return (
@@ -363,10 +384,21 @@ export function Toolbar({
           );
         })}
       </div>
-      <span className={dk.kbd}>V</span>
-      <span className={dk.divider} />
+      <span className={`${dk.kbd} ${dk.wideOnly}`}>V</span>
+      <span className={`${dk.divider} ${dk.wideOnly}`} />
+      <button
+        type="button"
+        className={`${dk.iconBtn} ${s.toolsBtn}`}
+        onClick={() => setTools((x) => !x)}
+        aria-expanded={tools}
+        aria-label={past ? "More for this view" : "Lineup, autoslot and more"}
+        title={past ? "More for this view" : "Lineup, autoslot and more"}
+      >
+        <SlidersHorizontal size={15} />
+      </button>
       {past ? null : (
       <>
+      <div className={s.toolGroup}>
       <span className={dk.label}>Lineup</span>
       <div className={dk.rail} role="radiogroup" aria-label="Lineup view">
         {(["espn", "best"] as const).map((m) => {
@@ -390,40 +422,67 @@ export function Toolbar({
           );
         })}
       </div>
-      <span className={dk.kbd}>L</span>
-      <span className={dk.divider} />
+      </div>
+      <span className={`${dk.kbd} ${dk.wideOnly}`}>L</span>
+      <span className={`${dk.divider} ${dk.wideOnly}`} />
       </>
       )}
+      {/* A phone picks the day where it shows: the players' day heads, the scoreboard's arrows. */}
       {rail ? (
         <>
-          <span className={dk.label}>Day</span>
+          <span className={`${dk.label} ${dk.wideOnly}`}>Day</span>
           <DayRail days={days} todayIndex={todayIndex} rail={rail} />
-          <span className={dk.divider} />
+          <span className={`${dk.divider} ${dk.wideOnly}`} />
         </>
       ) : null}
       {past ? null : (
       <>
-      <button type="button" className={dk.btn} onClick={onAutoslot} disabled={!canAutoslot || autoslotting != null} title="Fill that day's lineup: the best lineup for its games (A)">
-        {autoslotting === "day" ? "Planning…" : `Autoslot ${autoslotLabel}`}
-        <span className={dk.kbd}>A</span>
-      </button>
-      <button
-        type="button"
-        className={dk.btn}
-        onClick={onAutoslotWeek}
-        disabled={!canAutoslotWeek || autoslotting != null}
-        title={`Fill every day left this week${autoslotWeekLabel ? `, ${autoslotWeekLabel}` : ""}: the best lineup for each day's games, staged in the tray (Shift+A)`}
-      >
-        {autoslotting === "week" ? "Planning…" : "Autoslot week"}
-        <span className={dk.kbd}>⇧A</span>
-      </button>
+      {/* Two actions under one label, like the switches before them, but buttons: neither holds a pill. */}
+      <div className={s.toolGroup}>
+      <span className={dk.label}>Autoslot</span>
+      <div className={dk.rail} role="group" aria-label="Autoslot">
+        <button
+          type="button"
+          className={`${dk.seg} ${dk.segAct}`}
+          onClick={onAutoslot}
+          disabled={!canAutoslot || autoslotting != null}
+          aria-label={`Autoslot ${autoslotLabel}`}
+          title={`Fill ${autoslotLabel}'s lineup: the best lineup for its games (A)`}
+        >
+          <span className={dk.segLabel}>
+            {autoslotting === "day" ? (
+              "PLANNING…"
+            ) : (
+              <>
+                DAY{autoslotDow ? <span className={dk.segNote}>{autoslotDow}</span> : null}
+              </>
+            )}
+            <span className={`${dk.kbd} ${dk.wideOnly}`}>A</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          className={`${dk.seg} ${dk.segAct}`}
+          onClick={onAutoslotWeek}
+          disabled={!canAutoslotWeek || autoslotting != null}
+          aria-label="Autoslot the rest of the week"
+          title={`Fill every day left this week${autoslotWeekLabel ? `, ${autoslotWeekLabel}` : ""}: the best lineup for each day's games, staged in the tray (Shift+A)`}
+        >
+          <span className={dk.segLabel}>
+            {autoslotting === "week" ? "PLANNING…" : "WEEK"}
+            <span className={`${dk.kbd} ${dk.wideOnly}`}>⇧A</span>
+          </span>
+        </button>
+      </div>
+      </div>
+      <span className={`${dk.divider} ${dk.wideOnly}`} />
       </>
       )}
       {view !== "matchup" ? (
         <button type="button" className={`${dk.btn} ${heat ? dk.toggleOn : ""}`} onClick={onHeat} aria-pressed={heat} title="Shade cells by points (H)">
           <Flame size={13} />
           Heat
-          <span className={dk.kbd}>H</span>
+          <span className={`${dk.kbd} ${dk.wideOnly}`}>H</span>
         </button>
       ) : null}
       {note ? <span className={s.note}>{note}</span> : null}
@@ -431,7 +490,7 @@ export function Toolbar({
         <button type="button" className={`${dk.btn} ${market ? dk.toggleOn : ""}`} onClick={onMarket} aria-pressed={market} title="Free agents, ranked by what they add to your week (P)">
           <Store size={13} />
           Market
-          <span className={dk.kbd}>P</span>
+          <span className={`${dk.kbd} ${dk.wideOnly}`}>P</span>
         </button>
       ) : null}
     </div>
