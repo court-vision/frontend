@@ -132,8 +132,6 @@ import type {
   AvgWindow,
   LiveMatchupData,
   LiveMatchupResponse,
-  DailyMatchupData,
-  DailyMatchupResponse,
   WeeklyMatchupData,
   WeeklyMatchupResponse,
   PastWeeksData,
@@ -686,19 +684,6 @@ class ApiClient {
       ...rest,
       getToken,
     });
-    return unwrap(env);
-  }
-
-  async getDailyMatchup(
-    getToken: GetTokenFn,
-    teamId: number,
-    date: string,
-    opts?: RequestOptions
-  ): Promise<DailyMatchupData> {
-    const env = await fetchJson<DailyMatchupResponse>(
-      `${MATCHUPS_API}/daily/${teamId}?date=${date}`,
-      { ...opts, getToken }
-    );
     return unwrap(env);
   }
 
