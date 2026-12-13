@@ -60,7 +60,7 @@ export function EdgeTick(props: EdgeTickProps) {
             title="The week's race (E)"
           >
             <ChevronDown size={12} />
-            <span className={dk.kbd}>E</span>
+            <span className={`${dk.kbd} ${dk.wideOnly}`}>E</span>
           </button>
         </span>
         <Sparkline race={race} days={days.length} floor={cats ? 2 : 10} />
@@ -265,7 +265,7 @@ function RaceBox({ race, format, categories, columns, days, youName, oppName, li
 function LineScore({ race }: { race: Race }) {
   const total = race.end;
   return (
-    <div className={s.raceTable} role="table" aria-label="The week's line score" style={{ gridTemplateColumns: `52px repeat(${race.days.length}, minmax(0, 1fr)) 64px` }}>
+    <div className={s.raceTable} role="table" aria-label="The week's line score" style={{ ["--race-cols" as string]: `52px repeat(${race.days.length}, minmax(0, 1fr)) 64px`, ["--race-cols-phone" as string]: `34px repeat(${race.days.length}, minmax(0, 1fr)) 46px` }}>
       <span role="columnheader" />
       {race.days.map((d) => (
         <span key={d.date} role="columnheader" className={s.raceHead} data-today={d.kind === "today" || undefined}>
@@ -312,7 +312,7 @@ function CategoryTable({ categories, columns, days }: { categories: MatchupCateg
   if (!columns.length) return <div className={s.todayEmpty}>No day has finished yet: the first standing lands the morning after opening night&apos;s games.</div>;
   const fmtVal = (c: MatchupCategory, v: number | null) => (v == null ? "—" : c.isRate ? v.toFixed(3).replace(/^0/, "") : String(Math.round(v * 10) / 10));
   return (
-    <div className={s.raceTable} role="table" aria-label="Categories by day" style={{ gridTemplateColumns: `52px repeat(${columns.length}, minmax(0, 1fr))` }}>
+    <div className={s.raceTable} role="table" aria-label="Categories by day" style={{ ["--race-cols" as string]: `52px repeat(${columns.length}, minmax(0, 1fr))`, ["--race-cols-phone" as string]: `34px repeat(${columns.length}, minmax(0, 1fr))` }}>
       <span role="columnheader" />
       {columns.map((c) => (
         <span key={c.x} role="columnheader" className={s.raceHead} data-today={c.kind === "now" || undefined}>

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
+import { PHONE_QUERY } from "@/hooks/usePhone";
 import { openTick, type TapeBox, type TapeTick, type TickOpen } from "./tape-box";
 
 export type { TapeBox, TickOpen };
@@ -122,6 +123,11 @@ export function TickBox({ anchor, container, open, onOpen, hover, reduced, label
     if (!anchor) return;
     const r = anchor.getBoundingClientRect();
     const vw = window.innerWidth;
+    // A phone: the screen's whole width, over the tick wherever it sits in the tape.
+    if (window.matchMedia(PHONE_QUERY).matches) {
+      setPlace({ left: 8, top: r.top, width: vw - 16 });
+      return;
+    }
     const room = vw - 16 - r.left;
     const width = room >= FIT_W ? Math.max(r.width, Math.min(maxW, room)) : Math.min(Math.max(r.width, maxW), vw - 32);
     const left = room >= FIT_W ? r.left : Math.max(16, r.right - width);
@@ -202,7 +208,7 @@ export function TickBox({ anchor, container, open, onOpen, hover, reduced, label
         <span className={dk.label}>{label}</span>
         {sub ? <span className={dk.sub}>{sub}</span> : null}
         <span className={dk.grow} />
-        <span className={dk.kbd}>{keyHint}</span>
+        <span className={`${dk.kbd} ${dk.wideOnly}`}>{keyHint}</span>
         <button type="button" className={dk.iconBtn} style={{ width: 24, height: 24 }} onClick={() => onOpen(null)} aria-label={`Close ${label.toLowerCase()}`}>
           <X size={13} />
         </button>

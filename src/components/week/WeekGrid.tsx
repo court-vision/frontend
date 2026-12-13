@@ -114,6 +114,8 @@ export function WeekGrid({
   const wrapRef = useRef<HTMLDivElement>(null);
   const n = grid.days.length;
   const cols = `minmax(272px, 304px) repeat(${n}, minmax(88px, 1fr)) minmax(92px, 104px)`;
+  // A phone: a narrow name column (no portrait), so two or three days show beside it.
+  const phoneCols = `136px repeat(${n}, 72px) 76px`;
   const peak = Math.max(1, ...grid.rows.flatMap((r) => r.cells.map((c) => (c.counts ? c.value ?? 0 : 0))));
   const groups = rowGroups(grid.rows);
   const isToday = grid.viewDay === todayIndex;
@@ -216,7 +218,7 @@ export function WeekGrid({
         aria-rowcount={grid.rows.length + 4}
         onMouseLeave={() => setHotCol(null)}
       >
-        <div className={s.grid} style={{ ["--cols" as string]: cols }}>
+        <div className={s.grid} style={{ ["--cols" as string]: cols, ["--cols-phone" as string]: phoneCols }}>
           <div className={s.head} role="row">
             <div className={s.rosterCell} role="columnheader">
               <span className={dk.label}>
@@ -226,7 +228,7 @@ export function WeekGrid({
                     ? "ESPN lineup"
                     : `Best lineup · ${viewing ? `${viewing.dow} ${monthDay(viewing.date)}` : ""}`}
               </span>
-              {drag ? <span className={dk.sub} style={{ marginLeft: "auto" }}>drag to rearrange</span> : null}
+              {drag ? <span className={`${dk.sub} ${dk.wideOnly}`} style={{ marginLeft: "auto" }}>drag to rearrange</span> : null}
             </div>
             {grid.days.map((d, i) => {
               const canView = viewable.has(d.index);
@@ -242,7 +244,12 @@ export function WeekGrid({
                       ? `${games} played`
                       : d.kind === "today" || grid.you[i].starts === games
                         ? `${games} game${games === 1 ? "" : "s"}`
-                        : `${grid.you[i].starts} of ${games} start`}
+                        : (
+                            <>
+                              <span className={dk.wideOnly}>{`${grid.you[i].starts} of ${games} start`}</span>
+                              <span className={dk.phoneOnly}>{`${grid.you[i].starts}/${games} start`}</span>
+                            </>
+                          )}
                   </span>
                 </>
               );

@@ -102,6 +102,8 @@ export function TodayStrip(props: TodayStripProps) {
         ref={setStrip}
         className={`${s.tick} ${s.todayTick}`}
         data-open={open ? true : undefined}
+        // Nothing to do (all set, still reading, unavailable): a phone folds the tick away with the tape's rest.
+        data-idle={current ? undefined : true}
         onPointerEnter={() => setNear(true)}
         onPointerLeave={() => setNear(false)}
       >
@@ -123,7 +125,7 @@ export function TodayStrip(props: TodayStripProps) {
             title="All of today's moves (D)"
           >
             <ChevronDown size={12} />
-            <span className={dk.kbd}>D</span>
+            <span className={`${dk.kbd} ${dk.wideOnly}`}>D</span>
           </button>
         </span>
         <span className={s.todayLine}>

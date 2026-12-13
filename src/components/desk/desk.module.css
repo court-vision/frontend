@@ -1128,9 +1128,13 @@
     gap: 12px;
   }
 
-  .bar > .tabs,
-  .wideOnly {
+  .bar > .tabs {
     display: none;
+  }
+
+  /* Wider screens only (a key hint, the Developer door): it wins over the element's own display. */
+  .wideOnly {
+    display: none !important;
   }
 
   .phoneOnly {

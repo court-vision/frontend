@@ -33,6 +33,8 @@ const statTracks = (cols: typeof STATS) => cols.map((c) => `minmax(${c.width}px,
 const MIRROR = [...STATS].reverse();
 const TEMPLATE = [NAME, statTracks(STATS), `${FPTS}px`, `${SPINE}px`, `${FPTS}px`, statTracks(MIRROR), NAME].join(" ");
 const MIN_WIDTH = 2 * (190 + STATS.reduce((a, c) => a + c.width, 0) + FPTS) + SPINE;
+/** The table's tracks for its rows. A phone keeps only the duel: name, points, the spot, points, name. */
+const TABLE_VARS = { ["--mu-cols" as string]: TEMPLATE, ["--mu-min" as string]: `${MIN_WIDTH}px` } as React.CSSProperties;
 
 /** One day, spot against spot; or the week so far, each side's players ranked by the points that counted. */
 export type MatchupScope = "day" | "week";
@@ -123,11 +125,11 @@ export function MatchupView({ grid, heldGrid, source, day, todayIndex, onDay, sc
         <WeekBoard summary={summary} source={source} now={held.now} playerDoor={playerDoor} />
       ) : (
         <>
-          <div className={s.muTable} style={{ minWidth: MIN_WIDTH }}>
-            <div className={`${s.muRow} ${s.muHead}`} style={{ gridTemplateColumns: TEMPLATE }}>
+          <div className={s.muTable} style={TABLE_VARS}>
+            <div className={`${s.muRow} ${s.muHead}`}>
               <span className={s.muHeadName}>{source.you.name}</span>
               {STATS.map((c) => (
-                <span key={c.key} className={s.muHeadCell}>
+                <span key={c.key} className={`${s.muHeadCell} ${s.muHeadStat}`}>
                   {c.label}
                 </span>
               ))}
@@ -135,7 +137,7 @@ export function MatchupView({ grid, heldGrid, source, day, todayIndex, onDay, sc
               <span className={s.muHeadCell} />
               <span className={s.muHeadCell}>FPTS</span>
               {MIRROR.map((c) => (
-                <span key={c.key} className={s.muHeadCell}>
+                <span key={c.key} className={`${s.muHeadCell} ${s.muHeadStat}`}>
                   {c.label}
                 </span>
               ))}
@@ -400,7 +402,7 @@ function GroupRow({ label, note, tone }: { label: string; note?: string; tone?: 
 
 function Duel({ row, past, date, onPlayer }: { row: DuelRow; past: boolean; date?: string; onPlayer?: (id: number) => void }) {
   return (
-    <div className={s.muRow} style={{ gridTemplateColumns: TEMPLATE }} data-group={row.group}>
+    <div className={s.muRow} data-group={row.group}>
       <Side side={row.you} edge={row.edge === "you"} past={past} date={date} onPlayer={onPlayer} />
       <span className={s.muSpine}>
         <span className={s.slotChip} data-group={row.group} data-in={row.you?.incoming}>
@@ -547,7 +549,7 @@ function TotalRow({ md }: { md: MatchupDay }) {
   const lead = (future ? md.you.projected : md.you.actual) ?? 0;
   const trail = (future ? md.opp.projected : md.opp.actual) ?? 0;
   return (
-    <div className={`${s.muRow} ${s.muTotal}`} style={{ gridTemplateColumns: TEMPLATE }}>
+    <div className={`${s.muRow} ${s.muTotal}`}>
       {side(md.you, false)}
       <span className={s.muSpine}>
         <span className={`${dk.chip} ${lead > trail ? dk.up : lead < trail ? dk.down : dk.flat}`} style={{ padding: "0 4px" }}>
