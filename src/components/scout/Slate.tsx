@@ -587,7 +587,7 @@ export function GameSheet({ date, gameId, today, open, live }: { date: string; g
           {view.injured ? (
             <Block title="Out or doubtful" note={`${view.injured.length}`}>
               {view.injured.length ? (
-                <table className={s.table}>
+                <table className={`${s.table} ${s.injTable}`}>
                   <tbody>
                     {view.injured.map((p) => (
                       <tr key={p.player_id} className={s.click} onClick={() => open({ kind: "player", id: p.player_id })}>

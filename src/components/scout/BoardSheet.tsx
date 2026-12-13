@@ -50,7 +50,7 @@ export function BoardSheet({ today, open, setLens, openSearch, leaders, leadersL
           </button>
           .{seasonNote ? ` ${seasonNote}` : ""}
         </span>
-        <div className={s.hintRow}>
+        <div className={`${s.hintRow} ${dk.wideOnly}`}>
           <span>
             <span className={dk.kbd}>/</span> find
           </span>

@@ -109,7 +109,7 @@ export function TeamSheet({ abbrev, today, open, pinned, togglePin }: TeamSheetP
             <button type="button" className={`${dk.btn} ${dk.btnSmall} ${pinned ? dk.toggleOn : ""}`} onClick={togglePin} title="Keep on the bench (P)">
               {pinned ? <PinOff size={12} /> : <Pin size={12} />}
               {pinned ? "Pinned" : "Pin"}
-              <span className={dk.kbd}>P</span>
+              <span className={`${dk.kbd} ${dk.wideOnly}`}>P</span>
             </button>
           </div>
         </div>

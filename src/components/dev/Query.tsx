@@ -246,7 +246,7 @@ export function QuerySheet({ model, canvas, setCanvas }: { model: QueryModel; ca
         <button type="button" className={`${dk.btn} ${dk.btnPrimary}`} onClick={() => void run()} disabled={!!problem || model.running} title={problem ?? "Run (⌘⏎)"}>
           <Play size={13} />
           {model.running ? "Running…" : "Run"}
-          <span className={dk.kbd}>⌘⏎</span>
+          <span className={`${dk.kbd} ${dk.wideOnly}`}>⌘⏎</span>
         </button>
         <span className={s.runNote}>{problem ?? describe(canvas)}</span>
         <label className={s.inline} style={{ gap: 8 }}>

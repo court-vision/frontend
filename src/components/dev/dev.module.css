@@ -60,6 +60,45 @@
   display: none;
 }
 
+/* A phone: the five views across the first line; the list switch (where a view has a list) and
+   the route finder on the second. */
+@media (max-width: 767.98px) {
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    height: auto;
+    padding: 7px 16px;
+    overflow: visible;
+  }
+
+  .viewRail {
+    order: -2;
+    flex: 1 1 100%;
+  }
+
+  .viewRail > [role="radio"] {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0 5px;
+  }
+
+  .toolbar > .listToggle:disabled {
+    display: none;
+  }
+
+  .finderBtn {
+    height: 28px;
+  }
+}
+
+/* The smallest phones: the five views still fit on one line. */
+@media (max-width: 359.98px) {
+  .viewRail > [role="radio"] {
+    padding: 0 2px;
+    letter-spacing: 0;
+  }
+}
+
 /* ---------------------------------------------------------------- body */
 
 .body {
@@ -382,7 +421,7 @@
 
 .two {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
 }
 
 @media (min-width: 720px) {
@@ -637,6 +676,17 @@
   color: var(--text-2);
   line-height: 1.45;
   white-space: normal;
+}
+
+/* A phone: a first-column path breaks at its space (POST /v1/…), and a description takes what is left. */
+@media (max-width: 767.98px) {
+  .table td.mono:first-child {
+    white-space: normal;
+  }
+
+  .table .desc {
+    min-width: 90px;
+  }
 }
 
 .table .num {
@@ -925,7 +975,7 @@
 
 .canvas {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 10px;
 }
 
@@ -1040,7 +1090,7 @@
 
 /* Filters and Order side by side only when each half has room for a clause. */
 .twoClauses {
-  grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr));
 }
 
 .clauseName {
@@ -1379,6 +1429,16 @@
     width: 100%;
     top: 92px;
     border-left: 0;
+  }
+}
+
+/* A phone: the drawer covers the desk from under the top bar (its own close is in its head)
+   down to the status line, clear of the desk tabs. */
+@media (max-width: 767.98px) {
+  .drawer {
+    top: calc(46px + env(safe-area-inset-top, 0px));
+    bottom: calc(48px + 24px + env(safe-area-inset-bottom, 0px));
+    box-shadow: none;
   }
 }
 

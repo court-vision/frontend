@@ -371,7 +371,7 @@ function LineRow({ p, line }: { p: LinePlayerValue; line: number | null }) {
       </td>
       <td>{p.per_game.toFixed(1)}</td>
       <td className={d == null ? s.dim : d >= 0 ? s.upText : s.downText}>{d == null || p.below_line == null ? "–" : signedPts(d)}</td>
-      <td className={s.l}>
+      <td className={`${s.l} ${s.streamCol}`}>
         {p.streamed_in.length ? (
           <span className={s.streamed} title="Matchups where the plan streams his spot, within your adds">
             {p.streamed_in.map((m) => (
@@ -419,7 +419,7 @@ export function StreamLine({ data, asked, readOver }: { data: StreamingLineData;
             <th className={s.l}>Your player</th>
             <th title="His projected points per game">/game</th>
             <th title="His points per game minus the line">vs line</th>
-            <th className={s.l} title="Matchups where the plan streams his spot, within your adds">Streamed in</th>
+            <th className={`${s.l} ${s.streamCol}`} title="Matchups where the plan streams his spot, within your adds">Streamed in</th>
           </tr>
         </thead>
         <tbody>

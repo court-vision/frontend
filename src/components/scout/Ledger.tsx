@@ -95,7 +95,7 @@ function OverviewRow({ lens, focus, cursor, open, overview, note }: { lens: Lens
         <span className={s.overviewLabel}>{info.overview}</span>
         <span className={s.rowSub}>{note ?? info.overviewNote}</span>
       </span>
-      <span className={dk.kbd}>⏎</span>
+      <span className={`${dk.kbd} ${dk.wideOnly}`}>⏎</span>
     </button>
   );
 }

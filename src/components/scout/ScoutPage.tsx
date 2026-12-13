@@ -468,7 +468,7 @@ export function ScoutPage({ initialFocus }: { initialFocus: Focus | null }) {
             <LayoutList size={13} />
             {pane === "list" ? "Sheet" : "List"}
           </button>
-          <SegRail label="Lens" active={lens}>
+          <SegRail label="Lens" active={lens} className={s.lensRail}>
             {LENSES.map((l) => {
               const on = lens === l.id;
               return (
@@ -478,14 +478,14 @@ export function ScoutPage({ initialFocus }: { initialFocus: Focus | null }) {
               );
             })}
           </SegRail>
-          <span className={dk.kbd}>[ ]</span>
+          <span className={`${dk.kbd} ${dk.wideOnly}`}>[ ]</span>
         </div>
         <div className={s.toolCenter}>
           <SearchBox pool={poolRows} recent={recent} today={today} onPick={onSearchPick} nameOf={nameOf} inputRef={searchInput} onOpenChange={setSearchOpen} />
         </div>
         <div className={s.toolRight}>
-          <span className={dk.label}>Window</span>
-          <SegRail label="Stat window" active={window_}>
+          <span className={`${dk.label} ${dk.wideOnly}`}>Window</span>
+          <SegRail label="Stat window" active={window_} className={s.windowRail}>
             {(["season", "l5", "l10", "l15", "l30"] as const).map((w: Window) => {
               const on = window_ === w;
               return (
@@ -495,7 +495,7 @@ export function ScoutPage({ initialFocus }: { initialFocus: Focus | null }) {
               );
             })}
           </SegRail>
-          <span className={dk.kbd}>W</span>
+          <span className={`${dk.kbd} ${dk.wideOnly}`}>W</span>
         </div>
       </div>
 

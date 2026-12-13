@@ -215,7 +215,7 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
           <LayoutList size={13} />
           {pane === "list" ? "Sheet" : "List"}
         </button>
-        <SegRail label="View" active={view}>
+        <SegRail label="View" active={view} className={s.viewRail}>
           {VIEWS.map((v) => {
             const on = view === v.id;
             return (
@@ -236,12 +236,12 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
             );
           })}
         </SegRail>
-        <span className={dk.kbd}>[ ]</span>
-        <span className={dk.divider} />
-        <button type="button" className={dk.btn} onClick={() => setFinderOpen(true)} disabled={ops.length === 0} title="Find a route (/)">
+        <span className={`${dk.kbd} ${dk.wideOnly}`}>[ ]</span>
+        <span className={`${dk.divider} ${dk.wideOnly}`} />
+        <button type="button" className={`${dk.btn} ${s.finderBtn}`} onClick={() => setFinderOpen(true)} disabled={ops.length === 0} title="Find a route (/)">
           <Search size={13} />
           Find a route
-          <span className={dk.kbd}>/</span>
+          <span className={`${dk.kbd} ${dk.wideOnly}`}>/</span>
         </button>
         <span className={dk.spacer} />
         {spec.isError ? <span className={dk.error}>Couldn&apos;t read the API&apos;s OpenAPI document: {userMessage(spec.error, "unreachable")}</span> : null}
