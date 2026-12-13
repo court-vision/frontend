@@ -79,7 +79,7 @@ export function useLiveMatchupQuery(teamId: number | null, span: Span | null = n
 
 /**
  * Fetches all days in the current matchup period in a single request.
- * Replaces the N-parallel getDailyMatchup batch in MatchupPanel.
+ * One call instead of one per day.
  *
  * After the data loads, each day is seeded into the individual daily query
  * cache so DailyBreakdownPanel gets instant cache hits when the user selects

@@ -115,46 +115,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/internal/ai/actions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Everything Dime did on its own
-         * @description The moves Dime's check-ins handled themselves on automations at AI, newest first (with `team_id`, that team's only): each one sent, or held back (blocked by a rule of the policy, refused by ESPN or the route, or failed) and left as a chip, with the automation it counts under, the call Dime logged for it and its check-in's conversation.
-         */
-        get: operations["list_actions_v1_internal_ai_actions_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/ai/ask": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Ask the assistant a question about NBA players
-         * @description Answers by looking players up through Court Vision's own services; every number in the answer comes from one of those lookups, listed in `tool_calls`. Each caller has a daily allowance of questions, and the route is off unless AI_ENABLED is set.
-         */
-        post: operations["ask_v1_internal_ai_ask_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/internal/ai/asks": {
         parameters: {
             query?: never;
@@ -325,26 +285,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/internal/ai/draft-notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Dime's notes across the caller's draft rooms, for the AI desk's Draft notes view
-         * @description Every plan, pick note and recap Dime wrote in the caller's draft rooms (the newest 300), grouped by room: the room with the newest note first, each room's notes newest first. Listed whether or not Dime is on in draft rooms now; `enabled` and `switched_off` say whether new ones can be asked for. Each note's `conversation_id` opens it on the AI desk.
-         */
-        get: operations["get_desk_notes_v1_internal_ai_draft_notes_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/internal/ai/notes": {
         parameters: {
             query?: never;
@@ -427,46 +367,6 @@ export interface paths {
          * @description The chip leaves the tray for good; a move that was already sent can't be dismissed (409 AI_PROPOSAL_SENT). Sending a chip is the Week desk's roster transaction / scheduled pickup with `proposal_id` on the request, never a route here.
          */
         post: operations["dismiss_proposal_v1_internal_ai_proposals__proposal_id__dismiss_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/ai/questions/{question_id}/feedback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Rate a routed answer
-         * @description Thumbs up or down on one of the caller's own routed questions; null clears it.
-         */
-        post: operations["question_feedback_v1_internal_ai_questions__question_id__feedback_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/ai/route": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Route a question to the place that answers it
-         * @description Returns one of three kinds. `show`: a Court Vision view, as a terminal or page `target` the client applies. `statmuse`: an NBA stat question no view covers, with a server-built `statmuse_url` the user opens. `cannot`: neither covers it, with `suggestions`. Every ID in a target has been checked, and a fantasy team is always one of the caller's. Shares the daily allowance with /ai/ask and is off unless AI_ENABLED is set.
-         */
-        post: operations["route_v1_internal_ai_route_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -797,36 +697,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/internal/drafts/board": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get the draft board under a team's league scoring
-         * @description Every draftable player, valued by the scoring settings of the league this team belongs to (point weights, or the fpts-scale category value for a category league), from ESPN's published projections where available and last season's per-game baseline otherwise. Rows carry the latest ESPN market rank/ADP and a `market_rank − cv_rank` delta, and are flagged `cap_blocked` when the league's hard position caps leave no room for them on the caller's roster.
-         *
-         *     `cv_rank` is computed over the full pool before `picked`/`mine` are removed, so it stays stable and market-comparable throughout a draft.
-         *
-         *     Category leagues also carry `fit_value`/`fit_rank`: the same board re-scored for the caller's own roster, with any `punt` categories weighing zero.
-         *
-         *     `market_rank` and `auction_value` come from the ESPN board matching the league's format — STANDARD for points, ROTO for categories — which `meta.market_rank_type` names.
-         *
-         *     Rows come back in the order `meta.rank_basis` names — `board` asks for one, the meta says what ran: ESPN's published rank in an ESPN room (a league ESPN runs, or a team with no synced league — its market pool is ESPN's anyway), with `board_rank` as each row's place and players ESPN does not rank trailing in CV order; Court Vision's rank for a league elsewhere, or while no snapshot exists.
-         *
-         *     Stateless: pick state rides in the query params, so there is no slot to count from and rows carry no availability. Use the session board once a draft room is open.
-         */
-        get: operations["get_draft_board_v1_internal_drafts_board_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/internal/drafts/{session_id}": {
         parameters: {
             query?: never;
@@ -867,7 +737,7 @@ export interface paths {
         };
         /**
          * Get the draft board for a session
-         * @description The room's board: the same valuation as `/drafts/board`, with pick state taken from the session rather than the query string, and with recommendations for the caller's next pick — every component of the score visible (`season_value`, `vorp`, `punts`, `injury`, `congestion`), all in season-value points. Every row the caller can still draft carries the same number as `room_score`, and its place by it as `room_rank`; `board=my_team` returns the rows in that order.
+         * @description The room's board: every draftable player valued for this league, with pick state taken from the session, and with recommendations for the caller's next pick — every component of the score visible (`season_value`, `vorp`, `punts`, `injury`, `congestion`), all in season-value points. Every row the caller can still draft carries the same number as `room_score`, and its place by it as `room_rank`; `board=my_team` returns the rows in that order.
          *
          *     Players the league's hard position caps have made undraftable for the caller are flagged `cap_blocked` (shown greyed, never hidden) and are excluded from the recommendations.
          *
@@ -1296,34 +1166,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/internal/jobs/checkins/events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Checkin Events
-         * @description What came in about players: verdicts that changed for games not yet tipped, news items just
-         *     stored. Each becomes an event on every team Dime runs that rosters the player, and a team with a
-         *     new one gets a check-in about it (or the scheduled one about to run takes it).
-         *
-         *     Keys only: the verdicts and items are read here. Until the trigger runner's step 2 the availability
-         *     pipeline and the news feed called this; now cron-runner's dime-events job calls /events/dime with
-         *     the events themselves, and this route stays for a hand call. Only
-         *     teams of accounts with CV AI, with Late scratches at AI, hear them; the check-ins run on here after
-         *     the response.
-         */
-        post: operations["checkin_events_v1_internal_jobs_checkins_events_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/internal/jobs/checkins/run": {
         parameters: {
             query?: never;
@@ -1388,9 +1230,8 @@ export interface paths {
         put?: never;
         /**
          * Dime Events
-         * @description cron-runner's dime-events job: news.stored and verdict.reaction events become Dime's events, as
-         *     POST /checkins/events does with keys (services/event_jobs.py). An event sent twice records nothing
-         *     new.
+         * @description cron-runner's dime-events job: news.stored and verdict.reaction events become Dime's events
+         *     (services/event_jobs.py). An event sent twice records nothing new.
          */
         post: operations["dime_events_v1_internal_jobs_events_dime_post"];
         delete?: never;
@@ -1464,33 +1305,6 @@ export interface paths {
          *     Business outcomes are reported in `data.outcome`, never raised.
          */
         post: operations["evaluate_lineup_v1_internal_jobs_lineup_evaluate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/jobs/lineup/react": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * React To Verdict
-         * @description Answer one player's verdict change (out, doubtful or available, before his game)
-         *     on every team that may swap: bench him or start him when a move answers it, and
-         *     nothing else on the board.
-         *
-         *     Each team's outcome is reported in `data.teams`, never raised. Until the trigger
-         *     runner's step 2 the availability pipeline called this once per change; now
-         *     cron-runner's late-scratch job calls /events/late-scratch, which answers each change
-         *     through the same service and emails the owners. This route stays for a hand call.
-         */
-        post: operations["react_to_verdict_v1_internal_jobs_lineup_react_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1611,81 +1425,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/internal/lineups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Lineups */
-        get: operations["get_lineups_v1_internal_lineups_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/lineups/remove": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Remove Lineup */
-        delete: operations["remove_lineup_v1_internal_lineups_remove_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/lineups/save": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Save Lineup */
-        put: operations["save_lineup_v1_internal_lineups_save_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/matchups/current": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Get Current Matchup
-         * @description Get current week's matchup with projections.
-         *
-         *     Requires league_info with credentials and team name.
-         *     Returns both teams' rosters, current scores, and projected final scores.
-         *     No matchup (bye week / offseason) is a 200 with `data: null` and a message.
-         */
-        post: operations["get_current_matchup_v1_internal_matchups_current_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/internal/matchups/current/{team_id}": {
         parameters: {
             query?: never;
@@ -1701,30 +1440,6 @@ export interface paths {
          *     to pass all the league credentials again.
          */
         get: operations["get_matchup_by_team_v1_internal_matchups_current__team_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/matchups/daily/{team_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Daily Matchup
-         * @description Get daily drill-down for a matchup day.
-         *
-         *     For past dates: returns player box score stats from player_game_stats.
-         *     For future dates: returns which players have games scheduled.
-         *     For today: returns stats so far (frontend should prefer live endpoint).
-         */
-        get: operations["get_daily_matchup_v1_internal_matchups_daily__team_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1859,49 +1574,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/internal/notifications/check-lineup/{team_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Check Lineup
-         * @description Manually check lineup issues for a specific team.
-         *
-         *     Returns lineup issues without sending a notification.
-         *     Useful for on-demand checking from the frontend.
-         */
-        get: operations["check_lineup_v1_internal_notifications_check_lineup__team_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/notifications/history": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Notification History
-         * @description Get recent notification history for the current user.
-         */
-        get: operations["get_notification_history_v1_internal_notifications_history_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/internal/notifications/preferences": {
         parameters: {
             query?: never;
@@ -1920,30 +1592,6 @@ export interface paths {
          */
         put: operations["update_preferences_v1_internal_notifications_preferences_put"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/notifications/send-test/{team_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Send Test Alert
-         * @description Force-send today's lineup alert for a team to an address of your choice.
-         *
-         *     Bypasses the pipeline's tip-off window and daily dedup. The content is the
-         *     same fill plan the pipeline would mail (services.lineup_planner): the
-         *     suggested moves, or a "nothing to fill" confirmation when the lineup is set.
-         */
-        post: operations["send_test_alert_v1_internal_notifications_send_test__team_id__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2084,23 +1732,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/internal/sqlmate/users/update_table": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Update a saved user table */
-        post: operations["update_table_v1_internal_sqlmate_users_update_table_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/internal/streamers/breakout": {
         parameters: {
             query?: never;
@@ -2115,42 +1746,6 @@ export interface paths {
         get: operations["get_breakout_streamers_v1_internal_streamers_breakout_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/streamers/find": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Find Streamers
-         * @description Find and rank the best streaming candidates from free agents.
-         *
-         *     Supports two modes:
-         *     - week (default): Rank by rest-of-week value, prioritizing schedule density
-         *       and players on teams with remaining back-to-back games.
-         *     - daily: Rank by single-day pickup value, prioritizing per-game performance.
-         *       Only returns players with a game on the target day. In this mode, B2B
-         *       only means the target day + the next day.
-         *
-         *     Request body:
-         *     - league_info: ESPN/Yahoo league credentials
-         *     - fa_count: Number of free agents to analyze (default 50)
-         *     - exclude_injured: Exclude injured players (default true)
-         *     - b2b_only: Only show B2B team players (default false)
-         *     - mode: Scoring mode - 'week' or 'daily' (default 'week')
-         *     - target_day: Day index for daily mode (0-indexed). If null, uses current day.
-         *     - avg_days: Number of days for rolling average (default 7, range 3-30)
-         */
-        post: operations["find_streamers_v1_internal_streamers_find_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2241,23 +1836,6 @@ export interface paths {
         get?: never;
         /** Update Team */
         put: operations["update_team_v1_internal_teams_update_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/teams/view": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** View Team */
-        get: operations["view_team_v1_internal_teams_view_get"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2374,23 +1952,6 @@ export interface paths {
          *     or past its last day changes nothing. 404 HOLD_NOT_FOUND when it isn't this team's.
          */
         delete: operations["clear_hold_v1_internal_teams__team_id__holds__hold_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/teams/{team_id}/insights": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Team Insights */
-        get: operations["get_team_insights_v1_internal_teams__team_id__insights_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2919,7 +2480,7 @@ export interface paths {
         /**
          * Find Team Streamers
          * @description Rank the free agents this team could pick up for the week it is (or will be)
-         *     playing — the same search as `POST /streamers/find`, scoped to a saved team.
+         *     playing.
          *
          *     Each candidate says whether the pickup is immediate (`acquisition_status:
          *     free_agent`) or a waiver claim (`waivers`, clearing on `waivers_until`).
@@ -2927,40 +2488,6 @@ export interface paths {
          *     with `data: null` means there is no matchup on the calendar.
          */
         post: operations["find_team_streamers_v1_internal_teams__team_id__streamers_find_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/users/delete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Delete User */
-        post: operations["delete_user_v1_internal_users_delete_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/users/update": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Update User */
-        post: operations["update_user_v1_internal_users_update_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4156,90 +3683,6 @@ export interface components {
             row: "lineup" | "daily_actions" | "lanes" | "late_scratch" | "checkins";
         };
         /**
-         * AiAutopilotActionItem
-         * @description One move Dime handled on its own (usr.autopilot_actions), as the AI desk's Dime's moves lists it.
-         */
-        AiAutopilotActionItem: {
-            /** Action Id */
-            action_id: number;
-            /**
-             * Adds
-             * @description Players it adds (what Dime's caps count)
-             * @default 0
-             */
-            adds: number;
-            /** At */
-            at: string | null;
-            /** Checkin Id */
-            checkin_id: number | null;
-            /** Checkin Kind */
-            checkin_kind: ("morning" | "weekly" | "pre_lock" | "night" | "event" | "ask") | null;
-            /**
-             * Conversation Id
-             * @description The check-in's conversation, to open it
-             */
-            conversation_id: number | null;
-            /**
-             * Date
-             * Format: date
-             * @description The fantasy day the move is for
-             */
-            date: string;
-            /**
-             * Kind
-             * @description The chip's kind: transaction, scheduled, lineup, steer, lane, cancel_pickup
-             */
-            kind: string;
-            /**
-             * Message
-             * @description What happened, in a sentence
-             */
-            message: string;
-            /**
-             * Outcome
-             * @enum {string}
-             */
-            outcome: "sent" | "blocked" | "refused" | "failed";
-            /**
-             * Proposal Id
-             * @description The chip; a held-back one can still be sent there
-             */
-            proposal_id: number | null;
-            /**
-             * Row
-             * @description The automation it counts under
-             * @enum {string}
-             */
-            row: "lineup" | "daily_actions" | "lanes" | "late_scratch";
-            /**
-             * Rule
-             * @description The rule that held it back, or the error code
-             */
-            rule: string | null;
-            /**
-             * Summary
-             * @description The call Dime logged for it; null once that is gone
-             */
-            summary: string | null;
-            /** Team Id */
-            team_id: number;
-        };
-        /**
-         * AiAutopilotActionsResp
-         * @description Response for GET /v1/internal/ai/actions.
-         */
-        AiAutopilotActionsResp: {
-            /** Data */
-            data: components["schemas"]["AiAutopilotActionItem"][] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
-        /**
          * AiAutopilotReq
          * @description Body for PUT /v1/internal/ai/autopilot/{team_id}: the check-ins, the autopilot switch or the levels;
          *     what is left out stays as it is.
@@ -4803,48 +4246,6 @@ export interface components {
             timestamp: string | null;
         };
         /**
-         * AiContext
-         * @description Where the user is when they ask. IDs only -- never names from league data,
-         *     so the context adds no prompt-injection surface.
-         */
-        AiContext: {
-            /**
-             * Compare Ids
-             * @description NBA player IDs
-             */
-            compare_ids?: number[];
-            /**
-             * Mode
-             * @description Terminal mode, when on the terminal
-             */
-            mode?: ("overview" | "player" | "team" | "nba_team") | null;
-            /**
-             * Nba Team
-             * @description Focused NBA team abbreviation
-             */
-            nba_team?: string | null;
-            /**
-             * Page
-             * @description Current route, e.g. 'terminal'
-             */
-            page?: string | null;
-            /**
-             * Player Id
-             * @description Focused NBA player ID
-             */
-            player_id?: number | null;
-            /**
-             * Team Id
-             * @description Selected fantasy team ID
-             */
-            team_id?: number | null;
-            /**
-             * Window
-             * @description Terminal stat window
-             */
-            window?: string | null;
-        };
-        /**
          * AiConversationCreateReq
          * @description Body for POST /v1/internal/ai/conversations.
          */
@@ -5082,13 +4483,6 @@ export interface components {
              */
             memory: boolean;
         };
-        /** AiFeedbackData */
-        AiFeedbackData: {
-            /** Feedback */
-            feedback: ("up" | "down") | null;
-            /** Question Id */
-            question_id: number;
-        };
         /** AiFeedbackReq */
         AiFeedbackReq: {
             /**
@@ -5096,20 +4490,6 @@ export interface components {
              * @description null clears earlier feedback
              */
             feedback: ("up" | "down") | null;
-        };
-        /**
-         * AiFeedbackResp
-         * @description Response for POST /v1/internal/ai/questions/{question_id}/feedback.
-         */
-        AiFeedbackResp: {
-            data: components["schemas"]["AiFeedbackData"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
         };
         /**
          * AiHoldChange
@@ -6222,29 +5602,6 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
-        /**
-         * AiToolCall
-         * @description One Court Vision lookup the model made while answering.
-         */
-        AiToolCall: {
-            /**
-             * Input
-             * @description Arguments the model passed
-             */
-            input: {
-                [key: string]: unknown;
-            };
-            /**
-             * Is Error
-             * @description True when the lookup failed or was refused
-             */
-            is_error: boolean;
-            /**
-             * Name
-             * @description Tool name, e.g. get_player_stats
-             */
-            name: string;
-        };
         /** AiTurnCommentData */
         AiTurnCommentData: {
             /** Comment */
@@ -6335,35 +5692,6 @@ export interface components {
              * @description The answer as the user saw it: text and blocks, in order
              */
             parts: (components["schemas"]["AiTextPart"] | components["schemas"]["AiBlockPart"])[];
-        };
-        /**
-         * AiUsage
-         * @description Token spend for one request, summed over its model calls.
-         */
-        AiUsage: {
-            /** Cache Creation Input Tokens */
-            cache_creation_input_tokens: number;
-            /** Cache Read Input Tokens */
-            cache_read_input_tokens: number;
-            /**
-             * Fallback
-             * @description True when a refusal was re-served by a fallback model
-             */
-            fallback: boolean;
-            /** Input Tokens */
-            input_tokens: number;
-            /**
-             * Model
-             * @description Model that produced the final answer
-             */
-            model: string;
-            /**
-             * Model Calls
-             * @description Messages API calls made
-             */
-            model_calls: number;
-            /** Output Tokens */
-            output_tokens: number;
         };
         /** AiUsageData */
         AiUsageData: {
@@ -6899,42 +6227,6 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
-        /** AskData */
-        AskData: {
-            /**
-             * Answer
-             * @description The model's answer
-             */
-            answer: string;
-            /** Tool Calls */
-            tool_calls: components["schemas"]["AiToolCall"][];
-            usage: components["schemas"]["AiUsage"];
-        };
-        /**
-         * AskReq
-         * @description Body for POST /v1/internal/ai/ask.
-         */
-        AskReq: {
-            /**
-             * Question
-             * @description A question about NBA players, in plain language
-             */
-            question: string;
-        };
-        /**
-         * AskResp
-         * @description Response for POST /v1/internal/ai/ask.
-         */
-        AskResp: {
-            data: components["schemas"]["AskData"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
         /** AskRunData */
         AskRunData: {
             /** Closed */
@@ -7241,47 +6533,6 @@ export interface components {
             you: number;
         };
         /**
-         * CategoryStrengths
-         * @description Team per-game totals per stat category over the trailing window.
-         *
-         *     Counting stats are the sum of each rostered player's per-game average over
-         *     the window (what the roster produces in one game with everyone active).
-         *     Percentages are 0-1 fractions from summed makes / summed attempts, never a
-         *     mean of player percentages.
-         */
-        CategoryStrengths: {
-            /** Avg Assists */
-            avg_assists: number;
-            /** Avg Blocks */
-            avg_blocks: number;
-            /** Avg Fg3M */
-            avg_fg3m: number;
-            /**
-             * Avg Fg Pct
-             * @description Team FG% as a 0-1 fraction (sum FGM / sum FGA)
-             */
-            avg_fg_pct: number;
-            /** Avg Fga */
-            avg_fga: number;
-            /**
-             * Avg Ft Pct
-             * @description Team FT% as a 0-1 fraction (sum FTM / sum FTA)
-             */
-            avg_ft_pct: number;
-            /** Avg Fta */
-            avg_fta: number;
-            /** Avg Points */
-            avg_points: number;
-            /** Avg Rebounds */
-            avg_rebounds: number;
-            /** Avg Steals */
-            avg_steals: number;
-            /** Avg Turnovers */
-            avg_turnovers: number;
-            /** Window Days */
-            window_days: number;
-        };
-        /**
          * CategoryTeamScore
          * @description A team's per-category totals (rates as 0-1 fractions) and record.
          */
@@ -7314,43 +6565,6 @@ export interface components {
              * @default 0
              */
             wins: number;
-        };
-        /** CheckinEventsData */
-        CheckinEventsData: {
-            /** Facts */
-            facts: number;
-            /** Off */
-            off: boolean;
-            /** Recorded */
-            recorded: number;
-            /** Started */
-            started: components["schemas"]["CheckinStarted"][];
-            /** Teams */
-            teams: number;
-        };
-        /**
-         * CheckinEventsReq
-         * @description Body for POST /v1/internal/jobs/checkins/events: keys only, the facts are read here.
-         */
-        CheckinEventsReq: {
-            /** Availability */
-            availability?: components["schemas"]["VerdictChangeIn"][];
-            /**
-             * News
-             * @description nba.news_items ids just stored
-             */
-            news?: number[];
-        };
-        /** CheckinEventsResp */
-        CheckinEventsResp: {
-            data: components["schemas"]["CheckinEventsData"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
         };
         /** CheckinRunData */
         CheckinRunData: {
@@ -7760,20 +6974,6 @@ export interface components {
             tov: number | null;
         };
         /**
-         * DailyMatchupResp
-         * @description Response containing daily matchup drill-down data.
-         */
-        DailyMatchupResp: {
-            data: components["schemas"]["DailyMatchupData"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
-        /**
          * DailyMatchupTeam
          * @description Team data for a daily matchup view.
          */
@@ -7917,23 +7117,6 @@ export interface components {
             /** Your Score */
             your_score: number;
         };
-        /**
-         * DeleteLineupResp
-         * @description Delete lineup response
-         */
-        DeleteLineupResp: {
-            /** Data */
-            data: {
-                [key: string]: unknown;
-            } | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
         /** DimeDraftChatReq */
         DimeDraftChatReq: {
             /**
@@ -7942,71 +7125,6 @@ export interface components {
              * @default false
              */
             fresh?: boolean;
-        };
-        /** DimeDraftDesk */
-        DimeDraftDesk: {
-            /**
-             * Enabled
-             * @description AI_ENABLED on the server
-             */
-            enabled: boolean;
-            /**
-             * Rooms
-             * @description The room with the newest note first
-             */
-            rooms: components["schemas"]["DimeDraftDeskRoom"][];
-            /**
-             * Switched Off
-             * @description The account's Dime in draft rooms switch is off (its notes still list)
-             */
-            switched_off: boolean;
-        };
-        /** DimeDraftDeskResp */
-        DimeDraftDeskResp: {
-            data: components["schemas"]["DimeDraftDesk"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
-        /**
-         * DimeDraftDeskRoom
-         * @description One of the user's draft rooms, with the notes Dime wrote in it.
-         */
-        DimeDraftDeskRoom: {
-            /**
-             * Kind
-             * @description live, manual, mock or import
-             */
-            kind: string;
-            /**
-             * Last At
-             * Format: date-time
-             * @description When its newest note was started
-             */
-            last_at: string;
-            /**
-             * Name
-             * @description The user's own label for the room
-             */
-            name: string | null;
-            /**
-             * Notes
-             * @description Newest first
-             */
-            notes: components["schemas"]["DimeDraftNote"][];
-            /** Room Id */
-            room_id: number;
-            /**
-             * Status
-             * @description active, completed or abandoned
-             */
-            status: string;
-            /** Team Id */
-            team_id: number | null;
         };
         /**
          * DimeDraftNote
@@ -9734,37 +8852,6 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
-        /**
-         * EnrichedRosterPlayer
-         * @description Roster player with schedule and multi-window stat data.
-         */
-        EnrichedRosterPlayer: {
-            /** Avg Fpts L14 */
-            avg_fpts_l14: number | null;
-            /** Avg Fpts L30 */
-            avg_fpts_l30: number | null;
-            /** Avg Fpts L7 */
-            avg_fpts_l7: number | null;
-            /** Avg Points */
-            avg_points: number;
-            /** Injured */
-            injured: boolean;
-            /** Injury Status */
-            injury_status: string | null;
-            /** Name */
-            name: string;
-            /** Nba Player Id */
-            nba_player_id: number | null;
-            /** Player Id */
-            player_id: number;
-            schedule: components["schemas"]["PlayerScheduleInfo"] | null;
-            /** Team */
-            team: string;
-            /** Valid Positions */
-            valid_positions: string[];
-            /** Value Source */
-            value_source: string | null;
-        };
         /** EspnAccountTeam */
         EspnAccountTeam: {
             /** Espn Team Id */
@@ -10245,21 +9332,6 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
-        /**
-         * GetLineupsResp
-         * @description Get user lineups response
-         */
-        GetLineupsResp: {
-            /** Data */
-            data: components["schemas"]["LineupInfo-Output"][] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -10529,60 +9601,6 @@ export interface components {
             status: components["schemas"]["ApiStatus"];
             /** Timestamp */
             timestamp: string | null;
-        };
-        /** LeagueInfo */
-        LeagueInfo: {
-            /** Espn Connection Id */
-            espn_connection_id?: number | null;
-            /**
-             * Espn S2
-             * @default
-             */
-            espn_s2?: string | null;
-            /** Espn Team Id */
-            espn_team_id?: number | null;
-            /**
-             * League Id
-             * @description League ID must be positive
-             */
-            league_id: number;
-            /**
-             * League Name
-             * @default N/A
-             */
-            league_name?: string | null;
-            /** @default espn */
-            provider?: components["schemas"]["FantasyProvider"];
-            /**
-             * Scoring Preview
-             * @description Override the rendered scoring format for this team only; None uses the league's synced format
-             */
-            scoring_preview?: ("points" | "categories") | null;
-            /**
-             * Swid
-             * @default
-             */
-            swid?: string | null;
-            /**
-             * Team Name
-             * @description Team name cannot be empty
-             */
-            team_name: string;
-            /** Yahoo Access Token */
-            yahoo_access_token?: string | null;
-            /** Yahoo Connection Id */
-            yahoo_connection_id?: number | null;
-            /** Yahoo Refresh Token */
-            yahoo_refresh_token?: string | null;
-            /** Yahoo Team Key */
-            yahoo_team_key?: string | null;
-            /** Yahoo Token Expiry */
-            yahoo_token_expiry?: string | null;
-            /**
-             * Year
-             * @description Year must be between 2020 and 2030
-             */
-            year: number;
         };
         /**
          * LeagueInfoPublic
@@ -11093,34 +10111,6 @@ export interface components {
             /** Name */
             name: string;
         };
-        /**
-         * LineupCheckResp
-         * @description Lineup check result for a team.
-         */
-        LineupCheckResp: {
-            /** First Game Time */
-            first_game_time: string | null;
-            /** Issues */
-            issues: components["schemas"]["LineupIssueResp"][];
-            /** Team Name */
-            team_name: string;
-            /** Teams Playing Today */
-            teams_playing_today: string[];
-        };
-        /**
-         * LineupCheckResponse
-         * @description API response wrapper for lineup check results.
-         */
-        LineupCheckResponse: {
-            data: components["schemas"]["LineupCheckResp"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
         /** LineupEvaluateReq */
         LineupEvaluateReq: {
             /**
@@ -11183,84 +10173,6 @@ export interface components {
             status: components["schemas"]["ApiStatus"];
             /** Timestamp */
             timestamp: string | null;
-        };
-        /** LineupInfo */
-        "LineupInfo-Input": {
-            /** Id */
-            Id?: number | null;
-            /**
-             * Improvement
-             * @description Improvement value
-             */
-            Improvement: number;
-            /**
-             * Lineup
-             * @description Lineup must have at least one gene
-             */
-            Lineup: components["schemas"]["SlimGene-Input"][];
-            /**
-             * Streamingslots
-             * @description Number of streaming slots used
-             */
-            StreamingSlots: number;
-            /**
-             * Timestamp
-             * @description Lineup timestamp
-             */
-            Timestamp: string;
-            /**
-             * Week
-             * @description Fantasy week (1-based; 24 weeks in a season, playoffs may extend)
-             */
-            Week: number;
-        };
-        /** LineupInfo */
-        "LineupInfo-Output": {
-            /** Id */
-            Id: number | null;
-            /**
-             * Improvement
-             * @description Improvement value
-             */
-            Improvement: number;
-            /**
-             * Lineup
-             * @description Lineup must have at least one gene
-             */
-            Lineup: components["schemas"]["SlimGene-Output"][];
-            /**
-             * Streamingslots
-             * @description Number of streaming slots used
-             */
-            StreamingSlots: number;
-            /**
-             * Timestamp
-             * @description Lineup timestamp
-             */
-            Timestamp: string;
-            /**
-             * Week
-             * @description Fantasy week (1-based; 24 weeks in a season, playoffs may extend)
-             */
-            Week: number;
-        };
-        /**
-         * LineupIssueResp
-         * @description Single lineup issue.
-         */
-        LineupIssueResp: {
-            /** Current Slot */
-            current_slot: string;
-            /** Injury Status */
-            injury_status: string | null;
-            /** Issue Type */
-            issue_type: string;
-            /** Player Name */
-            player_name: string;
-            /** Player Team */
-            player_team: string;
-            /** Suggested Action */
-            suggested_action: string;
         };
         /** LineupMoveReq */
         LineupMoveReq: {
@@ -11397,123 +10309,6 @@ export interface components {
             value_kind: "fpts" | "cat_value";
             /** Value Source */
             value_source: string | null;
-        };
-        /** LineupReactData */
-        LineupReactData: {
-            /** Player Id */
-            player_id: number;
-            /**
-             * Teams
-             * @default []
-             */
-            teams: components["schemas"]["LineupReactTeam"][];
-            /**
-             * Verdict
-             * @enum {string}
-             */
-            verdict: "out" | "doubtful" | "available";
-        };
-        /**
-         * LineupReactReq
-         * @description One verdict change from data-platform's availability pipeline, for a game that
-         *     has not tipped (the news plan's late-scratch pass). Posted once per change.
-         */
-        LineupReactReq: {
-            /** Changed At */
-            changed_at?: string | null;
-            /**
-             * Game Date
-             * Format: date
-             */
-            game_date: string;
-            /** Player Id */
-            player_id: number;
-            /** Previous Verdict */
-            previous_verdict?: string | null;
-            /** Reason */
-            reason?: string | null;
-            /** Source */
-            source?: string | null;
-            /**
-             * Verdict
-             * @enum {string}
-             */
-            verdict: "out" | "doubtful" | "available";
-        };
-        /** LineupReactResp */
-        LineupReactResp: {
-            data: components["schemas"]["LineupReactData"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
-        /**
-         * LineupReactTeam
-         * @description What the change did to one team: the outcomes are evaluate's (`applied`,
-         *     `planned` at notify or when writes are off, `noop` when no move answers it,
-         *     `skipped` with why, `rejected` / `failed` when ESPN or the writer said no).
-         *     `level` is the team's Late scratches level (notify or act).
-         */
-        LineupReactTeam: {
-            /** Audit Id */
-            audit_id: number | null;
-            /** First Game Time Et */
-            first_game_time_et: string | null;
-            /**
-             * Level
-             * @default act
-             * @enum {string}
-             */
-            level: "notify" | "act";
-            /**
-             * Moves
-             * @default []
-             */
-            moves: components["schemas"]["LineupMoveResult"][];
-            /** Nba Date */
-            nba_date: string | null;
-            /**
-             * Outcome
-             * @enum {string}
-             */
-            outcome: "planned" | "applied" | "noop" | "rejected" | "failed" | "skipped";
-            /** Player Name */
-            player_name: string | null;
-            /** Reason */
-            reason: string | null;
-            /** Team Id */
-            team_id: number;
-            /**
-             * Team Name
-             * @default
-             */
-            team_name: string;
-            /** User Id */
-            user_id: number;
-            /** Verified */
-            verified: boolean | null;
-        };
-        /**
-         * LineupResponse
-         * @description Lineup data response model
-         */
-        LineupResponse: {
-            /** Created At */
-            created_at: string | null;
-            /** Lineup Data */
-            lineup_data: {
-                [key: string]: unknown;
-            };
-            /** Lineup Id */
-            lineup_id: number;
-            /** Threshold */
-            threshold: number | null;
-            /** Week */
-            week: string | null;
         };
         /** LineupSlotDef */
         LineupSlotDef: {
@@ -12275,19 +11070,6 @@ export interface components {
             projected_points: number;
             /** Team */
             team: string;
-        };
-        /**
-         * MatchupReq
-         * @description Request for getting matchup data
-         */
-        MatchupReq: {
-            /**
-             * Avg Window
-             * @description Averaging window for projections: season, last_7, last_14, or last_30
-             * @default season
-             */
-            avg_window?: string;
-            league_info: components["schemas"]["LeagueInfo"];
         };
         /**
          * MatchupResp
@@ -13422,29 +12204,6 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
-        /**
-         * PageTarget
-         * @description Navigate to a page, optionally selecting one of the caller's teams first.
-         */
-        PageTarget: {
-            /**
-             * Page
-             * @enum {string}
-             */
-            page: "rankings" | "streamers" | "matchup" | "lineup-generation" | "your-teams" | "draft" | "playoffs";
-            /** @description Only when page is rankings */
-            rankings: components["schemas"]["RankingsParams"] | null;
-            /**
-             * Team Id
-             * @description Set as the selected team before navigating
-             */
-            team_id: number | null;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "page";
-        };
         /** PartnerFreeAgentMove */
         PartnerFreeAgentMove: {
             add: components["schemas"]["MovePlayer"];
@@ -14032,49 +12791,6 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
-        /** PlayerResp */
-        PlayerResp: {
-            /** Acquisition Status */
-            acquisition_status: ("free_agent" | "waivers") | null;
-            /** Avg Points */
-            avg_points: number;
-            /** Default Position Id */
-            default_position_id: number | null;
-            /** Injured */
-            injured: boolean;
-            /** Injury Status */
-            injury_status: string | null;
-            /** Name */
-            name: string;
-            /** Player Id */
-            player_id: number;
-            /** Team */
-            team: string;
-            /** Valid Positions */
-            valid_positions: string[];
-            /**
-             * Value Kind
-             * @default fpts
-             * @enum {string}
-             */
-            value_kind: "fpts" | "cat_value";
-            /** Value Source */
-            value_source: string | null;
-            /** Waivers Until */
-            waivers_until: string | null;
-        };
-        /**
-         * PlayerScheduleInfo
-         * @description Schedule info for a player's NBA team in the current matchup.
-         */
-        PlayerScheduleInfo: {
-            /** Game Days */
-            game_days: number[];
-            /** Games Remaining */
-            games_remaining: number;
-            /** Has B2B */
-            has_b2b: boolean;
-        };
         /** PlayerSearchData */
         PlayerSearchData: {
             /** Limit */
@@ -14650,28 +13366,6 @@ export interface components {
             /** Window */
             window: number | null;
         };
-        /**
-         * RankingsParams
-         * @description URL parameters for /rankings (frontend lib/rankings-params.ts).
-         */
-        RankingsParams: {
-            /**
-             * Cats
-             * @description Category keys, e.g. ['blk', 'stl']
-             */
-            cats: string[];
-            /** Format */
-            format: ("points" | "categories") | null;
-            /** Min Games */
-            min_games: number | null;
-            /** Scope */
-            scope: ("global" | "league") | null;
-            /**
-             * Window
-             * @description Days; null means season
-             */
-            window: (7 | 14 | 30) | null;
-        };
         /** RankingsPlayer */
         RankingsPlayer: {
             /** Avg Fpts */
@@ -15098,22 +13792,6 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
-        /**
-         * RosterHealthSummary
-         * @description Counts of players by health status.
-         */
-        RosterHealthSummary: {
-            /** Day To Day */
-            day_to_day: number;
-            /** Game Time Decision */
-            game_time_decision: number;
-            /** Healthy */
-            healthy: number;
-            /** Out */
-            out: number;
-            /** Total Players */
-            total_players: number;
-        };
         /** RosterProtectionsData */
         RosterProtectionsData: {
             /**
@@ -15190,105 +13868,6 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
-        /** RouteData */
-        RouteData: {
-            /**
-             * Gap
-             * @description Why a question could not be answered in Court Vision
-             */
-            gap: ("no_view" | "no_data" | "out_of_scope" | "invalid_target" | "ambiguous") | null;
-            /**
-             * Kind
-             * @description show: open `target` · statmuse: link out · cannot: say so
-             * @enum {string}
-             */
-            kind: "show" | "statmuse" | "cannot";
-            /**
-             * Question Id
-             * @description For feedback; null if the question could not be logged
-             */
-            question_id: number | null;
-            /**
-             * Sources
-             * @description Lookups the router made
-             */
-            sources: components["schemas"]["AiToolCall"][];
-            /**
-             * Statmuse Query
-             * @description The question restated in full, when kind is statmuse
-             */
-            statmuse_query: string | null;
-            /**
-             * Statmuse Url
-             * @description Built by the server from statmuse_query
-             */
-            statmuse_url: string | null;
-            /**
-             * Suggestions
-             * @description Questions it can answer, when kind is cannot
-             */
-            suggestions: string[];
-            /**
-             * Target
-             * @description Where to go, when kind is show
-             */
-            target: (components["schemas"]["TerminalTarget"] | components["schemas"]["PageTarget"]) | null;
-            /**
-             * Text
-             * @description One line for the user
-             */
-            text: string;
-            usage: components["schemas"]["AiUsage"];
-        };
-        /**
-         * RouteReq
-         * @description Body for POST /v1/internal/ai/route.
-         */
-        RouteReq: {
-            context?: components["schemas"]["AiContext"];
-            /**
-             * Question
-             * @description The question, in plain language
-             */
-            question: string;
-        };
-        /**
-         * RouteResp
-         * @description Response for POST /v1/internal/ai/route.
-         */
-        RouteResp: {
-            data: components["schemas"]["RouteData"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
-        /** SaveLineupReq */
-        SaveLineupReq: {
-            lineup_info: components["schemas"]["LineupInfo-Input"];
-            /**
-             * Team Id
-             * @description Team ID must be non-negative
-             */
-            team_id: number;
-        };
-        /**
-         * SaveLineupResp
-         * @description Save lineup response
-         */
-        SaveLineupResp: {
-            data: components["schemas"]["LineupResponse"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
         /**
          * ScheduleGame
          * @description Individual game in a team's schedule.
@@ -15334,28 +13913,6 @@ export interface components {
              * @description Team's score (if game completed)
              */
             team_score: number | null;
-        };
-        /**
-         * ScheduleOverview
-         * @description Current matchup week schedule context.
-         */
-        ScheduleOverview: {
-            /** Current Day Index */
-            current_day_index: number;
-            /** Day Game Counts */
-            day_game_counts: number[];
-            /** Game Span */
-            game_span: number;
-            /** Matchup End */
-            matchup_end: string;
-            /** Matchup Number */
-            matchup_number: number;
-            /** Matchup Start */
-            matchup_start: string;
-            /** Teams With B2B */
-            teams_with_b2b: string[];
-            /** Total Team Games */
-            total_team_games: number;
         };
         /** SchedulePickupReq */
         SchedulePickupReq: {
@@ -15629,56 +14186,6 @@ export interface components {
             regular_season_week: number | null;
             /** Title Odds */
             title_odds: number | null;
-        };
-        /** SlimGene */
-        "SlimGene-Input": {
-            /** Additions */
-            Additions?: components["schemas"]["SlimPlayer"][];
-            /**
-             * Day
-             * @description Day must be between 0 and 13 (for all-star week)
-             */
-            Day: number;
-            /** Removals */
-            Removals?: components["schemas"]["SlimPlayer"][];
-            /** Roster */
-            Roster?: {
-                [key: string]: components["schemas"]["SlimPlayer"];
-            };
-        };
-        /** SlimGene */
-        "SlimGene-Output": {
-            /** Additions */
-            Additions: components["schemas"]["SlimPlayer"][];
-            /**
-             * Day
-             * @description Day must be between 0 and 13 (for all-star week)
-             */
-            Day: number;
-            /** Removals */
-            Removals: components["schemas"]["SlimPlayer"][];
-            /** Roster */
-            Roster: {
-                [key: string]: components["schemas"]["SlimPlayer"];
-            };
-        };
-        /** SlimPlayer */
-        SlimPlayer: {
-            /**
-             * Avgpoints
-             * @description Average points must be non-negative
-             */
-            AvgPoints: number;
-            /**
-             * Name
-             * @description Player name cannot be empty
-             */
-            Name: string;
-            /**
-             * Team
-             * @description Team name cannot be empty
-             */
-            Team: string;
         };
         /** StandardRankResp */
         StandardRankResp: {
@@ -16089,45 +14596,6 @@ export interface components {
             waivers_until: string | null;
         };
         /**
-         * StreamerReq
-         * @description The legacy `POST /streamers/find` body: the same options plus the league itself.
-         */
-        StreamerReq: {
-            /**
-             * Avg Days
-             * @description Number of days to use for rolling average calculation
-             * @default 7
-             */
-            avg_days?: number;
-            /**
-             * B2B Only
-             * @description Only show B2B players (week: any remaining B2B, daily: target day + next day)
-             * @default false
-             */
-            b2b_only?: boolean;
-            /**
-             * Exclude Injured
-             * @default true
-             */
-            exclude_injured?: boolean;
-            /**
-             * Fa Count
-             * @default 300
-             */
-            fa_count?: number;
-            league_info: components["schemas"]["LeagueInfo"];
-            /**
-             * @description Scoring mode: 'week' for rest-of-week hold, 'daily' for single-day pickup
-             * @default week
-             */
-            mode?: components["schemas"]["StreamerMode"];
-            /**
-             * Target Day
-             * @description Day index for daily mode (0-indexed). If None, uses current day.
-             */
-            target_day?: number | null;
-        };
-        /**
          * StreamerResp
          * @description Response containing streamer candidates.
          */
@@ -16275,18 +14743,6 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
-        /** TeamDataResp */
-        TeamDataResp: {
-            /** Data */
-            data: components["schemas"]["PlayerResp"][] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
         /**
          * TeamGetResp
          * @description Get user teams response
@@ -16381,44 +14837,6 @@ export interface components {
         /** TeamHoldsResp */
         TeamHoldsResp: {
             data: components["schemas"]["TeamHoldsData"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
-        /**
-         * TeamInsightsData
-         * @description Complete team insights response.
-         */
-        TeamInsightsData: {
-            category_comparison: components["schemas"]["CategoryComparison"] | null;
-            category_strengths: components["schemas"]["CategoryStrengths"] | null;
-            opponent_category_strengths: components["schemas"]["CategoryStrengths"] | null;
-            /** Projected Week Fpts */
-            projected_week_fpts: number | null;
-            /** Roster */
-            roster: components["schemas"]["EnrichedRosterPlayer"][];
-            roster_health: components["schemas"]["RosterHealthSummary"];
-            schedule_overview: components["schemas"]["ScheduleOverview"] | null;
-            /**
-             * Scoring Format
-             * @default points
-             * @enum {string}
-             */
-            scoring_format: "points" | "categories";
-            /**
-             * Value Kind
-             * @default fpts
-             * @enum {string}
-             */
-            value_kind: "fpts" | "cat_value";
-        };
-        /** TeamInsightsResp */
-        TeamInsightsResp: {
-            data: components["schemas"]["TeamInsightsData"] | null;
             /** Error Code */
             error_code: string | null;
             /** Message */
@@ -16662,47 +15080,6 @@ export interface components {
             timestamp: string | null;
         };
         /**
-         * TerminalTarget
-         * @description Open the terminal in a mode, focused on a subject.
-         */
-        TerminalTarget: {
-            /**
-             * Compare Ids
-             * @description NBA player IDs, at most 4; player mode only
-             */
-            compare_ids: number[];
-            /**
-             * Mode
-             * @enum {string}
-             */
-            mode: "overview" | "player" | "team" | "nba_team";
-            /**
-             * Nba Team
-             * @description NBA team abbreviation; required for nba_team mode
-             */
-            nba_team: string | null;
-            /**
-             * Player Id
-             * @description NBA player ID; required for player mode
-             */
-            player_id: number | null;
-            /**
-             * Team Id
-             * @description The caller's fantasy team; required for team mode
-             */
-            team_id: number | null;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "terminal";
-            /**
-             * Window
-             * @description `season` or `lN`
-             */
-            window: string | null;
-        };
-        /**
          * TierBenchmark
          * @description The league's Nth-best players: each roster's Nth-best window value, and yours among them.
          */
@@ -16840,66 +15217,6 @@ export interface components {
              */
             velocity: number;
         };
-        /** UserDeleteReq */
-        UserDeleteReq: {
-            /** Password */
-            password: string;
-        };
-        /**
-         * UserDeleteResp
-         * @description User deletion response
-         */
-        UserDeleteResp: {
-            /** Data */
-            data: {
-                [key: string]: unknown;
-            } | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
-        /**
-         * UserResponse
-         * @description User data response model
-         */
-        UserResponse: {
-            /** Created At */
-            created_at: string | null;
-            /** Email */
-            email: string;
-            /** Last Login */
-            last_login: string | null;
-            /** User Id */
-            user_id: number;
-        };
-        /** UserUpdateReq */
-        UserUpdateReq: {
-            /** Email */
-            email?: string | null;
-            /**
-             * Password
-             * @description Password must be at least 8 characters
-             */
-            password?: string | null;
-        };
-        /**
-         * UserUpdateResp
-         * @description User update response
-         */
-        UserUpdateResp: {
-            data: components["schemas"]["UserResponse"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -17011,20 +15328,6 @@ export interface components {
              * @enum {string}
              */
             verdict: "out" | "doubtful" | "questionable" | "day_to_day" | "probable" | "available";
-        };
-        /**
-         * VerdictChangeIn
-         * @description A verdict the availability pipeline resolved this tick that changed for a game not yet tipped.
-         *     The backend reads the verdict itself (nba.player_availability).
-         */
-        VerdictChangeIn: {
-            /**
-             * Game Date
-             * Format: date
-             */
-            game_date: string;
-            /** Player Id */
-            player_id: number;
         };
         /**
          * WeekFinal
@@ -17396,118 +15699,6 @@ export interface operations {
             };
             /** @description Rate limit exceeded */
             429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    list_actions_v1_internal_ai_actions_get: {
-        parameters: {
-            query?: {
-                team_id?: number | null;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiAutopilotActionsResp"];
-                };
-            };
-            /** @description The caller is not on the invite list (AI_INVITE_ONLY) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description team_id is not one of the caller's teams (TEAM_NOT_FOUND) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Turned off (AI_DISABLED) */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    ask_v1_internal_ai_ask_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AskReq"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AskResp"];
-                };
-            };
-            /** @description Invalid question, or the assistant declined it (AI_DECLINED) */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The caller's daily allowance is used up (AI_QUOTA_EXCEEDED) */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The model provider failed (AI_UNAVAILABLE, AI_BUSY, AI_INCOMPLETE) */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Turned off (AI_DISABLED) or today's global budget is spent (AI_DAILY_BUDGET_REACHED) */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The assistant took too long (AI_TIMEOUT) */
-            504: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18126,40 +16317,6 @@ export interface operations {
             };
         };
     };
-    get_desk_notes_v1_internal_ai_draft_notes_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DimeDraftDeskResp"];
-                };
-            };
-            /** @description The caller is not on the AI desk's invite list (AI_INVITE_ONLY) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Turned off (AI_DISABLED) */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     list_notes_v1_internal_ai_notes_get: {
         parameters: {
             query?: {
@@ -18479,107 +16636,6 @@ export interface operations {
             };
             /** @description Turned off (AI_DISABLED) */
             503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    question_feedback_v1_internal_ai_questions__question_id__feedback_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                question_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AiFeedbackReq"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiFeedbackResp"];
-                };
-            };
-            /** @description No such question for this caller (AI_QUESTION_NOT_FOUND) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    route_v1_internal_ai_route_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RouteReq"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RouteResp"];
-                };
-            };
-            /** @description Invalid question or context, or the assistant declined it (AI_DECLINED) */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The caller's daily allowance is used up (AI_QUOTA_EXCEEDED) */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The model provider failed (AI_UNAVAILABLE, AI_BUSY, AI_INCOMPLETE) */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Turned off (AI_DISABLED) or today's global budget is spent (AI_DAILY_BUDGET_REACHED) */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The assistant took too long (AI_TIMEOUT) */
-            504: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19210,54 +17266,6 @@ export interface operations {
                 content?: never;
             };
             /** @description Invalid session fields */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    get_draft_board_v1_internal_drafts_board_get: {
-        parameters: {
-            query: {
-                /** @description NBA player ids already drafted by anyone; removed from the board */
-                picked?: number[];
-                /** @description NBA player ids drafted by the caller (no need to repeat them in `picked`); also removed, and counted against the league's position caps */
-                mine?: number[];
-                /** @description Category keys to concede, e.g. `punt=ft_pct&punt=tov`. They weigh zero in `fit_value`; unknown keys are ignored here (the room stores validated punts on the session instead). No effect on a points league. */
-                punt?: string[];
-                /** @description Whose rankings order the rows. `espn` (the default) is ESPN's published draft rank for this league's format — the order an ESPN draft room shows — wherever the room can have it; `cv` is Court Vision's ranking, the opt-in; `my_team` is that ranking re-ordered for the caller's roster (`room_rank`: value over replacement under the room's punts, less the starts the roster could not use), which moves with every pick. `meta.rank_basis` says which actually ran and `meta.rank_basis_reason` why. */
-                board?: "espn" | "cv" | "my_team";
-                /** @description What orders `recommendations`. `cv` (the default) is Court Vision's room-aware pick — value over replacement with the room's punts and lineup congestion applied; `espn` takes the best remaining on ESPN's own board for this league's format. Every component is computed either way, so switching never changes a card's numbers, only which opinion put it on top. `espn` falls back to `cv` when no market snapshot exists; `meta.rank_source` says which actually ran. */
-                rank_source?: "cv" | "espn";
-                /** @description How many regular-season games one game in the league's fantasy-playoff weeks counts as in Court Vision's value: 1 (playoffs weigh nothing extra) to 4, snapped to 1, 1.5, 2, 3 or 4. Default 2. Moves `cv_rank`, `season_games` and the recommendations; ESPN's order never moves with it. `meta.playoffs` names the weeks and echoes the weight used. */
-                playoff_weight?: number | null;
-                team_id: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Board retrieved successfully (empty data with a message before any season data exists) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DraftBoardResp"];
-                };
-            };
-            /** @description No such team, or it does not belong to the caller */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid picked/mine player ids */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -20223,39 +18231,6 @@ export interface operations {
             };
         };
     };
-    checkin_events_v1_internal_jobs_checkins_events_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CheckinEventsReq"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CheckinEventsResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     run_checkins_v1_internal_jobs_checkins_run_post: {
         parameters: {
             query?: never;
@@ -20450,39 +18425,6 @@ export interface operations {
             };
         };
     };
-    react_to_verdict_v1_internal_jobs_lineup_react_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LineupReactReq"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LineupReactResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     execute_pickups_v1_internal_jobs_pickups_execute_post: {
         parameters: {
             query?: never;
@@ -20613,134 +18555,6 @@ export interface operations {
             };
         };
     };
-    get_lineups_v1_internal_lineups_get: {
-        parameters: {
-            query: {
-                team_id: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GetLineupsResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    remove_lineup_v1_internal_lineups_remove_delete: {
-        parameters: {
-            query: {
-                lineup_id: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeleteLineupResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    save_lineup_v1_internal_lineups_save_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveLineupReq"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SaveLineupResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_current_matchup_v1_internal_matchups_current_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MatchupReq"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MatchupResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_matchup_by_team_v1_internal_matchups_current__team_id__get: {
         parameters: {
             query?: {
@@ -20762,40 +18576,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MatchupResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_daily_matchup_v1_internal_matchups_daily__team_id__get: {
-        parameters: {
-            query: {
-                /** @description Target date in YYYY-MM-DD format */
-                date: string;
-            };
-            header?: never;
-            path: {
-                team_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DailyMatchupResp"];
                 };
             };
             /** @description Validation Error */
@@ -20973,68 +18753,6 @@ export interface operations {
             };
         };
     };
-    check_lineup_v1_internal_notifications_check_lineup__team_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                team_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LineupCheckResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_notification_history_v1_internal_notifications_history_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_preferences_v1_internal_notifications_preferences_get: {
         parameters: {
             query?: never;
@@ -21075,40 +18793,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationPreferenceResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    send_test_alert_v1_internal_notifications_send_test__team_id__post: {
-        parameters: {
-            query: {
-                /** @description Email address to send the test alert to */
-                email: string;
-            };
-            header?: never;
-            path: {
-                team_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -21384,41 +19068,6 @@ export interface operations {
             };
         };
     };
-    update_table_v1_internal_sqlmate_users_update_table_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_breakout_streamers_v1_internal_streamers_breakout_get: {
         parameters: {
             query?: {
@@ -21440,39 +19089,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BreakoutResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    find_streamers_v1_internal_streamers_find_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StreamerReq"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StreamerResp"];
                 };
             };
             /** @description Validation Error */
@@ -21610,37 +19226,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamUpdateResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    view_team_v1_internal_teams_view_get: {
-        parameters: {
-            query: {
-                team_id: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TeamDataResp"];
                 };
             };
             /** @description Validation Error */
@@ -21846,37 +19431,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamHoldsResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_team_insights_v1_internal_teams__team_id__insights_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                team_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TeamInsightsResp"];
                 };
             };
             /** @description Validation Error */
@@ -22772,72 +20326,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StreamerResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_user_v1_internal_users_delete_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserDeleteReq"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserDeleteResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_user_v1_internal_users_update_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserUpdateReq"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserUpdateResp"];
                 };
             };
             /** @description Validation Error */

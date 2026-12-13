@@ -55,8 +55,6 @@ export interface Team {
   team_info: TeamInfo;
 }
 
-export type RosterPlayer = S["PlayerResp"];
-
 /** What the client sends (backend `LeagueInfoWrite`). Credentials are
  *  optional: omit them to keep the stored ones (the server merges), supply
  *  them to replace. Yahoo tokens cannot be represented here — the browser

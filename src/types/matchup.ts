@@ -62,8 +62,6 @@ export type DailyMatchupTeam = S["DailyMatchupTeam"];
 
 export type DailyMatchupData = S["DailyMatchupData"];
 
-export type DailyMatchupResponse = S["DailyMatchupResp"];
-
 // ---- Weekly matchup types (full period in one request) ----
 
 export type WeeklyMatchupData = S["WeeklyMatchupData"];
