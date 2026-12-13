@@ -103,8 +103,15 @@ export function SearchBox({ pool, recent, today, onPick, nameOf, inputRef, onOpe
 
   const group = (label: string) => <span className={`${dk.label} ${dk.menuGroupLabel}`}>{label}</span>;
 
+  // Focus that moves on to another control (a Tab) lets go too, so a phone's toolbar gets its
+  // stat window back. A tap on nothing is the pointer rule's; leaving the window keeps it open.
+  const onBlur = (e: React.FocusEvent<HTMLDivElement>) => {
+    const next = e.relatedTarget as Node | null;
+    if (open && next && !root.current?.contains(next)) setOpen(false);
+  };
+
   return (
-    <div ref={root} className={s.search} data-open={open}>
+    <div ref={root} className={s.search} data-open={open} onBlur={onBlur}>
       <Command label="Find a player, a team, or a night" shouldFilter={false} loop className={s.searchCmd}>
         <Search size={13} className={s.searchIcon} />
         <Command.Input
