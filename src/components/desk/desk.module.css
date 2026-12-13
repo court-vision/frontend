@@ -1137,19 +1137,6 @@
     display: inline-flex;
   }
 
-  /*
-   * When the row runs past the screen, its cut edge fades, so it reads as more
-   * to swipe to rather than a word cut short. The fades follow the row's own
-   * scroll; a row that fits has no scroll to follow, so nothing fades.
-   */
-  .barScroll {
-    --fade-l: 0px;
-    --fade-r: 0px;
-    mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
-    animation: barScrollFade linear both;
-    animation-timeline: scroll(self inline);
-  }
-
   /* The palette's field takes the row's place, between the mark and the account door. */
   .bar[data-palette] > .barScroll {
     display: none;
@@ -1185,6 +1172,23 @@
     left: 18%;
     right: 18%;
     border-radius: 0 0 calc(2px * var(--round, 1)) calc(2px * var(--round, 1));
+  }
+}
+
+/*
+ * A phone's top row, when it runs past the screen: its cut edge fades, so it
+ * reads as more to swipe to rather than a word cut short. The fades follow the
+ * row's own scroll; a row that fits has no scroll to follow, so nothing fades.
+ * Only where scroll timelines exist: elsewhere the animation would run once on
+ * the page's clock and hold its last frame, the first control faded for good.
+ */
+@supports (animation-timeline: scroll()) {
+  @media (max-width: 767.98px) {
+    .barScroll {
+      mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
+      animation: barScrollFade linear both;
+      animation-timeline: scroll(self inline);
+    }
   }
 }
 
