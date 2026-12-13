@@ -360,6 +360,8 @@ export function Toolbar({
 }: ToolbarProps) {
   // A phone: the view switch across the width, everything else in a drawer under it.
   const [tools, setTools] = useState(false);
+  // The day autoslot acts on, named on its button: "Thu 11/12" reads THU.
+  const autoslotDow = /^[A-Z][a-z]{2} /.test(autoslotLabel) ? autoslotLabel.slice(0, 3).toUpperCase() : null;
   return (
     <div className={s.toolbar} data-tools={tools ? "open" : "shut"}>
       <span className={`${dk.label} ${dk.wideOnly}`}>View</span>
@@ -396,6 +398,7 @@ export function Toolbar({
       </button>
       {past ? null : (
       <>
+      <div className={s.toolGroup}>
       <span className={dk.label}>Lineup</span>
       <div className={dk.rail} role="radiogroup" aria-label="Lineup view">
         {(["espn", "best"] as const).map((m) => {
@@ -419,6 +422,7 @@ export function Toolbar({
           );
         })}
       </div>
+      </div>
       <span className={`${dk.kbd} ${dk.wideOnly}`}>L</span>
       <span className={`${dk.divider} ${dk.wideOnly}`} />
       </>
@@ -433,20 +437,45 @@ export function Toolbar({
       ) : null}
       {past ? null : (
       <>
-      <button type="button" className={dk.btn} onClick={onAutoslot} disabled={!canAutoslot || autoslotting != null} title="Fill that day's lineup: the best lineup for its games (A)">
-        {autoslotting === "day" ? "Planning…" : `Autoslot ${autoslotLabel}`}
-        <span className={`${dk.kbd} ${dk.wideOnly}`}>A</span>
-      </button>
-      <button
-        type="button"
-        className={dk.btn}
-        onClick={onAutoslotWeek}
-        disabled={!canAutoslotWeek || autoslotting != null}
-        title={`Fill every day left this week${autoslotWeekLabel ? `, ${autoslotWeekLabel}` : ""}: the best lineup for each day's games, staged in the tray (Shift+A)`}
-      >
-        {autoslotting === "week" ? "Planning…" : "Autoslot week"}
-        <span className={`${dk.kbd} ${dk.wideOnly}`}>⇧A</span>
-      </button>
+      {/* Two actions under one label, like the switches before them, but buttons: neither holds a pill. */}
+      <div className={s.toolGroup}>
+      <span className={dk.label}>Autoslot</span>
+      <div className={dk.rail} role="group" aria-label="Autoslot">
+        <button
+          type="button"
+          className={`${dk.seg} ${dk.segAct}`}
+          onClick={onAutoslot}
+          disabled={!canAutoslot || autoslotting != null}
+          aria-label={`Autoslot ${autoslotLabel}`}
+          title={`Fill ${autoslotLabel}'s lineup: the best lineup for its games (A)`}
+        >
+          <span className={dk.segLabel}>
+            {autoslotting === "day" ? (
+              "PLANNING…"
+            ) : (
+              <>
+                DAY{autoslotDow ? <span className={dk.segNote}>{autoslotDow}</span> : null}
+              </>
+            )}
+            <span className={`${dk.kbd} ${dk.wideOnly}`}>A</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          className={`${dk.seg} ${dk.segAct}`}
+          onClick={onAutoslotWeek}
+          disabled={!canAutoslotWeek || autoslotting != null}
+          aria-label="Autoslot the rest of the week"
+          title={`Fill every day left this week${autoslotWeekLabel ? `, ${autoslotWeekLabel}` : ""}: the best lineup for each day's games, staged in the tray (Shift+A)`}
+        >
+          <span className={dk.segLabel}>
+            {autoslotting === "week" ? "PLANNING…" : "WEEK"}
+            <span className={`${dk.kbd} ${dk.wideOnly}`}>⇧A</span>
+          </span>
+        </button>
+      </div>
+      </div>
+      <span className={`${dk.divider} ${dk.wideOnly}`} />
       </>
       )}
       {view !== "matchup" ? (

@@ -129,6 +129,16 @@
   flex-shrink: 0;
 }
 
+/* A label and its switch (Lineup, Autoslot): one box on a phone, so a wrap never parts them;
+   wider, its parts sit in the toolbar's row as if it weren't there. */
+.toolGroup {
+  display: contents;
+}
+
+.toolGroup > * {
+  flex-shrink: 0;
+}
+
 /* Save the day rail: short of room (a long matchup, a narrow window), its days scroll inside it. */
 .toolbar > .dayRail {
   position: relative;
@@ -355,6 +365,12 @@
   .toolbar > .viewRail > * {
     flex: 1 1 auto;
     justify-content: center;
+  }
+
+  .toolbar > .toolGroup {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
   }
 
   .toolbar > .toolsBtn {

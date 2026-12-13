@@ -1859,6 +1859,41 @@
   gap: 6px;
 }
 
+/* A segment that acts when pressed (Week's Autoslot DAY | WEEK): a button in a rail, holding
+   no choice, so it never carries the pill. Full ink, a tint under the pointer, a press. */
+.segAct {
+  color: var(--text);
+  transition: background-color 120ms ease;
+}
+
+/* Pointers only: a touch leaves hover on the last button tapped, which would read as chosen. */
+@media (hover: hover) {
+  .segAct:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+  }
+}
+
+.segAct:active:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+  transform: var(--btn-press);
+}
+
+/* Two buttons side by side read as two: a hairline between them. */
+.segAct + .segAct::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  left: -2px;
+  width: 1px;
+  background: var(--line-2);
+}
+
+/* A segment's second word, quieter (DAY THU). */
+.segNote {
+  color: var(--text-3);
+}
+
 /* ---------------------------------------------------------------- buttons */
 
 .btn {
