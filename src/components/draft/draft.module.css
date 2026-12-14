@@ -1035,7 +1035,7 @@
   text-align: right;
 }
 
-.dimeFact:hover > span:nth-child(2) {
+button.dimeFact:hover > span:nth-child(2) {
   color: var(--accent);
 }
 
@@ -1382,7 +1382,8 @@
   flex-direction: column;
 }
 
-.pickLine {
+/* One of your picks in the lobby's card (its own name: .pickLine is the board's line, further down). */
+.yourPick {
   display: grid;
   grid-template-columns: 34px 26px minmax(0, 1fr) auto;
   align-items: center;
@@ -1669,7 +1670,7 @@
   cursor: pointer;
 }
 
-.dimeShow:hover {
+button.dimeShow:hover {
   color: var(--accent);
 }
 
@@ -1845,5 +1846,156 @@
 
   .pickLine[data-shown="false"] .pickLineInner {
     transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------- phones */
+
+/*
+ * A phone: one column. The lobby lists the rooms and then the one picked; the recap
+ * lists the seats and then every pick; the room keeps the calls, Dime and the roster,
+ * and leaves the board, which needs a computer's width, to the computer.
+ */
+@media (max-width: 767.98px) {
+  /* The tickers (the room's and the recap's): two figures a row, the buttons a row of their own. */
+  .ticker {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    min-height: 0;
+    background: var(--line);
+    overflow: visible;
+  }
+
+  .tick {
+    min-width: 0;
+    padding: 8px 16px;
+    border-right: 0;
+    background-color: var(--surface);
+  }
+
+  /* An odd figure out, last before the buttons, takes the whole row. */
+  .ticker > .tick:nth-child(odd):nth-last-child(2) {
+    grid-column: 1 / -1;
+  }
+
+  .tickValue {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    font-size: 17px;
+  }
+
+  .tickActions {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    margin-left: 0;
+    padding: 8px 16px;
+    background: var(--surface);
+  }
+
+  .tickActions:empty {
+    display: none;
+  }
+
+  /* The room: the rail alone, the full width. */
+  .room {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .main {
+    display: none;
+  }
+
+  .phoneNote {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--line);
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-2);
+  }
+
+  /* The lobby: the filter across the top, the buttons under it. */
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+    height: auto;
+    padding: 8px 16px;
+    overflow: visible;
+  }
+
+  .roomRail {
+    flex: 1 1 100%;
+  }
+
+  .roomRail > [role="radio"] {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  /* The rooms, each a dot, its name and its progress, then the room picked, in one scroll. */
+  .lobby {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .blotter {
+    flex-shrink: 0;
+    min-height: auto;
+    border-right: 0;
+  }
+
+  .blotterHead {
+    display: none;
+  }
+
+  .blotterBody {
+    flex: none;
+    overflow: visible;
+  }
+
+  .blotterRow {
+    grid-template-columns: 14px minmax(0, 1fr) 96px;
+    padding: 0 16px;
+  }
+
+  .blotterRow > :nth-child(3),
+  .blotterRow > :nth-child(4),
+  .blotterRow > :nth-child(5),
+  .blotterRow > :nth-child(7) {
+    display: none;
+  }
+
+  .detail {
+    flex-shrink: 0;
+    min-height: auto;
+    overflow: visible;
+    border-top: 1px solid var(--line);
+    scroll-margin-top: 8px;
+  }
+
+  /* The recap: the seats, then every pick (its table scrolls sideways), in one scroll. */
+  .recap {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .recapSide {
+    flex-shrink: 0;
+    min-height: auto;
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .recapMain {
+    flex-shrink: 0;
+    min-height: auto;
+    overflow-x: auto;
+    overflow-y: hidden;
   }
 }

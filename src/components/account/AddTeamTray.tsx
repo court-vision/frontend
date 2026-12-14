@@ -253,7 +253,7 @@ export function AddTeamTray({ open, onOpenChange, model, start, returnTo, onAdde
         <span className={s.trayTitle}>{title}</span>
         <span className={s.traySub}>{sub}</span>
         <span className={dk.spacer} />
-        <span className={dk.sub}>
+        <span className={`${dk.sub} ${dk.wideOnly}`}>
           <span className={dk.kbd}>Esc</span> close
         </span>
         <button type="button" className={dk.iconBtn} onClick={close} aria-label="Close">

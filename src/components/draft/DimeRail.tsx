@@ -11,6 +11,7 @@ import { aiMessage } from "@/hooks/useAi";
 import { useAskDimeDraft, useDimeDraftQuery, useSetDimeDraftSeat } from "@/hooks/useDimeDraft";
 import { draftKeys } from "@/hooks/useDrafts";
 import { useLatestCallback } from "@/hooks/useLatestCallback";
+import { usePhone } from "@/hooks/usePhone";
 import { toApiError } from "@/lib/api-error";
 import { prose } from "@/lib/ai-prose";
 import {
@@ -144,7 +145,10 @@ interface DimeRailProps {
   onAsk: (question: string) => void;
 }
 
-export function DimeRail({ dime, session, onFocus, box, onAsk }: DimeRailProps) {
+export function DimeRail({ dime, session, onFocus: focusOnBoard, box, onAsk }: DimeRailProps) {
+  // A phone has no board to show a player on, so his name is plain text there.
+  const phone = usePhone();
+  const onFocus = phone ? null : focusOnBoard;
   const room = dime.room;
   const drafted = useMemo(() => draftedIds(session), [session]);
   if (!room) return dime.switchedOff ? <SwitchedOff /> : null;
@@ -276,7 +280,7 @@ function PickLine({
   writing: boolean;
   onAsk: () => void;
   onAskWhy: (pick: DimePick) => void;
-  onFocus: (playerId: number) => void;
+  onFocus: ((playerId: number) => void) | null;
 }) {
   if (note?.state === "running") return <Writing line={`Dime is choosing your pick for #${nextPick}…`} />;
   if (pick) {
@@ -284,10 +288,17 @@ function PickLine({
       <div className={s.dimeBlock}>
         <div className={s.dimeHead}>
           <span className={`${s.tag} ${s.tagAccent}`}>PICK #{pick.forPick}</span>
-          <button type="button" className={s.dimeShow} onClick={() => onFocus(pick.playerId)} title="Show him on the board">
-            {pick.name}
-            {pick.position ? ` · ${pick.position}` : ""}
-          </button>
+          {onFocus ? (
+            <button type="button" className={s.dimeShow} onClick={() => onFocus(pick.playerId)} title="Show him on the board">
+              {pick.name}
+              {pick.position ? ` · ${pick.position}` : ""}
+            </button>
+          ) : (
+            <span className={s.dimeShow}>
+              {pick.name}
+              {pick.position ? ` · ${pick.position}` : ""}
+            </span>
+          )}
           <span className={s.right}>
             <button type="button" className={s.dimeAskWhy} onClick={() => onAskWhy(pick)} title="Puts the question in Dime's chat, to send or change">
               Ask why
@@ -376,17 +387,26 @@ function Prose({ text }: { text: string | null }) {
   );
 }
 
-function SeatPick({ note, onFocus }: { note: DimeDraftNote; onFocus: (playerId: number) => void }) {
+function SeatPick({ note, onFocus }: { note: DimeDraftNote; onFocus: ((playerId: number) => void) | null }) {
   const t = note.took as { overall_pick?: number; round?: number; player_id?: number; name?: string; position?: string; reason?: string } | null;
   if (!t) return null;
+  const fact = (
+    <>
+      <span>#{t.overall_pick ?? note.for_pick}</span>
+      <span>{t.name ? shortName(t.name) : "—"}</span>
+      <span>{t.position ?? "—"}</span>
+      <span>{t.round != null ? `R${t.round}` : ""}</span>
+    </>
+  );
   return (
     <div className={s.dimeTook}>
-      <button type="button" className={s.dimeFact} onClick={() => t.player_id != null && onFocus(t.player_id)}>
-        <span>#{t.overall_pick ?? note.for_pick}</span>
-        <span>{t.name ? shortName(t.name) : "—"}</span>
-        <span>{t.position ?? "—"}</span>
-        <span>{t.round != null ? `R${t.round}` : ""}</span>
-      </button>
+      {onFocus ? (
+        <button type="button" className={s.dimeFact} onClick={() => t.player_id != null && onFocus(t.player_id)}>
+          {fact}
+        </button>
+      ) : (
+        <span className={s.dimeFact}>{fact}</span>
+      )}
       {t.reason ? <span className={dk.sub}>{t.reason}</span> : null}
     </div>
   );

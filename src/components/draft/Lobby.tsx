@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Download, Plus, RotateCcw } from "lucide-react";
@@ -11,6 +11,7 @@ import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink } from "@/components/desk/PlayerLink";
 import { SegRail } from "@/components/desk/SegRail";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
+import { usePhone } from "@/hooks/usePhone";
 import dk from "@/components/desk/desk.module.css";
 import { formatRelativeTime } from "@/lib/relative-time";
 import type { DraftSession } from "@/types/draft";
@@ -42,6 +43,13 @@ export function Lobby({ model }: { model: LobbyModel }) {
   }, [model.rooms, filter]);
 
   const { select, selectedId } = model;
+  // A phone lists the rooms above the one picked: a tap on a room brings its card into view.
+  const phone = usePhone();
+  const detailRef = useRef<HTMLElement>(null);
+  const pickRoom = (id: number) => {
+    select(id);
+    if (phone) requestAnimationFrame(() => detailRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  };
   // Something is always selected while there are rooms to show.
   useEffect(() => {
     if (rooms.length && (selectedId == null || !rooms.some((r) => r.id === selectedId))) select(rooms[0].id);
@@ -125,7 +133,7 @@ export function Lobby({ model }: { model: LobbyModel }) {
       ) : (
         <>
           <div className={s.toolbar}>
-            <SegRail label="Rooms" active={filter}>
+            <SegRail label="Rooms" active={filter} className={s.roomRail}>
               {(["all", "active", "completed"] as const).map((f) => {
                 const on = filter === f;
                 return (
@@ -145,11 +153,11 @@ export function Lobby({ model }: { model: LobbyModel }) {
             ) : null}
             {model.importDraft ? (
               <button type="button" className={dk.btn} onClick={() => setImporting(true)} title="Fold a finished ESPN draft into a room and read its recap">
-                <Download size={13} /> Import ESPN draft <span className={dk.kbd}>I</span>
+                <Download size={13} /> Import ESPN draft <span className={`${dk.kbd} ${dk.wideOnly}`}>I</span>
               </button>
             ) : null}
             <button type="button" className={`${dk.btn} ${dk.btnPrimary}`} onClick={() => setCreating(true)} disabled={model.status !== "ready"}>
-              <Plus size={13} /> New room <span className={dk.kbd}>N</span>
+              <Plus size={13} /> New room <span className={`${dk.kbd} ${dk.wideOnly}`}>N</span>
             </button>
           </div>
 
@@ -197,11 +205,11 @@ export function Lobby({ model }: { model: LobbyModel }) {
                     </span>
                   </div>
                 ) : (
-                  rooms.map((r) => <BlotterRow key={r.id} room={r} selected={r.id === selectedId} onSelect={() => select(r.id)} onOpen={() => router.push(model.hrefFor(r.id, r.kind === "import" ? "recap" : "room"))} />)
+                  rooms.map((r) => <BlotterRow key={r.id} room={r} selected={r.id === selectedId} onSelect={() => pickRoom(r.id)} onOpen={() => router.push(model.hrefFor(r.id, r.kind === "import" ? "recap" : "room"))} />)
                 )}
               </div>
             </div>
-            <aside className={s.detail}>
+            <aside ref={detailRef} className={s.detail}>
               {detail ? (
                 <RoomDetail
                   room={detail}
@@ -375,7 +383,7 @@ function RoomDetail({
         <div className={s.detailActs}>
           {room.kind !== "import" ? (
             <Link href={hrefFor(room.id)} className={`${dk.btn} ${dk.btnPrimary}`}>
-              Open room <span className={dk.kbd}>⏎</span>
+              Open room <span className={`${dk.kbd} ${dk.wideOnly}`}>⏎</span>
             </Link>
           ) : null}
           <Link href={hrefFor(room.id, "recap")} className={dk.btn}>
@@ -406,7 +414,7 @@ function RoomDetail({
         ) : (
           <div className={s.pickList}>
             {mine.map((p) => (
-              <div key={p.overall_pick} className={s.pickLine}>
+              <div key={p.overall_pick} className={s.yourPick}>
                 <span className={dk.sub}>#{p.overall_pick}</span>
                 <Headshot nbaId={p.player_id} name={p.player_name ?? "?"} size={24} />
                 <PlayerLink nbaId={p.player_id} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>

@@ -646,7 +646,7 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
               <button type="button" className={dk.btn} disabled={model.advancing || !!myTurnBlocker || !!dimeSeat} onClick={simToMe} title={myTurnBlocker ?? dimeSeat ?? "Run the other seats up to your next pick"}>
                 <FastForward size={13} />
                 {model.advancing ? "Simulating…" : "Sim to my pick"}
-                <span className={dk.kbd}>S</span>
+                <span className={`${dk.kbd} ${dk.wideOnly}`}>S</span>
               </button>
               <button type="button" className={dk.btn} disabled={model.advancing || !!dimeSeat} onClick={simToEnd} title={dimeSeat ?? "Run every remaining pick, yours included"}>
                 <SkipForward size={13} />
@@ -660,7 +660,7 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
           </button>
           {completed ? (
             <Link href={model.hrefs.recap} className={`${dk.btn} ${dk.btnPrimary}`}>
-              Recap <span className={dk.kbd}>R</span>
+              Recap <span className={`${dk.kbd} ${dk.wideOnly}`}>R</span>
             </Link>
           ) : null}
         </div>
@@ -732,6 +732,9 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
           )}
         </div>
         <aside className={s.rail}>
+          <p className={`${s.phoneNote} ${dk.phoneOnly}`}>
+            The board needs a computer&apos;s width. On a phone the room keeps the calls, Dime and your roster.
+          </p>
           <Calls
             recommendations={board?.recommendations ?? []}
             onTheClock={onTheClock}
