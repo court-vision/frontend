@@ -1266,31 +1266,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/internal/jobs/ledger/run": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Run Move Ledger
-         * @description Rebuild the move ledger (usr.move_outcomes) of every league with a recent snapshot,
-         *     or of the one named.
-         *
-         *     Called by data-platform's move_ledger pipeline each night, after the lineup
-         *     snapshots. Each league's rows are replaced whole in one transaction, so a rerun
-         *     is always safe; a league that fails is reported in `data.leagues`, never raised.
-         */
-        post: operations["run_move_ledger_v1_internal_jobs_ledger_run_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/internal/jobs/lineup/evaluate": {
         parameters: {
             query?: never;
@@ -1366,66 +1341,6 @@ export interface paths {
          *     deferred row waits silently, its new time its next event).
          */
         post: operations["run_pickups_v1_internal_jobs_pickups_run_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/jobs/rankings/daily": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Build Daily Rankings
-         * @description Today's two standard boards (points and 9-cat), for the data platform to store.
-         *
-         *     Called by data-platform's daily_rankings pipeline each morning, which writes
-         *     them to nba.daily_rankings beside ESPN's rank that day. The boards are the
-         *     ones a room with no league shows right now: in season the morning's live
-         *     projection (the pipeline builds it first), or with no fresh one the
-         *     projection blended with this season's games; before opening night the
-         *     projection alone. `model` says which. `in_season` is false outside the
-         *     regular season, and the pipeline stores nothing then. Nothing is written here.
-         *
-         *     `shadow=true` is the analyst's second pair (the Live rankings plan, step 4):
-         *     the same boards built on the projection with its notes applied, which the
-         *     data platform's analyst pipeline stores under the source `cv_shadow`. No
-         *     user-facing board reads that projection.
-         */
-        post: operations["build_daily_rankings_v1_internal_jobs_rankings_daily_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/jobs/valuation/standard": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Value Standard League
-         * @description Rank a set of projections in the standard league, in points and in 9-cat.
-         *
-         *     Called by data-platform's projections editor, which holds the projections
-         *     (and the edit being previewed) and has no valuation of its own. The ranks
-         *     are the `cv_rank` a room with no league would show for the same
-         *     projections: ESPN's default points weights or the standard nine categories,
-         *     twelve teams, thirteen rounds, the default fantasy-playoff weeks. Nothing
-         *     is read from or written to the database.
-         */
-        post: operations["value_standard_league_v1_internal_jobs_valuation_standard_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6755,29 +6670,6 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
-        /** DailyBoardPlace */
-        DailyBoardPlace: {
-            /**
-             * Games
-             * @description The games he is expected to play from the board's day on
-             */
-            games: number;
-            /**
-             * Rank
-             * @description Place on this board, 1 is best
-             */
-            rank: number;
-            /**
-             * Score
-             * @description What the rank is ordered by: fantasy points over the games left, or the summed category score
-             */
-            score: number;
-            /**
-             * Value
-             * @description The per-game number the board shows: fantasy points, or the 9-cat index
-             */
-            value: number;
-        };
         /**
          * DailyMatchupData
          * @description Response data for daily matchup drill-down.
@@ -6917,102 +6809,6 @@ export interface components {
             team_name: string;
             /** Total Fpts */
             total_fpts: number | null;
-        };
-        /** DailyRankResp */
-        DailyRankResp: {
-            /** @description Standard nine-category league */
-            categories: components["schemas"]["DailyBoardPlace"];
-            /**
-             * Injury Status
-             * @description Today's flag (OUT, DAY_TO_DAY, ...); null when he plays
-             */
-            injury_status: string | null;
-            /**
-             * Line Source
-             * @description Where his line came from: live (the morning's live projection), projection, season or baseline
-             */
-            line_source: string;
-            /** Name */
-            name: string;
-            /**
-             * Player Id
-             * @description NBA player id (nba.players.id)
-             */
-            player_id: number;
-            /** @description Standard points league, ESPN's default weights */
-            points: components["schemas"]["DailyBoardPlace"];
-            /**
-             * Season Gp
-             * @description Games played this season; null before opening night
-             */
-            season_gp: number | null;
-            /**
-             * Team
-             * @description Current NBA team tricode
-             */
-            team: string | null;
-        };
-        /** DailyRankingsData */
-        DailyRankingsData: {
-            /**
-             * As Of
-             * Format: date
-             * @description The fantasy day the boards are for: games from this day on are counted
-             */
-            as_of: string;
-            /**
-             * In Season
-             * @description False before opening night and after the regular season
-             */
-            in_season: boolean;
-            /** League Size */
-            league_size: number;
-            /**
-             * Live As Of
-             * @description The morning of the live projection the boards read; null without one
-             */
-            live_as_of: string | null;
-            /**
-             * Model
-             * @description What built the boards; stored with every row. three-part-1: the morning's live projection. season-blend-1: the preseason projection blended with this season's games, on a morning with no fresh live projection. projection-1: before opening night
-             */
-            model: string;
-            /**
-             * Players
-             * @description Every valued player, in points-board order
-             */
-            players: components["schemas"]["DailyRankResp"][];
-            /** Playoff Weight */
-            playoff_weight: number;
-            /**
-             * Prior Games
-             * @description The projection's weight against this season, in games
-             */
-            prior_games: number;
-            /** Projection Source */
-            projection_source: string | null;
-            /** Projections As Of */
-            projections_as_of: string | null;
-            /** Rounds */
-            rounds: number;
-            /** Season */
-            season: string;
-            /**
-             * Season As Of
-             * @description The newest box score the lines read; null out of season
-             */
-            season_as_of: string | null;
-        };
-        /** DailyRankingsResp */
-        DailyRankingsResp: {
-            data: components["schemas"]["DailyRankingsData"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
         };
         /**
          * DailyScorePoint
@@ -9900,61 +9696,6 @@ export interface components {
         /** LeagueValuesResp */
         LeagueValuesResp: {
             data: components["schemas"]["LeagueValuesData"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
-        /** LedgerLeagueResult */
-        LedgerLeagueResult: {
-            /**
-             * By Source
-             * @default {}
-             */
-            by_source: {
-                [key: string]: number;
-            };
-            /**
-             * Days
-             * @default 0
-             */
-            days: number;
-            /** Error */
-            error: string | null;
-            /**
-             * Moves
-             * @default 0
-             */
-            moves: number;
-            /** Ok */
-            ok: boolean;
-            /** Provider League Id */
-            provider_league_id: string;
-            /** Season */
-            season: number;
-        };
-        /** LedgerRunData */
-        LedgerRunData: {
-            /** Failed */
-            failed: number;
-            /** Leagues */
-            leagues: components["schemas"]["LedgerLeagueResult"][];
-            /** Rebuilt */
-            rebuilt: number;
-        };
-        /** LedgerRunReq */
-        LedgerRunReq: {
-            /** Provider League Id */
-            provider_league_id?: string | null;
-            /** Season */
-            season?: number | null;
-        };
-        /** LedgerRunResp */
-        LedgerRunResp: {
-            data: components["schemas"]["LedgerRunData"] | null;
             /** Error Code */
             error_code: string | null;
             /** Message */
@@ -14011,89 +13752,6 @@ export interface components {
             /** Title Odds */
             title_odds: number | null;
         };
-        /** StandardRankResp */
-        StandardRankResp: {
-            /**
-             * Category Rank
-             * @description Place among the players sent, standard 9-cat
-             */
-            category_rank: number;
-            /**
-             * Category Score
-             * @description Summed per-category score the index is mapped from
-             */
-            category_score: number;
-            /**
-             * Category Value
-             * @description The 9-cat value index
-             */
-            category_value: number;
-            /**
-             * Games
-             * @description Effective games: expected games weighted by when his team plays them
-             */
-            games: number;
-            /** Player Id */
-            player_id: number;
-            /**
-             * Points Rank
-             * @description Place among the players sent, standard points league
-             */
-            points_rank: number;
-            /**
-             * Points Season
-             * @description points_value x effective games: what points_rank is ordered by
-             */
-            points_season: number;
-            /**
-             * Points Value
-             * @description Fantasy points per game under ESPN's default weights
-             */
-            points_value: number;
-        };
-        /** StandardValuationData */
-        StandardValuationData: {
-            /** League Size */
-            league_size: number;
-            /**
-             * Players
-             * @description One entry per player sent, in the order sent
-             */
-            players: components["schemas"]["StandardRankResp"][];
-            /**
-             * Playoff Weeks
-             * @description The fantasy-playoff weeks weighted; empty when the season calendar is unavailable
-             */
-            playoff_weeks: number[];
-            /** Playoff Weight */
-            playoff_weight: number;
-            /** Rounds */
-            rounds: number;
-        };
-        /** StandardValuationReq */
-        StandardValuationReq: {
-            /**
-             * Players
-             * @description The whole pool to value together: a rank is a place among these players, and the category values are measured against the draftable cohort among them.
-             */
-            players: components["schemas"]["ValuationPlayer"][];
-            /**
-             * Playoff Weight
-             * @description How many regular-season games one fantasy-playoff game counts as. Default 2.
-             */
-            playoff_weight?: number | null;
-        };
-        /** StandardValuationResp */
-        StandardValuationResp: {
-            data: components["schemas"]["StandardValuationData"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
         /** StreamLane */
         StreamLane: {
             /**
@@ -15053,44 +14711,6 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
-        };
-        /**
-         * ValuationPlayer
-         * @description One player's projection: a per-game line and the games it is expected over.
-         */
-        ValuationPlayer: {
-            /**
-             * Dd Rate
-             * @description Double-doubles per game
-             */
-            dd_rate?: number | null;
-            /**
-             * Games
-             * @description Expected games this season. Omit when nothing projects them (valued at 65).
-             */
-            games?: number | null;
-            /**
-             * Line
-             * @description Per-game stats by canonical key (pts, reb, ast, stl, blk, tov, fgm, fga, fg3m, fg3a, ftm, fta, min). Unknown keys are ignored; percentages are derived from makes and attempts.
-             */
-            line: {
-                [key: string]: number;
-            };
-            /**
-             * Player Id
-             * @description NBA player id (nba.players.id)
-             */
-            player_id: number;
-            /**
-             * Td Rate
-             * @description Triple-doubles per game
-             */
-            td_rate?: number | null;
-            /**
-             * Team
-             * @description Current NBA team tricode, for his schedule around the fantasy playoffs
-             */
-            team?: string | null;
         };
         /** ValueWindow */
         ValueWindow: {
@@ -18209,39 +17829,6 @@ export interface operations {
             };
         };
     };
-    run_move_ledger_v1_internal_jobs_ledger_run_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LedgerRunReq"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LedgerRunResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     evaluate_lineup_v1_internal_jobs_lineup_evaluate_post: {
         parameters: {
             query?: never;
@@ -18331,71 +17918,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PickupRunResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    build_daily_rankings_v1_internal_jobs_rankings_daily_post: {
-        parameters: {
-            query?: {
-                /** @description Build the boards on the projection that has the analyst's notes applied (cv_live_shadow). */
-                shadow?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DailyRankingsResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    value_standard_league_v1_internal_jobs_valuation_standard_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StandardValuationReq"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StandardValuationResp"];
                 };
             };
             /** @description Validation Error */
