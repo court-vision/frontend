@@ -71,7 +71,7 @@ export function AccountSheet({ model }: { model: AccountModel }) {
             </button>
           ))}
         </div>
-        <span className={s.fieldHint} style={{ display: "block", marginTop: 8 }}>
+        <span className={`${s.fieldHint} ${dk.wideOnly}`} style={{ display: "block", marginTop: 8 }}>
           <span className={dk.kbd}>T</span> on any desk swaps a theme with its pair.
         </span>
       </Block>

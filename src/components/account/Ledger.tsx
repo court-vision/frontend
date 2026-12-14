@@ -71,7 +71,7 @@ export function Ledger({ teams, connections, focus, cursor, rows, alertsOn, auto
             <span className={s.rowSub}>what needs doing, every team at a glance</span>
           </span>
           <span className={s.rowRight}>
-            <span className={dk.kbd}>⏎</span>
+            <span className={`${dk.kbd} ${dk.wideOnly}`}>⏎</span>
           </span>
         </button>
 
@@ -122,7 +122,7 @@ export function Ledger({ teams, connections, focus, cursor, rows, alertsOn, auto
             </span>
           </span>
           <span className={s.rowRight}>
-            <span className={dk.kbd}>A</span>
+            <span className={`${dk.kbd} ${dk.wideOnly}`}>A</span>
           </span>
         </button>
 

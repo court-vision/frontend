@@ -179,7 +179,7 @@ function RecapBody({ recap, roomHref, dimeRoom }: { recap: DraftRecapResult; roo
         <div className={s.tickActions}>
           {roomHref ? (
             <Link href={roomHref} className={dk.btn}>
-              Back to the room <span className={dk.kbd}>R</span>
+              Back to the room <span className={`${dk.kbd} ${dk.wideOnly}`}>R</span>
             </Link>
           ) : null}
         </div>
