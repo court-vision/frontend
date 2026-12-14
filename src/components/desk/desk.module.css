@@ -1106,7 +1106,7 @@
 
 /*
  * The frame on a phone. The desk tabs leave the top bar for a bar of their own
- * along the bottom edge (.phoneTabs, under the status line), so the top bar's
+ * along the bottom edge (.phoneTabs; phones have no status line), so the top bar's
  * room goes to the desk's context and controls; the account door, pinned after
  * the scrolling row, is always on screen. Both bars keep clear of the notch and
  * the home indicator (the viewport extends under them: viewportFit cover).
@@ -1117,9 +1117,9 @@
 }
 
 @media (max-width: 767.98px) {
-  /* Toasts (DeskFrame) clear the status line and the desk tabs. */
+  /* Toasts (DeskFrame) clear the desk tabs. */
   .root {
-    --desk-toast-bottom: calc(48px + 24px + 12px + env(safe-area-inset-bottom, 0px));
+    --desk-toast-bottom: calc(48px + 12px + env(safe-area-inset-bottom, 0px));
   }
 
   .bar {
@@ -1151,7 +1151,7 @@
     min-width: 0;
   }
 
-  /* Last in the frame's column whatever the desk renders after the bar: the status line sits above it. */
+  /* Last in the frame's column whatever the desk renders after the bar. */
   .phoneTabs {
     order: 100;
     display: flex;
@@ -2062,24 +2062,10 @@
   height: 100%;
 }
 
-/* Phones: no keys to press, so the line is the desk's report alone, cut short rather than run over; with no report, no line. */
+/* Phones: no status line. With no keys to press it held only the desk's report ("Updated just
+   now", a pool size), not worth a line of a phone's height. */
 @media (max-width: 767.98px) {
   .status {
-    height: 24px;
-    padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
-  }
-
-  .status > .keys {
-    display: none;
-  }
-
-  .status > :not(.keys, .spacer) {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .status:not(:has(> :not(.keys, .spacer, :empty))) {
     display: none;
   }
 }

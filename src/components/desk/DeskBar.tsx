@@ -116,8 +116,8 @@ export function DeskBar({ desk, demo = false, children, right, onRefresh }: Desk
 }
 
 /**
- * The desk tabs on a phone: a bar of their own along the bottom edge, under
- * the status line, where a thumb reaches them. The tab you are on carries the
+ * The desk tabs on a phone: a bar of their own along the bottom edge, where
+ * a thumb reaches them (phones have no status line). The tab you are on carries the
  * same mark as in the top bar, on the edge it sits against. Hidden on wider
  * screens, where the tabs stay in the top bar.
  */

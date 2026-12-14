@@ -528,6 +528,16 @@ function HomeDesk({ model }: { model: HomeModel }) {
         )}
       </DeskBar>
 
+      {/* A phone has no status line, so a failed refresh says so here, while it holds. */}
+      {model.stale ? (
+        <div className={`${s.staleNote} ${dk.phoneOnly}`} role="status">
+          <span className={dk.grow}>Your teams couldn&apos;t be read again · showing {read}</span>
+          <button type="button" className={dk.link} onClick={model.refetch}>
+            Try again
+          </button>
+        </div>
+      ) : null}
+
       {body}
 
       <DeskStatus keys={keys}>
