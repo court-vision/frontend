@@ -1035,7 +1035,7 @@
   text-align: right;
 }
 
-.dimeFact:hover > span:nth-child(2) {
+button.dimeFact:hover > span:nth-child(2) {
   color: var(--accent);
 }
 
@@ -1670,7 +1670,7 @@
   cursor: pointer;
 }
 
-.dimeShow:hover {
+button.dimeShow:hover {
   color: var(--accent);
 }
 
