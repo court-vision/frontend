@@ -1189,6 +1189,28 @@
   text-overflow: ellipsis;
 }
 
+/* A phone's word on a refresh that failed (the status line says it on a computer). */
+.staleNote {
+  box-sizing: border-box;
+  width: 100%;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 16px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--warn) 9%, var(--surface));
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.staleNote > button {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
 /* ---- phone cards (shown in place of the rows) */
 
 .cards {
