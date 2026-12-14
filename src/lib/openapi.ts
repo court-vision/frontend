@@ -72,7 +72,7 @@ export interface ApiResponse {
 }
 
 export interface ApiOp {
-  /** "get:/v1/players/{player_id}/stats" — stable, URL-safe enough for `?op=`. */
+  /** "get:/v1/players/{player_id}/games" — stable, URL-safe enough for `?op=`. */
   id: string;
   method: Method;
   path: string;

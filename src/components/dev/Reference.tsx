@@ -78,7 +78,7 @@ export function ReferenceLedger({ ops, selected, select, loading }: { ops: ApiOp
   );
 }
 
-/** "/v1/players/{player_id}/stats" with the parameters emphasised. */
+/** "/v1/players/{player_id}/games" with the parameters emphasised. */
 export function pathNodes(path: string): React.ReactNode[] {
   return path.split(/(\{[^}]+\})/).map((part, i) => (part.startsWith("{") ? <em key={i}>{part}</em> : <b key={i}>{part.replace(/^\/v1/, "")}</b>));
 }

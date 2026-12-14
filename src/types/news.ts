@@ -1,7 +1,7 @@
 /**
- * News items as the public news routes send them (`GET /v1/players/{id}/news`,
- * `GET /v1/news`; backend `schemas/news.py`). Shims over the generated OpenAPI
- * schema; regenerate with `bun run generate:api`.
+ * News items as the public news route sends them (`GET /v1/players/{id}/news`;
+ * backend `schemas/news.py`). Shims over the generated OpenAPI schema; regenerate
+ * with `bun run generate:api`.
  */
 import type { components } from "./generated/api";
 
