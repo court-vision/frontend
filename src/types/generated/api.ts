@@ -2617,31 +2617,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/live/schedule/today": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Today Schedule
-         * @description Get game scheduling info for today's live polling.
-         *
-         *     Returns the first tip-off time so the cron-runner's live loop can
-         *     sleep until 30 minutes before the first game rather than relying on
-         *     a hardcoded cron start time. Reads from the precomputed game schedule
-         *     in the DB (populated by GameStartTimesPipeline).
-         */
-        get: operations["get_today_schedule_v1_live_schedule_today_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/live/scoreboard": {
         parameters: {
             query?: never;
@@ -2657,26 +2632,6 @@ export interface paths {
          *     Hits NBA's live CDN directly — reflects near-real-time game state.
          */
         get: operations["get_live_scoreboard_v1_live_scoreboard_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/news": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * League news
-         * @description The newest NBA news items Court Vision has stored, from ESPN, Rotowire and RealGM: headline, source, attribution, link and the players and teams each is about. No blurb: a player's own news (`/players/{player_id}/news`) carries it.
-         */
-        get: operations["get_news_v1_news_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2723,26 +2678,6 @@ export interface paths {
          * @description List NBA players with optional filters for team, position, games played, and name search.
          */
         get: operations["list_players_v1_players__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/players/projections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List ESPN preseason player projections
-         * @description Return every row from one ESPN projection snapshot, ordered by player name and NBA ID. `as_of` selects the newest snapshot on or before that date and the response reports the actual snapshot date. Statistics are per-game, shooting rates use a 0–1 scale, and missing measurements remain null. An unavailable snapshot returns an empty success response.
-         */
-        get: operations["list_player_projections_v1_players_projections_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2911,26 +2846,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/players/{player_id}/stats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get player statistics by ID
-         * @description Retrieve detailed statistics for a player by their ID.
-         */
-        get: operations["get_player_stats_v1_players__player_id__stats_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/players/{player_id}/status": {
         parameters: {
             query?: never;
@@ -2963,29 +2878,6 @@ export interface paths {
          * @description Retrieve trend data for a player including performance over different periods and ownership changes.
          */
         get: operations["get_player_trends_v1_players__player_id__trends_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/playoff/bracket": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Playoff Bracket
-         * @description Get the NBA playoff bracket with current series standings.
-         *
-         *     Returns all rounds (First Round through Finals), grouped by conference.
-         *     Updated once nightly after games complete via PlayoffBracketPipeline.
-         */
-        get: operations["get_playoff_bracket_v1_playoff_bracket_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10885,37 +10777,6 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
-        /**
-         * LiveScheduleData
-         * @description First-tip info for the cron-runner's live loop.
-         *
-         *     `first_game_et` / `wake_at_et` are ISO datetimes with offset; both are None
-         *     when there are no games or start times have not been loaded yet.
-         */
-        LiveScheduleData: {
-            /** First Game Et */
-            first_game_et: string | null;
-            /** Game Date */
-            game_date: string;
-            /** Has Games */
-            has_games: boolean;
-            /** Wake At Et */
-            wake_at_et: string | null;
-        };
-        /**
-         * LiveScheduleResp
-         * @description GET /v1/live/schedule/today
-         */
-        LiveScheduleResp: {
-            data: components["schemas"]["LiveScheduleData"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
         /** MarketChanges */
         MarketChanges: {
             /**
@@ -12789,38 +12650,6 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
-        /** PlayerProjectionsData */
-        PlayerProjectionsData: {
-            /** As Of Date */
-            as_of_date: string | null;
-            /** Limit */
-            limit: number;
-            /** Offset */
-            offset: number;
-            /** Players */
-            players: components["schemas"]["PlayerProjectionData"][];
-            /** Season */
-            season: string;
-            /**
-             * Source
-             * @default espn
-             * @constant
-             */
-            source: "espn";
-            /** Total */
-            total: number;
-        };
-        /** PlayerProjectionsResp */
-        PlayerProjectionsResp: {
-            data: components["schemas"]["PlayerProjectionsData"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
         /** PlayerSearchData */
         PlayerSearchData: {
             /** Limit */
@@ -13096,64 +12925,6 @@ export interface components {
             status: components["schemas"]["ApiStatus"];
             /** Timestamp */
             timestamp: string | null;
-        };
-        /** PlayoffBracketData */
-        PlayoffBracketData: {
-            /** Rounds */
-            rounds: components["schemas"]["PlayoffRound"][];
-            /** Season */
-            season: string;
-        };
-        /** PlayoffBracketResp */
-        PlayoffBracketResp: {
-            data: components["schemas"]["PlayoffBracketData"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
-        /** PlayoffRound */
-        PlayoffRound: {
-            /** Round Name */
-            round_name: string;
-            /** Round Num */
-            round_num: number;
-            /** Series */
-            series: components["schemas"]["PlayoffSeriesResp"][];
-        };
-        /** PlayoffSeriesResp */
-        PlayoffSeriesResp: {
-            /** Bottom Seed Abbr */
-            bottom_seed_abbr: string;
-            /** Bottom Seed Name */
-            bottom_seed_name: string | null;
-            /** Bottom Seed Team Id */
-            bottom_seed_team_id: number | null;
-            /** Bottom Seed Wins */
-            bottom_seed_wins: number;
-            /** Conference */
-            conference: string;
-            /** Round Num */
-            round_num: number;
-            /** Series Complete */
-            series_complete: boolean;
-            /** Series Id */
-            series_id: string;
-            /** Series Leader Abbr */
-            series_leader_abbr: string | null;
-            /** Top Seed Abbr */
-            top_seed_abbr: string;
-            /** Top Seed Name */
-            top_seed_name: string | null;
-            /** Top Seed Team Id */
-            top_seed_team_id: number | null;
-            /** Top Seed Wins */
-            top_seed_wins: number;
-            /** Updated At */
-            updated_at: string | null;
         };
         /**
          * ProjectionStats
@@ -20529,26 +20300,6 @@ export interface operations {
             };
         };
     };
-    get_today_schedule_v1_live_schedule_today_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LiveScheduleResp"];
-                };
-            };
-        };
-    };
     get_live_scoreboard_v1_live_scoreboard_get: {
         parameters: {
             query?: never;
@@ -20566,50 +20317,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ScoreboardResp"];
                 };
-            };
-        };
-    };
-    get_news_v1_news_get: {
-        parameters: {
-            query?: {
-                /** @description Only these kinds */
-                kind?: ("injury" | "availability" | "lineup" | "transaction" | "performance" | "rumor" | "other")[] | null;
-                /** @description An NBA tricode */
-                team?: string | null;
-                /** @description Only items since this time (default the last 24 hours) */
-                since?: string | null;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description News retrieved */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NewsListResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Rate limit exceeded */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -20691,53 +20398,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlayersListResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Rate limit exceeded */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    list_player_projections_v1_players_projections_get: {
-        parameters: {
-            query?: {
-                /** @description NBA season; defaults to the configured active season */
-                season?: string | null;
-                /** @description Latest snapshot on or before this date; omit for latest */
-                as_of?: string | null;
-                /** @description Case- and accent-insensitive name search */
-                name?: string | null;
-                /** @description Maximum results */
-                limit?: number;
-                /** @description Offset for pagination */
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlayerProjectionsResp"];
                 };
             };
             /** @description Validation Error */
@@ -21142,55 +20802,6 @@ export interface operations {
             };
         };
     };
-    get_player_stats_v1_players__player_id__stats_get: {
-        parameters: {
-            query?: {
-                /** @description Full season or last N games (l5, l10, etc.) */
-                window?: string;
-            };
-            header?: never;
-            path: {
-                /** @description NBA player ID */
-                player_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Player stats retrieved successfully */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlayerStatsResp"];
-                };
-            };
-            /** @description Player not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Rate limit exceeded */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     get_player_status_v1_players__player_id__status_get: {
         parameters: {
             query?: never;
@@ -21252,52 +20863,6 @@ export interface operations {
                 };
             };
             /** @description Player not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Rate limit exceeded */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    get_playoff_bracket_v1_playoff_bracket_get: {
-        parameters: {
-            query?: {
-                /** @description Season string (e.g. '2025-26'). Omit for latest. */
-                season?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlayoffBracketResp"];
-                };
-            };
-            /** @description No bracket data for the requested season */
             404: {
                 headers: {
                     [name: string]: unknown;
