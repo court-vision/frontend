@@ -1322,11 +1322,13 @@ export interface paths {
         put?: never;
         /**
          * Execute Pickups
-         * @description Attempt every scheduled pickup that is due, up to `limit` rows, and email no one.
+         * @description Attempt every scheduled pickup that is due, up to `limit` rows (or only the rows and lanes
+         *     named in `pickup_ids` / `lane_ids`), and email no one.
          *
          *     Until the trigger runner's step 3 the data platform's scheduled-pickups pipeline
-         *     called this every minute and emailed the outcomes; now cron-runner calls
-         *     /pickups/run, which emails them too, and this route stays for a hand call. Each row's outcome is reported in
+         *     called this every minute and emailed the outcomes. Hand calls should use /pickups/run, which
+         *     is what cron-runner calls and emails the outcomes too; this route stays for a run that
+         *     must email no one. Each row's outcome is reported in
          *     `data.results`, never raised: executed, skipped (the player is gone — the
          *     no-op), failed, expired, or deferred (a lock, a waiver period or a writer
          *     outage; the row waits for `next_attempt_at`). A write is sent at most once:
@@ -1352,11 +1354,13 @@ export interface paths {
         put?: never;
         /**
          * Run Pickups
-         * @description cron-runner's scheduled-pickups tick, every minute (services/clock_jobs.py): one query says
-         *     whether a pickup or a stream lane decision is due, and an idle minute ends there. Otherwise the
-         *     due lane decisions are made and the due rows attempted (as /pickups/execute does), and each owner
-         *     is emailed what became of theirs: a settled pickup, a lane that paused or missed a day (a
-         *     desk-only lane emails nothing; a deferred row waits silently).
+         * @description The scheduled-pickups executor (services/clock_jobs.py). cron-runner calls it when a pickup or a
+         *     stream lane decision falls due, with the due events (pickup.due {pickups}, lane.due {lanes},
+         *     migration 0069) in the body: the lane decisions and rows named are made (as /pickups/execute
+         *     does), and one not due yet is put back on the bus at its time. A hand call with no body takes
+         *     every due one, up to `limit` (one query when none is). Each owner is emailed what became of
+         *     theirs: a settled pickup, a lane that paused or missed a day (a desk-only lane emails nothing; a
+         *     deferred row waits silently, its new time its next event).
          */
         post: operations["run_pickups_v1_internal_jobs_pickups_run_post"];
         delete?: never;
@@ -8920,6 +8924,8 @@ export interface components {
         EventIn: {
             /** At */
             at?: string | null;
+            /** Due At */
+            due_at?: string | null;
             /** Id */
             id: number;
             /** Keys */
@@ -12291,13 +12297,25 @@ export interface components {
              */
             lanes: components["schemas"]["LaneNotice"][];
             /**
+             * Requeued
+             * @default 0
+             */
+            requeued: number;
+            /**
              * Results
              * @default []
              */
             results: components["schemas"]["PickupResult"][];
         };
-        /** PickupExecuteReq */
+        /**
+         * PickupExecuteReq
+         * @description Without ids, the run takes every due row and lane decision, up to `limit` of each. With ids
+         *     (cron-runner's due events, migration 0069), it takes the rows and lanes named and nothing else:
+         *     each that is due is made, and one that is not due yet is put back on the bus at its own time.
+         */
         PickupExecuteReq: {
+            /** Lane Ids */
+            lane_ids?: number[] | null;
             /**
              * Limit
              * @default 4
@@ -12305,6 +12323,8 @@ export interface components {
             limit?: number;
             /** Now */
             now?: string | null;
+            /** Pickup Ids */
+            pickup_ids?: number[] | null;
         };
         /** PickupExecuteResp */
         PickupExecuteResp: {
@@ -12382,7 +12402,7 @@ export interface components {
         };
         /**
          * PickupRunData
-         * @description cron-runner's scheduled-pickups tick (POST /jobs/pickups/run): whether anything was due, and if
+         * @description cron-runner's scheduled-pickups run (POST /jobs/pickups/run): whether anything was due, and if
          *     so the run's results and lane notices, as /pickups/execute answers them, and the emails sent.
          */
         PickupRunData: {
@@ -12402,12 +12422,22 @@ export interface components {
              */
             emailed: number;
             /**
+             * Events
+             * @default 0
+             */
+            events: number;
+            /**
              * Lanes
              * @default []
              */
             lanes: components["schemas"]["LaneNotice"][];
             /** Ran */
             ran: boolean;
+            /**
+             * Requeued
+             * @default 0
+             */
+            requeued: number;
             /**
              * Results
              * @default []
@@ -18461,14 +18491,18 @@ export interface operations {
     run_pickups_v1_internal_jobs_pickups_run_post: {
         parameters: {
             query?: {
-                /** @description Due rows a run takes; each is several ESPN calls */
+                /** @description Due rows a hand call takes; each is several ESPN calls */
                 limit?: number;
             };
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EventsReq"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
