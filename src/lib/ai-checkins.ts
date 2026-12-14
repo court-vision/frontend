@@ -45,6 +45,7 @@ const REASONS: Record<string, string> = {
   user: "you cancelled it",
   late: "it was still waiting an hour after its time",
   not_allowed: "Dime no longer runs on this team",
+  off: "Dime was switched off",
   AI_TIMEOUT: "it took too long",
   AI_INCOMPLETE: "the answer was cut off",
   AI_BUSY: "the model was busy",

@@ -1151,13 +1151,13 @@ export interface paths {
          * Run Asks
          * @description The asks that fell due: start each one's check-in (services/ai/asks.py).
          *
-         *     Called by cron-runner's dime-asks job every minute (until the trigger runner's
-         *     step 3, through the data platform, whose route first asked whether any ask was
-         *     due; this reads the due asks itself). An ask is saved
-         *     to the minute, so it starts at its minute. One per team a call: a team with a
-         *     check-in running keeps its ask waiting for the next call, and one an hour past
-         *     its time is missed. Check-ins left running by a dead process are failed first.
-         *     The check-ins run on here after the response, so this answers in a second or two.
+         *     cron-runner's dime-asks job calls it at an ask's time with its due event (ask.due {asks},
+         *     migration 0070); one not due yet goes back on the bus. One per team a call: a team with a check-in
+         *     running keeps its ask waiting until that check-in ends (which puts it back on the bus), and one an
+         *     hour past its time is missed. A hand call with no body takes every due ask, after failing the
+         *     check-ins left running by a dead process. The check-ins run on here after the response, so this
+         *     answers in a second or two. (Until the trigger runner's step 4 the job asked every minute, and
+         *     until step 3 through the data platform.)
          */
         post: operations["run_asks_v1_internal_jobs_asks_run_post"];
         delete?: never;
@@ -1177,14 +1177,17 @@ export interface paths {
         put?: never;
         /**
          * Run Checkins
-         * @description One tick of Dime's check-ins: start what is due on each switched-on team.
+         * @description Dime's check-in schedule (services/ai/checkins.py): start what is due on the teams named.
          *
-         *     Called by cron-runner's dime-checkins job every fifteen minutes (until the
-         *     trigger runner's step 3, through the data platform, whose route first asked
-         *     whether any team was switched on; this tick reads that itself). Each team gets at most one
-         *     check-in a tick, one at a time; a window that closed before its check-in
-         *     could run is recorded as missed. The check-ins run on here after the
-         *     response, as detached turns, so this answers in a second or two.
+         *     cron-runner's dime-checkins job calls it with due events (migration 0070): checkin.due {teams}
+         *     when a switched-on team's next look comes (a check-in opening, or one due once the team's running
+         *     check-in is through), checkin.stale {checkins} when a running check-in outlives its turn (its
+         *     process died: it is failed, which frees its team), and schedule.changed, which looks at every
+         *     team. Each team looked at gets at most one check-in, one at a time; a window that closed before
+         *     its check-in could run is recorded as missed, and its next look is written. A hand call with no
+         *     body looks at every switched-on team. The check-ins run on here after the response, as detached
+         *     turns, so this answers in a second or two. (Until the trigger runner's step 4 the job ticked every
+         *     quarter hour, and until step 3 through the data platform.)
          */
         post: operations["run_checkins_v1_internal_jobs_checkins_run_post"];
         delete?: never;
@@ -3541,7 +3544,7 @@ export interface components {
             id: string;
             /**
              * Reason
-             * @description Why it closed without running: user (cancelled), late (missed), budget or not_allowed (skipped), start_failed
+             * @description Why it closed without running: user (cancelled), late (missed), budget, not_allowed or off (skipped; off: Dime was switched off on the server at its time), start_failed
              */
             reason: string | null;
             /**
@@ -3611,7 +3614,7 @@ export interface components {
             due_at: string;
             /**
              * Reason
-             * @description Why it closed without running: user (cancelled), late (missed), budget or not_allowed (skipped), start_failed
+             * @description Why it closed without running: user (cancelled), late (missed), budget, not_allowed or off (skipped; off: Dime was switched off on the server at its time), start_failed
              */
             reason: string | null;
             /**
@@ -6235,8 +6238,18 @@ export interface components {
         AskRunData: {
             /** Closed */
             closed: number;
+            /**
+             * Events
+             * @default 0
+             */
+            events: number;
             /** Off */
             off: boolean;
+            /**
+             * Requeued
+             * @default 0
+             */
+            requeued: number;
             /** Stale */
             stale: number;
             /** Started */
@@ -6572,10 +6585,20 @@ export interface components {
         };
         /** CheckinRunData */
         CheckinRunData: {
+            /**
+             * Events
+             * @default 0
+             */
+            events: number;
             /** Missed */
             missed: number;
             /** Off */
             off: boolean;
+            /**
+             * Requeued
+             * @default 0
+             */
+            requeued: number;
             /** Skipped */
             skipped: number;
             /** Stale */
@@ -18248,7 +18271,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EventsReq"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -18257,6 +18284,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AskRunResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -18268,7 +18304,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EventsReq"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -18277,6 +18317,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CheckinRunResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
