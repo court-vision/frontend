@@ -917,6 +917,44 @@
   }
 }
 
+/* A phone: the window switch in two lines (three, then two), the tiles' second lines wrap, and
+   the streaming line's matchup chips wrap inside their column. */
+@media (max-width: 767.98px) {
+  .toolbar {
+    height: auto;
+    min-height: 46px;
+    padding: 7px 16px;
+    overflow: visible;
+  }
+  .windowRail {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .windowRail > button {
+    grid-column: span 2;
+    justify-content: center;
+    padding: 0 6px;
+  }
+  .windowRail > button:nth-of-type(n + 4) {
+    grid-column: span 3;
+  }
+  .tileS {
+    white-space: normal;
+  }
+  .table th,
+  .table td {
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+  .table .streamCol {
+    white-space: normal;
+  }
+  .streamed {
+    flex-wrap: wrap;
+  }
+}
+
 @media (max-width: 599.98px) {
   .tape {
     grid-template-columns: repeat(2, minmax(0, 1fr));

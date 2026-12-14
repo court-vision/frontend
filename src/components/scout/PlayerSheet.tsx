@@ -260,7 +260,7 @@ export function PlayerSheet(props: PlayerSheetProps) {
             <button type="button" className={`${dk.btn} ${dk.btnSmall} ${pinned ? dk.toggleOn : ""}`} onClick={togglePin} title="Keep on the bench (P)">
               {pinned ? <PinOff size={12} /> : <Pin size={12} />}
               {pinned ? "Pinned" : "Pin"}
-              <span className={dk.kbd}>P</span>
+              <span className={`${dk.kbd} ${dk.wideOnly}`}>P</span>
             </button>
             <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={onCompare} disabled={!canCompare} title="Pinned players side by side (C)">
               <Columns3 size={12} />
@@ -571,7 +571,7 @@ function WindowRail({ window, setWindow }: { window: Window; setWindow: (w: Wind
           <span className={dk.segLabel}>{windowLabel(w)}</span>
         </button>
       ))}
-      <span className={dk.kbd} style={{ marginLeft: 4 }}>
+      <span className={`${dk.kbd} ${dk.wideOnly}`} style={{ marginLeft: 4 }}>
         W
       </span>
     </div>

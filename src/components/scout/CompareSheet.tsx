@@ -71,7 +71,7 @@ export function CompareSheet({ ids, window, poolById, open, unpin, close }: Comp
         <div className={s.headActions}>
           <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={close}>
             <X size={12} /> Close
-            <span className={dk.kbd}>esc</span>
+            <span className={`${dk.kbd} ${dk.wideOnly}`}>esc</span>
           </button>
         </div>
       </header>

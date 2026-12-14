@@ -6,6 +6,7 @@ import { CalendarDays, Clock, Search } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { TeamLogo } from "@/components/desk/TeamLogo";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { usePhone } from "@/hooks/usePhone";
 import { usePlayerSearchQuery } from "@/hooks/useScout";
 import { dayName, directoryMatches, matchPool, matchTeams, parseDateQuery, teamInfo, type Focus } from "@/lib/scout";
 import type { RankingsPlayer } from "@/types/rankings";
@@ -44,6 +45,8 @@ export function SearchBox({ pool, recent, today, onPick, nameOf, inputRef, onOpe
   const [open, setOpen] = useState(false);
   const [rect, setRect] = useState<{ left: number; top: number; width: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  // A phone's box is half a line wide: the placeholder says it in three words.
+  const phone = usePhone();
 
   const poolHits = useMemo(() => matchPool(q, pool, 6), [q, pool]);
   const teamHits = useMemo(() => matchTeams(q, 4), [q]);
@@ -100,8 +103,15 @@ export function SearchBox({ pool, recent, today, onPick, nameOf, inputRef, onOpe
 
   const group = (label: string) => <span className={`${dk.label} ${dk.menuGroupLabel}`}>{label}</span>;
 
+  // Focus that moves on to another control (a Tab) lets go too, so a phone's toolbar gets its
+  // stat window back. A tap on nothing is the pointer rule's; leaving the window keeps it open.
+  const onBlur = (e: React.FocusEvent<HTMLDivElement>) => {
+    const next = e.relatedTarget as Node | null;
+    if (open && next && !root.current?.contains(next)) setOpen(false);
+  };
+
   return (
-    <div ref={root} className={s.search} data-open={open}>
+    <div ref={root} className={s.search} data-open={open} onBlur={onBlur}>
       <Command label="Find a player, a team, or a night" shouldFilter={false} loop className={s.searchCmd}>
         <Search size={13} className={s.searchIcon} />
         <Command.Input
@@ -120,12 +130,12 @@ export function SearchBox({ pool, recent, today, onPick, nameOf, inputRef, onOpe
               else letGo();
             }
           }}
-          placeholder="Find a player, a team, or a night…"
+          placeholder={phone ? "Player, team, night…" : "Find a player, a team, or a night…"}
           aria-label="Find a player, a team, or a night"
           autoComplete="off"
           spellCheck={false}
         />
-        {!open ? <span className={`${dk.kbd} ${s.searchKbd}`}>/</span> : null}
+        {!open ? <span className={`${dk.kbd} ${dk.wideOnly} ${s.searchKbd}`}>/</span> : null}
         {open && rect ? (
           <div className={s.searchDrop} style={{ left: rect.left, top: rect.top, width: rect.width }} onMouseDown={(e) => e.preventDefault()}>
             <Command.List className={dk.menuList} style={{ maxHeight: "min(440px, 60vh)" }}>
@@ -215,7 +225,7 @@ export function SearchBox({ pool, recent, today, onPick, nameOf, inputRef, onOpe
               {!empty && searching && poolHits.length === 0 && directoryHits.length === 0 ? <div className={dk.menuEmpty}>Searching the directory…</div> : null}
               {nothing ? <div className={dk.menuEmpty}>Nothing for “{q}”. Try a surname, a team, or a night like “fri”.</div> : null}
             </Command.List>
-            <div className={s.searchFoot}>
+            <div className={`${s.searchFoot} ${dk.wideOnly}`}>
               <span>
                 <span className={dk.kbd}>↑↓</span> move
               </span>

@@ -204,7 +204,7 @@ export function PlaygroundSheet({ doc, op, base, today, replayed }: { doc: OpenA
           <button type="button" className={`${dk.btn} ${dk.btnPrimary}`} onClick={() => void send()} disabled={!!blocked || sending} title={blocked ?? "Send (⌘⏎)"}>
             <Send size={13} />
             {sending ? "Sending…" : "Send"}
-            <span className={dk.kbd}>⌘⏎</span>
+            <span className={`${dk.kbd} ${dk.wideOnly}`}>⌘⏎</span>
           </button>
         </div>
       </header>

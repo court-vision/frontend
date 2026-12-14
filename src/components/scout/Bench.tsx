@@ -46,7 +46,7 @@ export function Bench({ pinned, focus, compare, nameOf, open, unpin, clear, togg
       <button type="button" className={`${dk.btn} ${dk.btnSmall} ${compare ? dk.toggleOn : ""}`} onClick={toggleCompare} disabled={players < 2} title="Pinned players side by side (C)">
         <Columns3 size={13} />
         Compare {players >= 2 ? players : ""}
-        <span className={dk.kbd}>C</span>
+        <span className={`${dk.kbd} ${dk.wideOnly}`}>C</span>
       </button>
       <button type="button" className={`${dk.ghost}`} style={{ height: 26, fontSize: 12, color: "var(--text-3)" }} onClick={clear}>
         Clear

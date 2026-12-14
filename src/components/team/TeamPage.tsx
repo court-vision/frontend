@@ -481,7 +481,7 @@ function TeamDesk({ model, window, onWindow, onPick }: { model: TeamModel } & De
 
       {model.status === "ready" && !model.unsupported ? (
         <div className={s.toolbar}>
-          <SegRail label="Window" active={window}>
+          <SegRail label="Window" active={window} className={s.windowRail}>
             {WINDOWS.map((w, i) => {
               const on = window === w.key;
               return (
@@ -491,8 +491,8 @@ function TeamDesk({ model, window, onWindow, onPick }: { model: TeamModel } & De
               );
             })}
           </SegRail>
-          <span className={dk.kbd}>1–5</span>
-          <span className={s.windowSpan}>{v && v.window.key === window ? `matchups ${windowLabel}` : ""}</span>
+          <span className={`${dk.kbd} ${dk.wideOnly}`}>1–5</span>
+          <span className={`${s.windowSpan} ${dk.wideOnly}`}>{v && v.window.key === window ? `matchups ${windowLabel}` : ""}</span>
           <span className={s.benchmark}>
             <span className={dk.label}>Benchmark</span>
             <span>the league&apos;s {p?.teams_count ?? ""} rosters, projected the same way as yours</span>
