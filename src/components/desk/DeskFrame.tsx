@@ -37,7 +37,7 @@ export function DeskFrame({ className, children }: { className?: string; childre
       <Toaster
         theme={scheme}
         position="bottom-right"
-        // A phone's frame ends in the status line and the desk tabs: the toasts stand above both (desk.module.css sets the room).
+        // A phone's frame ends in the desk tabs: the toasts stand above them (desk.module.css sets the room).
         offset={{ top: 40, right: 40, bottom: "var(--desk-toast-bottom, 40px)", left: 40 }}
         mobileOffset={{ top: 16, right: 16, bottom: "var(--desk-toast-bottom, 16px)", left: 16 }}
         gap={8}

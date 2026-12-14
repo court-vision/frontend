@@ -1433,11 +1433,11 @@
 }
 
 /* A phone: the drawer covers the desk from under the top bar (its own close is in its head)
-   down to the status line, clear of the desk tabs. */
+   down to the desk tabs. */
 @media (max-width: 767.98px) {
   .drawer {
     top: calc(46px + env(safe-area-inset-top, 0px));
-    bottom: calc(48px + 24px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(48px + env(safe-area-inset-bottom, 0px));
     box-shadow: none;
   }
 }
