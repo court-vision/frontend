@@ -1437,7 +1437,7 @@
 @media (max-width: 767.98px) {
   .drawer {
     top: calc(46px + env(safe-area-inset-top, 0px));
-    bottom: var(--desk-tabs-h, 48px);
+    bottom: calc(var(--desk-tabs-h, 48px) - var(--desk-heal, 0px));
     box-shadow: none;
   }
 }

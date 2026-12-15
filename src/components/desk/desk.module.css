@@ -1120,12 +1120,14 @@
   /*
    * The desk tabs' room under their row: the home indicator's inset less 14px, since the row's
    * own height already keeps its labels clear of the indicator (an iPhone's 34px leaves 20px, a
-   * native tab bar's spacing). Toasts (DeskFrame) clear the tabs.
+   * native tab bar's spacing). Toasts (DeskFrame) clear the tabs. `--desk-heal` is how far
+   * useHealViewport stretched the frame past a short iOS viewport: whatever is fixed to the
+   * viewport's bottom comes down by it to sit on the tabs.
    */
   .root {
     --desk-tabs-inset: max(calc(env(safe-area-inset-bottom, 0px) - 14px), 0px);
     --desk-tabs-h: calc(48px + var(--desk-tabs-inset));
-    --desk-toast-bottom: calc(var(--desk-tabs-h) + 12px);
+    --desk-toast-bottom: calc(var(--desk-tabs-h) + 12px - var(--desk-heal, 0px));
   }
 
   .bar {

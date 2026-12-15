@@ -32,6 +32,7 @@ export function useHealViewport(frame: HTMLElement | null): void {
     const letGo = () => {
       frame.style.removeProperty("bottom");
       frame.style.removeProperty("height");
+      frame.style.removeProperty("--desk-heal");
       page.style.removeProperty("background-color");
     };
     const fit = () => {
@@ -44,6 +45,8 @@ export function useHealViewport(frame: HTMLElement | null): void {
       if (short === 0) return;
       frame.style.bottom = "auto";
       frame.style.height = `${height + short}px`;
+      // What is fixed to the viewport's bottom (toasts, the dev drawer) moves down to the tabs
+      frame.style.setProperty("--desk-heal", `${short}px`);
       page.style.backgroundColor = getComputedStyle(frame).getPropertyValue("--surface").trim();
     };
     const settle = () => {
