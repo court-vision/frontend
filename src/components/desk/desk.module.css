@@ -1180,6 +1180,50 @@
 }
 
 /*
+ * Opened from an iPhone's or iPad's Home Screen, the page runs under the status bar, whose clock and battery
+ * draw in white (layout.tsx: black-translucent; iOS has no dark-ink style that keeps the page under the bar).
+ * The desk bar grows by the inset on every width (phones already do, above), and a page without it (sign-in,
+ * the landing, privacy, a 404) starts below the inset. The light themes lay a band of their own ink under the
+ * clock; the dark themes' bars and grounds already carry white words. The inset is 0 everywhere else (a
+ * browser tab, Android, a computer), so nothing there moves.
+ */
+@media (display-mode: standalone) {
+  .bar {
+    height: calc(46px + env(safe-area-inset-top, 0px));
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .root:not(:has(.bar)) {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .root:is(
+      [data-theme="noon"],
+      [data-theme="paper"],
+      [data-theme="chalk"],
+      [data-theme="harvest"],
+      [data-theme="peppermint"]
+    )
+    .bar {
+    background:
+      linear-gradient(var(--text), var(--text)) top / 100% env(safe-area-inset-top, 0px) no-repeat,
+      var(--bar-bg, var(--surface));
+  }
+
+  .root:is(
+      [data-theme="noon"],
+      [data-theme="paper"],
+      [data-theme="chalk"],
+      [data-theme="harvest"],
+      [data-theme="peppermint"]
+    ):not(:has(.bar)) {
+    background:
+      linear-gradient(var(--text), var(--text)) top / 100% env(safe-area-inset-top, 0px) no-repeat,
+      var(--bg);
+  }
+}
+
+/*
  * A phone's top row, when it runs past the screen: its cut edge fades, so it
  * reads as more to swipe to rather than a word cut short. The fades follow the
  * row's own scroll; a row that fits has no scroll to follow, so nothing fades.

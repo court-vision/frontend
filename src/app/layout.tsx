@@ -39,6 +39,14 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: "Court Vision", url: "https://www.courtvision.dev" }],
   creator: "Court Vision",
+  // Added to an iPhone's or iPad's Home Screen, it opens in its own window (manifest.ts) under the name below. The
+  // status bar draws over the page, so the desk bar, or the page when it has none, keeps clear of it
+  // (desk.module.css: display-mode standalone); its words are white, so light themes lay a band under them.
+  appleWebApp: {
+    capable: true,
+    title: "Court Vision",
+    statusBarStyle: "black-translucent",
+  },
   openGraph: {
     type: "website",
     locale: "en_US",
