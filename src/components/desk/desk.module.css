@@ -1180,6 +1180,27 @@
 }
 
 /*
+ * Opened from an iPhone's Home Screen, the status bar's clock and battery draw over the top bar's inset in
+ * white (layout.tsx: black-translucent; iOS has no dark-ink style that keeps the page under the bar). The
+ * light themes lay a band of their own ink under them; the dark themes' bars already carry white words. The
+ * band is the inset's height, so nowhere else (a browser tab, Android, a computer) shows it.
+ */
+@media (max-width: 767.98px) and (display-mode: standalone) {
+  .tokens:is(
+      [data-theme="noon"],
+      [data-theme="paper"],
+      [data-theme="chalk"],
+      [data-theme="harvest"],
+      [data-theme="peppermint"]
+    )
+    .bar {
+    background:
+      linear-gradient(var(--text), var(--text)) top / 100% env(safe-area-inset-top, 0px) no-repeat,
+      var(--bar-bg, var(--surface));
+  }
+}
+
+/*
  * A phone's top row, when it runs past the screen: its cut edge fades, so it
  * reads as more to swipe to rather than a word cut short. The fades follow the
  * row's own scroll; a row that fits has no scroll to follow, so nothing fades.
