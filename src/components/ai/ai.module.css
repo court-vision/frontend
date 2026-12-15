@@ -1899,3 +1899,12 @@
     white-space: normal;
   }
 }
+
+/* The smallest phones (under 360 px): tighter segments, so the pane switch and the Chat button share
+   the header's line */
+@media (max-width: 359.98px) {
+  .paneHead [role="radio"] {
+    padding: 0 6px;
+    letter-spacing: 0;
+  }
+}

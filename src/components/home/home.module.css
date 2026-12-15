@@ -1471,3 +1471,13 @@
     flex-direction: column;
   }
 }
+
+/* Phones: a section head's note gives way to its label ("Activity", "Today") with an ellipsis, so the
+   team's page never scrolls sideways */
+@media (max-width: 767.98px) {
+  .secHead > span + span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
