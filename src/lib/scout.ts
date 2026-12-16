@@ -938,3 +938,27 @@ export function fmtPctDot(p: number): string {
 export function gameFocus(date: string, gameId: string | null | undefined, away: string, home: string): Focus {
   return { kind: "game", date, gameId: gameId || `${away}@${home}` };
 }
+
+/**
+ * A win chance as the side it favours: "SAS 72%" for a home chance of 0.72 with SAS at home, the
+ * visitors' share when it is under a half. `team` is null at an even chance; null overall without one.
+ */
+export function favoured(homeChance: number | null | undefined, away: string, home: string): { team: string | null; pct: number } | null {
+  if (homeChance == null || !Number.isFinite(homeChance)) return null;
+  const pct = Math.round(Math.min(1, Math.max(0, homeChance)) * 100);
+  if (pct === 50) return { team: null, pct };
+  return pct > 50 ? { team: home, pct } : { team: away, pct: 100 - pct };
+}
+
+/** The index of the time in `times` (ascending) nearest `t`; ties go to the earlier one. -1 when empty. */
+export function nearestTime(times: readonly number[], t: number): number {
+  if (!times.length) return -1;
+  let lo = 0;
+  let hi = times.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (times[mid] < t) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo > 0 && t - times[lo - 1] <= times[lo] - t ? lo - 1 : lo;
+}

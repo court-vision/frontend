@@ -15162,6 +15162,18 @@
             "title": "Home Score",
             "type": "integer"
           },
+          "home_win_chance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The home side's chance to win at this snapshot, 0 to 1 (the features service's model); null where it couldn't be worked out",
+            "title": "Home Win Chance"
+          },
           "period": {
             "anyOf": [
               {
@@ -15180,7 +15192,8 @@
           "game_clock",
           "home_score",
           "away_score",
-          "game_status"
+          "game_status",
+          "home_win_chance"
         ],
         "title": "GameScoreSnapshot",
         "type": "object"

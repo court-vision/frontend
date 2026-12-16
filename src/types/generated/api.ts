@@ -9006,6 +9006,11 @@ export interface components {
             game_status: number;
             /** Home Score */
             home_score: number;
+            /**
+             * Home Win Chance
+             * @description The home side's chance to win at this snapshot, 0 to 1 (the features service's model); null where it couldn't be worked out
+             */
+            home_win_chance: number | null;
             /** Period */
             period: number | null;
         };
