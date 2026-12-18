@@ -64,7 +64,7 @@ export function ThisDevice({ model }: { model: AccountModel }) {
   const pick = (delivery: Delivery) =>
     run("delivery", async () => {
       await model.setDelivery(delivery);
-      toast.success(deliveryToast(delivery));
+      toast.success(deliveryToast(delivery, state?.devices.length ?? 0));
     });
 
   return (
@@ -133,7 +133,9 @@ export function ThisDevice({ model }: { model: AccountModel }) {
                   aria-checked={state.delivery === c.value}
                   className={`${dk.seg} ${state.delivery === c.value ? dk.segOn : ""}`}
                   disabled={busy != null}
-                  onClick={() => state.delivery !== c.value && void pick(c.value)}
+                  // Email stays clickable while it shows: an account that never picked reads as Email,
+                  // and tapping it records the pick, so a first device turning push on keeps it.
+                  onClick={() => (state.delivery !== c.value || c.value === "email") && void pick(c.value)}
                 >
                   {state.delivery === c.value ? <span className={dk.segPill} /> : null}
                   <span className={dk.segLabel}>{c.label}</span>

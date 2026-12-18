@@ -16,7 +16,7 @@ export function deliveryHelp(delivery: Delivery, devices: number): string {
   if (delivery === "email") {
     return devices
       ? "Email only: devices with push on get nothing until you pick Push or Both."
-      : "Email only. Turning push on in a device makes it Both, unless you picked Email here.";
+      : "Email only. Turning push on in a device makes it Both, unless you tap Email here first.";
   }
   if (delivery === "push") {
     return devices
@@ -26,8 +26,11 @@ export function deliveryHelp(delivery: Delivery, devices: number): string {
   return devices ? "Email, and push to every device with push on." : "Email, and push once a device turns it on.";
 }
 
-export function deliveryToast(delivery: Delivery): string {
-  return delivery === "email" ? "Alerts now come by email only" : delivery === "push" ? "Alerts now come by push" : "Alerts now come by email and push";
+/** The line after a pick: the choice saved, and what it means while no device has push on. */
+export function deliveryToast(delivery: Delivery, devices: number): string {
+  if (delivery === "email") return devices ? "Saved: alerts come by email only" : "Saved: email only, even once a device turns push on";
+  if (delivery === "push") return devices ? "Saved: alerts come by push" : "Saved: Push. Alerts email until a device turns push on";
+  return devices ? "Saved: alerts come by email and push" : "Saved: Both. Alerts email, and push once a device turns it on";
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

@@ -648,7 +648,8 @@ export function useDemoAccount(): AccountModel {
     usePrefs: useDemoPrefs,
     savePrefs: async (prefs) => {
       await wait(300);
-      set({ prefs });
+      // A sheet save leaves delivery out (the This device card owns it), as the live route keeps it.
+      set((s) => ({ prefs: { ...prefs, delivery: prefs.delivery ?? s.prefs.delivery } }));
       toast.success("Settings saved (demo)");
     },
     useTeamPrefs: useDemoTeamPrefs,
