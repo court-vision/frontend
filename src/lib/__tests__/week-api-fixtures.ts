@@ -87,6 +87,7 @@ function lineupPlayer(s: Spec, day: number, now: string | null): LineupPlayer {
     value_kind: "fpts",
     value_source: "rolling",
     live_season: null,
+    live_night: null,
   };
 }
 

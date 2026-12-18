@@ -17779,6 +17779,17 @@
             "title": "Lineup Slot Id",
             "type": "integer"
           },
+          "live_night": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Night"
+          },
           "live_season": {
             "anyOf": [
               {
@@ -17877,7 +17888,8 @@
           "avg_points",
           "value_kind",
           "value_source",
-          "live_season"
+          "live_season",
+          "live_night"
         ],
         "title": "LineupPlayer",
         "type": "object"

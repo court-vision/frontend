@@ -26,8 +26,11 @@ export type ScoringFormat = "points" | "categories";
  */
 export type ValueKind = "fpts" | "cat_value";
 
-/** Where `avg_points` came from; "baseline" = last season's per-game line (no games this season yet). */
-export type ValueSource = "rolling" | "recent" | "baseline";
+/**
+ * Where `avg_points` came from: the pricing engine's per-game price (since the backend's Rust plan
+ * step 7e); null when the engine doesn't price him, and his figure is 0.
+ */
+export type ValueSource = "engine";
 
 export type CategoryWinMode = "each_category" | "most_categories";
 

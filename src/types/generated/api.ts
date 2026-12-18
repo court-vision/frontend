@@ -9941,6 +9941,8 @@ export interface components {
             lineup_slot: string;
             /** Lineup Slot Id */
             lineup_slot_id: number;
+            /** Live Night */
+            live_night: number | null;
             /** Live Season */
             live_season: number | null;
             /**

@@ -62,6 +62,7 @@ function player(
     value_kind: "fpts",
     value_source: "rolling",
     live_season: null,
+    live_night: null,
   };
 }
 
