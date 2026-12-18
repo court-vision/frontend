@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
@@ -92,12 +93,36 @@ export function usePushStateQuery() {
   });
 }
 
-/** This browser's push (read in the browser only; nothing to ask the server). */
+/**
+ * This browser's push (read in the browser only; nothing to ask the server). Read again whenever
+ * the card opens, the app comes back to the front, or the site's notification permission changes:
+ * someone told to allow notifications in Settings comes back to a card that knows they did.
+ */
 export function useBrowserPushQuery() {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    let status: PermissionStatus | null = null;
+    let gone = false;
+    const reread = () => void queryClient.invalidateQueries({ queryKey: notificationKeys.pushBrowser() });
+    navigator.permissions
+      ?.query({ name: "notifications" })
+      .then((s) => {
+        if (gone) return;
+        status = s;
+        s.addEventListener("change", reread);
+      })
+      .catch(() => {}); // a browser without the Permissions API still re-reads on focus
+    return () => {
+      gone = true;
+      status?.removeEventListener("change", reread);
+    };
+  }, [queryClient]);
   return useQuery({
     queryKey: notificationKeys.pushBrowser(),
     queryFn: readBrowserPush,
-    staleTime: Infinity,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
     retry: false,
   });
 }
