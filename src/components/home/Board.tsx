@@ -248,7 +248,12 @@ function TapeStrip({ data, tape, now, tz, severity }: { data: TeamsOverviewData;
   if (tape.seats.final) tonight.push(`${tape.seats.final} final`);
 
   const matchups = data.teams.filter((t) => t.matchup);
-  const favored = matchups.filter((t) => (t.matchup!.win_chance != null ? t.matchup!.win_chance > 0.5 : t.matchup!.your_projected > t.matchup!.opponent_projected)).length;
+  // The chance when there is one, else the projected finals; neither (no prices) is not favored
+  const favored = matchups.filter((t) => {
+    const m = t.matchup!;
+    if (m.win_chance != null) return m.win_chance > 0.5;
+    return m.your_projected != null && m.opponent_projected != null && m.your_projected > m.opponent_projected;
+  }).length;
 
   return (
     <div className={s.tape}>
@@ -337,6 +342,9 @@ function TeamRow({ team, demo, picked, last, now, tz, games, doors, onPick }: Ro
   const margin = m ? m.your_score - m.opponent_score : 0;
   const strip = () => weekEl(team.team_id);
   const chance = chanceText(m?.win_chance);
+  // A points league's projected finals; none when the engine couldn't price the rosters
+  const proj = !cats && m?.your_projected != null && m.opponent_projected != null
+    ? `proj ${whole(m.your_projected)}–${whole(m.opponent_projected)}` : null;
 
   return (
     <div
@@ -387,10 +395,11 @@ function TeamRow({ team, demo, picked, last, now, tz, games, doors, onPick }: Ro
               {m.win_chance != null ? (
                 <>
                   <b>{Math.round(m.win_chance * 100)}%</b>
-                  {cats ? " to win the week" : <><span className={s.toWin}> to win</span> · </>}
+                  {cats ? " to win the week" : <span className={s.toWin}> to win</span>}
+                  {proj ? " · " : null}
                 </>
               ) : null}
-              {cats ? null : `proj ${whole(m.your_projected)}–${whole(m.opponent_projected)}`}
+              {proj}
             </span>
           ) : null}
         </div>

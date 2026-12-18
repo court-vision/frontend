@@ -190,6 +190,7 @@ export function current(opts: { categories?: boolean; mine?: Spec[]; theirs?: Sp
     scoring_period_source: "provider",
     scoring_format: cats ? "categories" : "points",
     settings_synced: true,
+    projection_available: true,
     your_team: {
       team_id: 3, team_name: "Sample Points Team", current_score: cats ? 5 : 211.5, projected_score: 640.2,
       roster: (opts.mine ?? MINE).map(matchupPlayer), categories: null,
@@ -224,6 +225,7 @@ export function live(
     matchup_period_start: from.matchup_period_start,
     matchup_period_end: from.matchup_period_end,
     game_date: DATES[TODAY],
+    projection_available: from.projection_available,
     baseline_stale_days: 0,
     scoring_format: from.scoring_format,
     settings_synced: from.settings_synced,

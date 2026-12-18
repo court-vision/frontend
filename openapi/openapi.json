@@ -18667,6 +18667,11 @@
             "title": "Projected Winner",
             "type": "string"
           },
+          "projection_available": {
+            "default": true,
+            "title": "Projection Available",
+            "type": "boolean"
+          },
           "provider_read_ms": {
             "anyOf": [
               {
@@ -18710,7 +18715,8 @@
           "settings_synced",
           "category_comparison",
           "live_age_ms",
-          "provider_read_ms"
+          "provider_read_ms",
+          "projection_available"
         ],
         "title": "LiveMatchupData",
         "type": "object"
@@ -20123,6 +20129,11 @@
             "title": "Projected Winner",
             "type": "string"
           },
+          "projection_available": {
+            "default": true,
+            "title": "Projection Available",
+            "type": "boolean"
+          },
           "schedule_week": {
             "anyOf": [
               {
@@ -20187,7 +20198,8 @@
           "scoring_format",
           "settings_synced",
           "category_comparison",
-          "projected_category_comparison"
+          "projected_category_comparison",
+          "projection_available"
         ],
         "title": "MatchupData",
         "type": "object"
@@ -23238,8 +23250,15 @@
             "type": "string"
           },
           "opponent_projected": {
-            "title": "Opponent Projected",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opponent Projected"
           },
           "opponent_score": {
             "title": "Opponent Score",
@@ -23270,8 +23289,15 @@
             "title": "Win Chance"
           },
           "your_projected": {
-            "title": "Your Projected",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Your Projected"
           },
           "your_score": {
             "title": "Your Score",

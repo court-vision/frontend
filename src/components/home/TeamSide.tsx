@@ -353,7 +353,12 @@ export function TeamSide({ team, duel, duelLoading, activity, last, now, tz, gam
           </div>
           <div className={s.m} style={{ marginTop: 6 }}>
             {m.win_chance != null ? `${Math.round(m.win_chance * 100)}% · ` : ""}
-            {cats ? "categories" : `proj ${Math.round(m.your_projected).toLocaleString("en-US")}–${Math.round(m.opponent_projected).toLocaleString("en-US")}`} · vs {m.opponent_name}
+            {cats
+              ? "categories · "
+              : m.your_projected != null && m.opponent_projected != null
+                ? `proj ${Math.round(m.your_projected).toLocaleString("en-US")}–${Math.round(m.opponent_projected).toLocaleString("en-US")} · `
+                : ""}
+            vs {m.opponent_name}
           </div>
         </div>
       ) : null}

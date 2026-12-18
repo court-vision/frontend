@@ -10223,6 +10223,11 @@ export interface components {
             projected_margin: number;
             /** Projected Winner */
             projected_winner: string;
+            /**
+             * Projection Available
+             * @default true
+             */
+            projection_available: boolean;
             /** Provider Read Ms */
             provider_read_ms: number | null;
             /**
@@ -10653,6 +10658,11 @@ export interface components {
             projected_margin: number;
             /** Projected Winner */
             projected_winner: string;
+            /**
+             * Projection Available
+             * @default true
+             */
+            projection_available: boolean;
             /** Schedule Week */
             schedule_week: number | null;
             /**
@@ -11660,7 +11670,7 @@ export interface components {
             /** Opponent Name */
             opponent_name: string;
             /** Opponent Projected */
-            opponent_projected: number;
+            opponent_projected: number | null;
             /** Opponent Score */
             opponent_score: number;
             /**
@@ -11674,7 +11684,7 @@ export interface components {
             /** Win Chance */
             win_chance: number | null;
             /** Your Projected */
-            your_projected: number;
+            your_projected: number | null;
             /** Your Score */
             your_score: number;
         };
