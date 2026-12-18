@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, Info, Loader2, XCircle } from "lucide-reac
 import { Snowfall } from "./Christmas";
 import { LeafFall } from "./FallLeaves";
 import { themeChristmas, themeLeaves } from "./themes";
+import { useHealViewport } from "./useHealViewport";
 import { useDeskScheme, useDeskTheme } from "./useDeskTheme";
 import dk from "./desk.module.css";
 
@@ -27,6 +28,8 @@ export function DeskFrame({ className, children }: { className?: string; childre
   useEffect(() => {
     void useDeskTheme.persist.rehydrate();
   }, []);
+  // A Home Screen app on iOS: the frame keeps to the whole screen after the keyboard has been up
+  useHealViewport(el);
   return (
     <div ref={setEl} className={`${dk.root} ${dk.tokens} ${className ?? ""}`} data-theme={theme}>
       <PortalContext.Provider value={el}>{children}</PortalContext.Provider>
