@@ -248,11 +248,12 @@ function TapeStrip({ data, tape, now, tz, severity }: { data: TeamsOverviewData;
   if (tape.seats.final) tonight.push(`${tape.seats.final} final`);
 
   const matchups = data.teams.filter((t) => t.matchup);
-  // The chance when there is one, else the projected finals; neither (no prices) is not favored
-  const favored = matchups.filter((t) => {
+  // The chance when there is one, else the projected finals. A matchup with neither (the engine
+  // couldn't price it) is no prediction, so it counts on neither side.
+  const predicted = matchups.filter((t) => t.matchup!.win_chance != null || (t.matchup!.your_projected != null && t.matchup!.opponent_projected != null));
+  const favored = predicted.filter((t) => {
     const m = t.matchup!;
-    if (m.win_chance != null) return m.win_chance > 0.5;
-    return m.your_projected != null && m.opponent_projected != null && m.your_projected > m.opponent_projected;
+    return m.win_chance != null ? m.win_chance > 0.5 : m.your_projected! > m.opponent_projected!;
   }).length;
 
   return (
@@ -279,7 +280,7 @@ function TapeStrip({ data, tape, now, tz, severity }: { data: TeamsOverviewData;
         label="Matchups"
         value={matchups.length ? `${tape.ahead} ahead` : "—"}
         small={matchups.length ? `${tape.behind} behind${tape.level ? ` · ${tape.level} level` : ""}` : null}
-        sub={matchups.length ? `${favored} of ${matchups.length} projected to win` : "no matchups this week"}
+        sub={!matchups.length ? "no matchups this week" : predicted.length ? `${favored} of ${predicted.length} projected to win` : "no projections just now"}
       />
       <Tile
         label="Season"
