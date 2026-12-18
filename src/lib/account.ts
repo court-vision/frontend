@@ -73,7 +73,8 @@ export function sameFocus(a: AccountFocus, b: AccountFocus): boolean {
 // Settings: notifications, and AI and automation
 // ---------------------------------------------------------------------------
 
-export type PrefField = keyof NotificationPreference;
+/** A setting a sheet edits, for the account or a team (how alerts go out is the account's alone). */
+export type PrefField = Exclude<keyof NotificationPreference, "delivery">;
 
 /**
  * The two kinds of setting, each on its own sheet. They share one stored
@@ -122,6 +123,18 @@ export function hasOwn(override: NotificationTeamPreference | null | undefined, 
 /** The write that gives a team its own `fields`, taken from `prefs`; its other settings stay as they are. */
 export function ownPatch(prefs: NotificationPreference, fields: PrefFields): NotificationTeamPreferenceRequest {
   return Object.fromEntries(fields.map((f) => [f, prefs[f]])) as NotificationTeamPreferenceRequest;
+}
+
+/**
+ * The account's settings as a sheet saves them: the stored set with the sheet's own fields from the
+ * draft, and without how alerts go out (`delivery`), which only the This device card writes. Sent back
+ * as read, it would store "email" for an account that never picked one, and its first device to turn
+ * push on would then leave it on email instead of making it Both.
+ */
+export function accountSave(base: NotificationPreference, draft: NotificationPreference, fields: PrefFields): NotificationPreference {
+  const out = { ...base, ...ownPatch(draft, fields) } as NotificationPreference;
+  delete out.delivery;
+  return out;
 }
 
 /**

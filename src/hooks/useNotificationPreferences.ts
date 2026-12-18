@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api";
+import { readBrowserPush } from "@/lib/push";
 import type {
   NotificationPreference,
   NotificationTeamPreferenceRequest,
@@ -10,6 +11,10 @@ import type {
 export const notificationKeys = {
   all: ["notifications"] as const,
   preferences: () => [...notificationKeys.all, "preferences"] as const,
+  /** The account's push (its devices, how alerts go out); `pushBrowser` sits under it. */
+  push: () => [...notificationKeys.all, "push"] as const,
+  /** This browser's push: support, permission, its subscription. */
+  pushBrowser: () => [...notificationKeys.all, "push", "browser"] as const,
 };
 
 export function useNotificationPreferencesQuery() {
@@ -73,5 +78,26 @@ export function useDeleteTeamPreferenceMutation() {
       toast.success("Team override removed. Using global defaults.");
       queryClient.invalidateQueries({ queryKey: [...notificationKeys.all, "team-preferences"] });
     },
+  });
+}
+
+/** The account's push: the server's switch and key, how alerts go out, the devices with push on. */
+export function usePushStateQuery() {
+  const { getToken, isSignedIn } = useAuth();
+  return useQuery({
+    queryKey: notificationKeys.push(),
+    queryFn: () => apiClient.getPushState(getToken),
+    enabled: isSignedIn === true,
+    staleTime: 1000 * 60,
+  });
+}
+
+/** This browser's push (read in the browser only; nothing to ask the server). */
+export function useBrowserPushQuery() {
+  return useQuery({
+    queryKey: notificationKeys.pushBrowser(),
+    queryFn: readBrowserPush,
+    staleTime: Infinity,
+    retry: false,
   });
 }

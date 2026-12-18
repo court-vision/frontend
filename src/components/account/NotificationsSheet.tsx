@@ -4,6 +4,7 @@ import { alertMinutes, NOTIFICATION_FIELDS, notificationSummary, type AccountFoc
 import type { AccountModel } from "./model";
 import { Toggle } from "./blocks";
 import { AccountSettings, TeamSettings, type FieldsProps, type SettingsKind } from "./SettingsBlocks";
+import { ThisDevice } from "./ThisDevice";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
 
@@ -67,7 +68,10 @@ const NOTIFICATIONS: SettingsKind = {
   own: "own settings",
 };
 
-/** Notifications: the email before tip-off, one setting for the account, and a team's own where it differs. */
+/**
+ * Notifications: push alerts on this device and how alerts go out, then the alert before tip-off, one
+ * setting for the account, and a team's own where it differs.
+ */
 export function NotificationsSheet({ model, onOpen }: { model: AccountModel; onOpen: (focus: AccountFocus) => void }) {
   return (
     <div className={s.sheetInner}>
@@ -75,11 +79,12 @@ export function NotificationsSheet({ model, onOpen }: { model: AccountModel; onO
         <div className={s.headBody}>
           <span className={s.headTitle}>Notifications</span>
           <span className={s.headSub}>
-            An email before the night&apos;s first tip-off when your lineup has a hole: a starter who is out or has no game while a bench player does. One setting for the account; any team can have its own.
+            An email before the night&apos;s first tip-off when your lineup has a hole: a starter who is out or has no game while a bench player does. One setting for the account; any team can have its own. Every alert can also come as a push notification, on devices where you turn push on.
           </span>
         </div>
       </header>
 
+      <ThisDevice model={model} />
       <AccountSettings model={model} kind={NOTIFICATIONS} onOpen={onOpen} />
       <TeamSettings model={model} kind={NOTIFICATIONS} onOpen={onOpen} />
     </div>

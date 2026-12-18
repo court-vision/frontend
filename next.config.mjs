@@ -36,6 +36,16 @@ const nextConfig = {
           },
         ],
       },
+      {
+        // The push alerts service worker (public/sw.js): never from a cache, so a fixed worker reaches
+        // every browser on its next check, and it may load nothing but itself
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
     ];
   },
 };

@@ -5,7 +5,15 @@
  */
 import type { AiActing, AiAutopilotChange, AiAutopilotTeam, AiFeatures } from "@/types/ai";
 import type { EspnAccountTeam, ProviderConnection } from "@/types/connections";
-import type { NotificationPreference, NotificationTeamPreference, NotificationTeamPreferenceRequest } from "@/types/notifications";
+import type { BrowserPush } from "@/lib/push";
+import type {
+  Delivery,
+  NotificationPreference,
+  NotificationTeamPreference,
+  NotificationTeamPreferenceRequest,
+  PushState,
+  PushTestResult,
+} from "@/types/notifications";
 import type { LeagueDetail, LeagueInfoRequest, ScoringPreview, TeamResponseData } from "@/types/team";
 import type { YahooLeague, YahooTeam } from "@/types/yahoo";
 
@@ -100,6 +108,20 @@ export interface AccountModel extends AddTeamModel {
   /** Writes only the fields sent; a null hands that field back to the account's. */
   saveTeamPrefs: (teamId: number, data: NotificationTeamPreferenceRequest) => Promise<void>;
   clearTeamPrefs: (teamId: number) => Promise<void>;
+
+  // ---- push alerts (Notifications' This device card)
+  /** The account's push: the server's switch and key, how alerts go out, its devices. A hook. */
+  usePush: () => Loaded<PushState>;
+  /** This browser: whether it can get push, its permission, its subscription. A hook. */
+  useThisBrowser: () => Loaded<BrowserPush>;
+  /** Ask this browser for push and store its subscription as `label`; the account's push after. Throws with the refusal. */
+  turnOnPush: (publicKey: string, label: string) => Promise<PushState>;
+  /** Turn push off for a device; `here` when it is this browser, which also drops its subscription. */
+  turnOffPush: (endpoint: string, here: boolean) => Promise<void>;
+  /** A test push to one device, or with null every device: what became of it and the server's line. */
+  testPush: (endpoint: string | null) => Promise<{ result: PushTestResult; message: string }>;
+  /** How the account's alerts go out. */
+  setDelivery: (delivery: Delivery) => Promise<void>;
 
   // ---- Dime (the Dime block of AI and automation)
   /** Dime's teams, the server's switches and the AI features; nothing without CV AI. A hook: call it unconditionally. */

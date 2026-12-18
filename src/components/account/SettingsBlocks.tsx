@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { userMessage } from "@/lib/api-error";
-import { clearPatch, effectivePrefs, hasOwn, ownPatch, teamName, type AccountFocus, type PrefFields } from "@/lib/account";
+import { accountSave, clearPatch, effectivePrefs, hasOwn, ownPatch, teamName, type AccountFocus, type PrefFields } from "@/lib/account";
 import type { NotificationPreference, NotificationTeamPreference } from "@/types/notifications";
 import type { TeamResponseData } from "@/types/team";
 import type { AccountModel } from "./model";
@@ -51,8 +51,8 @@ export function AccountSettings({ model, kind, onOpen }: { model: AccountModel; 
     setSaving(true);
     setError(null);
     try {
-      // The stored set as it is, with only this sheet's fields from the draft.
-      await model.savePrefs({ ...base, ...ownPatch(draft, kind.fields) } as NotificationPreference);
+      // The stored set as it is, with only this sheet's fields from the draft (and never the delivery).
+      await model.savePrefs(accountSave(base, draft, kind.fields));
       setDraft(null);
     } catch (e) {
       setError(userMessage(e, "The settings were not saved"));

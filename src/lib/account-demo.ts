@@ -6,10 +6,11 @@
  */
 import type { AiActing, AiAutomationName, AiAutopilotChange, AiAutopilotTeam, AiFeatures, AiLevel } from "@/types/ai";
 import type { EspnAccountTeam, ProviderConnection } from "@/types/connections";
-import type { DailyActionsLevel, LateScratchLevel, NotificationPreference, NotificationTeamPreference } from "@/types/notifications";
+import type { DailyActionsLevel, LateScratchLevel, NotificationPreference, NotificationTeamPreference, PushDevice } from "@/types/notifications";
 import type { LeagueDetail, LeagueSummary, TeamResponseData } from "@/types/team";
 import type { YahooLeague, YahooTeam } from "@/types/yahoo";
 import type { Capabilities } from "./account";
+import type { BrowserPush } from "./push";
 import { AI_ROWS, ROW_LABEL, LEVEL_LABEL, lineupLevel, lineupPrefs, offersAi, tableOf } from "./ai-autonomy";
 
 export const DEMO_NOW = Date.parse("2026-10-09T15:00:00Z");
@@ -221,6 +222,8 @@ export const DEMO_PREFS: NotificationPreference = {
   late_scratch_level: "off",
   daily_actions_level: "off",
   email: null,
+  // The laptop below turned push on, which made the account Both
+  delivery: "both",
 };
 
 export const DEMO_TEAM_PREFS: NotificationTeamPreference[] = [
@@ -228,6 +231,22 @@ export const DEMO_TEAM_PREFS: NotificationTeamPreference[] = [
   { team_id: 2, has_override: true, lineup_alerts_enabled: true, alert_benched_starters: null, alert_active_non_playing: null, alert_injured_active: null, alert_minutes_before: 45, auto_lineup_enabled: true, late_scratch_level: "act", daily_actions_level: null, email: null },
   { team_id: 3, has_override: false, lineup_alerts_enabled: null, alert_benched_starters: null, alert_active_non_playing: null, alert_injured_active: null, alert_minutes_before: null, auto_lineup_enabled: null, late_scratch_level: null, daily_actions_level: null, email: null },
 ];
+
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+
+/** Another device of the demo account with push alerts on (a computer; this browser starts off). */
+export const DEMO_PUSH_DEVICES: PushDevice[] = [
+  { id: 1, endpoint: "https://fcm.googleapis.com/fcm/send/demo-laptop", label: "Mac · Chrome", created_at: daysAgo(6), last_sent_at: daysAgo(1), failures: 0 },
+];
+
+/** This browser in the demo: push works, and turning it on asks nothing of the real browser. */
+export const DEMO_THIS_BROWSER: BrowserPush & { demoEndpoint: string } = {
+  support: "ok",
+  permission: "default",
+  endpoint: null,
+  label: "This browser",
+  demoEndpoint: "https://web.push.apple.com/demo-this-browser",
+};
 
 export const DEMO_USER = { name: "Demo Manager", email: "demo@courtvision.dev", imageUrl: null as string | null };
 

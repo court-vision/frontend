@@ -1520,6 +1520,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/notifications/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Push
+         * @description The account's push: whether the server can send it, the key a browser subscribes with, how its
+         *     alerts go out (Email, Push or Both) and the devices that turned push on.
+         */
+        get: operations["get_push_v1_internal_notifications_push_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/notifications/push/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Push Device
+         * @description Turn push on in this browser: store its subscription. The endpoint is the device, so the same
+         *     browser subscribing again replaces its row (another account's included: the browser is now this
+         *     one's, and starts afresh). The first device of an account that never picked a delivery sets Both,
+         *     so nothing it got by email stops; the account keeps this device and its newest others, up to
+         *     MAX_PUSH_DEVICES.
+         */
+        post: operations["add_push_device_v1_internal_notifications_push_devices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/notifications/push/devices/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Push Device
+         * @description Turn push off for one of the account's devices (the browser unsubscribes itself). The delivery
+         *     stays as chosen: Push with no device left emails.
+         */
+        post: operations["remove_push_device_v1_internal_notifications_push_devices_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/notifications/push/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Push
+         * @description Send a test notification to one device (its endpoint) or every device of the account. A device
+         *     its push service reports gone is dropped, as an alert's would be.
+         */
+        post: operations["test_push_v1_internal_notifications_push_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/internal/notifications/team-preferences": {
         parameters: {
             query?: never;
@@ -11396,6 +11483,8 @@ export interface components {
             auto_lineup_enabled?: boolean;
             /** Daily Actions Level */
             daily_actions_level?: ("off" | "act") | null;
+            /** Delivery */
+            delivery?: ("email" | "push" | "both") | null;
             /** Email */
             email?: string | null;
             /** Late Scratch Level */
@@ -11442,6 +11531,12 @@ export interface components {
              * @enum {string}
              */
             daily_actions_level: "off" | "act";
+            /**
+             * Delivery
+             * @default email
+             * @enum {string}
+             */
+            delivery: "email" | "push" | "both";
             /** Email */
             email: string | null;
             /**
@@ -12882,6 +12977,131 @@ export interface components {
              */
             created: boolean;
             data: components["schemas"]["ProviderConnectionInfo"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /**
+         * PushDeviceReq
+         * @description A browser turning push alerts on: its PushSubscription (`subscription.toJSON()`'s endpoint
+         *     and keys) and what to call it.
+         */
+        PushDeviceReq: {
+            /** Auth */
+            auth: string;
+            /** Endpoint */
+            endpoint: string;
+            /** Label */
+            label?: string | null;
+            /** P256Dh */
+            p256dh: string;
+        };
+        /**
+         * PushDeviceResp
+         * @description A device that turned push alerts on. `endpoint` lets a page tell its own browser's row.
+         */
+        PushDeviceResp: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Endpoint */
+            endpoint: string;
+            /**
+             * Failures
+             * @default 0
+             */
+            failures: number;
+            /** Id */
+            id: number;
+            /** Label */
+            label: string | null;
+            /** Last Sent At */
+            last_sent_at: string | null;
+        };
+        /**
+         * PushEndpointReq
+         * @description One of the user's devices, by its PushSubscription endpoint.
+         */
+        PushEndpointReq: {
+            /** Endpoint */
+            endpoint: string;
+        };
+        /**
+         * PushStateResp
+         * @description The account's push: whether the server can send it, the key a browser subscribes with, how
+         *     alerts go out, and its devices.
+         */
+        PushStateResp: {
+            /**
+             * Delivery
+             * @default email
+             * @enum {string}
+             */
+            delivery: "email" | "push" | "both";
+            /** Devices */
+            devices: components["schemas"]["PushDeviceResp"][];
+            /** Enabled */
+            enabled: boolean;
+            /** Public Key */
+            public_key: string | null;
+        };
+        /**
+         * PushStateResponse
+         * @description API response wrapper for the account's push state.
+         */
+        PushStateResponse: {
+            data: components["schemas"]["PushStateResp"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /**
+         * PushTestReq
+         * @description A test push: to one device (its endpoint), or left out, to every device.
+         */
+        PushTestReq: {
+            /** Endpoint */
+            endpoint?: string | null;
+        };
+        /**
+         * PushTestResp
+         * @description What became of a test push: devices a push service took it for, failed, and dropped as gone.
+         */
+        PushTestResp: {
+            /** Devices */
+            devices: components["schemas"]["PushDeviceResp"][];
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /**
+             * Gone
+             * @default 0
+             */
+            gone: number;
+            /**
+             * Sent
+             * @default 0
+             */
+            sent: number;
+        };
+        /**
+         * PushTestResponse
+         * @description API response wrapper for a test push.
+         */
+        PushTestResponse: {
+            data: components["schemas"]["PushTestResp"] | null;
             /** Error Code */
             error_code: string | null;
             /** Message */
@@ -18169,6 +18389,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationPreferenceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_push_v1_internal_notifications_push_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushStateResponse"];
+                };
+            };
+        };
+    };
+    add_push_device_v1_internal_notifications_push_devices_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushDeviceReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_push_device_v1_internal_notifications_push_devices_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushEndpointReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushStateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_push_v1_internal_notifications_push_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushTestReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushTestResponse"];
                 };
             };
             /** @description Validation Error */

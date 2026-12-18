@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth, useClerk, useUser } from "@clerk/nextjs";
 import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -8,8 +8,11 @@ import { create } from "zustand";
 import { useAiCheckinsQuery, useAiUsageQuery, useSetAiAutopilot, useSetAiFeatures } from "@/hooks/useAi";
 import { useConnectEspnMutation, useConnectionsQuery, useDeleteConnectionMutation, useEspnAccountTeamsQuery, useVerifyConnectionMutation } from "@/hooks/useConnections";
 import {
+  notificationKeys,
+  useBrowserPushQuery,
   useDeleteTeamPreferenceMutation,
   useNotificationPreferencesQuery,
+  usePushStateQuery,
   useTeamNotificationPreferencesQuery,
   useUpdateNotificationPreferencesMutation,
   useUpsertTeamPreferenceMutation,
@@ -22,10 +25,13 @@ import { userMessage } from "@/lib/api-error";
 import { scoringLabel } from "@/lib/category-format";
 import { seasonLabel } from "@/lib/account";
 import { autopilotLive } from "@/lib/ai-autonomy";
+import { browserEnv, deviceLabel, pushSupport, subscribeBrowser, unsubscribeBrowser, type BrowserPush } from "@/lib/push";
 import {
   DEMO_ACCOUNT_TEAMS,
   DEMO_CONNECTIONS,
   DEMO_PREFS,
+  DEMO_PUSH_DEVICES,
+  DEMO_THIS_BROWSER,
   DEMO_TEAMS,
   DEMO_TEAM_PREFS,
   DEMO_USER,
@@ -43,7 +49,7 @@ import {
 import { useUIStore } from "@/stores/useUIStore";
 import type { AiFeatures } from "@/types/ai";
 import type { EspnAccountTeam, ProviderConnection } from "@/types/connections";
-import type { NotificationPreference, NotificationTeamPreference, NotificationTeamPreferenceRequest } from "@/types/notifications";
+import type { NotificationPreference, NotificationTeamPreference, NotificationTeamPreferenceRequest, PushDevice, PushState } from "@/types/notifications";
 import type { LeagueDetail, LeagueInfoRequest, TeamResponseData } from "@/types/team";
 import type { YahooLeague, YahooTeam } from "@/types/yahoo";
 import type { AccountModel, AddTeamModel, DimeState, Loaded, ModelStatus } from "./model";
@@ -67,6 +73,8 @@ const useLiveYahooLeagues = (connectionId: number | null): Loaded<YahooLeague[]>
 const useLiveYahooTeams = (connectionId: number | null, leagueKey: string | null): Loaded<YahooTeam[]> => loaded(useYahooTeams(connectionId, leagueKey));
 const useLivePrefs = (): Loaded<NotificationPreference> => loaded(useNotificationPreferencesQuery());
 const useLiveTeamPrefs = (): Loaded<NotificationTeamPreference[]> => loaded(useTeamNotificationPreferencesQuery());
+const useLivePush = (): Loaded<PushState> => loaded(usePushStateQuery());
+const useLiveThisBrowser = (): Loaded<BrowserPush> => loaded(useBrowserPushQuery());
 
 /** Dime's teams, the server's switches and the features, out of the AI desk's check-ins read: only with CV AI. */
 function useLiveDime(): Loaded<DimeState> {
@@ -149,7 +157,7 @@ export function useLiveAddTeam(): AddTeamModel {
 }
 
 export function useLiveAccount(): AccountModel {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, getToken } = useAuth();
   const { user } = useUser();
   const clerk = useClerk();
   const queryClient = useQueryClient();
@@ -268,6 +276,42 @@ export function useLiveAccount(): AccountModel {
     clearTeamPrefs: async (teamId) => {
       await clearTeamPrefsAsync(teamId);
     },
+    usePush: useLivePush,
+    useThisBrowser: useLiveThisBrowser,
+    turnOnPush: async (publicKey, label) => {
+      const keys = await subscribeBrowser(publicKey);
+      try {
+        const state = await apiClient.addPushDevice(getToken, { ...keys, label });
+        queryClient.setQueryData(notificationKeys.push(), state);
+        return state;
+      } finally {
+        // The first device can turn an account that never picked to Both
+        void queryClient.invalidateQueries({ queryKey: notificationKeys.pushBrowser() });
+        void queryClient.invalidateQueries({ queryKey: notificationKeys.preferences() });
+      }
+    },
+    turnOffPush: async (endpoint, here) => {
+      queryClient.setQueryData(notificationKeys.push(), await apiClient.removePushDevice(getToken, endpoint));
+      if (here) {
+        // The server already stopped sending; a subscription the browser keeps only sits unused
+        await unsubscribeBrowser().catch(() => undefined);
+        void queryClient.invalidateQueries({ queryKey: notificationKeys.pushBrowser() });
+      }
+    },
+    testPush: async (endpoint) => {
+      const { data, message } = await apiClient.testPush(getToken, endpoint);
+      queryClient.setQueryData<PushState>(notificationKeys.push(), (old) => (old ? { ...old, devices: data.devices } : old));
+      return { result: data, message };
+    },
+    setDelivery: async (delivery) => {
+      // The stored set as it stands, so nothing else on it moves
+      const current = await apiClient.getNotificationPreferences(getToken);
+      await apiClient.updateNotificationPreferences(getToken, { ...current, delivery });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: notificationKeys.preferences() }),
+        queryClient.invalidateQueries({ queryKey: notificationKeys.push(), exact: true }),
+      ]);
+    },
     useDime: useLiveDime,
     setDime: (teamId, change) => setAutopilotAsync({ teamId, change }),
     setFeatures: async (change) => {
@@ -296,6 +340,9 @@ interface DemoState {
   accountTeams: EspnAccountTeam[];
   prefs: NotificationPreference;
   teamPrefs: NotificationTeamPreference[];
+  /** The account's push devices, and this browser's endpoint once push is on here. */
+  pushDevices: PushDevice[];
+  thisEndpoint: string | null;
   dime: DemoDime[];
   features: AiFeatures;
   selectedTeamId: number | null;
@@ -309,6 +356,8 @@ const useDemoStore = create<DemoState>()((set) => ({
   accountTeams: DEMO_ACCOUNT_TEAMS,
   prefs: DEMO_PREFS,
   teamPrefs: DEMO_TEAM_PREFS,
+  pushDevices: DEMO_PUSH_DEVICES,
+  thisEndpoint: null,
   dime: demoDime(),
   features: DEMO_FEATURES,
   selectedTeamId: 1,
@@ -333,6 +382,24 @@ const useDemoYahooTeams = (connectionId: number | null, leagueKey: string | null
   useMemo(() => ready(connectionId != null && leagueKey ? (DEMO_YAHOO_TEAMS[leagueKey] ?? []) : []), [connectionId, leagueKey]);
 const useDemoPrefs = (): Loaded<NotificationPreference> => ready(useDemoStore((s) => s.prefs));
 const useDemoTeamPrefs = (): Loaded<NotificationTeamPreference[]> => ready(useDemoStore((s) => s.teamPrefs));
+const useDemoPush = (): Loaded<PushState> => {
+  const delivery = useDemoStore((s) => s.prefs.delivery);
+  const devices = useDemoStore((s) => s.pushDevices);
+  return useMemo(() => ready<PushState>({ enabled: true, public_key: "demo", delivery: delivery ?? "email", devices }), [delivery, devices]);
+};
+const useDemoThisBrowser = (): Loaded<BrowserPush> => {
+  const endpoint = useDemoStore((s) => s.thisEndpoint);
+  // The real browser's support and name (an iPhone in Safari sees the Home Screen steps); the rest is pretend
+  const [real, setReal] = useState<Pick<BrowserPush, "support" | "label"> | null>(null);
+  useEffect(() => {
+    const env = browserEnv();
+    setReal({ support: pushSupport(env), label: deviceLabel(env.userAgent, env.maxTouchPoints, env.standalone) });
+  }, []);
+  return useMemo(
+    () => ({ ...ready<BrowserPush>({ ...DEMO_THIS_BROWSER, ...real, permission: endpoint ? "granted" : "default", endpoint }), loading: real == null }),
+    [endpoint, real]
+  );
+};
 const useDemoDime = (): Loaded<DimeState> => {
   const teams = useDemoStore((s) => s.teams);
   const dime = useDemoStore((s) => s.dime);
@@ -600,6 +667,41 @@ export function useDemoAccount(): AccountModel {
         ),
       }));
       toast.success("Back to the account's settings (demo)");
+    },
+    // Push: nothing asks the browser; the devices and the choice stay in memory
+    usePush: useDemoPush,
+    useThisBrowser: useDemoThisBrowser,
+    turnOnPush: async (_key, label) => {
+      await wait(400);
+      const endpoint = DEMO_THIS_BROWSER.demoEndpoint;
+      set((s) => ({
+        thisEndpoint: endpoint,
+        pushDevices: [
+          ...s.pushDevices.filter((d) => d.endpoint !== endpoint),
+          { id: Math.max(0, ...s.pushDevices.map((d) => d.id)) + 1, endpoint, label, created_at: new Date().toISOString(), last_sent_at: null, failures: 0 },
+        ],
+        // As the server does: the first device of an account that never picked makes it Both
+        prefs: s.prefs.delivery ? s.prefs : { ...s.prefs, delivery: "both" },
+      }));
+      const st = useDemoStore.getState();
+      return { enabled: true, public_key: "demo", delivery: st.prefs.delivery ?? "email", devices: st.pushDevices };
+    },
+    turnOffPush: async (endpoint, here) => {
+      await wait(300);
+      set((s) => ({ pushDevices: s.pushDevices.filter((d) => d.endpoint !== endpoint), thisEndpoint: here ? null : s.thisEndpoint }));
+    },
+    testPush: async (endpoint) => {
+      await wait(400);
+      const now = new Date().toISOString();
+      const hit = (d: PushDevice) => endpoint == null || d.endpoint === endpoint;
+      set((s) => ({ pushDevices: s.pushDevices.map((d) => (hit(d) ? { ...d, last_sent_at: now } : d)) }));
+      const devices = useDemoStore.getState().pushDevices;
+      const sent = devices.filter(hit).length;
+      return { result: { sent, failed: 0, gone: 0, devices }, message: `Sent to ${sent} device(s) (demo)` };
+    },
+    setDelivery: async (delivery) => {
+      await wait(300);
+      set((s) => ({ prefs: { ...s.prefs, delivery } }));
     },
     // Dime runs on every demo team: every change stays in memory, as the server would make it
     useDime: useDemoDime,
