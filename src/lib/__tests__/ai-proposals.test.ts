@@ -76,6 +76,7 @@ function board(players: [id: number, slot: number][]): LineupState {
     value_kind: "fpts",
     value_source: null,
     live_season: null,
+    live_night: null,
   });
   return {
     provider: "espn",

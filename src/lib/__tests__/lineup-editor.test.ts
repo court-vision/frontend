@@ -59,6 +59,7 @@ function player(
     value_kind: "fpts",
     value_source: null,
     live_season: null,
+    live_night: null,
     ...overrides,
   };
 }

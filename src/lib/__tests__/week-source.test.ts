@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ApiError } from "../api-error";
 import { currentFallback, racePeriod, sourceFromApi, sourceFromStreamer, weekBehindBoard } from "../week-source";
+import { avgOn } from "../week-grid";
 import type { LiveMatchupData, MatchupData, WeeklyMatchupData } from "../../types/matchup";
 import type { StreamerPlayer } from "../../types/streamer";
 import * as F from "./week-api-fixtures";
@@ -217,6 +218,21 @@ describe("each day's own ESPN roster", () => {
     const flat = sourceFromApi({ week: F.weekOf(), live: F.live(F.current()), matchup: undefined, board: boards[F.TODAY] });
     expect(flat.onRoster).toBeUndefined();
     expect(flat.arriving).toEqual([]);
+  });
+
+  test("each day's board prices its roster players for that night, and a day without a price reads the average", () => {
+    // The pricing engine's expected points each night (`live_night`): the backend's Rust plan step 7e
+    const night = (day: number) => (day === 3 ? 41.5 : day === 5 ? 12.25 : null);
+    const priced = boards.map((b, i) =>
+      b ? { ...b, players: b.players.map((p) => ({ ...p, live_night: p.player_id === F.MINE[0].id || p.player_id === pickup.id ? night(i) : null })) } : b
+    );
+    const src = sourceFromApi({ week: F.weekOf(), live: F.live(F.current()), matchup: undefined, board: priced[F.TODAY], boards: priced });
+    const mine = src.mine.find((p) => p.id === F.MINE[0].id)!;
+    expect(mine.dayAvg).toEqual(F.DATES.map((_, i) => night(i)));
+    expect(avgOn(mine, 3)).toBe(41.5);
+    expect(avgOn(mine, 4)).toBe(mine.avg);                                  // no price that night
+    expect(src.arriving![0].dayAvg?.[5]).toBe(12.25);
+    expect(src.mine.find((p) => p.id === F.MINE[1].id)!.dayAvg).toBeUndefined();   // never priced: the average
   });
 });
 

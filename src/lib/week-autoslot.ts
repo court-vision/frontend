@@ -19,8 +19,8 @@
  * day whose lineup matches the day before's (players staged to drop aside) has
  * no edit of its own yet.
  */
-import { BENCH_SLOT_ID, assignment, diff, isActiveSlot, normalize, unstage, type Staged } from "./lineup-editor";
-import { isOutStatus } from "./week-grid";
+import { BENCH_SLOT_ID, IR_SLOT_ID, assignment, diff, isActiveSlot, normalize, unstage, type Staged } from "./lineup-editor";
+import { avgOn, isOutStatus, planDay, weekRoster, type WeekSource } from "./week-grid";
 import type { LineupMove, LineupPlayer, LineupState } from "@/types/lineup-editor";
 
 /** Where everyone sits on a day: ESPN player id → slot id. */
@@ -231,4 +231,42 @@ export function fillOpenSpots(board: LineupState, staged: Staged, idle: (p: Line
     if (id != null) out[id] = spots[i];
   });
   return normalize(board, out);
+}
+
+/**
+ * The best lineup for a later day, as staging on that day's ESPN lineup:
+ * everyone healthy with a game seated to maximize projected points; players
+ * who don't play keep a spot that's still free, and the spots still open go
+ * to bench players who don't play either (`fillOpenSpots`), so the day shows
+ * no OPEN spot while the bench has someone for it; IR untouched.
+ */
+export function bestDayStaging(board: LineupState, source: WeekSource, day: number): Staged {
+  const everyone = weekRoster(source);
+  // That night's price where the day's board has one, as the grid's best view ranks the day (`avgOn`)
+  const avgOf = new Map(everyone.map((p) => [p.id, avgOn(p, day)]));
+  const playing = board.players.filter((p) => {
+    if (p.lineup_slot_id === IR_SLOT_ID) return false;
+    const g = everyone.find((m) => m.id === p.player_id)?.games[day];
+    return !!g && !g.out && !isOutStatus(p.injury_status);
+  });
+  const slots = board.slots.filter((x) => isActiveSlot(x.slot_id) && x.count > 0).map((x) => ({ slotId: x.slot_id, count: x.count }));
+  const plan = planDay(
+    playing.map((p) => ({ id: p.player_id, avg: avgOf.get(p.player_id) ?? p.avg_points, eligible: p.eligible_slot_ids.filter(isActiveSlot) })),
+    slots
+  );
+  // Players who don't play stay where they sit while it's free.
+  const used = new Map<number, number>();
+  for (const slot of plan.values()) used.set(slot, (used.get(slot) ?? 0) + 1);
+  const free = (slot: number) => (board.slots.find((x) => x.slot_id === slot)?.count ?? 0) - (used.get(slot) ?? 0);
+  const target: Staged = {};
+  for (const [id, slot] of plan) target[id] = slot;
+  const rest = board.players.filter((p) => !plan.has(p.player_id) && p.lineup_slot_id !== IR_SLOT_ID);
+  for (const p of rest) {
+    const keep = isActiveSlot(p.lineup_slot_id) && free(p.lineup_slot_id) > 0 ? p.lineup_slot_id : null;
+    const slot = keep ?? BENCH_SLOT_ID;
+    target[p.player_id] = slot;
+    used.set(slot, (used.get(slot) ?? 0) + 1);
+  }
+  const plays = new Set(playing.map((p) => p.player_id));
+  return fillOpenSpots(board, normalize(board, target), (p) => !plays.has(p.player_id));
 }

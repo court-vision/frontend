@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { sendLineupDays } from "@/components/week/lineup-send";
 import { diff, normalize, type Staged } from "../lineup-editor";
-import { fillOpenSpots, heldMoves, lineupsBeforeSend, planDays, unstageHeld, wholeLineup, type CarryInput } from "../week-autoslot";
+import { bestDayStaging, fillOpenSpots, heldMoves, lineupsBeforeSend, planDays, unstageHeld, wholeLineup, type CarryInput } from "../week-autoslot";
+import type { DayGame, SourcePlayer, WeekSource } from "../week-grid";
 import type { LineupPlayer, LineupState } from "@/types/lineup-editor";
 import { MOCK_LINEUP_STATE } from "../../__fixtures__/lineupState";
 
@@ -302,5 +303,36 @@ describe("fillOpenSpots", () => {
     // Staging 51 to the bench opens UT; 52 takes it, and 51 (staged out on purpose) is a filler like any other.
     const staged = fillOpenSpots(b, { 51: BE }, idleOf({ ...players, 51: { ...players[51], idle: false } }));
     expect(after(b, staged)).toEqual({ 50: G, 51: BE, 52: UT });
+  });
+});
+
+describe("bestDayStaging", () => {
+  const game: DayGame = { opp: "vs LAL", time: "19:30", status: "scheduled", fpts: null, clock: null, remaining: 1, out: false };
+  const sourceOf = (players: Array<Pick<SourcePlayer, "id" | "avg" | "dayAvg">>): WeekSource =>
+    ({
+      mine: players.map((p) => ({ ...p, name: NAMES[p.id], team: "SAS", nbaId: null, injury: null, eligible: [G, UT], games: [null, game] })),
+    }) as unknown as WeekSource;
+
+  test("a later day starts whoever that night's prices rank highest, as the grid's best view does", () => {
+    // X's per-game figure is the best, but the engine prices his night low (a likely rest); Y and Z start.
+    const b = boardOf(1, { [X]: G, [Y]: BE, [Z]: BE, [W]: BE });
+    const priced = sourceOf([
+      { id: X, avg: 30, dayAvg: [null, 4] },
+      { id: Y, avg: 20, dayAvg: [null, 21] },
+      { id: Z, avg: 10, dayAvg: [null, 12] },
+    ]);
+    const staged = bestDayStaging(b, priced, 1);
+    const seat = (id: number) => staged[id] ?? b.players.find((p) => p.player_id === id)!.lineup_slot_id;
+    expect([X, Y, Z].filter((id) => seat(id) !== BE).sort()).toEqual([Y, Z]);
+
+    // No price for the night: his per-game figure, as before
+    const unpriced = sourceOf([
+      { id: X, avg: 30 },
+      { id: Y, avg: 20, dayAvg: [null, null] },
+      { id: Z, avg: 10 },
+    ]);
+    const plain = bestDayStaging(b, unpriced, 1);
+    const seatPlain = (id: number) => plain[id] ?? b.players.find((p) => p.player_id === id)!.lineup_slot_id;
+    expect([X, Y, Z].filter((id) => seatPlain(id) !== BE).sort()).toEqual([X, Y]);
   });
 });

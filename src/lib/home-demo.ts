@@ -225,6 +225,7 @@ function liveOf(teamId: number, name: string, mine: Side, oppName: string, their
     game_date: HOME_DEMO_DATE,
     scoring_format: "points",
     settings_synced: true,
+    projection_available: true,
     baseline_stale_days: 0,
     live_age_ms: null,
     provider_read_ms: null,

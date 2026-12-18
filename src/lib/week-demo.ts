@@ -183,8 +183,10 @@ function lineupPlayer(s: MineSpec, slot: number = s.slot, day: number = TODAY): 
     playable: !!g && !out,
     avg_points: s.avg,
     value_kind: "fpts",
-    value_source: "rolling",
+    value_source: "engine",
     live_season: s.ros ?? s.avg,
+    // that night's price off the pricing engine: his per-game figure where he plays
+    live_night: g && !out ? s.avg : null,
   };
 }
 

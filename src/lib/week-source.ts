@@ -328,6 +328,13 @@ export function sourceFromApi({ week, live, matchup, board, boards }: SourceInpu
     return b && (!b.nba_date || b.nba_date === d.date) ? b : null;
   });
   const onRoster = rosterBoards.map((b) => (b ? new Set(b.players.map((p) => p.player_id)) : null));
+  // A roster player's price on each unplayed day, off that day's own board: what the pricing
+  // engine expects him to score that night, his chance of playing counted. A day without a board
+  // (or without a game for him) reads his per-game figure.
+  const nightsOf = (id: number): Pick<SourcePlayer, "dayAvg"> => {
+    const nights = rosterBoards.map((b) => b?.players.find((p) => p.player_id === id)?.live_night ?? null);
+    return nights.some((n) => n != null) ? { dayAvg: nights } : {};
+  };
 
   const mine: SourcePlayer[] = mineIds.map((id) => {
     const b = boardById.get(id);
@@ -341,6 +348,7 @@ export function sourceFromApi({ week, live, matchup, board, boards }: SourceInpu
       team: b?.team ?? m?.team ?? w?.team ?? "",
       nbaId: b?.nba_player_id ?? m?.nba_player_id ?? w?.nba_player_id ?? null,
       avg: b?.avg_points ?? m?.avg_points ?? 0,
+      ...nightsOf(id),
       season: b?.live_season ?? null,
       injury,
       eligible: b ? b.eligible_slot_ids.filter(isActiveSlot) : slotsFromPositions((m?.position ?? w?.position ?? "").split(/[,/]/)),
@@ -360,6 +368,7 @@ export function sourceFromApi({ week, live, matchup, board, boards }: SourceInpu
     team: p.team,
     nbaId: p.nba_player_id ?? null,
     avg: p.avg_points,
+    ...nightsOf(p.player_id),
     season: p.live_season ?? null,
     injury: p.injury_status ?? null,
     eligible: p.eligible_slot_ids.filter(isActiveSlot),
