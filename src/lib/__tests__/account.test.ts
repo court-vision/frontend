@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   AUTOMATION_FIELDS,
   NOTIFICATION_FIELDS,
+  accountSave,
   accountTeamLine,
   clearPatch,
   effectivePrefs,
@@ -410,6 +411,17 @@ describe("settings: notifications, and AI and automation", () => {
     const n = ownPatch({ ...PREFS, alert_minutes_before: 30 }, NOTIFICATION_FIELDS);
     expect(n.alert_minutes_before).toBe(30);
     expect("auto_lineup_enabled" in n).toBe(false);
+  });
+
+  test("an account save never sends how alerts go out, so an account that never picked stays unpicked", () => {
+    // The read shows an unpicked account as email; sent back, the server would store that as a choice
+    const read: NotificationPreference = { ...PREFS, delivery: "email" };
+    const saved = accountSave(read, { ...read, alert_minutes_before: 30 }, NOTIFICATION_FIELDS);
+    expect("delivery" in saved).toBe(false);
+    expect(saved.alert_minutes_before).toBe(30);
+    // The rest of the stored set goes back as read: the other sheet's fields don't move
+    expect(saved.auto_lineup_enabled).toBe(PREFS.auto_lineup_enabled);
+    expect(accountSave({ ...PREFS, delivery: "push" }, { ...PREFS, delivery: "push" }, AUTOMATION_FIELDS).delivery).toBeUndefined();
   });
 
   test("handing a sheet back clears its fields, or the whole override when nothing else is the team's", () => {

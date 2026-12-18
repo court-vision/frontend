@@ -1,7 +1,9 @@
+import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api";
+import { readBrowserPush } from "@/lib/push";
 import type {
   NotificationPreference,
   NotificationTeamPreferenceRequest,
@@ -10,6 +12,10 @@ import type {
 export const notificationKeys = {
   all: ["notifications"] as const,
   preferences: () => [...notificationKeys.all, "preferences"] as const,
+  /** The account's push (its devices, how alerts go out); `pushBrowser` sits under it. */
+  push: () => [...notificationKeys.all, "push"] as const,
+  /** This browser's push: support, permission, its subscription. */
+  pushBrowser: () => [...notificationKeys.all, "push", "browser"] as const,
 };
 
 export function useNotificationPreferencesQuery() {
@@ -73,5 +79,50 @@ export function useDeleteTeamPreferenceMutation() {
       toast.success("Team override removed. Using global defaults.");
       queryClient.invalidateQueries({ queryKey: [...notificationKeys.all, "team-preferences"] });
     },
+  });
+}
+
+/** The account's push: the server's switch and key, how alerts go out, the devices with push on. */
+export function usePushStateQuery() {
+  const { getToken, isSignedIn } = useAuth();
+  return useQuery({
+    queryKey: notificationKeys.push(),
+    queryFn: () => apiClient.getPushState(getToken),
+    enabled: isSignedIn === true,
+    staleTime: 1000 * 60,
+  });
+}
+
+/**
+ * This browser's push (read in the browser only; nothing to ask the server). Read again whenever
+ * the card opens, the app comes back to the front, or the site's notification permission changes:
+ * someone told to allow notifications in Settings comes back to a card that knows they did.
+ */
+export function useBrowserPushQuery() {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    let status: PermissionStatus | null = null;
+    let gone = false;
+    const reread = () => void queryClient.invalidateQueries({ queryKey: notificationKeys.pushBrowser() });
+    navigator.permissions
+      ?.query({ name: "notifications" })
+      .then((s) => {
+        if (gone) return;
+        status = s;
+        s.addEventListener("change", reread);
+      })
+      .catch(() => {}); // a browser without the Permissions API still re-reads on focus
+    return () => {
+      gone = true;
+      status?.removeEventListener("change", reread);
+    };
+  }, [queryClient]);
+  return useQuery({
+    queryKey: notificationKeys.pushBrowser(),
+    queryFn: readBrowserPush,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
+    retry: false,
   });
 }

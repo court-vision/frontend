@@ -163,6 +163,11 @@ import type {
   NotificationTeamPreferenceRequest,
   NotificationTeamPreferenceListResponse,
   NotificationTeamPreferenceSingleResponse,
+  PushDeviceRequest,
+  PushState,
+  PushStateResponse,
+  PushTestResponse,
+  PushTestResult,
 } from "@/types/notifications";
 import type {
   ApplyLineupMovesData,
@@ -905,6 +910,45 @@ class ApiClient {
       getToken,
       method: "DELETE",
     });
+  }
+
+  /** The account's push: the server's switch and key, how alerts go out, its devices. */
+  async getPushState(getToken: GetTokenFn): Promise<PushState> {
+    const env = await fetchJson<PushStateResponse>(`${NOTIFICATIONS_API}/push`, { getToken });
+    return unwrap(env);
+  }
+
+  /** Store this browser's push subscription (turning push alerts on here). */
+  async addPushDevice(getToken: GetTokenFn, data: PushDeviceRequest): Promise<PushState> {
+    const env = await fetchJson<PushStateResponse>(`${NOTIFICATIONS_API}/push/devices`, {
+      getToken,
+      method: "POST",
+      body: data,
+    });
+    return unwrap(env);
+  }
+
+  /** Turn push alerts off for one of the account's devices, by its endpoint. */
+  async removePushDevice(getToken: GetTokenFn, endpoint: string): Promise<PushState> {
+    const env = await fetchJson<PushStateResponse>(`${NOTIFICATIONS_API}/push/devices/remove`, {
+      getToken,
+      method: "POST",
+      body: { endpoint },
+    });
+    return unwrap(env);
+  }
+
+  /** A test push to one device (its endpoint), or with null to every device; the server's line with it. */
+  async testPush(
+    getToken: GetTokenFn,
+    endpoint: string | null
+  ): Promise<{ data: PushTestResult; message: string }> {
+    const env = await fetchJson<PushTestResponse>(`${NOTIFICATIONS_API}/push/test`, {
+      getToken,
+      method: "POST",
+      body: { endpoint },
+    });
+    return unwrapWithMessage(env);
   }
 
   // Live API (public - no auth required)

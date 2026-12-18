@@ -22430,6 +22430,22 @@
             ],
             "title": "Daily Actions Level"
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "enum": [
+                  "email",
+                  "push",
+                  "both"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery"
+          },
           "email": {
             "anyOf": [
               {
@@ -22505,6 +22521,16 @@
             "title": "Daily Actions Level",
             "type": "string"
           },
+          "delivery": {
+            "default": "email",
+            "enum": [
+              "email",
+              "push",
+              "both"
+            ],
+            "title": "Delivery",
+            "type": "string"
+          },
           "email": {
             "anyOf": [
               {
@@ -22541,7 +22567,8 @@
           "auto_lineup_enabled",
           "late_scratch_level",
           "daily_actions_level",
-          "email"
+          "email",
+          "delivery"
         ],
         "title": "NotificationPreferenceResp",
         "type": "object"
@@ -26811,6 +26838,325 @@
           "created"
         ],
         "title": "ProviderConnectionResp",
+        "type": "object"
+      },
+      "PushDeviceReq": {
+        "description": "A browser turning push alerts on: its PushSubscription (`subscription.toJSON()`'s endpoint\nand keys) and what to call it.",
+        "properties": {
+          "auth": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Auth",
+            "type": "string"
+          },
+          "endpoint": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "p256dh": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "P256Dh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint",
+          "p256dh",
+          "auth"
+        ],
+        "title": "PushDeviceReq",
+        "type": "object"
+      },
+      "PushDeviceResp": {
+        "description": "A device that turned push alerts on. `endpoint` lets a page tell its own browser's row.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "endpoint": {
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "failures": {
+            "default": 0,
+            "title": "Failures",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "last_sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sent At"
+          }
+        },
+        "required": [
+          "id",
+          "endpoint",
+          "label",
+          "created_at",
+          "last_sent_at",
+          "failures"
+        ],
+        "title": "PushDeviceResp",
+        "type": "object"
+      },
+      "PushEndpointReq": {
+        "description": "One of the user's devices, by its PushSubscription endpoint.",
+        "properties": {
+          "endpoint": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Endpoint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint"
+        ],
+        "title": "PushEndpointReq",
+        "type": "object"
+      },
+      "PushStateResp": {
+        "description": "The account's push: whether the server can send it, the key a browser subscribes with, how\nalerts go out, and its devices.",
+        "properties": {
+          "delivery": {
+            "default": "email",
+            "enum": [
+              "email",
+              "push",
+              "both"
+            ],
+            "title": "Delivery",
+            "type": "string"
+          },
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/PushDeviceResp"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "public_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Key"
+          }
+        },
+        "required": [
+          "enabled",
+          "public_key",
+          "delivery",
+          "devices"
+        ],
+        "title": "PushStateResp",
+        "type": "object"
+      },
+      "PushStateResponse": {
+        "description": "API response wrapper for the account's push state.",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PushStateResp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "PushStateResponse",
+        "type": "object"
+      },
+      "PushTestReq": {
+        "description": "A test push: to one device (its endpoint), or left out, to every device.",
+        "properties": {
+          "endpoint": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endpoint"
+          }
+        },
+        "title": "PushTestReq",
+        "type": "object"
+      },
+      "PushTestResp": {
+        "description": "What became of a test push: devices a push service took it for, failed, and dropped as gone.",
+        "properties": {
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/PushDeviceResp"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "failed": {
+            "default": 0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "gone": {
+            "default": 0,
+            "title": "Gone",
+            "type": "integer"
+          },
+          "sent": {
+            "default": 0,
+            "title": "Sent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sent",
+          "failed",
+          "gone",
+          "devices"
+        ],
+        "title": "PushTestResp",
+        "type": "object"
+      },
+      "PushTestResponse": {
+        "description": "API response wrapper for a test push.",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PushTestResp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "PushTestResponse",
         "type": "object"
       },
       "QuestionRetentionData": {
@@ -37233,6 +37579,174 @@
           }
         ],
         "summary": "Update Preferences",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/v1/internal/notifications/push": {
+      "get": {
+        "description": "The account's push: whether the server can send it, the key a browser subscribes with, how its\nalerts go out (Email, Push or Both) and the devices that turned push on.",
+        "operationId": "get_push_v1_internal_notifications_push_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Push",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/v1/internal/notifications/push/devices": {
+      "post": {
+        "description": "Turn push on in this browser: store its subscription. The endpoint is the device, so the same\nbrowser subscribing again replaces its row (another account's included: the browser is now this\none's, and starts afresh). The first device of an account that never picked a delivery sets Both,\nso nothing it got by email stops; the account keeps this device and its newest others, up to\nMAX_PUSH_DEVICES.",
+        "operationId": "add_push_device_v1_internal_notifications_push_devices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushDeviceReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Push Device",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/v1/internal/notifications/push/devices/remove": {
+      "post": {
+        "description": "Turn push off for one of the account's devices (the browser unsubscribes itself). The delivery\nstays as chosen: Push with no device left emails.",
+        "operationId": "remove_push_device_v1_internal_notifications_push_devices_remove_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushEndpointReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Push Device",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/v1/internal/notifications/push/test": {
+      "post": {
+        "description": "Send a test notification to one device (its endpoint) or every device of the account. A device\nits push service reports gone is dropped, as an alert's would be.",
+        "operationId": "test_push_v1_internal_notifications_push_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushTestReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushTestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Test Push",
         "tags": [
           "notifications"
         ]
