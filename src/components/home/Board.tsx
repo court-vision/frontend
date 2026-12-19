@@ -23,6 +23,7 @@ import {
   tapeOf,
   tipsAfterLock,
   todayOf,
+  todayStarted,
   nextInTier,
   tiersOf,
   untilText,
@@ -338,7 +339,8 @@ function TeamRow({ team, demo, picked, last, now, tz, games, doors, onPick }: Ro
   const cats = team.scoring_format === "categories";
   const tonight = team.tonight;
   const today = todayOf(team.week);
-  const cells = weekCells(team.week);
+  const begun = todayStarted(tonight, today);
+  const cells = weekCells(team.week, today ? begun : undefined);
   const lock = tonight?.next_lock_at ? Date.parse(tonight.next_lock_at) : null;
   const margin = m ? m.your_score - m.opponent_score : 0;
   const strip = () => weekEl(team.team_id);
@@ -533,7 +535,7 @@ function TeamRow({ team, demo, picked, last, now, tz, games, doors, onPick }: Ro
               </span>
             </div>
             <div className={`${s.ln} ${s.m}`}>
-              {cats || !today || today.your_points == null || today.opponent_points == null ? (
+              {cats || !today || today.your_points == null || today.opponent_points == null || !begun ? (
                 <span>
                   <b>{seatsPlaying(tonight.counts)}</b> of {seatsTotal(tonight.counts)} seats play
                 </span>

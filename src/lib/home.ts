@@ -172,10 +172,12 @@ export interface WeekCell {
 const round = (n: number) => Math.round(n);
 
 /** The matchup's days as the row's strip: a day played shows its margin, a day ahead the games each side has. */
-export function weekCells(week: readonly OverviewDay[] | null | undefined): WeekCell[] {
+export function weekCells(week: readonly OverviewDay[] | null | undefined, todayBegun?: boolean): WeekCell[] {
   return (week ?? []).map((d) => {
     const games = `${d.your_games}v${d.opponent_games}`;
-    const scored = d.kind !== "future" && d.your_points != null && d.opponent_points != null;
+    // Today before its first tip has no margin yet, only its games (a 0 there reads as a score)
+    const begun = d.kind !== "today" || (todayBegun ?? (d.your_points !== 0 || d.opponent_points !== 0));
+    const scored = d.kind !== "future" && begun && d.your_points != null && d.opponent_points != null;
     if (scored) {
       const m = round(d.your_points! - d.opponent_points!);
       return {
@@ -200,6 +202,17 @@ export function weekCells(week: readonly OverviewDay[] | null | undefined): Week
 /** Today's row of the week, for "today 41.5 – 38.0". */
 export function todayOf(week: readonly OverviewDay[] | null | undefined): OverviewDay | null {
   return (week ?? []).find((d) => d.kind === "today") ?? null;
+}
+
+/**
+ * Today's points have begun: a starter of yours is on or over, or either side has a point. Before
+ * that the row says how many seats play rather than "today 0.0 – 0.0", which reads as the week's
+ * score zeroed.
+ */
+export function todayStarted(tonight: TeamOverview["tonight"], today: OverviewDay | null): boolean {
+  if (!today || today.your_points == null || today.opponent_points == null) return false;
+  const counts = tonight?.counts;
+  return (counts?.live ?? 0) + (counts?.final ?? 0) > 0 || today.your_points !== 0 || today.opponent_points !== 0;
 }
 
 /**
@@ -442,6 +455,8 @@ export interface DuelRow {
 export interface DuelSideSum {
   points: number;
   parts: CountPart[];
+  /** One of this side's games tonight is on or over. */
+  started: boolean;
 }
 
 export interface Duel {
@@ -498,7 +513,15 @@ function sumSide(cells: Array<DuelCell | null>): DuelSideSum {
     counts[c.mark] = (counts[c.mark] ?? 0) + 1;
     points += c.points ?? 0;
   }
-  return { points, parts: seatParts(counts) };
+  return { points, parts: seatParts(counts), started: (counts.live ?? 0) + (counts.final ?? 0) > 0 };
+}
+
+/**
+ * A game of tonight's has tipped on either side. Until one does, tonight's 0.0 to 0.0 is no score
+ * yet, and shown as one it reads as the matchup's own score zeroed.
+ */
+export function duelStarted(duel: Duel): boolean {
+  return duel.you.started || (duel.opp?.started ?? false);
 }
 
 /**

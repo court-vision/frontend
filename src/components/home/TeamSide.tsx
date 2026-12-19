@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, MessagesSquare } from "lucide-react";
 import dk from "@/components/desk/desk.module.css";
 import { pts, shortName, signed, tip } from "@/components/week/format";
-import { COVER_WORD, STATE_WORD, benchPlaying, nextWord, stageable, untilText, type CountPart, type Duel, type DuelCell, type LastCheckin } from "@/lib/home";
+import { COVER_WORD, STATE_WORD, benchPlaying, duelStarted, nextWord, stageable, untilText, type CountPart, type Duel, type DuelCell, type LastCheckin } from "@/lib/home";
 import { ACTIVITY_DAYS_OPEN, activityDays, linesIn } from "@/lib/home-activity";
 import { diffWords, moveDiff, type MoveGame } from "@/lib/home-moves";
 import { localClock, localDate, localizeProseClocks, localWeekdayTime } from "@/lib/local-time";
@@ -98,6 +98,8 @@ function DuelView({ team, duel, loading, tz, hint }: { team: TeamOverview; duel:
   const points = team.scoring_format !== "categories";
   const opp = duel.opp;
   const d = opp ? duel.you.points - opp.points : 0;
+  // Tonight's points only: until a game tips there is no score, so no 0.0 that reads as the week's
+  const begun = duelStarted(duel);
   const playing = benchPlaying(duel.bench.you);
   const first = playing[0];
   const oppPlaying = benchPlaying(duel.bench.opp).length;
@@ -106,9 +108,9 @@ function DuelView({ team, duel, loading, tz, hint }: { team: TeamOverview; duel:
       <div className={s.dh}>
         <div className={s.dside}>
           <span className={s.dname}>{team.team_name}</span>
-          {points ? <span className={s.dbig}>{duel.you.points.toFixed(1)}</span> : null}
+          {points ? <span className={s.dbig}>{begun ? duel.you.points.toFixed(1) : "—"}</span> : null}
         </div>
-        {points && opp ? (
+        {points && opp && begun ? (
           <span className={s.margin} data-tone={Math.abs(d) < 0.05 ? "even" : d > 0 ? "up" : "down"}>
             {signed(d)}
           </span>
@@ -117,7 +119,7 @@ function DuelView({ team, duel, loading, tz, hint }: { team: TeamOverview; duel:
         )}
         <div className={s.dside} data-mirror="true">
           <span className={s.dname}>{team.matchup?.opponent_name ?? "Opponent"}</span>
-          {points ? <span className={s.dbig}>{opp ? opp.points.toFixed(1) : "—"}</span> : null}
+          {points ? <span className={s.dbig}>{opp && begun ? opp.points.toFixed(1) : "—"}</span> : null}
         </div>
       </div>
       <div className={`${s.dparts} ${s.m}`}>

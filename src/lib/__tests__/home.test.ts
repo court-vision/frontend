@@ -8,6 +8,7 @@ import {
   chanceText,
   coveredWords,
   duelOf,
+  duelStarted,
   edgeColor,
   edgeOf,
   latestCheckins,
@@ -27,8 +28,10 @@ import {
   tiersOf,
   tipsAfterLock,
   todayOf,
+  todayStarted,
   untilText,
   weekCells,
+  type DuelCell,
 } from "../home";
 import { HOME_DEMO, HOME_DEMO_DATE, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "../home-demo";
 import { etInstant } from "../local-time";
@@ -195,6 +198,23 @@ describe("the week strip", () => {
   });
   test("a categories league has no day margins: every day shows games", () => {
     expect(weekCells(YOUR_CALL.week).every((c) => /^\d+v\d+$/.test(c.text))).toBe(true);
+  });
+  test("today before its first tip shows its games, not a 0 that reads as a score", () => {
+    const [unbegun] = weekCells([day("today", 0, 0, 5, 3)]);
+    expect(unbegun.text).toBe("5v3");
+    const [begunLevel] = weekCells([day("today", 0, 0, 5, 3)], true);
+    expect(begunLevel.text).toBe("0");
+    const [scoring] = weekCells([day("today", 12.5, 0, 5, 3)]);
+    expect([scoring.text, scoring.tone]).toEqual(["+13", "up"]);
+  });
+  test("today has begun once a starter of yours is on or either side has a point", () => {
+    const tonight = NEEDS_YOU.tonight!;
+    const idle = { ...tonight, counts: { ...tonight.counts, live: 0, final: 0 } };
+    expect(todayStarted(idle, day("today", 0, 0))).toBe(false);
+    expect(todayStarted({ ...idle, counts: { ...idle.counts, live: 1 } }, day("today", 0, 0))).toBe(true);
+    expect(todayStarted(idle, day("today", 0, 4.5))).toBe(true);
+    expect(todayStarted(idle, day("today", null, null))).toBe(false);
+    expect(todayStarted(idle, null)).toBe(false);
   });
   test("today is found, and an empty week is empty", () => {
     expect(todayOf(NEEDS_YOU.week)?.kind).toBe("today");
@@ -381,6 +401,21 @@ describe("tonight's matchup, seat against seat", () => {
     const d = duelOf(NEEDS_YOU, extra, HOME_DEMO_SLATE)!;
     expect(d.rows.length).toBe(NEEDS_YOU.tonight!.seats.length + 1);
     expect(d.rows.at(-1)).toMatchObject({ slot: "PG", you: null });
+  });
+  test("tonight has a score once a game of either side's tips, and none before", () => {
+    expect(duelStarted(duel)).toBe(true);
+    const unbegun = (cells: Array<DuelCell | null>) => cells.every((c) => c == null || (c.mark !== "live" && c.mark !== "final"));
+    const allLater = { ...HOME_DEMO_SLATE, games: HOME_DEMO_SLATE.games.map((g) => ({ ...g, status: "scheduled" })) };
+    const seats = NEEDS_YOU.tonight!.seats.map((seat) => (seat.mark === "live" || seat.mark === "final" ? { ...seat, mark: "later" as const, points: null } : seat));
+    const before = { ...NEEDS_YOU, tonight: { ...NEEDS_YOU.tonight!, seats, points: null } };
+    const noLines = { ...live, opponent_team: { ...live.opponent_team, roster: live.opponent_team.roster.map((p) => ({ ...p, live: null })) } };
+    const d = duelOf(before, noLines, allLater)!;
+    expect(unbegun(d.rows.map((r) => r.you))).toBe(true);
+    expect(unbegun(d.rows.map((r) => r.opp))).toBe(true);
+    expect(duelStarted(d)).toBe(false);
+    // Their game on alone is enough
+    expect(duelStarted({ ...d, opp: { ...d.opp!, started: true } })).toBe(true);
+    expect(duelStarted({ ...d, opp: null })).toBe(false);
   });
   test("a team whose tonight could not be read has no matchup to show", () => {
     expect(duelOf({ ...NEEDS_YOU, tonight: null }, live, HOME_DEMO_SLATE)).toBeNull();
