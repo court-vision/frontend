@@ -1520,6 +1520,59 @@ button.item:hover:not(:disabled) {
   border-bottom: 0;
 }
 
+/*
+ * Notifications' tables: the account's (its "Every alert" head over a row per kind) and each
+ * team's, which opens under the team's header like AI and automation's cards.
+ */
+.pilotRow[data-head] {
+  background: var(--surface-2);
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+
+.alertOwn {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.textLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.textLink:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.textLink:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* A setting whose control drops under its words when the sheet is narrow (a phone). */
+.wrapRow {
+  flex-wrap: wrap;
+}
+
+.wrapRow > .toggleBody {
+  min-width: 200px;
+}
+
+.alertTeamFoot {
+  padding: 0 14px;
+  border-top: 1px solid var(--line);
+}
+
+.pilot > .pilotGrid:has(+ .alertTeamFoot) > .pilotRow:last-child {
+  border-bottom: 0;
+}
+
 @media (max-width: 640px) {
   .autoLeague {
     display: none;

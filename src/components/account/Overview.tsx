@@ -16,6 +16,7 @@ import {
   type AccountFocus,
   type IssueTarget,
 } from "@/lib/account";
+import type { AlertsGlance } from "@/lib/alert-channels";
 import type { AccountModel } from "./model";
 import { Block } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
@@ -23,7 +24,8 @@ import s from "./account.module.css";
 
 interface OverviewProps {
   model: AccountModel;
-  alertsOn: boolean | null;
+  /** How the account's alerts go, once its settings are read. */
+  alerts: AlertsGlance | null;
   autoTeams: number | null;
   onOpen: (focus: AccountFocus) => void;
   onAdd: () => void;
@@ -31,7 +33,7 @@ interface OverviewProps {
 }
 
 /** The overview: the account in numbers, what needs doing, and every team in one table. */
-export function Overview({ model, alertsOn, autoTeams, onOpen, onAdd, onTarget }: OverviewProps) {
+export function Overview({ model, alerts, autoTeams, onOpen, onAdd, onTarget }: OverviewProps) {
   const { teams, connections } = model;
   const list = issues(teams, connections, model.seasonKey);
   const connected = connections.filter((c) => c.status === "ok").length;
@@ -65,9 +67,9 @@ export function Overview({ model, alertsOn, autoTeams, onOpen, onAdd, onTarget }
           <span className={s.tickSub}>{connected} connected and checked</span>
         </div>
         <div className={s.tick}>
-          <span className={dk.label}>Lineup alerts</span>
-          <span className={s.tickValue}>{alertsOn == null ? "—" : alertsOn ? "on" : "off"}</span>
-          <span className={s.tickSub}>{alertsOn ? "before the first tip-off" : "an email before tip-off"}</span>
+          <span className={dk.label}>Alerts</span>
+          <span className={s.tickValue}>{alerts?.value ?? "—"}</span>
+          <span className={s.tickSub}>{alerts == null ? "how alerts reach you" : alerts.uniform ? "every alert" : "set alert by alert"}</span>
         </div>
         <div className={s.tick}>
           <span className={dk.label}>Auto-lineup</span>

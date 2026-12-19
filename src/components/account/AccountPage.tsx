@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { autopilotLive, prefsTable, tableLine } from "@/lib/ai-autonomy";
+import { accountChannel, alertKinds, alertsGlance, channelsLine } from "@/lib/alert-channels";
 import {
   NOTIFICATION_FIELDS,
   effectivePrefs,
@@ -82,7 +83,8 @@ function AccountDesk({ model, initial }: { model: AccountModel; initial: Account
   const prefs = model.usePrefs();
   const teamPrefs = model.useTeamPrefs();
   const dime = model.useDime();
-  const alertsOn = prefs.data ? prefs.data.lineup_alerts_enabled : null;
+  const kinds = alertKinds(!!dime.data);
+  const alerts = prefs.data ? alertsGlance((k) => accountChannel(prefs.data!, k), kinds) : null;
   const autoTeams = useMemo(
     () => (prefs.data && teamPrefs.data ? lineupTeams(prefs.data, teamPrefs.data, model.teams.map((t) => t.team_id)) : null),
     [prefs.data, teamPrefs.data, model.teams]
@@ -273,6 +275,7 @@ function AccountDesk({ model, initial }: { model: AccountModel; initial: Account
             ? {
                 prefs: inForce,
                 notifyCustom: hasOwn(override, NOTIFICATION_FIELDS),
+                alerts: channelsLine((k) => accountChannel(inForce, k), kinds),
                 automation: tableLine(pilot ? pilot.rows : prefsTable(inForce), pilot?.autopilot),
                 autopilot: autopilotLive(pilot, dime.data?.acting ?? null),
               }
@@ -296,7 +299,7 @@ function AccountDesk({ model, initial }: { model: AccountModel; initial: Account
       />
     );
   } else if (focus.kind === "alerts") {
-    body = <NotificationsSheet model={model} onOpen={open} />;
+    body = <NotificationsSheet model={model} />;
   } else if (focus.kind === "automation") {
     body = <AutomationSheet model={model} team={focus.team} />;
   } else if (focus.kind === "account") {
@@ -310,7 +313,7 @@ function AccountDesk({ model, initial }: { model: AccountModel; initial: Account
       </div>
     );
   } else {
-    body = <Overview model={model} alertsOn={alertsOn} autoTeams={autoTeams} onOpen={open} onAdd={() => setAdd(START_PROVIDER)} onTarget={onTarget} />;
+    body = <Overview model={model} alerts={alerts} autoTeams={autoTeams} onOpen={open} onAdd={() => setAdd(START_PROVIDER)} onTarget={onTarget} />;
   }
 
   const teamsLine = loading ? "" : `${model.teams.length} ${model.teams.length === 1 ? "team" : "teams"} · ${model.connections.length} ${model.connections.length === 1 ? "account" : "accounts"}`;
@@ -332,7 +335,7 @@ function AccountDesk({ model, initial }: { model: AccountModel; initial: Account
           focus={focus}
           cursor={cursor}
           rows={rows}
-          alertsOn={alertsOn}
+          alerts={alerts?.line ?? null}
           autoTeams={autoTeams}
           autopilotTeams={autopilotTeams}
           email={model.user?.email ?? null}

@@ -7,6 +7,7 @@
 import type { EspnAccountTeam, ProviderConnection } from "@/types/connections";
 import type { components } from "@/types/generated/api";
 import type { NotificationPreference, NotificationTeamPreference, NotificationTeamPreferenceRequest } from "@/types/notifications";
+import { cleanPicks, ownPicksLine, type AlertKindInfo } from "./alert-channels";
 import type { FantasyProvider, LeagueSummary, TeamResponseData } from "@/types/team";
 import { formatRelativeTime } from "./relative-time";
 
@@ -73,28 +74,21 @@ export function sameFocus(a: AccountFocus, b: AccountFocus): boolean {
 // Settings: notifications, and AI and automation
 // ---------------------------------------------------------------------------
 
-/** A setting a sheet edits, for the account or a team (how alerts go out is the account's alone). */
+/** A setting a sheet edits, for the account or a team (how alerts go out by default is the account's alone). */
 export type PrefField = Exclude<keyof NotificationPreference, "delivery">;
 
 /**
  * The two kinds of setting, each on its own sheet. They share one stored
  * preference (the account's, and a team's own over it). Notifications has both
- * the account's settings and a team's own; AI and automation is set per team
- * only, so it writes only a team's own fields (since backend migration 0049 the
- * account's auto-lineup, Late scratches and Daily actions stay off, where a new team starts).
- * One field is on both: the tip-off email is Lineup's Notify, so a team's Lineup
- * level (Off, Notify, Act) writes it with auto-lineup, and a team without its
- * own email follows the account's. Late scratches' and Daily actions' levels are
- * their own fields.
+ * the account's settings and a team's own: how each kind of alert goes (the
+ * table), how early before tip-off, and the address. AI and automation is set per
+ * team only, so it writes only a team's own fields (since backend migration 0049 the
+ * account's auto-lineup, Late scratches and Daily actions stay off, where a new team
+ * starts). The tip-off alert is Lineup's Notify, so a team's Lineup level (Off,
+ * Notify, Act) writes it with auto-lineup; a team without its own follows the
+ * account's. Late scratches' and Daily actions' levels are their own fields.
  */
-export const NOTIFICATION_FIELDS = [
-  "lineup_alerts_enabled",
-  "alert_minutes_before",
-  "email",
-  "alert_benched_starters",
-  "alert_active_non_playing",
-  "alert_injured_active",
-] as const satisfies readonly PrefField[];
+export const NOTIFICATION_FIELDS = ["alert_minutes_before", "email", "channels"] as const satisfies readonly PrefField[];
 
 export const AUTOMATION_FIELDS = [
   "lineup_alerts_enabled",
@@ -107,34 +101,22 @@ export type PrefFields = readonly PrefField[];
 
 const PREF_FIELDS: PrefFields = [...new Set<PrefField>([...NOTIFICATION_FIELDS, ...AUTOMATION_FIELDS])];
 
-/** The team's own settings over the account's, field by field, as one complete set. */
+/**
+ * The team's own settings over the account's, field by field, as one complete set. Channels go kind
+ * by kind: the team's pick for a kind over the account's.
+ */
 export function effectivePrefs(base: NotificationPreference, override: NotificationTeamPreference | null | undefined): NotificationPreference {
   if (!override?.has_override) return base;
   const out = { ...base } as Record<PrefField, unknown>;
   for (const f of PREF_FIELDS) out[f] = override[f] ?? base[f];
+  out.channels = { ...cleanPicks(base.channels), ...cleanPicks(override.channels) };
   return out as unknown as NotificationPreference;
 }
 
-/** Whether the team holds its own value for any of `fields`. */
+/** Whether the team holds its own value for any of `fields` (a channel pick counts; none is null). */
 export function hasOwn(override: NotificationTeamPreference | null | undefined, fields: PrefFields): boolean {
-  return !!override?.has_override && fields.some((f) => override[f] != null);
-}
-
-/** The write that gives a team its own `fields`, taken from `prefs`; its other settings stay as they are. */
-export function ownPatch(prefs: NotificationPreference, fields: PrefFields): NotificationTeamPreferenceRequest {
-  return Object.fromEntries(fields.map((f) => [f, prefs[f]])) as NotificationTeamPreferenceRequest;
-}
-
-/**
- * The account's settings as a sheet saves them: the stored set with the sheet's own fields from the
- * draft, and without how alerts go out (`delivery`), which only the This device card writes. Sent back
- * as read, it would store "email" for an account that never picked one, and its first device to turn
- * push on would then leave it on email instead of making it Both.
- */
-export function accountSave(base: NotificationPreference, draft: NotificationPreference, fields: PrefFields): NotificationPreference {
-  const out = { ...base, ...ownPatch(draft, fields) } as NotificationPreference;
-  delete out.delivery;
-  return out;
+  if (!override?.has_override) return false;
+  return fields.some((f) => (f === "channels" ? Object.keys(cleanPicks(override.channels)).length > 0 : override[f] != null));
 }
 
 /**
@@ -143,19 +125,19 @@ export function accountSave(base: NotificationPreference, draft: NotificationPre
  * its own would be left, and the team's override can go altogether.
  */
 export function clearPatch(override: NotificationTeamPreference | null | undefined, fields: PrefFields): NotificationTeamPreferenceRequest | null {
-  const keeps = PREF_FIELDS.some((f) => !fields.includes(f) && override?.[f] != null);
-  return keeps ? (Object.fromEntries(fields.map((f) => [f, null])) as NotificationTeamPreferenceRequest) : null;
+  const others = PREF_FIELDS.filter((f) => !fields.includes(f));
+  return hasOwn(override, others) ? (Object.fromEntries(fields.map((f) => [f, null])) as NotificationTeamPreferenceRequest) : null;
 }
 
-/** How early the tip-off email goes, in minutes, within what the pipeline honours. */
+/** How early the tip-off alert goes, in minutes, within what the pipeline honours. */
 export function alertMinutes(prefs: Pick<NotificationPreference, "alert_minutes_before">): number {
   return Math.min(150, Math.max(15, prefs.alert_minutes_before));
 }
 
 /**
- * Whether Court Vision sets the lineup. It runs in the tip-off email's pass,
- * at the email's time, and the email reports what it changed, so it needs the
- * email on as well as its own switch.
+ * Whether Court Vision sets the lineup. It runs in the tip-off alert's pass,
+ * at the alert's time, and the alert reports what it changed, so it needs the
+ * tip-off alert on as well as its own switch.
  */
 export function setsLineup(prefs: Pick<NotificationPreference, "lineup_alerts_enabled" | "auto_lineup_enabled">): boolean {
   return prefs.lineup_alerts_enabled && prefs.auto_lineup_enabled;
@@ -166,9 +148,21 @@ export function lineupTeams(base: NotificationPreference, overrides: readonly No
   return teamIds.filter((id) => setsLineup(effectivePrefs(base, overrides.find((o) => o.team_id === id)))).length;
 }
 
-export function notificationSummary(prefs: NotificationPreference): string {
-  if (!prefs.lineup_alerts_enabled) return "off";
-  return `on · ${alertMinutes(prefs)} min before${prefs.email ? ` · ${prefs.email}` : ""}`;
+/**
+ * A team's line on Notifications: "the account's settings" when it holds nothing of its own there,
+ * else what it holds: its own picks by way, its own timing, its own address.
+ */
+export function teamAlertsLine(
+  base: NotificationPreference,
+  override: NotificationTeamPreference | null | undefined,
+  kinds: readonly AlertKindInfo[]
+): string {
+  if (!hasOwn(override, NOTIFICATION_FIELDS)) return "the account's settings";
+  const picks = cleanPicks(override?.channels);
+  const parts = ownPicksLine(picks, kinds);
+  if (override?.alert_minutes_before != null) parts.push(`${alertMinutes(effectivePrefs(base, override))} min before`);
+  if (override?.email) parts.push(`to ${override.email}`);
+  return parts.join(" · ");
 }
 
 

@@ -2,7 +2,7 @@
 
 import { Fragment } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { History, Mail, MonitorSmartphone, Pause, Play, Square } from "lucide-react";
+import { Bell, History, MonitorSmartphone, Pause, Play, Square } from "lucide-react";
 import type { LaneCell } from "@/lib/lanes";
 import type { WeekDay } from "@/lib/week-grid";
 import type { StreamLane } from "@/types/stream-lane";
@@ -65,10 +65,10 @@ export function LaneGroupRow({ model, first = true }: { model: LaneRowModel; fir
             className={s.laneBtn}
             disabled={busy}
             onClick={() => model.onNotify(lane.notify === "email" ? "desk" : "email")}
-            title={lane.notify === "email" ? "Emails you each move; click for desk only" : "Desk only; click to get emails"}
+            title={lane.notify === "email" ? "Sends you an alert each move, the way Notifications says; click for desk only" : "Desk only; click to get alerts"}
           >
-            {lane.notify === "email" ? <Mail size={12} /> : <MonitorSmartphone size={12} />}
-            {lane.notify === "email" ? "Email" : "Desk only"}
+            {lane.notify === "email" ? <Bell size={12} /> : <MonitorSmartphone size={12} />}
+            {lane.notify === "email" ? "Alerts" : "Desk only"}
           </button>
           <Popover.Root>
             <Popover.Trigger asChild>

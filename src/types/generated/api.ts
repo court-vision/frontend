@@ -11474,21 +11474,6 @@ export interface components {
          */
         NotificationPreferenceReq: {
             /**
-             * Alert Active Non Playing
-             * @default true
-             */
-            alert_active_non_playing?: boolean;
-            /**
-             * Alert Benched Starters
-             * @default true
-             */
-            alert_benched_starters?: boolean;
-            /**
-             * Alert Injured Active
-             * @default true
-             */
-            alert_injured_active?: boolean;
-            /**
              * Alert Minutes Before
              * @default 90
              */
@@ -11498,6 +11483,10 @@ export interface components {
              * @default false
              */
             auto_lineup_enabled?: boolean;
+            /** Channels */
+            channels?: {
+                [key: string]: "off" | "email" | "push" | "both";
+            } | null;
             /** Daily Actions Level */
             daily_actions_level?: ("off" | "act") | null;
             /** Delivery */
@@ -11518,21 +11507,6 @@ export interface components {
          */
         NotificationPreferenceResp: {
             /**
-             * Alert Active Non Playing
-             * @default true
-             */
-            alert_active_non_playing: boolean;
-            /**
-             * Alert Benched Starters
-             * @default true
-             */
-            alert_benched_starters: boolean;
-            /**
-             * Alert Injured Active
-             * @default true
-             */
-            alert_injured_active: boolean;
-            /**
              * Alert Minutes Before
              * @default 90
              */
@@ -11542,6 +11516,10 @@ export interface components {
              * @default false
              */
             auto_lineup_enabled: boolean;
+            /** Channels */
+            channels: {
+                [key: string]: "off" | "email" | "push" | "both";
+            };
             /**
              * Daily Actions Level
              * @default off
@@ -11602,16 +11580,14 @@ export interface components {
          * @description Request model — all fields optional; only supplied fields are overridden.
          */
         NotificationTeamPreferenceReq: {
-            /** Alert Active Non Playing */
-            alert_active_non_playing?: boolean | null;
-            /** Alert Benched Starters */
-            alert_benched_starters?: boolean | null;
-            /** Alert Injured Active */
-            alert_injured_active?: boolean | null;
             /** Alert Minutes Before */
             alert_minutes_before?: number | null;
             /** Auto Lineup Enabled */
             auto_lineup_enabled?: boolean | null;
+            /** Channels */
+            channels?: {
+                [key: string]: "off" | "email" | "push" | "both";
+            } | null;
             /** Daily Actions Level */
             daily_actions_level?: ("off" | "act") | null;
             /** Email */
@@ -11626,16 +11602,14 @@ export interface components {
          * @description Team-level notification preference override data.
          */
         NotificationTeamPreferenceResp: {
-            /** Alert Active Non Playing */
-            alert_active_non_playing: boolean | null;
-            /** Alert Benched Starters */
-            alert_benched_starters: boolean | null;
-            /** Alert Injured Active */
-            alert_injured_active: boolean | null;
             /** Alert Minutes Before */
             alert_minutes_before: number | null;
             /** Auto Lineup Enabled */
             auto_lineup_enabled: boolean | null;
+            /** Channels */
+            channels: {
+                [key: string]: "off" | "email" | "push" | "both";
+            } | null;
             /** Daily Actions Level */
             daily_actions_level: ("off" | "act") | null;
             /** Email */
@@ -12105,6 +12079,8 @@ export interface components {
             detail: string | null;
             drop: components["schemas"]["ScheduledPickupPlayer"] | null;
             lane: components["schemas"]["PickupLane"] | null;
+            /** Lane Id */
+            lane_id: number | null;
             /**
              * Nba Date
              * Format: date

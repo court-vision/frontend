@@ -15,8 +15,8 @@ export function AutomationSheet({ model, team }: { model: AccountModel; team?: n
           <span className={s.headTitle}>AI and automation</span>
           <span className={s.headSub}>
             {ai
-              ? "What Court Vision and Dime do on each of your teams without asking each time. Every automation is Off, Notify (an email says what is due), Act (Court Vision does it) or AI (Dime does it, within its limits, and logs every call). Autopilot puts all of a team's automations at AI."
-              : "What Court Vision does on each of your teams without asking each time. Every automation is Off, Notify (an email says what is due) or Act (Court Vision does it)."}
+              ? "What Court Vision and Dime do on each of your teams without asking each time. Every automation is Off, Notify (an alert says what is due), Act (Court Vision does it) or AI (Dime does it, within its limits, and logs every call). Autopilot puts all of a team's automations at AI. How each alert reaches you, or whether it is sent at all, is in Notifications."
+              : "What Court Vision does on each of your teams without asking each time. Every automation is Off, Notify (an alert says what is due) or Act (Court Vision does it). How each alert reaches you, or whether it is sent at all, is in Notifications."}
           </span>
         </div>
       </header>

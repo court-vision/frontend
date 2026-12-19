@@ -27,13 +27,13 @@ const JOBS: Array<{ name: string; what: string; levels: Level[] }> = [
   },
   {
     name: "Late scratches",
-    what: "A starter ruled out before his game: an email with the swap it calls for, or the swap made.",
+    what: "A starter ruled out before his game: an alert with the swap it calls for, or the swap made.",
     levels: ["Notify", "Act", "AI"],
   },
 ];
 
 const LEGEND: Record<Level, string> = {
-  Notify: "an email says what is due",
+  Notify: "an alert says what is due",
   Act: "Court Vision does it, no AI",
   AI: "Dime does it and logs the call",
 };

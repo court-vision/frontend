@@ -131,11 +131,11 @@ export function LaneSheet({ player, container, demo, onClose, load, onStart, sta
                   <legend className={dk.label}>Tell me</legend>
                   <label>
                     <input type="radio" name="lane-notify" checked={notify === "email"} onChange={() => setNotify("email")} />
-                    Email me each move it makes, and if it can&apos;t act
+                    Tell me each move it makes, and if it can&apos;t act (by email, push or both, as Notifications says)
                   </label>
                   <label>
                     <input type="radio" name="lane-notify" checked={notify === "desk"} onChange={() => setNotify("desk")} />
-                    Desk only: no emails
+                    Desk only: no alerts
                   </label>
                 </fieldset>
               </>

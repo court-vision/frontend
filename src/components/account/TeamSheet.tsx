@@ -36,7 +36,7 @@ interface TeamSheetProps {
    * The settings in force on this team, whether it holds its own notifications, its automations in a
    * line and whether autopilot runs it; null while they load.
    */
-  settings: { prefs: NotificationPreference; notifyCustom: boolean; automation: string; autopilot: boolean } | null;
+  settings: { prefs: NotificationPreference; notifyCustom: boolean; alerts: string; automation: string; autopilot: boolean } | null;
   onOpen: (focus: AccountFocus) => void;
   onRemoved: () => void;
 }
@@ -264,10 +264,8 @@ export function TeamSheet({ model, team, settings, onOpen, onRemoved }: TeamShee
         <div className={s.row2}>
           <span className={s.prose}>
             {settings == null
-              ? "An email before tip-off, set for the account or for this team alone."
-              : settings.prefs.lineup_alerts_enabled
-                ? "An email before the first tip-off when a starter is out or benched."
-                : "No lineup email for this team."}
+              ? "How each alert about this team reaches you, set for the account or for this team alone."
+              : `Alerts about this team: ${settings.alerts}.`}
           </span>
           <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={() => onOpen({ kind: "alerts" })}>
             Open notifications

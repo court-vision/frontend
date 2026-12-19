@@ -1,15 +1,14 @@
 import { describe, expect, test } from "bun:test";
+import { alertKinds } from "../alert-channels";
 import {
   AUTOMATION_FIELDS,
   NOTIFICATION_FIELDS,
-  accountSave,
   accountTeamLine,
   clearPatch,
   effectivePrefs,
   hasOwn,
   lineupTeams,
-  notificationSummary,
-  ownPatch,
+  teamAlertsLine,
   setsLineup,
   capabilityRows,
   connectionLine,
@@ -353,9 +352,6 @@ describe("the Yahoo round trip", () => {
 
 const PREFS: NotificationPreference = {
   lineup_alerts_enabled: true,
-  alert_benched_starters: true,
-  alert_active_non_playing: true,
-  alert_injured_active: true,
   alert_minutes_before: 90,
   auto_lineup_enabled: false,
   late_scratch_level: "off",
@@ -368,9 +364,6 @@ function own(over: Partial<NotificationTeamPreference> = {}): NotificationTeamPr
     team_id: 22,
     has_override: true,
     lineup_alerts_enabled: null,
-    alert_benched_starters: null,
-    alert_active_non_playing: null,
-    alert_injured_active: null,
     alert_minutes_before: null,
     auto_lineup_enabled: null,
     email: null,
@@ -379,68 +372,49 @@ function own(over: Partial<NotificationTeamPreference> = {}): NotificationTeamPr
 }
 
 describe("settings: notifications, and AI and automation", () => {
-  test("every stored field belongs to a sheet, and only the tip-off email (Lineup's Notify) to both", () => {
+  test("every stored field belongs to one sheet", () => {
     const all: string[] = [...NOTIFICATION_FIELDS, ...AUTOMATION_FIELDS];
-    expect(all.filter((f, i) => all.indexOf(f) !== i)).toEqual(["lineup_alerts_enabled"]);
-    expect([...new Set(all)].sort()).toEqual(Object.keys(PREFS).sort());
+    expect(all.filter((f, i) => all.indexOf(f) !== i)).toEqual([]);
+    expect([...new Set(all)].sort()).toEqual(Object.keys({ ...PREFS, channels: {} }).sort());
   });
 
-  test("a team's own values win field by field", () => {
+  test("a team's own values win field by field, and its channels kind by kind", () => {
     expect(effectivePrefs(PREFS, undefined)).toBe(PREFS);
     expect(effectivePrefs(PREFS, own({ has_override: false, auto_lineup_enabled: true }))).toBe(PREFS);
     const e = effectivePrefs(PREFS, own({ auto_lineup_enabled: true, alert_minutes_before: 30 }));
-    expect(e).toEqual({ ...PREFS, auto_lineup_enabled: true, alert_minutes_before: 30 });
+    expect(e).toEqual({ ...PREFS, auto_lineup_enabled: true, alert_minutes_before: 30, channels: {} });
+    const picks = effectivePrefs({ ...PREFS, channels: { late_scratch: "push", auto_lineup: "email" } }, own({ channels: { late_scratch: "off" } }));
+    expect(picks.channels).toEqual({ late_scratch: "off", auto_lineup: "email" });
   });
 
-  test("own settings are counted per sheet", () => {
+  test("own settings are counted per sheet; a channel pick counts, none does not", () => {
     const auto = own({ auto_lineup_enabled: true });
     expect(hasOwn(auto, AUTOMATION_FIELDS)).toBe(true);
     expect(hasOwn(auto, NOTIFICATION_FIELDS)).toBe(false);
-    // A false is a setting of its own too; only null is the account's.
-    expect(hasOwn(own({ lineup_alerts_enabled: false }), NOTIFICATION_FIELDS)).toBe(true);
+    // A false is a setting of its own too; only null is the account's. Lineup's level is AI and automation's.
+    expect(hasOwn(own({ lineup_alerts_enabled: false }), AUTOMATION_FIELDS)).toBe(true);
+    expect(hasOwn(own({ lineup_alerts_enabled: false }), NOTIFICATION_FIELDS)).toBe(false);
+    expect(hasOwn(own({ channels: { stream_lane: "off" } }), NOTIFICATION_FIELDS)).toBe(true);
+    expect(hasOwn(own({ channels: {} }), NOTIFICATION_FIELDS)).toBe(false);
+    expect(hasOwn(own({ channels: null }), NOTIFICATION_FIELDS)).toBe(false);
     expect(hasOwn(undefined, NOTIFICATION_FIELDS)).toBe(false);
   });
 
-  test("a sheet writes only its own fields", () => {
-    expect(ownPatch({ ...PREFS, auto_lineup_enabled: true }, AUTOMATION_FIELDS)).toEqual({
-      lineup_alerts_enabled: PREFS.lineup_alerts_enabled,
-      auto_lineup_enabled: true,
-      late_scratch_level: "off",
-      daily_actions_level: "off",
-    });
-    const n = ownPatch({ ...PREFS, alert_minutes_before: 30 }, NOTIFICATION_FIELDS);
-    expect(n.alert_minutes_before).toBe(30);
-    expect("auto_lineup_enabled" in n).toBe(false);
-  });
-
-  test("an account save never sends how alerts go out, so an account that never picked stays unpicked", () => {
-    // The read shows an unpicked account as email; sent back, the server would store that as a choice
-    const read: NotificationPreference = { ...PREFS, delivery: "email" };
-    const saved = accountSave(read, { ...read, alert_minutes_before: 30 }, NOTIFICATION_FIELDS);
-    expect("delivery" in saved).toBe(false);
-    expect(saved.alert_minutes_before).toBe(30);
-    // The rest of the stored set goes back as read: the other sheet's fields don't move
-    expect(saved.auto_lineup_enabled).toBe(PREFS.auto_lineup_enabled);
-    expect(accountSave({ ...PREFS, delivery: "push" }, { ...PREFS, delivery: "push" }, AUTOMATION_FIELDS).delivery).toBeUndefined();
-  });
-
   test("handing a sheet back clears its fields, or the whole override when nothing else is the team's", () => {
-    const both = own({ auto_lineup_enabled: true, alert_minutes_before: 30 });
+    const both = own({ auto_lineup_enabled: true, alert_minutes_before: 30, channels: { late_scratch: "push" } });
     expect(clearPatch(both, AUTOMATION_FIELDS)).toEqual({
       lineup_alerts_enabled: null,
       auto_lineup_enabled: null,
       late_scratch_level: null,
       daily_actions_level: null,
     });
-    const cleared = clearPatch(both, NOTIFICATION_FIELDS);
-    expect(cleared?.lineup_alerts_enabled).toBeNull();
-    expect(cleared?.email).toBeNull();
-    expect(cleared && "auto_lineup_enabled" in cleared).toBe(false);
+    expect(clearPatch(both, NOTIFICATION_FIELDS)).toEqual({ alert_minutes_before: null, email: null, channels: null });
     expect(clearPatch(own({ auto_lineup_enabled: true }), AUTOMATION_FIELDS)).toBeNull();
+    expect(clearPatch(own({ channels: { late_scratch: "push" } }), NOTIFICATION_FIELDS)).toBeNull();
     expect(clearPatch(undefined, AUTOMATION_FIELDS)).toBeNull();
   });
 
-  test("the lineup is set only when the tip-off email is on too", () => {
+  test("the lineup is set only when the tip-off alert is on too", () => {
     expect(setsLineup({ ...PREFS, auto_lineup_enabled: true })).toBe(true);
     expect(setsLineup({ ...PREFS, auto_lineup_enabled: true, lineup_alerts_enabled: false })).toBe(false);
   });
@@ -452,8 +426,15 @@ describe("settings: notifications, and AI and automation", () => {
     expect(lineupTeams(PREFS, [], [])).toBe(0);
   });
 
-  test("the notification line", () => {
-    expect(notificationSummary({ ...PREFS, alert_minutes_before: 200, email: "me@x.dev" })).toBe("on · 150 min before · me@x.dev");
-    expect(notificationSummary({ ...PREFS, lineup_alerts_enabled: false })).toBe("off");
+  test("a team's line on Notifications", () => {
+    const kinds = alertKinds(false);
+    expect(teamAlertsLine(PREFS, undefined, kinds)).toBe("the account's settings");
+    expect(teamAlertsLine(PREFS, own({ auto_lineup_enabled: true }), kinds)).toBe("the account's settings");
+    expect(teamAlertsLine(PREFS, own({ channels: { stream_lane: "off", late_scratch: "both", auto_lineup: "off" } }), kinds)).toBe(
+      "off: lineup set for you, stream lanes · email + push: late scratches"
+    );
+    expect(teamAlertsLine({ ...PREFS, delivery: "both" }, own({ channels: { late_scratch: "push" }, alert_minutes_before: 200, email: "me@x.dev" }), kinds)).toBe(
+      "push: late scratches · 150 min before · to me@x.dev"
+    );
   });
 });

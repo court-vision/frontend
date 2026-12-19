@@ -1,4 +1,4 @@
-/** The Late scratches row below AI: off, notify (an email with the swap a ruling calls for) or act (Court Vision makes it). */
+/** The Late scratches row below AI: off, notify (an alert with the swap a ruling calls for) or act (Court Vision makes it). */
 export type LateScratchLevel = "off" | "notify" | "act";
 
 /** The Daily actions row below AI: off or act (Court Vision makes the IR moves and fills open roster spots, never a drop). Notify isn't built yet. */
@@ -7,15 +7,23 @@ export type DailyActionsLevel = "off" | "act";
 /**
  * How the account's alerts go out: email, push (to every device that turned it on; with none left, email)
  * or both. An account that never picked reads as email, and its first device to turn push on makes it both.
+ * Since the Notifications table (backend migration 0076) it is the way for every kind of alert the account
+ * hasn't picked a channel for, and the table's "Every alert" row sets it.
  */
 export type Delivery = "email" | "push" | "both";
 
+/** The kinds of alert, in the Notifications table's order (cv_core.alert_channels.KINDS). */
+export type AlertKind = "lineup_alert" | "auto_lineup" | "daily_actions" | "scheduled_pickup" | "stream_lane" | "late_scratch" | "dime_paused";
+
+/** The way one kind of alert goes: off sends nothing (what it reports on still happens), or email, push or both. */
+export type AlertChannel = "off" | "email" | "push" | "both";
+
+/** A pick per kind. A kind left out goes by the next level: a team's by the account's pick, the account's by its delivery. */
+export type AlertChannels = Partial<Record<AlertKind, AlertChannel>>;
+
 export interface NotificationPreference {
+  /** Lineup at Notify for teams without their own (AI and automation's Lineup row writes it per team). */
   lineup_alerts_enabled: boolean;
-  /** Legacy alert-type flags: the pipeline no longer reads them, but the API still carries them. */
-  alert_benched_starters: boolean;
-  alert_active_non_playing: boolean;
-  alert_injured_active: boolean;
   alert_minutes_before: number;
   /** Let Court Vision apply the fill-only plan to ESPN before tip-off (runs in the alerts pass, so it needs alerts on). */
   auto_lineup_enabled: boolean;
@@ -25,11 +33,13 @@ export interface NotificationPreference {
   daily_actions_level?: DailyActionsLevel;
   email: string | null;
   /**
-   * How alerts go out (an API that predates push leaves it out: email). Only the This device card writes
-   * it: the settings sheets leave it out of their saves (`accountSave`), so an account that never picked
-   * still turns to both when its first device turns push on.
+   * How alerts go out where no kind is picked (an API that predates push leaves it out: email). Only the
+   * Notifications table's Every alert row writes it, so an account that never picked still turns to both
+   * when its first device turns push on.
    */
   delivery?: Delivery;
+  /** The account's pick per kind of alert; a kind left out goes by `delivery` (an API that predates it leaves it out: none). */
+  channels?: AlertChannels;
 }
 
 export interface NotificationPreferenceResponse {
@@ -42,14 +52,13 @@ export interface NotificationTeamPreference {
   team_id: number;
   has_override: boolean;
   lineup_alerts_enabled: boolean | null;
-  alert_benched_starters: boolean | null;
-  alert_active_non_playing: boolean | null;
-  alert_injured_active: boolean | null;
   alert_minutes_before: number | null;
   auto_lineup_enabled: boolean | null;
   late_scratch_level?: LateScratchLevel | null;
   daily_actions_level?: DailyActionsLevel | null;
   email: string | null;
+  /** The kinds the team picked its own channel for; null when none (every alert goes by the account's). */
+  channels?: AlertChannels | null;
 }
 
 /**
@@ -58,14 +67,13 @@ export interface NotificationTeamPreference {
  */
 export interface NotificationTeamPreferenceRequest {
   lineup_alerts_enabled?: boolean | null;
-  alert_benched_starters?: boolean | null;
-  alert_active_non_playing?: boolean | null;
-  alert_injured_active?: boolean | null;
   alert_minutes_before?: number | null;
   auto_lineup_enabled?: boolean | null;
   late_scratch_level?: LateScratchLevel | null;
   daily_actions_level?: DailyActionsLevel | null;
   email?: string | null;
+  /** Replaces the team's picks; null (or none) hands every alert back to the account's. */
+  channels?: AlertChannels | null;
 }
 
 export interface NotificationTeamPreferenceListResponse {

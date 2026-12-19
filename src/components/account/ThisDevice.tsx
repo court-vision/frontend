@@ -4,8 +4,8 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { userMessage } from "@/lib/api-error";
-import { deliveryHelp, deliveryToast, DELIVERY_CHOICES, deviceSub } from "@/lib/push-copy";
-import type { Delivery, PushDevice } from "@/types/notifications";
+import { deviceSub } from "@/lib/push-copy";
+import type { PushDevice } from "@/types/notifications";
 import type { AccountModel } from "./model";
 import { Block, Skeleton, Toggle, useNow } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
@@ -13,8 +13,8 @@ import s from "./account.module.css";
 
 /**
  * Push alerts on the Notifications sheet: turn them on in this browser (or the app on a Home Screen),
- * send a test, pick how alerts reach the account (Email, Push or Both), and turn other devices off. On
- * an iPhone or iPad in Safari it says how to add the app to the Home Screen, where push works.
+ * send a test, and turn other devices off. Which alerts come as a push is the table under it. On an
+ * iPhone or iPad in Safari it says how to add the app to the Home Screen, where push works.
  */
 export function ThisDevice({ model }: { model: AccountModel }) {
   const push = model.usePush();
@@ -44,7 +44,7 @@ export function ThisDevice({ model }: { model: AccountModel }) {
     run("here", async () => {
       if (!state?.public_key || !here) return;
       const after = await model.turnOnPush(state.public_key, here.label);
-      if (after.delivery === "email") toast.info("Push is on here, but alerts still go by email: pick Push or Both below");
+      if (after.delivery === "email") toast.info("Push is on here. Pick Push or Both in the table below for the alerts you want here");
       else toast.success("Push alerts are on for this device");
     });
 
@@ -59,12 +59,6 @@ export function ThisDevice({ model }: { model: AccountModel }) {
       const { result, message } = await model.testPush(device.endpoint);
       if (result.sent) toast.success(model.demo ? message : "Test sent: it should show here in a few seconds");
       else toast.error(message);
-    });
-
-  const pick = (delivery: Delivery) =>
-    run("delivery", async () => {
-      await model.setDelivery(delivery);
-      toast.success(deliveryToast(delivery, state?.devices.length ?? 0));
     });
 
   return (
@@ -99,7 +93,7 @@ export function ThisDevice({ model }: { model: AccountModel }) {
                     ? deviceSub(mine, now)
                     : here.permission === "denied"
                       ? "Notifications are blocked for Court Vision in this browser. Allow them in its site settings (on an iPhone: Settings, then Notifications, then Court Vision), then turn alerts on here."
-                      : "Alerts that email you can also arrive here as notifications. Tapping one opens the desk it is about."
+                      : "Alerts can arrive here as notifications; the table below says which. Tapping one opens the desk it is about."
                 }
                 checked={mine != null}
                 disabled={busy != null || (mine == null && here.permission === "denied")}
@@ -118,31 +112,6 @@ export function ThisDevice({ model }: { model: AccountModel }) {
               ) : null}
             </>
           )}
-
-          <div className={s.toggleRow}>
-            <div className={s.toggleBody}>
-              <span className={s.toggleLabel}>How alerts reach you</span>
-              <span className={s.toggleHelp}>{deliveryHelp(state.delivery, state.devices.length)}</span>
-            </div>
-            <div className={dk.rail} role="radiogroup" aria-label="How alerts reach you">
-              {DELIVERY_CHOICES.map((c) => (
-                <button
-                  key={c.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={state.delivery === c.value}
-                  className={`${dk.seg} ${state.delivery === c.value ? dk.segOn : ""}`}
-                  disabled={busy != null}
-                  // Email stays clickable while it shows: an account that never picked reads as Email,
-                  // and tapping it records the pick, so a first device turning push on keeps it.
-                  onClick={() => (state.delivery !== c.value || c.value === "email") && void pick(c.value)}
-                >
-                  {state.delivery === c.value ? <span className={dk.segPill} /> : null}
-                  <span className={dk.segLabel}>{c.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
 
           {others.length ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 6, paddingTop: 8 }}>
