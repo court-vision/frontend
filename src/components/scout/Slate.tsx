@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
@@ -9,7 +9,7 @@ import { gamesKeys, todaySlatePollMs, useGameDetailQuery, useGamesOnDateQuery } 
 import { useNBATeamLiveGameQuery } from "@/hooks/useNBATeam";
 import { apiClient } from "@/lib/api";
 import { userMessage } from "@/lib/api-error";
-import { addDays, clockText, dayName, dow, gameFocus, gameState, gameStatusText, monthDay, periodName, teamInfo, tipText, type Focus } from "@/lib/scout";
+import { addDays, clockText, dayName, dow, favoured, gameFocus, gameState, gameStatusText, monthDay, nearestTime, periodName, teamInfo, tipText, type Focus } from "@/lib/scout";
 import { etInstant, zoneName } from "@/lib/local-time";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import type { GameDetailData, GameInfo, GameLine, GameScoreSnapshot, InjuredPlayer, NBATeamLiveGameData, TopPerformer } from "@/types/games";
@@ -508,7 +508,7 @@ export function GameSheet({ date, gameId, today, open, live }: { date: string; g
               </table>
             </Block>
           ) : null}
-          <Block title="Margin" note={view.history.length ? `${game.away_team} above the line` : frozen ? undefined : "no snapshots yet"}>
+          <Block title="Margin" note={view.history.length ? `${game.away_team} above the line${view.history.some((h) => h.home_win_chance != null) ? " · slide along it for the win chance" : ""}` : frozen ? undefined : "no snapshots yet"}>
             {view.history.length > 1 ? (
               <MarginChart history={view.history} away={game.away_team} home={game.home_team} />
             ) : (
@@ -693,13 +693,45 @@ function capturedMs(iso: string): number {
   return Date.parse(/(Z|[+-]\d\d:\d\d)$/.test(ms) ? ms : `${ms}Z`);
 }
 
+/** "SAS +5" or "tied", from away minus home. */
+function marginText(v: number, away: string, home: string): string {
+  return v > 0 ? `${away} +${v}` : v < 0 ? `${home} +${-v}` : "tied";
+}
+
+/** "SAS 72% to win", "even", or "SAS won" once final; null without a chance. */
+function ChanceText({ snap, away, home }: { snap: GameScoreSnapshot; away: string; home: string }) {
+  if (snap.game_status >= 3) {
+    const v = snap.away_score - snap.home_score;
+    return v === 0 ? null : <span style={{ color: "var(--text)" }}>{v > 0 ? away : home} won</span>;
+  }
+  const f = favoured(snap.home_win_chance, away, home);
+  if (!f) return null;
+  return f.team ? (
+    <span>
+      <b className={s.chancePct}>
+        {f.team} {f.pct}%
+      </b>{" "}
+      to win
+    </span>
+  ) : (
+    <span>
+      <b className={s.chancePct}>even</b> to win
+    </span>
+  );
+}
+
 /**
  * The score margin through the game: away minus home, zero in the middle,
  * drawn against the clock on the wall, so halftime is a flat stretch and an
  * unchanged score holds its length (the API sends only the ends of each run).
+ * Each snapshot carries the home side's chance to win then (the features
+ * service's model); the row under the line reads the latest, or the snapshot
+ * nearest the pointer while it moves over the line (a drag on a phone).
  */
 function MarginChart({ history, away, home }: { history: GameScoreSnapshot[]; away: string; home: string }) {
-  const pts = history.map((snap) => ({ t: capturedMs(snap.captured_at), v: snap.away_score - snap.home_score }));
+  const [at, setAt] = useState<number | null>(null);
+  const pts = useMemo(() => history.map((snap) => ({ t: capturedMs(snap.captured_at), v: snap.away_score - snap.home_score })), [history]);
+  const times = useMemo(() => pts.map((p) => p.t), [pts]);
   const W = 1000;
   const H = 120;
   const largest = Math.max(0, ...pts.map((p) => Math.abs(p.v)));
@@ -709,15 +741,74 @@ function MarginChart({ history, away, home }: { history: GameScoreSnapshot[]; aw
   const x = (t: number, i: number) => (span > 0 ? ((t - t0) / span) * W : pts.length === 1 ? W / 2 : (i / (pts.length - 1)) * W);
   const y = (v: number) => H / 2 - (v / max) * (H / 2 - 6);
   const path = pts.map((p, i) => `${i === 0 ? "M" : "L"}${x(p.t, i).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
-  const last = pts[pts.length - 1].v;
+  const last = pts.length - 1;
+  const active = at != null && at <= last ? at : last;
+  const snap = history[active];
+  const scrubbing = at != null && at <= last;
+  // A finished game's latest chance is its result, so its first snapshot says where it started:
+  // "at the tip" when nobody had scored yet, else at its own clock.
+  const tip = history[0];
+  const fromTip = !scrubbing && snap.game_status >= 3 && tip.period === 1 && tip.game_status === 2 ? favoured(tip.home_win_chance, away, home) : null;
+  const tipWhen = tip.home_score + tip.away_score === 0 ? "at the tip" : `at ${gameStatusText(tip.game_status, tip.period, tip.game_clock, null)}`;
+  const moment = gameStatusText(snap.game_status, snap.period, snap.game_clock, null);
+  const ax = x(pts[active].t, active);
+  const ay = y(pts[active].v);
+
+  const pick = (clientX: number, box: DOMRect) => {
+    if (box.width <= 0) return;
+    const share = Math.min(1, Math.max(0, (clientX - box.left) / box.width));
+    setAt(span > 0 ? nearestTime(times, t0 + share * span) : Math.round(share * last));
+  };
+  const move = (to: number) => setAt(Math.max(0, Math.min(last, to)));
+  const onKey = (e: React.KeyboardEvent) => {
+    const to = e.key === "ArrowLeft" ? active - 1 : e.key === "ArrowRight" ? active + 1 : e.key === "Home" ? 0 : e.key === "End" ? last : null;
+    if (to == null) return;
+    // The arrows here walk the game's snapshots, not the desk's focus.
+    e.preventDefault();
+    e.stopPropagation();
+    move(to);
+  };
+  const chance = favoured(snap.home_win_chance, away, home);
+
   return (
     <>
-      <svg className={s.chart} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-label="Score margin over time">
-        <line className={s.chartMean} x1={0} x2={W} y1={H / 2} y2={H / 2} vectorEffect="non-scaling-stroke" />
-        <path d={path} fill="none" stroke="var(--accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-      </svg>
-      <div className={s.chartHover}>
-        <span style={{ color: "var(--text)" }}>{last > 0 ? `${away} +${last}` : last < 0 ? `${home} +${-last}` : "tied"}</span>
+      <div
+        className={s.marginPlot}
+        role="slider"
+        tabIndex={0}
+        aria-label="Score margin and win chance through the game"
+        aria-valuemin={0}
+        aria-valuemax={last}
+        aria-valuenow={active}
+        aria-valuetext={`${moment || "Start"}: ${marginText(pts[active].v, away, home)}${chance ? `, ${chance.team ? `${chance.team} ${chance.pct}%` : "even"} to win` : ""}`}
+        onKeyDown={onKey}
+        onBlur={() => setAt(null)}
+      >
+        <svg
+          className={`${s.chart} ${s.marginSvg}`}
+          viewBox={`0 0 ${W} ${H}`}
+          preserveAspectRatio="none"
+          aria-hidden
+          onPointerDown={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
+          onPointerMove={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
+          onPointerLeave={() => setAt(null)}
+          onPointerCancel={() => setAt(null)}
+        >
+          <line className={s.chartMean} x1={0} x2={W} y1={H / 2} y2={H / 2} vectorEffect="non-scaling-stroke" />
+          {scrubbing ? <line className={s.marginCross} x1={ax} x2={ax} y1={0} y2={H} vectorEffect="non-scaling-stroke" /> : null}
+          <path d={path} fill="none" stroke="var(--accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+        </svg>
+        {scrubbing ? <span className={s.marginDot} style={{ left: `${(ax / W) * 100}%`, top: `${(ay / H) * 100}%` }} /> : null}
+      </div>
+      <div className={`${s.chartHover} ${s.marginReadout}`}>
+        {scrubbing ? <span>{moment}</span> : null}
+        <span style={{ color: "var(--text)" }}>{marginText(pts[active].v, away, home)}</span>
+        <ChanceText snap={snap} away={away} home={home} />
+        {fromTip ? (
+          <span>
+            {fromTip.team ? `${fromTip.team} ${fromTip.pct}%` : "even"} {tipWhen}
+          </span>
+        ) : null}
         <span className={dk.spacer} />
         <span>largest lead {largest}</span>
       </div>

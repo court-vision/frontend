@@ -2093,3 +2093,50 @@
 .rowStack > .rowSub {
   white-space: normal;
 }
+
+/* ---------------------------------------------------------------- margin and win chance */
+
+/* The margin line reads its win chance under the pointer: a rule and a dot on the line, the readout in the row below. */
+.marginPlot {
+  position: relative;
+  border-radius: calc(4px * var(--round, 1));
+  outline: none;
+}
+
+.marginPlot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* A sideways drag reads the line on a phone; an up or down one still scrolls the sheet. */
+.marginSvg {
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.marginCross {
+  stroke: var(--text-3);
+  stroke-width: 1;
+}
+
+.marginDot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--bg);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.chancePct {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* On a phone the readout wraps whole items rather than running past the sheet. */
+.marginReadout {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
