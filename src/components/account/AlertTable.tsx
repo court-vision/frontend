@@ -12,6 +12,7 @@ import {
   accountChannel,
   alertKinds,
   channelOptions,
+  cleanPicks,
   everyAlert,
   everyToast,
   pickToast,
@@ -21,7 +22,7 @@ import {
   withPick,
   type AlertKindInfo,
   type ChannelOption,
-  type PushReach,
+  type PushRead,
 } from "@/lib/alert-channels";
 import type { AlertChannel, Delivery, NotificationPreference, NotificationTeamPreference } from "@/types/notifications";
 import type { TeamResponseData } from "@/types/team";
@@ -38,7 +39,8 @@ function useAlertReads(model: AccountModel) {
   const teamPrefs = model.useTeamPrefs();
   const push = model.usePush();
   const dime = model.useDime();
-  const reach: PushReach | null = push.data ? { enabled: push.data.enabled, devices: push.data.devices.length } : null;
+  // Until push is read, Push and Both wait (and say why), so no row offers a way that may not reach anyone
+  const reach: PushRead = push.data ? { enabled: push.data.enabled, devices: push.data.devices.length } : push.error ? "failed" : "loading";
   return { prefs, teamPrefs, reach, kinds: alertKinds(!!dime.data) };
 }
 
@@ -106,7 +108,11 @@ function ChannelRail<T extends string>({
   );
 }
 
-/** One kind's row: its name, when it goes, and its rail. `extra` follows the help (a team's "own pick"). */
+/**
+ * One kind's row: its name, when it goes, and its rail. `extra` follows the help (a team's "own pick").
+ * `inherited` when the way shown is the account's: tapping it then keeps it as the team's own, so a
+ * later change to the account's leaves this team where it is.
+ */
 function AlertRow({
   info,
   value,
@@ -114,6 +120,7 @@ function AlertRow({
   disabled,
   where,
   extra,
+  inherited,
   onPick,
 }: {
   info: AlertKindInfo;
@@ -122,8 +129,10 @@ function AlertRow({
   disabled: boolean;
   where?: string;
   extra?: React.ReactNode;
+  inherited?: boolean;
   onPick: (channel: AlertChannel) => void;
 }) {
+  const takes = (ch: AlertChannel) => ch !== value || (inherited && options.some((o) => o.channel === ch && o.available));
   return (
     <div className={s.pilotRow}>
       <div className={s.pilotLabel}>
@@ -133,13 +142,25 @@ function AlertRow({
           {extra}
         </span>
       </div>
-      <ChannelRail label={where ? `${info.label} on ${where}` : info.label} options={options} value={value} disabled={disabled} onPick={(ch) => ch !== value && onPick(ch)} />
+      <ChannelRail label={where ? `${info.label} on ${where}` : info.label} options={options} value={value} disabled={disabled} onPick={(ch) => takes(ch) && onPick(ch)} />
     </div>
   );
 }
 
-/** How early the tip-off alerts go, as a rail of minutes. */
-function MinutesRow({ value, help, disabled, onPick }: { value: number; help: string; disabled: boolean; onPick: (minutes: number) => void }) {
+/** How early the tip-off alerts go, as a rail of minutes; `inherited` as on a row (tapping the account's keeps it). */
+function MinutesRow({
+  value,
+  help,
+  disabled,
+  inherited,
+  onPick,
+}: {
+  value: number;
+  help: string;
+  disabled: boolean;
+  inherited?: boolean;
+  onPick: (minutes: number) => void;
+}) {
   return (
     <div className={`${s.toggleRow} ${s.wrapRow}`}>
       <div className={s.toggleBody}>
@@ -155,7 +176,7 @@ function MinutesRow({ value, help, disabled, onPick }: { value: number; help: st
             aria-checked={value === m}
             className={`${dk.seg} ${value === m ? dk.segOn : ""}`}
             disabled={disabled}
-            onClick={() => value !== m && onPick(m)}
+            onClick={() => (value !== m || inherited) && onPick(m)}
           >
             <span className={dk.segLabel}>{m}</span>
           </button>
@@ -229,7 +250,7 @@ export function AccountAlerts({ model }: { model: AccountModel }) {
   const { prefs, reach, kinds } = useAlertReads(model);
   const { pending, run } = useRun();
   const base = prefs.data;
-  const devices = reach?.devices ?? 0;
+  const devices = typeof reach === "object" ? reach.devices : 0;
   const demo = (line: string) => (model.demo ? `${line} (demo)` : line);
 
   const pickRow = (info: AlertKindInfo, channel: AlertChannel) =>
@@ -263,9 +284,11 @@ export function AccountAlerts({ model }: { model: AccountModel }) {
                 options={everyOptions}
                 value={every}
                 disabled={pending != null}
-                // Email stays clickable while it shows: an account that never picked reads as Email, and
-                // tapping it records the pick, so a first device turning push on keeps it.
-                onPick={(d) => (d !== every || d === "email") && pickEvery(d)}
+                // The way showing still takes a tap when the rows only agree by their own picks (it sets the
+                // account's way and clears them, so a kind not listed here follows too), and Email always:
+                // an account that never picked reads as Email, and tapping it records the pick, so a first
+                // device turning push on keeps it.
+                onPick={(d) => (d !== every || d === "email" || base.delivery !== d || Object.keys(cleanPicks(base.channels)).length > 0) && pickEvery(d)}
               />
             </div>
             <div className={s.pilotGrid}>
@@ -364,7 +387,7 @@ function TeamAlertCard({
   base: NotificationPreference;
   override: NotificationTeamPreference | undefined;
   kinds: readonly AlertKindInfo[];
-  reach: PushReach | null;
+  reach: PushRead;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -374,8 +397,7 @@ function TeamAlertCard({
   const inForce = effectivePrefs(base, override);
   const id = team.team_id;
 
-  const pick = (info: AlertKindInfo, channel: AlertChannel | null) =>
-    run(info.kind, () => model.saveTeamPrefs(id, { channels: withPick(override?.channels, info.kind, channel) }));
+  const pick = (info: AlertKindInfo, channel: AlertChannel | null) => run(info.kind, () => model.pickTeamChannel(id, info.kind, channel));
   const backToAccount = () =>
     run("clear", () => {
       const patch = clearPatch(override, NOTIFICATION_FIELDS);
@@ -408,6 +430,7 @@ function TeamAlertCard({
                   value={teamChannel(base, override, info.kind)}
                   options={channelOptions(info, reach)}
                   disabled={pending != null}
+                  inherited={!mine}
                   extra={
                     mine ? (
                       <>
@@ -432,6 +455,7 @@ function TeamAlertCard({
               value={alertMinutes(inForce)}
               help={override?.alert_minutes_before != null ? "This team's own." : `The account's, ${alertMinutes(base)} min; a pick here is this team's own.`}
               disabled={pending != null}
+              inherited={override?.alert_minutes_before == null}
               onPick={(m) => run("minutes", () => model.saveTeamPrefs(id, { alert_minutes_before: m }))}
             />
             <AddressRow

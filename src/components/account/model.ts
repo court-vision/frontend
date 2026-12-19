@@ -7,6 +7,8 @@ import type { AiActing, AiAutopilotChange, AiAutopilotTeam, AiFeatures } from "@
 import type { EspnAccountTeam, ProviderConnection } from "@/types/connections";
 import type { BrowserPush } from "@/lib/push";
 import type {
+  AlertChannel,
+  AlertKind,
   Delivery,
   NotificationPreference,
   NotificationTeamPreference,
@@ -112,6 +114,11 @@ export interface AccountModel extends AddTeamModel {
   useTeamPrefs: () => Loaded<NotificationTeamPreference[]>;
   /** Writes only the fields sent; a null hands that field back to the account's. */
   saveTeamPrefs: (teamId: number, data: NotificationTeamPreferenceRequest) => Promise<void>;
+  /**
+   * One alert's way on a team (null hands it back to the account's). The team's picks are read again
+   * first and saved as a whole with this one changed, so a pick made since (another tab) stays.
+   */
+  pickTeamChannel: (teamId: number, kind: AlertKind, channel: AlertChannel | null) => Promise<void>;
   clearTeamPrefs: (teamId: number) => Promise<void>;
 
   // ---- push alerts (Notifications' This device card)

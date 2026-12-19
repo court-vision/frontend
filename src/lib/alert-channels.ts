@@ -179,9 +179,13 @@ export interface ChannelOption {
   reason?: string;
 }
 
-/** Why push can't be picked yet, or null when it can. */
-export function pushBlocked(push: PushReach | null): string | null {
-  if (!push) return null;
+/** The account's push as the tables know it: read, still being read, or not readable. */
+export type PushRead = PushReach | "loading" | "failed";
+
+/** Why push can't be picked yet, or null when it can. Until the account's push is read, it can't. */
+export function pushBlocked(push: PushRead): string | null {
+  if (push === "loading") return "Checking which of your devices have push on.";
+  if (push === "failed") return "Your push settings couldn't be read, so Push and Both wait. Reload the page to try again.";
   if (!push.enabled) return "Push isn't switched on for Court Vision yet, so alerts come by email.";
   if (!push.devices) return "No device has push on yet. Turn it on under This device, on your phone or here.";
   return null;
@@ -191,7 +195,7 @@ export function pushBlocked(push: PushReach | null): string | null {
  * A row's choices: Off unless the row can't be off, Push and Both once a device has push on. A
  * choice that can't be picked still shows, dimmed, and says why.
  */
-export function channelOptions(info: Pick<AlertKindInfo, "offReason">, push: PushReach | null): ChannelOption[] {
+export function channelOptions(info: Pick<AlertKindInfo, "offReason">, push: PushRead): ChannelOption[] {
   const blocked = pushBlocked(push);
   return CHANNELS.map((channel) => {
     if (channel === "off" && info.offReason) return { channel, available: false, reason: info.offReason };

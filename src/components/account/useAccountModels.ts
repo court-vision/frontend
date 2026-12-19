@@ -24,6 +24,7 @@ import { userMessage } from "@/lib/api-error";
 import { scoringLabel } from "@/lib/category-format";
 import { seasonLabel } from "@/lib/account";
 import { autopilotLive } from "@/lib/ai-autonomy";
+import { withPick } from "@/lib/alert-channels";
 import { browserEnv, deviceLabel, pushSupport, subscribeBrowser, unsubscribeBrowser, type BrowserPush } from "@/lib/push";
 import {
   DEMO_ACCOUNT_TEAMS,
@@ -272,12 +273,20 @@ export function useLiveAccount(): AccountModel {
       void _read;
       const change = patch(current);
       const saved = await apiClient.updateNotificationPreferences(getToken, { ...rest, ...change } as NotificationPreference);
+      // A read still on its way began before this save: drop it, so it can't land over what was saved
+      await queryClient.cancelQueries({ queryKey: notificationKeys.preferences(), exact: true });
       queryClient.setQueryData(notificationKeys.preferences(), saved);
       if ("delivery" in change) void queryClient.invalidateQueries({ queryKey: notificationKeys.push(), exact: true });
     },
     useTeamPrefs: useLiveTeamPrefs,
     saveTeamPrefs: async (teamId, data) => {
       await saveTeamPrefsAsync({ teamId, data });
+    },
+    pickTeamChannel: async (teamId, kind, channel) => {
+      // The team's picks as stored now, not as this page last read them (the save sends the whole map)
+      const stored = await apiClient.getTeamNotificationPreferences(getToken);
+      const current = stored.find((p) => p.team_id === teamId);
+      await saveTeamPrefsAsync({ teamId, data: { channels: withPick(current?.channels, kind, channel) } });
     },
     clearTeamPrefs: async (teamId) => {
       await clearTeamPrefsAsync(teamId);
@@ -650,6 +659,14 @@ export function useDemoAccount(): AccountModel {
     saveTeamPrefs: async (teamId, data) => {
       await wait(300);
       set((s) => ({ teamPrefs: upsertTeamPrefs(s.teamPrefs, teamId, data) }));
+      toast.success("Team settings saved (demo)");
+    },
+    pickTeamChannel: async (teamId, kind, channel) => {
+      await wait(300);
+      set((s) => {
+        const current = s.teamPrefs.find((p) => p.team_id === teamId);
+        return { teamPrefs: upsertTeamPrefs(s.teamPrefs, teamId, { channels: withPick(current?.channels, kind, channel) }) };
+      });
       toast.success("Team settings saved (demo)");
     },
     clearTeamPrefs: async (teamId) => {

@@ -104,8 +104,14 @@ describe("a row's choices", () => {
     expect(pushBlocked({ enabled: true, devices: 0 })).toContain("No device has push on");
     expect(pushBlocked({ enabled: false, devices: 3 })).toContain("isn't switched on");
     expect(pushBlocked({ enabled: true, devices: 1 })).toBeNull();
-    // Still loading: nothing is held back
-    expect(channelOptions(pickups, null).every((o) => o.available)).toBe(true);
+    // Until the account's push is read, push and both wait too, and say why
+    for (const read of ["loading", "failed"] as const) {
+      const held = channelOptions(pickups, read).filter((o) => !o.available);
+      expect(held.map((o) => o.channel)).toEqual(["push", "both"]);
+      expect(held[0].reason).toBe(pushBlocked(read) ?? undefined);
+    }
+    expect(pushBlocked("loading")).toContain("Checking");
+    expect(pushBlocked("failed")).toContain("couldn't be read");
   });
 
   test("the toast after a pick", () => {

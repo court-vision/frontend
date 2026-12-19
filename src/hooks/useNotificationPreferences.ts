@@ -65,10 +65,12 @@ export function useUpsertTeamPreferenceMutation() {
   return useMutation({
     mutationFn: ({ teamId, data }: { teamId: number; data: NotificationTeamPreferenceRequest }) =>
       apiClient.upsertTeamNotificationPreference(getToken, teamId, data),
-    onSuccess: (saved) => {
+    onSuccess: async (saved) => {
       toast.success("Team settings saved.");
       // The saved row at once, so a write made right after builds on it (a team's channel picks are
-      // sent as a whole map) rather than on the list as it was before this save
+      // sent as a whole map) rather than on the list as it was before this save; a read still on its
+      // way began before the save, so it is dropped first and can't land over it
+      await queryClient.cancelQueries({ queryKey: notificationKeys.teamPreferences() });
       queryClient.setQueryData<NotificationTeamPreference[]>(notificationKeys.teamPreferences(), (old) =>
         old ? [...old.filter((p) => p.team_id !== saved.team_id), saved] : old
       );
@@ -83,8 +85,9 @@ export function useDeleteTeamPreferenceMutation() {
   return useMutation({
     mutationFn: (teamId: number) =>
       apiClient.deleteTeamNotificationPreference(getToken, teamId),
-    onSuccess: (_res, teamId) => {
+    onSuccess: async (_res, teamId) => {
       toast.success("Back to the account's settings.");
+      await queryClient.cancelQueries({ queryKey: notificationKeys.teamPreferences() });
       queryClient.setQueryData<NotificationTeamPreference[]>(notificationKeys.teamPreferences(), (old) =>
         old ? old.filter((p) => p.team_id !== teamId) : old
       );
