@@ -6,12 +6,15 @@ import { apiClient } from "@/lib/api";
 import { readBrowserPush } from "@/lib/push";
 import type {
   NotificationPreference,
+  NotificationTeamPreference,
   NotificationTeamPreferenceRequest,
 } from "@/types/notifications";
 
 export const notificationKeys = {
   all: ["notifications"] as const,
   preferences: () => [...notificationKeys.all, "preferences"] as const,
+  /** Every team's own preferences (the account's overrides). */
+  teamPreferences: () => [...notificationKeys.all, "team-preferences"] as const,
   /** The account's push (its devices, how alerts go out); `pushBrowser` sits under it. */
   push: () => [...notificationKeys.all, "push"] as const,
   /** This browser's push: support, permission, its subscription. */
@@ -49,7 +52,7 @@ export function useUpdateNotificationPreferencesMutation() {
 export function useTeamNotificationPreferencesQuery() {
   const { getToken, isSignedIn } = useAuth();
   return useQuery({
-    queryKey: [...notificationKeys.all, "team-preferences"] as const,
+    queryKey: notificationKeys.teamPreferences(),
     queryFn: () => apiClient.getTeamNotificationPreferences(getToken),
     enabled: isSignedIn === true,
     staleTime: 1000 * 60 * 5,
@@ -62,9 +65,14 @@ export function useUpsertTeamPreferenceMutation() {
   return useMutation({
     mutationFn: ({ teamId, data }: { teamId: number; data: NotificationTeamPreferenceRequest }) =>
       apiClient.upsertTeamNotificationPreference(getToken, teamId, data),
-    onSuccess: () => {
-      toast.success("Team preferences saved.");
-      queryClient.invalidateQueries({ queryKey: [...notificationKeys.all, "team-preferences"] });
+    onSuccess: (saved) => {
+      toast.success("Team settings saved.");
+      // The saved row at once, so a write made right after builds on it (a team's channel picks are
+      // sent as a whole map) rather than on the list as it was before this save
+      queryClient.setQueryData<NotificationTeamPreference[]>(notificationKeys.teamPreferences(), (old) =>
+        old ? [...old.filter((p) => p.team_id !== saved.team_id), saved] : old
+      );
+      queryClient.invalidateQueries({ queryKey: notificationKeys.teamPreferences() });
     },
   });
 }
@@ -75,9 +83,12 @@ export function useDeleteTeamPreferenceMutation() {
   return useMutation({
     mutationFn: (teamId: number) =>
       apiClient.deleteTeamNotificationPreference(getToken, teamId),
-    onSuccess: () => {
-      toast.success("Team override removed. Using global defaults.");
-      queryClient.invalidateQueries({ queryKey: [...notificationKeys.all, "team-preferences"] });
+    onSuccess: (_res, teamId) => {
+      toast.success("Back to the account's settings.");
+      queryClient.setQueryData<NotificationTeamPreference[]>(notificationKeys.teamPreferences(), (old) =>
+        old ? old.filter((p) => p.team_id !== teamId) : old
+      );
+      queryClient.invalidateQueries({ queryKey: notificationKeys.teamPreferences() });
     },
   });
 }
