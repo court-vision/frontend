@@ -19,6 +19,21 @@
     overscroll-behavior-y: none;
   }
 
+  /*
+   * A Home Screen app on iOS 26 (black-translucent status bar, viewportFit cover) is given a view
+   * one status bar shorter than the screen while the page is shorter than the screen
+   * (WebKit bug 301108): the space under it is not the page's, so nothing drawn there shows, and
+   * the frame, fixed to that short view, ended above a band of the app's launch colour. A page at
+   * least the screen's height gets the whole screen, and the frame (fixed, inset 0) reaches the
+   * bottom edge by itself. min() keeps a page without a top inset (an opaque status bar, which
+   * iOS still reports a full-screen 100lvh for) from scrolling by the difference.
+   */
+  @media (display-mode: standalone) {
+    html {
+      min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px)));
+    }
+  }
+
   /* Phones: 16 px inputs so iOS Safari doesn't zoom on focus. */
   @media (max-width: 767.98px) {
     input:not([type="checkbox"]):not([type="radio"]),
