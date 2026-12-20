@@ -214,9 +214,10 @@
   opacity: 1;
 }
 
-/* The phone parts of the tape and the toolbar: their buttons for what folds away. */
+/* The phone parts of the tape and the toolbar: their buttons for what folds away, and the market's icon. */
 .tape > .tapeFold,
-.toolbar > .toolsBtn {
+.toolbar > .toolsBtn,
+.toolbar > .marketIconBtn {
   display: none;
 }
 
@@ -241,8 +242,8 @@
     position: relative;
     order: 10;
     min-width: 0;
-    gap: 3px;
-    padding: 8px 12px 8px 16px;
+    gap: 2px;
+    padding: 6px 12px 6px 16px;
     border-right: 0;
     background: var(--tape-bg, var(--surface));
   }
@@ -283,7 +284,7 @@
     display: flex;
     align-items: flex-start;
     justify-content: flex-end;
-    padding: 8px 9px;
+    padding: 6px 9px;
     border: 0;
     background: none;
     color: var(--text-3);
@@ -317,7 +318,7 @@
   /* The margin rides at the end of the label, leaving the line to the two scores. */
   .tape > .tick .tickPin {
     position: absolute;
-    top: 7px;
+    top: 5px;
     right: 12px;
   }
 
@@ -331,9 +332,39 @@
     align-items: flex-start;
   }
 
-  /* Today's move keeps to the screen: a long one is cut, the box below has it whole. */
+  /*
+   * Today's moves on one line: the label and the count, the move and its Stage
+   * button, the box's chevron at the end. A long move is cut; the box has it whole.
+   */
+  .tape > .todayTick {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+
+  .tape > .todayTick .todayHead {
+    display: contents;
+  }
+
+  .tape > .todayTick .todayHead > .todayOpens,
+  .tape > .todayTick .todayCount {
+    flex: none;
+  }
+
   .tape > .todayTick .todayLine {
+    order: 1;
     min-width: 0;
+    gap: 8px;
+  }
+
+  .tape > .todayTick .todayExpand {
+    order: 2;
+    flex: none;
+    align-self: stretch;
+    padding-left: 8px;
   }
 
   .tape > .todayTick .todayMove {
@@ -373,7 +404,8 @@
     gap: 10px;
   }
 
-  .toolbar > .toolsBtn {
+  .toolbar > .toolsBtn,
+  .toolbar > .marketIconBtn {
     order: 2;
     display: inline-flex;
     flex-shrink: 0;
@@ -384,7 +416,28 @@
     background: var(--hover);
   }
 
-  .toolbar[data-tools="shut"] > :not(.viewRail, .toolsBtn),
+  /* The daily lineups' market (it opens in place under the toolbar): beside the drawer's button. */
+  .toolbar[data-market-up] > .viewRail {
+    flex-basis: calc(100% - 80px);
+  }
+
+  .toolbar > .marketIconBtn {
+    color: var(--accent);
+  }
+
+  .toolbar > .marketIconBtn[aria-pressed="true"] {
+    background: var(--hover);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+
+  /* Narrower than most phones (an SE, a mini, most Androids): DAILY LINEUPS reads DAILY. */
+  @media (max-width: 389.98px) {
+    .toolbar[data-market-up] .viewMore {
+      display: none;
+    }
+  }
+
+  .toolbar[data-tools="shut"] > :not(.viewRail, .toolsBtn, .marketIconBtn),
   .toolbar > .dayRail {
     display: none;
   }
@@ -4401,9 +4454,11 @@ button.marketRow:hover {
 /* ---------------------------------------------------------------- phone: one day at a time */
 
 /*
- * A phone's daily lineups (`PhoneDays`): the market's row, the day's tabs, and
- * the days as pages side by side that snap to one, all in one column that
- * scrolls up and down. A swipe turns the page; the tabs stay put.
+ * A phone's daily lineups (`PhoneDays`): the week's tape and the toolbar, the
+ * market when it's open, the day's tabs, and the days as pages side by side that
+ * snap to one, all in one column that scrolls up and down. Everything above the
+ * tabs scrolls away with the lineup, so a scroll gives the roster the screen; the
+ * tabs stay pinned at the top. A swipe turns the page.
  */
 .phoneWrap {
   position: relative;
@@ -4420,52 +4475,7 @@ button.marketRow:hover {
   scroll-padding-bottom: var(--tray-h, 0px);
 }
 
-/* The market, folded to one row above the day; it opens downward. */
-.phoneMarketRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 12px 0 16px;
-  border: 0;
-  border-bottom: 1px solid var(--line-2);
-  background: var(--surface);
-  color: var(--text-2);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.phoneMarketRow[aria-expanded="true"] {
-  box-shadow: inset 2px 0 0 var(--accent);
-}
-
-.phoneMarketIcon {
-  flex: none;
-  color: var(--accent);
-}
-
-.phoneMarketSub {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: 12px;
-  color: var(--text-3);
-}
-
-.phoneChevron {
-  flex: none;
-  color: var(--text-2);
-  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.phoneChevron[data-open="true"] {
-  transform: rotate(180deg);
-}
-
+/* The market, opened in place under the toolbar; it folds back up into its button. */
 .phoneMarket {
   overflow: hidden;
   border-bottom: 1px solid var(--line-2);
@@ -4509,7 +4519,7 @@ button.marketRow:hover {
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: 2px;
-  padding: 6px 6px 0;
+  padding: 4px 6px 0;
 }
 
 .phoneTab {
@@ -4518,9 +4528,9 @@ button.marketRow:hover {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
+  gap: 0;
   min-width: 0;
-  height: 42px;
+  height: 36px;
   padding: 0;
   border: 0;
   border-radius: calc(6px * var(--round, 1)) calc(6px * var(--round, 1)) 0 0;
@@ -4572,7 +4582,7 @@ button.marketRow:hover {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 30px;
+  height: 26px;
   padding: 0 12px 0 16px;
   border-top: 1px solid var(--line);
   background: var(--today-head-image, none), var(--today-head);

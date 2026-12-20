@@ -125,7 +125,9 @@ export function TickBox({ anchor, container, open, onOpen, hover, reduced, label
     const vw = window.innerWidth;
     // A phone: the screen's whole width, over the tick wherever it sits in the tape.
     if (window.matchMedia(PHONE_QUERY).matches) {
-      setPlace({ left: 8, top: r.top, width: vw - 16 });
+      const width = vw - 16;
+      // Followed on every scroll (below): an unchanged place keeps the same state, so nothing re-renders.
+      setPlace((p) => (p && p.left === 8 && p.top === r.top && p.width === width ? p : { left: 8, top: r.top, width }));
       return;
     }
     const room = vw - 16 - r.left;
@@ -135,10 +137,19 @@ export function TickBox({ anchor, container, open, onOpen, hover, reduced, label
   }, [anchor, maxW]);
 
   useLayoutEffect(() => {
+    // A phone's daily lineups scroll the tape away with the roster: a box opened from its key brings
+    // its tick back into view first, so the box opens on the screen ("nearest" leaves a tick in view alone).
+    // The box then follows its tick when the lineup scrolls under a wheel or a trackpad, which presses nothing.
+    const phone = window.matchMedia(PHONE_QUERY).matches;
+    if (anchor && phone) anchor.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     measure();
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [measure]);
+    if (phone) document.addEventListener("scroll", measure, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener("resize", measure);
+      document.removeEventListener("scroll", measure, { capture: true });
+    };
+  }, [measure, anchor]);
 
   // Grow out of the tick: the clip starts at the tick's own rectangle.
   const grown = useRef(false);

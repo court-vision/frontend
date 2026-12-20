@@ -2114,83 +2114,98 @@ export function WeekTerminal({
         container={root}
       />
     ) : null;
+    const tape = past ? (
+      <PastTape grid={grid} final={past.final} edge={edge} onBack={past.onBack} />
+    ) : (
+      <Tape
+        grid={grid}
+        stagedDelta={stagedDelta}
+        stagedCount={moveCount}
+        dropCount={drops.length}
+        previewDelta={previewDelta}
+        tonight={tonight}
+        adds={adds}
+        edge={edge}
+        today={
+          data.actions ? (
+            <TodayStrip
+              status={actionsData ? "ready" : data.actions.error ? "error" : "loading"}
+              rows={todayRows}
+              error={data.actions.error}
+              hint={actionsStale ? "Your lineup changed since these were worked out: reading them again." : actionsData ? streamersHint(actionsData) : null}
+              addsBlocked={!!actionsData?.adds_blocked}
+              dayLabel={todayDay != null ? dayLabel(todayDay) : "Today"}
+              date={actionsData?.nba_date ?? null}
+              open={movesTick.open}
+              onOpen={movesTick.onOpen}
+              onButton={onTodayButton}
+              onStageAll={stageAllCount >= 2 ? stageAllToday : null}
+              stageAllCount={stageAllCount}
+              onRetry={() => void data.actions?.refetch()}
+              container={root}
+              playerDoor={playerDoor}
+            />
+          ) : null
+        }
+      />
+    );
+    const toolbar = (
+      <Toolbar
+        days={grid.days}
+        todayIndex={todayIndex}
+        rail={
+          view === "players"
+            ? { day: viewDay, enabled: viewable, onDay: setViewDay }
+            : view === "matchup"
+              ? {
+                  day: focusDay ?? defaultFocus,
+                  enabled: null,
+                  // Picking a day leaves the week's summary for that day's spots.
+                  onDay: (d) => {
+                    setFocusPick(d);
+                    setMatchupScope("day");
+                  },
+                  week: { on: matchupScope === "week", onSelect: () => setMatchupScope("week") },
+                }
+              : null
+        }
+        canAutoslot={editableOn(autoslotDay)}
+        autoslotLabel={dayLabel(autoslotDay)}
+        canAutoslotWeek={canAutoslotWeek}
+        autoslotWeekLabel={autoslotWeekLabel}
+        onAutoslotWeek={autoslotWeek}
+        mode={mode}
+        onMode={toggleMode}
+        bestGain={bestGain}
+        autoslotting={autoslotting}
+        onAutoslot={autoslot}
+        heat={heat}
+        onHeat={() => setHeat((h) => !h)}
+        note={toolbarNote}
+        view={view}
+        onView={chooseView}
+        market={marketOpen}
+        onMarket={toggleMarket}
+        // A phone's daily lineups open the market in place, above the day; its button joins the view switch.
+        marketButton={!phoneDaily}
+        phoneMarket={
+          phoneDaily && !past
+            ? {
+                summary:
+                  marketOpen || data.streamers.length
+                    ? marketSummary({ mode: marketMode, pool: data.streamers, daily: data.daily, breakouts: data.breakouts, room: marketRoom })
+                    : "free agents, ranked by what they add to your week",
+              }
+            : null
+        }
+        past={!!past}
+      />
+    );
     body = (
       <>
-        {past ? (
-          <PastTape grid={grid} final={past.final} edge={edge} onBack={past.onBack} />
-        ) : (
-        <Tape
-          grid={grid}
-          stagedDelta={stagedDelta}
-          stagedCount={moveCount}
-          dropCount={drops.length}
-          previewDelta={previewDelta}
-          tonight={tonight}
-          adds={adds}
-          edge={edge}
-          today={
-            data.actions ? (
-              <TodayStrip
-                status={actionsData ? "ready" : data.actions.error ? "error" : "loading"}
-                rows={todayRows}
-                error={data.actions.error}
-                hint={actionsStale ? "Your lineup changed since these were worked out: reading them again." : actionsData ? streamersHint(actionsData) : null}
-                addsBlocked={!!actionsData?.adds_blocked}
-                dayLabel={todayDay != null ? dayLabel(todayDay) : "Today"}
-                date={actionsData?.nba_date ?? null}
-                open={movesTick.open}
-                onOpen={movesTick.onOpen}
-                onButton={onTodayButton}
-                onStageAll={stageAllCount >= 2 ? stageAllToday : null}
-                stageAllCount={stageAllCount}
-                onRetry={() => void data.actions?.refetch()}
-                container={root}
-                playerDoor={playerDoor}
-              />
-            ) : null
-          }
-        />
-        )}
-        <Toolbar
-          days={grid.days}
-          todayIndex={todayIndex}
-          rail={
-            view === "players"
-              ? { day: viewDay, enabled: viewable, onDay: setViewDay }
-              : view === "matchup"
-                ? {
-                    day: focusDay ?? defaultFocus,
-                    enabled: null,
-                    // Picking a day leaves the week's summary for that day's spots.
-                    onDay: (d) => {
-                      setFocusPick(d);
-                      setMatchupScope("day");
-                    },
-                    week: { on: matchupScope === "week", onSelect: () => setMatchupScope("week") },
-                  }
-                : null
-          }
-          canAutoslot={editableOn(autoslotDay)}
-          autoslotLabel={dayLabel(autoslotDay)}
-          canAutoslotWeek={canAutoslotWeek}
-          autoslotWeekLabel={autoslotWeekLabel}
-          onAutoslotWeek={autoslotWeek}
-          mode={mode}
-          onMode={toggleMode}
-          bestGain={bestGain}
-          autoslotting={autoslotting}
-          onAutoslot={autoslot}
-          heat={heat}
-          onHeat={() => setHeat((h) => !h)}
-          note={toolbarNote}
-          view={view}
-          onView={chooseView}
-          market={marketOpen}
-          onMarket={toggleMarket}
-          // A phone's daily lineups carry the market as a row of their own, above the day.
-          marketButton={!phoneDaily}
-          past={!!past}
-        />
+        {/* A phone's daily lineups take the score and the view switch into their own column, which scrolls them away. */}
+        {phoneDaily ? null : tape}
+        {phoneDaily ? null : toolbar}
         <div className={s.work}>
         {/* An open tray floats over the view's bottom; the view scrolls its last rows clear of it. */}
         <div
@@ -2213,6 +2228,12 @@ export function WeekTerminal({
           />
         ) : phoneDaily ? (
           <PhoneDays
+            head={
+              <>
+                {tape}
+                {toolbar}
+              </>
+            }
             grid={grid}
             todayIndex={todayIndex}
             boards={boards}
@@ -2241,15 +2262,7 @@ export function WeekTerminal({
                   }
                 : null
             }
-            market={past ? null : {
-              open: marketOpen,
-              onToggle: toggleMarket,
-              summary:
-                marketOpen || data.streamers.length
-                  ? marketSummary({ mode: marketMode, pool: data.streamers, daily: data.daily, breakouts: data.breakouts, room: marketRoom })
-                  : "Free agents, ranked by what they add to your week",
-              node: marketPane,
-            }}
+            market={past ? null : { open: marketOpen, node: marketPane }}
           />
         ) : view === "daily" ? (
           <DailyGrid
