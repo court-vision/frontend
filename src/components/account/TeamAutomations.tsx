@@ -198,7 +198,7 @@ function TeamAutomation({
   };
   const pick = (r: AiAutomationRow, level: AiLevel) => {
     if (!pilot) {
-      // Without CV AI a level is the team's own preference: lineup's email and fill, late scratches' and daily actions' levels
+      // Without CV AI a level is the team's own preference: lineup's alert and fill, late scratches' and daily actions' levels
       if (r.row === "lineup") run(model.saveTeamPrefs(team.team_id, lineupPrefs(level)));
       else if (r.row === "late_scratch") run(model.saveTeamPrefs(team.team_id, { late_scratch_level: level as LateScratchLevel }));
       else if (r.row === "daily_actions") run(model.saveTeamPrefs(team.team_id, { daily_actions_level: level as DailyActionsLevel }));

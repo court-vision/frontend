@@ -36,7 +36,8 @@ interface LedgerProps {
   focus: AccountFocus;
   cursor: number;
   rows: LedgerRow[];
-  alertsOn: boolean | null;
+  /** How the account's alerts go, in a line, once its settings are read. */
+  alerts: string | null;
   /** How many teams have the lineup set for them; null while the settings load. */
   autoTeams: number | null;
   /** Teams with the autopilot switch on. */
@@ -52,7 +53,7 @@ interface LedgerProps {
  * The ledger: the overview, your teams, the accounts they read through, and
  * the things about you. A team or an account in trouble carries a dot.
  */
-export function Ledger({ teams, connections, focus, cursor, rows, alertsOn, autoTeams, autopilotTeams = 0, email, loading, onOpen, onAction, onCursor }: LedgerProps) {
+export function Ledger({ teams, connections, focus, cursor, rows, alerts, autoTeams, autopilotTeams = 0, email, loading, onOpen, onAction, onCursor }: LedgerProps) {
   const indexOf = (key: string) => rows.findIndex((r) => rowKey(r) === key);
   const cls = (key: string, on: boolean, extra?: string) =>
     [s.row, on ? s.rowOn : "", indexOf(key) === cursor ? s.rowCursor : "", extra ?? ""].filter(Boolean).join(" ");
@@ -202,7 +203,7 @@ export function Ledger({ teams, connections, focus, cursor, rows, alertsOn, auto
             <span className={s.rowName}>
               <span>Notifications</span>
             </span>
-            <span className={s.rowSub}>{alertsOn == null ? "lineup email before tip-off" : alertsOn ? "lineup email on" : "lineup email off"}</span>
+            <span className={s.rowSub}>{alerts ?? "how each alert reaches you"}</span>
           </span>
         </button>
         <button type="button" className={cls("automation", focus.kind === "automation")} onClick={() => onOpen({ kind: "automation" })} onMouseEnter={() => onCursor(indexOf("automation"))}>

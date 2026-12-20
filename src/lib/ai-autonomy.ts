@@ -3,10 +3,10 @@
  * services/ai/autonomy.py and services/ai/levels.py; the Dime autopilot plan's
  * "Automation levels", step 5).
  *
- * Each automation has one level: off, notify (an email says what is due), act
+ * Each automation has one level: off, notify (an alert says what is due), act
  * (Court Vision does it, no AI) or ai (Dime does it: it reviews the plan, acts
  * within the limits, and logs every call and move). Below AI a level lives with
- * its automation: lineup's are the notification preferences (the tip-off email
+ * its automation: lineup's are the notification preferences (the tip-off alert
  * and auto-lineup), late scratches' and daily actions' are their own preferences
  * (`late_scratch_level`, `daily_actions_level`), lanes run as you set them. Every level is set per team (Account's AI and
  * automation lists each team with its own table); AI, check-ins and the autopilot
@@ -38,7 +38,7 @@ export const LEVEL_LABEL: Record<AiLevel, string> = { off: "Off", notify: "Notif
 
 export const LEVEL_HELP: Record<AiLevel, string> = {
   off: "Nothing runs",
-  notify: "An email says what is due",
+  notify: "An alert says what is due, the way Notifications sends it",
   act: "Court Vision does it, no AI",
   ai: "Dime does it: it reviews the plan, acts within the limits and logs every call",
 };
@@ -65,16 +65,16 @@ export const ROW_LABEL: Record<AiAutomationName, string> = {
 };
 
 export const ROW_HELP: Record<AiAutomationName, string> = {
-  lineup: "Each day's slots. Notify is the tip-off email, Act is auto-lineup's fill; at AI Dime reviews the fill before lock and moves slots or pins players",
+  lineup: "Each day's slots. Notify is the suggested moves before tip-off, Act is auto-lineup's fill; at AI Dime reviews the fill before lock and moves slots or pins players",
   daily_actions: "The Week desk's IR moves and the day's pickups. Act makes the IR moves and fills open roster spots with the day's best free agents before the first game, never a drop; at AI Dime makes its own adds and drops and may cancel a pickup you scheduled",
   lanes: "Your lanes run as you set them; at AI Dime also starts, pauses, stops and steers them",
-  late_scratch: "A starter ruled out or a bench player cleared before his game. Notify emails the swap it calls for, Act makes it; at AI an event check-in answers it before the game locks",
+  late_scratch: "A starter ruled out or a bench player cleared before his game. Notify sends the swap it calls for, Act makes it; at AI an event check-in answers it before the game locks",
   checkins: "Dime's morning, pre-lock, night and weekly check-ins. AI needs them",
 };
 
 /** What a row doesn't offer, and why (the server's NOT_OFFERED); a team's table without CV AI reads it. */
 export const NOT_OFFERED: Partial<Record<AiAutomationName, Partial<Record<AiLevel, string>>>> = {
-  daily_actions: { notify: "Not built yet: a morning email with the day's list" },
+  daily_actions: { notify: "Not built yet: a morning alert with the day's list" },
   lanes: { off: "Lanes are started and stopped one at a time in the Week desk", notify: "Not offered yet" },
   checkins: { notify: "Check-ins are Dime's own", act: "Check-ins are Dime's own" },
 };
@@ -86,7 +86,7 @@ export const AUTOPILOT_NOTE = "Autopilot sets these";
 export const SERVER_OFF = "Nothing runs: autopilot is switched off on the server";
 
 // ---------------------------------------------------------------------------
-// Lineup below AI: the tip-off email and auto-lineup
+// Lineup below AI: the tip-off alert and auto-lineup
 // ---------------------------------------------------------------------------
 
 type LineupPrefs = Pick<NotificationPreference, "lineup_alerts_enabled" | "auto_lineup_enabled">;
@@ -116,7 +116,7 @@ export function belowAi(row: AiAutomationName, prefs: RowPrefs): AiLevel {
 
 /**
  * Each level a team's table offers on a row without CV AI, and why not. Lineup's are the
- * team's own: they run whatever the account's lineup email says.
+ * team's own: they run whatever the account's lineup alert says.
  */
 export function accountOptions(row: AiAutomationName): AiLevelOption[] {
   return ACCOUNT_LEVELS.map((level) => {
@@ -284,7 +284,7 @@ export function policyLine(p: AiActingPolicy): string {
       ? `Where it adds and drops, your first ${count(p.seed_protected, "draft pick")} still on the roster are protected ` +
         `for you once, and the Week desk changes them. `
       : "") +
-    `It pauses itself and emails you after ${count(p.pause_refused, "refused move")}, or the same rule stopping it ` +
+    `It pauses itself and tells you after ${count(p.pause_refused, "refused move")}, or the same rule stopping it ` +
     `${count(p.pause_same_block, "time")}, in a day.`
   );
 }

@@ -7,6 +7,8 @@ import type { AiActing, AiAutopilotChange, AiAutopilotTeam, AiFeatures } from "@
 import type { EspnAccountTeam, ProviderConnection } from "@/types/connections";
 import type { BrowserPush } from "@/lib/push";
 import type {
+  AlertChannel,
+  AlertKind,
   Delivery,
   NotificationPreference,
   NotificationTeamPreference,
@@ -103,10 +105,20 @@ export interface AccountModel extends AddTeamModel {
 
   // ---- notifications, and AI and automation (one stored set of preferences)
   usePrefs: () => Loaded<NotificationPreference>;
-  savePrefs: (prefs: NotificationPreference) => Promise<void>;
+  /**
+   * Change some of the account's settings: `patch` reads the stored set as it stands (read again
+   * first) and returns the fields to write; nothing else on it moves, and `delivery` is written only
+   * when the patch names it (an account that never picked must stay unpicked). Throws with the refusal.
+   */
+  patchPrefs: (patch: (current: NotificationPreference) => Partial<NotificationPreference>) => Promise<void>;
   useTeamPrefs: () => Loaded<NotificationTeamPreference[]>;
   /** Writes only the fields sent; a null hands that field back to the account's. */
   saveTeamPrefs: (teamId: number, data: NotificationTeamPreferenceRequest) => Promise<void>;
+  /**
+   * One alert's way on a team (null hands it back to the account's). The team's picks are read again
+   * first and saved as a whole with this one changed, so a pick made since (another tab) stays.
+   */
+  pickTeamChannel: (teamId: number, kind: AlertKind, channel: AlertChannel | null) => Promise<void>;
   clearTeamPrefs: (teamId: number) => Promise<void>;
 
   // ---- push alerts (Notifications' This device card)
@@ -120,8 +132,6 @@ export interface AccountModel extends AddTeamModel {
   turnOffPush: (endpoint: string, here: boolean) => Promise<void>;
   /** A test push to one device, or with null every device: what became of it and the server's line. */
   testPush: (endpoint: string | null) => Promise<{ result: PushTestResult; message: string }>;
-  /** How the account's alerts go out. */
-  setDelivery: (delivery: Delivery) => Promise<void>;
 
   // ---- Dime (the Dime block of AI and automation)
   /** Dime's teams, the server's switches and the AI features; nothing without CV AI. A hook: call it unconditionally. */

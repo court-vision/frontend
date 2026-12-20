@@ -22425,21 +22425,6 @@
       "NotificationPreferenceReq": {
         "description": "Request model for creating/updating notification preferences.",
         "properties": {
-          "alert_active_non_playing": {
-            "default": true,
-            "title": "Alert Active Non Playing",
-            "type": "boolean"
-          },
-          "alert_benched_starters": {
-            "default": true,
-            "title": "Alert Benched Starters",
-            "type": "boolean"
-          },
-          "alert_injured_active": {
-            "default": true,
-            "title": "Alert Injured Active",
-            "type": "boolean"
-          },
           "alert_minutes_before": {
             "default": 90,
             "maximum": 150.0,
@@ -22451,6 +22436,37 @@
             "default": false,
             "title": "Auto Lineup Enabled",
             "type": "boolean"
+          },
+          "channels": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "enum": [
+                    "off",
+                    "email",
+                    "push",
+                    "both"
+                  ],
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "lineup_alert",
+                    "auto_lineup",
+                    "daily_actions",
+                    "scheduled_pickup",
+                    "stream_lane",
+                    "late_scratch",
+                    "dime_paused"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channels"
           },
           "daily_actions_level": {
             "anyOf": [
@@ -22522,21 +22538,6 @@
       "NotificationPreferenceResp": {
         "description": "Notification preference data.",
         "properties": {
-          "alert_active_non_playing": {
-            "default": true,
-            "title": "Alert Active Non Playing",
-            "type": "boolean"
-          },
-          "alert_benched_starters": {
-            "default": true,
-            "title": "Alert Benched Starters",
-            "type": "boolean"
-          },
-          "alert_injured_active": {
-            "default": true,
-            "title": "Alert Injured Active",
-            "type": "boolean"
-          },
           "alert_minutes_before": {
             "default": 90,
             "maximum": 150.0,
@@ -22548,6 +22549,30 @@
             "default": false,
             "title": "Auto Lineup Enabled",
             "type": "boolean"
+          },
+          "channels": {
+            "additionalProperties": {
+              "enum": [
+                "off",
+                "email",
+                "push",
+                "both"
+              ],
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "lineup_alert",
+                "auto_lineup",
+                "daily_actions",
+                "scheduled_pickup",
+                "stream_lane",
+                "late_scratch",
+                "dime_paused"
+              ]
+            },
+            "title": "Channels",
+            "type": "object"
           },
           "daily_actions_level": {
             "default": "off",
@@ -22597,15 +22622,13 @@
         },
         "required": [
           "lineup_alerts_enabled",
-          "alert_benched_starters",
-          "alert_active_non_playing",
-          "alert_injured_active",
           "alert_minutes_before",
           "auto_lineup_enabled",
           "late_scratch_level",
           "daily_actions_level",
           "email",
-          "delivery"
+          "delivery",
+          "channels"
         ],
         "title": "NotificationPreferenceResp",
         "type": "object"
@@ -22723,39 +22746,6 @@
       "NotificationTeamPreferenceReq": {
         "description": "Request model \u2014 all fields optional; only supplied fields are overridden.",
         "properties": {
-          "alert_active_non_playing": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Alert Active Non Playing"
-          },
-          "alert_benched_starters": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Alert Benched Starters"
-          },
-          "alert_injured_active": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Alert Injured Active"
-          },
           "alert_minutes_before": {
             "anyOf": [
               {
@@ -22779,6 +22769,37 @@
               }
             ],
             "title": "Auto Lineup Enabled"
+          },
+          "channels": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "enum": [
+                    "off",
+                    "email",
+                    "push",
+                    "both"
+                  ],
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "lineup_alert",
+                    "auto_lineup",
+                    "daily_actions",
+                    "scheduled_pickup",
+                    "stream_lane",
+                    "late_scratch",
+                    "dime_paused"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channels"
           },
           "daily_actions_level": {
             "anyOf": [
@@ -22840,39 +22861,6 @@
       "NotificationTeamPreferenceResp": {
         "description": "Team-level notification preference override data.",
         "properties": {
-          "alert_active_non_playing": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Alert Active Non Playing"
-          },
-          "alert_benched_starters": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Alert Benched Starters"
-          },
-          "alert_injured_active": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Alert Injured Active"
-          },
           "alert_minutes_before": {
             "anyOf": [
               {
@@ -22894,6 +22882,37 @@
               }
             ],
             "title": "Auto Lineup Enabled"
+          },
+          "channels": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "enum": [
+                    "off",
+                    "email",
+                    "push",
+                    "both"
+                  ],
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "lineup_alert",
+                    "auto_lineup",
+                    "daily_actions",
+                    "scheduled_pickup",
+                    "stream_lane",
+                    "late_scratch",
+                    "dime_paused"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channels"
           },
           "daily_actions_level": {
             "anyOf": [
@@ -22961,14 +22980,12 @@
           "team_id",
           "has_override",
           "lineup_alerts_enabled",
-          "alert_benched_starters",
-          "alert_active_non_playing",
-          "alert_injured_active",
           "alert_minutes_before",
           "auto_lineup_enabled",
           "late_scratch_level",
           "daily_actions_level",
-          "email"
+          "email",
+          "channels"
         ],
         "title": "NotificationTeamPreferenceResp",
         "type": "object"
@@ -24303,6 +24320,17 @@
               }
             ]
           },
+          "lane_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lane Id"
+          },
           "nba_date": {
             "format": "date",
             "title": "Nba Date",
@@ -24402,6 +24430,7 @@
           "verified",
           "audit_id",
           "next_attempt_at",
+          "lane_id",
           "lane"
         ],
         "title": "PickupResult",

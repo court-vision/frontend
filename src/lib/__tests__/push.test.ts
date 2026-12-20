@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { applicationServerKey, deviceLabel, isAppleMobile, pushSupport, type BrowserEnv } from "../push";
-import { deliveryHelp, deliveryToast, deviceSub, shortDay } from "../push-copy";
+import { deviceSub, shortDay } from "../push-copy";
 import type { PushDevice } from "@/types/notifications";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
@@ -103,20 +103,5 @@ describe("the This device card's words", () => {
     expect(shortDay("2026-12-18T03:00:00Z", "America/Los_Angeles")).toBe("Dec 17");
     expect(shortDay("2026-12-18T03:00:00Z", "Europe/London")).toBe("Dec 18");
     expect(shortDay("not a date", "UTC")).toBe("");
-  });
-
-  test("the delivery line says what happens with and without devices", () => {
-    expect(deliveryHelp("push", 0)).toContain("come by email");
-    expect(deliveryHelp("push", 2)).toContain("every device with push on");
-    expect(deliveryHelp("email", 1)).toContain("get nothing until you pick Push or Both");
-    expect(deliveryHelp("both", 0)).toBe("Email, and push once a device turns it on.");
-  });
-
-  test("the toast after a pick never says push is on when no device has it", () => {
-    expect(deliveryToast("push", 0)).toContain("email until a device turns push on");
-    expect(deliveryToast("both", 0)).toContain("push once a device turns it on");
-    expect(deliveryToast("email", 0)).toContain("even once a device turns push on");
-    expect(deliveryToast("push", 1)).toBe("Saved: alerts come by push");
-    expect(deliveryToast("both", 2)).toBe("Saved: alerts come by email and push");
   });
 });

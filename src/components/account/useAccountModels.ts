@@ -14,7 +14,6 @@ import {
   useNotificationPreferencesQuery,
   usePushStateQuery,
   useTeamNotificationPreferencesQuery,
-  useUpdateNotificationPreferencesMutation,
   useUpsertTeamPreferenceMutation,
 } from "@/hooks/useNotificationPreferences";
 import { useSeason } from "@/hooks/useSeason";
@@ -25,6 +24,7 @@ import { userMessage } from "@/lib/api-error";
 import { scoringLabel } from "@/lib/category-format";
 import { seasonLabel } from "@/lib/account";
 import { autopilotLive } from "@/lib/ai-autonomy";
+import { withPick } from "@/lib/alert-channels";
 import { browserEnv, deviceLabel, pushSupport, subscribeBrowser, unsubscribeBrowser, type BrowserPush } from "@/lib/push";
 import {
   DEMO_ACCOUNT_TEAMS,
@@ -172,7 +172,6 @@ export function useLiveAccount(): AccountModel {
   const sync = useSyncTeamLeagueMutation();
   const verify = useVerifyConnectionMutation();
   const disconnect = useDeleteConnectionMutation();
-  const savePrefs = useUpdateNotificationPreferencesMutation();
   const saveTeamPrefs = useUpsertTeamPreferenceMutation();
   const clearTeamPrefs = useDeleteTeamPreferenceMutation();
   const setAutopilot = useSetAiAutopilot();
@@ -196,7 +195,6 @@ export function useLiveAccount(): AccountModel {
   const syncAsync = sync.mutateAsync;
   const verifyAsync = verify.mutateAsync;
   const disconnectAsync = disconnect.mutateAsync;
-  const savePrefsAsync = savePrefs.mutateAsync;
   const saveTeamPrefsAsync = saveTeamPrefs.mutateAsync;
   const clearTeamPrefsAsync = clearTeamPrefs.mutateAsync;
   const setAutopilotAsync = setAutopilot.mutateAsync;
@@ -266,12 +264,29 @@ export function useLiveAccount(): AccountModel {
       await disconnectAsync(connectionId);
     },
     usePrefs: useLivePrefs,
-    savePrefs: async (prefs) => {
-      await savePrefsAsync(prefs);
+    patchPrefs: async (patch) => {
+      // The stored set as it stands, so a change lands on what is stored now and nothing else moves. The
+      // delivery goes back only when the patch names it: read back, an account that never picked would
+      // store "email", and its first device turning push on would then leave it on email.
+      const current = await apiClient.getNotificationPreferences(getToken);
+      const { delivery: _read, ...rest } = current;
+      void _read;
+      const change = patch(current);
+      const saved = await apiClient.updateNotificationPreferences(getToken, { ...rest, ...change } as NotificationPreference);
+      // A read still on its way began before this save: drop it, so it can't land over what was saved
+      await queryClient.cancelQueries({ queryKey: notificationKeys.preferences(), exact: true });
+      queryClient.setQueryData(notificationKeys.preferences(), saved);
+      if ("delivery" in change) void queryClient.invalidateQueries({ queryKey: notificationKeys.push(), exact: true });
     },
     useTeamPrefs: useLiveTeamPrefs,
     saveTeamPrefs: async (teamId, data) => {
       await saveTeamPrefsAsync({ teamId, data });
+    },
+    pickTeamChannel: async (teamId, kind, channel) => {
+      // The team's picks as stored now, not as this page last read them (the save sends the whole map)
+      const stored = await apiClient.getTeamNotificationPreferences(getToken);
+      const current = stored.find((p) => p.team_id === teamId);
+      await saveTeamPrefsAsync({ teamId, data: { channels: withPick(current?.channels, kind, channel) } });
     },
     clearTeamPrefs: async (teamId) => {
       await clearTeamPrefsAsync(teamId);
@@ -302,15 +317,6 @@ export function useLiveAccount(): AccountModel {
       const { data, message } = await apiClient.testPush(getToken, endpoint);
       queryClient.setQueryData<PushState>(notificationKeys.push(), (old) => (old ? { ...old, devices: data.devices } : old));
       return { result: data, message };
-    },
-    setDelivery: async (delivery) => {
-      // The stored set as it stands, so nothing else on it moves
-      const current = await apiClient.getNotificationPreferences(getToken);
-      await apiClient.updateNotificationPreferences(getToken, { ...current, delivery });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: notificationKeys.preferences() }),
-        queryClient.invalidateQueries({ queryKey: notificationKeys.push(), exact: true }),
-      ]);
     },
     useDime: useLiveDime,
     setDime: (teamId, change) => setAutopilotAsync({ teamId, change }),
@@ -436,17 +442,16 @@ function upsertTeamPrefs(list: NotificationTeamPreference[], teamId: number, pat
     team_id: teamId,
     has_override: true,
     lineup_alerts_enabled: null,
-    alert_benched_starters: null,
-    alert_active_non_playing: null,
-    alert_injured_active: null,
     alert_minutes_before: null,
     auto_lineup_enabled: null,
     late_scratch_level: null,
     daily_actions_level: null,
     email: null,
   };
+  // As the server stores them: no picks left is none (null), every alert by the account's again
+  const write = "channels" in patch ? { ...patch, channels: patch.channels && Object.keys(patch.channels).length ? patch.channels : null } : patch;
   const found = list.some((p) => p.team_id === teamId);
-  return found ? list.map((p) => (p.team_id === teamId ? { ...p, ...patch, has_override: true } : p)) : [...list, { ...blank, ...patch }];
+  return found ? list.map((p) => (p.team_id === teamId ? { ...p, ...write, has_override: true } : p)) : [...list, { ...blank, ...write }];
 }
 
 /** A connected ESPN account's teams, with one of them now tracked. */
@@ -517,7 +522,7 @@ export function useDemoAddTeam(): AddTeamModel {
       selectedTeamId: team.team_id,
       connections: s.connections.map((c) => (c.id === connectionId ? { ...c, teams: [...c.teams, row] } : c)),
       accountTeams: connectionId === 1 ? trackOnAccount(s.accountTeams, body.league_id, body.team_name, team.team_id) : s.accountTeams,
-      teamPrefs: [...s.teamPrefs, { team_id: team.team_id, has_override: false, lineup_alerts_enabled: null, alert_benched_starters: null, alert_active_non_playing: null, alert_injured_active: null, alert_minutes_before: null, auto_lineup_enabled: null, late_scratch_level: null, daily_actions_level: null, email: null }],
+      teamPrefs: [...s.teamPrefs, { team_id: team.team_id, has_override: false, lineup_alerts_enabled: null, alert_minutes_before: null, auto_lineup_enabled: null, late_scratch_level: null, daily_actions_level: null, email: null }],
     });
     toast.success(`${body.team_name} added (demo)`);
     return { teamId: team.team_id, alreadyExists: false, team };
@@ -646,11 +651,9 @@ export function useDemoAccount(): AccountModel {
       toast.success("Account disconnected; its teams stay (demo)");
     },
     usePrefs: useDemoPrefs,
-    savePrefs: async (prefs) => {
+    patchPrefs: async (patch) => {
       await wait(300);
-      // A sheet save leaves delivery out (the This device card owns it), as the live route keeps it.
-      set((s) => ({ prefs: { ...prefs, delivery: prefs.delivery ?? s.prefs.delivery } }));
-      toast.success("Settings saved (demo)");
+      set((s) => ({ prefs: { ...s.prefs, ...patch(s.prefs) } }));
     },
     useTeamPrefs: useDemoTeamPrefs,
     saveTeamPrefs: async (teamId, data) => {
@@ -658,12 +661,20 @@ export function useDemoAccount(): AccountModel {
       set((s) => ({ teamPrefs: upsertTeamPrefs(s.teamPrefs, teamId, data) }));
       toast.success("Team settings saved (demo)");
     },
+    pickTeamChannel: async (teamId, kind, channel) => {
+      await wait(300);
+      set((s) => {
+        const current = s.teamPrefs.find((p) => p.team_id === teamId);
+        return { teamPrefs: upsertTeamPrefs(s.teamPrefs, teamId, { channels: withPick(current?.channels, kind, channel) }) };
+      });
+      toast.success("Team settings saved (demo)");
+    },
     clearTeamPrefs: async (teamId) => {
       await wait(300);
       set((s) => ({
         teamPrefs: s.teamPrefs.map((p) =>
           p.team_id === teamId
-            ? { team_id: teamId, has_override: false, lineup_alerts_enabled: null, alert_benched_starters: null, alert_active_non_playing: null, alert_injured_active: null, alert_minutes_before: null, auto_lineup_enabled: null, late_scratch_level: null, daily_actions_level: null, email: null }
+            ? { team_id: teamId, has_override: false, lineup_alerts_enabled: null, alert_minutes_before: null, auto_lineup_enabled: null, late_scratch_level: null, daily_actions_level: null, email: null }
             : p
         ),
       }));
@@ -699,10 +710,6 @@ export function useDemoAccount(): AccountModel {
       const devices = useDemoStore.getState().pushDevices;
       const sent = devices.filter(hit).length;
       return { result: { sent, failed: 0, gone: 0, devices }, message: `Sent to ${sent} device(s) (demo)` };
-    },
-    setDelivery: async (delivery) => {
-      await wait(300);
-      set((s) => ({ prefs: { ...s.prefs, delivery } }));
     },
     // Dime runs on every demo team: every change stays in memory, as the server would make it
     useDime: useDemoDime,
