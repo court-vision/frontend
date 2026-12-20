@@ -300,7 +300,10 @@ function SearchThen({ q, cmd, render }: { q: string; cmd: string; render: (p: Sh
  */
 export function PlayerName({ name, nbaId, espnId }: { name: string; nbaId: number | null; espnId: number | null }) {
   const router = useRouter();
-  if (nbaId == null && espnId == null) return <>{name}</>;
+  const shown = useTerminal((s) => currentContext(s.contexts));
+  // A name with no NBA id opens only through the desk on screen; with no door there it stays text.
+  const doorNow = espnId != null && Boolean(shown?.door?.(espnId));
+  if (nbaId == null && !doorNow) return <>{name}</>;
   const open = () => {
     const ctx = currentContext(useTerminal.getState().contexts);
     const door = espnId != null ? ctx?.door?.(espnId) ?? null : null;
