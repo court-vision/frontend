@@ -258,6 +258,16 @@ export function PhoneDays({
     setOverKey(null);
     setTargets(null);
   };
+  // A day picked mid-drag (a key in a narrow window) leaves his day off screen: the drag is off and
+  // the lineup goes back. The pointer stays held until it lets go, but with nobody in hand its later
+  // moves and its drop do nothing.
+  useEffect(() => {
+    if (!dragAt || dragAt.day === day) return;
+    drag?.preview?.(dragAt.day, dragAt.key, null);
+    setDragAt(null);
+    setOverKey(null);
+    setTargets(null);
+  }, [day, dragAt, drag]);
   const onDragEnd = (e: DragEndEvent) => {
     const over = e.over ? parseId(String(e.over.id)) : null;
     if (drag && dragAt && over && over.day === dragAt.day && targets?.has(over.key)) {
