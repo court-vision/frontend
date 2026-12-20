@@ -135,10 +135,13 @@ export function TickBox({ anchor, container, open, onOpen, hover, reduced, label
   }, [anchor, maxW]);
 
   useLayoutEffect(() => {
+    // A phone's daily lineups scroll the tape away with the roster: a box opened from its key brings
+    // its tick back into view first, so the box opens on the screen ("nearest" leaves a tick in view alone).
+    if (anchor && window.matchMedia(PHONE_QUERY).matches) anchor.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, [measure]);
+  }, [measure, anchor]);
 
   // Grow out of the tick: the clip starts at the tick's own rectangle.
   const grown = useRef(false);
