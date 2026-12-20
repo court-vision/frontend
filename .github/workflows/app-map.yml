@@ -42,7 +42,13 @@ jobs:
     # APP_MAP_TOKEN, the account pass's one secret, lives in the app-map
     # environment, which only main may use. Elsewhere the job has no
     # environment and crawls signed out.
-    environment: ${{ github.ref == 'refs/heads/main' && 'app-map' || '' }}
+    # The crawl uses the environment for its secrets only, so it records no
+    # deployment: GitHub's deployments for a commit on main are then Vercel's
+    # alone, which is what Backboard reads when it asks whether a merge went
+    # live (a crawl cancelled by the next push used to read as a failed deploy).
+    environment:
+      name: ${{ github.ref == 'refs/heads/main' && 'app-map' || '' }}
+      deployment: false
 
     env:
       # Production's public settings, so the build is the site users get.
