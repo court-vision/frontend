@@ -96,6 +96,42 @@ export function holdDays(hold: Pick<TeamHold, "starts_on" | "ends_on">, dates: r
 }
 
 /**
+ * The holds that get a row of their own in the Week desk's Dime group: keep, block and override.
+ * A pin is shown on the player's own row instead, beside his name like the Protect shield
+ * (James, 2026-12-20: a row for each pin was too much), and taken off from his menu. So a pin keeps
+ * its row wherever that mark can't stand in for it: when it covers none of the days shown (`dates`,
+ * ISO; one set for a later week), when the player has no seat whose menu opens on the days it covers
+ * (`seated`, each day's ESPN ids: he left the roster, or a previewed add drops him), and when another
+ * pin is the one his mark shows on each of those days.
+ */
+export function rowHolds(
+  holds: readonly TeamHold[],
+  dates: readonly string[],
+  seated: readonly ReadonlySet<number>[]
+): readonly TeamHold[] {
+  const shown = pinsByDay(holds, dates);
+  const id = (h: TeamHold) => h.player.espn_id;
+  const onRow = (h: TeamHold) =>
+    h.kind === "pin" && holdDays(h, dates).some((i) => shown[i].get(id(h)) === h && !!seated[i]?.has(id(h)));
+  return holds.some(onRow) ? holds.filter((h) => !onRow(h)) : holds;
+}
+
+/** Each of `dates`' pins (ISO, a week's days, by index): the player's ESPN id to his pin that day. */
+export function pinsByDay(holds: readonly TeamHold[], dates: readonly string[]): ReadonlyMap<number, TeamHold>[] {
+  const out = dates.map(() => new Map<number, TeamHold>());
+  for (const h of holds) {
+    if (h.kind !== "pin") continue;
+    for (const i of holdDays(h, dates)) if (!out[i].has(h.player.espn_id)) out[i].set(h.player.espn_id, h);
+  }
+  return out;
+}
+
+/** A pin beside a player's name, in words: what it does, on which days, and Dime's reason. */
+export function pinTitle(pin: Pick<TeamHold, "starts_on" | "ends_on" | "reason">): string {
+  return `Pinned ${daySpan(pin.starts_on, pin.ends_on)}: auto-lineup leaves him in his slot on days he plays · ${pin.reason}`;
+}
+
+/**
  * The team's holds list can change without this tab, so the Week desk keeps reading it: Dime can
  * add to it (`enabled`: the account is on the AI desk), or it has a hold on it, which can be
  * cleared from another tab or reach its last day. An empty list nobody can add to is read once.

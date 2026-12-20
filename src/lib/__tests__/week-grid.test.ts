@@ -5,12 +5,15 @@ import {
   defaultViewDay,
   healthOf,
   liveClock,
+  menuSeated,
   planDay,
   recordedSlots,
   slotsFromPositions,
   viewableDays,
   weekRoster,
   type DayGame,
+  type Seat,
+  type WeekGrid,
   type SourcePlayer,
   type WeekSource,
 } from "../week-grid";
@@ -654,5 +657,23 @@ describe("helpers", () => {
   test("slotsFromPositions adds G, F and UT", () => {
     expect(slotsFromPositions(["PG"])).toEqual([0, 5, 11]);
     expect(slotsFromPositions(["SF", "PF"])).toEqual([2, 3, 6, 11]);
+  });
+});
+
+describe("menuSeated", () => {
+  test("a day's players whose name opens his menu", () => {
+    const WEMBY = 5104157, GONE = 1, ADD = 2, LEAVING = 3, DROPPING = 4;
+    const seat = (id: number, over: Partial<Seat> = {}) => ({ player: { id }, incoming: false, ...over }) as Seat;
+    const grid = {
+      rows: [WEMBY, LEAVING, DROPPING, ADD].map((id) => ({ key: `player-${id}`, kind: "player", player: { id } })),
+      lineups: {
+        seats: [
+          // a past day's recorded seat for a player since dropped has no row, so no menu
+          [seat(WEMBY), seat(GONE), null],
+          [seat(WEMBY), seat(ADD, { incoming: true }), seat(LEAVING, { outgoing: true }), seat(DROPPING, { outgoing: true, dropped: true })],
+        ],
+      },
+    } as unknown as Pick<WeekGrid, "rows" | "lineups">;
+    expect(menuSeated(grid).map((d) => [...d])).toEqual([[WEMBY], [WEMBY, DROPPING]]);
   });
 });

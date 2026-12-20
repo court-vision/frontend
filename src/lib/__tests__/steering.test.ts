@@ -1,5 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import { applyLabel, daySpan, doneLabel, holdDays, holdLine, holdTag, holdsCanChange, holdsOn, isSteering, shortDay, steerHow } from "../steering";
+import {
+  applyLabel,
+  daySpan,
+  doneLabel,
+  holdDays,
+  holdLine,
+  holdTag,
+  holdsCanChange,
+  holdsOn,
+  isSteering,
+  pinTitle,
+  pinsByDay,
+  rowHolds,
+  shortDay,
+  steerHow,
+} from "../steering";
 import type { AiHoldChange, AiLaneAction, AiProposalChip, AiSteerAction } from "@/types/ai";
 import type { TeamHold } from "@/types/team-hold";
 
@@ -104,6 +119,29 @@ describe("holds in the Week desk", () => {
     expect(holdsOn(holds, "2026-11-06").map((h) => h.hold_id)).toEqual([5]);
     expect(holdsOn(holds, "2026-11-07").map((h) => h.hold_id)).toEqual([5, 6]);
     expect(holdsOn(holds, "2026-11-08")).toEqual([]);
+  });
+
+  test("a pin is a mark on the player's row, not a row of its own", () => {
+    const WEMBY = { espn_id: 5104157, nba_player_id: 1641705, name: "Victor Wembanyama", team: "SA" };
+    const keep = teamHold({ kind: "keep", share: null });
+    const pin = teamHold({ hold_id: 6, kind: "pin", share: null, player: WEMBY, starts_on: "2026-11-07", ends_on: "2026-11-08", reason: "Rest night" });
+    const seated = WEEK.map(() => new Set([5104157]));
+    expect(rowHolds([keep, pin], WEEK, seated)).toEqual([keep]);
+    const onlyRows = [keep];
+    expect(rowHolds(onlyRows, WEEK, seated)).toBe(onlyRows); // nothing to take out: the same list, so a memo holds
+    // A pin set for a later week has no player row to sit on here: it keeps its row, to be seen and cleared
+    const later = teamHold({ hold_id: 9, kind: "pin", share: null, starts_on: "2026-11-12", ends_on: "2026-11-12" });
+    expect(rowHolds([keep, pin, later], WEEK, seated)).toEqual([keep, later]);
+    // Nor when he has no seat whose menu opens on its days (dropped, or a previewed add's drop)
+    expect(rowHolds([keep, pin], WEEK, WEEK.map(() => new Set<number>()))).toEqual([keep, pin]);
+    expect(rowHolds([keep, pin], WEEK, WEEK.map((_, i) => new Set(i === 6 ? [5104157] : [])))).toEqual([keep]);
+    // A second pin on him the same days isn't the one his mark shows: it keeps its row, reason and ×
+    const again = teamHold({ hold_id: 7, kind: "pin", share: null, player: WEMBY, starts_on: "2026-11-07", ends_on: "2026-11-07", reason: "Sent lineup" });
+    expect(rowHolds([keep, pin, again], WEEK, seated)).toEqual([keep, again]);
+    const byDay = pinsByDay([keep, pin], WEEK);
+    expect(byDay.map((m) => [...m.keys()])).toEqual([[], [], [], [], [], [5104157], [5104157]]);
+    expect(byDay[5].get(5104157)?.hold_id).toBe(6);
+    expect(pinTitle(pin)).toBe("Pinned Sat 11/7 to Sun 11/8: auto-lineup leaves him in his slot on days he plays · Rest night");
   });
 
   test("the list is read again while Dime can add to it or a hold is on it", () => {
