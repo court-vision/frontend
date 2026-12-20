@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Logo } from "@/components/brand/Logo";
 import { ThemePicker } from "@/components/desk/ThemePicker";
 import { useDeskScheme, useDeskTheme } from "@/components/desk/useDeskTheme";
 import { CourtField } from "./CourtField";
@@ -9,7 +10,6 @@ import { Desks } from "./Desks";
 import { Jobs } from "./Jobs";
 import { SPECKS, STAT_WALL } from "./stat-wall";
 import { useClerkIntent } from "./useClerkIntent";
-import dk from "@/components/desk/desk.module.css";
 import s from "./landing.module.css";
 
 /**
@@ -70,10 +70,9 @@ export function Landing() {
         </svg>
         <CourtField className={s.field} onLive={() => setLive(true)} />
         <header className={s.top}>
+          {/* Outside the app the logo is the neutral one, whatever the theme. */}
           <Link href="/" className={s.mark} aria-label="Court Vision">
-            <span aria-hidden>
-              COURT<span className={`${s.markAccent} ${dk.markCane}`}>VISION</span>
-            </span>
+            <Logo mark={34} word={19} neutral />
           </Link>
           <nav className={s.topNav} aria-label="Account">
             <Link href="/sign-in" className={s.topLink}>
@@ -122,9 +121,7 @@ export function Landing() {
       </section>
 
       <footer className={s.footer}>
-        <span className={s.footMark} aria-hidden>
-          COURT<span className={`${s.markAccent} ${dk.markCane}`}>VISION</span>
-        </span>
+        <Logo mark={26} word={15} neutral />
         <nav className={s.footNav} aria-label="More">
           <Link href="/scout">Scout</Link>
           <Link href="/developer">API</Link>

@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { Outfit } from "next/font/google";
+import { Chakra_Petch, Outfit } from "next/font/google";
 import { preconnect } from "react-dom";
 
 import { DeskFrame } from "@/components/desk/DeskFrame";
@@ -12,7 +12,14 @@ import { QueryProvider } from "@/providers/QueryProvider";
 import { NetworkTiming } from "@/providers/NetworkTiming";
 import "./globals.css";
 
-// The wordmark's face. Everything else is the desks' Geist (desk/fonts.ts).
+// The wordmark's face (brand/Logo.tsx): Chakra Petch at its boldest, picked 2026-12-20. Outfit is the display
+// type of the pages outside the desks (landing, sign-in, notices). Everything else is the desks' Geist (desk/fonts.ts).
+const wordmark = Chakra_Petch({
+  subsets: ["latin"],
+  variable: "--font-wordmark",
+  weight: "700",
+});
+
 const outfit = Outfit({
   subsets: ["latin"],
   variable: "--font-outfit",
@@ -55,21 +62,13 @@ export const metadata: Metadata = {
     title: "Court Vision – Fantasy Basketball Analytics",
     description:
       "Fantasy basketball for your ESPN league: daily lineups, pickups, live and mock drafts, player scouting, and automations that run while you're away.",
-    images: [
-      {
-        url: "/logo-dark.png",
-        width: 1200,
-        height: 630,
-        alt: "Court Vision – Fantasy Basketball Analytics",
-      },
-    ],
+    // The picture is opengraph-image.tsx: the neutral logo on charcoal.
   },
   twitter: {
     card: "summary_large_image",
     title: "Court Vision – Fantasy Basketball Analytics",
     description:
       "Fantasy basketball for your ESPN league: daily lineups, pickups, live and mock drafts, player scouting, and automations that run while you're away.",
-    images: ["/logo-dark.png"],
   },
   robots: {
     index: true,
@@ -129,7 +128,7 @@ export default function RootLayout({
         />
       </head>
 
-      <body className={`${outfit.variable} ${deskFontVariables}`}>
+      <body className={`${wordmark.variable} ${outfit.variable} ${deskFontVariables}`}>
         <QueryProvider>
           {/* Every page is a desk-framed page: the desks, the landing, sign-in, errors.
               Clerk wraps only the pages that use it: (desk)/layout.tsx. */}

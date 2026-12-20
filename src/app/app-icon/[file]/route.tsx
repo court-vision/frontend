@@ -5,9 +5,9 @@ import { appIcon } from "../../_icons/app-icon";
  * 512 px one that Android's launchers cut to their own shape. Built once at build time; any other name is a 404.
  */
 const ICONS = {
-  "192.png": { size: 192, rounded: true, glyph: 300 / 512 },
-  "512.png": { size: 512, rounded: true, glyph: 300 / 512 },
-  "maskable-512.png": { size: 512, rounded: false, glyph: 240 / 512 },
+  "192.png": { size: 192, rounded: true, mark: 0.86 },
+  "512.png": { size: 512, rounded: true, mark: 0.86 },
+  "maskable-512.png": { size: 512, rounded: false, mark: 0.62 },
 } as const;
 
 type IconFile = keyof typeof ICONS;

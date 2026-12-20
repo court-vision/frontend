@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useUser } from "@clerk/nextjs";
 import { Braces, RotateCw, Search, Sparkles, UserRound } from "lucide-react";
+import { LogoMark, Wordmark } from "@/components/brand/Logo";
 import { BarTrim, SnowYard, StringLights, useChristmas } from "./Christmas";
 import { PaletteBar } from "./CommandPalette";
 import { CrustLeaves } from "./FallLeaves";
@@ -53,14 +54,10 @@ export function DeskBar({ desk, demo = false, children, right, onRefresh }: Desk
       <header className={dk.bar} data-desk-bar="" data-palette={paletteOpen ? "" : undefined}>
         {leaves && !paletteOpen ? <CrustLeaves /> : null}
         {christmas && !paletteOpen ? <StringLights /> : null}
-        {/* The old UI's wordmark: the full word from md, its initials on phones. */}
+        {/* The logo in the theme's colors; phones show the mark alone. */}
         <Link href="/" className={dk.mark} title="Back to Court Vision" aria-label="Court Vision">
-          <span className={dk.markCompact} aria-hidden>
-            C<span className={`${dk.markAccent} ${dk.markCane}`}>V</span>
-          </span>
-          <span className={dk.markText} aria-hidden>
-            COURT<span className={`${dk.markAccent} ${dk.markCane}`}>VISION</span>
-          </span>
+          <LogoMark size={26} />
+          <Wordmark className={dk.markText} />
         </Link>
         {paletteOpen ? (
           <PaletteBar />

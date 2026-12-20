@@ -1,7 +1,6 @@
 import { ImageResponse } from "next/og";
 
-/** Midnight's navy, the default theme's: the app icon's ground and the installed app's splash. */
-export const ICON_NAVY = "#0f1729";
+import { ICON_GROUND, NEUTRAL_MARK, SMALL_MARK_PX, markSvg, type MarkColors } from "@/components/brand/mark";
 
 interface AppIconOptions {
   /** Width and height in px. */
@@ -9,18 +8,23 @@ interface AppIconOptions {
   /** Rounded corners, for places that show the icon as drawn (the tab, a desktop install). Full bleed when false:
    *  iPhone's Home Screen and Android's launchers cut their own shape. */
   rounded: boolean;
-  /** The glyph's height as a share of the icon. 300/512 fills the icon; a maskable icon keeps the glyph inside the
+  /** The mark's size as a share of the icon. 0.86 fills it; a maskable icon keeps the whole mark inside the
    *  middle 80% circle that every launcher's shape leaves showing. */
-  glyph: number;
+  mark: number;
+}
+
+/** The mark as an <img> source for an ImageResponse. */
+export function markImage(colors: MarkColors, px: number): string {
+  return `data:image/svg+xml;base64,${Buffer.from(markSvg(colors, px < SMALL_MARK_PX)).toString("base64")}`;
 }
 
 /**
- * The wordmark's own initials in Midnight, the default theme: an ink "C" and a sky "V" on navy. One drawing for
- * every icon: the tab's (icon.tsx), the Home Screen's (apple-icon.tsx) and the installed app's (app-icon/).
+ * The neutral scoreboard mark (brand/mark.ts) on charcoal: the icon outside the app, where no theme applies. One
+ * drawing for every icon: the tab's (icon.tsx), the Home Screen's (apple-icon.tsx) and the installed app's
+ * (app-icon/).
  */
-export function appIcon({ size, rounded, glyph }: AppIconOptions) {
-  const px = (n: number) => Math.round((n * size) / 512);
-  const fontSize = Math.round(glyph * size);
+export function appIcon({ size, rounded, mark }: AppIconOptions) {
+  const px = Math.round(size * mark);
   return new ImageResponse(
     (
       <div
@@ -30,23 +34,11 @@ export function appIcon({ size, rounded, glyph }: AppIconOptions) {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: ICON_NAVY,
-          borderRadius: rounded ? px(112) : 0,
+          background: ICON_GROUND,
+          borderRadius: rounded ? Math.round((size * 14) / 64) : 0,
         }}
       >
-        <span
-          style={{
-            display: "flex",
-            fontSize,
-            fontWeight: 900,
-            color: "#e8eef8",
-            letterSpacing: Math.round(-fontSize * 0.08),
-            lineHeight: 1,
-            marginTop: Math.round(fontSize * 0.04),
-          }}
-        >
-          C<span style={{ color: "#5cc8ff" }}>V</span>
-        </span>
+        <img src={markImage(NEUTRAL_MARK, px)} width={px} height={px} alt="" />
       </div>
     ),
     { width: size, height: size }

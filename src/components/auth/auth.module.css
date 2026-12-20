@@ -68,23 +68,15 @@
   padding: clamp(14px, 2.4vw, 28px) var(--gutter);
 }
 
+/* The neutral logo (brand/Logo.tsx), as on the landing page. */
 .mark {
-  font-family: var(--font-outfit), var(--desk-sans), sans-serif;
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.05em;
-  line-height: 1;
-  color: var(--text);
+  display: inline-flex;
   text-decoration: none;
 }
 
 .mark:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
-}
-
-.markAccent {
-  color: var(--accent);
 }
 
 /* The form takes the landing headline's place: left, in the page's measure. */

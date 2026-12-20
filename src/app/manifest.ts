@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 
-import { ICON_NAVY } from "./_icons/app-icon";
+/** Midnight's navy, the default theme's: the installed app's splash and its bars until a desk draws. */
+const MIDNIGHT_NAVY = "#0f1729";
 
 /**
  * What a phone or a computer needs to install Court Vision as an app (Add to Home Screen on iPhone, Install on
@@ -16,8 +17,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/home",
     scope: "/",
     display: "standalone",
-    background_color: ICON_NAVY,
-    theme_color: ICON_NAVY,
+    background_color: MIDNIGHT_NAVY,
+    theme_color: MIDNIGHT_NAVY,
     categories: ["sports"],
     icons: [
       { src: "/app-icon/192.png", sizes: "192x192", type: "image/png", purpose: "any" },

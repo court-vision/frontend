@@ -1,7 +1,7 @@
 /*
  * The landing page. Every color is a desk token (desk.module.css), so the page
- * wears the visitor's desk theme; type is the wordmark's Outfit for display
- * and the desks' Geist for text.
+ * wears the visitor's desk theme (all but the logo, which is neutral); type is
+ * Outfit for display and the desks' Geist for text.
  */
 
 .page {
@@ -162,23 +162,10 @@
   padding: clamp(14px, 2.4vw, 28px) var(--gutter);
 }
 
-/* The wordmark, as on the desks' bar: Outfit at its heaviest, VISION in the accent. */
-.mark,
-.footMark {
-  font-family: var(--font-outfit), var(--desk-sans), sans-serif;
-  font-weight: 800;
-  letter-spacing: -0.05em;
-  line-height: 1;
-  color: var(--text);
-  text-decoration: none;
-}
-
+/* The logo, neutral (brand/Logo.tsx): the landing is outside the app, so it doesn't take the theme's colors. */
 .mark {
-  font-size: 22px;
-}
-
-.markAccent {
-  color: var(--accent);
+  display: inline-flex;
+  text-decoration: none;
 }
 
 .topNav {
@@ -678,10 +665,6 @@
   padding: 28px var(--gutter) 36px;
   border-top: 1px solid var(--line);
   background: var(--surface);
-}
-
-.footMark {
-  font-size: 16px;
 }
 
 .footNav {
