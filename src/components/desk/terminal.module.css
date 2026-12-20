@@ -1,0 +1,433 @@
+/*
+ * MOCK: the terminal pane. It hangs from the status line's top edge, edge to edge, in the status
+ * line's own surface, so the line reads as growing upward into it. It sits in the desk's column,
+ * not over it: the desk above gets shorter.
+ */
+
+.pane {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-top: 1px solid var(--line-2);
+  background: var(--status-bg);
+  color: var(--text);
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The seam is the handle: drag it to resize. A short notch marks it. */
+.grip {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  right: 0;
+  height: 8px;
+  cursor: row-resize;
+  z-index: 2;
+}
+
+.grip::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: calc(50% - 18px);
+  width: 36px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line-2);
+}
+
+.head {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  height: 28px;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+  font-size: 10.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* The pane's name, marked like the tab you are on. */
+.title {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  letter-spacing: var(--label-track);
+  font-weight: var(--label-weight);
+  color: var(--text);
+}
+
+.title::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: var(--mark-h);
+  border-radius: calc(2px * var(--round, 1)) calc(2px * var(--round, 1)) 0 0;
+  background: var(--accent);
+  box-shadow: var(--glow);
+}
+
+.crumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+}
+
+.crumbs span:nth-child(even) {
+  color: var(--text-3);
+}
+
+.ctx {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ctx b {
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  border-radius: calc(4px * var(--round, 1));
+  color: var(--text-3);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 16px 8px;
+}
+
+/* Newest at the bottom, as a terminal reads. */
+.feed {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.line {
+  white-space: pre;
+  min-height: 18px;
+}
+
+.gap {
+  height: 6px;
+}
+
+.cwd {
+  color: var(--accent);
+}
+
+.caret {
+  color: var(--text-3);
+  margin: 0 1ch;
+}
+
+.dim {
+  color: var(--text-3);
+}
+
+.mid {
+  color: var(--text-2);
+}
+
+.up {
+  color: var(--up);
+}
+
+.down {
+  color: var(--down);
+}
+
+.warn {
+  color: var(--warn);
+}
+
+.live {
+  color: var(--live);
+}
+
+.acc {
+  color: var(--accent);
+}
+
+.stage {
+  color: var(--preview);
+}
+
+.b {
+  font-weight: 600;
+}
+
+.who {
+  color: var(--text);
+  cursor: pointer;
+}
+
+.who:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* A word the shell recognised (a command, a macro): set apart from what you typed. */
+.verb {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.macro {
+  color: var(--preview);
+}
+
+.flag {
+  color: var(--text-2);
+}
+
+.str {
+  color: var(--up);
+}
+
+.tag {
+  display: inline-block;
+  padding: 0 5px;
+  line-height: 15px;
+  border: 1px solid currentColor;
+  border-radius: calc(3px * var(--round, 1));
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.tbl {
+  display: grid;
+  column-gap: 2ch;
+  padding-left: 2ch;
+  width: max-content;
+}
+
+.tbl > span {
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.th {
+  color: var(--text-3);
+  font-size: 10.5px;
+  letter-spacing: var(--label-track);
+}
+
+.r {
+  text-align: right;
+}
+
+.cursor {
+  display: inline-block;
+  width: 1ch;
+  height: 15px;
+  margin-left: 1px;
+  vertical-align: -3px;
+  background: var(--accent);
+  box-shadow: var(--glow);
+}
+
+.ghost {
+  color: var(--text-3);
+}
+
+/* Tab's choices under the line, zsh's way: the one Tab is on is lit and already on the line. */
+.menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 1ch;
+  padding: 2px 0 2px 2ch;
+}
+
+.opt {
+  display: inline-flex;
+  gap: 1ch;
+  padding: 0 1ch;
+  border-radius: calc(3px * var(--round, 1));
+  color: var(--text-2);
+  white-space: pre;
+}
+
+.opt[data-on] {
+  background: var(--accent-soft);
+  color: var(--text);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.opt[data-on] .dim {
+  color: var(--text-2);
+}
+
+/* A macro's choices carry numbers, so they stand in a column. */
+.menuCol {
+  display: grid;
+  column-gap: 2ch;
+  width: max-content;
+  padding: 2px 0 2px 2ch;
+  row-gap: 0;
+}
+
+.menuCol > .opt {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  column-gap: 2ch;
+}
+
+.menuHint {
+  padding-left: 3ch;
+  color: var(--text-3);
+  font-size: 10.5px;
+}
+
+.answer {
+  margin: 0;
+  white-space: normal;
+  max-width: 92ch;
+  padding-left: 2ch;
+  color: var(--text);
+}
+
+.answer + .answer {
+  margin-top: 6px;
+}
+
+.answer code {
+  padding: 0 3px;
+  border-radius: calc(3px * var(--round, 1));
+  background: var(--surface-2);
+  color: var(--preview);
+}
+
+.tool {
+  padding-left: 2ch;
+  color: var(--text-3);
+}
+
+.tool .mid {
+  display: inline-block;
+  min-width: 22ch;
+}
+
+.dot {
+  color: var(--accent);
+}
+
+/* ---------------------------------------------------------------- phones: a command bar */
+
+.phoneBar {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  .pane {
+    display: none;
+  }
+
+  .phoneBar {
+    order: 99;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    border-top: 1px solid var(--line-2);
+    background: var(--status-bg);
+    font-family: var(--desk-mono), ui-monospace, monospace;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--text);
+  }
+
+  .phoneFeed {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 14px 6px;
+    border-bottom: 1px solid var(--line);
+    max-height: 34vh;
+    overflow: hidden;
+  }
+
+  .phoneFeed .tbl {
+    padding-left: 0;
+    column-gap: 1.5ch;
+  }
+
+  .chips {
+    display: flex;
+    gap: 6px;
+    padding: 8px 14px 0;
+    overflow: hidden;
+  }
+
+  .chip {
+    flex-shrink: 0;
+    padding: 3px 9px;
+    border: 1px solid var(--line-2);
+    border-radius: calc(5px * var(--round, 1));
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-size: 11.5px;
+  }
+
+  .chip[data-on] {
+    border-color: var(--accent);
+    color: var(--text);
+    background: var(--accent-soft);
+  }
+
+  .inputRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 14px;
+    font-size: 13.5px;
+  }
+
+  .inputRow .cwd {
+    font-size: 11px;
+  }
+
+  .send {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: calc(6px * var(--round, 1));
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+}

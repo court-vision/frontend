@@ -7,6 +7,8 @@ import { BarTrim, SnowYard, StringLights, useChristmas } from "./Christmas";
 import { PaletteBar } from "./CommandPalette";
 import { CrustLeaves } from "./FallLeaves";
 import { ACCOUNT, DESKS, DEVELOPER, type DeskId } from "./routes";
+import { TerminalPane, useTerminalScene } from "./Terminal";
+import { TERMINAL_KEYS } from "./terminal-scenes";
 import { ThemePicker } from "./ThemePicker";
 import { themeLeaves } from "./themes";
 import { useDeskTheme } from "./useDeskTheme";
@@ -15,6 +17,8 @@ import dk from "./desk.module.css";
 
 /** The command palette's key, the same on every desk, listed after the desk's own. Nothing else of it is on screen until pressed. */
 const PALETTE_KEY: [string, string] = ["⌘K", "commands"];
+/** MOCK: the terminal's key, beside the palette's. */
+const TERMINAL_KEY: [string, string] = ["`", "terminal"];
 
 interface DeskBarProps {
   desk: DeskId;
@@ -176,12 +180,16 @@ export function DeskStatus({ keys, children }: { keys: Array<[string, string]>; 
     </span>
   );
   const christmas = useChristmas();
+  const scene = useTerminalScene();
+  const open = !!scene?.feed;
   return (
     <>
       {christmas ? <SnowYard /> : null}
-      <footer className={dk.status}>
+      {scene ? <TerminalPane scene={scene} /> : null}
+      <footer className={dk.status} style={open ? { borderTop: 0 } : undefined}>
         <span className={dk.keys}>
-          <div className={dk.keyList}>{keys.map(hint)}</div>
+          <div className={dk.keyList}>{(open ? TERMINAL_KEYS : keys).map(hint)}</div>
+          {open ? null : hint(TERMINAL_KEY)}
           {hint(PALETTE_KEY)}
         </span>
         <span className={dk.spacer} />
