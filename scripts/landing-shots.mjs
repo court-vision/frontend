@@ -19,7 +19,7 @@ import sharp from "sharp";
 
 const base = (process.argv[2] ?? "http://localhost:3000").replace(/\/$/, "");
 const out = join(process.cwd(), "public", "landing");
-const THEMES = ["noon", "midnight", "paper", "ember", "chalk", "blacktop", "harvest", "hearth", "peppermint", "evergreen"];
+const THEMES = ["neutral-light", "neutral-dark", "noon", "midnight", "paper", "ember", "chalk", "blacktop", "harvest", "hearth", "peppermint", "evergreen"];
 const DESKS = [
   ["home", "/home?demo", 3000],
   ["week", "/week?demo", 2500],

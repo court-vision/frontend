@@ -88,8 +88,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   // Extend under the iOS home indicator / notch.
   viewportFit: "cover",
-  // Midnight, the default desk theme; each theme sets its own color-scheme.
-  themeColor: "#0f1729",
+  // Neutral dark, the default desk theme; each theme sets its own color-scheme.
+  themeColor: "#1a1b1e",
 };
 
 export default function RootLayout({

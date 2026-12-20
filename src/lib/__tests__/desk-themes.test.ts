@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DESK_THEMES, themeChristmas, themeLeaves, themePair, themeScheme } from "@/components/desk/themes";
+import { DEFAULT_DARK, DEFAULT_LIGHT, DESK_THEMES, themeChristmas, themeLeaves, themePair, themeScheme } from "@/components/desk/themes";
 
 const DESK = join(import.meta.dir, "..", "..", "components", "desk");
 const CSS = readFileSync(join(DESK, "desk.module.css"), "utf8");
@@ -64,6 +64,13 @@ describe("the desk themes", () => {
       expect(face(themePair(t.id))).toBe(face(t.id));
       if (face(t.id)) for (const token of ["--display-scale", "--display-weight", "--display-track"]) expect(block(t.id)).toContain(`${token}:`);
     }
-    expect(DESK_THEMES.filter((t) => face(t.id)).map((t) => t.id)).toEqual(["peppermint", "evergreen"]);
+    expect(DESK_THEMES.filter((t) => face(t.id)).map((t) => t.id)).toEqual(["neutral-light", "neutral-dark", "peppermint", "evergreen"]);
+  });
+
+  test("the default pair is Neutral, first in the menu: a first visit opens in Neutral dark", () => {
+    expect(DEFAULT_DARK).toBe("neutral-dark");
+    expect(DEFAULT_LIGHT).toBe("neutral-light");
+    expect(themePair(DEFAULT_DARK)).toBe(DEFAULT_LIGHT);
+    expect(DESK_THEMES.slice(0, 2).map((t) => t.id)).toEqual([DEFAULT_LIGHT, DEFAULT_DARK]);
   });
 });

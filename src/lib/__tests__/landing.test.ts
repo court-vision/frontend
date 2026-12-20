@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DESK_THEMES, type DeskThemeId } from "@/components/desk/themes";
+import { DEFAULT_LIGHT, DESK_THEMES, type DeskThemeId } from "@/components/desk/themes";
 import { LANDING_DESKS, LANDING_SHOT_SIZE, LANDING_SHOT_THEMES, landingShot } from "../landing";
 
 const PUBLIC = join(import.meta.dir, "..", "..", "..", "public");
@@ -47,6 +47,6 @@ describe("the landing page's desk pictures", () => {
   test("a theme without pictures shows the default theme on its side", () => {
     expect(landingShot("week", "chalk")).toBe("/landing/week-chalk.webp");
     // As if a theme had been added after the pictures were taken
-    expect(landingShot("week", "dusk" as DeskThemeId)).toBe("/landing/week-noon.webp");
+    expect(landingShot("week", "dusk" as DeskThemeId)).toBe(`/landing/week-${DEFAULT_LIGHT}.webp`);
   });
 });
