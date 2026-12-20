@@ -715,3 +715,12 @@
     transition: none;
   }
 }
+
+/* Neutral dark lifts its desks' middles off a charcoal frame; signed out, the page keeps the charcoal
+   ground, where the court's pool of light already does that. */
+:global(.tokens[data-theme="neutral-dark"]) .page {
+  --bg: #1a1b1e;
+  --surface: #212226;
+  --raised: #26272b;
+  --line: #34363b;
+}
