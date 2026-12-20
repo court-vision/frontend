@@ -123,23 +123,31 @@ function liftFor(e: Event, name: Element | null | undefined): Lift | null {
   return { left: (vw - width) / 2 - r.left, top, width, minY: 8 - (r.top + top) };
 }
 
+/** Where the lineup shows on screen: under the day's tabs, above the tray when it's open. */
+type Band = () => { top: number; bottom: number } | null;
+
 /**
  * A drop on a phone is picked by height alone: the spot level with the finger on
  * the day in hand, wherever the finger is across the screen (the slot, the name
- * or the points).
+ * or the points). Only where the lineup shows: a spot scrolled under the day's
+ * tabs or the tray can't be seen, so a finger there (scrolling the lineup) picks none.
  */
-const rowAt: CollisionDetection = ({ active, droppableContainers, droppableRects, pointerCoordinates }) => {
-  if (!pointerCoordinates) return [];
-  const { day } = parseId(String(active.id));
-  const y = pointerCoordinates.y;
-  for (const c of droppableContainers) {
-    const id = String(c.id);
-    if (id.includes("#") || parseId(id).day !== day) continue;
-    const r = droppableRects.get(c.id);
-    if (r && y >= r.top && y < r.bottom) return [{ id: c.id, data: { droppableContainer: c, value: 0 } }];
-  }
-  return [];
-};
+function rowAt(band: Band): CollisionDetection {
+  return ({ active, droppableContainers, droppableRects, pointerCoordinates }) => {
+    if (!pointerCoordinates) return [];
+    const y = pointerCoordinates.y;
+    const shown = band();
+    if (shown && (y < shown.top || y >= shown.bottom)) return [];
+    const { day } = parseId(String(active.id));
+    for (const c of droppableContainers) {
+      const id = String(c.id);
+      if (id.includes("#") || parseId(id).day !== day) continue;
+      const r = droppableRects.get(c.id);
+      if (r && y >= r.top && y < r.bottom) return [{ id: c.id, data: { droppableContainer: c, value: 0 } }];
+    }
+    return [];
+  };
+}
 
 /**
  * The daily lineups at phone width: one day fills the screen and a swipe turns
@@ -250,6 +258,18 @@ export function PhoneDays({
   const [lift, setLift] = useState<Lift | null>(null);
   const dragSeat = dragAt ? seats[dragAt.day]?.[slots.findIndex((r) => r.key === dragAt.key)] ?? null : null;
   const overTarget = overKey && targets ? targets.get(overKey) ?? null : null;
+  const collision = useMemo(
+    () =>
+      rowAt(() => {
+        const wrap = wrapRef.current;
+        if (!wrap) return null;
+        const box = wrap.getBoundingClientRect();
+        const top = barRef.current?.getBoundingClientRect().bottom ?? box.top;
+        // The open tray covers the bottom of the pages by the wrap's padding.
+        return { top, bottom: box.bottom - (parseFloat(getComputedStyle(wrap).paddingBottom) || 0) };
+      }),
+    []
+  );
   // The chip keeps over the finger as it moves up and down (a phone's day has nothing sideways),
   // and stops at the top of the screen.
   const float = useMemo<Modifier[]>(
@@ -436,7 +456,7 @@ export function PhoneDays({
       <DndContext
         id="phone-days"
         sensors={sensors}
-        collisionDetection={rowAt}
+        collisionDetection={collision}
         // Up and down only: the pages don't turn under a drag.
         autoScroll={{ threshold: { x: 0, y: 0.22 }, acceleration: 6 }}
         onDragStart={onDragStart}
