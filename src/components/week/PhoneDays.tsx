@@ -4,7 +4,6 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { AnimatePresence, motion } from "motion/react";
 import {
   DndContext,
-  DragOverlay,
   MouseSensor,
   TouchSensor,
   useSensor,
@@ -13,18 +12,18 @@ import {
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
-  type Modifier,
 } from "@dnd-kit/core";
 import type { SlotRowDef, WeekGrid as Grid } from "@/lib/week-grid";
 import type { PickupView } from "@/lib/pickups";
 import type { TeamHold } from "@/types/team-hold";
 import type { PlayerDoor } from "@/components/desk/PlayerLink";
 import type { LineupState } from "@/types/lineup-editor";
-import { DragChip, HoldRow, PickupRow, SeatPair, parseId, type SeatDragApi } from "./DailyGrid";
+import { slotName } from "@/lib/lineup-editor";
+import { HoldRow, PickupRow, SeatPair, parseId, type SeatDragApi } from "./DailyGrid";
 import type { DropTarget } from "./WeekGrid";
 import { LaneGroupRow, LaneRow, type LaneRowModel } from "./LaneRow";
 import { useReducedMotion } from "./TickBox";
-import { monthDay, pts, signed } from "./format";
+import { monthDay, pts, shortName, signed } from "./format";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 
@@ -91,37 +90,6 @@ const OPEN = { type: "spring", stiffness: 520, damping: 46, mass: 0.8 } as const
 const HOLD_MS = 260;
 /** How far a finger may drift while it's held and still pick him up. */
 const HOLD_SLOP = 8;
-/** The player in hand floats this high over the finger, so the finger doesn't hide where he'd go. */
-const CHIP_HEIGHT = 52;
-const CHIP_GAP = 26;
-
-/** Where a touch or a click landed on the screen. */
-function pointOf(e: Event): { x: number; y: number } | null {
-  if ("touches" in e) {
-    const t = (e as TouchEvent).touches[0] ?? (e as TouchEvent).changedTouches[0];
-    return t ? { x: t.clientX, y: t.clientY } : null;
-  }
-  return "clientX" in e ? { x: (e as MouseEvent).clientX, y: (e as MouseEvent).clientY } : null;
-}
-
-/** The chip's place in the drag's overlay, which starts on his name and moves with the finger. */
-interface Lift {
-  left: number;
-  top: number;
-  width: number;
-  /** The least the overlay moves down: the chip stops at the top of the screen. */
-  minY: number;
-}
-
-function liftFor(e: Event, name: Element | null | undefined): Lift | null {
-  const p = pointOf(e);
-  if (!p || !name) return null;
-  const r = name.getBoundingClientRect();
-  const vw = document.documentElement.clientWidth;
-  const width = Math.min(300, vw - 24);
-  const top = p.y - r.top - CHIP_HEIGHT - CHIP_GAP;
-  return { left: (vw - width) / 2 - r.left, top, width, minY: 8 - (r.top + top) };
-}
 
 /** Where the lineup shows on screen: under the day's tabs, above the tray when it's open. */
 type Band = () => { top: number; bottom: number } | null;
@@ -131,9 +99,11 @@ type Band = () => { top: number; bottom: number } | null;
  * the day in hand, wherever the finger is across the screen (the slot, the name
  * or the points). Only where the lineup shows: a spot scrolled under the day's
  * tabs or the tray can't be seen, so a finger there (scrolling the lineup) picks none.
+ * The day's spots are measured as the finger moves (a dozen or so), not when the
+ * drag starts, so a lineup that shifts under the finger is still read right.
  */
 function rowAt(band: Band): CollisionDetection {
-  return ({ active, droppableContainers, droppableRects, pointerCoordinates }) => {
+  return ({ active, droppableContainers, pointerCoordinates }) => {
     if (!pointerCoordinates) return [];
     const y = pointerCoordinates.y;
     const shown = band();
@@ -142,7 +112,7 @@ function rowAt(band: Band): CollisionDetection {
     for (const c of droppableContainers) {
       const id = String(c.id);
       if (id.includes("#") || parseId(id).day !== day) continue;
-      const r = droppableRects.get(c.id);
+      const r = c.node.current?.getBoundingClientRect();
       if (r && y >= r.top && y < r.bottom) return [{ id: c.id, data: { droppableContainer: c, value: 0 } }];
     }
     return [];
@@ -252,11 +222,10 @@ export function PhoneDays({
     useSensor(TouchSensor, { activationConstraint: { delay: HOLD_MS, tolerance: HOLD_SLOP } }),
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } })
   );
-  const [dragAt, setDragAt] = useState<{ day: number; key: string } | null>(null);
+  // Who is in hand: taken when the drag starts, since the preview moves others into his spot.
+  const [dragAt, setDragAt] = useState<{ day: number; key: string; name: string; slot: string } | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
   const [targets, setTargets] = useState<Map<string, DropTarget> | null>(null);
-  const [lift, setLift] = useState<Lift | null>(null);
-  const dragSeat = dragAt ? seats[dragAt.day]?.[slots.findIndex((r) => r.key === dragAt.key)] ?? null : null;
   const overTarget = overKey && targets ? targets.get(overKey) ?? null : null;
   const collision = useMemo(
     () =>
@@ -270,28 +239,24 @@ export function PhoneDays({
       }),
     []
   );
-  // The chip keeps over the finger as it moves up and down (a phone's day has nothing sideways),
-  // and stops at the top of the screen.
-  const float = useMemo<Modifier[]>(
-    () => [({ transform }) => ({ ...transform, x: 0, y: lift ? Math.max(transform.y, lift.minY) : transform.y })],
-    [lift]
-  );
   const onDragStart = (e: DragStartEvent) => {
     const at = parseId(String(e.active.id));
-    setDragAt(at);
+    const r = slots.findIndex((d) => d.key === at.key);
+    setDragAt({ ...at, name: seats[at.day]?.[r]?.player.name ?? "", slot: slots[r]?.slot ?? "" });
     setTargets(drag?.targetsFor(at.day, at.key) ?? new Map());
-    const row = (e.activatorEvent.target as Element | null)?.closest?.("[data-slotkey]");
-    setLift(liftFor(e.activatorEvent, row?.querySelector("[data-draggable='true']")));
   };
+  // Over a spot he can take, the lineup shows the move; anywhere else, the lineup as it is.
   const onDragOver = (e: DragOverEvent) => {
     const over = e.over ? parseId(String(e.over.id)) : null;
-    setOverKey(over && dragAt && over.day === dragAt.day ? over.key : null);
+    const key = over && dragAt && over.day === dragAt.day ? over.key : null;
+    setOverKey(key);
+    if (dragAt) drag?.preview?.(dragAt.day, dragAt.key, key && targets?.has(key) ? key : null);
   };
   const endDrag = () => {
+    if (dragAt) drag?.preview?.(dragAt.day, dragAt.key, null);
     setDragAt(null);
     setOverKey(null);
     setTargets(null);
-    setLift(null);
   };
   const onDragEnd = (e: DragEndEvent) => {
     const over = e.over ? parseId(String(e.over.id)) : null;
@@ -303,7 +268,8 @@ export function PhoneDays({
   };
   const dropState = (day: number, key: string) => {
     if (!dragAt || day !== dragAt.day) return undefined;
-    if (key === dragAt.key) return "source";
+    // His own spot, faded; while a move is shown, it holds whoever the move puts there.
+    if (key === dragAt.key) return overTarget ? "valid" : "source";
     if (!targets?.has(key)) return "invalid";
     return key === overKey ? "over" : "valid";
   };
@@ -444,12 +410,32 @@ export function PhoneDays({
             );
           })}
         </div>
-        <div className={s.phoneDayLine}>
-          <span className={`${s.headSub} ${s.phoneDayStats}`}>{stats(day)}</span>
+        <div className={s.phoneDayLine} data-drag={dragAt ? true : undefined}>
+          {/* A drag says here who is in hand and the move under the finger, and the move's change to the week. */}
+          <span className={`${s.headSub} ${s.phoneDayStats}`}>
+            {!dragAt
+              ? stats(day)
+              : overTarget
+                ? `${shortName(dragAt.name)} → ${slotName(overTarget.slotId)}${
+                    overTarget.swapWith ? ` · ${shortName(overTarget.swapWith)} → ${dragAt.slot}` : ""
+                  }`
+                : `${shortName(dragAt.name)} · ${
+                    targets?.size ? `${targets.size} spot${targets.size === 1 ? "" : "s"} he can take` : "nowhere he can go"
+                  }`}
+          </span>
           <span className={s.phoneScore} title="Projected for the day: you, then them">
             {pts(you)} <span className={s.vs}>vs</span> {pts(opp)}
           </span>
-          <span className={`${dk.chip} ${edge > 0.05 ? dk.up : edge < -0.05 ? dk.down : dk.flat}`}>{signed(edge)}</span>
+          {overTarget ? (
+            <span
+              className={`${dk.chip} ${overTarget.delta > 0.05 ? dk.up : overTarget.delta < -0.05 ? dk.down : dk.flat}`}
+              title="The move's change to your week"
+            >
+              {signed(overTarget.delta)} wk
+            </span>
+          ) : (
+            <span className={`${dk.chip} ${edge > 0.05 ? dk.up : edge < -0.05 ? dk.down : dk.flat}`}>{signed(edge)}</span>
+          )}
         </div>
       </div>
 
@@ -546,17 +532,6 @@ export function PhoneDays({
             </div>
           ))}
         </div>
-        <DragOverlay dropAnimation={null} modifiers={float}>
-          {dragSeat && lift ? (
-            <DragChip
-              seat={dragSeat}
-              target={overTarget}
-              targets={targets}
-              className={s.phoneDragChip}
-              style={{ left: lift.left, top: lift.top, width: lift.width }}
-            />
-          ) : null}
-        </DragOverlay>
       </DndContext>
     </div>
   );

@@ -396,10 +396,21 @@ export function WeekTerminal({
     [board, staged, dayBoards, leaves, viewDay, mode, held]
   );
   const gridNoPreview = useMemo(() => (source ? build(source) : null), [source, build]);
-  const grid = useMemo(
+  // The week with a hovered (or kept) free agent in it, but no drag preview: what a drag plans from.
+  const gridBase = useMemo(
     () => (source && incoming ? build(source, { incoming }) : gridNoPreview),
     [source, incoming, build, gridNoPreview]
   );
+  // A drag on a phone's lineup previews the move under the finger in the lineup itself, as a
+  // hovered free agent previews his pickup: the day's staging with that move made.
+  const [dragPreview, setDragPreview] = useState<{ day: number; next: Staged } | null>(null);
+  const grid = useMemo(() => {
+    const b = dragPreview ? boards[dragPreview.day] : null;
+    if (!source || !dragPreview || !b) return gridBase;
+    const { day, next } = dragPreview;
+    const over = dayBoards.map((db, i) => (i === day ? { board: b, staged: next } : db));
+    return build(source, { incoming, dayBoards: over, staged: day === todayDay ? next : staged });
+  }, [source, dragPreview, boards, gridBase, dayBoards, build, incoming, todayDay, staged]);
   // The week as ESPN holds it: no moves, no drops.
   const gridUnstaged = useMemo(
     () =>
@@ -1111,8 +1122,9 @@ export function WeekTerminal({
   }, [view, grid, editableOn, viewDay, planMove, stageMovesOn]);
 
   const seatDrag = useMemo<SeatDragApi | null>(() => {
-    if (view !== "daily" || !grid) return null;
-    const { slots, seats, editable } = grid.lineups;
+    // Planned on the lineup without the drag's own preview, which moves players about under the finger.
+    if (view !== "daily" || !gridBase) return null;
+    const { slots, seats, editable } = gridBase.lineups;
     if (!editable.some(Boolean)) return null;
     let last: { day: number; key: string; targets: Map<string, Planned> } | null = null;
     const targetsFor = (day: number, fromKey: string): Map<string, Planned> | null => {
@@ -1129,16 +1141,29 @@ export function WeekTerminal({
       last = { day, key: fromKey, targets: out };
       return out;
     };
+    const planFor = (day: number, fromKey: string, toKey: string) =>
+      last?.day === day && last.key === fromKey ? last.targets.get(toKey) : targetsFor(day, fromKey)?.get(toKey);
     return {
       editable,
       targetsFor,
       onDrop: (day, fromKey, toKey) => {
-        const plan =
-          last?.day === day && last.key === fromKey ? last.targets.get(toKey) : targetsFor(day, fromKey)?.get(toKey);
+        const plan = planFor(day, fromKey, toKey);
+        setDragPreview(null);
         if (plan) stageMovesOn(day, plan.moves);
       },
+      preview: (day, fromKey, toKey) => {
+        const plan = toKey != null ? planFor(day, fromKey, toKey) : undefined;
+        const b = boards[day];
+        if (!plan || !b) {
+          setDragPreview(null);
+          return;
+        }
+        // Staged the way a drop stages it: a held day keeps its whole lineup.
+        const moved = stageMovesPure(b, staging[day], plan.moves);
+        setDragPreview({ day, next: normalize(b, held.has(day) ? wholeLineup(b, moved) : moved) });
+      },
     };
-  }, [view, grid, planMove, stageMovesOn]);
+  }, [view, gridBase, planMove, stageMovesOn, boards, staging, held]);
 
   // ---- autoslot: one day, or every day left in the week ----
   const [autoslotting, setAutoslotting] = useState<"day" | "week" | null>(null);

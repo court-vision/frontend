@@ -4701,25 +4701,6 @@ button.marketRow:hover {
   box-shadow: 0 0 0 1px var(--accent);
 }
 
-/* The player in hand floats over the finger, in the middle of the screen. */
-.phoneDragChip {
-  position: absolute;
-  animation: phoneChipLift 140ms ease-out;
-}
-
-@keyframes phoneChipLift {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.96);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .phoneDragChip {
-    animation: none;
-  }
-}
-
 /* A phone's points column: the points (or the projection), and under them the minutes. */
 .cell.phoneValue {
   align-items: flex-end;
