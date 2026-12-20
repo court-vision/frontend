@@ -114,7 +114,15 @@ export const useTerminal = create<TerminalStore>()(
     {
       name: "cv.terminal",
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      // Every set writes storage, the desks' registrations included, and those run before
+      // TerminalKeys rehydrates: writes wait until the saved state has been read, or they would replace it.
+      storage: createJSONStorage(() => ({
+        getItem: (name) => localStorage.getItem(name),
+        setItem: (name, value) => {
+          if (useTerminal.persist.hasHydrated()) localStorage.setItem(name, value);
+        },
+        removeItem: (name) => localStorage.removeItem(name),
+      })),
       // Read after the first render (TerminalKeys), so the server's page and the first client one agree.
       skipHydration: true,
       partialize: (s) => ({ open: s.open, height: s.height, full: s.full, history: s.history }),

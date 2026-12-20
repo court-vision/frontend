@@ -364,15 +364,37 @@ function Pane() {
     window.addEventListener("pointerup", up);
   };
 
+  // Full height: the pane covers the desk's body, from the bar's bottom edge down to the status line,
+  // instead of sharing the column with whatever the desk keeps flexible.
+  const pane = useRef<HTMLElement>(null);
+  const [box, setBox] = useState<{ top: number; bottom: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!full) {
+      setBox(null);
+      return;
+    }
+    const measure = () => {
+      const bar = [...document.querySelectorAll<HTMLElement>("[data-desk-bar]")].find((el) => el.getBoundingClientRect().height > 0);
+      const status = pane.current?.nextElementSibling as HTMLElement | null;
+      const top = bar ? bar.getBoundingClientRect().bottom : 0;
+      const bottom = status ? Math.max(0, window.innerHeight - status.getBoundingClientRect().top) : 0;
+      setBox((cur) => (cur && cur.top === top && cur.bottom === bottom ? cur : { top, bottom }));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [full]);
+
   const crumbs = ["~", ...cwd];
   const label = ctx?.label ?? (cwd.length ? cwd.join(" · ") : "your teams");
 
   return (
     <section
+      ref={pane}
       className={t.pane}
       data-terminal=""
       data-full={full ? "" : undefined}
-      style={full ? undefined : { height }}
+      style={full ? (box ? { top: box.top, bottom: box.bottom } : undefined) : { height }}
       aria-label="Terminal"
       onMouseUp={(e) => {
         // A click in the pane gives the field the keyboard, unless it selected text to copy or hit a control.

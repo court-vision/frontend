@@ -50,7 +50,7 @@ export function DeskBar({ desk, demo = false, children, right, onRefresh }: Desk
   const christmas = useChristmas();
   return (
     <>
-      <header className={dk.bar} data-palette={paletteOpen ? "" : undefined}>
+      <header className={dk.bar} data-desk-bar="" data-palette={paletteOpen ? "" : undefined}>
         {leaves && !paletteOpen ? <CrustLeaves /> : null}
         {christmas && !paletteOpen ? <StringLights /> : null}
         {/* The old UI's wordmark: the full word from md, its initials on phones. */}

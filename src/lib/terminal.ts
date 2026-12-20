@@ -160,7 +160,8 @@ export function placeOf(world: ShellWorld, segs: readonly string[]): Place | { e
     return { error: `no such team or desk: ${first}` };
   }
   if (second == null) return { kind: "team", team };
-  if (more.length) return { error: `a day has no folders under it` };
+  // From inside a day, `cd fri` names a folder under it: say where the sibling is.
+  if (more.length) return { error: `${second} is a day, with no folders under it (cd ../${more[more.length - 1]}?)` };
   const days = world.daysOf(team.id);
   if (days) {
     const day = findDay(days, second);

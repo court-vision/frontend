@@ -712,11 +712,13 @@ export function WeekTerminal({
   const turnToDay = useCallback(
     (index: number | null) => {
       setFocusPick(index);
-      if (index != null && viewable.has(index)) setViewDay(index);
+      setViewDay(index != null && viewable.has(index) ? index : null);
     },
     [viewable]
   );
-  const terminalDay = typeof focusPick === "number" ? shellDayList[focusPick] ?? null : null;
+  // The day the desk has turned to: the player view's picked day there, the daily view's open one elsewhere.
+  const pickedDay = view === "players" ? viewDayPick : typeof focusPick === "number" ? focusPick : null;
+  const terminalDay = pickedDay != null ? shellDayList[pickedDay] ?? null : null;
   const terminalCtx = useMemo<TerminalContext | null>(() => {
     if (hidden || !shellTeam || !source || !gridNoPreview) return null;
     const teamId = shellTeam.id;
@@ -742,7 +744,7 @@ export function WeekTerminal({
       players: shellPlayerList,
       list: (place) => {
         if (place.kind === "team" && place.team.id === teamId) {
-          return <WeekList source={source} grid={gridNoPreview} days={shellDayList} focus={typeof focusPick === "number" ? focusPick : null} />;
+          return <WeekList source={source} grid={gridNoPreview} days={shellDayList} focus={pickedDay} />;
         }
         if (place.kind === "day" && place.team.id === teamId && place.day) {
           return <DayList grid={gridNoPreview} index={place.day.index} day={place.day} tz={tz} door={playerDoor} />;
@@ -753,7 +755,7 @@ export function WeekTerminal({
       tonight: tonightOf,
       demo: data.demo,
     };
-  }, [hidden, shellTeam, source, gridNoPreview, todayIndex, tz, terminalDay, past, shellTeamList, shellDayList, turnToDay, shellPlayerList, focusPick, playerDoor, data.demo]);
+  }, [hidden, shellTeam, source, gridNoPreview, todayIndex, tz, terminalDay, past, shellTeamList, shellDayList, turnToDay, shellPlayerList, pickedDay, playerDoor, data.demo]);
   useTerminalContext(terminalCtx);
   // A day `cd` asked for before this week was on screen: turn to it once the week is here.
   const pendingDay = useTerminal((st) => st.pendingDay);

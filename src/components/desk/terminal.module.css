@@ -19,9 +19,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Full height: the pane takes the desk's whole body. */
+/*
+ * Full height: the pane covers the desk's whole body, edge to edge from the bar's bottom edge down
+ * to the status line (the pane measures both), so the desk keeps its layout underneath.
+ */
 .pane[data-full] {
-  flex: 1 1 0;
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 20;
 }
 
 /* The seam is the handle: drag it to resize. A short notch marks it. */

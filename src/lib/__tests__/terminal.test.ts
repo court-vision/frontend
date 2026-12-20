@@ -94,7 +94,7 @@ describe("paths", () => {
     expect(placeOf(world, ["nope"])).toEqual({ error: "no such team or desk: nope" });
     expect(placeOf(world, ["lvl-3-goblins", "fri"])).toMatchObject({ error: expect.stringContaining("no day fri") });
     expect(placeOf(world, ["scout", "x"])).toMatchObject({ error: expect.any(String) });
-    expect(placeOf(world, ["lvl-3-goblins", "tue", "x"])).toMatchObject({ error: expect.any(String) });
+    expect(placeOf(world, ["lvl-3-goblins", "tue", "wed"])).toEqual({ error: "tue is a day, with no folders under it (cd ../wed?)" });
   });
   test("a team whose week isn't on screen takes a weekday on trust", () => {
     expect(placeOf(world, ["yoyo-mama", "sat"])).toMatchObject({ kind: "day", day: null, key: "sat" });
