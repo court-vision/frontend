@@ -118,8 +118,8 @@ async function runDime(id: number, ask: Ask): Promise<void> {
         last: () => useTerminal.getState().dimeLast[key] ?? null,
         remember: (conversationId) => useTerminal.getState().setDimeLast(key, conversationId),
         create: async () => (await apiClient.createAiConversation(auth.getToken, ask.teamId)).id,
-        stream: (conversationId, onEvent, signal) =>
-          streamTurn(auth.getToken, apiClient.aiTurnUrl(conversationId), ask.question, onEvent, signal, ask.place),
+        stream: (conversationId, onEvent, signal, hooks) =>
+          streamTurn(auth.getToken, apiClient.aiTurnUrl(conversationId), ask.question, onEvent, signal, { place: ask.place, ...hooks }),
         update,
         failure: (err) => {
           const e = toApiError(err);
@@ -393,6 +393,11 @@ function Foot({ run }: { run: DimeRun }) {
       return run.demo || !run.asked ? (
         <L>
           <D>{run.demo ? "  ^C · stopped" : "  ^C · stopped before asking: nothing was sent"}</D>
+        </L>
+      ) : !run.taken ? (
+        <L>
+          <D>  ^C · stopped as the question went: if Dime got it, the answer lands on the </D>
+          <Desk run={run}>AI desk</Desk>
         </L>
       ) : (
         <L>

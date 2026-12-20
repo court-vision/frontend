@@ -764,6 +764,10 @@ export function WeekTerminal({
   const pickedDay =
     view === "players" ? viewDayPick : view === "matchup" && matchupScope === "week" ? null : typeof focusPick === "number" ? focusPick : null;
   const terminalDay = pickedDay != null ? shellDayList[pickedDay] ?? null : null;
+  // The day on screen, for `dime`: the one shown before any pick too (the cwd keeps to days picked),
+  // none while the matchup view shows the whole week or every daily day is folded.
+  const shownDay =
+    view === "players" ? viewDay : view === "matchup" ? (matchupScope === "week" ? null : focusDay ?? defaultFocus) : focusDay;
   // The terminal's writes and macros read the desk when they run (filled in below, after a render).
   const shellRef = useRef<WeekShellInput | null>(null);
   const { writes: shellWrites, macro: shellMacro } = useWeekShell(shellRef, past || !shellTeam ? null : shellTeam.id);
@@ -818,9 +822,9 @@ export function WeekTerminal({
       writes: shellWrites,
       macro: shellMacro,
       market: shellMarket,
-      dime: dimeDetail({ teamId, team: shellTeam.name, period: source.period, past: past != null, day: terminalDay ? source.days[terminalDay.index] ?? null : null, view, mode }),
+      dime: dimeDetail({ teamId, team: shellTeam.name, period: source.period, past: past != null, day: shownDay != null ? source.days[shownDay] ?? null : null, view, mode }),
     };
-  }, [hidden, shellTeam, source, gridNoPreview, todayIndex, tz, terminalDay, past, shellTeamList, shellDayList, turnToDay, shellPlayerList, pickedDay, playerDoor, data.demo, shellWrites, shellMacro, shellMarket, view, mode]);
+  }, [hidden, shellTeam, source, gridNoPreview, todayIndex, tz, terminalDay, past, shellTeamList, shellDayList, turnToDay, shellPlayerList, pickedDay, playerDoor, data.demo, shellWrites, shellMacro, shellMarket, view, mode, shownDay]);
   useTerminalContext(terminalCtx);
   // A day `cd` asked for before this week was on screen: turn to it once the week is here.
   const pendingDay = useTerminal((st) => st.pendingDay);

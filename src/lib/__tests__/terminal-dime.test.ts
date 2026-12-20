@@ -44,6 +44,9 @@ describe("dime's question", () => {
     expect(parseDime(' -c ""')).toEqual({ error: "ask the follow-up: dime -c what about tomorrow" });
     expect("error" in parseDime(` ${"x".repeat(2001)}`)).toBe(true);
     expect(parseDime(` ${"x".repeat(2000)}`)).toEqual({ follow: false, question: "x".repeat(2000) });
+    // Characters as the server counts them: an emoji is one, not two
+    expect(parseDime(` ${"🏀".repeat(2000)}`)).toEqual({ follow: false, question: "🏀".repeat(2000) });
+    expect("error" in parseDime(` ${"🏀".repeat(2001)}`)).toBe(true);
   });
 });
 
@@ -201,7 +204,9 @@ describe("asking", () => {
         }),
       stream:
         o.stream ??
-        (async (id, onEvent) => {
+        (async (id, onEvent, _signal, hooks) => {
+          hooks.onSend();
+          hooks.onOpen();
           turns.push(id);
           onEvent({ event: "status", data: { text: "Reading your matchup", kind: "tool", tool: "get_matchup" } });
           onEvent({ event: "text", data: { delta: "Down 28.0 now." } });
@@ -242,15 +247,19 @@ describe("asking", () => {
     expect(none.run().note).toBe("no earlier chat from here, so this starts one");
   });
 
-  test("a refusal before the stream fails the run with the server's words", async () => {
+  test("a refusal before the stream fails the run with the server's words; -c keeps the chat it had", async () => {
     const f = fake({
-      stream: async () => {
+      last: 7,
+      stream: async (_id, _onEvent, _signal, hooks) => {
+        hooks.onSend();
         throw { code: "AI_USER_BUDGET_REACHED", message: "You've used this month's AI budget" };
       },
     });
     await askDime({ follow: false, question: "q" }, f.io, new AbortController().signal);
     expect(f.run().phase).toBe("failed");
     expect(f.run().error).toEqual({ code: "AI_USER_BUDGET_REACHED", message: "You've used this month's AI budget" });
+    expect(f.run().taken).toBe(false);
+    expect(f.last()).toBe(7);
   });
 
   test("-c to a chat deleted on the AI desk forgets it", async () => {
@@ -265,9 +274,23 @@ describe("asking", () => {
     expect(f.run().error?.message).toBe("that chat is gone (deleted on the AI desk): dime without -c starts a new one");
   });
 
+  test("a deleted chat's refusal leaves a newer chat remembered meanwhile", async () => {
+    const f = fake({
+      last: 7,
+      stream: async () => {
+        f.io.remember(41); // another dime took a new chat while this one waited
+        throw { code: "AI_CONVERSATION_NOT_FOUND", message: "Conversation not found" };
+      },
+    });
+    await askDime({ follow: true, question: "q" }, f.io, new AbortController().signal);
+    expect(f.last()).toBe(41);
+  });
+
   test("a stream cut after the server took the turn is cut, not failed: the answer lands on the AI desk", async () => {
     const f = fake({
-      stream: async (_id, onEvent) => {
+      stream: async (_id, onEvent, _signal, hooks) => {
+        hooks.onSend();
+        hooks.onOpen();
         onEvent({ event: "text", data: { delta: "Half an ans" } });
         throw { cut: true };
       },
@@ -292,16 +315,35 @@ describe("asking", () => {
     expect(f.last()).toBe(7);
   });
 
-  test("a question that went is asked, so a stop after it still lands on the AI desk", async () => {
+  test("a question the server took is asked and taken, so a stop after it still lands on the AI desk", async () => {
     const f = fake();
     await askDime({ follow: false, question: "q" }, f.io, new AbortController().signal);
     expect(f.run().asked).toBe(true);
+    expect(f.run().taken).toBe(true);
+  });
+
+  test("⌃C while the token comes: the request never goes, nothing is asked, and -c keeps the chat it had", async () => {
+    const controller = new AbortController();
+    const f = fake({
+      last: 7,
+      // streamTurn skips onSend when the signal stopped first, and fetch refuses an aborted signal
+      stream: async () => {
+        controller.abort();
+        throw new DOMException("stopped", "AbortError");
+      },
+    });
+    await askDime({ follow: false, question: "q" }, f.io, controller.signal);
+    expect(f.run().asked).toBe(false);
+    expect(f.run().taken).toBe(false);
+    expect(f.last()).toBe(7);
   });
 
   test("⌃C: nothing more reaches the run, and the stopper's phase stands", async () => {
     const controller = new AbortController();
     const f = fake({
-      stream: async (_id, onEvent, signal) => {
+      stream: async (_id, onEvent, signal, hooks) => {
+        hooks.onSend();
+        hooks.onOpen();
         onEvent({ event: "text", data: { delta: "Before. " } });
         controller.abort();
         onEvent({ event: "text", data: { delta: "After." } });
@@ -310,6 +352,7 @@ describe("asking", () => {
     });
     await askDime({ follow: false, question: "q" }, f.io, controller.signal);
     expect(f.run().items).toEqual([{ kind: "text", text: "Before. " }]);
+    expect(f.run().taken).toBe(true);
     expect(f.run().phase).toBe("streaming");
     expect(f.run().error).toBeNull();
   });

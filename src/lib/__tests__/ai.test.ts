@@ -148,6 +148,41 @@ describe("streamTurn", () => {
     expect(err).toMatchObject({ status: 409, code: "AI_CONVERSATION_BUSY" });
     expect(err).not.toBeInstanceOf(StreamCut);
   });
+
+  test("the hooks: sent once the token is in hand, open once the server took the turn, never open on a refusal", async () => {
+    const seen: string[] = [];
+    const hooks = { onSend: () => seen.push("send"), onOpen: () => seen.push("open") };
+    serve('event: text\ndata: {"delta":"Hi"}\n\n', 'event: done\ndata: {"turn_id":3,"outcome":"ok"}\n\n');
+    await streamTurn(async () => {
+      seen.push("token");
+      return "tok";
+    }, "https://api/x", "hello", (e) => seen.push(e.event), undefined, hooks);
+    expect(seen).toEqual(["token", "send", "open", "text", "done"]);
+
+    seen.length = 0;
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ status: "error", message: "busy", error_code: "AI_CONVERSATION_BUSY" }), { status: 409 })) as unknown as typeof fetch;
+    await streamTurn(async () => "tok", "https://api/x", "hello", () => {}, undefined, hooks).catch(() => {});
+    expect(seen).toEqual(["send"]);
+  });
+
+  test("stopped while the token came: nothing is sent", async () => {
+    const controller = new AbortController();
+    const seen: string[] = [];
+    let fetched = false;
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      fetched = true;
+      if (init.signal?.aborted) throw new DOMException("stopped", "AbortError");
+      return new Response("", { status: 200 });
+    }) as unknown as typeof fetch;
+    const err = await streamTurn(async () => {
+      controller.abort();
+      return "tok";
+    }, "https://api/x", "hello", () => {}, controller.signal, { onSend: () => seen.push("send") }).catch((e) => e);
+    expect(seen).toEqual([]);
+    expect(err).toBeInstanceOf(DOMException);
+    expect(fetched).toBe(true);
+  });
 });
 
 describe("prose", () => {

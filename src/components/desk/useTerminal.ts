@@ -109,6 +109,8 @@ export interface TerminalEntry {
 }
 
 const HISTORY_MAX = 200;
+/** Entries the scrollback keeps. */
+const ENTRIES_MAX = 200;
 export const TERMINAL_MIN_H = 120;
 export const TERMINAL_DEFAULT_H = 320;
 
@@ -197,10 +199,11 @@ export const useTerminal = create<TerminalStore>()(
       setFocusNext: (focusNext) => set({ focusNext }),
       setHeight: (height) => set({ height: Math.max(TERMINAL_MIN_H, Math.round(height)), full: false }),
       toggleFull: () => set((s) => ({ full: !s.full })),
-      push: (entry) => set((s) => ({ entries: [...s.entries.slice(-199), { ...entry, id: nextId++ }] })),
+      push: (entry) => set((s) => ({ entries: [...s.entries.slice(-(ENTRIES_MAX - 1)), { ...entry, id: nextId++ }] })),
       remember: (line) =>
         set((s) => (s.history[s.history.length - 1] === line ? s : { history: [...s.history, line].slice(-HISTORY_MAX) })),
-      clear: () => set({ entries: [] }),
+      // Dime's answers go with their output (a run still reading carries on unseen; the server finishes it)
+      clear: () => set({ entries: [], dime: {} }),
       setPrev: (prev) => set({ prev }),
       setPendingDay: (pendingDay) => set({ pendingDay }),
       register: (key, ctx) => set((s) => ({ contexts: [...s.contexts.filter((c) => c.key !== key), { key, ctx }] })),
@@ -215,8 +218,10 @@ export const useTerminal = create<TerminalStore>()(
       setDime: (id, next) =>
         set((s) => {
           const cur = s.dime[id];
-          if (typeof next === "function" && !cur) return s;
-          return { dime: { ...s.dime, [id]: typeof next === "function" ? next(cur) : next } };
+          if (typeof next === "function") return cur ? { dime: { ...s.dime, [id]: next(cur) } } : s;
+          // A new run: runs older than the scrollback can show are let go
+          const kept = Object.entries(s.dime).filter(([k]) => Number(k) > id - ENTRIES_MAX);
+          return { dime: { ...Object.fromEntries(kept), [id]: next } };
         }),
       setDimeLast: (key, conversationId) =>
         set((s) => {

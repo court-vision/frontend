@@ -123,13 +123,21 @@ export async function streamTurn(
   message: string,
   onEvent: (event: AiStreamEvent) => void,
   signal?: AbortSignal,
-  /** Where in the app the user asked from (the terminal pane sends it): the turn's header carries it. */
-  place?: string
+  more?: {
+    /** Where in the app the user asked from (the terminal pane sends it): the turn's header carries it. */
+    place?: string;
+    /** As the request goes out, once the token is in hand (not when `signal` stopped it first). */
+    onSend?: () => void;
+    /** Once the server has taken the turn (it answered with the stream), before the first event. */
+    onOpen?: () => void;
+  }
 ): Promise<void> {
   const token = await getToken();
   if (!token) throw ApiError.auth();
   const correlationId = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : undefined;
+  const place = more?.place;
   let res: Response;
+  if (!signal?.aborted) more?.onSend?.();
   try {
     res = await fetch(url, {
       method: "POST",
@@ -156,6 +164,7 @@ export async function streamTurn(
     }
     throw ApiError.fromResponse(res, parsed, res.headers.get(CORRELATION_HEADER) ?? correlationId);
   }
+  more?.onOpen?.();
 
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   const parser = new SseParser();

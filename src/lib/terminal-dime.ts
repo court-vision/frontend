@@ -49,12 +49,14 @@ export interface DimeRun {
   done: AiTurnDone | null;
   /** A line under the head, such as a follow-up that found no chat to follow. */
   note: string | null;
-  /** The question went to the server: from here on the server finishes it, whatever the pane does. */
+  /** The question went out (its request was sent); a ⌃C before this sent nothing. */
   asked: boolean;
+  /** The server took the turn: from here on it finishes it, whatever the pane does. */
+  taken: boolean;
 }
 
 export function newDimeRun(o: { question: string; follow: boolean; label: string; demo: boolean }): DimeRun {
-  return { ...o, conversationId: null, phase: "starting", items: [], status: "Thinking", error: null, done: null, note: null, asked: false };
+  return { ...o, conversationId: null, phase: "starting", items: [], status: "Thinking", error: null, done: null, note: null, asked: false, taken: false };
 }
 
 /** Still answering: the pane shows what it is doing, and ⌃C stops reading it. */
@@ -95,8 +97,16 @@ export interface DimeIO {
   remember: (conversationId: number | null) => void;
   /** A new AI desk conversation, pinned to the cwd's team. */
   create: () => Promise<number>;
-  /** One turn in it, each event as it arrives; throws as `streamTurn` throws. */
-  stream: (conversationId: number, onEvent: (e: AiStreamEvent) => void, signal: AbortSignal) => Promise<void>;
+  /**
+   * One turn in it, each event as it arrives; throws as `streamTurn` throws. `onSend` runs as the
+   * request goes out (not when ⌃C came first), `onOpen` once the server has taken the turn.
+   */
+  stream: (
+    conversationId: number,
+    onEvent: (e: AiStreamEvent) => void,
+    signal: AbortSignal,
+    hooks: { onSend: () => void; onOpen: () => void }
+  ) => Promise<void>;
   update: (fn: (r: DimeRun) => DimeRun) => void;
   /** A failure's code and words, and whether it was the stream cut after the server took the turn. */
   failure: (err: unknown) => { cut: boolean; code: string; message: string };
@@ -116,11 +126,21 @@ export async function askDime(o: { follow: boolean; question: string }, io: Dime
     io.update((r) => ({ ...r, conversationId: chat }));
     // ⌃C before the question went: nothing was asked, and -c keeps following the chat it had
     if (signal.aborted) return chat;
-    io.remember(chat);
-    io.update((r) => ({ ...r, asked: true }));
-    await io.stream(chat, (e) => {
-      if (!signal.aborted) io.update((r) => dimeEvent(r, e));
-    }, signal);
+    await io.stream(
+      chat,
+      (e) => {
+        if (!signal.aborted) io.update((r) => dimeEvent(r, e));
+      },
+      signal,
+      {
+        onSend: () => io.update((r) => ({ ...r, asked: true })),
+        // A chat becomes the one -c follows once it holds a question: a refused one never does
+        onOpen: () => {
+          io.remember(chat);
+          io.update((r) => ({ ...r, taken: true }));
+        },
+      }
+    );
   } catch (err) {
     if (signal.aborted) return conversationId;
     const f = io.failure(err);
@@ -131,8 +151,8 @@ export async function askDime(o: { follow: boolean; question: string }, io: Dime
     }
     let message = f.message;
     if (f.code === "AI_CONVERSATION_NOT_FOUND") {
-      // Deleted on the AI desk: -c forgets it, and the next plain dime starts a new chat
-      io.remember(null);
+      // Deleted on the AI desk: -c forgets it (unless a newer chat took its place meanwhile)
+      if (io.last() === conversationId) io.remember(null);
       message = "that chat is gone (deleted on the AI desk): dime without -c starts a new one";
     }
     io.update((r) => ({ ...r, phase: "failed", status: null, error: { code: f.code, message } }));
@@ -148,7 +168,7 @@ export function parseDime(rest: string): { follow: boolean; question: string } |
   if (flag) q = q.slice(flag[0].length).trim();
   if (q.length >= 2 && (q[0] === '"' || q[0] === "'") && q[q.length - 1] === q[0]) q = q.slice(1, -1).trim();
   if (!q) return { error: follow ? "ask the follow-up: dime -c what about tomorrow" : "ask something: dime what is the page telling me" };
-  if (q.length > DIME_QUESTION_MAX) return { error: `that is longer than Dime reads (${DIME_QUESTION_MAX.toLocaleString("en-US")} characters)` };
+  if (Array.from(q).length > DIME_QUESTION_MAX) return { error: `that is longer than Dime reads (${DIME_QUESTION_MAX.toLocaleString("en-US")} characters)` };
   return { follow, question: q };
 }
 
