@@ -247,6 +247,7 @@ function HomeDesk({ model }: { model: HomeModel }) {
       selected: picked,
       list: (place) => (place.kind === "home" ? <HomeList teams={shellTeamList} overview={teams} /> : null),
       demo,
+      dime: `the Home desk: every one of your teams at a glance (${teams.length})${picked != null ? `, team ${picked} picked` : ""}`,
     }),
     [teams, shellTeamList, picked, demo]
   );

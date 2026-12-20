@@ -412,6 +412,63 @@
   text-underline-offset: 3px;
 }
 
+/* Dime's answer (dime): a line per lookup, then prose that wraps like a terminal agent's. */
+.dime {
+  display: flex;
+  flex-direction: column;
+}
+
+.dimeTool {
+  display: inline-block;
+  min-width: 24ch;
+  margin-right: 2ch;
+  color: var(--text-2);
+}
+
+.answer {
+  margin: 4px 0 6px;
+  padding-left: 2ch;
+  max-width: 92ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+
+.dimeReason {
+  margin-top: 0;
+  padding-left: 4ch;
+}
+
+.code {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-radius: 3px;
+  padding: 0 0.4ch;
+}
+
+.dimeCursor {
+  display: inline-block;
+  width: 1ch;
+  margin-left: 1px;
+}
+
+.pulse {
+  color: var(--accent);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+}
+
 .tbl {
   display: grid;
   column-gap: 2ch;

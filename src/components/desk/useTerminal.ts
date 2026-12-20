@@ -4,6 +4,7 @@ import { useEffect, useId } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { Macro, Place, ShellDay, ShellPlayer, ShellTeam } from "@/lib/terminal";
+import type { DimeRun } from "@/lib/terminal-dime";
 import type { StatLine } from "@/lib/week-grid";
 
 /**
@@ -39,6 +40,12 @@ export interface TerminalContext {
   macro?: (m: Macro, day: number | null) => MacroAnswer;
   /** The free agents: whether the desk has read them, and a way to read them (adds and `@fa` need them). */
   market?: { ready: boolean; load: () => void };
+  /**
+   * What `dime` tells Dime of this place, beyond the label: the desk, the team by id, the day and the
+   * view ("the Week desk: team 23 (Paint Beasts), week 4, Tue 2026-11-10 (today), daily lineups view").
+   * Where it is, never what it shows: Dime reads that with its own lookups.
+   */
+  dime?: string;
 }
 
 /** A lineup command on one day. */
@@ -133,6 +140,10 @@ interface TerminalStore {
   writes: Record<number, WriteState>;
   /** The write the next line answers ([y/N]); null when the line is a command. */
   ask: number | null;
+  /** Dime's answers by id, as their entries print them (not kept between visits). */
+  dime: Record<number, DimeRun>;
+  /** The last chat `dime` opened from each place (`dimeKey`), for `dime -c` (kept between visits). */
+  dimeLast: Record<string, number>;
   setOpen: (open: boolean) => void;
   focus: () => void;
   setFocused: (focused: boolean) => void;
@@ -149,6 +160,10 @@ interface TerminalStore {
   /** A new write needs its plan and phase; a later patch changes what it names. */
   setWrite: (id: number, patch: Partial<WriteState>) => void;
   setAsk: (id: number | null) => void;
+  /** Starts an answer's run, or changes one already started (a change to none is dropped). */
+  setDime: (id: number, next: DimeRun | ((run: DimeRun) => DimeRun)) => void;
+  /** The chat a place follows up in; null forgets it. */
+  setDimeLast: (key: string, conversationId: number | null) => void;
 }
 
 let nextId = 1;
@@ -174,6 +189,8 @@ export const useTerminal = create<TerminalStore>()(
       contexts: [],
       writes: {},
       ask: null,
+      dime: {},
+      dimeLast: {},
       setOpen: (open) => set((s) => (open ? { open, focusTick: s.focusTick + 1, focusNext: true } : { open, focused: false })),
       focus: () => set((s) => ({ focusTick: s.focusTick + 1 })),
       setFocused: (focused) => set({ focused }),
@@ -195,6 +212,19 @@ export const useTerminal = create<TerminalStore>()(
           return { writes: { ...s.writes, [id]: { ...cur, ...patch } as WriteState } };
         }),
       setAsk: (ask) => set({ ask }),
+      setDime: (id, next) =>
+        set((s) => {
+          const cur = s.dime[id];
+          if (typeof next === "function" && !cur) return s;
+          return { dime: { ...s.dime, [id]: typeof next === "function" ? next(cur) : next } };
+        }),
+      setDimeLast: (key, conversationId) =>
+        set((s) => {
+          const dimeLast = { ...s.dimeLast };
+          if (conversationId == null) delete dimeLast[key];
+          else dimeLast[key] = conversationId;
+          return { dimeLast };
+        }),
     }),
     {
       name: "cv.terminal",
@@ -210,7 +240,7 @@ export const useTerminal = create<TerminalStore>()(
       })),
       // Read after the first render (TerminalKeys), so the server's page and the first client one agree.
       skipHydration: true,
-      partialize: (s) => ({ open: s.open, height: s.height, full: s.full, history: s.history }),
+      partialize: (s) => ({ open: s.open, height: s.height, full: s.full, history: s.history, dimeLast: s.dimeLast }),
     }
   )
 );

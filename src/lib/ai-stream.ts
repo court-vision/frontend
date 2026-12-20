@@ -122,7 +122,9 @@ export async function streamTurn(
   url: string,
   message: string,
   onEvent: (event: AiStreamEvent) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** Where in the app the user asked from (the terminal pane sends it): the turn's header carries it. */
+  place?: string
 ): Promise<void> {
   const token = await getToken();
   if (!token) throw ApiError.auth();
@@ -137,7 +139,7 @@ export async function streamTurn(
         Authorization: `Bearer ${token}`,
         ...(correlationId ? { [CORRELATION_HEADER]: correlationId } : {}),
       },
-      body: JSON.stringify({ message, build: buildSha() }),
+      body: JSON.stringify({ message, build: buildSha(), ...(place ? { place } : {}) }),
       signal,
     });
   } catch (err) {
