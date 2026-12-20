@@ -3,7 +3,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { DndContext } from "@dnd-kit/core";
-import { ChevronDown, Store } from "lucide-react";
 import type { SlotRowDef, WeekGrid as Grid } from "@/lib/week-grid";
 import type { PickupView } from "@/lib/pickups";
 import type { TeamHold } from "@/types/team-hold";
@@ -27,16 +26,15 @@ export interface PhoneDrawer {
   node: React.ReactNode;
 }
 
-/** The market as a row of its own above the day: it opens downward like a player's drawer. */
+/** The market, opened in place above the day (its button sits beside the view switch). */
 export interface PhoneMarket {
   open: boolean;
-  onToggle: () => void;
-  /** "24 free agents · 1 open roster spot" */
-  summary: string;
   node: React.ReactNode;
 }
 
 interface PhoneDaysProps {
+  /** The week's score and the view switch: they scroll away with the lineup, so it gets the screen. */
+  head?: React.ReactNode;
   grid: Grid;
   todayIndex: number | null;
   /** Each day's ESPN lineup (locks are per day). */
@@ -73,11 +71,13 @@ const OPEN = { type: "spring", stiffness: 520, damping: 46, mass: 0.8 } as const
 
 /**
  * The daily lineups at phone width: one day fills the screen and a swipe turns
- * to the next. The days are pages side by side in a strip that snaps to one;
- * above them the market's row and the day's tabs, which stay put while the
- * pages move. A tap on a player opens his drawer under his row.
+ * to the next. The days are pages side by side in a strip that snaps to one.
+ * Above them, in the same column, the week's score, the view switch and the
+ * market scroll away with the lineup; the day's tabs stay pinned at the top and
+ * stay put while the pages move. A tap on a player opens his drawer under his row.
  */
 export function PhoneDays({
+  head,
   grid,
   todayIndex,
   boards,
@@ -254,32 +254,21 @@ export function PhoneDays({
 
   return (
     <div ref={wrapRef} className={s.phoneWrap}>
-      {market ? (
-        <>
-          <button type="button" className={s.phoneMarketRow} aria-expanded={market.open} onClick={market.onToggle}>
-            <Store size={14} className={s.phoneMarketIcon} />
-            <span className={dk.label} style={{ color: "var(--text)" }}>
-              Market
-            </span>
-            <span className={s.phoneMarketSub}>{market.summary}</span>
-            <ChevronDown size={16} className={s.phoneChevron} data-open={market.open} />
-          </button>
-          <AnimatePresence initial={false}>
-            {market.open ? (
-              <motion.div
-                key="market"
-                className={s.phoneMarket}
-                initial={{ height: 0 }}
-                animate={{ height: "auto" }}
-                exit={{ height: 0 }}
-                transition={still ? { duration: 0 } : OPEN}
-              >
-                {market.node}
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-        </>
-      ) : null}
+      {head}
+      <AnimatePresence initial={false}>
+        {market?.open ? (
+          <motion.div
+            key="market"
+            className={s.phoneMarket}
+            initial={{ height: 0 }}
+            animate={{ height: "auto" }}
+            exit={{ height: 0 }}
+            transition={still ? { duration: 0 } : OPEN}
+          >
+            {market.node}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       <div ref={barRef} className={s.phoneDayBar}>
         <div className={s.phoneTabs} role="tablist" aria-label="Days of the matchup">

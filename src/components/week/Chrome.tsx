@@ -294,8 +294,9 @@ export function PastTape({ grid, final, edge, onBack }: { grid: WeekGrid; final:
 
 export type WeekView = "daily" | "players" | "matchup";
 
-const VIEWS: Array<{ id: WeekView; label: string; title: string }> = [
-  { id: "daily", label: "DAILY LINEUPS", title: "Every day's lineup, spot by spot" },
+const VIEWS: Array<{ id: WeekView; label: string; title: string; more?: string }> = [
+  // A narrow phone keeps the first word: the switch shares its line with two buttons.
+  { id: "daily", label: "DAILY", more: " LINEUPS", title: "Every day's lineup, spot by spot" },
   { id: "players", label: "PLAYERS", title: "One row per player across the week" },
   { id: "matchup", label: "MATCHUP", title: "One day, your lineup against theirs, box scores live" },
 ];
@@ -328,8 +329,13 @@ interface ToolbarProps {
   /** The market pane, open or not. */
   market: boolean;
   onMarket: () => void;
-  /** Whether the toolbar carries the market's button (a phone's daily lineups give it a row of their own). */
+  /** Whether the toolbar carries the market's button (a phone's daily lineups carry it as `phoneMarket`). */
   marketButton?: boolean;
+  /**
+   * A phone's daily lineups open the market in place, above the day: its button is an icon beside the
+   * drawer's, on the view switch's line. `summary` names what it holds ("24 free agents · 1 open roster spot").
+   */
+  phoneMarket?: { summary: string } | null;
   /** A finished week: nothing to change, so no lineup switch, autoslot or market. */
   past?: boolean;
 }
@@ -356,6 +362,7 @@ export function Toolbar({
   market,
   onMarket,
   marketButton = true,
+  phoneMarket = null,
   past = false,
 }: ToolbarProps) {
   // A phone: the view switch across the width, everything else in a drawer under it.
@@ -363,7 +370,7 @@ export function Toolbar({
   // The day autoslot acts on, named on its button: "Thu 11/12" reads THU.
   const autoslotDow = /^[A-Z][a-z]{2} /.test(autoslotLabel) ? autoslotLabel.slice(0, 3).toUpperCase() : null;
   return (
-    <div className={s.toolbar} data-tools={tools ? "open" : "shut"}>
+    <div className={s.toolbar} data-tools={tools ? "open" : "shut"} data-market-up={phoneMarket ? true : undefined}>
       <span className={`${dk.label} ${dk.wideOnly}`}>View</span>
       <div className={`${dk.rail} ${s.viewRail}`} role="radiogroup" aria-label="Grid view">
         {VIEWS.map((v) => {
@@ -379,7 +386,12 @@ export function Toolbar({
               title={v.title}
             >
               {on ? <motion.span layoutId="view-pill" className={dk.segPill} transition={{ type: "spring", stiffness: 600, damping: 45 }} /> : null}
-              <span className={dk.segLabel}>{v.label}</span>
+              <span className={dk.segLabel}>
+                <span>
+                  {v.label}
+                  {v.more ? <span className={s.viewMore}>{v.more}</span> : null}
+                </span>
+              </span>
             </button>
           );
         })}
@@ -396,6 +408,18 @@ export function Toolbar({
       >
         <SlidersHorizontal size={15} />
       </button>
+      {phoneMarket && !past ? (
+        <button
+          type="button"
+          className={`${dk.iconBtn} ${s.marketIconBtn}`}
+          onClick={onMarket}
+          aria-pressed={market}
+          aria-label={`Market: ${phoneMarket.summary}`}
+          title={`Market: ${phoneMarket.summary}`}
+        >
+          <Store size={15} />
+        </button>
+      ) : null}
       {past ? null : (
       <>
       <div className={s.toolGroup}>
