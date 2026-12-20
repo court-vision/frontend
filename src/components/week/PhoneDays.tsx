@@ -187,7 +187,7 @@ export function PhoneDays({
   const wrapRef = useRef<HTMLDivElement>(null);
   // A pin is a mark on the player's row, like the Protect shield; the other holds keep their rows.
   const pins = useMemo(() => pinsByDay(holds, days.map((d) => d.date)), [holds, days]);
-  const seated = useMemo(() => menuSeated(seats), [seats]);
+  const seated = useMemo(() => menuSeated(grid), [grid]);
   const listed = useMemo(() => rowHolds(holds, days.map((d) => d.date), seated), [holds, days, seated]);
   const barRef = useRef<HTMLDivElement>(null);
   const pagerRef = useRef<HTMLDivElement>(null);
