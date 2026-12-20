@@ -46,6 +46,8 @@ export interface SeatDragApi {
   /** Valid drop spots (slot row keys) on `day` for the player in `rowKey`. */
   targetsFor: (day: number, rowKey: string) => Map<string, DropTarget> | null;
   onDrop: (day: number, fromKey: string, toKey: string) => void;
+  /** Shows the move to `toKey` in the lineup before the drop (a phone's drag); null takes it back. */
+  preview?: (day: number, fromKey: string, toKey: string | null) => void;
 }
 
 interface DailyGridProps {
@@ -735,7 +737,7 @@ interface SeatPairProps {
 }
 
 /** The player in hand while he's dragged: the spot under the pointer, whom he'd swap with, and what it adds. */
-export function DragChip({
+function DragChip({
   seat,
   target,
   targets,
