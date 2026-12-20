@@ -4669,6 +4669,57 @@ button.marketRow:hover {
   font-size: 10.5px;
 }
 
+/*
+ * Hold and drag on a phone. A finger still scrolls and swipes from a player (only
+ * one held still picks him up), the long press shows no menu or text selection,
+ * and the whole spot lights up as a place he can go.
+ */
+.page .row {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.page .seatName[data-draggable="true"] {
+  cursor: default;
+  touch-action: manipulation;
+}
+
+.page .row[data-drop="valid"] .slotCell,
+.page .row[data-drop="valid"] .seatName {
+  background-color: color-mix(in srgb, var(--accent) 7%, var(--bg));
+}
+
+.page .row[data-drop="over"] .slotCell,
+.page .row[data-drop="over"] .seatName {
+  background-color: color-mix(in srgb, var(--accent) 17%, var(--bg));
+}
+
+/* A starter's spot he can take keeps its own chip (some themes fill it) inside an accent ring. */
+.page .row[data-drop="valid"] .slotChip[data-group="active"] {
+  color: var(--slot-ink, var(--text));
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* The player in hand floats over the finger, in the middle of the screen. */
+.phoneDragChip {
+  position: absolute;
+  animation: phoneChipLift 140ms ease-out;
+}
+
+@keyframes phoneChipLift {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phoneDragChip {
+    animation: none;
+  }
+}
+
 /* A phone's points column: the points (or the projection), and under them the minutes. */
 .cell.phoneValue {
   align-items: flex-end;

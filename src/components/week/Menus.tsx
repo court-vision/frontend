@@ -292,7 +292,12 @@ export function MoveMenu({
             </Command.Item>
           ) : null}
         </Command.List>
-        {blocked && !staged ? <div className={dk.menuFoot}>{blocked}</div> : null}
+        {blocked && !staged ? (
+          <div className={dk.menuFoot}>{blocked}</div>
+        ) : inline && !staged && targets.length > 0 ? (
+          // A phone's drawer teaches the other way to move him.
+          <div className={dk.menuFoot}>Or hold him for a moment and drag him to a spot.</div>
+        ) : null}
       </Command>
     </Shell>
   );

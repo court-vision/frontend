@@ -2263,6 +2263,8 @@ export function WeekTerminal({
                 : null
             }
             market={past ? null : { open: marketOpen, node: marketPane }}
+            drag={seatDrag}
+            onMoved={closeMenu}
           />
         ) : view === "daily" ? (
           <DailyGrid
