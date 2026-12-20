@@ -7,7 +7,7 @@
  * asking, `--dry` only prints. Never the Week desk's tray (James, 2026-12-20).
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { MACROS, parseMacro, placeOf, type Macro, type ShellPlayer } from "@/lib/terminal";
 import { nameOne, parseWriteLine, splitNames, type Segment, type WriteFlags, type WriteLine } from "@/lib/terminal-writes";
 import { B, D, Dn, Err, L, Mid, Tbl, Up } from "./terminal-pieces";
@@ -157,17 +157,22 @@ function WriteFlow({ id, job }: { id: number; job: Job }) {
   const loading = answer && "loading" in answer ? answer.loading : null;
   const market = ctx?.market;
   useEffect(() => {
-    if (settled || !answer) return;
+    // The store entry, not `settled` from this render, says whether this already ran: an effect
+    // run twice on one mount (React's dev Strict Mode) would otherwise send a -y write twice.
+    if (settled || !answer || useTerminal.getState().writes[id]) return;
     if ("loading" in answer) {
       if (market && !market.ready) market.load();
       return;
     }
-    if ("error" in answer) {
-      ERRORS.set(id, answer);
-      setErrored(answer);
+    const s = useTerminal.getState();
+    // A plan that was loading can finish while another write waits at its y/N: that one keeps it.
+    const waiting = !job.flags.dry && s.ask != null && s.ask !== id && s.writes[s.ask]?.phase === "ask";
+    if ("error" in answer || waiting) {
+      const failed = "error" in answer ? answer : { error: "another write is waiting for its y/N: answer it, then run this again" };
+      ERRORS.set(id, failed);
+      setErrored(failed);
       return;
     }
-    const s = useTerminal.getState();
     if (job.flags.dry) s.setWrite(id, { plan: answer, phase: "dry", teamId: job.teamId });
     else if (job.flags.yes) {
       s.setWrite(id, { plan: answer, phase: "sending", answer: "-y", teamId: job.teamId });
@@ -389,8 +394,8 @@ export function macroPlayer(ctx: TerminalContext | null, word: string, day: numb
   return "picks" in a && a.picks.length === 1 ? a.picks[0].player : null;
 }
 
-/** `ls @out`: a macro's players, kept as first listed. */
-export function MacroList({ word, day, id }: { word: string; day: number | null; id: number }) {
+/** `ls @out`: a macro's players, kept as first listed. With `one`, a macro that names one player renders that instead. */
+export function MacroList({ word, day, id, cmd = "ls", one }: { word: string; day: number | null; id: number; cmd?: string; one?: (p: ShellPlayer) => ReactNode }) {
   const ctx = useTerminal((s) => currentContext(s.contexts));
   const kept = LISTS.get(id);
   const answer = kept ?? macroAnswer(ctx, word, day);
@@ -402,7 +407,9 @@ export function MacroList({ word, day, id }: { word: string; day: number | null;
     } else LISTS.set(id, answer);
   });
   if ("loading" in answer) return <L><D>  {answer.loading}…</D></L>;
-  if ("error" in answer) return <Err cmd="ls">{answer.error}</Err>;
+  if ("error" in answer) return <Err cmd={cmd}>{answer.error}</Err>;
+  // stats and open on a macro still loading: run once it names one player.
+  if (one && answer.picks.length === 1) return <>{one(answer.picks[0].player)}</>;
   if (!answer.picks.length) return <L><D>  {word} names nobody: {answer.about}</D></L>;
   return (
     <>

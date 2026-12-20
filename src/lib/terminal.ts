@@ -242,7 +242,11 @@ export function childrenOf(world: ShellWorld, place: Place): Array<{ name: strin
   }
 }
 
-/** A line's words: spaces split them, and "double" or 'single' quotes keep one together. */
+/**
+ * A line's words: spaces split them, and "double" or 'single' quotes keep one together. A quote
+ * opens only where a word starts; inside a word it is a letter, so De'Aaron Fox and what's stay
+ * as typed.
+ */
 export function tokenize(line: string): string[] {
   const out: string[] = [];
   let cur = "";
@@ -252,7 +256,7 @@ export function tokenize(line: string): string[] {
     if (quote) {
       if (ch === quote) quote = null;
       else cur += ch;
-    } else if (ch === '"' || ch === "'") {
+    } else if ((ch === '"' || ch === "'") && !cur) {
       quote = ch;
       any = true;
     } else if (/\s/.test(ch)) {
@@ -336,7 +340,7 @@ export const WRITE_FLAGS: ReadonlyArray<{ flag: string; note: string }> = [
 ];
 
 /** Macro names that start with `word` ("@f" offers @fa), or a whole macro's players. */
-function macroCompletion(word: string, start: number, picks: CompleteInput["macroPicks"]): Completion | null {
+function macroCompletion(word: string, start: number, picks?: CompleteInput["macroPicks"]): Completion | null {
   if (parseMacro(word)) {
     const list = picks?.(word) ?? null;
     if (list?.length) return { start, candidates: list, column: true };
@@ -438,6 +442,8 @@ export function complete({ line, commands, world, cwd, players, macroPicks }: Co
   // A path: the last word, completed within the folder its part before the last "/" names.
   const wordStart = argStart + Math.max(0, arg.lastIndexOf(" ") + 1);
   const word = line.slice(wordStart);
+  // `ls @out` lists a macro: Tab names the macros (its players are for the commands that take one).
+  if (cmd.name === "ls" && word.startsWith("@")) return macroCompletion(word, wordStart);
   const slash = word.lastIndexOf("/");
   const dirPart = slash >= 0 ? word.slice(0, slash + 1) : "";
   const namePart = fold(slash >= 0 ? word.slice(slash + 1) : word);

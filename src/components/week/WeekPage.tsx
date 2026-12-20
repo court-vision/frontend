@@ -109,7 +109,8 @@ export interface TodayActions {
  * sentence; or stale, the board it was pinned to having moved on ESPN (the
  * fresh one is cached, and nothing was made).
  */
-export type TransactOutcome = { status: "ok" } | { status: "stale" } | { status: "refused"; message: string };
+/** `verified: false`: ESPN took the write but the re-read hasn't shown it yet. */
+export type TransactOutcome = { status: "ok"; verified?: boolean } | { status: "stale" } | { status: "refused"; message: string };
 
 /** Everything the terminal needs from outside: data, each day's lineup, and the writes. */
 export interface TerminalData {
@@ -806,14 +807,14 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
       // The later days' lineups hold the roster too; the shared mutation only refreshes today's.
       const rereadLaterDays = () => void queryClient.invalidateQueries({ queryKey: lineupKeys.days(teamId) });
       try {
-        await mutateAsync({
+        const data = await mutateAsync({
           add_player_id: add,
           drop_player_id: drop,
           expected_scoring_period_id: board.scoring_period_id,
           roster_version: board.roster_version,
         });
         rereadLaterDays();
-        return { status: "ok" } as const;
+        return { status: "ok", verified: data.verified } as const;
       } catch (err) {
         if (!staleLineup(err)) return { status: "refused", message: userMessage(err) } as const;
         // A stale board was swapped in by the mutation; the preview no longer applies.

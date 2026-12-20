@@ -441,6 +441,33 @@ export function WeekTerminal({
     },
     [source, gridNoPreview, build, addFrom]
   );
+  /**
+   * The terminal's projected week: ESPN's lineups as they are (no tray moves or drops, no autoslot
+   * holds, the lineups as set rather than the best), with one change of its own. Terminal writes
+   * skip the tray, so what they do to the week is measured from there.
+   */
+  const shellWeek = useCallback(
+    (over: { day?: number; next?: Staged; leave?: DropLeave; incoming?: Incoming | null } = {}) => {
+      if (!source) return 0;
+      const leavesX = over.leave ? [over.leave] : [];
+      const bs = withoutDropped(rawBoards, leavesX);
+      const dbs = bs.map((b, i) => (b ? { board: b, staged: i === over.day && over.next ? over.next : NO_STAGING } : null));
+      const b0 = (todayDay != null ? bs[todayDay] : undefined) ?? bs.find((b) => !!b) ?? null;
+      const st0 = todayDay != null ? dbs[todayDay]?.staged ?? NO_STAGING : NO_STAGING;
+      const g = build(source, { board: b0, staged: st0, dayBoards: dbs, dropping: leavesX, incoming: over.incoming ?? null, mode: "espn", held: NO_DAYS });
+      return g.projected.you;
+    },
+    [source, rawBoards, todayDay, build]
+  );
+  const shellBase = useMemo(() => shellWeek(), [shellWeek]);
+  const shellFaGain = useCallback(
+    (fa: StreamerPlayer, replaces: number, from: number | null = null) => {
+      if (!source) return 0;
+      const at = from ?? addFrom;
+      return shellWeek({ incoming: incomingFor(sourceFromStreamer(fa, source.days, null, at), replaces, at) }) - shellBase;
+    },
+    [source, addFrom, shellWeek, shellBase]
+  );
   const previewDelta =
     preview && previewFa
       ? faGain(previewFa, preview.replaces, preview.from)
@@ -1338,10 +1365,9 @@ export function WeekTerminal({
           faById,
           streamers: data.streamers,
           marketReady,
-          faGain,
-          dropGain: (id) =>
-            dropFrom == null ? 0 : weekFor([...leaves, { id, from: dropFrom }], unstageEverywhere(boards, stagedByDay, id, dropFrom)) - weekNow,
-          lineupGain: (day, next) => weekWith(day, next) - weekWith(day, NO_STAGING),
+          faGain: shellFaGain,
+          dropGain: (id) => (dropFrom == null ? 0 : shellWeek({ leave: { id, from: dropFrom } }) - shellBase),
+          lineupGain: (day, next) => shellWeek({ day, next }) - shellBase,
           onDropped: (id) => {
             setDrops((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev));
             setDropErrors((prev) => (id in prev ? (({ [id]: _gone, ...rest }) => rest)(prev) : prev));

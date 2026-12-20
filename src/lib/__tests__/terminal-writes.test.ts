@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { complete, parseMacro, type ShellPlayer, type ShellWorld } from "../terminal";
-import { nameOne, parseWriteLine, planBench, planStart, planSwap, splitNames } from "../terminal-writes";
+import { complete, parseMacro, tokenize, type ShellPlayer, type ShellWorld } from "../terminal";
+import { nameOne, parseWriteLine, planBench, planStart, planSwap, sameMoves, splitNames } from "../terminal-writes";
 import { slotName } from "../lineup-editor";
 import { demoBoard } from "../week-demo";
 
@@ -107,6 +107,16 @@ describe("lineup commands on a day's board", () => {
   test("a player not on the day's board is named", () => {
     expect(planBench(board, fas[0])).toEqual({ error: "Victor Wembanyama isn't on that day's roster" });
   });
+  test("a send only goes out when the board still gives the printed moves", () => {
+    const a = planSwap(board, shell("Tyrese Maxey"), shell("Derrick White"));
+    const b = planSwap(board, shell("Derrick White"), shell("Tyrese Maxey"));
+    if ("error" in a || "error" in b) throw new Error("swap failed");
+    expect(sameMoves(a.moves, [...b.moves].reverse())).toBe(true);
+    // Swapped on ESPN meanwhile: the same op now swaps them back, which the plan never showed.
+    const back = a.moves.map((m) => ({ ...m, from_slot_id: m.to_slot_id, to_slot_id: m.from_slot_id }));
+    expect(sameMoves(a.moves, back)).toBe(false);
+    expect(sameMoves(a.moves, a.moves.slice(1))).toBe(false);
+  });
 });
 
 describe("Tab on a write", () => {
@@ -114,6 +124,7 @@ describe("Tab on a write", () => {
   const commands = [
     { name: "swap", arg: "roster" as const, note: "" },
     { name: "add", arg: "add" as const, note: "" },
+    { name: "ls", arg: "path" as const, note: "" },
   ];
   const players = [...roster, ...fas];
   const run = (line: string, macroPicks?: (w: string) => Array<{ value: string; label: string }> | null) =>
@@ -140,5 +151,13 @@ describe("Tab on a write", () => {
     const picks = run("add @fa:2", (w) => (w === "@fa:2" ? fas.map((p) => ({ value: `${p.name} `, label: p.name })) : null));
     expect(picks?.start).toBe(4);
     expect(picks?.candidates.map((x) => x.label)).toEqual(["Victor Wembanyama", "Dyson Daniels"]);
+  });
+  test("ls takes macro names too, and never a macro's players", () => {
+    expect(run("ls @o")?.candidates.map((x) => x.value)).toEqual(["@out", "@opp"]);
+    expect(run("ls @fa:2", () => [{ value: "Victor Wembanyama ", label: "Victor Wembanyama" }])).toBeNull();
+  });
+  test("an apostrophe inside a name is a letter, so a name Tab put there reads back whole", () => {
+    expect(tokenize("drop De'Aaron Fox --dry")).toEqual(["drop", "De'Aaron", "Fox", "--dry"]);
+    expect(tokenize(`dime what's 'the move'`)).toEqual(["dime", "what's", "the move"]);
   });
 });

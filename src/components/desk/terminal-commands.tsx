@@ -135,7 +135,8 @@ const stats: Command = {
     if (!q) return <Err cmd="stats">name a player: stats wemby</Err>;
     if (q.startsWith("@")) {
       const one = macroPlayer(sh.ctx, q, macroDay(sh));
-      return one ? <StatsOut player={one} ctx={sh.ctx} /> : <MacroList word={q} day={macroDay(sh)} id={nextListId()} />;
+      const render = (p: ShellPlayer) => <StatsOut player={p} ctx={sh.ctx} />;
+      return one ? render(one) : <MacroList word={q} day={macroDay(sh)} id={nextListId()} cmd="stats" one={render} />;
     }
     const picked = pickPlayer(sh, q);
     if (picked === "many") return <Many cmd="stats" q={q} players={matchPlayers(sh.players, q)} />;
@@ -154,7 +155,9 @@ const open: Command = {
     if (!q) return <Err cmd="open">name a player: open wemby</Err>;
     if (q.startsWith("@")) {
       const one = macroPlayer(sh.ctx, q, macroDay(sh));
-      return one ? openPlayer(sh, one) : <MacroList word={q} day={macroDay(sh)} id={nextListId()} />;
+      if (one) return openPlayer(sh, one);
+      const token = ++openToken;
+      return <MacroList word={q} day={macroDay(sh)} id={nextListId()} cmd="open" one={(p) => <OpenOnce token={token} run={() => openPlayer(sh, p)} />} />;
     }
     const picked = pickPlayer(sh, q);
     if (picked === "many") return <Many cmd="open" q={q} players={matchPlayers(sh.players, q)} />;

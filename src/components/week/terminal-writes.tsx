@@ -16,7 +16,7 @@ import { NO_DROP, rosterRoom } from "@/lib/market";
 import { matchupAdds } from "@/lib/matchup-adds";
 import { pickupTiming } from "@/lib/pickups";
 import type { Macro, ShellPlayer } from "@/lib/terminal";
-import { planBench, planStart, planSwap, type LineupPlan } from "@/lib/terminal-writes";
+import { planBench, planStart, planSwap, sameMoves, type LineupPlan } from "@/lib/terminal-writes";
 import type { SourcePlayer, WeekSource } from "@/lib/week-grid";
 import type { LineupMove, LineupState, MoveError } from "@/types/lineup-editor";
 import { writeBlockedCopy } from "@/types/lineup-editor";
@@ -167,19 +167,30 @@ function planLineup(x: WeekShellInput, read: Read, op: LineupOp, day: number | n
       <Gain key="g" gain={gain} />,
       ...(carries ? [<D key="c">  ESPN carries it into {carries}, until a day there has its own lineup</D>] : []),
     ],
-    send: () => sendLineup(read, op, d),
+    send: () => sendLineup(read, op, d, plan.moves),
   };
 }
 
-async function sendLineup(read: Read, op: LineupOp, d: number): Promise<WriteResult> {
+/**
+ * Send what the plan printed, and nothing else. The board may have moved
+ * while the y/N line waited (it refetches on focus and polls), and the fresh
+ * board carries its own roster version, so the server's stale check can't
+ * catch it: if the op no longer comes out as the moves on screen, send none.
+ */
+async function sendLineup(read: Read, op: LineupOp, d: number, printed: LineupMove[]): Promise<WriteResult> {
   const x = read();
   if (!x) return CLOSED;
-  const box: { plan: LineupPlan | null; verified: boolean } = { plan: null, verified: true };
+  const box: { plan: LineupPlan | null; verified: boolean; changed: boolean } = { plan: null, verified: true, changed: false };
   const { failed } = await sendLineupDays([{ day: d, label: dayLabel(x, d) }], {
     board: (day) => x.rawBoards[day],
     moves: (_day, b) => {
       box.plan = planOp(b, op);
-      return "moves" in box.plan ? box.plan.moves : [];
+      if (!("moves" in box.plan)) return [];
+      if (!sameMoves(box.plan.moves, printed)) {
+        box.changed = true;
+        return [];
+      }
+      return box.plan.moves;
     },
     apply: async (day, b, moves) => {
       const sent = await x.lineup.apply(day, b, moves);
@@ -190,6 +201,7 @@ async function sendLineup(read: Read, op: LineupOp, d: number): Promise<WriteRes
     settle: x.lineup.settle,
   });
   if (failed) return { ok: false, message: lineupRefusal(failed.error) };
+  if (box.changed) return { ok: false, message: `${dayLabel(x, d)}'s lineup changed since this plan: nothing sent, run it again` };
   if (!box.plan) return { ok: false, message: `${dayLabel(x, d)}'s lineup can't be read from ESPN` };
   if ("error" in box.plan) return { ok: false, message: `${box.plan.error} (the lineup changed since)` };
   if (x.demo) return { ok: true, message: "the demo has it" };
@@ -242,19 +254,24 @@ function planAdd(x: WeekShellInput, read: Read, fa: ShellPlayer, drop: ShellPlay
   const today = x.todayDay != null ? x.rawBoards[x.todayDay] ?? null : null;
   // On a later day the cwd names, it waits for that day; on the week or today it is made now.
   const from = day != null && x.schedulable(day) ? day : null;
-  const blocked = addDropBlockedReason({
-    today,
-    from,
-    afterTip: x.addFrom != null,
-    add: { id: f.player_id, name: f.name, waivers: f.acquisition_status === "waivers" },
-    out,
-    protectedIds: x.protectedIds,
-    laneHolders: x.laneHolders,
-    pending: x.pending,
-    dayLabel: x.pickupDayLabel,
-    room: rosterRoom(today),
-    demo: x.demo,
-  });
+  // The tray's rules, asked again at the send: a drop protected or lane-held since, say.
+  const blockedOn = (y: WeekShellInput) => {
+    const t = y.todayDay != null ? y.rawBoards[y.todayDay] ?? null : null;
+    return addDropBlockedReason({
+      today: t,
+      from,
+      afterTip: y.addFrom != null,
+      add: { id: f.player_id, name: f.name, waivers: f.acquisition_status === "waivers" },
+      out,
+      protectedIds: y.protectedIds,
+      laneHolders: y.laneHolders,
+      pending: y.pending,
+      dayLabel: y.pickupDayLabel,
+      room: rosterRoom(t),
+      demo: y.demo,
+    });
+  };
+  const blocked = blockedOn(x);
   if (blocked) return { error: blocked };
   const lands = from ?? x.addFrom;
   const landsDow = lands != null ? x.source.days[lands]?.dow ?? null : null;
@@ -293,7 +310,7 @@ function planAdd(x: WeekShellInput, read: Read, fa: ShellPlayer, drop: ShellPlay
     head: `${x.teamName} · ${out ? "add and drop" : "add"} · ${from != null ? `scheduled for ${dayLabel(x, from)}` : "now"}`,
     rows: <Tbl cols="1ch max-content max-content max-content" rows={rows} />,
     notes,
-    send: () => (from != null ? sendSchedule(read, f, out?.id ?? null, from) : sendTransact(read, f.player_id, out?.id ?? null)),
+    send: () => (from != null ? sendSchedule(read, blockedOn, f, out?.id ?? null, from) : sendTransact(read, blockedOn, f.player_id, out?.id ?? null)),
   };
 }
 
@@ -320,25 +337,33 @@ function planDrop(x: WeekShellInput, read: Read, p: ShellPlayer): WriteAnswer {
       />
     ),
     notes: [<Gain key="g" gain={gain} />],
-    send: () => sendTransact(read, null, leaving.id),
+    send: () => sendTransact(read, (y) => y.dropReason(leaving.id), null, leaving.id),
   };
 }
 
-async function sendTransact(read: Read, add: number | null, drop: number | null): Promise<WriteResult> {
+/** Why the desk would refuse the move now, asked again at the send; null when it still stands. */
+type Recheck = (x: WeekShellInput) => string | null;
+
+async function sendTransact(read: Read, recheck: Recheck, add: number | null, drop: number | null): Promise<WriteResult> {
   const x = read();
   if (!x) return CLOSED;
+  const why = recheck(x);
+  if (why) return { ok: false, message: why };
   const today = x.todayDay != null ? x.rawBoards[x.todayDay] : undefined;
   if (!today) return { ok: false, message: "today's lineup can't be read from ESPN" };
   const r = await x.transact(add, drop, today);
   if (r.status === "stale") return { ok: false, message: "your roster changed on ESPN since: run it again" };
   if (r.status === "refused") return { ok: false, message: r.message };
   if (drop != null) x.onDropped(drop);
-  return { ok: true, message: x.demo ? "the demo has it" : "ESPN made it" };
+  if (x.demo) return { ok: true, message: "the demo has it" };
+  return { ok: true, message: r.verified === false ? "sent; ESPN hasn't shown it yet, the desk reads it again" : "ESPN made it" };
 }
 
-async function sendSchedule(read: Read, fa: StreamerPlayer, drop: number | null, day: number): Promise<WriteResult> {
+async function sendSchedule(read: Read, recheck: Recheck, fa: StreamerPlayer, drop: number | null, day: number): Promise<WriteResult> {
   const x = read();
   if (!x) return CLOSED;
+  const why = recheck(x);
+  if (why) return { ok: false, message: why };
   const r = await x.schedulePickup(fa, drop, day);
   if (r === "ok") return { ok: true, message: `scheduled: it runs before ${dayLabel(x, day)}'s games` };
   // The desk's own message lands a render after the refusal.

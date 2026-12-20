@@ -10,6 +10,7 @@ import {
   diff,
   eligibleTargets,
   isActiveSlot,
+  isInjured,
   occupants,
   playerIndex,
   slotCapacity,
@@ -135,6 +136,15 @@ function checked(board: LineupState, staged: Staged): LineupPlan {
   return moves.length ? { staged, moves } : { error: "nothing to change" };
 }
 
+const moveKey = (m: LineupMove) => `${m.player_id}:${m.from_slot_id}:${m.to_slot_id}`;
+
+/** The same moves, in any order: a send checks the board still gives what the plan printed. */
+export function sameMoves(a: LineupMove[], b: LineupMove[]): boolean {
+  if (a.length !== b.length) return false;
+  const keys = new Set(a.map(moveKey));
+  return b.every((m) => keys.has(moveKey(m)));
+}
+
 const notOn = (name: string) => ({ error: `${name} isn't on that day's roster` });
 
 /** `swap a b`: each takes the other's spot. */
@@ -169,18 +179,32 @@ export function planStart(board: LineupState, p: Pick<ShellPlayer, "name" | "esp
   if (isActiveSlot(lp.lineup_slot_id)) return { error: `${lp.name} starts at ${slotName(lp.lineup_slot_id)} already` };
   if (lp.locked) return { error: `${lp.name} is locked${lp.game_started ? " (game started)" : ""}` };
   const targets = eligibleTargets(board, {}, lp.player_id).filter(isActiveSlot);
-  const open = targets.find((slot) => occupants(board, {}, slot).length < slotCapacity(board, slot));
-  if (open != null) return checked(board, stage(board, {}, lp.player_id, open));
+  // Each candidate is checked as ESPN would (a full roster can't take an IR player into an open
+  // spot, say); one that fails gives way to the next, and the first reason is kept for the end.
+  const refusals: string[] = [];
+  const tryPlan = (staged: Staged): LineupPlan | null => {
+    const plan = checked(board, staged);
+    if ("error" in plan) {
+      refusals.push(plan.error);
+      return null;
+    }
+    return plan;
+  };
+  for (const slot of targets) {
+    if (occupants(board, {}, slot).length >= slotCapacity(board, slot)) continue;
+    const plan = tryPlan(stage(board, {}, lp.player_id, slot));
+    if (plan) return plan;
+  }
   // A full slot: a starter there with no game, or ruled out of it, makes way (and takes his spot).
   for (const slot of targets) {
-    const idle = occupants(board, {}, slot).find(
-      (o) =>
-        !o.locked &&
-        (!o.has_game_today || (o.injury_status ?? "").toUpperCase() === "OUT") &&
-        (lp.lineup_slot_id !== IR_SLOT_ID || o.injured)
-    );
-    if (idle) return checked(board, { [lp.player_id]: slot, [idle.player_id]: lp.lineup_slot_id });
+    for (const o of occupants(board, {}, slot)) {
+      const idle = !o.locked && (!o.has_game_today || (o.injury_status ?? "").toUpperCase() === "OUT");
+      if (!idle || (lp.lineup_slot_id === IR_SLOT_ID && !isInjured(o))) continue;
+      const plan = tryPlan({ [lp.player_id]: slot, [o.player_id]: lp.lineup_slot_id });
+      if (plan) return plan;
+    }
   }
+  if (refusals.length) return { error: refusals[0] };
   const last = lp.name.split(" ").slice(-1)[0]?.toLowerCase() ?? "";
   return { error: `no open spot ${lp.name} can play, and every starter there plays tonight: swap ${last} <starter>` };
 }
