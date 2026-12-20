@@ -5562,6 +5562,11 @@ export interface components {
             build?: string | null;
             /** Message */
             message: string;
+            /**
+             * Place
+             * @description Where in the app the user asked from, in the client's words (the terminal pane says its desk, team, day and view): the turn's header carries it, so 'this page' and 'here' mean that place
+             */
+            place?: string | null;
         };
         /** AiTurnView */
         AiTurnView: {

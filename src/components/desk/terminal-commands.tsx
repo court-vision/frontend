@@ -2,7 +2,8 @@
 
 /*
  * The terminal's commands. Step 1 reads only: where you are (cd, ls, pwd), players (stats, open),
- * and the shell's own (help, history, clear). Each returns what it prints, or null.
+ * and the shell's own (help, history, clear). Step 2 adds the writes (terminal-writes.tsx) and
+ * `dime` (terminal-dime.tsx). Each returns what it prints, or null.
  */
 
 import { useState } from "react";
@@ -25,6 +26,7 @@ import type { GameLog, PlayerStats } from "@/types/player";
 import { Acc, B, D, Err, L, Mid, Tbl, V, num } from "./terminal-pieces";
 import { PlayerName } from "./terminal-name";
 import { MacroList, WRITE_COMMANDS, macroDay, macroPlayer, nextListId } from "./terminal-writes";
+import { dime, type DimeAuth } from "./terminal-dime";
 import type { TerminalContext } from "./useTerminal";
 
 export { PlayerName };
@@ -44,6 +46,8 @@ export interface Shell {
   /** Opens a page (a player's Scout sheet). */
   navigate: (href: string) => void;
   clear: () => void;
+  /** The account `dime` asks as; absent where nobody can be asked for (a test's shell). */
+  ai?: DimeAuth;
 }
 
 export interface Command {
@@ -230,7 +234,7 @@ const clear: Command = {
   },
 };
 
-export const COMMANDS: Command[] = [cd, ls, pwd, stats, open, ...WRITE_COMMANDS, help, history, clear];
+export const COMMANDS: Command[] = [cd, ls, pwd, stats, open, ...WRITE_COMMANDS, dime, help, history, clear];
 
 // ---------------------------------------------------------------------------
 // Players

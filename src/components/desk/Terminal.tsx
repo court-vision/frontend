@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { ChevronsDownUp, ChevronsUpDown, X } from "lucide-react";
+import { aiKeys } from "@/hooks/useAi";
 import { useTeamsQuery } from "@/hooks/useTeams";
+import { useDeskAuth } from "@/lib/demo-auth";
 import { teamName, teamTag } from "@/lib/account";
 import {
   complete,
@@ -21,6 +24,7 @@ import {
 import { useUIStore } from "@/stores/useUIStore";
 import { isDeskDemo } from "./routes";
 import { COMMANDS, type Shell } from "./terminal-commands";
+import { dimeReading, stopDime } from "./terminal-dime";
 import { answerWrite, macroDay } from "./terminal-writes";
 import { D, Err, L } from "./terminal-pieces";
 import { currentContext, TERMINAL_MIN_H, useTerminal } from "./useTerminal";
@@ -123,6 +127,8 @@ function Pane() {
   const ask = useTerminal((s) => s.ask);
   const ctx = currentContext(contexts);
   const teamsQuery = useTeamsQuery();
+  const { getToken, userId } = useDeskAuth();
+  const queryClient = useQueryClient();
   const selectedTeam = useUIStore((s) => s.selectedTeam);
   const setSelectedTeam = useUIStore((s) => s.setSelectedTeam);
 
@@ -195,6 +201,16 @@ function Pane() {
     history: useTerminal.getState().history,
     prev: useTerminal.getState().prev,
     clear: () => useTerminal.getState().clear(),
+    ai: {
+      getToken,
+      userId: userId ?? null,
+      // As the AI desk does after its own turns (useAiTurn): its list, the chat and the month's spend
+      settle: (conversationId) => {
+        if (conversationId != null) void queryClient.invalidateQueries({ queryKey: aiKeys.conversation(userId, conversationId) });
+        void queryClient.invalidateQueries({ queryKey: aiKeys.conversations(userId) });
+        void queryClient.invalidateQueries({ queryKey: aiKeys.usage(userId) });
+      },
+    },
     navigate: (href) => {
       useTerminal.getState().setFocusNext(true);
       router.push(href);
@@ -380,6 +396,12 @@ function Pane() {
     }
     if (e.ctrlKey && (e.key === "c" || e.key === "C") && input.current?.selectionStart === input.current?.selectionEnd) {
       e.preventDefault();
+      // Dime answering is the job in front: ⌃C on an empty line stops reading it (its line says so)
+      if (!value && dimeReading()) {
+        stick.current = true;
+        stopDime();
+        return;
+      }
       s.push({ prompt: pathText(cwd), input: `${value}^C`, out: null });
       put("");
       setMenu(null);

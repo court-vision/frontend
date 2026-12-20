@@ -6005,6 +6005,20 @@
             "pattern": "^[^\\x00]*$",
             "title": "Message",
             "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where in the app the user asked from, in the client's words (the terminal pane says its desk, team, day and view): the turn's header carries it, so 'this page' and 'here' mean that place",
+            "title": "Place"
           }
         },
         "required": [
