@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -67,7 +67,7 @@ import { Bar, EmptyState, LoadingGrid, PastTape, StatusLine, Tape, Toolbar, type
 import { MatchupView, type MatchupScope } from "./MatchupView";
 import { MarketPane, marketSummary, type MarketMode, type MarketPick } from "./Market";
 import { NO_DROP, addsCountFrom, dropCandidates, firstTipAt, gainOf, oneDayTarget, openSpots, rosterRoom } from "@/lib/market";
-import { dropBlockedReason, unstageEverywhere, withoutDropped, type DropLeave } from "@/lib/drops";
+import { addDropBlockedReason, dropBlockedReason, unstageEverywhere, withoutDropped, type DropLeave } from "@/lib/drops";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Tray, type PendingDay, type SwapTiming, type TrayDay, type TraySwap } from "./Tray";
 import { TodayStrip, type TodayRow } from "./TodayStrip";
@@ -88,6 +88,7 @@ import { PhoneDays } from "./PhoneDays";
 import type { TerminalData } from "./WeekPage";
 import { monthDay, oppShort, shortName, signed, tip, whenTime } from "./format";
 import { DayList, WeekList } from "./terminal-list";
+import { useWeekShell, type WeekShellInput } from "./terminal-writes";
 import { shellDays, shellTeams, type ShellPlayer } from "@/lib/terminal";
 import { useTerminal, useTerminalContext, type TerminalContext } from "@/components/desk/useTerminal";
 import dk from "@/components/desk/desk.module.css";
@@ -723,6 +724,22 @@ export function WeekTerminal({
   const pickedDay =
     view === "players" ? viewDayPick : view === "matchup" && matchupScope === "week" ? null : typeof focusPick === "number" ? focusPick : null;
   const terminalDay = pickedDay != null ? shellDayList[pickedDay] ?? null : null;
+  // The terminal's writes and macros read the desk when they run (filled in below, after a render).
+  const shellRef = useRef<WeekShellInput | null>(null);
+  const { writes: shellWrites, macro: shellMacro } = useWeekShell(shellRef, past || !shellTeam ? null : shellTeam.id);
+  // The free agents: read once the terminal asks for them (an add, `@fa`), as the market reads them.
+  const [poolAsked, setPoolAsked] = useState(false);
+  const marketReady = !data.streamersLoading && (data.streamers.length > 0 || poolAsked);
+  const shellMarket = useMemo(
+    () => ({
+      ready: marketReady,
+      load: () => {
+        setPoolAsked(true);
+        requestPool();
+      },
+    }),
+    [marketReady, requestPool]
+  );
   const terminalCtx = useMemo<TerminalContext | null>(() => {
     if (hidden || !shellTeam || !source || !gridNoPreview) return null;
     const teamId = shellTeam.id;
@@ -758,8 +775,11 @@ export function WeekTerminal({
       door: (id) => (playerDoor(id) ? () => setStats((cur) => (cur?.id === id ? cur : { id })) : null),
       tonight: tonightOf,
       demo: data.demo,
+      writes: shellWrites,
+      macro: shellMacro,
+      market: shellMarket,
     };
-  }, [hidden, shellTeam, source, gridNoPreview, todayIndex, tz, terminalDay, past, shellTeamList, shellDayList, turnToDay, shellPlayerList, pickedDay, playerDoor, data.demo]);
+  }, [hidden, shellTeam, source, gridNoPreview, todayIndex, tz, terminalDay, past, shellTeamList, shellDayList, turnToDay, shellPlayerList, pickedDay, playerDoor, data.demo, shellWrites, shellMacro, shellMarket]);
   useTerminalContext(terminalCtx);
   // A day `cd` asked for before this week was on screen: turn to it once the week is here.
   const pendingDay = useTerminal((st) => st.pendingDay);
@@ -1292,30 +1312,66 @@ export function WeekTerminal({
     return { dropped: false, note: null, delta };
   }, [menu, menuPlayer, drops, dropReason, dropFrom, weekFor, leaves, boards, stagedByDay, weekNow]);
 
+  // What the terminal's writes read: the desk as this render left it.
+  const shellInput: WeekShellInput | null =
+    shellTeam && source && !past
+      ? {
+          teamId: shellTeam.id,
+          teamName: shellTeam.name,
+          demo: data.demo,
+          source,
+          rawBoards,
+          todayDay,
+          addFrom,
+          lineup,
+          transact: data.transact,
+          schedulePickup: data.schedulePickup,
+          scheduleError: data.scheduleError,
+          schedulable,
+          pending: pendingPickups,
+          pickupDayLabel,
+          laneHolders,
+          protectedIds,
+          dropReason,
+          roster,
+          players: shellPlayerList,
+          faById,
+          streamers: data.streamers,
+          marketReady,
+          faGain,
+          dropGain: (id) =>
+            dropFrom == null ? 0 : weekFor([...leaves, { id, from: dropFrom }], unstageEverywhere(boards, stagedByDay, id, dropFrom)) - weekNow,
+          lineupGain: (day, next) => weekWith(day, next) - weekWith(day, NO_STAGING),
+          onDropped: (id) => {
+            setDrops((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev));
+            setDropErrors((prev) => (id in prev ? (({ [id]: _gone, ...rest }) => rest)(prev) : prev));
+          },
+          tz,
+        }
+      : null;
+  useLayoutEffect(() => {
+    shellRef.current = shellInput;
+  });
+
   /** The staged add / drop as the tray shows it: in the column of the day it is made. */
   const swap = useMemo<(TraySwap & { blocked: string | null; delta: number; day: number }) | null>(() => {
     if (!pinned || !swapFa || !source || !(swapOut || pinned.replaces === NO_DROP)) return null;
     // Who leaves: the player it replaces, or the staged drop it rides on.
     const rides = paired != null ? { id: paired, name: nameOf(paired) } : null;
     const out = swapOut ? { id: swapOut.id, name: swapOut.name } : rides;
-    const dup = swapFrom != null ? pendingPickups.find((p) => p.add.player_id === swapFa.player_id) : undefined;
-    const already = out ? pendingPickups.find((p) => p.drop?.player_id === out.id) : undefined;
-    // Scheduled, locks and waivers are the server's to wait out when the day comes.
-    let blocked: string | null = null;
-    if (!rawToday) blocked = swapFrom != null ? "Scheduling a pickup needs an ESPN team." : "Add and drop from here need an ESPN team.";
-    else if (out && protectedIds.has(out.id)) blocked = `${out.name} is protected: unprotect him to drop him.`;
-    else if (dup) blocked = `${swapFa.name} is already scheduled for ${pickupDayLabel(dup.nba_date)}.`;
-    else if (already && out) blocked = `${out.name} is already being dropped for ${already.add.name} on ${pickupDayLabel(already.nba_date)}.`;
-    else if (out && laneHolders.has(out.id)) blocked = "A stream lane is streaming his spot: stop it to drop him.";
-    else if (swapFrom == null && addFrom == null && out && !rawToday.players.some((p) => p.player_id === out.id)) {
-      // Before today's first tip a move now is today's, and he is only on a later day's roster.
-      blocked = `${out.name} isn't on today's roster.`;
-    } else if (swapFrom == null && addFrom == null && out && rawToday.players.find((p) => p.player_id === out.id)?.locked) {
-      // After today's first tip he leaves tomorrow, so his game tonight doesn't hold the add.
-      blocked = `${out.name} is locked until his game ends.`;
-    } else if (swapFrom == null && swapFa.acquisition_status === "waivers") blocked = `${swapFa.name} is on waivers.`;
-    else if (!data.demo && !rawToday.can_write) blocked = writeBlockedCopy(rawToday.write_blocked_reason);
-    else if (!out && rosterRoom(rawToday) === 0) blocked = "Your roster is full: pick someone to drop.";
+    const blocked = addDropBlockedReason({
+      today: rawToday,
+      from: swapFrom,
+      afterTip: addFrom != null,
+      add: { id: swapFa.player_id, name: swapFa.name, waivers: swapFa.acquisition_status === "waivers" },
+      out,
+      protectedIds,
+      laneHolders,
+      pending: pendingPickups,
+      dayLabel: pickupDayLabel,
+      room: rosterRoom(rawToday),
+      demo: data.demo,
+    });
     // The day it lands on: the day it's scheduled for, or (made now after today's first tip) tomorrow.
     const lands = swapFrom ?? addFrom;
     const landsDow = lands != null ? source.days[lands]?.dow ?? null : null;

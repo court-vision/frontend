@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { dropBlockedReason, unstageEverywhere, withoutDropped } from "../drops";
+import { addDropBlockedReason, dropBlockedReason, unstageEverywhere, withoutDropped } from "../drops";
 import { buildWeekGrid } from "../week-grid";
 import { sourceFromStreamer } from "../week-source";
 import { DEMO_DAYS, DEMO_STREAMERS, demoBoard, demoSchedule, demoSource } from "../week-demo";
@@ -187,5 +187,49 @@ describe("buildWeekGrid with a staged drop", () => {
     const drop = grid.lineups.slots.findIndex((s) => s.group === "drop");
     expect(grid.lineups.seats[today][drop]).toBeNull();
     expect(grid.lineups.seats[today].map(name)).toContain("Jalen Johnson");
+  });
+});
+
+describe("addDropBlockedReason", () => {
+  const add = { id: 9001, name: "Victor Wembanyama", waivers: false };
+  const out = { id: murray, name: "Keegan Murray" };
+  const base = {
+    today: board,
+    from: null,
+    afterTip: false,
+    add,
+    out,
+    protectedIds: new Set<number>(),
+    laneHolders: new Set<number>(),
+    pending: [],
+    dayLabel: () => "Thu",
+    room: 0,
+    demo: false,
+  };
+
+  test("an add with a drop on a writable board can be made", () => {
+    expect(addDropBlockedReason(base)).toBeNull();
+  });
+
+  test("names what holds it back, in the server's order", () => {
+    expect(addDropBlockedReason({ ...base, today: null })).toBe("Add and drop from here need an ESPN team.");
+    expect(addDropBlockedReason({ ...base, protectedIds: new Set([murray]) })).toBe("Keegan Murray is protected: unprotect him to drop him.");
+    expect(addDropBlockedReason({ ...base, laneHolders: new Set([murray]) })).toBe("A stream lane is streaming his spot: stop it to drop him.");
+    expect(addDropBlockedReason({ ...base, add: { ...add, waivers: true } })).toBe("Victor Wembanyama is on waivers.");
+    expect(addDropBlockedReason({ ...base, out: null })).toBe("Your roster is full: pick someone to drop.");
+    expect(addDropBlockedReason({ ...base, out: null, room: 1 })).toBeNull();
+  });
+
+  test("a scheduled add waits out waivers, and a pickup already waiting says so", () => {
+    expect(addDropBlockedReason({ ...base, from: 4, add: { ...add, waivers: true } })).toBeNull();
+    const pending = [{ add: { player_id: add.id, name: add.name }, drop: null, nba_date: "2026-11-12" }];
+    expect(addDropBlockedReason({ ...base, from: 4, pending })).toBe("Victor Wembanyama is already scheduled for Thu.");
+  });
+
+  test("made now before the first tip, a locked drop holds it; after the tip it doesn't", () => {
+    const locked = board.players.find((p) => p.locked)!;
+    const lockedOut = { id: locked.player_id, name: locked.name };
+    expect(addDropBlockedReason({ ...base, out: lockedOut })).toBe(`${locked.name} is locked until his game ends.`);
+    expect(addDropBlockedReason({ ...base, out: lockedOut, afterTip: true })).toBeNull();
   });
 });

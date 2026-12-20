@@ -122,3 +122,52 @@ export function dropBlockedReason({
   if (pinnedDrops) return "The add staged in the tray already drops him.";
   return null;
 }
+
+/** An add, with the drop it rides on, as the tray and the terminal check it before asking ESPN. */
+export interface AddDropCheck {
+  /** Today's board as ESPN holds it: what an add made now is pinned to. */
+  today: LineupState | null;
+  /** The day it is scheduled for; null when it is made now. */
+  from: number | null;
+  /** Today's first tip has passed: an add made now counts from tomorrow. */
+  afterTip: boolean;
+  add: { id: number; name: string; waivers: boolean };
+  /** Who leaves: the player it replaces (or the staged drop it rides on); null into an open spot. */
+  out: { id: number; name: string } | null;
+  protectedIds: ReadonlySet<number>;
+  laneHolders: ReadonlySet<number>;
+  /** The team's pickups still to be made. */
+  pending: ReadonlyArray<{ add: { player_id: number; name: string }; drop?: { player_id: number } | null; nba_date: string }>;
+  /** "Thu", for a pickup's day. */
+  dayLabel: (date: string) => string;
+  /** Open roster spots on `today` (`rosterRoom`). */
+  room: number;
+  demo: boolean;
+}
+
+/**
+ * Why this add / drop can't be made (or scheduled), or null when it can. Locks and waivers on a
+ * later day are the server's to wait out when the day comes; made now, a player locked on today's
+ * roster holds it until his game ends, unless today's first tip has passed (he leaves tomorrow).
+ */
+export function addDropBlockedReason(c: AddDropCheck): string | null {
+  const { today, from, out, add } = c;
+  if (!today) return from != null ? "Scheduling a pickup needs an ESPN team." : "Add and drop from here need an ESPN team.";
+  const dup = from != null ? c.pending.find((p) => p.add.player_id === add.id) : undefined;
+  const already = out ? c.pending.find((p) => p.drop?.player_id === out.id) : undefined;
+  if (out && c.protectedIds.has(out.id)) return `${out.name} is protected: unprotect him to drop him.`;
+  if (dup) return `${add.name} is already scheduled for ${c.dayLabel(dup.nba_date)}.`;
+  if (already && out) return `${out.name} is already being dropped for ${already.add.name} on ${c.dayLabel(already.nba_date)}.`;
+  if (out && c.laneHolders.has(out.id)) return "A stream lane is streaming his spot: stop it to drop him.";
+  if (from == null && !c.afterTip && out) {
+    const on = today.players.find((p) => p.player_id === out.id);
+    // Before today's first tip a move now is today's, and he is only on a later day's roster.
+    if (!on) return `${out.name} isn't on today's roster.`;
+    // After today's first tip he leaves tomorrow, so his game tonight doesn't hold the add.
+    if (on.locked) return `${out.name} is locked until his game ends.`;
+  }
+  if (from == null && add.waivers) return `${add.name} is on waivers.`;
+  if (!c.demo && !today.can_write) return writeBlockedCopy(today.write_blocked_reason);
+  if (!out && c.room === 0) return "Your roster is full: pick someone to drop.";
+  return null;
+}
