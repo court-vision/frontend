@@ -134,7 +134,7 @@ describe("holds in the Week desk", () => {
     const byDay = pinsByDay([keep, pin], WEEK);
     expect(byDay.map((m) => [...m.keys()])).toEqual([[], [], [], [], [], [5104157], [5104157]]);
     expect(byDay[5].get(5104157)?.hold_id).toBe(6);
-    expect(pinTitle(pin)).toBe("Pinned Sat 11/7 to Sun 11/8: auto-lineup leaves him in his slot · Rest night");
+    expect(pinTitle(pin)).toBe("Pinned Sat 11/7 to Sun 11/8: auto-lineup leaves him in his slot on days he plays · Rest night");
   });
 
   test("the list is read again while Dime can add to it or a hold is on it", () => {

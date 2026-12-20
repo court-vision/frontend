@@ -118,7 +118,7 @@ export function pinsByDay(holds: readonly TeamHold[], dates: readonly string[]):
 
 /** A pin beside a player's name, in words: what it does, on which days, and Dime's reason. */
 export function pinTitle(pin: Pick<TeamHold, "starts_on" | "ends_on" | "reason">): string {
-  return `Pinned ${daySpan(pin.starts_on, pin.ends_on)}: auto-lineup leaves him in his slot · ${pin.reason}`;
+  return `Pinned ${daySpan(pin.starts_on, pin.ends_on)}: auto-lineup leaves him in his slot on days he plays · ${pin.reason}`;
 }
 
 /**
