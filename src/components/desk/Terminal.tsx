@@ -279,6 +279,9 @@ function Pane() {
     runLine(line);
   };
 
+  /** A line whose Tab found nothing while the free agents loaded: Tab runs again when they're in. */
+  const tabWhenReady = useRef<string | null>(null);
+
   /** A whole macro's players for Tab to walk, numbered as the desk ranks them. */
   const macroPicks = (word: string): Candidate[] | null => {
     const m = parseMacro(word);
@@ -304,7 +307,12 @@ function Pane() {
     // An add names free agents: the desk reads them the first time Tab is asked for one.
     if (/^\s*add\s/i.test(value) && ctx?.market && !ctx.market.ready) ctx.market.load();
     const c = complete({ line: value.slice(0, caret), commands: COMMANDS, world, cwd, players, macroPicks });
-    if (!c) return;
+    if (!c) {
+      // The free agents are still being read: Tab again by itself once they are, if the line holds.
+      tabWhenReady.current = ctx?.market && !ctx.market.ready ? value : null;
+      return;
+    }
+    tabWhenReady.current = null;
     const typed = value.slice(c.start, caret);
     const tail = value.slice(caret);
     if (c.candidates.length === 1) {
@@ -317,6 +325,14 @@ function Pane() {
     put(base + tail, base.length);
     setMenu({ start: c.start, candidates: c.candidates, index: -1, base, tail, column: c.column });
   };
+
+  const marketReady = ctx?.market?.ready ?? false;
+  useEffect(() => {
+    if (!marketReady || tabWhenReady.current == null) return;
+    const line = tabWhenReady.current;
+    tabWhenReady.current = null;
+    if (line === value && !menu && ask == null) tab(false);
+  });
 
   // A line from the history that starts with what is typed: shown after the cursor, → takes it.
   const ghost = useMemo(() => {

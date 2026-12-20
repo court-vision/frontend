@@ -365,7 +365,7 @@ async function sendSchedule(read: Read, recheck: Recheck, fa: StreamerPlayer, dr
   const why = recheck(x);
   if (why) return { ok: false, message: why };
   const r = await x.schedulePickup(fa, drop, day);
-  if (r === "ok") return { ok: true, message: `scheduled: it runs before ${dayLabel(x, day)}'s games` };
+  if (r === "ok") return { ok: true, message: `queued: it tries before ${dayLabel(x, day)}'s games, and the desk's pickups list shows how it goes` };
   // The desk's own message lands a render after the refusal.
   await new Promise((done) => setTimeout(done, 60));
   return { ok: false, message: read()?.scheduleError ?? "the pickup was refused" };
