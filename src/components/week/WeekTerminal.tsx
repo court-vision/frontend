@@ -86,7 +86,10 @@ import { WeekGrid, type Cursor, type DragApi, type DropTarget } from "./WeekGrid
 import { DailyGrid, type SeatDragApi } from "./DailyGrid";
 import { PhoneDays } from "./PhoneDays";
 import type { TerminalData } from "./WeekPage";
-import { monthDay, shortName, signed, whenTime } from "./format";
+import { monthDay, oppShort, shortName, signed, tip, whenTime } from "./format";
+import { DayList, WeekList } from "./terminal-list";
+import { shellDays, shellTeams, type ShellPlayer } from "@/lib/terminal";
+import { useTerminal, useTerminalContext, type TerminalContext } from "@/components/desk/useTerminal";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
@@ -97,6 +100,12 @@ import { usePhone } from "@/hooks/usePhone";
 const NO_STAGING: Staged = {};
 const NO_DAYS: ReadonlySet<number> = new Set();
 const MAX_REPLACE_OPTIONS = 80;
+/** The five positions, for the terminal's line about a player ("PG/SG"). */
+const BASE_POSITIONS = ["PG", "SG", "SF", "PF", "C"];
+/** A roster player's positions from the slots he may fill (ids 0-4 are PG to C). */
+function positionsOf(eligible: readonly number[]): string | null {
+  return BASE_POSITIONS.filter((_, i) => eligible.includes(i)).join("/") || null;
+}
 /** The tray column an add / drop made now sits in when today is not on the board. */
 const NOW_DAY = -1;
 
@@ -674,6 +683,92 @@ export function WeekTerminal({
     },
     [roster, faById, source, toggleStats]
   );
+
+  // ---- the terminal: this desk's place (the team, the day turned to) and what `ls`, Tab and
+  // `stats` read from it. The copy kept out of sight behind a finished week registers nothing ----
+  const shellTeamList = useMemo(() => shellTeams(data.teams.map((tm) => ({ id: tm.id, name: tm.name, note: tm.tag }))), [data.teams]);
+  const shellTeam = shellTeamList.find((tm) => tm.id === data.teamId) ?? null;
+  const shellDayList = useMemo(() => (source ? shellDays(source.days) : []), [source]);
+  const shellPlayerList = useMemo<ShellPlayer[]>(() => {
+    if (!source) return [];
+    const mine = [...source.mine, ...(source.arriving ?? [])].map(
+      (p): ShellPlayer => ({ name: p.name, team: p.team, pos: positionsOf(p.eligible), nbaId: p.nbaId, espnId: p.id, where: "roster" })
+    );
+    const theirs = source.opponents.map(
+      (p): ShellPlayer => ({ name: p.name, team: p.team ?? null, pos: null, nbaId: p.nbaId ?? null, espnId: p.id, where: "opp" })
+    );
+    const market = [...faById.values()].map(
+      (f): ShellPlayer => ({
+        name: f.name,
+        team: f.team,
+        pos: f.valid_positions.filter((v) => BASE_POSITIONS.includes(v)).join("/") || null,
+        nbaId: f.nba_player_id,
+        espnId: f.player_id,
+        where: "fa",
+      })
+    );
+    return [...mine, ...theirs, ...market];
+  }, [source, faById]);
+  const turnToDay = useCallback(
+    (index: number | null) => {
+      setFocusPick(index);
+      if (index != null && viewable.has(index)) setViewDay(index);
+    },
+    [viewable]
+  );
+  const terminalDay = typeof focusPick === "number" ? shellDayList[focusPick] ?? null : null;
+  const terminalCtx = useMemo<TerminalContext | null>(() => {
+    if (hidden || !shellTeam || !source || !gridNoPreview) return null;
+    const teamId = shellTeam.id;
+    const tonightOf = (p: ShellPlayer) => {
+      if (todayIndex == null || p.espnId == null || p.where === "fa") return null;
+      const found =
+        p.where === "roster"
+          ? [...source.mine, ...(source.arriving ?? [])].find((x) => x.id === p.espnId)
+          : source.opponents.find((x) => x.id === p.espnId);
+      const game = found?.games[todayIndex] ?? null;
+      if (!game) return null;
+      const opp = oppShort(game.opp);
+      const when =
+        game.status === "live" ? game.clock ?? "live" : game.status === "final" ? "final" : tip(game.time, source.days[todayIndex]?.date, { tz });
+      return { line: game.line ?? null, fpts: game.fpts, label: `${opp} ${when}${game.out ? " · out" : ""}` };
+    };
+    return {
+      path: terminalDay ? [shellTeam.slug, terminalDay.key] : [shellTeam.slug],
+      label: `${past ? `Week ${source.period} (over)` : "Week"} · ${shellTeam.name} · ${terminalDay ? terminalDay.label : `week ${source.period}`}`,
+      teams: shellTeamList,
+      week: { teamId, days: shellDayList },
+      setDay: turnToDay,
+      players: shellPlayerList,
+      list: (place) => {
+        if (place.kind === "team" && place.team.id === teamId) {
+          return <WeekList source={source} grid={gridNoPreview} days={shellDayList} focus={typeof focusPick === "number" ? focusPick : null} />;
+        }
+        if (place.kind === "day" && place.team.id === teamId && place.day) {
+          return <DayList grid={gridNoPreview} index={place.day.index} day={place.day} tz={tz} door={playerDoor} />;
+        }
+        return null;
+      },
+      door: (id) => (playerDoor(id) ? () => setStats((cur) => (cur?.id === id ? cur : { id })) : null),
+      tonight: tonightOf,
+      demo: data.demo,
+    };
+  }, [hidden, shellTeam, source, gridNoPreview, todayIndex, tz, terminalDay, past, shellTeamList, shellDayList, turnToDay, shellPlayerList, focusPick, playerDoor, data.demo]);
+  useTerminalContext(terminalCtx);
+  // A day `cd` asked for before this week was on screen: turn to it once the week is here.
+  const pendingDay = useTerminal((st) => st.pendingDay);
+  useEffect(() => {
+    if (!pendingDay || hidden || !shellTeam || !shellDayList.length) return;
+    // The demo has one sample team, whichever team the path named.
+    if (!data.demo && pendingDay.teamId !== shellTeam.id) return;
+    const key = pendingDay.key;
+    const day =
+      key === "today"
+        ? shellDayList.find((d) => d.today)
+        : shellDayList.find((d) => d.key === key) ?? shellDayList.find((d) => d.key.startsWith(`${key}-`));
+    useTerminal.getState().setPendingDay(null);
+    if (day) turnToDay(day.index);
+  }, [pendingDay, hidden, shellTeam, shellDayList, data.demo, turnToDay]);
   const [trip, setTrip] = useState<{ move: BroughtMove; staged: boolean; alone: boolean } | null>(null);
   const tripTeam = data.demo ? null : data.teamId;
   const tripPast = past != null;
@@ -2386,6 +2481,7 @@ export function WeekTerminal({
         watch={data.updatedFrom}
         demo={data.demo}
         past={!!past}
+        terminal={!hidden}
         note={
           past
             ? source

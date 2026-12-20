@@ -1,7 +1,7 @@
 /*
- * MOCK: the terminal pane. It hangs from the status line's top edge, edge to edge, in the status
- * line's own surface, so the line reads as growing upward into it. It sits in the desk's column,
- * not over it: the desk above gets shorter.
+ * The terminal pane. It hangs from the status line's top edge, edge to edge, in the status line's
+ * own surface, so the line reads as growing upward into it. It sits in the desk's column, not over
+ * it: the desk above gets shorter. Desktop only; phones never show it.
  */
 
 .pane {
@@ -19,6 +19,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Full height: the pane takes the desk's whole body. */
+.pane[data-full] {
+  flex: 1 1 0;
+}
+
 /* The seam is the handle: drag it to resize. A short notch marks it. */
 .grip {
   position: absolute;
@@ -28,6 +33,7 @@
   height: 8px;
   cursor: row-resize;
   z-index: 2;
+  touch-action: none;
 }
 
 .grip::after {
@@ -39,6 +45,12 @@
   height: 3px;
   border-radius: 2px;
   background: var(--line-2);
+  transition: background 0.12s;
+}
+
+.grip:hover::after,
+.grip[data-drag]::after {
+  background: var(--accent);
 }
 
 .head {
@@ -52,6 +64,7 @@
   font-size: 10.5px;
   color: var(--text-3);
   white-space: nowrap;
+  overflow: hidden;
 }
 
 /* The pane's name, marked like the tab you are on. */
@@ -76,21 +89,53 @@
   box-shadow: var(--glow);
 }
 
+/* The path, as the prompt prints it: ~/paint-beasts/wed. */
 .crumbs {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 0;
   color: var(--text-2);
+  min-width: 0;
 }
 
-.crumbs span:nth-child(even) {
+.crumb {
+  display: inline-flex;
+}
+
+.sep {
+  padding: 0 1px;
   color: var(--text-3);
+}
+
+/* A crumb is a cd: click a folder above you to go there. */
+.crumbBtn {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.crumbBtn:hover:not(:disabled) {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.crumbBtn:disabled {
+  cursor: default;
+  color: var(--text);
 }
 
 .ctx {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ctx b {
@@ -109,38 +154,60 @@
 }
 
 .icon {
+  appearance: none;
+  border: 0;
+  background: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 24px;
   height: 22px;
+  padding: 0;
   border-radius: calc(4px * var(--round, 1));
   color: var(--text-3);
+  cursor: pointer;
+}
+
+.icon:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.icon:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 
 .scroll {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
+  overflow: auto;
   padding: 6px 16px 8px;
+  cursor: text;
 }
 
 /* Newest at the bottom, as a terminal reads. */
 .feed {
-  margin-top: auto;
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
+  min-height: 100%;
+  width: max-content;
+  min-width: 100%;
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+}
+
+.entry + .entry {
+  margin-top: 4px;
 }
 
 .line {
   white-space: pre;
   min-height: 18px;
-}
-
-.gap {
-  height: 6px;
 }
 
 .cwd {
@@ -150,6 +217,117 @@
 .caret {
   color: var(--text-3);
   margin: 0 1ch;
+}
+
+/* The line you type on. A real input sits under a drawn copy so the cursor can be a block. */
+.inputLine {
+  display: flex;
+  align-items: center;
+  white-space: pre;
+  margin-top: 4px;
+}
+
+.field {
+  position: relative;
+  flex: 1;
+  min-width: 40ch;
+  height: 18px;
+}
+
+.input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: transparent;
+  caret-color: transparent;
+}
+
+.input::selection {
+  background: var(--accent-soft);
+  color: transparent;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.block {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: var(--glow);
+  animation: blink 1.1s steps(1) infinite;
+}
+
+/* Typing elsewhere on the page: the block goes hollow and still, like a terminal out of focus. */
+.block[data-idle] {
+  background: transparent;
+  color: inherit;
+  box-shadow: inset 0 0 0 1px var(--text-3);
+  animation: none;
+}
+
+@keyframes blink {
+  50% {
+    background: transparent;
+    color: inherit;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block {
+    animation: none;
+  }
+}
+
+.ghost {
+  color: var(--text-3);
+}
+
+/* Tab's choices under the line, zsh's way: the one Tab is on is lit and already on the line. */
+.menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 1ch;
+  padding: 2px 0 2px 2ch;
+  max-width: 120ch;
+}
+
+.opt {
+  appearance: none;
+  border: 0;
+  background: none;
+  font: inherit;
+  display: inline-flex;
+  gap: 1ch;
+  padding: 0 1ch;
+  border-radius: calc(3px * var(--round, 1));
+  color: var(--text-2);
+  white-space: pre;
+  cursor: pointer;
+}
+
+.opt:hover {
+  color: var(--text);
+}
+
+.opt[data-on] {
+  background: var(--accent-soft);
+  color: var(--text);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.opt[data-on] .dim {
+  color: var(--text-2);
 }
 
 .dim {
@@ -180,15 +358,22 @@
   color: var(--accent);
 }
 
-.stage {
-  color: var(--preview);
-}
-
 .b {
   font-weight: 600;
 }
 
+/* A word the shell recognised (a command): set apart from what you typed. */
+.verb {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .who {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
   color: var(--text);
   cursor: pointer;
 }
@@ -196,34 +381,6 @@
 .who:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-/* A word the shell recognised (a command, a macro): set apart from what you typed. */
-.verb {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.macro {
-  color: var(--preview);
-}
-
-.flag {
-  color: var(--text-2);
-}
-
-.str {
-  color: var(--up);
-}
-
-.tag {
-  display: inline-block;
-  padding: 0 5px;
-  line-height: 15px;
-  border: 1px solid currentColor;
-  border-radius: calc(3px * var(--round, 1));
-  font-size: 10px;
-  letter-spacing: 0.04em;
 }
 
 .tbl {
@@ -249,185 +406,8 @@
   text-align: right;
 }
 
-.cursor {
-  display: inline-block;
-  width: 1ch;
-  height: 15px;
-  margin-left: 1px;
-  vertical-align: -3px;
-  background: var(--accent);
-  box-shadow: var(--glow);
-}
-
-.ghost {
-  color: var(--text-3);
-}
-
-/* Tab's choices under the line, zsh's way: the one Tab is on is lit and already on the line. */
-.menu {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 1ch;
-  padding: 2px 0 2px 2ch;
-}
-
-.opt {
-  display: inline-flex;
-  gap: 1ch;
-  padding: 0 1ch;
-  border-radius: calc(3px * var(--round, 1));
-  color: var(--text-2);
-  white-space: pre;
-}
-
-.opt[data-on] {
-  background: var(--accent-soft);
-  color: var(--text);
-  box-shadow: inset 2px 0 0 var(--accent);
-}
-
-.opt[data-on] .dim {
-  color: var(--text-2);
-}
-
-/* A macro's choices carry numbers, so they stand in a column. */
-.menuCol {
-  display: grid;
-  column-gap: 2ch;
-  width: max-content;
-  padding: 2px 0 2px 2ch;
-  row-gap: 0;
-}
-
-.menuCol > .opt {
-  display: grid;
-  grid-template-columns: subgrid;
-  grid-column: 1 / -1;
-  column-gap: 2ch;
-}
-
-.menuHint {
-  padding-left: 3ch;
-  color: var(--text-3);
-  font-size: 10.5px;
-}
-
-.answer {
-  margin: 0;
-  white-space: normal;
-  max-width: 92ch;
-  padding-left: 2ch;
-  color: var(--text);
-}
-
-.answer + .answer {
-  margin-top: 6px;
-}
-
-.answer code {
-  padding: 0 3px;
-  border-radius: calc(3px * var(--round, 1));
-  background: var(--surface-2);
-  color: var(--preview);
-}
-
-.tool {
-  padding-left: 2ch;
-  color: var(--text-3);
-}
-
-.tool .mid {
-  display: inline-block;
-  min-width: 22ch;
-}
-
-.dot {
-  color: var(--accent);
-}
-
-/* ---------------------------------------------------------------- phones: a command bar */
-
-.phoneBar {
-  display: none;
-}
-
 @media (max-width: 767.98px) {
   .pane {
     display: none;
-  }
-
-  .phoneBar {
-    order: 99;
-    display: flex;
-    flex-direction: column;
-    flex-shrink: 0;
-    border-top: 1px solid var(--line-2);
-    background: var(--status-bg);
-    font-family: var(--desk-mono), ui-monospace, monospace;
-    font-size: 12px;
-    line-height: 18px;
-    color: var(--text);
-  }
-
-  .phoneFeed {
-    display: flex;
-    flex-direction: column;
-    padding: 8px 14px 6px;
-    border-bottom: 1px solid var(--line);
-    max-height: 34vh;
-    overflow: hidden;
-  }
-
-  .phoneFeed .tbl {
-    padding-left: 0;
-    column-gap: 1.5ch;
-  }
-
-  .chips {
-    display: flex;
-    gap: 6px;
-    padding: 8px 14px 0;
-    overflow: hidden;
-  }
-
-  .chip {
-    flex-shrink: 0;
-    padding: 3px 9px;
-    border: 1px solid var(--line-2);
-    border-radius: calc(5px * var(--round, 1));
-    background: var(--surface-2);
-    color: var(--text-2);
-    font-size: 11.5px;
-  }
-
-  .chip[data-on] {
-    border-color: var(--accent);
-    color: var(--text);
-    background: var(--accent-soft);
-  }
-
-  .inputRow {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 44px;
-    padding: 0 14px;
-    font-size: 13.5px;
-  }
-
-  .inputRow .cwd {
-    font-size: 11px;
-  }
-
-  .send {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    border-radius: calc(6px * var(--round, 1));
-    background: var(--accent);
-    color: var(--accent-ink);
   }
 }

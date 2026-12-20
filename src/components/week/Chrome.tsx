@@ -661,7 +661,20 @@ const PAST_WEEK_KEYS: Array<[string, string]> = [
  * `note`: something the desk has to say about what is on it right now, ahead of the rest.
  * `past`: a finished week is on screen (its keys, none that change anything).
  */
-export function StatusLine({ watch, demo, note = null, past = false }: { watch: readonly QueryKey[]; demo: boolean; note?: string | null; past?: boolean }) {
+export function StatusLine({
+  watch,
+  demo,
+  note = null,
+  past = false,
+  terminal = true,
+}: {
+  watch: readonly QueryKey[];
+  demo: boolean;
+  note?: string | null;
+  past?: boolean;
+  /** Draw the terminal pane over the line: off for the week kept out of sight behind a finished one. */
+  terminal?: boolean;
+}) {
   const updatedAt = useDataUpdatedAt(watch);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -669,7 +682,7 @@ export function StatusLine({ watch, demo, note = null, past = false }: { watch: 
     return () => clearInterval(t);
   }, []);
   return (
-    <DeskStatus keys={past ? PAST_WEEK_KEYS : WEEK_KEYS}>
+    <DeskStatus keys={past ? PAST_WEEK_KEYS : WEEK_KEYS} terminal={terminal}>
       {note ? <span className={s.statusNote}>{note}</span> : null}
       {demo ? <span>Demo · sample data · nothing is sent to ESPN</span> : null}
       {!demo && updatedAt ? <span>Updated {formatRelativeTime(updatedAt, now)}</span> : null}

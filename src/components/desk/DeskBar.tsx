@@ -7,18 +7,16 @@ import { BarTrim, SnowYard, StringLights, useChristmas } from "./Christmas";
 import { PaletteBar } from "./CommandPalette";
 import { CrustLeaves } from "./FallLeaves";
 import { ACCOUNT, DESKS, DEVELOPER, type DeskId } from "./routes";
-import { TerminalPane, useTerminalScene } from "./Terminal";
-import { TERMINAL_KEYS } from "./terminal-scenes";
+import { TERMINAL_KEY, TERMINAL_KEYS, TerminalPane } from "./Terminal";
 import { ThemePicker } from "./ThemePicker";
 import { themeLeaves } from "./themes";
 import { useDeskTheme } from "./useDeskTheme";
 import { usePalette } from "./usePalette";
+import { useTerminal } from "./useTerminal";
 import dk from "./desk.module.css";
 
 /** The command palette's key, the same on every desk, listed after the desk's own. Nothing else of it is on screen until pressed. */
 const PALETTE_KEY: [string, string] = ["⌘K", "commands"];
-/** MOCK: the terminal's key, beside the palette's. */
-const TERMINAL_KEY: [string, string] = ["`", "terminal"];
 
 interface DeskBarProps {
   desk: DeskId;
@@ -167,29 +165,42 @@ function AccountDoor({ desk, demo }: { desk: DeskId; demo: boolean }) {
 }
 
 /**
- * The bottom line of every desk: the keys that work here (then ⌘K, which works everywhere), then
- * whatever the desk reports. When the line runs short, the desk's own keys give way from the end,
- * whole, so ⌘K and the desk's report always show. The Christmas themes put their yard (trees and
- * presents in the snow) in a strip of its own just above the line. Phones have no keys: the line
- * shows the desk's report alone, above the desk tabs, and none at all when there is no report.
+ * The bottom line of every desk: the keys that work here (then the terminal's key and ⌘K, which
+ * work everywhere), then whatever the desk reports. When the line runs short, the desk's own keys
+ * give way from the end, whole, so ⌘K and the desk's report always show. The terminal pane, when
+ * open, hangs from the line's top edge, and while you type in it the line lists the terminal's keys
+ * instead of the desk's. The Christmas themes put their yard (trees and presents in the snow) in a
+ * strip of its own just above the line. Phones have no keys and no terminal: the line shows the
+ * desk's report alone, above the desk tabs, and none at all when there is no report.
+ *
+ * `terminal={false}` leaves the pane out: a desk drawn twice (the Week desk kept mounted behind a
+ * past week) shows it once.
  */
-export function DeskStatus({ keys, children }: { keys: Array<[string, string]>; children?: React.ReactNode }) {
+export function DeskStatus({
+  keys,
+  children,
+  terminal = true,
+}: {
+  keys: Array<[string, string]>;
+  children?: React.ReactNode;
+  terminal?: boolean;
+}) {
   const hint = ([k, label]: [string, string]) => (
     <span key={`${k}-${label}`}>
       <span className={dk.kbd}>{k}</span> {label}
     </span>
   );
   const christmas = useChristmas();
-  const scene = useTerminalScene();
-  const open = !!scene?.feed;
+  const open = useTerminal((s) => s.open) && terminal;
+  const typing = useTerminal((s) => s.focused) && open;
   return (
     <>
       {christmas ? <SnowYard /> : null}
-      {scene ? <TerminalPane scene={scene} /> : null}
+      {terminal ? <TerminalPane /> : null}
       <footer className={dk.status} style={open ? { borderTop: 0 } : undefined}>
         <span className={dk.keys}>
-          <div className={dk.keyList}>{(open ? TERMINAL_KEYS : keys).map(hint)}</div>
-          {open ? null : hint(TERMINAL_KEY)}
+          <div className={dk.keyList}>{(typing ? TERMINAL_KEYS : keys).map(hint)}</div>
+          {typing ? null : hint(TERMINAL_KEY)}
           {hint(PALETTE_KEY)}
         </span>
         <span className={dk.spacer} />
