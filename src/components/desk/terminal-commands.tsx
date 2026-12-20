@@ -6,6 +6,7 @@
  */
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { playerStatsQuery } from "@/hooks/usePlayer";
 import { playerSearchQuery } from "@/hooks/useScout";
@@ -24,7 +25,7 @@ import {
 import type { GameLog, PlayerStats } from "@/types/player";
 import { PlayerLink } from "./PlayerLink";
 import { Acc, B, D, Err, L, Mid, Tbl, V, num } from "./terminal-pieces";
-import type { TerminalContext } from "./useTerminal";
+import { currentContext, useTerminal, type TerminalContext } from "./useTerminal";
 import t from "./terminal.module.css";
 
 /** What a command can reach: the world of paths, where you are, the desk's context, and the moves out. */
@@ -127,7 +128,7 @@ const stats: Command = {
   usage: "stats <player>",
   note: "a player's season and last five games",
   run: (_args, sh, rest) => {
-    const q = rest.trim();
+    const q = unquote(rest);
     if (!q) return <Err cmd="stats">name a player: stats wemby</Err>;
     const picked = pickPlayer(sh, q);
     if (picked === "many") return <Many cmd="stats" q={q} players={matchPlayers(sh.players, q)} />;
@@ -142,7 +143,7 @@ const open: Command = {
   usage: "open <player>",
   note: "open a player: the desk's stats pane, else Scout",
   run: (_args, sh, rest) => {
-    const q = rest.trim();
+    const q = unquote(rest);
     if (!q) return <Err cmd="open">name a player: open wemby</Err>;
     const picked = pickPlayer(sh, q);
     if (picked === "many") return <Many cmd="open" q={q} players={matchPlayers(sh.players, q)} />;
@@ -226,6 +227,12 @@ function pickPlayer(sh: Shell, q: string): ShellPlayer | "many" | null {
   return "many";
 }
 
+/** The argument without the shell's quotes around it: `stats "Nikola Jokić"`; an apostrophe inside stays. */
+export function unquote(rest: string): string {
+  const q = rest.trim();
+  return q.length >= 2 && (q[0] === '"' || q[0] === "'") && q[q.length - 1] === q[0] ? q.slice(1, -1).trim() : q;
+}
+
 function openPlayer(sh: Shell, p: ShellPlayer): React.ReactNode {
   const door = p.espnId != null ? sh.ctx?.door?.(p.espnId) : null;
   if (door) {
@@ -287,16 +294,31 @@ function SearchThen({ q, cmd, render }: { q: string; cmd: string; render: (p: Sh
   return <>{render({ name: one.name, team: one.team, pos: one.position, nbaId: one.id, espnId: one.espn_id, where: "fa" })}</>;
 }
 
+/**
+ * A player's name in printed output, which outlives the desk it was printed on: a click opens him in
+ * the stats pane of the desk on screen then, if it knows him, and on the Scout desk otherwise.
+ */
+export function PlayerName({ name, nbaId, espnId }: { name: string; nbaId: number | null; espnId: number | null }) {
+  const router = useRouter();
+  if (nbaId == null && espnId == null) return <>{name}</>;
+  const open = () => {
+    const ctx = currentContext(useTerminal.getState().contexts);
+    const door = espnId != null ? ctx?.door?.(espnId) ?? null : null;
+    if (door) door();
+    else if (nbaId != null) router.push(`/scout?p=${nbaId}`);
+  };
+  return (
+    <PlayerLink nbaId={nbaId} onOpen={open} className={t.who} name={name}>
+      {name}
+    </PlayerLink>
+  );
+}
+
 /** A player's season and his last five games, with today's game first where the desk has it. */
 function StatsOut({ player, ctx }: { player: ShellPlayer; ctx: TerminalContext | null }) {
   const byNba = player.nbaId != null;
   const q = useQuery({ ...playerStatsQuery((byNba ? player.nbaId : player.espnId) ?? 0, byNba ? "nba" : "espn"), enabled: byNba || player.espnId != null });
-  const door = player.espnId != null ? ctx?.door?.(player.espnId) ?? null : null;
-  const name = (
-    <PlayerLink nbaId={player.nbaId} onOpen={door} className={t.who} name={player.name}>
-      {player.name}
-    </PlayerLink>
-  );
+  const name = <PlayerName name={player.name} nbaId={player.nbaId} espnId={player.espnId} />;
   const tonight = ctx?.tonight?.(player) ?? null;
   const tl = tonight?.line ?? null;
   if (q.isLoading) return <L><D>  reading {player.name}…</D></L>;

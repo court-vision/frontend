@@ -4,12 +4,13 @@
  * it: the desk above gets shorter. Desktop only; phones never show it.
  */
 
+/* It gives way, down to its least height, when the desk's column runs out of room (a short window). */
 .pane {
   position: relative;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  min-height: 120px;
   border-top: 1px solid var(--line-2);
   background: var(--status-bg);
   color: var(--text);

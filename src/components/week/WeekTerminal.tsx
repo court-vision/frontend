@@ -713,11 +713,15 @@ export function WeekTerminal({
     (index: number | null) => {
       setFocusPick(index);
       setViewDay(index != null && viewable.has(index) ? index : null);
+      // The matchup view shows a day only in its day scope.
+      if (index != null) setMatchupScope("day");
     },
     [viewable]
   );
-  // The day the desk has turned to: the player view's picked day there, the daily view's open one elsewhere.
-  const pickedDay = view === "players" ? viewDayPick : typeof focusPick === "number" ? focusPick : null;
+  // The day the desk has turned to: the player view's picked day there, none while the matchup view
+  // shows the whole week, the daily view's open one otherwise.
+  const pickedDay =
+    view === "players" ? viewDayPick : view === "matchup" && matchupScope === "week" ? null : typeof focusPick === "number" ? focusPick : null;
   const terminalDay = pickedDay != null ? shellDayList[pickedDay] ?? null : null;
   const terminalCtx = useMemo<TerminalContext | null>(() => {
     if (hidden || !shellTeam || !source || !gridNoPreview) return null;
@@ -747,7 +751,7 @@ export function WeekTerminal({
           return <WeekList source={source} grid={gridNoPreview} days={shellDayList} focus={pickedDay} />;
         }
         if (place.kind === "day" && place.team.id === teamId && place.day) {
-          return <DayList grid={gridNoPreview} index={place.day.index} day={place.day} tz={tz} door={playerDoor} />;
+          return <DayList grid={gridNoPreview} index={place.day.index} day={place.day} tz={tz} />;
         }
         return null;
       },

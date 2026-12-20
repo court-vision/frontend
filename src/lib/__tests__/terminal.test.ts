@@ -58,6 +58,8 @@ describe("names", () => {
   test("a team that would take a desk's name, or share a slug, adds its id", () => {
     expect(teams.map((t) => t.slug)).toEqual(["lvl-3-goblins", "yoyo-mama", "scout-30"]);
     expect(shellTeams([{ id: 1, name: "A B" }, { id: 2, name: "a-b" }]).map((t) => t.slug)).toEqual(["a-b-1", "a-b-2"]);
+    // An added id can meet another team's own name: each folder still names one team.
+    expect(shellTeams([{ id: 30, name: "Scout" }, { id: 31, name: "Scout 30" }]).map((t) => t.slug)).toEqual(["scout-30-30", "scout-30-31"]);
   });
   test("a week with a weekday twice dates both", () => {
     const two = shellDays([

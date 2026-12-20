@@ -70,11 +70,19 @@ export function slugify(name: string): string {
  */
 export function shellTeams(teams: ReadonlyArray<{ id: number; name: string; note?: string | null }>): ShellTeam[] {
   const taken = new Set<string>([...DESK_DIRS.map((d) => d.name), WEEK_ALIAS]);
-  const counts = new Map<string, number>();
-  for (const t of teams) counts.set(slugify(t.name), (counts.get(slugify(t.name)) ?? 0) + 1);
-  return teams.map((t) => {
-    const base = slugify(t.name);
-    const slug = taken.has(base) || (counts.get(base) ?? 0) > 1 ? `${base}-${t.id}` : base;
+  const tally = (names: string[]) => names.reduce((m, n) => m.set(n, (m.get(n) ?? 0) + 1), new Map<string, number>());
+  const bases = teams.map((t) => slugify(t.name));
+  const baseCounts = tally(bases);
+  const preferred = teams.map((t, i) => (taken.has(bases[i]) || (baseCounts.get(bases[i]) ?? 0) > 1 ? `${bases[i]}-${t.id}` : bases[i]));
+  // An id added can meet another team's own name ("Scout" 30 and "Scout 30"): such a pair both add
+  // their id again, and anything still taken keeps adding it, until each folder is one team's.
+  const prefCounts = tally(preferred);
+  const used = new Set(taken);
+  return teams.map((t, i) => {
+    let slug = preferred[i];
+    if ((prefCounts.get(slug) ?? 0) > 1) slug = `${slug}-${t.id}`;
+    while (used.has(slug)) slug = `${slug}-${t.id}`;
+    used.add(slug);
     return { id: t.id, name: t.name, slug, note: t.note ?? null };
   });
 }

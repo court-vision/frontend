@@ -243,10 +243,12 @@ function HomeDesk({ model }: { model: HomeModel }) {
       path: [],
       label: `Home · ${teams.length} team${teams.length === 1 ? "" : "s"}`,
       teams: shellTeamList,
+      // The row picked here is the team `week` names, the demo's own pick included.
+      selected: picked,
       list: (place) => (place.kind === "home" ? <HomeList teams={shellTeamList} overview={teams} /> : null),
       demo,
     }),
-    [teams, shellTeamList, demo]
+    [teams, shellTeamList, picked, demo]
   );
   useTerminalContext(terminalCtx);
   const { duel, loading: duelLoading } = model.useDuel(team);

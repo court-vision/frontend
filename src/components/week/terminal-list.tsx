@@ -5,7 +5,7 @@
  * and a day's folder lists that day's lineup, spot by spot, as the desk draws it (staging included).
  */
 
-import { PlayerLink } from "@/components/desk/PlayerLink";
+import { PlayerName } from "@/components/desk/terminal-commands";
 import { Acc, B, D, L, Lv, Mid, Tbl, Wn } from "@/components/desk/terminal-pieces";
 import t from "@/components/desk/terminal.module.css";
 import type { ShellDay } from "@/lib/terminal";
@@ -86,13 +86,11 @@ export function DayList({
   index,
   day,
   tz,
-  door,
 }: {
   grid: WeekGrid;
   index: number;
   day: ShellDay;
   tz: string;
-  door: (espnId: number) => (() => void) | null;
 }) {
   const kind = grid.days[index]?.kind ?? "future";
   const you = grid.you[index];
@@ -134,9 +132,7 @@ export function DayList({
             <span key="s" className={slot.group === "active" ? undefined : t.dim}>
               {slot.slot}
             </span>,
-            <PlayerLink key="p" nbaId={player.nbaId} onOpen={door(player.id)} className={t.who} name={player.name}>
-              {player.name}
-            </PlayerLink>,
+            <PlayerName key="p" name={player.name} nbaId={player.nbaId} espnId={player.id} />,
             gameText(cell, tz),
             value,
             notes.length ? <D key="n">{notes.join(" · ")}</D> : "",

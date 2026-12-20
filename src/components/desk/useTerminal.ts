@@ -17,6 +17,8 @@ export interface TerminalContext {
   label: string;
   /** The teams this desk knows (the demo's, or the account's), when it has them. */
   teams?: ShellTeam[];
+  /** The team the desk has picked (Home's row), when it has no week on screen: what `week` means. */
+  selected?: number | null;
   /** The team the desk is on and its week's days, for `cd` into a day. */
   week?: { teamId: number; days: ShellDay[] };
   /** Turns the desk to one of its days (null: the week as a whole). */
@@ -55,6 +57,12 @@ interface TerminalStore {
   focused: boolean;
   /** Bumped to put the keyboard in the field. */
   focusTick: number;
+  /**
+   * The next pane to mount takes the keyboard: set on opening and when the terminal itself moves to
+   * another desk. A pane that mounts open for any other reason (a reload, a click on a desk tab)
+   * leaves the keyboard with the desk.
+   */
+  focusNext: boolean;
   entries: TerminalEntry[];
   /** Lines run, oldest first (kept between visits). */
   history: string[];
@@ -66,6 +74,7 @@ interface TerminalStore {
   setOpen: (open: boolean) => void;
   focus: () => void;
   setFocused: (focused: boolean) => void;
+  setFocusNext: (focusNext: boolean) => void;
   setHeight: (height: number) => void;
   toggleFull: () => void;
   push: (entry: Omit<TerminalEntry, "id">) => void;
@@ -92,14 +101,16 @@ export const useTerminal = create<TerminalStore>()(
       full: false,
       focused: false,
       focusTick: 0,
+      focusNext: false,
       entries: [],
       history: [],
       prev: null,
       pendingDay: null,
       contexts: [],
-      setOpen: (open) => set((s) => (open ? { open, focusTick: s.focusTick + 1 } : { open, focused: false })),
+      setOpen: (open) => set((s) => (open ? { open, focusTick: s.focusTick + 1, focusNext: true } : { open, focused: false })),
       focus: () => set((s) => ({ focusTick: s.focusTick + 1 })),
       setFocused: (focused) => set({ focused }),
+      setFocusNext: (focusNext) => set({ focusNext }),
       setHeight: (height) => set({ height: Math.max(TERMINAL_MIN_H, Math.round(height)), full: false }),
       toggleFull: () => set((s) => ({ full: !s.full })),
       push: (entry) => set((s) => ({ entries: [...s.entries.slice(-199), { ...entry, id: nextId++ }] })),

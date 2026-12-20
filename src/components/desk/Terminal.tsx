@@ -86,13 +86,23 @@ export function TerminalPane() {
   return open ? <Pane /> : null;
 }
 
+/** What the pane leaves of the window above it at most: the bar and a strip of the desk. */
+const PANE_HEADROOM = 140;
+
 interface MenuState {
   start: number;
   candidates: Candidate[];
   /** The one lit (and on the line); -1 before the first Tab through them. */
   index: number;
-  /** The line as it stood when the menu opened, for Esc. */
+  /** The line up to the caret as it stood when the menu opened, for Esc. */
   base: string;
+  /** What followed the caret: Tab completes the word at the caret and keeps the rest of the line. */
+  tail: string;
+}
+
+/** A completed word, then the rest of the line, without doubling the space between them. */
+function joinTail(lead: string, tail: string): string {
+  return lead.endsWith(" ") && tail.startsWith(" ") ? lead + tail.slice(1) : lead + tail;
 }
 
 function Pane() {
@@ -118,10 +128,10 @@ function Pane() {
     const week = ctx?.week ?? null;
     return {
       teams,
-      selected: teams.find((tm) => tm.id === (week?.teamId ?? selectedTeam)) ?? null,
+      selected: teams.find((tm) => tm.id === (week?.teamId ?? ctx?.selected ?? selectedTeam)) ?? null,
       daysOf: (id) => (week && week.teamId === id ? week.days : null),
     };
-  }, [teams, ctx?.week, selectedTeam]);
+  }, [teams, ctx?.week, ctx?.selected, selectedTeam]);
   const cwd = useMemo(() => ctx?.path ?? pathOfPage(pathname, world.selected), [ctx?.path, pathname, world.selected]);
   const players = useMemo(() => ctx?.players ?? [], [ctx?.players]);
 
@@ -135,8 +145,18 @@ function Pane() {
   const feed = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
 
+  // The keyboard comes here when asked (backtick on an open pane), and on mount only when this pane
+  // was just opened or the terminal moved here itself; a reload or a desk tab leaves it with the desk.
+  const mountTick = useRef(focusTick);
   useEffect(() => {
-    input.current?.focus();
+    const s = useTerminal.getState();
+    if (s.focusNext) {
+      s.setFocusNext(false);
+      input.current?.focus();
+    }
+  }, []);
+  useEffect(() => {
+    if (focusTick !== mountTick.current) input.current?.focus();
   }, [focusTick]);
 
   // Newest at the bottom: the pane follows what is printed while you are at the bottom.
@@ -169,25 +189,35 @@ function Pane() {
     history: useTerminal.getState().history,
     prev: useTerminal.getState().prev,
     clear: () => useTerminal.getState().clear(),
-    navigate: (href) => router.push(href),
+    navigate: (href) => {
+      useTerminal.getState().setFocusNext(true);
+      router.push(href);
+    },
     go: (place) => {
       const s = useTerminal.getState();
       s.setPrev(cwd);
       const demo = ctx?.demo ?? isDeskDemo(pathname, new URLSearchParams(window.location.search));
       const q = demo ? "?demo" : "";
-      const here = (href: string) => pathname === href;
+      // A day asked for earlier and not yet reached gives way to wherever this cd goes.
+      if (place.kind !== "day") s.setPendingDay(null);
+      // A cd that opens another desk keeps the keyboard in the terminal there.
+      const open = (href: string) => {
+        if (pathname === href) return;
+        s.setFocusNext(true);
+        router.push(`${href}${q}`);
+      };
       switch (place.kind) {
         case "home":
-          if (!here("/home")) router.push(`/home${q}`);
+          open("/home");
           return;
         case "desk":
-          if (!here(place.href)) router.push(`${place.href}${q}`);
+          open(place.href);
           return;
         case "team":
           // The demo's teams are sample ones: the account's own pick stays as it is.
           if (!demo) setSelectedTeam(place.team.id);
           if (ctx?.week?.teamId === place.team.id) ctx.setDay?.(null);
-          if (!here("/week")) router.push(`/week${q}`);
+          open("/week");
           return;
         case "day":
           if (ctx?.week?.teamId === place.team.id && place.day) {
@@ -196,7 +226,7 @@ function Pane() {
           }
           if (!demo) setSelectedTeam(place.team.id);
           s.setPendingDay({ teamId: place.team.id, key: place.key });
-          if (!here("/week")) router.push(`/week${q}`);
+          open("/week");
           return;
       }
     },
@@ -248,20 +278,23 @@ function Pane() {
       const n = menu.candidates.length;
       const index = menu.index < 0 ? (back ? n - 1 : 0) : (menu.index + (back ? -1 : 1) + n) % n;
       setMenu({ ...menu, index });
-      put(value.slice(0, menu.start) + menu.candidates[index].value);
+      const lead = value.slice(0, menu.start) + menu.candidates[index].value;
+      put(joinTail(lead, menu.tail), lead.length);
       return;
     }
     const c = complete({ line: value.slice(0, caret), commands: COMMANDS, world, cwd, players });
     if (!c) return;
     const typed = value.slice(c.start, caret);
+    const tail = value.slice(caret);
     if (c.candidates.length === 1) {
-      put(value.slice(0, c.start) + c.candidates[0].value);
+      const lead = value.slice(0, c.start) + c.candidates[0].value;
+      put(joinTail(lead, tail), lead.length);
       return;
     }
     const shared = sharedStart(c.candidates.map((x) => x.value));
     const base = shared.length > typed.length ? value.slice(0, c.start) + shared : value.slice(0, caret);
-    put(base);
-    setMenu({ start: c.start, candidates: c.candidates, index: -1, base });
+    put(base + tail, base.length);
+    setMenu({ start: c.start, candidates: c.candidates, index: -1, base, tail });
   };
 
   // A line from the history that starts with what is typed: shown after the cursor, → takes it.
@@ -277,6 +310,8 @@ function Pane() {
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     // The desk's keys stay with the desk; ⌘K still opens the palette (it listens before this).
     e.stopPropagation();
+    // Enter or Tab that picks an input method's candidate is the input method's, not a command's.
+    if (e.nativeEvent.isComposing) return;
     const s = useTerminal.getState();
     if (e.key === "Tab") {
       e.preventDefault();
@@ -304,7 +339,7 @@ function Pane() {
     if (e.key === "Escape") {
       e.preventDefault();
       if (menu) {
-        put(menu.base);
+        put(menu.base + menu.tail, menu.base.length);
         setMenu(null);
       } else input.current?.blur();
       return;
@@ -353,7 +388,7 @@ function Pane() {
     const startY = e.clientY;
     const startH = e.currentTarget.parentElement?.getBoundingClientRect().height ?? height;
     const move = (ev: PointerEvent) => {
-      const max = window.innerHeight - 140;
+      const max = window.innerHeight - PANE_HEADROOM;
       useTerminal.getState().setHeight(Math.min(max, Math.max(TERMINAL_MIN_H, startH + startY - ev.clientY)));
     };
     const up = () => {
@@ -385,6 +420,16 @@ function Pane() {
     return () => window.removeEventListener("resize", measure);
   }, [full]);
 
+  // The saved height is the one wanted; the window may have shrunk since, so it shows no taller than fits.
+  const [room, setRoom] = useState<number | null>(null);
+  useEffect(() => {
+    const fit = () => setRoom(window.innerHeight - PANE_HEADROOM);
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
+  const shown = room == null ? height : Math.max(TERMINAL_MIN_H, Math.min(height, room));
+
   const crumbs = ["~", ...cwd];
   const label = ctx?.label ?? (cwd.length ? cwd.join(" · ") : "your teams");
 
@@ -394,7 +439,7 @@ function Pane() {
       className={t.pane}
       data-terminal=""
       data-full={full ? "" : undefined}
-      style={full ? (box ? { top: box.top, bottom: box.bottom } : undefined) : { height }}
+      style={full ? (box ? { top: box.top, bottom: box.bottom } : undefined) : { height: shown }}
       aria-label="Terminal"
       onMouseUp={(e) => {
         // A click in the pane gives the field the keyboard, unless it selected text to copy or hit a control.
@@ -505,7 +550,8 @@ function Pane() {
                   data-on={i === menu.index ? "" : undefined}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
-                    put(value.slice(0, menu.start) + c.value);
+                    const lead = value.slice(0, menu.start) + c.value;
+                    put(joinTail(lead, menu.tail), lead.length);
                     setMenu(null);
                     input.current?.focus();
                   }}
