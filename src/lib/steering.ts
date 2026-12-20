@@ -98,10 +98,12 @@ export function holdDays(hold: Pick<TeamHold, "starts_on" | "ends_on">, dates: r
 /**
  * The holds that get a row of their own in the Week desk's Dime group: keep, block and override.
  * A pin is shown on the player's own row instead, beside his name like the Protect shield
- * (James, 2026-12-20: a row for each pin was too much).
+ * (James, 2026-12-20: a row for each pin was too much). A pin that covers none of the days shown
+ * (`dates`, ISO; one set for a later week) keeps its row, the only place it can be seen and cleared.
  */
-export function rowHolds(holds: readonly TeamHold[]): readonly TeamHold[] {
-  return holds.some((h) => h.kind === "pin") ? holds.filter((h) => h.kind !== "pin") : holds;
+export function rowHolds(holds: readonly TeamHold[], dates: readonly string[]): readonly TeamHold[] {
+  const onRow = (h: TeamHold) => h.kind === "pin" && holdDays(h, dates).length > 0;
+  return holds.some(onRow) ? holds.filter((h) => !onRow(h)) : holds;
 }
 
 /** Each of `dates`' pins (ISO, a week's days, by index): the player's ESPN id to his pin that day. */

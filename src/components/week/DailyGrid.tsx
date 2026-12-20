@@ -150,7 +150,7 @@ export function DailyGrid({
   const wrapRef = useRef<HTMLDivElement>(null);
   // A pin is a mark on the player's row, like the Protect shield; the other holds keep their rows.
   const pins = useMemo(() => pinsByDay(holds, days.map((d) => d.date)), [holds, days]);
-  const listed = useMemo(() => rowHolds(holds), [holds]);
+  const listed = useMemo(() => rowHolds(holds, days.map((d) => d.date)), [holds, days]);
   const [hotDay, setHotDay] = useState<number | null>(null);
   // A focused day gets a whole name and the box score; the other days share what's left.
   // With no focused day, every day is collapsed and they share the whole width.

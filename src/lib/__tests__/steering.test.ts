@@ -125,9 +125,12 @@ describe("holds in the Week desk", () => {
     const WEMBY = { espn_id: 5104157, nba_player_id: 1641705, name: "Victor Wembanyama", team: "SA" };
     const keep = teamHold({ kind: "keep", share: null });
     const pin = teamHold({ hold_id: 6, kind: "pin", share: null, player: WEMBY, starts_on: "2026-11-07", ends_on: "2026-11-08", reason: "Rest night" });
-    expect(rowHolds([keep, pin])).toEqual([keep]);
+    expect(rowHolds([keep, pin], WEEK)).toEqual([keep]);
     const onlyRows = [keep];
-    expect(rowHolds(onlyRows)).toBe(onlyRows); // nothing to take out: the same list, so a memo holds
+    expect(rowHolds(onlyRows, WEEK)).toBe(onlyRows); // nothing to take out: the same list, so a memo holds
+    // A pin set for a later week has no player row to sit on here: it keeps its row, to be seen and cleared
+    const later = teamHold({ hold_id: 9, kind: "pin", share: null, starts_on: "2026-11-12", ends_on: "2026-11-12" });
+    expect(rowHolds([keep, pin, later], WEEK)).toEqual([keep, later]);
     const byDay = pinsByDay([keep, pin], WEEK);
     expect(byDay.map((m) => [...m.keys()])).toEqual([[], [], [], [], [], [5104157], [5104157]]);
     expect(byDay[5].get(5104157)?.hold_id).toBe(6);
