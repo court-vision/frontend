@@ -111,8 +111,9 @@ const DAY_NAME_MIN = 76;
 const DAY_VALUE = 58;
 
 const SEAT_SPRING = { type: "spring", stiffness: 520, damping: 44, mass: 0.7 } as const;
-const dndId = (day: number, rowKey: string) => `${day}:${rowKey}`;
-const parseId = (id: string) => {
+/** A seat's drag and drop id: its day and its lineup spot. */
+export const dndId = (day: number, rowKey: string) => `${day}:${rowKey}`;
+export const parseId = (id: string) => {
   const [day, rest] = id.split(":");
   return { day: Number(day), key: rest.split("#")[0] };
 };
@@ -445,26 +446,7 @@ export function DailyGrid({
       </div>
 
       <DragOverlay dropAnimation={null}>
-        {dragSeat ? (
-          <div className={s.dragChip}>
-            <Headshot nbaId={dragSeat.player.nbaId} name={dragSeat.player.name} size={32} />
-            <span className={s.who}>
-              <span className={s.name}>{dragSeat.player.name}</span>
-              <span className={s.dropHint}>
-                {overTarget
-                  ? `→ ${slotName(overTarget.slotId)}${overTarget.swapWith ? ` · swap with ${shortName(overTarget.swapWith)}` : ""}`
-                  : targets && targets.size > 0
-                    ? `${targets.size} spot${targets.size === 1 ? "" : "s"} he can take`
-                    : "nowhere he can go"}
-              </span>
-            </span>
-            {overTarget ? (
-              <span className={`${dk.chip} ${overTarget.delta > 0.05 ? dk.up : overTarget.delta < -0.05 ? dk.down : dk.flat}`}>
-                {signed(overTarget.delta)} wk
-              </span>
-            ) : null}
-          </div>
-        ) : null}
+        {dragSeat ? <DragChip seat={dragSeat} target={overTarget} targets={targets} /> : null}
       </DragOverlay>
     </DndContext>
   );
@@ -752,6 +734,42 @@ interface SeatPairProps {
   phone?: boolean;
 }
 
+/** The player in hand while he's dragged: the spot under the pointer, whom he'd swap with, and what it adds. */
+export function DragChip({
+  seat,
+  target,
+  targets,
+  className,
+  style,
+}: {
+  seat: Seat;
+  target: DropTarget | null;
+  targets: Map<string, DropTarget> | null;
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <div className={className ? `${s.dragChip} ${className}` : s.dragChip} style={style}>
+      <Headshot nbaId={seat.player.nbaId} name={seat.player.name} size={32} />
+      <span className={s.who}>
+        <span className={s.name}>{seat.player.name}</span>
+        <span className={s.dropHint}>
+          {target
+            ? `→ ${slotName(target.slotId)}${target.swapWith ? ` · swap with ${shortName(target.swapWith)}` : ""}`
+            : targets && targets.size > 0
+              ? `${targets.size} spot${targets.size === 1 ? "" : "s"} he can take`
+              : "nowhere he can go"}
+        </span>
+      </span>
+      {target ? (
+        <span className={`${dk.chip} ${target.delta > 0.05 ? dk.up : target.delta < -0.05 ? dk.down : dk.flat}`}>
+          {signed(target.delta)} wk
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 const EMPTY_CELL: GridCell = { state: "none", value: null, opp: null, note: null, counts: false, tag: null };
 
 export const SeatPair = memo(function SeatPair({
@@ -872,6 +890,8 @@ export const SeatPair = memo(function SeatPair({
       </div>
       {phone ? (
         <div
+          // A finger held on his points picks him up too.
+          {...(canDrag ? dragger.listeners : {})}
           className={`${s.cell} ${s.seatValue} ${s.phoneValue}`}
           role="gridcell"
           data-day={day}

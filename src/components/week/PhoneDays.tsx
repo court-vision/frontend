@@ -1,14 +1,27 @@
 "use client";
 
-import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { DndContext } from "@dnd-kit/core";
+import {
+  DndContext,
+  DragOverlay,
+  MouseSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type CollisionDetection,
+  type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+  type Modifier,
+} from "@dnd-kit/core";
 import type { SlotRowDef, WeekGrid as Grid } from "@/lib/week-grid";
 import type { PickupView } from "@/lib/pickups";
 import type { TeamHold } from "@/types/team-hold";
 import type { PlayerDoor } from "@/components/desk/PlayerLink";
 import type { LineupState } from "@/types/lineup-editor";
-import { HoldRow, PickupRow, SeatPair } from "./DailyGrid";
+import { DragChip, HoldRow, PickupRow, SeatPair, parseId, type SeatDragApi } from "./DailyGrid";
+import type { DropTarget } from "./WeekGrid";
 import { LaneGroupRow, LaneRow, type LaneRowModel } from "./LaneRow";
 import { useReducedMotion } from "./TickBox";
 import { monthDay, pts, signed } from "./format";
@@ -58,6 +71,10 @@ interface PhoneDaysProps {
   playerDoor?: PlayerDoor;
   drawer: PhoneDrawer | null;
   market: PhoneMarket | null;
+  /** Rearranging a day's lineup: a player held still is picked up and dropped on another spot. */
+  drag?: SeatDragApi | null;
+  /** A drop staged a move (an open drawer belongs to the lineup as it was). */
+  onMoved?: () => void;
 }
 
 const NO_LANES: ReadonlyArray<LaneRowModel> = [];
@@ -69,12 +86,76 @@ const noop = () => {};
 const PHONE_COLS = "52px minmax(0, 1fr) 74px";
 const OPEN = { type: "spring", stiffness: 520, damping: 46, mass: 0.8 } as const;
 
+// ---- hold and drag ----
+/** How long a finger stays still on a player before he's picked up; one that moves first scrolls. */
+const HOLD_MS = 260;
+/** How far a finger may drift while it's held and still pick him up. */
+const HOLD_SLOP = 8;
+/** The player in hand floats this high over the finger, so the finger doesn't hide where he'd go. */
+const CHIP_HEIGHT = 52;
+const CHIP_GAP = 26;
+
+/** Where a touch or a click landed on the screen. */
+function pointOf(e: Event): { x: number; y: number } | null {
+  if ("touches" in e) {
+    const t = (e as TouchEvent).touches[0] ?? (e as TouchEvent).changedTouches[0];
+    return t ? { x: t.clientX, y: t.clientY } : null;
+  }
+  return "clientX" in e ? { x: (e as MouseEvent).clientX, y: (e as MouseEvent).clientY } : null;
+}
+
+/** The chip's place in the drag's overlay, which starts on his name and moves with the finger. */
+interface Lift {
+  left: number;
+  top: number;
+  width: number;
+  /** The least the overlay moves down: the chip stops at the top of the screen. */
+  minY: number;
+}
+
+function liftFor(e: Event, name: Element | null | undefined): Lift | null {
+  const p = pointOf(e);
+  if (!p || !name) return null;
+  const r = name.getBoundingClientRect();
+  const vw = document.documentElement.clientWidth;
+  const width = Math.min(300, vw - 24);
+  const top = p.y - r.top - CHIP_HEIGHT - CHIP_GAP;
+  return { left: (vw - width) / 2 - r.left, top, width, minY: 8 - (r.top + top) };
+}
+
+/** Where the lineup shows on screen: under the day's tabs, above the tray when it's open. */
+type Band = () => { top: number; bottom: number } | null;
+
+/**
+ * A drop on a phone is picked by height alone: the spot level with the finger on
+ * the day in hand, wherever the finger is across the screen (the slot, the name
+ * or the points). Only where the lineup shows: a spot scrolled under the day's
+ * tabs or the tray can't be seen, so a finger there (scrolling the lineup) picks none.
+ */
+function rowAt(band: Band): CollisionDetection {
+  return ({ active, droppableContainers, droppableRects, pointerCoordinates }) => {
+    if (!pointerCoordinates) return [];
+    const y = pointerCoordinates.y;
+    const shown = band();
+    if (shown && (y < shown.top || y >= shown.bottom)) return [];
+    const { day } = parseId(String(active.id));
+    for (const c of droppableContainers) {
+      const id = String(c.id);
+      if (id.includes("#") || parseId(id).day !== day) continue;
+      const r = droppableRects.get(c.id);
+      if (r && y >= r.top && y < r.bottom) return [{ id: c.id, data: { droppableContainer: c, value: 0 } }];
+    }
+    return [];
+  };
+}
+
 /**
  * The daily lineups at phone width: one day fills the screen and a swipe turns
  * to the next. The days are pages side by side in a strip that snaps to one.
  * Above them, in the same column, the week's score, the view switch and the
  * market scroll away with the lineup; the day's tabs stay pinned at the top and
- * stay put while the pages move. A tap on a player opens his drawer under his row.
+ * stay put while the pages move. A tap on a player opens his drawer under his row;
+ * a finger held still on him picks him up, to drop on another spot that day.
  */
 export function PhoneDays({
   head,
@@ -97,6 +178,8 @@ export function PhoneDays({
   playerDoor,
   drawer,
   market,
+  drag = null,
+  onMoved,
 }: PhoneDaysProps) {
   const { slots, seats } = grid.lineups;
   const days = grid.days;
@@ -164,6 +247,67 @@ export function PhoneDays({
     return () => cancelAnimationFrame(id);
   }, [drawerKey, still]);
 
+  // ---- hold and drag: a finger held still on a player picks him up, and his spots light up ----
+  const sensors = useSensors(
+    useSensor(TouchSensor, { activationConstraint: { delay: HOLD_MS, tolerance: HOLD_SLOP } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } })
+  );
+  const [dragAt, setDragAt] = useState<{ day: number; key: string } | null>(null);
+  const [overKey, setOverKey] = useState<string | null>(null);
+  const [targets, setTargets] = useState<Map<string, DropTarget> | null>(null);
+  const [lift, setLift] = useState<Lift | null>(null);
+  const dragSeat = dragAt ? seats[dragAt.day]?.[slots.findIndex((r) => r.key === dragAt.key)] ?? null : null;
+  const overTarget = overKey && targets ? targets.get(overKey) ?? null : null;
+  const collision = useMemo(
+    () =>
+      rowAt(() => {
+        const wrap = wrapRef.current;
+        if (!wrap) return null;
+        const box = wrap.getBoundingClientRect();
+        const top = barRef.current?.getBoundingClientRect().bottom ?? box.top;
+        // The open tray covers the bottom of the pages by the wrap's padding.
+        return { top, bottom: box.bottom - (parseFloat(getComputedStyle(wrap).paddingBottom) || 0) };
+      }),
+    []
+  );
+  // The chip keeps over the finger as it moves up and down (a phone's day has nothing sideways),
+  // and stops at the top of the screen.
+  const float = useMemo<Modifier[]>(
+    () => [({ transform }) => ({ ...transform, x: 0, y: lift ? Math.max(transform.y, lift.minY) : transform.y })],
+    [lift]
+  );
+  const onDragStart = (e: DragStartEvent) => {
+    const at = parseId(String(e.active.id));
+    setDragAt(at);
+    setTargets(drag?.targetsFor(at.day, at.key) ?? new Map());
+    const row = (e.activatorEvent.target as Element | null)?.closest?.("[data-slotkey]");
+    setLift(liftFor(e.activatorEvent, row?.querySelector("[data-draggable='true']")));
+  };
+  const onDragOver = (e: DragOverEvent) => {
+    const over = e.over ? parseId(String(e.over.id)) : null;
+    setOverKey(over && dragAt && over.day === dragAt.day ? over.key : null);
+  };
+  const endDrag = () => {
+    setDragAt(null);
+    setOverKey(null);
+    setTargets(null);
+    setLift(null);
+  };
+  const onDragEnd = (e: DragEndEvent) => {
+    const over = e.over ? parseId(String(e.over.id)) : null;
+    if (drag && dragAt && over && over.day === dragAt.day && targets?.has(over.key)) {
+      drag.onDrop(dragAt.day, dragAt.key, over.key);
+      onMoved?.();
+    }
+    endDrag();
+  };
+  const dropState = (day: number, key: string) => {
+    if (!dragAt || day !== dragAt.day) return undefined;
+    if (key === dragAt.key) return "source";
+    if (!targets?.has(key)) return "invalid";
+    return key === overKey ? "over" : "valid";
+  };
+
   const stats = (i: number) => {
     let playing = 0;
     let idle = 0;
@@ -207,7 +351,14 @@ export function PhoneDays({
             </div>
           </div>
         ) : null}
-        <div className={s.row} role="row" data-group={def.group} data-slotkey={def.key} data-open={open || undefined}>
+        <div
+          className={s.row}
+          role="row"
+          data-group={def.group}
+          data-slotkey={def.key}
+          data-open={open || undefined}
+          data-drop={dropState(i, def.key)}
+        >
           <div className={s.slotCell} role="rowheader">
             <span className={s.slotChip} data-group={def.group}>
               {def.slot}
@@ -225,8 +376,8 @@ export function PhoneDays({
             peak={peak}
             locked={!!seat && !!boards[i]?.players.find((p) => p.player_id === seat.player.id)?.locked}
             shielded={!!seat && !seat.incoming && protectedIds.has(seat.player.id)}
-            dnd={false}
-            drop={undefined}
+            dnd={!!drag?.editable[i] && def.group !== "drop"}
+            drop={undefined} // the row carries it, so the whole spot lights up
             onHot={noop}
             onCursor={noop}
             onSeat={onSeat}
@@ -302,7 +453,17 @@ export function PhoneDays({
         </div>
       </div>
 
-      <DndContext id="phone-days">
+      <DndContext
+        id="phone-days"
+        sensors={sensors}
+        collisionDetection={collision}
+        // Up and down only: the pages don't turn under a drag.
+        autoScroll={{ threshold: { x: 0, y: 0.22 }, acceleration: 6 }}
+        onDragStart={onDragStart}
+        onDragOver={onDragOver}
+        onDragEnd={onDragEnd}
+        onDragCancel={endDrag}
+      >
         <div
           ref={pagerRef}
           className={s.pager}
@@ -385,6 +546,17 @@ export function PhoneDays({
             </div>
           ))}
         </div>
+        <DragOverlay dropAnimation={null} modifiers={float}>
+          {dragSeat && lift ? (
+            <DragChip
+              seat={dragSeat}
+              target={overTarget}
+              targets={targets}
+              className={s.phoneDragChip}
+              style={{ left: lift.left, top: lift.top, width: lift.width }}
+            />
+          ) : null}
+        </DragOverlay>
       </DndContext>
     </div>
   );
