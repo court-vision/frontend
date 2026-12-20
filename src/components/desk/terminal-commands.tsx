@@ -6,7 +6,6 @@
  */
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { playerStatsQuery } from "@/hooks/usePlayer";
 import { playerSearchQuery } from "@/hooks/useScout";
@@ -23,9 +22,12 @@ import {
   type ShellWorld,
 } from "@/lib/terminal";
 import type { GameLog, PlayerStats } from "@/types/player";
-import { PlayerLink } from "./PlayerLink";
 import { Acc, B, D, Err, L, Mid, Tbl, V, num } from "./terminal-pieces";
-import { currentContext, useTerminal, type TerminalContext } from "./useTerminal";
+import { PlayerName } from "./terminal-name";
+import { MacroList, WRITE_COMMANDS, macroDay, macroPlayer, nextListId } from "./terminal-writes";
+import type { TerminalContext } from "./useTerminal";
+
+export { PlayerName };
 import t from "./terminal.module.css";
 
 /** What a command can reach: the world of paths, where you are, the desk's context, and the moves out. */
@@ -91,9 +93,10 @@ const cd: Command = {
 const ls: Command = {
   name: "ls",
   arg: "path",
-  usage: "ls [place]",
+  usage: "ls [place | @macro]",
   note: "what is here: your teams, a roster, a day",
   run: (args, sh) => {
+    if (args[0]?.startsWith("@")) return <MacroList word={args[0]} day={macroDay(sh)} id={nextListId()} />;
     const segs = args.length ? resolvePath(sh.cwd, args[0]) : sh.cwd;
     const place = placeOf(sh.world, segs);
     if ("error" in place) return <Err cmd="ls">{place.error}</Err>;
@@ -130,6 +133,11 @@ const stats: Command = {
   run: (_args, sh, rest) => {
     const q = unquote(rest);
     if (!q) return <Err cmd="stats">name a player: stats wemby</Err>;
+    if (q.startsWith("@")) {
+      const one = macroPlayer(sh.ctx, q, macroDay(sh));
+      const render = (p: ShellPlayer) => <StatsOut player={p} ctx={sh.ctx} />;
+      return one ? render(one) : <MacroList word={q} day={macroDay(sh)} id={nextListId()} cmd="stats" one={render} />;
+    }
     const picked = pickPlayer(sh, q);
     if (picked === "many") return <Many cmd="stats" q={q} players={matchPlayers(sh.players, q)} />;
     if (picked) return <StatsOut player={picked} ctx={sh.ctx} />;
@@ -145,6 +153,12 @@ const open: Command = {
   run: (_args, sh, rest) => {
     const q = unquote(rest);
     if (!q) return <Err cmd="open">name a player: open wemby</Err>;
+    if (q.startsWith("@")) {
+      const one = macroPlayer(sh.ctx, q, macroDay(sh));
+      if (one) return openPlayer(sh, one);
+      const token = ++openToken;
+      return <MacroList word={q} day={macroDay(sh)} id={nextListId()} cmd="open" one={(p) => <OpenOnce token={token} run={() => openPlayer(sh, p)} />} />;
+    }
     const picked = pickPlayer(sh, q);
     if (picked === "many") return <Many cmd="open" q={q} players={matchPlayers(sh.players, q)} />;
     if (picked) return openPlayer(sh, picked);
@@ -182,6 +196,9 @@ const help: Command = {
             <L>
               <D>  places: ~ is your teams, ~/team its week, ~/team/tue one day; {DESK_DIRS.map((d) => `${d.name}/`).join(" ")} are desks</D>
             </L>
+            <L>
+              <D>  writes print what they do, then Send to ESPN? [y/N]: y sends · -y sends without asking · --dry sends nothing · in a day&apos;s folder they act on that day</D>
+            </L>
           </>
         )}
       </>
@@ -213,7 +230,7 @@ const clear: Command = {
   },
 };
 
-export const COMMANDS: Command[] = [cd, ls, pwd, stats, open, help, history, clear];
+export const COMMANDS: Command[] = [cd, ls, pwd, stats, open, ...WRITE_COMMANDS, help, history, clear];
 
 // ---------------------------------------------------------------------------
 // Players
@@ -292,29 +309,6 @@ function SearchThen({ q, cmd, render }: { q: string; cmd: string; render: (p: Sh
     );
   }
   return <>{render({ name: one.name, team: one.team, pos: one.position, nbaId: one.id, espnId: one.espn_id, where: "fa" })}</>;
-}
-
-/**
- * A player's name in printed output, which outlives the desk it was printed on: a click opens him in
- * the stats pane of the desk on screen then, if it knows him, and on the Scout desk otherwise.
- */
-export function PlayerName({ name, nbaId, espnId }: { name: string; nbaId: number | null; espnId: number | null }) {
-  const router = useRouter();
-  const shown = useTerminal((s) => currentContext(s.contexts));
-  // A name with no NBA id opens only through the desk on screen; with no door there it stays text.
-  const doorNow = espnId != null && Boolean(shown?.door?.(espnId));
-  if (nbaId == null && !doorNow) return <>{name}</>;
-  const open = () => {
-    const ctx = currentContext(useTerminal.getState().contexts);
-    const door = espnId != null ? ctx?.door?.(espnId) ?? null : null;
-    if (door) door();
-    else if (nbaId != null) router.push(`/scout?p=${nbaId}`);
-  };
-  return (
-    <PlayerLink nbaId={nbaId} onOpen={open} className={t.who} name={name}>
-      {name}
-    </PlayerLink>
-  );
 }
 
 /** A player's season and his last five games, with today's game first where the desk has it. */

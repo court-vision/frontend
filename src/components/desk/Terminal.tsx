@@ -9,6 +9,7 @@ import {
   complete,
   DESK_DIRS,
   fold,
+  parseMacro,
   pathText,
   sharedStart,
   shellTeams,
@@ -20,6 +21,7 @@ import {
 import { useUIStore } from "@/stores/useUIStore";
 import { isDeskDemo } from "./routes";
 import { COMMANDS, type Shell } from "./terminal-commands";
+import { answerWrite, macroDay } from "./terminal-writes";
 import { D, Err, L } from "./terminal-pieces";
 import { currentContext, TERMINAL_MIN_H, useTerminal } from "./useTerminal";
 import t from "./terminal.module.css";
@@ -98,6 +100,8 @@ interface MenuState {
   base: string;
   /** What followed the caret: Tab completes the word at the caret and keeps the rest of the line. */
   tail: string;
+  /** A macro's numbered players, one under another. */
+  column?: boolean;
 }
 
 /** A completed word, then the rest of the line, without doubling the space between them. */
@@ -115,6 +119,8 @@ function Pane() {
   const full = useTerminal((s) => s.full);
   const focusTick = useTerminal((s) => s.focusTick);
   const focused = useTerminal((s) => s.focused);
+  // A write waiting on its [y/N]: the line answers it instead of running a command.
+  const ask = useTerminal((s) => s.ask);
   const ctx = currentContext(contexts);
   const teamsQuery = useTeamsQuery();
   const selectedTeam = useUIStore((s) => s.selectedTeam);
@@ -273,6 +279,22 @@ function Pane() {
     runLine(line);
   };
 
+  /** A line whose Tab found nothing while the free agents loaded: Tab runs again when they're in. */
+  const tabWhenReady = useRef<string | null>(null);
+
+  /** A whole macro's players for Tab to walk, numbered as the desk ranks them. */
+  const macroPicks = (word: string): Candidate[] | null => {
+    const m = parseMacro(word);
+    if (!m || !ctx?.macro) return null;
+    const a = ctx.macro(m, macroDay({ world, cwd }));
+    if ("loading" in a) {
+      if (ctx.market && !ctx.market.ready) ctx.market.load();
+      return null;
+    }
+    if (!("picks" in a) || !a.picks.length) return null;
+    return a.picks.map((p, i) => ({ value: `${p.player.name} `, label: `${String(i + 1).padStart(2)}  ${p.player.name}`, note: p.note }));
+  };
+
   const tab = (back: boolean) => {
     if (menu) {
       const n = menu.candidates.length;
@@ -282,8 +304,15 @@ function Pane() {
       put(joinTail(lead, menu.tail), lead.length);
       return;
     }
-    const c = complete({ line: value.slice(0, caret), commands: COMMANDS, world, cwd, players });
-    if (!c) return;
+    // An add names free agents: the desk reads them the first time Tab is asked for one.
+    if (/^\s*add\s/i.test(value) && ctx?.market && !ctx.market.ready) ctx.market.load();
+    const c = complete({ line: value.slice(0, caret), commands: COMMANDS, world, cwd, players, macroPicks });
+    if (!c) {
+      // The free agents are still being read: Tab again by itself once they are, if the line holds.
+      tabWhenReady.current = ctx?.market && !ctx.market.ready ? value : null;
+      return;
+    }
+    tabWhenReady.current = null;
     const typed = value.slice(c.start, caret);
     const tail = value.slice(caret);
     if (c.candidates.length === 1) {
@@ -294,18 +323,26 @@ function Pane() {
     const shared = sharedStart(c.candidates.map((x) => x.value));
     const base = shared.length > typed.length ? value.slice(0, c.start) + shared : value.slice(0, caret);
     put(base + tail, base.length);
-    setMenu({ start: c.start, candidates: c.candidates, index: -1, base, tail });
+    setMenu({ start: c.start, candidates: c.candidates, index: -1, base, tail, column: c.column });
   };
+
+  const marketReady = ctx?.market?.ready ?? false;
+  useEffect(() => {
+    if (!marketReady || tabWhenReady.current == null) return;
+    const line = tabWhenReady.current;
+    tabWhenReady.current = null;
+    if (line === value && !menu && ask == null) tab(false);
+  });
 
   // A line from the history that starts with what is typed: shown after the cursor, → takes it.
   const ghost = useMemo(() => {
-    if (!value || menu || caret !== value.length) return "";
+    if (!value || menu || ask != null || caret !== value.length) return "";
     for (let i = history.length - 1; i >= 0; i--) {
       const h = history[i];
       if (h.length > value.length && h.startsWith(value)) return h.slice(value.length);
     }
     return "";
-  }, [value, caret, menu, history]);
+  }, [value, caret, menu, ask, history]);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     // The desk's keys stay with the desk; ⌘K still opens the palette (it listens before this).
@@ -313,6 +350,19 @@ function Pane() {
     // Enter or Tab that picks an input method's candidate is the input method's, not a command's.
     if (e.nativeEvent.isComposing) return;
     const s = useTerminal.getState();
+    if (ask != null) {
+      // Enter answers; esc and ⌃C answer no. Tab, history and ⌃L wait until it is answered.
+      const no = e.key === "Escape" || (e.ctrlKey && (e.key === "c" || e.key === "C"));
+      if (e.key === "Enter" || no) {
+        e.preventDefault();
+        stick.current = true;
+        answerWrite(ask, no ? (e.key === "Escape" ? "" : "^C") : value);
+        put("");
+      } else if (e.key === "Tab" || e.key === "ArrowUp" || e.key === "ArrowDown" || (e.ctrlKey && (e.key === "l" || e.key === "L"))) {
+        e.preventDefault();
+      }
+      return;
+    }
     if (e.key === "Tab") {
       e.preventDefault();
       tab(e.shiftKey);
@@ -505,8 +555,17 @@ function Pane() {
             </div>
           ))}
           <div className={t.inputLine}>
-            <span className={t.cwd}>{pathText(cwd)}</span>
-            <span className={t.caret}>❯</span>
+            {ask != null ? (
+              <span className={t.ask}>
+                {"  Send to ESPN? "}
+                <span className={t.dim}>[y/N]</span>
+              </span>
+            ) : (
+              <>
+                <span className={t.cwd}>{pathText(cwd)}</span>
+                <span className={t.caret}>❯</span>
+              </>
+            )}
             <span className={t.field}>
               <input
                 ref={input}
@@ -526,7 +585,7 @@ function Pane() {
                 autoComplete="off"
                 autoCapitalize="off"
                 autoCorrect="off"
-                aria-label="Terminal command"
+                aria-label={ask != null ? "Send to ESPN? y or n" : "Terminal command"}
               />
               <span className={t.overlay} aria-hidden>
                 {value.slice(0, caret)}
@@ -539,7 +598,7 @@ function Pane() {
             </span>
           </div>
           {menu ? (
-            <div className={t.menu} role="listbox" aria-label="Completions">
+            <div className={menu.column ? `${t.menu} ${t.menuCol}` : t.menu} role="listbox" aria-label="Completions">
               {menu.candidates.map((c, i) => (
                 <button
                   key={`${c.value}-${i}`}

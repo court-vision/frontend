@@ -5,7 +5,7 @@
  * and a day's folder lists that day's lineup, spot by spot, as the desk draws it (staging included).
  */
 
-import { PlayerName } from "@/components/desk/terminal-commands";
+import { PlayerName } from "@/components/desk/terminal-name";
 import { Acc, B, D, L, Lv, Mid, Tbl, Wn } from "@/components/desk/terminal-pieces";
 import t from "@/components/desk/terminal.module.css";
 import type { ShellDay } from "@/lib/terminal";

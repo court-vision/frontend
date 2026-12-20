@@ -3,7 +3,7 @@
 import { useEffect, useId } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { Place, ShellDay, ShellPlayer, ShellTeam } from "@/lib/terminal";
+import type { Macro, Place, ShellDay, ShellPlayer, ShellTeam } from "@/lib/terminal";
 import type { StatLine } from "@/lib/week-grid";
 
 /**
@@ -33,6 +33,64 @@ export interface TerminalContext {
   tonight?: (p: ShellPlayer) => { line: StatLine | null; fpts: number | null; label: React.ReactNode } | null;
   /** Sample data: `cd` keeps `?demo` on the desks it opens. */
   demo?: boolean;
+  /** The writes this desk makes for its team: each says what it would do first, and sends after y. */
+  writes?: TerminalWrites;
+  /** The players a macro names on this desk, for a day of its week (null: the week as a whole). */
+  macro?: (m: Macro, day: number | null) => MacroAnswer;
+  /** The free agents: whether the desk has read them, and a way to read them (adds and `@fa` need them). */
+  market?: { ready: boolean; load: () => void };
+}
+
+/** A lineup command on one day. */
+export type LineupOp = { kind: "swap"; a: ShellPlayer; b: ShellPlayer } | { kind: "start"; p: ShellPlayer } | { kind: "bench"; p: ShellPlayer };
+
+/** The Week desk's writes (step 2): each plans against what the desk holds now. */
+export interface TerminalWrites {
+  teamId: number;
+  /** `day` is the cwd's day; null on the week, which means today. */
+  lineup: (op: LineupOp, day: number | null) => WriteAnswer;
+  /** An add, with the drop it rides on; on a later day it is scheduled for that day. */
+  add: (fa: ShellPlayer, drop: ShellPlayer | null, day: number | null) => WriteAnswer;
+  drop: (p: ShellPlayer) => WriteAnswer;
+}
+
+/** What a write will do, printed above its y/N, and the send that makes it. */
+export interface WritePlan {
+  /** "Paint Beasts · lineup · Tue 11/10" */
+  head: string;
+  rows: React.ReactNode;
+  /** Lines under the rows: when it counts, the adds it uses, what it does to the week. */
+  notes: React.ReactNode[];
+  /** Makes it, reading what the desk holds at that moment; resolves with what to print. */
+  send: () => Promise<WriteResult>;
+}
+
+export interface WriteResult {
+  ok: boolean;
+  message: string;
+}
+
+export type WriteAnswer = WritePlan | { error: string } | { loading: string };
+
+/** One player a macro names, with why. */
+export interface MacroPick {
+  player: ShellPlayer;
+  note: string;
+}
+
+export type MacroAnswer = { picks: MacroPick[]; about: string } | { error: string } | { loading: string };
+
+/** Where a write is: waiting on y/N, going to ESPN, done, or not sent. */
+export interface WriteState {
+  plan: WritePlan;
+  /** The team it was planned for: it sends only while that team's desk is on screen. */
+  teamId: number;
+  phase: "ask" | "sending" | "sent" | "refused" | "cancelled" | "dry";
+  /** What was typed at the y/N ("y", "n", nothing), or "-y". */
+  answer?: string;
+  message?: string;
+  /** How long the send took. */
+  ms?: number;
 }
 
 /** One command run: its prompt, what was typed, and what it printed. */
@@ -71,6 +129,10 @@ interface TerminalStore {
   /** A day `cd` asked for on a week that wasn't on screen yet: its desk turns to it when it opens. */
   pendingDay: { teamId: number; key: string } | null;
   contexts: Array<{ key: string; ctx: TerminalContext }>;
+  /** Writes by id, as their entries print them (not kept between visits). */
+  writes: Record<number, WriteState>;
+  /** The write the next line answers ([y/N]); null when the line is a command. */
+  ask: number | null;
   setOpen: (open: boolean) => void;
   focus: () => void;
   setFocused: (focused: boolean) => void;
@@ -84,6 +146,9 @@ interface TerminalStore {
   setPendingDay: (pending: { teamId: number; key: string } | null) => void;
   register: (key: string, ctx: TerminalContext) => void;
   unregister: (key: string) => void;
+  /** A new write needs its plan and phase; a later patch changes what it names. */
+  setWrite: (id: number, patch: Partial<WriteState>) => void;
+  setAsk: (id: number | null) => void;
 }
 
 let nextId = 1;
@@ -107,6 +172,8 @@ export const useTerminal = create<TerminalStore>()(
       prev: null,
       pendingDay: null,
       contexts: [],
+      writes: {},
+      ask: null,
       setOpen: (open) => set((s) => (open ? { open, focusTick: s.focusTick + 1, focusNext: true } : { open, focused: false })),
       focus: () => set((s) => ({ focusTick: s.focusTick + 1 })),
       setFocused: (focused) => set({ focused }),
@@ -121,6 +188,13 @@ export const useTerminal = create<TerminalStore>()(
       setPendingDay: (pendingDay) => set({ pendingDay }),
       register: (key, ctx) => set((s) => ({ contexts: [...s.contexts.filter((c) => c.key !== key), { key, ctx }] })),
       unregister: (key) => set((s) => ({ contexts: s.contexts.filter((c) => c.key !== key) })),
+      setWrite: (id, patch) =>
+        set((s) => {
+          const cur = s.writes[id];
+          if (!cur && !(patch.plan && patch.phase)) return s;
+          return { writes: { ...s.writes, [id]: { ...cur, ...patch } as WriteState } };
+        }),
+      setAsk: (ask) => set({ ask }),
     }),
     {
       name: "cv.terminal",

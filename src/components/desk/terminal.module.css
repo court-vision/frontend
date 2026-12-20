@@ -226,6 +226,12 @@
   margin: 0 1ch;
 }
 
+/* A write's question on the line you type on: the answer goes after it. */
+.ask {
+  color: var(--text);
+  margin-right: 1ch;
+}
+
 /* The line you type on. A real input sits under a drawn copy so the cursor can be a block. */
 .inputLine {
   display: flex;
@@ -307,6 +313,22 @@
   gap: 2px 1ch;
   padding: 2px 0 2px 2ch;
   max-width: 120ch;
+}
+
+/* A macro's players: one a line, their notes lined up. */
+.menuCol {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  justify-content: start;
+}
+
+.menuCol .opt {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  column-gap: 2ch;
+  /* Buttons centre their text; the numbers and names line up on the left. */
+  text-align: left;
 }
 
 .opt {

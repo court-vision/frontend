@@ -47,6 +47,51 @@ export interface ShellPlayer {
   where: "roster" | "opp" | "fa";
 }
 
+// ---------------------------------------------------------------------------
+// Macros
+// ---------------------------------------------------------------------------
+
+/** A word that names players for you: `@out` is your players ruled out for the day. */
+export interface MacroDef {
+  name: string;
+  /** `@fa:N` takes a count. */
+  counted?: boolean;
+  about: string;
+  example: string;
+}
+
+export const MACROS: readonly MacroDef[] = [
+  { name: "fa", counted: true, about: "the top N free agents, by what each adds to your week", example: "add @fa:5" },
+  { name: "worst", about: "the engine's drop: lowest rest-of-season value, not protected", example: "drop @worst" },
+  { name: "out", about: "your players ruled out for the day", example: "bench @out" },
+  { name: "idle", about: "your starters with no game that day", example: "swap @idle @bench" },
+  { name: "bench", about: "your bench players with a game that day", example: "start @bench" },
+  { name: "opp", about: "the other side's roster", example: "stats @opp" },
+];
+
+/** `@fa` alone lists this many; `@fa:N` no more than the cap. */
+export const FA_DEFAULT = 10;
+export const FA_MAX = 25;
+
+export interface Macro {
+  name: string;
+  /** `@fa:5` is 5; null for a macro that takes no count. */
+  n: number | null;
+  /** As typed. */
+  word: string;
+}
+
+/** The macro a word is, or null: `@fa:5`, `@worst`. An unknown `@word` is null too. */
+export function parseMacro(word: string): Macro | null {
+  const m = /^@([a-z]+)(?::(\d+))?$/i.exec(word.trim());
+  if (!m) return null;
+  const def = MACROS.find((d) => d.name === m[1].toLowerCase());
+  if (!def) return null;
+  if (m[2] != null && !def.counted) return null;
+  const n = def.counted ? Math.min(FA_MAX, Math.max(1, m[2] != null ? Number(m[2]) : FA_DEFAULT)) : null;
+  return { name: def.name, n, word: word.trim() };
+}
+
 /** Lower case with the accents gone, so "jok" finds Jokić and "sengun" Şengün. */
 export function fold(s: string): string {
   return s
@@ -197,7 +242,11 @@ export function childrenOf(world: ShellWorld, place: Place): Array<{ name: strin
   }
 }
 
-/** A line's words: spaces split them, and "double" or 'single' quotes keep one together. */
+/**
+ * A line's words: spaces split them, and "double" or 'single' quotes keep one together. A quote
+ * opens only where a word starts; inside a word it is a letter, so De'Aaron Fox and what's stay
+ * as typed.
+ */
 export function tokenize(line: string): string[] {
   const out: string[] = [];
   let cur = "";
@@ -207,7 +256,7 @@ export function tokenize(line: string): string[] {
     if (quote) {
       if (ch === quote) quote = null;
       else cur += ch;
-    } else if (ch === '"' || ch === "'") {
+    } else if ((ch === '"' || ch === "'") && !cur) {
       quote = ch;
       any = true;
     } else if (/\s/.test(ch)) {
@@ -263,10 +312,15 @@ export interface Completion {
   /** Where the word Tab replaces starts in the line. */
   start: number;
   candidates: Candidate[];
+  /** A macro's players: numbered, so listed one under another. */
+  column?: boolean;
 }
 
-/** What each command takes, for Tab. */
-export type ArgKind = "path" | "player" | "command" | "none";
+/**
+ * What each command takes, for Tab: a path, one player (any the desk shows), your players (one or
+ * two, with macros and flags), an add (a free agent, then `drop` and one of yours), a command.
+ */
+export type ArgKind = "path" | "player" | "roster" | "add" | "command" | "none";
 
 export interface CompleteInput {
   line: string;
@@ -274,10 +328,63 @@ export interface CompleteInput {
   world: ShellWorld;
   cwd: readonly string[];
   players: readonly ShellPlayer[];
+  /** The players a whole macro names, to walk with Tab ("@fa:5" its five); null where it names none. */
+  macroPicks?: (word: string) => Candidate[] | null;
+}
+
+/** The write commands' flags, for Tab. */
+export const WRITE_FLAGS: ReadonlyArray<{ flag: string; note: string }> = [
+  { flag: "-y", note: "send without asking" },
+  { flag: "--yes", note: "send without asking" },
+  { flag: "--dry", note: "say what it would do, send nothing" },
+];
+
+/** Macro names that start with `word` ("@f" offers @fa), or a whole macro's players. */
+function macroCompletion(word: string, start: number, picks?: CompleteInput["macroPicks"]): Completion | null {
+  if (parseMacro(word)) {
+    const list = picks?.(word) ?? null;
+    if (list?.length) return { start, candidates: list, column: true };
+  }
+  const q = word.toLowerCase();
+  const candidates = MACROS.filter((m) => `@${m.name}`.startsWith(q) && `@${m.name}` !== q).map((m) => ({
+    value: `@${m.name}`,
+    label: m.counted ? `@${m.name}:N` : `@${m.name}`,
+    note: m.about,
+  }));
+  return candidates.length ? { start, candidates } : null;
+}
+
+/**
+ * The name being typed at the end of a line that may already hold whole names: the words after the
+ * last whole name, flag, macro or `drop`, or the fewest last words that still name someone, so
+ * "maxey wh" completes "wh". Null when nothing names anyone.
+ */
+function nameCompletion(line: string, from: number, pool: readonly ShellPlayer[]): Completion | null {
+  const tokens = [...line.slice(from).matchAll(/\S+/g)].map((m) => ({ text: m[0], at: from + (m.index ?? 0) }));
+  if (!tokens.length || /\s$/.test(line)) return null;
+  const names = new Set(pool.map((p) => fold(p.name)));
+  let i = 0;
+  // Whole names typed (or put there by Tab) before the one being typed.
+  while (i < tokens.length - 1) {
+    let j = 0;
+    for (let k = tokens.length - 1; k > i; k--) {
+      if (names.has(fold(tokens.slice(i, k).map((x) => x.text).join(" ")))) {
+        j = k;
+        break;
+      }
+    }
+    if (!j) break;
+    i = j;
+  }
+  for (let s = i; s < tokens.length; s++) {
+    const hits = matchPlayers(pool, tokens.slice(s).map((x) => x.text).join(" "));
+    if (hits.length) return { start: tokens[s].at, candidates: hits.slice(0, 12).map((p) => ({ value: `${p.name} `, label: p.name, note: playerNote(p) })) };
+  }
+  return null;
 }
 
 /** What Tab offers for the end of the line, or null for nothing. */
-export function complete({ line, commands, world, cwd, players }: CompleteInput): Completion | null {
+export function complete({ line, commands, world, cwd, players, macroPicks }: CompleteInput): Completion | null {
   const lead = line.length - line.trimStart().length;
   const body = line.slice(lead);
   const space = body.search(/\s/);
@@ -299,7 +406,33 @@ export function complete({ line, commands, world, cwd, players }: CompleteInput)
     return candidates.length ? { start: argStart, candidates } : null;
   }
 
+  if (cmd.arg === "roster" || cmd.arg === "add") {
+    const wordStart = argStart + Math.max(0, arg.lastIndexOf(" ") + 1);
+    const word = line.slice(wordStart);
+    if (word.startsWith("-")) {
+      const candidates = WRITE_FLAGS.filter((f) => f.flag.startsWith(word) && f.flag !== word).map((f) => ({ value: `${f.flag} `, label: f.flag, note: f.note }));
+      return candidates.length ? { start: wordStart, candidates } : null;
+    }
+    if (word.startsWith("@")) return macroCompletion(word, wordStart, macroPicks);
+    // The names start after the last flag, macro or (for an add) `drop`.
+    let from = argStart;
+    let afterDrop = false;
+    for (const m of arg.matchAll(/\S+/g)) {
+      const end = argStart + (m.index ?? 0) + m[0].length;
+      if (end >= line.length) break;
+      const w = m[0];
+      if (w.startsWith("-") || w.startsWith("@")) from = end;
+      else if (cmd.arg === "add" && fold(w) === "drop") {
+        from = end;
+        afterDrop = true;
+      }
+    }
+    const pool = players.filter((p) => (cmd.arg === "add" && !afterDrop ? p.where === "fa" : p.where === "roster"));
+    return nameCompletion(line, from, pool);
+  }
+
   if (cmd.arg === "player") {
+    if (arg.startsWith("@")) return macroCompletion(arg, argStart, macroPicks);
     const candidates = matchPlayers(players, arg)
       .slice(0, 12)
       .map((p) => ({ value: p.name, label: p.name, note: playerNote(p) }));
@@ -309,6 +442,8 @@ export function complete({ line, commands, world, cwd, players }: CompleteInput)
   // A path: the last word, completed within the folder its part before the last "/" names.
   const wordStart = argStart + Math.max(0, arg.lastIndexOf(" ") + 1);
   const word = line.slice(wordStart);
+  // `ls @out` lists a macro: Tab names the macros (its players are for the commands that take one).
+  if (cmd.name === "ls" && word.startsWith("@")) return macroCompletion(word, wordStart);
   const slash = word.lastIndexOf("/");
   const dirPart = slash >= 0 ? word.slice(0, slash + 1) : "";
   const namePart = fold(slash >= 0 ? word.slice(slash + 1) : word);
