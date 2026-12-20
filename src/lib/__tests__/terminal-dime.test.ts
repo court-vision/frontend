@@ -277,6 +277,27 @@ describe("asking", () => {
     expect(f.run().error).toBeNull();
   });
 
+  test("⌃C while the chat is made: nothing is asked, and -c keeps the chat it had", async () => {
+    const controller = new AbortController();
+    const f = fake({
+      last: 7,
+      create: async () => {
+        controller.abort();
+        return 42;
+      },
+    });
+    await askDime({ follow: false, question: "q" }, f.io, controller.signal);
+    expect(f.turns).toEqual([]);
+    expect(f.run().asked).toBe(false);
+    expect(f.last()).toBe(7);
+  });
+
+  test("a question that went is asked, so a stop after it still lands on the AI desk", async () => {
+    const f = fake();
+    await askDime({ follow: false, question: "q" }, f.io, new AbortController().signal);
+    expect(f.run().asked).toBe(true);
+  });
+
   test("⌃C: nothing more reaches the run, and the stopper's phase stands", async () => {
     const controller = new AbortController();
     const f = fake({

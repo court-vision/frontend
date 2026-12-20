@@ -9,6 +9,7 @@
  */
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { weekdayTime } from "@/components/week/format";
 import { aiMessage } from "@/hooks/useAi";
 import { useViewerZone } from "@/hooks/useViewerZone";
@@ -34,7 +35,7 @@ import {
   type DimeRun,
 } from "@/lib/terminal-dime";
 import type { AiAskBlock, AiBlock, AiChart, AiPlace, AiProposal, AiTable } from "@/types/ai";
-import { AI_DESK } from "./routes";
+import { AI_DESK, isDeskDemo } from "./routes";
 import { Acc, B, D, Dn, Err, L, Mid, Tbl, V } from "./terminal-pieces";
 import { useTerminal } from "./useTerminal";
 import type { Command, Shell } from "./terminal-commands";
@@ -155,7 +156,8 @@ export const dime: Command = {
     const parsed = parseDime(rest);
     if ("error" in parsed) return <Err cmd="dime">{parsed.error}</Err>;
     const label = sh.ctx?.label ?? (sh.cwd.length ? sh.cwd.join(" · ") : "your teams");
-    const demo = !!sh.ctx?.demo;
+    // A demo desk that registers no context (Team, Scout) is a demo all the same: nothing is sent
+    const demo = sh.ctx?.demo ?? isDeskDemo(window.location.pathname, new URLSearchParams(window.location.search));
     const id = ++runSeq;
     useTerminal.getState().setDime(id, newDimeRun({ question: parsed.question, follow: parsed.follow, label, demo }));
     void runDime(id, {
@@ -174,11 +176,20 @@ export const dime: Command = {
 // What it prints
 // ---------------------------------------------------------------------------
 
-/** A link to the chat on the AI desk (the desk itself while there is no chat yet). */
+/**
+ * A link to the chat on the AI desk (the desk itself while there is no chat yet). On the AI desk
+ * itself a plain link: the desk reads its address when it opens, so it has to open again.
+ */
 function Desk({ run, children }: { run: DimeRun; children: React.ReactNode }) {
+  const pathname = usePathname();
   if (run.demo) return <>{children}</>;
-  return (
-    <Link href={run.conversationId != null ? `${AI_DESK}?c=${run.conversationId}` : AI_DESK} className={t.who}>
+  const href = run.conversationId != null ? `${AI_DESK}?c=${run.conversationId}` : AI_DESK;
+  return pathname === AI_DESK ? (
+    <a href={href} className={t.who}>
+      {children}
+    </a>
+  ) : (
+    <Link href={href} className={t.who}>
       {children}
     </Link>
   );
@@ -379,9 +390,9 @@ function Foot({ run }: { run: DimeRun }) {
         </L>
       );
     case "stopped":
-      return run.demo ? (
+      return run.demo || !run.asked ? (
         <L>
-          <D>  ^C · stopped</D>
+          <D>{run.demo ? "  ^C · stopped" : "  ^C · stopped before asking: nothing was sent"}</D>
         </L>
       ) : (
         <L>

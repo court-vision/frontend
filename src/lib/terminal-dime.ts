@@ -49,10 +49,12 @@ export interface DimeRun {
   done: AiTurnDone | null;
   /** A line under the head, such as a follow-up that found no chat to follow. */
   note: string | null;
+  /** The question went to the server: from here on the server finishes it, whatever the pane does. */
+  asked: boolean;
 }
 
 export function newDimeRun(o: { question: string; follow: boolean; label: string; demo: boolean }): DimeRun {
-  return { ...o, conversationId: null, phase: "starting", items: [], status: "Thinking", error: null, done: null, note: null };
+  return { ...o, conversationId: null, phase: "starting", items: [], status: "Thinking", error: null, done: null, note: null, asked: false };
 }
 
 /** Still answering: the pane shows what it is doing, and ⌃C stops reading it. */
@@ -109,13 +111,13 @@ export async function askDime(o: { follow: boolean; question: string }, io: Dime
   let conversationId = o.follow ? io.last() : null;
   try {
     if (o.follow && conversationId == null) io.update((r) => ({ ...r, note: "no earlier chat from here, so this starts one" }));
-    if (conversationId == null) {
-      conversationId = await io.create();
-      io.remember(conversationId);
-    }
+    if (conversationId == null) conversationId = await io.create();
     const chat = conversationId;
     io.update((r) => ({ ...r, conversationId: chat }));
+    // ⌃C before the question went: nothing was asked, and -c keeps following the chat it had
     if (signal.aborted) return chat;
+    io.remember(chat);
+    io.update((r) => ({ ...r, asked: true }));
     await io.stream(chat, (e) => {
       if (!signal.aborted) io.update((r) => dimeEvent(r, e));
     }, signal);
