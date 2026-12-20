@@ -6,5 +6,5 @@ export const contentType = "image/png";
 /** The iPhone and iPad Home Screen icon: full bleed, since iOS rounds the corners itself (a transparent corner
  *  would show black). */
 export default function AppleIcon() {
-  return appIcon({ size: 180, rounded: false, glyph: 280 / 512 });
+  return appIcon({ size: 180, rounded: false, mark: 0.8 });
 }

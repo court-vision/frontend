@@ -10,18 +10,9 @@
 }
 
 .mark {
+  display: inline-flex;
   align-self: flex-start;
-  font-family: var(--font-outfit), var(--desk-sans), sans-serif;
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.05em;
-  line-height: 1;
-  color: var(--text);
   text-decoration: none;
-}
-
-.accent {
-  color: var(--accent);
 }
 
 .body {

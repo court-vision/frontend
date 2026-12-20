@@ -143,6 +143,9 @@
   --strip-blur: 0px;
   --today-edge-l: none;
   --today-edge-r: none;
+  --logo-bulb: #f3ede5;
+  --logo-bulb-accent: #f5a524;
+  --logo-gray: #6e7177;
   color-scheme: light;
 }
 
@@ -704,6 +707,50 @@
   --spectrum-halo: 0;
 }
 
+/*
+ * The logo (brand/Logo.tsx). Its plate is black in every theme, so its bulbs
+ * and rim are the ink and accent of the dark side of the theme's pair, and its
+ * shadow is the theme's own --accent. --logo-gray is VISION beside the neutral
+ * mark on the pages outside the app (landing, sign-in): a mid gray on a light
+ * page, a light one on a dark page. Paper's (Ember's bulbs) are in the base.
+ */
+.tokens[data-theme="ember"] {
+  --logo-bulb: #f3ede5;
+  --logo-bulb-accent: #f5a524;
+}
+
+.tokens[data-theme="noon"],
+.tokens[data-theme="midnight"] {
+  --logo-bulb: #e8eef8;
+  --logo-bulb-accent: #5cc8ff;
+}
+
+.tokens[data-theme="chalk"],
+.tokens[data-theme="blacktop"] {
+  --logo-bulb: #f3f4f0;
+  --logo-bulb-accent: #d4f53c;
+}
+
+.tokens[data-theme="harvest"],
+.tokens[data-theme="hearth"] {
+  --logo-bulb: #fbeee4;
+  --logo-bulb-accent: #ff9a52;
+}
+
+.tokens[data-theme="peppermint"],
+.tokens[data-theme="evergreen"] {
+  --logo-bulb: #f1f7f2;
+  --logo-bulb-accent: #f3c552;
+}
+
+.tokens[data-theme="ember"],
+.tokens[data-theme="midnight"],
+.tokens[data-theme="blacktop"],
+.tokens[data-theme="hearth"],
+.tokens[data-theme="evergreen"] {
+  --logo-gray: #a4a8ae;
+}
+
 /* Chalk prints its status line in reverse, light ink on black. */
 .tokens[data-theme="chalk"] .status {
   --text: #f7f7f5;
@@ -727,7 +774,7 @@
 
 /*
  * Peppermint and Evergreen: the candy stripe on the wordmark's second word
- * (.markCane: the bar's, the landing page's and the sign-in page's), on the tab
+ * (.markCane: the desk bar's; pages outside the app wear the neutral logo), on the tab
  * you are on and around the main buttons. The stripe is never under text: a
  * button keeps its plain fill and wears the stripe as its rim. The wordmark is
  * the stripe itself, so it carries an outline (--mark-edge) that keeps its
@@ -899,22 +946,13 @@
   flex-shrink: 0;
 }
 
-/* The old UI's wordmark (CommandStrip): Outfit at its heaviest, tracked tight, VISION in the accent. */
+/* The logo (brand/Logo.tsx): the scoreboard mark in the theme's colors, then COURTVISION. */
 .mark {
   display: flex;
   align-items: center;
-  padding-top: 1px;
-  font-family: var(--font-outfit), var(--desk-sans), sans-serif;
+  gap: 9px;
   font-size: 16px;
-  font-weight: 800;
-  letter-spacing: -0.05em;
-  line-height: 1;
-  color: var(--text);
   text-decoration: none;
-}
-
-.markAccent {
-  color: var(--accent);
 }
 
 /*
@@ -942,13 +980,7 @@
   flex-shrink: 0;
 }
 
-/* Phones show the initials instead. */
-.markCompact {
-  display: none;
-  font-size: 20px;
-}
-
-/* Phones: the initials alone; the link's label keeps the name for screen readers. */
+/* Phones: the mark alone; the link's label keeps the name for screen readers. */
 @media (max-width: 767.98px) {
   .markText {
     position: absolute;
@@ -957,10 +989,6 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-
-  .markCompact {
-    display: inline-flex;
   }
 }
 

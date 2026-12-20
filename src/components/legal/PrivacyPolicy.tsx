@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Logo } from "@/components/brand/Logo";
 import s from "./legal.module.css";
 
 /** Where privacy questions and deletion requests go. */
@@ -16,9 +17,7 @@ export function PrivacyPolicy() {
     <div className={s.page}>
       <header className={s.top}>
         <Link href="/" className={s.mark} aria-label="Court Vision home">
-          <span aria-hidden>
-            COURT<span className={s.accent}>VISION</span>
-          </span>
+          <Logo mark={34} word={19} neutral />
         </Link>
       </header>
       <main className={s.doc}>
