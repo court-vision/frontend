@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
-import { BarChart3, ChevronLeft, Radio, Repeat2, Shield, ShieldOff, Undo2, UserMinus, X } from "lucide-react";
+import { BarChart3, ChevronLeft, PinOff, Radio, Repeat2, Shield, ShieldOff, Undo2, UserMinus, X } from "lucide-react";
 import { slotName } from "@/lib/lineup-editor";
 import { faValue } from "@/lib/live-prices";
 import type { SourcePlayer, WeekDay } from "@/lib/week-grid";
@@ -107,6 +107,15 @@ interface MoveMenuProps extends Anchored {
   onStats?: () => void;
   /** Protecting him (the roster lock); omitted where it can't be set (no ESPN team). */
   protect?: MoveMenuProtect | null;
+  /** Dime's pin on him that day, to take off; omitted when he has none. */
+  pin?: MoveMenuPin | null;
+}
+
+/** The move menu's unpin item: Dime pinned him that day, so auto-lineup leaves him in his slot. */
+export interface MoveMenuPin {
+  /** That request is out. */
+  busy: boolean;
+  onClear: () => void;
 }
 
 /** The move menu's protect item: a protected player is never dropped, or suggested as a drop. */
@@ -146,6 +155,7 @@ export function MoveMenu({
   drop = null,
   onStats,
   protect = null,
+  pin = null,
   ...shell
 }: MoveMenuProps) {
   const staged = !!drop?.staged;
@@ -282,6 +292,15 @@ export function MoveMenu({
                 <span className={dk.sub}>{protect.on ? " · droppable again" : " · never dropped"}</span>
               </span>
               {inline ? null : <span className={dk.kbd}>K</span>}
+            </Command.Item>
+          ) : null}
+          {pin ? (
+            <Command.Item value="unpin" className={dk.menuItem} onSelect={pin.onClear} disabled={pin.busy}>
+              <PinOff size={14} style={{ color: "var(--text-2)" }} />
+              <span className={dk.grow}>
+                Unpin him
+                <span className={dk.sub}> · auto-lineup can move him again</span>
+              </span>
             </Command.Item>
           ) : null}
           {onStats ? (

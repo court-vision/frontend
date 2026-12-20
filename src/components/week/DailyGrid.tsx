@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, memo, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LayoutGroup, motion } from "motion/react";
 import {
   DndContext,
@@ -15,7 +15,7 @@ import {
   type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { Lock, Shield, X } from "lucide-react";
+import { Lock, Pin, Shield, X } from "lucide-react";
 import { slotName } from "@/lib/lineup-editor";
 import {
   healthOf,
@@ -26,7 +26,7 @@ import {
   type WeekGrid as Grid,
 } from "@/lib/week-grid";
 import type { PickupView } from "@/lib/pickups";
-import { daySpan, holdDays, holdTag } from "@/lib/steering";
+import { daySpan, holdDays, holdTag, pinTitle, pinsByDay, rowHolds } from "@/lib/steering";
 import type { TeamHold } from "@/types/team-hold";
 import { LaneGroupRow, LaneRow, type LaneRowModel } from "./LaneRow";
 import type { LineupState } from "@/types/lineup-editor";
@@ -74,7 +74,10 @@ interface DailyGridProps {
   lanes?: ReadonlyArray<LaneRowModel>;
   /** The pickup being cancelled, while that request is out. */
   cancelling?: number | null;
-  /** Dime's holds (keep, block, override, pin): a row each under the pickups, marking the days each covers. */
+  /**
+   * Dime's holds: keep, block and override get a row each under the pickups, marking the days each
+   * covers; a pin shows on the player's own row instead, beside his name.
+   */
   holds?: ReadonlyArray<TeamHold>;
   onClearHold?: (holdId: number) => void;
   /** The hold being cleared, while that request is out. */
@@ -145,6 +148,9 @@ export function DailyGrid({
   const { slots, seats, asItStood } = grid.lineups;
   const days = grid.days;
   const wrapRef = useRef<HTMLDivElement>(null);
+  // A pin is a mark on the player's row, like the Protect shield; the other holds keep their rows.
+  const pins = useMemo(() => pinsByDay(holds, days.map((d) => d.date)), [holds, days]);
+  const listed = useMemo(() => rowHolds(holds), [holds]);
   const [hotDay, setHotDay] = useState<number | null>(null);
   // A focused day gets a whole name and the box score; the other days share what's left.
   // With no focused day, every day is collapsed and they share the whole width.
@@ -257,6 +263,7 @@ export function DailyGrid({
               peak={peak}
               locked={!!seats[i][r] && !!boards[i]?.players.find((p) => p.player_id === seats[i][r]!.player.id)?.locked}
               shielded={!!seats[i][r] && !seats[i][r]!.incoming && protectedIds.has(seats[i][r]!.player.id)}
+              pin={seats[i][r] && !seats[i][r]!.incoming ? pins[i]?.get(seats[i][r]!.player.id) ?? null : null}
               dnd={!!drag?.editable[i] && def.group !== "drop"}
               drop={dropState(i, def.key)}
               onHot={setHotDay}
@@ -342,7 +349,7 @@ export function DailyGrid({
           </div>
 
           {/* The stream lanes and scheduled pickups lead, like a calendar's all-day lane: a preview below never moves them. */}
-          {pickups.length || lanes.length || holds.length ? (
+          {pickups.length || lanes.length || listed.length ? (
             <div className={s.pickupLane}>
               {lanes.map((lane, i) => (
                 <Fragment key={lane.lane.id}>
@@ -379,7 +386,7 @@ export function DailyGrid({
               ))}
               </>
               ) : null}
-              {holds.length ? (
+              {listed.length ? (
                 <>
                   <div className={s.groupRow} role="presentation">
                     <div className={s.groupLabel}>
@@ -393,7 +400,7 @@ export function DailyGrid({
                       </span>
                     </div>
                   </div>
-                  {holds.map((h) => (
+                  {listed.map((h) => (
                     <HoldRow
                       key={h.hold_id}
                       hold={h}
@@ -724,6 +731,8 @@ interface SeatPairProps {
   locked: boolean;
   /** He is protected (the roster lock). */
   shielded: boolean;
+  /** Dime's pin on him this day (auto-lineup leaves him in his slot), if any. */
+  pin?: TeamHold | null;
   /** This day's lineup takes drags and drops. */
   dnd: boolean;
   drop: string | undefined;
@@ -784,6 +793,7 @@ export const SeatPair = memo(function SeatPair({
   peak,
   locked,
   shielded,
+  pin = null,
   dnd,
   drop,
   onHot,
@@ -879,6 +889,11 @@ export const SeatPair = memo(function SeatPair({
             </span>
             {shielded ? (
               <Shield size={11} className={s.shield} aria-label="Protected: never dropped or suggested as a drop" />
+            ) : null}
+            {pin ? (
+              <span className={s.shield} title={pinTitle(pin)}>
+                <Pin size={11} aria-label={pinTitle(pin)} />
+              </span>
             ) : null}
             {locked ? <Lock size={11} className={s.lock} aria-label="Locked: his game has started" /> : null}
           </motion.span>

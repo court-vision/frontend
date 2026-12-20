@@ -18,6 +18,7 @@ import {
 import type { SlotRowDef, WeekGrid as Grid } from "@/lib/week-grid";
 import type { PickupView } from "@/lib/pickups";
 import type { TeamHold } from "@/types/team-hold";
+import { pinsByDay, rowHolds } from "@/lib/steering";
 import type { PlayerDoor } from "@/components/desk/PlayerLink";
 import type { LineupState } from "@/types/lineup-editor";
 import { DragChip, HoldRow, PickupRow, SeatPair, parseId, type SeatDragApi } from "./DailyGrid";
@@ -184,6 +185,9 @@ export function PhoneDays({
   const { slots, seats } = grid.lineups;
   const days = grid.days;
   const wrapRef = useRef<HTMLDivElement>(null);
+  // A pin is a mark on the player's row, like the Protect shield; the other holds keep their rows.
+  const pins = useMemo(() => pinsByDay(holds, days.map((d) => d.date)), [holds, days]);
+  const listed = useMemo(() => rowHolds(holds), [holds]);
   const barRef = useRef<HTMLDivElement>(null);
   const pagerRef = useRef<HTMLDivElement>(null);
   const still = useReducedMotion();
@@ -376,6 +380,7 @@ export function PhoneDays({
             peak={peak}
             locked={!!seat && !!boards[i]?.players.find((p) => p.player_id === seat.player.id)?.locked}
             shielded={!!seat && !seat.incoming && protectedIds.has(seat.player.id)}
+            pin={seat && !seat.incoming ? pins[i]?.get(seat.player.id) ?? null : null}
             dnd={!!drag?.editable[i] && def.group !== "drop"}
             drop={undefined} // the row carries it, so the whole spot lights up
             onHot={noop}
@@ -474,7 +479,7 @@ export function PhoneDays({
         >
           {days.map((d, i) => (
             <div key={d.date} className={s.page} role="grid" aria-label={`${d.dow} ${monthDay(d.date)}`} inert={i !== day}>
-              {pickups.length || lanes.length || holds.length ? (
+              {pickups.length || lanes.length || listed.length ? (
                 <div className={s.pickupLane}>
                   {lanes.map((lane, k) => (
                     <Fragment key={lane.lane.id}>
@@ -511,7 +516,7 @@ export function PhoneDays({
                       ))}
                     </>
                   ) : null}
-                  {holds.length ? (
+                  {listed.length ? (
                     <>
                       <div className={s.groupRow} role="presentation">
                         <div className={s.groupLabel}>
@@ -523,7 +528,7 @@ export function PhoneDays({
                           <span className={dk.sub}>holds auto-lineup and the lanes plan with · × clears one</span>
                         </div>
                       </div>
-                      {holds.map((h) => (
+                      {listed.map((h) => (
                         <HoldRow
                           key={h.hold_id}
                           hold={h}

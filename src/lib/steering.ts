@@ -96,6 +96,30 @@ export function holdDays(hold: Pick<TeamHold, "starts_on" | "ends_on">, dates: r
 }
 
 /**
+ * The holds that get a row of their own in the Week desk's Dime group: keep, block and override.
+ * A pin is shown on the player's own row instead, beside his name like the Protect shield
+ * (James, 2026-12-20: a row for each pin was too much).
+ */
+export function rowHolds(holds: readonly TeamHold[]): readonly TeamHold[] {
+  return holds.some((h) => h.kind === "pin") ? holds.filter((h) => h.kind !== "pin") : holds;
+}
+
+/** Each of `dates`' pins (ISO, a week's days, by index): the player's ESPN id to his pin that day. */
+export function pinsByDay(holds: readonly TeamHold[], dates: readonly string[]): ReadonlyMap<number, TeamHold>[] {
+  const out = dates.map(() => new Map<number, TeamHold>());
+  for (const h of holds) {
+    if (h.kind !== "pin") continue;
+    for (const i of holdDays(h, dates)) if (!out[i].has(h.player.espn_id)) out[i].set(h.player.espn_id, h);
+  }
+  return out;
+}
+
+/** A pin beside a player's name, in words: what it does, on which days, and Dime's reason. */
+export function pinTitle(pin: Pick<TeamHold, "starts_on" | "ends_on" | "reason">): string {
+  return `Pinned ${daySpan(pin.starts_on, pin.ends_on)}: auto-lineup leaves him in his slot · ${pin.reason}`;
+}
+
+/**
  * The team's holds list can change without this tab, so the Week desk keeps reading it: Dime can
  * add to it (`enabled`: the account is on the AI desk), or it has a hold on it, which can be
  * cleared from another tab or reach its last day. An empty list nobody can add to is read once.

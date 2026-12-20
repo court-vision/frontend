@@ -2095,6 +2095,14 @@ export function WeekTerminal({
 
   // A player's menu: beside his spot, or (a phone's daily lineups) a drawer under his row. From his
   // moves, Replace opens the free agents in the same place, and Back returns to his moves.
+  // Dime's pin on the menu's player that day: the menu offers to take it off (the grid shows it by his name).
+  const menuDate = menu && grid ? grid.days[menu.day]?.date ?? null : null;
+  const menuPin =
+    menuPlayer && menuDate
+      ? data.holds.find(
+          (h) => h.kind === "pin" && h.player.espn_id === menuPlayer.id && h.starts_on <= menuDate && menuDate <= h.ends_on
+        ) ?? null
+      : null;
   const playerMenu =
     menu?.type === "move" && menuPlayer && moveInfo ? (
       <MoveMenu
@@ -2142,6 +2150,17 @@ export function WeekTerminal({
                 busy: data.protecting != null,
                 onToggle: () => {
                   toggleProtect(menuPlayer.id);
+                  closeMenu();
+                },
+              }
+            : null
+        }
+        pin={
+          menuPin
+            ? {
+                busy: data.clearingHold != null,
+                onClear: () => {
+                  data.clearHold(menuPin.hold_id);
                   closeMenu();
                 },
               }
