@@ -245,7 +245,11 @@
 .primary {
   background: var(--accent);
   color: var(--accent-ink);
-  box-shadow: var(--glow);
+  box-shadow: var(--raise-1, var(--glow));
+}
+
+.primary:active {
+  transform: var(--btn-press);
 }
 
 .primary:hover {
@@ -385,7 +389,7 @@
   border-radius: calc(10px * var(--round, 1));
   overflow: hidden;
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line-2), 0 40px 80px -40px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 1px var(--line-2), var(--raise-2, 0 40px 80px -40px rgba(0, 0, 0, 0.45));
 }
 
 .shotImg {
@@ -710,4 +714,13 @@
     transform: none;
     transition: none;
   }
+}
+
+/* Neutral dark lifts its desks' middles off a charcoal frame; signed out, the page keeps the charcoal
+   ground, where the court's pool of light already does that. */
+:global(.tokens[data-theme="neutral-dark"]) .page {
+  --bg: #1a1b1e;
+  --surface: #212226;
+  --raised: #26272b;
+  --line: #34363b;
 }

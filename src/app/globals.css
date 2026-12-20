@@ -14,8 +14,8 @@
   }
 
   body {
-    /* Midnight, the default theme, under the frame (iOS overscroll, first paint). */
-    background: #0f1729;
+    /* Neutral dark, the default theme, under the frame (iOS overscroll, first paint). */
+    background: #1a1b1e;
     overscroll-behavior-y: none;
   }
 

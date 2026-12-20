@@ -13,7 +13,7 @@ interface DeskThemeStore {
   toggle: () => void;
 }
 
-/** One theme for every desk, remembered per browser. Midnight until storage says otherwise. */
+/** One theme for every desk, remembered per browser. The default (Neutral dark) until storage says otherwise. */
 export const useDeskTheme = create<DeskThemeStore>()(
   persist(
     (set) => ({

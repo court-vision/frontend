@@ -22,6 +22,7 @@
   box-shadow: 6px 6px 0 var(--accent);
 }
 
+:global([data-theme="neutral-dark"]) .glance,
 :global([data-theme="midnight"]) .glance,
 :global([data-theme="ember"]) .glance,
 :global([data-theme="blacktop"]) .glance,

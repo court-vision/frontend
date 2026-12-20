@@ -6,7 +6,7 @@
 .mark {
   --lm-bulb: var(--logo-bulb, #e8eef8);
   --lm-accent: var(--logo-bulb-accent, #5cc8ff);
-  --lm-shadow: var(--accent, #5cc8ff);
+  --lm-shadow: var(--logo-shadow, var(--accent, #5cc8ff));
   display: block;
   flex-shrink: 0;
 }
@@ -37,8 +37,9 @@
   white-space: nowrap;
 }
 
+/* The theme's accent, or the gray the Neutral pair sets (its accent is its ink). */
 .vision {
-  color: var(--accent);
+  color: var(--logo-vision, var(--accent));
 }
 
 .visionNeutral {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DESK_THEMES, themeChristmas, themeLeaves, themePair, themeScheme } from "@/components/desk/themes";
+import { DEFAULT_DARK, DEFAULT_LIGHT, DESK_THEMES, themeChristmas, themeLeaves, themePair, themeScheme } from "@/components/desk/themes";
 
 const DESK = join(import.meta.dir, "..", "..", "components", "desk");
 const CSS = readFileSync(join(DESK, "desk.module.css"), "utf8");
@@ -37,6 +37,17 @@ describe("the desk themes", () => {
     expect(missing).toEqual([]);
   });
 
+  test("a light theme lays a band under the Home Screen app's white clock, with and without the desk bar", () => {
+    const start = CSS.indexOf("@media (display-mode: standalone)");
+    const block = CSS.slice(start, CSS.indexOf("\n}", start));
+    const lists = [...block.matchAll(/\.root:is\(([^)]*)\)/g)].map((m) => m[1]);
+    expect(lists.length).toBe(2);
+    for (const list of lists) {
+      const missing = DESK_THEMES.filter((t) => t.scheme === "light" && !list.includes(`[data-theme="${t.id}"]`)).map((t) => t.id);
+      expect(missing).toEqual([]);
+    }
+  });
+
   test("a pair wears its trim on both sides, so T never takes the leaves or the snow away", () => {
     for (const t of DESK_THEMES) {
       expect(themeLeaves(themePair(t.id))).toBe(themeLeaves(t.id));
@@ -64,6 +75,13 @@ describe("the desk themes", () => {
       expect(face(themePair(t.id))).toBe(face(t.id));
       if (face(t.id)) for (const token of ["--display-scale", "--display-weight", "--display-track"]) expect(block(t.id)).toContain(`${token}:`);
     }
-    expect(DESK_THEMES.filter((t) => face(t.id)).map((t) => t.id)).toEqual(["peppermint", "evergreen"]);
+    expect(DESK_THEMES.filter((t) => face(t.id)).map((t) => t.id)).toEqual(["neutral-light", "neutral-dark", "peppermint", "evergreen"]);
+  });
+
+  test("the default pair is Neutral, first in the menu: a first visit opens in Neutral dark", () => {
+    expect(DEFAULT_DARK).toBe("neutral-dark");
+    expect(DEFAULT_LIGHT).toBe("neutral-light");
+    expect(themePair(DEFAULT_DARK)).toBe(DEFAULT_LIGHT);
+    expect(DESK_THEMES.slice(0, 2).map((t) => t.id)).toEqual([DEFAULT_LIGHT, DEFAULT_DARK]);
   });
 });
