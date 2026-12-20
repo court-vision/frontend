@@ -19,6 +19,7 @@ import { Lock, Pin, Shield, X } from "lucide-react";
 import { slotName } from "@/lib/lineup-editor";
 import {
   healthOf,
+  menuSeated,
   type GridCell,
   type Seat,
   type SlotRowDef,
@@ -150,7 +151,8 @@ export function DailyGrid({
   const wrapRef = useRef<HTMLDivElement>(null);
   // A pin is a mark on the player's row, like the Protect shield; the other holds keep their rows.
   const pins = useMemo(() => pinsByDay(holds, days.map((d) => d.date)), [holds, days]);
-  const listed = useMemo(() => rowHolds(holds, days.map((d) => d.date)), [holds, days]);
+  const seated = useMemo(() => menuSeated(seats), [seats]);
+  const listed = useMemo(() => rowHolds(holds, days.map((d) => d.date), seated), [holds, days, seated]);
   const [hotDay, setHotDay] = useState<number | null>(null);
   // A focused day gets a whole name and the box score; the other days share what's left.
   // With no focused day, every day is collapsed and they share the whole width.

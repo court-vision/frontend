@@ -15,7 +15,7 @@ import {
   type DragStartEvent,
   type Modifier,
 } from "@dnd-kit/core";
-import type { SlotRowDef, WeekGrid as Grid } from "@/lib/week-grid";
+import { menuSeated, type SlotRowDef, type WeekGrid as Grid } from "@/lib/week-grid";
 import type { PickupView } from "@/lib/pickups";
 import type { TeamHold } from "@/types/team-hold";
 import { pinsByDay, rowHolds } from "@/lib/steering";
@@ -187,7 +187,8 @@ export function PhoneDays({
   const wrapRef = useRef<HTMLDivElement>(null);
   // A pin is a mark on the player's row, like the Protect shield; the other holds keep their rows.
   const pins = useMemo(() => pinsByDay(holds, days.map((d) => d.date)), [holds, days]);
-  const listed = useMemo(() => rowHolds(holds, days.map((d) => d.date)), [holds, days]);
+  const seated = useMemo(() => menuSeated(seats), [seats]);
+  const listed = useMemo(() => rowHolds(holds, days.map((d) => d.date), seated), [holds, days, seated]);
   const barRef = useRef<HTMLDivElement>(null);
   const pagerRef = useRef<HTMLDivElement>(null);
   const still = useReducedMotion();

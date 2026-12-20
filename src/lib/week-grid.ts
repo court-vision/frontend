@@ -402,6 +402,14 @@ export interface DailyLineups {
   asItStood: boolean[];
 }
 
+/**
+ * Each day's players whose name opens his menu (by ESPN id): not a previewed free agent, and not
+ * leaving the roster unless he is staged to drop. The Week desk's Dime pins live on those rows.
+ */
+export function menuSeated(seats: ReadonlyArray<ReadonlyArray<Seat | null>>): ReadonlySet<number>[] {
+  return seats.map((day) => new Set(day.flatMap((s) => (s && !s.incoming && (!s.outgoing || s.dropped) ? [s.player.id] : []))));
+}
+
 export interface WeekGrid {
   days: WeekDay[];
   viewDay: number;

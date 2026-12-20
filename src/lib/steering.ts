@@ -98,11 +98,21 @@ export function holdDays(hold: Pick<TeamHold, "starts_on" | "ends_on">, dates: r
 /**
  * The holds that get a row of their own in the Week desk's Dime group: keep, block and override.
  * A pin is shown on the player's own row instead, beside his name like the Protect shield
- * (James, 2026-12-20: a row for each pin was too much). A pin that covers none of the days shown
- * (`dates`, ISO; one set for a later week) keeps its row, the only place it can be seen and cleared.
+ * (James, 2026-12-20: a row for each pin was too much), and taken off from his menu. So a pin keeps
+ * its row wherever that mark can't stand in for it: when it covers none of the days shown (`dates`,
+ * ISO; one set for a later week), when the player has no seat whose menu opens on the days it covers
+ * (`seated`, each day's ESPN ids: he left the roster, or a previewed add drops him), and when another
+ * pin is the one his mark shows on each of those days.
  */
-export function rowHolds(holds: readonly TeamHold[], dates: readonly string[]): readonly TeamHold[] {
-  const onRow = (h: TeamHold) => h.kind === "pin" && holdDays(h, dates).length > 0;
+export function rowHolds(
+  holds: readonly TeamHold[],
+  dates: readonly string[],
+  seated: readonly ReadonlySet<number>[]
+): readonly TeamHold[] {
+  const shown = pinsByDay(holds, dates);
+  const id = (h: TeamHold) => h.player.espn_id;
+  const onRow = (h: TeamHold) =>
+    h.kind === "pin" && holdDays(h, dates).some((i) => shown[i].get(id(h)) === h && !!seated[i]?.has(id(h)));
   return holds.some(onRow) ? holds.filter((h) => !onRow(h)) : holds;
 }
 
