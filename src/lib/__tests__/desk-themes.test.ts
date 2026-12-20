@@ -37,6 +37,17 @@ describe("the desk themes", () => {
     expect(missing).toEqual([]);
   });
 
+  test("a light theme lays a band under the Home Screen app's white clock, with and without the desk bar", () => {
+    const start = CSS.indexOf("@media (display-mode: standalone)");
+    const block = CSS.slice(start, CSS.indexOf("\n}", start));
+    const lists = [...block.matchAll(/\.root:is\(([^)]*)\)/g)].map((m) => m[1]);
+    expect(lists.length).toBe(2);
+    for (const list of lists) {
+      const missing = DESK_THEMES.filter((t) => t.scheme === "light" && !list.includes(`[data-theme="${t.id}"]`)).map((t) => t.id);
+      expect(missing).toEqual([]);
+    }
+  });
+
   test("a pair wears its trim on both sides, so T never takes the leaves or the snow away", () => {
     for (const t of DESK_THEMES) {
       expect(themeLeaves(themePair(t.id))).toBe(themeLeaves(t.id));

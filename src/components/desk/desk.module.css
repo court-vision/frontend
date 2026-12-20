@@ -1396,6 +1396,7 @@
   }
 
   .root:is(
+      [data-theme="neutral-light"],
       [data-theme="noon"],
       [data-theme="paper"],
       [data-theme="chalk"],
@@ -1409,6 +1410,7 @@
   }
 
   .root:is(
+      [data-theme="neutral-light"],
       [data-theme="noon"],
       [data-theme="paper"],
       [data-theme="chalk"],
