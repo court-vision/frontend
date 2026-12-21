@@ -24,7 +24,7 @@ import {
   type WeekSource,
 } from "@/lib/week-grid";
 import type { StreamerPlayer } from "@/types/streamer";
-import { currentPage, useTerminal, useTerminalContext, type TerminalContext } from "@/components/desk/useTerminal";
+import { terminalDropped, useTerminalContext, type TerminalContext } from "@/components/desk/useTerminal";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import { monthDay, oppShort, tip } from "./format";
 import { DayList, WeekList } from "./terminal-list";
@@ -245,19 +245,28 @@ function TeamShell({ team, core }: { team: ShellTeam; core: TeamCore }) {
         faGain,
         dropGain: (id) => (dropFrom == null ? 0 : weekWith({ leave: { id, from: dropFrom } }) - weekNow),
         lineupGain: (day, next) => weekWith({ day, next }) - weekNow,
-        // The Week desk on this team lets go of a drop it had staged for him.
-        onDropped: (id) => currentPage(useTerminal.getState().pages)?.dropped?.(team.id, id),
+        // The Week desk on this team (on screen or not) lets go of what it had staged on him.
+        onDropped: (id) => terminalDropped(team.id, id),
         tz,
       }
     : null;
   useLayoutEffect(() => {
     shellRef.current = shellInput;
   });
+  // Once this reader lets go (the pane closed, the prompt left), a plan it made sends nothing.
+  useEffect(
+    () => () => {
+      shellRef.current = null;
+    },
+    []
+  );
 
   const failed = failure(core, team);
+  const boardsLoading = lineup.loading;
   const ctx = useMemo<TerminalContext | null>(() => {
     if (failed) return { teamId: team.id, failed };
-    if (!source || !grid) return null;
+    // Each day's ESPN lineup on its first read: a listing drawn before it would show a guessed one.
+    if (!source || !grid || boardsLoading) return null;
     const teamId = team.id;
     const tonight = (p: ShellPlayer) => {
       const today = source.todayIndex;
@@ -292,7 +301,7 @@ function TeamShell({ team, core }: { team: ShellTeam; core: TeamCore }) {
         return `team ${teamId} (${team.name}), week ${source.period}, ${when}, lineups as set on ESPN`;
       },
     };
-  }, [failed, team.id, team.name, source, grid, days, players, tz, writes, macro, market]);
+  }, [failed, team.id, team.name, source, grid, boardsLoading, days, players, tz, writes, macro, market]);
   useTerminalContext(ctx);
   return null;
 }

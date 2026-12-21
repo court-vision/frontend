@@ -63,8 +63,30 @@ export interface PageContext {
   week?: { teamId: number; setDay: (index: number | null) => void; back?: () => void };
   /** Opens a player in the page's own pane, by his ESPN id; null where the page has none for him. */
   door?: (espnId: number) => (() => void) | null;
-  /** A drop the terminal made: the page lets go of the same player's staged drop on that team. */
-  dropped?: (teamId: number, espnId: number) => void;
+  /**
+   * The page is still finding out where it is (the Week desk reading its team): a first open waits
+   * for it rather than start the prompt at its placeholder.
+   */
+  pending?: boolean;
+}
+
+type DropListener = (teamId: number, espnId: number) => void;
+const dropListeners = new Set<DropListener>();
+
+/**
+ * Hears every drop the terminal makes: each Week desk on that team (on screen, or behind a finished
+ * week) lets go of what it had staged on the player.
+ */
+export function onTerminalDrop(fn: DropListener): () => void {
+  dropListeners.add(fn);
+  return () => {
+    dropListeners.delete(fn);
+  };
+}
+
+/** A drop the terminal made, told to every Week desk listening. */
+export function terminalDropped(teamId: number, espnId: number) {
+  for (const fn of dropListeners) fn(teamId, espnId);
 }
 
 /** A lineup command on one day. */
@@ -111,6 +133,8 @@ export interface WriteState {
   plan: WritePlan;
   /** The team it was planned for: it sends only while the terminal is still in that team. */
   teamId: number;
+  /** The reader that planned it: a y/N answered after that reader let go (the pane closed) sends nothing. */
+  by?: TerminalWrites;
   phase: "ask" | "sending" | "sent" | "refused" | "cancelled" | "dry";
   /** What was typed at the y/N ("y", "n", nothing), or "-y". */
   answer?: string;

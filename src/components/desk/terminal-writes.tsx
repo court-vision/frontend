@@ -145,8 +145,9 @@ export function answerWrite(id: number, typed: string) {
     s.setWrite(id, { phase: "cancelled", answer });
     return;
   }
-  // The plan was made on a team the terminal still has to hold to send it.
-  if (currentContext(s.contexts)?.writes?.teamId !== w.teamId) {
+  // The plan was made by a reader of the team that the terminal still has to hold to send it.
+  const writes = currentContext(s.contexts)?.writes;
+  if (writes?.teamId !== w.teamId || (w.by && writes !== w.by)) {
     s.setWrite(id, { phase: "cancelled", answer, message: "the terminal let go of the team" });
     return;
   }
@@ -167,9 +168,10 @@ function WriteFlow({ id, job }: { id: number; job: Job }) {
   const busy = useTerminal((s) => Object.values(s.writes).some((w) => w.phase === "sending"));
   // The prompt left the team while the plan was still reading: it never plans (or sends) later.
   const left = useTerminal((s) => s.cwd != null && !(s.cwd[0] === WEEK_DIR && fold(s.cwd[1] ?? "") === fold(job.team.slug)));
+  const by = ctx?.writes;
   let answer: ReturnType<Job["plan"]> | null = null;
   if (!settled) {
-    const w = ctx?.writes;
+    const w = by;
     if (left) answer = { error: `the prompt left ${job.team.slug}: nothing planned, nothing sent` };
     else if (!ctx) answer = { loading: `reading ${job.team.name}'s week` };
     else if (ctx.teamId !== job.team.id) answer = { error: "the terminal moved to another team: nothing planned" };
@@ -197,16 +199,16 @@ function WriteFlow({ id, job }: { id: number; job: Job }) {
       setErrored(failed);
       return;
     }
-    if (job.flags.dry) s.setWrite(id, { plan: answer, phase: "dry", teamId: job.team.id });
+    if (job.flags.dry) s.setWrite(id, { plan: answer, phase: "dry", teamId: job.team.id, by });
     else if (job.flags.yes) {
-      s.setWrite(id, { plan: answer, phase: "sending", answer: "-y", teamId: job.team.id });
+      s.setWrite(id, { plan: answer, phase: "sending", answer: "-y", teamId: job.team.id, by });
       void sendWrite(id);
     } else {
-      s.setWrite(id, { plan: answer, phase: "ask", teamId: job.team.id });
+      s.setWrite(id, { plan: answer, phase: "ask", teamId: job.team.id, by });
       s.setAsk(id);
     }
     // `answer` is planned afresh each render until the entry settles, so this runs until then.
-  }, [settled, answer, job.flags.dry, job.flags.yes, job.team.id, id, market]);
+  }, [settled, answer, job.flags.dry, job.flags.yes, job.team.id, id, market, by]);
 
   if (errored) return <Failed cmd={job.cmd} {...errored} />;
   if (!state) return loading ? <L><D>  {loading}…</D></L> : null;

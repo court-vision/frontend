@@ -170,6 +170,8 @@ function Pane() {
   const cwd = useMemo(() => savedCwd ?? page.path, [savedCwd, page.path]);
   const here = useMemo(() => placeOf(world, cwd), [world, cwd]);
   const cwdTeam = placeTeam(here);
+  // The team to read: the cwd's, or the team folder of a day only its read week can name (tue-11-10).
+  const loadTeam = cwdTeam ?? (cwd[0] === WEEK_DIR && cwd.length > 2 ? placeTeam(placeOf(world, cwd.slice(0, 2))) : null);
   // The team read is the cwd's: another team's (the terminal is on its way out of it) reads as none.
   const ctx = read && cwdTeam && read.teamId === cwdTeam.id ? read : null;
   const players = useMemo(() => ctx?.players ?? [], [ctx?.players]);
@@ -181,7 +183,7 @@ function Pane() {
     const s = useTerminal.getState();
     if (savedCwd == null) {
       // The Week desk says which team it is on: wait for it rather than start in /week
-      if (registered || page.path[0] !== WEEK_DIR) s.setCwd(page.path);
+      if ((registered && !registered.pending) || page.path[0] !== WEEK_DIR) s.setCwd(page.path);
       return;
     }
     if (!teamsKnown || savedCwd[0] !== WEEK_DIR || savedCwd.length < 2) return;
@@ -585,7 +587,7 @@ function Pane() {
       }}
     >
       <span className={t.grip} onPointerDown={onGrip} aria-hidden />
-      {cwdTeam ? <TerminalTeam key={`${demo ? "demo" : "live"}:${cwdTeam.id}`} team={cwdTeam} demo={demo} /> : null}
+      {loadTeam ? <TerminalTeam key={`${demo ? "demo" : "live"}:${loadTeam.id}`} team={loadTeam} demo={demo} /> : null}
       <div className={t.head}>
         <span className={t.title}>TERMINAL</span>
         <span className={t.crumbs}>

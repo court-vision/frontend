@@ -89,7 +89,7 @@ import { PhoneDays } from "./PhoneDays";
 import type { TerminalData } from "./WeekPage";
 import { monthDay, shortName, signed, whenTime } from "./format";
 import { shellDays, shellTeams, WEEK_DIR } from "@/lib/terminal";
-import { useTerminal, useTerminalPage, type PageContext } from "@/components/desk/useTerminal";
+import { onTerminalDrop, useTerminal, useTerminalPage, type PageContext } from "@/components/desk/useTerminal";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
@@ -727,7 +727,8 @@ export function WeekTerminal({
   const pageTeamId = data.teamId;
   const terminalPage = useMemo<PageContext | null>(() => {
     if (hidden) return null;
-    if (!pageTeam || !source) return { label: "Week", path: [WEEK_DIR], demo: data.demo, dime: "the Week desk, with no team's week on it" };
+    if (!pageTeam || !source)
+      return { label: "Week", path: [WEEK_DIR], demo: data.demo, dime: "the Week desk, with no team's week on it", pending: data.status === "loading" };
     return {
       label: `${past ? `Week ${source.period} (over)` : "Week"} · ${pageTeam.name} · ${pageDay ? pageDay.label : `week ${source.period}`}`,
       path: pageDay && !past ? [WEEK_DIR, pageTeam.slug, pageDay.key] : [WEEK_DIR, pageTeam.slug],
@@ -736,14 +737,20 @@ export function WeekTerminal({
       // A finished week's days aren't the week under way's: `nav` goes back to that week first.
       week: { teamId: pageTeam.id, setDay: turnToDay, back: past?.onBack },
       door: (id) => (playerDoor(id) ? () => setStats((cur) => (cur?.id === id ? cur : { id })) : null),
-      dropped: (teamId, id) => {
-        if (past || teamId !== pageTeamId) return;
-        setDrops((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev));
-        setDropErrors((prev) => (id in prev ? (({ [id]: _gone, ...rest }) => rest)(prev) : prev));
-      },
     };
-  }, [hidden, pageTeam, source, past, pageDay, data.demo, shownDay, view, mode, turnToDay, playerDoor, pageTeamId]);
+  }, [hidden, pageTeam, source, past, pageDay, data.demo, data.status, shownDay, view, mode, turnToDay, playerDoor]);
   useTerminalPage(terminalPage);
+  // A drop the terminal made on this team: the tray lets go of what it had staged on him (a staged
+  // drop, its error, a pinned swap that drops him), on screen or hidden behind a finished week.
+  useEffect(() => {
+    if (past || pageTeamId == null) return;
+    return onTerminalDrop((teamId, id) => {
+      if (teamId !== pageTeamId) return;
+      setDrops((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev));
+      setDropErrors((prev) => (id in prev ? (({ [id]: _gone, ...rest }) => rest)(prev) : prev));
+      setPinned((p) => (p?.replaces === id ? null : p));
+    });
+  }, [past, pageTeamId]);
   // A day `nav` asked for before this week was on screen: turn to it once the week is here.
   const pendingDay = useTerminal((st) => st.pendingDay);
   useEffect(() => {
