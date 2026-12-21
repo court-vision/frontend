@@ -3,7 +3,7 @@ import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
 const config = [
   ...nextCoreWebVitals,
   {
-    ignores: [".claude/**", "src/types/generated/**"],
+    ignores: [".claude/**", "src/types/generated/**", "src/lib/cv-terminal/cv_terminal.*"],
   },
   {
     rules: {

@@ -497,3 +497,26 @@
     display: none;
   }
 }
+
+/*
+ * A full-pane view (`view wemby`): a Rust program drawing into a terminal emulator (xterm.js) where
+ * the scrollback and the prompt were, until q. The emulator fills the box in whole cells; the
+ * pane's own surface shows around them.
+ */
+.view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: 8px 10px 6px 14px;
+  outline: none;
+}
+
+.viewTerm {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.viewFailed {
+  color: var(--text-2);
+}
