@@ -1,47 +1,63 @@
 "use client";
 
 /*
- * The terminal's commands. Step 1 reads only: where you are (cd, ls, pwd), players (stats, open),
- * and the shell's own (help, history, clear). Step 2 adds the writes (terminal-writes.tsx) and
- * `dime` (terminal-dime.tsx). Each returns what it prints, or null.
+ * The terminal's commands. Where you are (cd, ls, pwd) moves only the prompt, and `nav` moves the
+ * page (James, 2026-12-21); players (stats, open); the writes (terminal-writes.tsx); `dime`
+ * (terminal-dime.tsx); and the shell's own (help, history, clear). Each returns what it prints, or
+ * null.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { playerStatsQuery } from "@/hooks/usePlayer";
 import { playerSearchQuery } from "@/hooks/useScout";
+import { overviewKeys } from "@/hooks/useTeamsOverview";
+import { apiClient } from "@/lib/api";
+import { useDeskAuth } from "@/lib/demo-auth";
 import {
   DESK_DIRS,
+  WEEK_DIR,
   fold,
   matchPlayers,
   pathText,
   placeOf,
+  placePath,
+  placeTeam,
   resolvePath,
   type ArgKind,
   type Place,
   type ShellPlayer,
+  type ShellTeam,
   type ShellWorld,
 } from "@/lib/terminal";
 import type { GameLog, PlayerStats } from "@/types/player";
+import type { TeamsOverviewData } from "@/types/team-overview";
+import { HomeList } from "@/components/home/terminal-list";
 import { Acc, B, D, Err, L, Mid, Tbl, V, num } from "./terminal-pieces";
 import { PlayerName } from "./terminal-name";
-import { MacroList, WRITE_COMMANDS, macroDay, macroPlayer, nextListId } from "./terminal-writes";
+import { MacroList, WRITE_COMMANDS, macroAt, macroDay, macroPlayer, nextListId } from "./terminal-writes";
 import { dime, type DimeAuth } from "./terminal-dime";
-import type { TerminalContext } from "./useTerminal";
+import { currentContext, useTerminal, type PageContext, type TerminalContext } from "./useTerminal";
 
 export { PlayerName };
-import t from "./terminal.module.css";
 
-/** What a command can reach: the world of paths, where you are, the desk's context, and the moves out. */
+/** What a command can reach: the world of paths, where you are, the team read there, the page, and the moves out. */
 export interface Shell {
   world: ShellWorld;
   cwd: string[];
+  /** The team the cwd is in, as the terminal has read it; null outside a team and while it reads. */
   ctx: TerminalContext | null;
+  /** The page on screen, if it told the terminal where it is. */
+  page: PageContext | null;
+  /** Sample data: the demo's team, and nothing is sent anywhere. */
+  demo: boolean;
   players: ShellPlayer[];
   history: string[];
-  /** Moves the desks to a place (`cd`); `path` is the place's own path. */
-  go: (place: Place, path: string[]) => void;
-  /** Goes back to the place before the last `cd`. */
+  /** Moves the prompt (`cd`). */
+  cd: (path: string[]) => void;
+  /** Moves the page to a place (`nav`); why it can't, or null. */
+  nav: (place: Place) => string | null;
+  /** The path before the last `cd`, for `cd -`. */
   prev: string[] | null;
   /** Opens a page (a player's Scout sheet). */
   navigate: (href: string) => void;
@@ -60,20 +76,6 @@ export interface Command {
   run: (args: string[], sh: Shell, rest: string) => React.ReactNode | null;
 }
 
-/** The path a place stands for, as the prompt writes it. */
-export function placePath(place: Place): string[] {
-  switch (place.kind) {
-    case "home":
-      return [];
-    case "team":
-      return [place.team.slug];
-    case "day":
-      return [place.team.slug, place.day?.key ?? place.key];
-    case "desk":
-      return [place.name];
-  }
-}
-
 // ---------------------------------------------------------------------------
 // The commands
 // ---------------------------------------------------------------------------
@@ -81,16 +83,30 @@ export function placePath(place: Place): string[] {
 const cd: Command = {
   name: "cd",
   arg: "path",
-  usage: "cd [team | day | desk | .. | - | ~]",
-  note: "go there: the desk follows",
+  usage: "cd [place | .. | - | ~]",
+  note: "move the prompt (the page stays: nav moves it)",
   run: (args, sh) => {
     const arg = args[0] ?? "";
     const segs = arg === "-" ? sh.prev : resolvePath(sh.cwd, arg);
     if (!segs) return <Err cmd="cd">no place before this one</Err>;
     const place = placeOf(sh.world, segs);
     if ("error" in place) return <Err cmd="cd">{place.error}</Err>;
-    sh.go(place, placePath(place));
+    sh.cd(placePath(place));
     return null;
+  },
+};
+
+const nav: Command = {
+  name: "nav",
+  arg: "path",
+  usage: "nav [place]",
+  note: "open a place on the page: bare nav opens where the prompt is",
+  run: (args, sh) => {
+    const segs = args.length ? resolvePath(sh.cwd, args[0]) : sh.cwd;
+    const place = placeOf(sh.world, segs);
+    if ("error" in place) return <Err cmd="nav">{place.error}</Err>;
+    const refused = sh.nav(place);
+    return refused ? <Err cmd="nav">{refused}</Err> : null;
   },
 };
 
@@ -98,25 +114,50 @@ const ls: Command = {
   name: "ls",
   arg: "path",
   usage: "ls [place | @macro]",
-  note: "what is here: your teams, a roster, a day",
+  note: "what is here: your teams, a week, a day",
   run: (args, sh) => {
-    if (args[0]?.startsWith("@")) return <MacroList word={args[0]} day={macroDay(sh)} id={nextListId()} />;
+    if (args[0]?.startsWith("@")) return <MacroList word={args[0]} at={macroAt(sh)} id={nextListId()} />;
     const segs = args.length ? resolvePath(sh.cwd, args[0]) : sh.cwd;
     const place = placeOf(sh.world, segs);
     if ("error" in place) return <Err cmd="ls">{place.error}</Err>;
-    const own = sh.ctx?.list?.(place);
-    if (own) return own;
     switch (place.kind) {
-      case "home":
-        return <HomeList world={sh.world} />;
+      case "root":
+        return <RootList />;
+      case "teams":
+        return <TeamsList id={nextListId()} teams={sh.world.teams} demo={sh.demo} />;
       case "desk":
-        return <L><D>{place.name}/ has nothing to list yet: cd {place.name} opens the desk</D></L>;
-      default:
         return (
-          <Err cmd="ls">
-            {place.team.name}&apos;s week isn&apos;t open: <V>cd</V> {pathText(placePath(place))} first
-          </Err>
+          <L>
+            <D>
+              /{place.name} is a desk, {DESK_DIRS.find((d) => d.name === place.name)?.note}: <V>nav</V> /{place.name} opens it
+            </D>
+          </L>
         );
+      default: {
+        // The terminal reads the team its cwd is in: another team's week waits for a cd there.
+        const here = placeTeam(placeOf(sh.world, sh.cwd));
+        if (here?.id !== place.team.id) {
+          return (
+            <Err cmd="ls">
+              the terminal reads the team you&apos;re in: <V>cd</V> {pathText(placePath(place))} first
+            </Err>
+          );
+        }
+        // Read again with the team's days in: a weekday taken on trust becomes that day of its week.
+        const read = (ctx: TerminalContext) => ({ teams: sh.world.teams, daysOf: (id: number) => (id === ctx.teamId ? ctx.days ?? null : null) });
+        return (
+          <TeamOut
+            id={nextListId()}
+            team={place.team}
+            cmd="ls"
+            render={(ctx) => {
+              const there = placeOf(read(ctx), segs);
+              if ("error" in there) return <Err cmd="ls">{there.error}</Err>;
+              return ctx.list?.(there, macroDay({ world: read(ctx), cwd: sh.cwd })) ?? null;
+            }}
+          />
+        );
+      }
     }
   },
 };
@@ -125,7 +166,7 @@ const pwd: Command = {
   name: "pwd",
   arg: "none",
   usage: "pwd",
-  note: "where you are",
+  note: "where the prompt is",
   run: (_args, sh) => <L>{pathText(sh.cwd)}</L>,
 };
 
@@ -140,7 +181,7 @@ const stats: Command = {
     if (q.startsWith("@")) {
       const one = macroPlayer(sh.ctx, q, macroDay(sh));
       const render = (p: ShellPlayer) => <StatsOut player={p} ctx={sh.ctx} />;
-      return one ? render(one) : <MacroList word={q} day={macroDay(sh)} id={nextListId()} cmd="stats" one={render} />;
+      return one ? render(one) : <MacroList word={q} at={macroAt(sh)} id={nextListId()} cmd="stats" one={render} />;
     }
     const picked = pickPlayer(sh, q);
     if (picked === "many") return <Many cmd="stats" q={q} players={matchPlayers(sh.players, q)} />;
@@ -153,7 +194,7 @@ const open: Command = {
   name: "open",
   arg: "player",
   usage: "open <player>",
-  note: "open a player: the desk's stats pane, else Scout",
+  note: "open a player on the page: the Week desk's stats pane, else Scout",
   run: (_args, sh, rest) => {
     const q = unquote(rest);
     if (!q) return <Err cmd="open">name a player: open wemby</Err>;
@@ -161,7 +202,7 @@ const open: Command = {
       const one = macroPlayer(sh.ctx, q, macroDay(sh));
       if (one) return openPlayer(sh, one);
       const token = ++openToken;
-      return <MacroList word={q} day={macroDay(sh)} id={nextListId()} cmd="open" one={(p) => <OpenOnce token={token} run={() => openPlayer(sh, p)} />} />;
+      return <MacroList word={q} at={macroAt(sh)} id={nextListId()} cmd="open" one={(p) => <OpenOnce token={token} run={() => openPlayer(sh, p)} />} />;
     }
     const picked = pickPlayer(sh, q);
     if (picked === "many") return <Many cmd="open" q={q} players={matchPlayers(sh.players, q)} />;
@@ -198,7 +239,10 @@ const help: Command = {
               <D>  ⇥ completes commands, places and names · ↑↓ history · ⌃L clears · esc gives the desk its keys · ` closes</D>
             </L>
             <L>
-              <D>  places: ~ is your teams, ~/team its week, ~/team/tue one day; {DESK_DIRS.map((d) => `${d.name}/`).join(" ")} are desks</D>
+              <D>  places: /week is your teams (~ for short), /week/team its week, /week/team/tue one day; {DESK_DIRS.map((d) => `/${d.name}`).join(" ")} are desks</D>
+            </L>
+            <L>
+              <D>  cd moves the prompt and the page stays; nav opens a place on the page, bare nav where the prompt is</D>
             </L>
             <L>
               <D>  writes print what they do, then Send to ESPN? [y/N]: y sends · -y sends without asking · --dry sends nothing · in a day&apos;s folder they act on that day</D>
@@ -234,7 +278,7 @@ const clear: Command = {
   },
 };
 
-export const COMMANDS: Command[] = [cd, ls, pwd, stats, open, ...WRITE_COMMANDS, dime, help, history, clear];
+export const COMMANDS: Command[] = [cd, ls, pwd, nav, stats, open, ...WRITE_COMMANDS, dime, help, history, clear];
 
 // ---------------------------------------------------------------------------
 // Players
@@ -255,7 +299,7 @@ export function unquote(rest: string): string {
 }
 
 function openPlayer(sh: Shell, p: ShellPlayer): React.ReactNode {
-  const door = p.espnId != null ? sh.ctx?.door?.(p.espnId) : null;
+  const door = p.espnId != null ? sh.page?.door?.(p.espnId) : null;
   if (door) {
     door();
     return <L><D>opened {p.name} in the stats pane</D></L>;
@@ -402,25 +446,67 @@ function logRow(g: GameLog): React.ReactNode[] {
 }
 
 // ---------------------------------------------------------------------------
-// ls ~ when the desk on screen has no list of its own
+// ls: the top, your teams, and a team the terminal has read
 // ---------------------------------------------------------------------------
 
-function HomeList({ world }: { world: ShellWorld }) {
+function RootList() {
   return (
     <>
-      {world.teams.length ? (
-        <Tbl
-          cols="max-content max-content max-content"
-          head={["TEAM", "NAME", ""]}
-          rows={world.teams.map((tm) => [<Acc key="s">{tm.slug}/</Acc>, tm.name, <D key="n">{tm.note ?? ""}</D>])}
-        />
-      ) : (
-        <L><D>  no teams yet: add one on the Account desk</D></L>
-      )}
       <L>
-        <D>  desks </D>
-        <Acc>{DESK_DIRS.map((d) => `${d.name}/`).join("  ")}</Acc>
+        {"  "}
+        <Acc>{WEEK_DIR}/</Acc>
+        <D>  your teams</D>
       </L>
+      <Tbl cols="max-content max-content" rows={DESK_DIRS.map((d) => [<Acc key="d">{d.name}/</Acc>, <D key="n">{d.note}</D>])} />
     </>
   );
+}
+
+/** Lists drawn once, kept as first drawn (the pane reopened, a poll since): an `ls` is a snapshot. */
+const KEPT = new Map<number, React.ReactNode>();
+
+/**
+ * `ls /week`: each team as a folder, with where it stands (the Home desk's state word, this week's
+ * score, the chance to win it) once the overview is read. Read once, not polled: the line is a
+ * snapshot.
+ */
+function TeamsList({ id, teams, demo }: { id: number; teams: readonly ShellTeam[]; demo: boolean }) {
+  const { getToken, userId } = useDeskAuth();
+  const kept = KEPT.get(id);
+  const overview = useQuery<TeamsOverviewData>({
+    queryKey: overviewKeys.mine(userId),
+    queryFn: ({ signal }) => apiClient.getTeamsOverview(getToken, { signal }),
+    enabled: !kept && !demo && teams.length > 0,
+    staleTime: 20_000,
+    refetchOnWindowFocus: false,
+    meta: { toast: false },
+  });
+  const settled = demo || !teams.length || overview.isSuccess || overview.isError;
+  const plain = (
+    <Tbl cols="max-content max-content max-content" head={["TEAM", "NAME", ""]} rows={teams.map((tm) => [<Acc key="s">{tm.slug}/</Acc>, tm.name, <D key="n">{tm.note ?? ""}</D>])} />
+  );
+  // The demo's team has no overview (and one that couldn't be read leaves the plain list)
+  const node = kept ?? (!settled ? null : teams.length && overview.data ? <HomeList teams={teams} overview={overview.data.teams} /> : teams.length ? plain : <HomeList teams={teams} overview={[]} />);
+  useEffect(() => {
+    if (!kept && node) KEPT.set(id, node);
+  });
+  return node ? <>{node}</> : <L><D>  reading your teams…</D></L>;
+}
+
+/**
+ * What a command prints from a team's week once the terminal has read it (it may still be reading
+ * when the line runs), kept as first drawn.
+ */
+export function TeamOut({ id, team, cmd, render }: { id: number; team: ShellTeam; cmd: string; render: (ctx: TerminalContext) => React.ReactNode }) {
+  const ctx = useTerminal((s) => currentContext(s.contexts));
+  const kept = KEPT.get(id);
+  const ready = ctx && ctx.teamId === team.id && !ctx.failed ? ctx : null;
+  const node = kept ?? (ready ? render(ready) ?? null : null);
+  useEffect(() => {
+    if (!kept && node) KEPT.set(id, node);
+  });
+  if (node) return <>{node}</>;
+  if (ctx?.teamId === team.id && ctx.failed) return <Err cmd={cmd}>{ctx.failed}</Err>;
+  if (ctx && ctx.teamId !== team.id) return <Err cmd={cmd}>the terminal left {team.slug} before its week was read</Err>;
+  return <L><D>  reading {team.name}&apos;s week…</D></L>;
 }

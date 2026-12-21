@@ -1,12 +1,12 @@
 "use client";
 
 /*
- * What `ls ~` prints on the Home desk: each team as a folder with where it stands (the Home row's
- * state word, this week's score, the chance to win it), then the desks.
+ * What `ls /week` prints: each team as a folder with where it stands (the Home desk's state word,
+ * this week's score, the chance to win it), once the overview is read.
  */
 
 import { Acc, D, Dn, L, Up, Wn, Tbl } from "@/components/desk/terminal-pieces";
-import { DESK_DIRS, type ShellTeam } from "@/lib/terminal";
+import type { ShellTeam } from "@/lib/terminal";
 import { STATE_WORD } from "@/lib/home";
 import { pts } from "@/components/week/format";
 import type { TeamOverview, TeamState } from "@/types/team-overview";
@@ -52,10 +52,6 @@ export function HomeList({ teams, overview }: { teams: readonly ShellTeam[]; ove
           <D>{"  "}no teams yet: add one on the Account desk</D>
         </L>
       )}
-      <L>
-        <D>{"  "}desks </D>
-        <Acc>{DESK_DIRS.map((d) => `${d.name}/`).join("  ")}</Acc>
-      </L>
     </>
   );
 }

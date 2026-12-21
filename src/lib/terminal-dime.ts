@@ -173,11 +173,13 @@ export function parseDime(rest: string): { follow: boolean; question: string } |
 }
 
 /**
- * Where the question was asked, for the turn's header: the terminal's cwd and what the desk says of
- * itself (`detail`, else its label). Cut at the server's limit by characters, never inside one.
+ * Where the question was asked, for the turn's header: the terminal's cwd and what it reads there
+ * (`here`: the team, week and day), then the page open behind it (what the page says of itself).
+ * The cwd leads: "here" is where the terminal is (James, 2026-12-21). Cut at the server's limit by
+ * characters, never inside one.
  */
-export function dimePlace(o: { cwd: string; label: string; detail?: string }): string {
-  const text = `the terminal pane (cwd ${o.cwd}) on ${o.detail ?? o.label}`.replace(/\s+/g, " ");
+export function dimePlace(o: { cwd: string; here?: string; page?: string }): string {
+  const text = `the terminal pane at ${o.cwd}${o.here ? ` (${o.here})` : ""}${o.page ? `; the page behind it is ${o.page}` : ""}`.replace(/\s+/g, " ");
   const chars = Array.from(text);
   return chars.length > DIME_PLACE_MAX ? chars.slice(0, DIME_PLACE_MAX).join("") : text;
 }

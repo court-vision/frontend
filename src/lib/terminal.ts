@@ -1,11 +1,20 @@
 /**
- * The terminal pane's shell, with no React in it: the paths (`~` is your teams, a team's folder its
- * week, a day under it one day of that week, and the other desks as folders beside the teams), how
- * a line splits into words, and what Tab offers for the word being typed.
+ * The terminal pane's shell, with no React in it: the paths, how a line splits into words, and
+ * what Tab offers for the word being typed.
+ *
+ * The paths read like the app's addresses (James, 2026-12-21): `/week` is your teams, a team's
+ * folder under it its week (`/week/lvl-3-goblins`), a day under that one day of the week, and the
+ * other desks are folders beside `/week` (`/scout`, `/home`). `~` is `/week`. The terminal stands
+ * on its own: `cd` moves only the prompt, and `nav` moves the page.
  */
 
-/** The desks that are folders under `~`. A team's week is the team's own folder, and Home is `~` itself. */
+/** The folder of your teams, and where `~` and a bare `cd` lead. */
+export const WEEK_DIR = "week";
+export const HOME_PATH: readonly string[] = [WEEK_DIR];
+
+/** The desks that are folders beside `/week`: `nav` opens each. */
 export const DESK_DIRS: ReadonlyArray<{ name: string; href: string; note: string }> = [
+  { name: "home", href: "/home", note: "every team at a glance" },
   { name: "scout", href: "/scout", note: "one player, NBA team or night" },
   { name: "draft", href: "/draft", note: "draft rooms" },
   { name: "team", href: "/team", note: "your team against the league" },
@@ -14,15 +23,12 @@ export const DESK_DIRS: ReadonlyArray<{ name: string; href: string; note: string
   { name: "dev", href: "/developer", note: "the API and the query builder" },
 ];
 
-/** `week` is a folder too: the week of the team the desks have picked. */
-export const WEEK_ALIAS = "week";
-
 export interface ShellTeam {
   id: number;
   name: string;
   /** The team's folder name: its name in lower case, words joined by hyphens. */
   slug: string;
-  /** A line about it for `ls ~` (its league, its tag). */
+  /** A line about it for `ls /week` (its league, its tag). */
   note?: string | null;
 }
 
@@ -110,11 +116,11 @@ export function slugify(name: string): string {
 }
 
 /**
- * Each team's folder name. Two teams that would share one, or a team that would take a desk's
- * name, add their id ("paint-beasts-25"), so every folder names one thing.
+ * Each team's folder name under `/week`. Two teams that would share one add their id
+ * ("paint-beasts-25"), so every folder names one team.
  */
 export function shellTeams(teams: ReadonlyArray<{ id: number; name: string; note?: string | null }>): ShellTeam[] {
-  const taken = new Set<string>([...DESK_DIRS.map((d) => d.name), WEEK_ALIAS]);
+  const taken = new Set<string>();
   const tally = (names: string[]) => names.reduce((m, n) => m.set(n, (m.get(n) ?? 0) + 1), new Map<string, number>());
   const bases = teams.map((t) => slugify(t.name));
   const baseCounts = tally(bases);
@@ -144,20 +150,20 @@ export function shellDays(days: ReadonlyArray<{ dow: string; date: string; kind?
   });
 }
 
-/** A path for the prompt: `~`, `~/paint-beasts/tue`. */
+/** A path for the prompt: `/`, `/week/paint-beasts/tue`. */
 export function pathText(segs: readonly string[]): string {
-  return segs.length ? `~/${segs.join("/")}` : "~";
+  return `/${segs.join("/")}`;
 }
 
 /**
- * Where `arg` leads from `cwd`, as folder names: `~` and `/` start from the top, `..` goes up one
- * (never past `~`), `.` stays. An empty argument is `~`, as a shell's bare `cd` goes home.
+ * Where `arg` leads from `cwd`, as folder names from the top: `/` starts from the top, `~` from
+ * `/week`, `..` goes up one (never past `/`), `.` stays. An empty argument is `~`, as a shell's
+ * bare `cd` goes home.
  */
 export function resolvePath(cwd: readonly string[], arg: string): string[] {
   const a = arg.trim();
-  if (!a || a === "~") return [];
-  const absolute = a.startsWith("~") || a.startsWith("/");
-  const out = absolute ? [] : [...cwd];
+  if (!a || a === "~") return [...HOME_PATH];
+  const out = a.startsWith("/") ? [] : a.startsWith("~") ? [...HOME_PATH] : [...cwd];
   const rest = a.replace(/^~/, "");
   for (const seg of rest.split("/")) {
     if (!seg || seg === ".") continue;
@@ -169,17 +175,16 @@ export function resolvePath(cwd: readonly string[], arg: string): string[] {
 
 /** What a path names. */
 export type Place =
-  | { kind: "home" }
+  | { kind: "root" }
+  | { kind: "teams" }
   | { kind: "team"; team: ShellTeam }
   | { kind: "day"; team: ShellTeam; day: ShellDay | null; key: string }
   | { kind: "desk"; name: string; href: string };
 
-/** What the shell knows to resolve a path: your teams, the team the desks have picked, and the days it can see. */
+/** What the shell knows to resolve a path: your teams, and the days it can see. */
 export interface ShellWorld {
   teams: readonly ShellTeam[];
-  /** The team the desks have picked (what `week` means). */
-  selected: ShellTeam | null;
-  /** A team's days, where a desk on screen has its week; null where none has. */
+  /** A team's days, once the terminal has read its week; null until then. */
   daysOf: (teamId: number) => readonly ShellDay[] | null;
 }
 
@@ -187,7 +192,6 @@ const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
 function findTeam(world: ShellWorld, seg: string): ShellTeam | null {
   const s = fold(seg);
-  if (s === WEEK_ALIAS) return world.selected;
   return world.teams.find((t) => t.slug === s) ?? null;
 }
 
@@ -200,41 +204,65 @@ function findDay(days: readonly ShellDay[], seg: string): ShellDay | null {
 
 /** The place a path names, or why it names none. */
 export function placeOf(world: ShellWorld, segs: readonly string[]): Place | { error: string } {
-  if (segs.length === 0) return { kind: "home" };
-  const [first, second, ...more] = segs;
+  if (segs.length === 0) return { kind: "root" };
+  const [first, second, third, ...more] = segs;
   const desk = DESK_DIRS.find((d) => d.name === fold(first));
   if (desk) {
-    if (second != null) return { error: `${desk.name}/ has no folders under it` };
+    if (second != null) return { error: `/${desk.name} has no folders under it` };
     return { kind: "desk", name: desk.name, href: desk.href };
   }
-  const team = findTeam(world, first);
-  if (!team) {
-    if (fold(first) === WEEK_ALIAS) return { error: "no team picked yet: cd into one of yours" };
-    return { error: `no such team or desk: ${first}` };
+  if (fold(first) !== WEEK_DIR) {
+    // A team's name typed from the top: say where its folder is.
+    const team = findTeam(world, first);
+    if (team) return { error: `no such place: /${first} (your teams are in /week: cd ~/${team.slug})` };
+    return { error: `no such place: /${first}` };
   }
-  if (second == null) return { kind: "team", team };
+  if (second == null) return { kind: "teams" };
+  const team = findTeam(world, second);
+  if (!team) return { error: world.teams.length ? `no team ${second} in /week` : `no team ${second}: you have no teams yet` };
+  if (third == null) return { kind: "team", team };
   // From inside a day, `cd fri` names a folder under it: say where the sibling is.
-  if (more.length) return { error: `${second} is a day, with no folders under it (cd ../${more[more.length - 1]}?)` };
+  if (more.length) return { error: `${third} is a day, with no folders under it (cd ../${more[more.length - 1]}?)` };
   const days = world.daysOf(team.id);
   if (days) {
-    const day = findDay(days, second);
-    if (!day) return { error: `${team.slug} has no day ${second} this week` };
+    const day = findDay(days, third);
+    if (!day) return { error: `${team.slug} has no day ${third} this week` };
     return { kind: "day", team, day, key: day.key };
   }
-  // The week isn't on screen yet: a weekday (or today) is taken on trust, and the desk finds it when it opens.
-  const s = fold(second);
+  // The week isn't read yet: a weekday (or today) is taken on trust, and found once it is.
+  const s = fold(third);
   if (s === "today" || WEEKDAYS.includes(s)) return { kind: "day", team, day: null, key: s };
-  return { error: `no day ${second}: a day is mon to sun, or today` };
+  return { error: `no day ${third}: a day is mon to sun, or today` };
+}
+
+/** The path a place stands for. */
+export function placePath(place: Place): string[] {
+  switch (place.kind) {
+    case "root":
+      return [];
+    case "teams":
+      return [WEEK_DIR];
+    case "team":
+      return [WEEK_DIR, place.team.slug];
+    case "day":
+      return [WEEK_DIR, place.team.slug, place.day?.key ?? place.key];
+    case "desk":
+      return [place.name];
+  }
+}
+
+/** The team a place is in (its folder, or a day of it); null elsewhere. */
+export function placeTeam(place: Place | { error: string }): ShellTeam | null {
+  return !("error" in place) && (place.kind === "team" || place.kind === "day") ? place.team : null;
 }
 
 /** What a folder holds, for Tab: its folders, each with a note. */
 export function childrenOf(world: ShellWorld, place: Place): Array<{ name: string; note: string }> {
   switch (place.kind) {
-    case "home":
-      return [
-        ...world.teams.map((t) => ({ name: t.slug, note: t.name })),
-        ...DESK_DIRS.map((d) => ({ name: d.name, note: d.note })),
-      ];
+    case "root":
+      return [{ name: WEEK_DIR, note: "your teams" }, ...DESK_DIRS.map((d) => ({ name: d.name, note: d.note }))];
+    case "teams":
+      return world.teams.map((t) => ({ name: t.slug, note: t.name }));
     case "team":
       return (world.daysOf(place.team.id) ?? []).map((d) => ({ name: d.key, note: d.today ? `${d.label} · today` : d.label }));
     default:
@@ -447,7 +475,7 @@ export function complete({ line, commands, world, cwd, players, macroPicks }: Co
   const slash = word.lastIndexOf("/");
   const dirPart = slash >= 0 ? word.slice(0, slash + 1) : "";
   const namePart = fold(slash >= 0 ? word.slice(slash + 1) : word);
-  const dir = placeOf(world, resolvePath(cwd, dirPart || "."));
+  const dir = placeOf(world, dirPart ? resolvePath(cwd, dirPart) : cwd);
   if ("error" in dir) return null;
   const kids = childrenOf(world, dir);
   const up = dirPart === "" && cwd.length > 0 && "..".startsWith(namePart) && namePart.startsWith(".") ? [{ name: "..", note: "up one" }] : [];
