@@ -77,6 +77,8 @@ export default function TerminalView({ run }: { run: TerminalViewRun }) {
       } catch {
         // the DOM renderer it is
       }
+      // Closed while WebGL loaded (or failed to): nothing left to draw into.
+      if (gone) return;
       fit.fit();
       const v = new WebStatsView(run.input, xt.cols, xt.rows, "ratatui · Rust → Wasm");
       view = v;
