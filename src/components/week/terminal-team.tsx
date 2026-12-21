@@ -99,8 +99,9 @@ function TeamShell({ team, core }: { team: ShellTeam; core: TeamCore }) {
   useEffect(() => {
     if (tipAt == null) return;
     const wait = tipAt - Date.now();
-    if (wait < 0 || wait > 2 ** 31 - 1) return;
-    const t = setTimeout(() => setClock(Date.now()), wait + 1000);
+    if (wait > 2 ** 31 - 1) return;
+    // A week read after the tip passed (the clock still says before it) turns over at once.
+    const t = setTimeout(() => setClock((c) => (c > tipAt ? c : Date.now())), Math.max(wait + 1000, 0));
     return () => clearTimeout(t);
   }, [tipAt]);
   const addFrom = useMemo(() => (source ? addsCountFrom(source, rawBoard, clock) : null), [source, rawBoard, clock]);

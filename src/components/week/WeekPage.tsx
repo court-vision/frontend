@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
-import { useQueryClient, type QueryKey } from "@tanstack/react-query";
+import type { QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   matchupKeys,
@@ -37,7 +37,7 @@ import { AddTeamTray, type AddStart } from "@/components/account/AddTeamTray";
 import { ACCOUNT_DESK } from "@/components/desk/routes";
 import { useDemoAutopilot, useLiveAddTeam } from "@/components/account/useAccountModels";
 import type { DeskTeam } from "@/components/desk/TeamSwitch";
-import { racePeriod, weekBehindBoard } from "@/lib/week-source";
+import { racePeriod } from "@/lib/week-source";
 import {
   DEMO_DAYS,
   DEMO_BREAKOUTS,
@@ -498,9 +498,6 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
 // ---------------------------------------------------------------------------
 
 const START_PROVIDER: AddStart = { step: "provider" };
-/** Re-reads of a week still behind the board: at once, then 30 s, 60 s and 90 s after each answer. */
-const REREADS = 4;
-const REREAD_STEP_MS = 30_000;
 // Stable stand-ins for lists not loaded yet: a fresh [] each render would re-rank the market.
 const NO_BREAKOUTS: BreakoutCandidateResp[] = [];
 
@@ -556,28 +553,6 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const rememberView = useCallback((v: WeekView) => {
     lastView.current = v;
   }, []);
-  // ESPN rolls its day at 3 AM ET and the board's poll follows it; the week,
-  // read only on arrival and focus, would go on calling the day just played
-  // today. Read it again when the board's day passes the week's, and a few
-  // times more, further apart, while a read fails or still comes back behind.
-  const queryClient = useQueryClient();
-  const weekBehind = weekBehindBoard(week.data, lineup.boardDate);
-  const reread = useRef({ key: "", tries: 0 });
-  const refetchWeek = week.refetch;
-  const weekSettled = Math.max(week.dataUpdatedAt, week.errorUpdatedAt);
-  useEffect(() => {
-    if (!weekBehind || teamId == null || lineup.boardDate == null) return;
-    const key = `${teamId}:${lineup.boardDate}`;
-    if (reread.current.key !== key) reread.current = { key, tries: 0 };
-    const { tries } = reread.current;
-    if (tries >= REREADS) return;
-    const timer = setTimeout(() => {
-      reread.current.tries = tries + 1;
-      void refetchWeek();
-      void queryClient.invalidateQueries({ queryKey: matchupKeys.live(teamId) });
-    }, tries * REREAD_STEP_MS);
-    return () => clearTimeout(timer);
-  }, [weekBehind, teamId, lineup.boardDate, weekSettled, refetchWeek, queryClient]);
   const [dailyDay, setDailyDay] = useState<number | null>(null);
   const daily = useStreamersQuery(dailyDay != null ? teamId : null, {
     mode: "daily",

@@ -265,19 +265,22 @@ function Pane() {
         open(WEEK_DESK);
         return null;
       case "team":
-        if (week?.teamId === place.team.id) week.setDay(null);
+        // The team's finished week on the page: back to the week under way.
+        if (week?.teamId === place.team.id) (week.back ?? (() => week.setDay(null)))();
         // The demo's team is a sample one: the account's own pick stays as it is.
         else if (!demo) setSelectedTeam(place.team.id);
         open(WEEK_DESK);
         return null;
       case "day":
-        if (week?.teamId === place.team.id && place.day) {
+        if (week?.teamId === place.team.id && place.day && !week.back) {
           week.setDay(place.day.index);
           open(WEEK_DESK);
           return null;
         }
         if (!demo) setSelectedTeam(place.team.id);
         s.setPendingDay({ teamId: place.team.id, key: place.key });
+        // The week under way turns to the day once it is back on the page.
+        if (week?.teamId === place.team.id) week.back?.();
         open(WEEK_DESK);
         return null;
     }

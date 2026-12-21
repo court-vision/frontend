@@ -35,7 +35,7 @@ import type { TeamsOverviewData } from "@/types/team-overview";
 import { HomeList } from "@/components/home/terminal-list";
 import { Acc, B, D, Err, L, Mid, Tbl, V, num } from "./terminal-pieces";
 import { PlayerName } from "./terminal-name";
-import { MacroList, WRITE_COMMANDS, macroDay, macroPlayer, macroTeam, nextListId } from "./terminal-writes";
+import { MacroList, WRITE_COMMANDS, macroAt, macroDay, macroPlayer, nextListId } from "./terminal-writes";
 import { dime, type DimeAuth } from "./terminal-dime";
 import { currentContext, useTerminal, type PageContext, type TerminalContext } from "./useTerminal";
 
@@ -116,7 +116,7 @@ const ls: Command = {
   usage: "ls [place | @macro]",
   note: "what is here: your teams, a week, a day",
   run: (args, sh) => {
-    if (args[0]?.startsWith("@")) return <MacroList word={args[0]} day={macroDay(sh)} team={macroTeam(sh)} id={nextListId()} />;
+    if (args[0]?.startsWith("@")) return <MacroList word={args[0]} at={macroAt(sh)} id={nextListId()} />;
     const segs = args.length ? resolvePath(sh.cwd, args[0]) : sh.cwd;
     const place = placeOf(sh.world, segs);
     if ("error" in place) return <Err cmd="ls">{place.error}</Err>;
@@ -181,7 +181,7 @@ const stats: Command = {
     if (q.startsWith("@")) {
       const one = macroPlayer(sh.ctx, q, macroDay(sh));
       const render = (p: ShellPlayer) => <StatsOut player={p} ctx={sh.ctx} />;
-      return one ? render(one) : <MacroList word={q} day={macroDay(sh)} team={macroTeam(sh)} id={nextListId()} cmd="stats" one={render} />;
+      return one ? render(one) : <MacroList word={q} at={macroAt(sh)} id={nextListId()} cmd="stats" one={render} />;
     }
     const picked = pickPlayer(sh, q);
     if (picked === "many") return <Many cmd="stats" q={q} players={matchPlayers(sh.players, q)} />;
@@ -202,7 +202,7 @@ const open: Command = {
       const one = macroPlayer(sh.ctx, q, macroDay(sh));
       if (one) return openPlayer(sh, one);
       const token = ++openToken;
-      return <MacroList word={q} day={macroDay(sh)} team={macroTeam(sh)} id={nextListId()} cmd="open" one={(p) => <OpenOnce token={token} run={() => openPlayer(sh, p)} />} />;
+      return <MacroList word={q} at={macroAt(sh)} id={nextListId()} cmd="open" one={(p) => <OpenOnce token={token} run={() => openPlayer(sh, p)} />} />;
     }
     const picked = pickPlayer(sh, q);
     if (picked === "many") return <Many cmd="open" q={q} players={matchPlayers(sh.players, q)} />;

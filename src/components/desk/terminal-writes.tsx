@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useState, type ReactNode } from "react";
-import { MACROS, fold, parseMacro, placeOf, placeTeam, type Macro, type ShellPlayer, type ShellTeam } from "@/lib/terminal";
+import { MACROS, WEEK_DIR, fold, parseMacro, placeOf, placeTeam, type Macro, type ShellPlayer, type ShellTeam } from "@/lib/terminal";
 import { nameOne, parseWriteLine, splitNames, type Segment, type WriteFlags, type WriteLine } from "@/lib/terminal-writes";
 import { B, D, Dn, Err, L, Mid, Tbl, Up } from "./terminal-pieces";
 import { PlayerName } from "./terminal-name";
@@ -165,10 +165,13 @@ function WriteFlow({ id, job }: { id: number; job: Job }) {
   const [errored, setErrored] = useState<{ error: string; many?: ShellPlayer[] } | null>(() => ERRORS.get(id) ?? null);
   const settled = state != null || errored != null;
   const busy = useTerminal((s) => Object.values(s.writes).some((w) => w.phase === "sending"));
+  // The prompt left the team while the plan was still reading: it never plans (or sends) later.
+  const left = useTerminal((s) => s.cwd != null && !(s.cwd[0] === WEEK_DIR && fold(s.cwd[1] ?? "") === fold(job.team.slug)));
   let answer: ReturnType<Job["plan"]> | null = null;
   if (!settled) {
     const w = ctx?.writes;
-    if (!ctx) answer = { loading: `reading ${job.team.name}'s week` };
+    if (left) answer = { error: `the prompt left ${job.team.slug}: nothing planned, nothing sent` };
+    else if (!ctx) answer = { loading: `reading ${job.team.name}'s week` };
     else if (ctx.teamId !== job.team.id) answer = { error: "the terminal moved to another team: nothing planned" };
     else if (ctx.failed) answer = { error: ctx.failed };
     else if (!w) answer = { error: `${job.team.name}'s week can't be changed from here` };
@@ -420,16 +423,24 @@ export function macroPlayer(ctx: TerminalContext | null, word: string, day: numb
   return "picks" in a && a.picks.length === 1 ? a.picks[0].player : null;
 }
 
-/** The team the cwd is in, for a macro to wait on. */
-export function macroTeam(sh: Pick<Shell, "world" | "cwd">): ShellTeam | null {
-  return placeTeam(placeOf(sh.world, sh.cwd));
+/**
+ * The team and day folder the cwd is in, for a macro to wait on: the day is its folder name, found
+ * in the week once the team is read (a weekday taken on trust before then).
+ */
+export function macroAt(sh: Pick<Shell, "world" | "cwd">): { team: ShellTeam | null; dayKey: string | null } {
+  const place = placeOf(sh.world, sh.cwd);
+  const team = placeTeam(place);
+  return { team, dayKey: team && !("error" in place) && place.kind === "day" ? place.day?.key ?? place.key : null };
 }
 
 /** `ls @out`: a macro's players, kept as first listed. With `one`, a macro that names one player renders that instead. */
-export function MacroList({ word, day, team, id, cmd = "ls", one }: { word: string; day: number | null; team: ShellTeam | null; id: number; cmd?: string; one?: (p: ShellPlayer) => ReactNode }) {
+export function MacroList({ word, at, id, cmd = "ls", one }: { word: string; at: { team: ShellTeam | null; dayKey: string | null }; id: number; cmd?: string; one?: (p: ShellPlayer) => ReactNode }) {
   const ctx = useTerminal((s) => currentContext(s.contexts));
   const kept = LISTS.get(id);
-  const answer = kept ?? macroAnswer(ctx, word, day, team);
+  const { team, dayKey } = at;
+  // The day is found in the team's week once it is read; until then the macro waits for it.
+  const day = team && ctx?.teamId === team.id && ctx.days ? dayIndex(ctx, team, dayKey) : { day: null };
+  const answer = kept ?? ("error" in day ? { error: day.error } : macroAnswer(ctx, word, day.day, team));
   const market = ctx?.market;
   useEffect(() => {
     if (kept) return;

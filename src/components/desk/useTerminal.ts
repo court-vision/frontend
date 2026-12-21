@@ -56,8 +56,11 @@ export interface PageContext {
    * view. Where it is, never what it shows: Dime reads that with its own lookups.
    */
   dime?: string;
-  /** The Week desk: its team, and how `nav` turns it to a day (null: the week as a whole). */
-  week?: { teamId: number; setDay: (index: number | null) => void };
+  /**
+   * The Week desk: its team, and how `nav` turns it to a day (null: the week as a whole). On a
+   * finished week, `back` returns to the week under way first (its days aren't that week's).
+   */
+  week?: { teamId: number; setDay: (index: number | null) => void; back?: () => void };
   /** Opens a player in the page's own pane, by his ESPN id; null where the page has none for him. */
   door?: (espnId: number) => (() => void) | null;
   /** A drop the terminal made: the page lets go of the same player's staged drop on that team. */

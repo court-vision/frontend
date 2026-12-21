@@ -733,8 +733,8 @@ export function WeekTerminal({
       path: pageDay && !past ? [WEEK_DIR, pageTeam.slug, pageDay.key] : [WEEK_DIR, pageTeam.slug],
       demo: data.demo,
       dime: dimeDetail({ teamId: pageTeam.id, team: pageTeam.name, period: source.period, past: past != null, day: shownDay != null ? source.days[shownDay] ?? null : null, view, mode }),
-      // A finished week's days aren't the week under way's: `nav` to a day opens the week under way.
-      week: past ? undefined : { teamId: pageTeam.id, setDay: turnToDay },
+      // A finished week's days aren't the week under way's: `nav` goes back to that week first.
+      week: { teamId: pageTeam.id, setDay: turnToDay, back: past?.onBack },
       door: (id) => (playerDoor(id) ? () => setStats((cur) => (cur?.id === id ? cur : { id })) : null),
       dropped: (teamId, id) => {
         if (past || teamId !== pageTeamId) return;

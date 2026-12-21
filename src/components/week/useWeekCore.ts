@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useQueryClient } from "@tanstack/react-query";
 import { lineupKeys } from "@/hooks/useLineupEditor";
-import { useLiveMatchupQuery, useMatchupQuery, useWeeklyMatchupQuery } from "@/hooks/useMatchup";
+import { matchupKeys, useLiveMatchupQuery, useMatchupQuery, useWeeklyMatchupQuery } from "@/hooks/useMatchup";
 import { useRosterTransactionMutation } from "@/hooks/useRosterTransaction";
 import { useSchedulePickupMutation, useScheduledPickupsQuery } from "@/hooks/useScheduledPickups";
 import { useRosterProtectionsQuery } from "@/hooks/useRosterProtections";
@@ -15,7 +15,7 @@ import { useSelectedTeam } from "@/hooks/useSelectedTeam";
 import { verdictAsk, withVerdicts } from "@/lib/availability";
 import { userMessage } from "@/lib/api-error";
 import { staleLineup } from "@/lib/lineup-editor";
-import { currentFallback, sourceFromApi, weekDaysFromApi } from "@/lib/week-source";
+import { currentFallback, sourceFromApi, weekBehindBoard, weekDaysFromApi } from "@/lib/week-source";
 import { liveSpan } from "@/lib/week-polling";
 import type { WeekSource } from "@/lib/week-grid";
 import type { LineupState } from "@/types/lineup-editor";
@@ -77,6 +77,15 @@ export const NO_PROTECTED: ReadonlySet<number> = new Set();
 // Stable stand-ins for lists not loaded yet: a fresh [] each render would re-rank the market.
 export const NO_STREAMERS: StreamerPlayer[] = [];
 
+/** Re-reads of a week still behind the board: at once, then 30 s, 60 s and 90 s after each answer. */
+const REREADS = 4;
+const REREAD_STEP_MS = 30_000;
+/**
+ * Each team's re-reads for the board's day, shared by everything that reads the team (the Week desk
+ * and the terminal), so a try one of them made isn't made again by the other.
+ */
+const REREAD_TRIES = new Map<number, { day: string; tries: number }>();
+
 /**
  * A team's week from the API: the week, each day's lineup, the live score, our verdicts on who is
  * out, the free agents (once asked for), the pickups, lanes and protections, and the writes. The
@@ -100,6 +109,33 @@ export function useWeekCore(teamId: number | null) {
   // The current matchup is live without tonight's overlay: read only as live's stand-in.
   const liveFailed = currentFallback(live);
   const matchup = useMatchupQuery(teamId, "season", { enabled: liveFailed });
+  // ESPN rolls its day at 3 AM ET and the board's poll follows it; the week,
+  // read only on arrival and focus, would go on calling the day just played
+  // today. Read it again when the board's day passes the week's, and a few
+  // times more, further apart, while a read fails or still comes back behind.
+  const weekBehind = weekBehindBoard(week.data, lineup.boardDate);
+  const refetchWeek = week.refetch;
+  const weekSettled = Math.max(week.dataUpdatedAt, week.errorUpdatedAt);
+  const boardDate = lineup.boardDate;
+  useEffect(() => {
+    if (!weekBehind || teamId == null || boardDate == null) return;
+    let entry = REREAD_TRIES.get(teamId);
+    if (!entry || entry.day !== boardDate) {
+      entry = { day: boardDate, tries: 0 };
+      REREAD_TRIES.set(teamId, entry);
+    }
+    const mine = entry;
+    const { tries } = mine;
+    if (tries >= REREADS) return;
+    const timer = setTimeout(() => {
+      // The other reader of this team may have made this try already.
+      if (REREAD_TRIES.get(teamId) !== mine || mine.tries !== tries) return;
+      mine.tries = tries + 1;
+      void refetchWeek();
+      void queryClient.invalidateQueries({ queryKey: matchupKeys.live(teamId) });
+    }, tries * REREAD_STEP_MS);
+    return () => clearTimeout(timer);
+  }, [weekBehind, teamId, boardDate, weekSettled, refetchWeek, queryClient]);
 
   const [wantStreamers, setWantStreamers] = useState(false);
   const streamers = useStreamersQuery(wantStreamers ? teamId : null, {
