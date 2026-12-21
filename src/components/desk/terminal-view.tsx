@@ -20,7 +20,19 @@ import t from "./terminal.module.css";
  */
 export default function TerminalView({ run }: { run: TerminalViewRun }) {
   const box = useRef<HTMLDivElement>(null);
+  const outer = useRef<HTMLDivElement>(null);
+  const emulator = useRef<XTerm | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+
+  // Backtick on an open pane asks for the keyboard (focusTick); while a view runs it goes to the
+  // emulator, not the prompt hidden under it.
+  const focusTick = useTerminal((s) => s.focusTick);
+  const mountTick = useRef(focusTick);
+  useEffect(() => {
+    if (focusTick === mountTick.current) return;
+    if (emulator.current) emulator.current.focus();
+    else outer.current?.focus();
+  }, [focusTick]);
 
   useEffect(() => {
     const el = box.current;
@@ -47,6 +59,7 @@ export default function TerminalView({ run }: { run: TerminalViewRun }) {
         rescaleOverlappingGlyphs: true,
       });
       term = xt;
+      emulator.current = xt;
       const fit = new FitAddon();
       xt.loadAddon(fit);
       xt.open(el);
@@ -120,6 +133,7 @@ export default function TerminalView({ run }: { run: TerminalViewRun }) {
 
     return () => {
       gone = true;
+      emulator.current = null;
       for (const stop of stops) stop();
       view?.free();
       term?.dispose();
@@ -127,7 +141,6 @@ export default function TerminalView({ run }: { run: TerminalViewRun }) {
     };
   }, [run.input]);
 
-  const outer = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (failed) outer.current?.focus();
   }, [failed]);

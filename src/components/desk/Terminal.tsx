@@ -231,7 +231,8 @@ function Pane() {
     }
   }, []);
   useEffect(() => {
-    if (focusTick !== mountTick.current) input.current?.focus();
+    // While a view runs, the view takes the keyboard (terminal-view.tsx); the prompt is hidden.
+    if (focusTick !== mountTick.current && !useTerminal.getState().view) input.current?.focus();
   }, [focusTick]);
 
   // Newest at the bottom: the pane follows what is printed while you are at the bottom.
