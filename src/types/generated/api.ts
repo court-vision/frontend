@@ -881,7 +881,7 @@ export interface paths {
         put?: never;
         /**
          * Run the mock autopicker
-         * @description Plays the draft forward from where it stands. `until: my_turn` runs the other seats up to — not including — your next pick, so the room lands on the clock with the board already scored; with no turn of yours left it runs to the end, which is how a mock finishes on that button alone. `until: end` runs every remaining pick, yours included, and completes the session.
+         * @description Plays the draft forward from where it stands. `until: my_turn` runs the other seats up to — not including — your next pick, so the room lands on the clock at your pick; with no turn of yours left it runs to the end, which is how a mock finishes on that button alone. `until: end` runs every remaining pick, yours included, and completes the session.
          *
          *     Each seat takes the best available by ADP (ESPN's editorial rank where there is no ADP), with a small preference for reaching a few names down the board, and never past a hard position cap — if every remaining player would break the caps of the seat on the clock, the run stops and says so rather than breaching one. There is no roster-need modelling: the other seats are a clock, not opponents, and neither is your own seat under `end`. Stop at your turn and read the board if you want the pick made well.
          *
@@ -890,6 +890,8 @@ export interface paths {
          *     Mock rooms only, and only ones following nothing. A manual or live room is tracking a real draft, and a mock room already linked to an ESPN lobby takes its picks from there — simulating over either would be fiction. Picks are recorded `source: mock` and undo one by one like any other.
          *
          *     Before ESPN publishes a market snapshot for the season the seats fall back to CV value and the response says so (`fallback`).
+         *
+         *     The seats' picks are decided by the features service. When it can't answer, nothing is simulated and the room is as it was (503). The board for the pick the room lands on is its own read, with its own 503: the picks an advance recorded stay recorded.
          */
         post: operations["advance_mock_draft_v1_internal_drafts__session_id__mock_advance_post"];
         delete?: never;
@@ -10939,7 +10941,7 @@ export interface components {
         MockAdvanceRequest: {
             /**
              * Until
-             * @description `my_turn`: run the other seats up to — not including — your next pick, so the room lands on the clock with the board already scored. When you have no turn left, it runs to the end, which is how a mock finishes on this button alone.
+             * @description `my_turn`: run the other seats up to — not including — your next pick, so the room lands on the clock at your pick. When you have no turn left, it runs to the end, which is how a mock finishes on this button alone.
              *
              *     `end`: run every remaining pick, yours included — the autopicker plays your seat exactly as it plays the others, and those picks are recorded as yours.
              * @default my_turn
@@ -17109,6 +17111,13 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description The features service couldn't work the board out (PRICING_UNAVAILABLE) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     get_dime_v1_internal_drafts__session_id__dime_get: {
@@ -17519,6 +17528,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description The features service couldn't decide the picks (PRICING_UNAVAILABLE); nothing was written */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     add_draft_pick_v1_internal_drafts__session_id__picks_post: {
@@ -17656,6 +17672,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description The features service couldn't work the recap out (PRICING_UNAVAILABLE) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

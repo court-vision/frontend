@@ -20694,7 +20694,7 @@
         "properties": {
           "until": {
             "default": "my_turn",
-            "description": "`my_turn`: run the other seats up to \u2014 not including \u2014 your next pick, so the room lands on the clock with the board already scored. When you have no turn left, it runs to the end, which is how a mock finishes on this button alone.\n\n`end`: run every remaining pick, yours included \u2014 the autopicker plays your seat exactly as it plays the others, and those picks are recorded as yours.",
+            "description": "`my_turn`: run the other seats up to \u2014 not including \u2014 your next pick, so the room lands on the clock at your pick. When you have no turn left, it runs to the end, which is how a mock finishes on this button alone.\n\n`end`: run every remaining pick, yours included \u2014 the autopicker plays your seat exactly as it plays the others, and those picks are recorded as yours.",
             "enum": [
               "my_turn",
               "end"
@@ -35893,6 +35893,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "The features service couldn't work the board out (PRICING_UNAVAILABLE)"
           }
         },
         "security": [
@@ -36299,7 +36302,7 @@
     },
     "/v1/internal/drafts/{session_id}/mock/advance": {
       "post": {
-        "description": "Plays the draft forward from where it stands. `until: my_turn` runs the other seats up to \u2014 not including \u2014 your next pick, so the room lands on the clock with the board already scored; with no turn of yours left it runs to the end, which is how a mock finishes on that button alone. `until: end` runs every remaining pick, yours included, and completes the session.\n\nEach seat takes the best available by ADP (ESPN's editorial rank where there is no ADP), with a small preference for reaching a few names down the board, and never past a hard position cap \u2014 if every remaining player would break the caps of the seat on the clock, the run stops and says so rather than breaching one. There is no roster-need modelling: the other seats are a clock, not opponents, and neither is your own seat under `end`. Stop at your turn and read the board if you want the pick made well.\n\nDeterministic: every pick is seeded from `(session_id, overall_pick)`, so advancing a room turn by turn produces exactly the draft advancing it in one call would, and a mock replays identically. A different room drafts differently, on purpose.\n\nMock rooms only, and only ones following nothing. A manual or live room is tracking a real draft, and a mock room already linked to an ESPN lobby takes its picks from there \u2014 simulating over either would be fiction. Picks are recorded `source: mock` and undo one by one like any other.\n\nBefore ESPN publishes a market snapshot for the season the seats fall back to CV value and the response says so (`fallback`).",
+        "description": "Plays the draft forward from where it stands. `until: my_turn` runs the other seats up to \u2014 not including \u2014 your next pick, so the room lands on the clock at your pick; with no turn of yours left it runs to the end, which is how a mock finishes on that button alone. `until: end` runs every remaining pick, yours included, and completes the session.\n\nEach seat takes the best available by ADP (ESPN's editorial rank where there is no ADP), with a small preference for reaching a few names down the board, and never past a hard position cap \u2014 if every remaining player would break the caps of the seat on the clock, the run stops and says so rather than breaching one. There is no roster-need modelling: the other seats are a clock, not opponents, and neither is your own seat under `end`. Stop at your turn and read the board if you want the pick made well.\n\nDeterministic: every pick is seeded from `(session_id, overall_pick)`, so advancing a room turn by turn produces exactly the draft advancing it in one call would, and a mock replays identically. A different room drafts differently, on purpose.\n\nMock rooms only, and only ones following nothing. A manual or live room is tracking a real draft, and a mock room already linked to an ESPN lobby takes its picks from there \u2014 simulating over either would be fiction. Picks are recorded `source: mock` and undo one by one like any other.\n\nBefore ESPN publishes a market snapshot for the season the seats fall back to CV value and the response says so (`fallback`).\n\nThe seats' picks are decided by the features service. When it can't answer, nothing is simulated and the room is as it was (503). The board for the pick the room lands on is its own read, with its own 503: the picks an advance recorded stay recorded.",
         "operationId": "advance_mock_draft_v1_internal_drafts__session_id__mock_advance_post",
         "parameters": [
           {
@@ -36344,6 +36347,9 @@
           },
           "422": {
             "description": "`until` is neither `my_turn` nor `end`"
+          },
+          "503": {
+            "description": "The features service couldn't decide the picks (PRICING_UNAVAILABLE); nothing was written"
           }
         },
         "security": [
@@ -36518,6 +36524,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "The features service couldn't work the recap out (PRICING_UNAVAILABLE)"
           }
         },
         "security": [
