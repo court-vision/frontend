@@ -204,6 +204,7 @@ const view: Command = {
     const q = unquote(rest);
     if (!q) return <Err cmd="view">name a player: view wemby</Err>;
     const token = ++viewToken;
+    useTerminal.getState().setViewWant(token);
     const render = (p: ShellPlayer) => <ViewOpen player={p} token={token} />;
     if (q.startsWith("@")) {
       const one = macroPlayer(sh.ctx, q, macroDay(sh));
@@ -335,22 +336,33 @@ function openPlayer(sh: Shell, p: ShellPlayer): React.ReactNode {
   return <L><D>opened {p.name} on the Scout desk</D></L>;
 }
 
-/** Views already opened: an entry drawn again (the pane reopened) opens nothing. */
-const VIEWED = new Set<number>();
 let viewToken = 0;
+/** Views that found a write waiting at its y/N: an entry drawn again says so again. */
+const VIEW_HELD = new Set<number>();
 
-/** Reads the player's season, then opens it as a full-pane view, once. */
+/**
+ * Reads the player's season, then opens it as a full-pane view: only while it is still the pane's
+ * latest line (the store's `viewWant`), once, and never over a write waiting for its y/N.
+ */
 function ViewOpen({ player, token }: { player: ShellPlayer; token: number }) {
   const byNba = player.nbaId != null;
   const q = useQuery({ ...playerStatsQuery((byNba ? player.nbaId : player.espnId) ?? 0, byNba ? "nba" : "espn"), enabled: byNba || player.espnId != null });
   const stats = q.data;
+  const [held, setHeld] = useState(() => VIEW_HELD.has(token));
   useEffect(() => {
-    if (!stats || VIEWED.has(token)) return;
-    VIEWED.add(token);
-    useTerminal.getState().setView({ id: token, title: player.name, input: JSON.stringify({ stats, pos: player.pos ?? null }) });
+    const s = useTerminal.getState();
+    if (!stats || s.viewWant !== token) return;
+    s.setViewWant(null);
+    if (s.ask != null) {
+      VIEW_HELD.add(token);
+      setHeld(true);
+      return;
+    }
+    s.setView({ id: token, title: player.name, input: JSON.stringify({ stats, pos: player.pos ?? null }) });
   }, [stats, token, player.name, player.pos]);
   if (q.isLoading) return <L><D>  reading {player.name}…</D></L>;
   if (!stats) return <L>  {player.name} <D>· no stats stored</D></L>;
+  if (held) return <Err cmd="view">a write is waiting for its y/N: answer it, then run this again</Err>;
   return (
     <L>
       {"  "}

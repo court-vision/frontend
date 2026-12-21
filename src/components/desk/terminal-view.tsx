@@ -22,6 +22,8 @@ export default function TerminalView({ run }: { run: TerminalViewRun }) {
   const box = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
   const emulator = useRef<XTerm | null>(null);
+  /** True once the view has the emulator's keys; until then (loading, or failed) the outer box does. */
+  const ready = useRef(false);
   const [failed, setFailed] = useState<string | null>(null);
 
   // Backtick on an open pane asks for the keyboard (focusTick); while a view runs it goes to the
@@ -30,7 +32,7 @@ export default function TerminalView({ run }: { run: TerminalViewRun }) {
   const mountTick = useRef(focusTick);
   useEffect(() => {
     if (focusTick === mountTick.current) return;
-    if (emulator.current) emulator.current.focus();
+    if (ready.current && emulator.current) emulator.current.focus();
     else outer.current?.focus();
   }, [focusTick]);
 
@@ -42,6 +44,8 @@ export default function TerminalView({ run }: { run: TerminalViewRun }) {
     let view: WebStatsView | null = null;
     const stops: Array<() => void> = [];
     const close = () => useTerminal.getState().setView(null);
+    // The keyboard waits here while the module loads: q, esc and ⌃C already close.
+    outer.current?.focus();
 
     (async () => {
       // The module, and the pane's font: the emulator measures its cells by the font it is given.
@@ -96,6 +100,7 @@ export default function TerminalView({ run }: { run: TerminalViewRun }) {
         else close();
         return false;
       });
+      ready.current = true;
       xt.onResize(({ cols, rows }) => {
         v.resize(cols, rows);
         xt.write(v.frame());
@@ -114,25 +119,18 @@ export default function TerminalView({ run }: { run: TerminalViewRun }) {
         stops.push(() => mo.disconnect());
       }
 
-      // The status line shows the view's keys while it has the keyboard.
-      const ta = xt.textarea;
-      if (ta) {
-        const on = () => useTerminal.getState().setFocused(true);
-        const off = () => useTerminal.getState().setFocused(false);
-        ta.addEventListener("focus", on);
-        ta.addEventListener("blur", off);
-        stops.push(() => {
-          ta.removeEventListener("focus", on);
-          ta.removeEventListener("blur", off);
-        });
-      }
       xt.focus();
     })().catch((e: unknown) => {
-      if (!gone) setFailed(e instanceof Error ? e.message : String(e));
+      // A view that was closed meanwhile has nothing to show; one still open shows why it stopped.
+      if (gone) return;
+      ready.current = false;
+      emulator.current = null;
+      setFailed(e instanceof Error ? e.message : String(e));
     });
 
     return () => {
       gone = true;
+      ready.current = false;
       emulator.current = null;
       for (const stop of stops) stop();
       view?.free();
@@ -150,13 +148,22 @@ export default function TerminalView({ run }: { run: TerminalViewRun }) {
       ref={outer}
       className={t.view}
       tabIndex={-1}
+      // The status line shows the view's keys while the view (the emulator, or this box until it
+      // starts) has the keyboard. Focus events bubble here from the emulator's own field.
+      onFocus={() => useTerminal.getState().setFocused(true)}
+      onBlur={() => useTerminal.getState().setFocused(false)}
       onKeyDown={(e) => {
         // The desk's keys stay with the desk while the view runs (as the prompt's field does)
         e.stopPropagation();
-        if (failed && (e.key === "Escape" || e.key === "q")) useTerminal.getState().setView(null);
+        // Until the view has the keys (loading, or it failed), the way out is here.
+        if (ready.current) return;
+        if (e.key === "Escape" || e.key === "q" || (e.ctrlKey && (e.key === "c" || e.key === "C"))) {
+          e.preventDefault();
+          useTerminal.getState().setView(null);
+        }
       }}
     >
-      {failed ? <div className={t.viewFailed}>the view didn&apos;t start: {failed} · q or esc goes back</div> : null}
+      {failed ? <div className={t.viewFailed}>the view didn&apos;t start: {failed} · q, esc or ⌃C goes back</div> : null}
       <div ref={box} className={t.viewTerm} hidden={failed != null} />
     </div>
   );

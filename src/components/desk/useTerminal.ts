@@ -207,6 +207,11 @@ interface TerminalStore {
   dime: Record<number, DimeRun>;
   /** The full-pane view open in the pane, if any (not kept between visits). */
   view: TerminalViewRun | null;
+  /**
+   * The `view` still reading its player, by its token: only it may open when its stats arrive. Any
+   * later line, and closing the pane, drops it, so output left in the scrollback never takes over.
+   */
+  viewWant: number | null;
   /** The last chat `dime` opened from each place (`dimeKey`), for `dime -c` (kept between visits). */
   dimeLast: Record<string, number>;
   setOpen: (open: boolean) => void;
@@ -234,6 +239,7 @@ interface TerminalStore {
   setDimeLast: (key: string, conversationId: number | null) => void;
   /** Opens a full-pane view; null closes it and gives the keyboard back to the prompt. */
   setView: (view: TerminalViewRun | null) => void;
+  setViewWant: (token: number | null) => void;
 }
 
 let nextId = 1;
@@ -264,8 +270,9 @@ export const useTerminal = create<TerminalStore>()(
       dime: {},
       dimeLast: {},
       view: null,
+      viewWant: null,
       // Closing the pane quits a view in it, as closing a terminal quits what runs there.
-      setOpen: (open) => set((s) => (open ? { open, focusTick: s.focusTick + 1, focusNext: true } : { open, focused: false, view: null })),
+      setOpen: (open) => set((s) => (open ? { open, focusTick: s.focusTick + 1, focusNext: true } : { open, focused: false, view: null, viewWant: null })),
       focus: () => set((s) => ({ focusTick: s.focusTick + 1 })),
       setFocused: (focused) => set({ focused }),
       setFocusNext: (focusNext) => set({ focusNext }),
@@ -299,6 +306,7 @@ export const useTerminal = create<TerminalStore>()(
           return { dime: { ...Object.fromEntries(kept), [id]: next } };
         }),
       setView: (view) => set((s) => (view ? { view } : { view: null, focusTick: s.focusTick + 1 })),
+      setViewWant: (viewWant) => set({ viewWant }),
       setDimeLast: (key, conversationId) =>
         set((s) => {
           const dimeLast = { ...s.dimeLast };

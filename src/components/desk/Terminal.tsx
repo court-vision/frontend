@@ -336,6 +336,8 @@ function Pane() {
   const runLine = (line: string) => {
     const s = useTerminal.getState();
     const prompt = pathText(cwd);
+    // A line typed after `view` moves on from it: a view still reading its player won't open.
+    s.setViewWant(null);
     stick.current = true;
     if (!line.trim()) {
       s.push({ prompt, input: "", out: null });
