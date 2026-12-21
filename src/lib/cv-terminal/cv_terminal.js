@@ -283,7 +283,7 @@ async function __wbg_init_once(module_or_path) {
     }
 
     if (module_or_path === undefined) {
-        module_or_path = '/wasm/cv_terminal_bg.02957d795b7e.wasm';
+        module_or_path = '/wasm/cv_terminal_bg.4762465e8ac4.wasm';
     }
     const imports = __wbg_get_imports();
 
