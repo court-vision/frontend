@@ -1,8 +1,8 @@
 "use client";
 
 /*
- * What `ls` prints on the Week desk: a team's folder lists its week's days with each side's points,
- * and a day's folder lists that day's lineup, spot by spot, as the desk draws it (staging included).
+ * What `ls` prints for a team the terminal has read: its folder lists its week's days with each
+ * side's points, and a day's folder lists that day's lineup, spot by spot, as ESPN holds it.
  */
 
 import { PlayerName } from "@/components/desk/terminal-name";

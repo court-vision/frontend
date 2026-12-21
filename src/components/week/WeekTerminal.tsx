@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -87,11 +87,9 @@ import { WeekGrid, type Cursor, type DragApi, type DropTarget } from "./WeekGrid
 import { DailyGrid, type SeatDragApi } from "./DailyGrid";
 import { PhoneDays } from "./PhoneDays";
 import type { TerminalData } from "./WeekPage";
-import { monthDay, oppShort, shortName, signed, tip, whenTime } from "./format";
-import { DayList, WeekList } from "./terminal-list";
-import { useWeekShell, type WeekShellInput } from "./terminal-writes";
-import { shellDays, shellTeams, type ShellPlayer } from "@/lib/terminal";
-import { useTerminal, useTerminalContext, type TerminalContext } from "@/components/desk/useTerminal";
+import { monthDay, shortName, signed, whenTime } from "./format";
+import { shellDays, shellTeams, WEEK_DIR } from "@/lib/terminal";
+import { useTerminal, useTerminalPage, type PageContext } from "@/components/desk/useTerminal";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
@@ -102,12 +100,6 @@ import { usePhone } from "@/hooks/usePhone";
 const NO_STAGING: Staged = {};
 const NO_DAYS: ReadonlySet<number> = new Set();
 const MAX_REPLACE_OPTIONS = 80;
-/** The five positions, for the terminal's line about a player ("PG/SG"). */
-const BASE_POSITIONS = ["PG", "SG", "SF", "PF", "C"];
-/** A roster player's positions from the slots he may fill (ids 0-4 are PG to C). */
-function positionsOf(eligible: readonly number[]): string | null {
-  return BASE_POSITIONS.filter((_, i) => eligible.includes(i)).join("/") || null;
-}
 /** The tray column an add / drop made now sits in when today is not on the board. */
 const NOW_DAY = -1;
 
@@ -465,33 +457,6 @@ export function WeekTerminal({
     },
     [source, gridNoPreview, build, addFrom]
   );
-  /**
-   * The terminal's projected week: ESPN's lineups as they are (no tray moves or drops, no autoslot
-   * holds, the lineups as set rather than the best), with one change of its own. Terminal writes
-   * skip the tray, so what they do to the week is measured from there.
-   */
-  const shellWeek = useCallback(
-    (over: { day?: number; next?: Staged; leave?: DropLeave; incoming?: Incoming | null } = {}) => {
-      if (!source) return 0;
-      const leavesX = over.leave ? [over.leave] : [];
-      const bs = withoutDropped(rawBoards, leavesX);
-      const dbs = bs.map((b, i) => (b ? { board: b, staged: i === over.day && over.next ? over.next : NO_STAGING } : null));
-      const b0 = (todayDay != null ? bs[todayDay] : undefined) ?? bs.find((b) => !!b) ?? null;
-      const st0 = todayDay != null ? dbs[todayDay]?.staged ?? NO_STAGING : NO_STAGING;
-      const g = build(source, { board: b0, staged: st0, dayBoards: dbs, dropping: leavesX, incoming: over.incoming ?? null, mode: "espn", held: NO_DAYS });
-      return g.projected.you;
-    },
-    [source, rawBoards, todayDay, build]
-  );
-  const shellBase = useMemo(() => shellWeek(), [shellWeek]);
-  const shellFaGain = useCallback(
-    (fa: StreamerPlayer, replaces: number, from: number | null = null) => {
-      if (!source) return 0;
-      const at = from ?? addFrom;
-      return shellWeek({ incoming: incomingFor(sourceFromStreamer(fa, source.days, null, at), replaces, at) }) - shellBase;
-    },
-    [source, addFrom, shellWeek, shellBase]
-  );
   const previewDelta =
     preview && previewFa
       ? faGain(previewFa, preview.replaces, preview.from)
@@ -736,31 +701,11 @@ export function WeekTerminal({
     [roster, faById, source, toggleStats]
   );
 
-  // ---- the terminal: this desk's place (the team, the day turned to) and what `ls`, Tab and
-  // `stats` read from it. The copy kept out of sight behind a finished week registers nothing ----
-  const shellTeamList = useMemo(() => shellTeams(data.teams.map((tm) => ({ id: tm.id, name: tm.name, note: tm.tag }))), [data.teams]);
-  const shellTeam = shellTeamList.find((tm) => tm.id === data.teamId) ?? null;
-  const shellDayList = useMemo(() => (source ? shellDays(source.days) : []), [source]);
-  const shellPlayerList = useMemo<ShellPlayer[]>(() => {
-    if (!source) return [];
-    const mine = [...source.mine, ...(source.arriving ?? [])].map(
-      (p): ShellPlayer => ({ name: p.name, team: p.team, pos: positionsOf(p.eligible), nbaId: p.nbaId, espnId: p.id, where: "roster" })
-    );
-    const theirs = source.opponents.map(
-      (p): ShellPlayer => ({ name: p.name, team: p.team ?? null, pos: null, nbaId: p.nbaId ?? null, espnId: p.id, where: "opp" })
-    );
-    const market = [...faById.values()].map(
-      (f): ShellPlayer => ({
-        name: f.name,
-        team: f.team,
-        pos: f.valid_positions.filter((v) => BASE_POSITIONS.includes(v)).join("/") || null,
-        nbaId: f.nba_player_id,
-        espnId: f.player_id,
-        where: "fa",
-      })
-    );
-    return [...mine, ...theirs, ...market];
-  }, [source, faById]);
+  // ---- the terminal: this desk's place (the team, the day turned to), for `nav` and `dime`. The
+  // terminal reads the team itself; the copy kept out of sight behind a finished week registers nothing ----
+  const pageTeamList = useMemo(() => shellTeams(data.teams.map((tm) => ({ id: tm.id, name: tm.name, note: tm.tag }))), [data.teams]);
+  const pageTeam = pageTeamList.find((tm) => tm.id === data.teamId) ?? null;
+  const pageDays = useMemo(() => (source ? shellDays(source.days) : []), [source]);
   const turnToDay = useCallback(
     (index: number | null) => {
       setFocusPick(index);
@@ -774,83 +719,45 @@ export function WeekTerminal({
   // shows the whole week, the daily view's open one otherwise.
   const pickedDay =
     view === "players" ? viewDayPick : view === "matchup" && matchupScope === "week" ? null : typeof focusPick === "number" ? focusPick : null;
-  const terminalDay = pickedDay != null ? shellDayList[pickedDay] ?? null : null;
+  const pageDay = pickedDay != null ? pageDays[pickedDay] ?? null : null;
   // The day on screen, for `dime`: the one shown before any pick too (the cwd keeps to days picked),
   // none while the matchup view shows the whole week or every daily day is folded.
   const shownDay =
     view === "players" ? viewDay : view === "matchup" ? (matchupScope === "week" ? null : focusDay ?? defaultFocus) : focusDay;
-  // The terminal's writes and macros read the desk when they run (filled in below, after a render).
-  const shellRef = useRef<WeekShellInput | null>(null);
-  const { writes: shellWrites, macro: shellMacro } = useWeekShell(shellRef, past || !shellTeam ? null : shellTeam.id);
-  // The free agents: read once the terminal asks for them (an add, `@fa`), as the market reads them.
-  const [poolAsked, setPoolAsked] = useState(false);
-  const marketReady = !data.streamersLoading && (data.streamers.length > 0 || poolAsked);
-  const shellMarket = useMemo(
-    () => ({
-      ready: marketReady,
-      load: () => {
-        setPoolAsked(true);
-        requestPool();
-      },
-    }),
-    [marketReady, requestPool]
-  );
-  const terminalCtx = useMemo<TerminalContext | null>(() => {
-    if (hidden || !shellTeam || !source || !gridNoPreview) return null;
-    const teamId = shellTeam.id;
-    const tonightOf = (p: ShellPlayer) => {
-      if (todayIndex == null || p.espnId == null || p.where === "fa") return null;
-      const found =
-        p.where === "roster"
-          ? [...source.mine, ...(source.arriving ?? [])].find((x) => x.id === p.espnId)
-          : source.opponents.find((x) => x.id === p.espnId);
-      const game = found?.games[todayIndex] ?? null;
-      if (!game) return null;
-      const opp = oppShort(game.opp);
-      const when =
-        game.status === "live" ? game.clock ?? "live" : game.status === "final" ? "final" : tip(game.time, source.days[todayIndex]?.date, { tz });
-      return { line: game.line ?? null, fpts: game.fpts, label: `${opp} ${when}${game.out ? " · out" : ""}` };
-    };
+  const pageTeamId = data.teamId;
+  const terminalPage = useMemo<PageContext | null>(() => {
+    if (hidden) return null;
+    if (!pageTeam || !source) return { label: "Week", path: [WEEK_DIR], demo: data.demo, dime: "the Week desk, with no team's week on it" };
     return {
-      path: terminalDay ? [shellTeam.slug, terminalDay.key] : [shellTeam.slug],
-      label: `${past ? `Week ${source.period} (over)` : "Week"} · ${shellTeam.name} · ${terminalDay ? terminalDay.label : `week ${source.period}`}`,
-      teams: shellTeamList,
-      week: { teamId, days: shellDayList },
-      setDay: turnToDay,
-      players: shellPlayerList,
-      list: (place) => {
-        if (place.kind === "team" && place.team.id === teamId) {
-          return <WeekList source={source} grid={gridNoPreview} days={shellDayList} focus={pickedDay} />;
-        }
-        if (place.kind === "day" && place.team.id === teamId && place.day) {
-          return <DayList grid={gridNoPreview} index={place.day.index} day={place.day} tz={tz} />;
-        }
-        return null;
-      },
-      door: (id) => (playerDoor(id) ? () => setStats((cur) => (cur?.id === id ? cur : { id })) : null),
-      tonight: tonightOf,
+      label: `${past ? `Week ${source.period} (over)` : "Week"} · ${pageTeam.name} · ${pageDay ? pageDay.label : `week ${source.period}`}`,
+      path: pageDay && !past ? [WEEK_DIR, pageTeam.slug, pageDay.key] : [WEEK_DIR, pageTeam.slug],
       demo: data.demo,
-      writes: shellWrites,
-      macro: shellMacro,
-      market: shellMarket,
-      dime: dimeDetail({ teamId, team: shellTeam.name, period: source.period, past: past != null, day: shownDay != null ? source.days[shownDay] ?? null : null, view, mode }),
+      dime: dimeDetail({ teamId: pageTeam.id, team: pageTeam.name, period: source.period, past: past != null, day: shownDay != null ? source.days[shownDay] ?? null : null, view, mode }),
+      // A finished week's days aren't the week under way's: `nav` to a day opens the week under way.
+      week: past ? undefined : { teamId: pageTeam.id, setDay: turnToDay },
+      door: (id) => (playerDoor(id) ? () => setStats((cur) => (cur?.id === id ? cur : { id })) : null),
+      dropped: (teamId, id) => {
+        if (past || teamId !== pageTeamId) return;
+        setDrops((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev));
+        setDropErrors((prev) => (id in prev ? (({ [id]: _gone, ...rest }) => rest)(prev) : prev));
+      },
     };
-  }, [hidden, shellTeam, source, gridNoPreview, todayIndex, tz, terminalDay, past, shellTeamList, shellDayList, turnToDay, shellPlayerList, pickedDay, playerDoor, data.demo, shellWrites, shellMacro, shellMarket, view, mode, shownDay]);
-  useTerminalContext(terminalCtx);
-  // A day `cd` asked for before this week was on screen: turn to it once the week is here.
+  }, [hidden, pageTeam, source, past, pageDay, data.demo, shownDay, view, mode, turnToDay, playerDoor, pageTeamId]);
+  useTerminalPage(terminalPage);
+  // A day `nav` asked for before this week was on screen: turn to it once the week is here.
   const pendingDay = useTerminal((st) => st.pendingDay);
   useEffect(() => {
-    if (!pendingDay || hidden || !shellTeam || !shellDayList.length) return;
+    if (!pendingDay || hidden || past || !pageTeam || !pageDays.length) return;
     // The demo has one sample team, whichever team the path named.
-    if (!data.demo && pendingDay.teamId !== shellTeam.id) return;
+    if (pendingDay.teamId !== pageTeam.id) return;
     const key = pendingDay.key;
     const day =
       key === "today"
-        ? shellDayList.find((d) => d.today)
-        : shellDayList.find((d) => d.key === key) ?? shellDayList.find((d) => d.key.startsWith(`${key}-`));
+        ? pageDays.find((d) => d.today)
+        : pageDays.find((d) => d.key === key) ?? pageDays.find((d) => d.key.startsWith(`${key}-`));
     useTerminal.getState().setPendingDay(null);
     if (day) turnToDay(day.index);
-  }, [pendingDay, hidden, shellTeam, shellDayList, data.demo, turnToDay]);
+  }, [pendingDay, hidden, past, pageTeam, pageDays, turnToDay]);
   const [trip, setTrip] = useState<{ move: BroughtMove; staged: boolean; alone: boolean } | null>(null);
   const tripTeam = data.demo ? null : data.teamId;
   const tripPast = past != null;
@@ -1381,46 +1288,6 @@ export function WeekTerminal({
     const delta = weekFor([...leaves, { id, from: dropFrom }], unstageEverywhere(boards, stagedByDay, id, dropFrom)) - weekNow;
     return { dropped: false, note: null, delta };
   }, [menu, menuPlayer, drops, dropReason, dropFrom, weekFor, leaves, boards, stagedByDay, weekNow]);
-
-  // What the terminal's writes read: the desk as this render left it.
-  const shellInput: WeekShellInput | null =
-    shellTeam && source && !past
-      ? {
-          teamId: shellTeam.id,
-          teamName: shellTeam.name,
-          demo: data.demo,
-          source,
-          rawBoards,
-          todayDay,
-          addFrom,
-          lineup,
-          transact: data.transact,
-          schedulePickup: data.schedulePickup,
-          scheduleError: data.scheduleError,
-          schedulable,
-          pending: pendingPickups,
-          pickupDayLabel,
-          laneHolders,
-          protectedIds,
-          dropReason,
-          roster,
-          players: shellPlayerList,
-          faById,
-          streamers: data.streamers,
-          marketReady,
-          faGain: shellFaGain,
-          dropGain: (id) => (dropFrom == null ? 0 : shellWeek({ leave: { id, from: dropFrom } }) - shellBase),
-          lineupGain: (day, next) => shellWeek({ day, next }) - shellBase,
-          onDropped: (id) => {
-            setDrops((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev));
-            setDropErrors((prev) => (id in prev ? (({ [id]: _gone, ...rest }) => rest)(prev) : prev));
-          },
-          tz,
-        }
-      : null;
-  useLayoutEffect(() => {
-    shellRef.current = shellInput;
-  });
 
   /** The staged add / drop as the tray shows it: in the column of the day it is made. */
   const swap = useMemo<(TraySwap & { blocked: string | null; delta: number; day: number }) | null>(() => {

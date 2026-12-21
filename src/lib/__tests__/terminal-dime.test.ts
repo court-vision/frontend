@@ -51,17 +51,22 @@ describe("dime's question", () => {
 });
 
 describe("where it was asked from", () => {
-  test("the cwd and what the desk says of itself, else its label", () => {
-    expect(dimePlace({ cwd: "~/paint-beasts/tue", label: "Week · Paint Beasts · Tue 11/10", detail: "the Week desk: team 23, Tue 2026-11-10" })).toBe(
-      "the terminal pane (cwd ~/paint-beasts/tue) on the Week desk: team 23, Tue 2026-11-10"
-    );
-    expect(dimePlace({ cwd: "~/scout", label: "Scout · Victor Wembanyama" })).toBe("the terminal pane (cwd ~/scout) on Scout · Victor Wembanyama");
+  test("the cwd and what it reads there first, then the page behind it", () => {
+    expect(
+      dimePlace({
+        cwd: "/week/paint-beasts/tue",
+        here: "team 23 (Paint Beasts), week 4, Tue 2026-11-10 (today)",
+        page: "the Week desk: team 23, the whole week",
+      })
+    ).toBe("the terminal pane at /week/paint-beasts/tue (team 23 (Paint Beasts), week 4, Tue 2026-11-10 (today)); the page behind it is the Week desk: team 23, the whole week");
+    expect(dimePlace({ cwd: "/scout", page: "Scout" })).toBe("the terminal pane at /scout; the page behind it is Scout");
+    expect(dimePlace({ cwd: "/week" })).toBe("the terminal pane at /week");
   });
 
   test("cut at the server's limit by characters, never inside one", () => {
-    const long = dimePlace({ cwd: "~", label: "é".repeat(400) });
+    const long = dimePlace({ cwd: "/week", page: "é".repeat(400) });
     expect(Array.from(long).length).toBe(DIME_PLACE_MAX);
-    const astral = dimePlace({ cwd: "~", label: "🏀".repeat(400) });
+    const astral = dimePlace({ cwd: "/week", page: "🏀".repeat(400) });
     expect(Array.from(astral).length).toBe(DIME_PLACE_MAX);
     // No half of a surrogate pair at the end
     expect(/[\uD800-\uDBFF]$/.test(astral)).toBe(false);

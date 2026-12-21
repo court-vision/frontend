@@ -1,34 +1,47 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronsDownUp, ChevronsUpDown, X } from "lucide-react";
 import { aiKeys } from "@/hooks/useAi";
 import { useTeamsQuery } from "@/hooks/useTeams";
 import { useDeskAuth } from "@/lib/demo-auth";
+import { DEMO_TEAM } from "@/lib/demo-team";
 import { teamName, teamTag } from "@/lib/account";
 import {
   complete,
   DESK_DIRS,
   fold,
+  HOME_PATH,
   parseMacro,
   pathText,
+  placeOf,
+  placePath,
+  placeTeam,
   sharedStart,
   shellTeams,
   tokenize,
+  WEEK_DIR,
   type Candidate,
-  type ShellTeam,
+  type Place,
   type ShellWorld,
 } from "@/lib/terminal";
 import { useUIStore } from "@/stores/useUIStore";
-import { isDeskDemo } from "./routes";
+import { ALL_DESKS, isDeskDemo, WEEK_DESK } from "./routes";
 import { COMMANDS, type Shell } from "./terminal-commands";
 import { dimeReading, stopDime } from "./terminal-dime";
 import { answerWrite, macroDay } from "./terminal-writes";
 import { D, Err, L } from "./terminal-pieces";
-import { currentContext, TERMINAL_MIN_H, useTerminal } from "./useTerminal";
+import { currentContext, currentPage, TERMINAL_MIN_H, useTerminal, type PageContext } from "./useTerminal";
 import t from "./terminal.module.css";
+
+/**
+ * The terminal's own read of the cwd's team: loaded only once the pane is open in a team, so the
+ * Week desk's queries and sums stay out of every other page's first load.
+ */
+const TerminalTeam = dynamic(() => import("@/components/week/terminal-team"), { ssr: false });
 
 /** The keys while the terminal has the keyboard: the status line shows these instead of the desk's. */
 export const TERMINAL_KEYS: Array<[string, string]> = [
@@ -75,17 +88,19 @@ export function TerminalKeys() {
   return null;
 }
 
-/** Where a desk that told the terminal nothing is, by its address. */
-function pathOfPage(pathname: string, selected: ShellTeam | null): string[] {
-  if (pathname.startsWith("/week")) return selected ? [selected.slug] : [];
+/** A page that told the terminal nothing (Scout, Draft, Team, AI, Account, Developer), by its address. */
+function pageOf(pathname: string): PageContext {
+  if (pathname === WEEK_DESK || pathname.startsWith(`${WEEK_DESK}/`)) return { label: "Week", path: [WEEK_DIR] };
   const desk = DESK_DIRS.find((d) => pathname === d.href || pathname.startsWith(`${d.href}/`));
-  return desk ? [desk.name] : [];
+  const named = ALL_DESKS.find((d) => pathname === d.href || pathname.startsWith(`${d.href}/`));
+  return { label: named?.label ?? "this page", path: desk ? [desk.name] : [] };
 }
 
 /**
  * The terminal pane: it grows up out of the status line, edge to edge, in the line's own surface,
- * and the desk above gets shorter (nothing floats over it). Drag the seam to size it. The prompt is
- * where the desk is, and `cd` moves the desk.
+ * and the desk above gets shorter (nothing floats over it). Drag the seam to size it. It stands on
+ * its own (James, 2026-12-21): `cd` moves only the prompt, the terminal reads the cwd's team itself,
+ * and `nav` moves the page.
  */
 export function TerminalPane() {
   const open = useTerminal((s) => s.open);
@@ -117,35 +132,69 @@ function Pane() {
   const router = useRouter();
   const pathname = usePathname() ?? "";
   const contexts = useTerminal((s) => s.contexts);
+  const pages = useTerminal((s) => s.pages);
   const entries = useTerminal((s) => s.entries);
   const history = useTerminal((s) => s.history);
   const height = useTerminal((s) => s.height);
   const full = useTerminal((s) => s.full);
   const focusTick = useTerminal((s) => s.focusTick);
   const focused = useTerminal((s) => s.focused);
+  const savedCwd = useTerminal((s) => s.cwd);
   // A write waiting on its [y/N]: the line answers it instead of running a command.
   const ask = useTerminal((s) => s.ask);
-  const ctx = currentContext(contexts);
+  const registered = currentPage(pages);
+  const page = useMemo(() => registered ?? pageOf(pathname), [registered, pathname]);
+  // Sample data: the page says so, or its address does (a demo desk that registers nothing).
+  const demo = registered?.demo ?? isDeskDemo(pathname, new URLSearchParams(typeof window === "undefined" ? "" : window.location.search));
   const teamsQuery = useTeamsQuery();
   const { getToken, userId } = useDeskAuth();
   const queryClient = useQueryClient();
-  const selectedTeam = useUIStore((s) => s.selectedTeam);
   const setSelectedTeam = useUIStore((s) => s.setSelectedTeam);
 
+  // Your teams as folders under /week: the demo's one sample team on a demo page.
+  const teamsKnown = demo || teamsQuery.isSuccess;
   const teams = useMemo(
-    () => ctx?.teams ?? shellTeams((teamsQuery.data ?? []).map((tm) => ({ id: tm.team_id, name: teamName(tm), note: teamTag(tm) }))),
-    [ctx?.teams, teamsQuery.data]
+    () =>
+      demo
+        ? shellTeams([{ id: DEMO_TEAM.id, name: DEMO_TEAM.name, note: DEMO_TEAM.tag }])
+        : shellTeams((teamsQuery.data ?? []).map((tm) => ({ id: tm.team_id, name: teamName(tm), note: teamTag(tm) }))),
+    [demo, teamsQuery.data]
   );
-  const world = useMemo<ShellWorld>(() => {
-    const week = ctx?.week ?? null;
-    return {
-      teams,
-      selected: teams.find((tm) => tm.id === (week?.teamId ?? ctx?.selected ?? selectedTeam)) ?? null,
-      daysOf: (id) => (week && week.teamId === id ? week.days : null),
-    };
-  }, [teams, ctx?.week, ctx?.selected, selectedTeam]);
-  const cwd = useMemo(() => ctx?.path ?? pathOfPage(pathname, world.selected), [ctx?.path, pathname, world.selected]);
+  // The team the terminal has read: its days are what a day folder is.
+  const read = currentContext(contexts);
+  const world = useMemo<ShellWorld>(
+    () => ({ teams, daysOf: (id) => (read && read.teamId === id ? read.days ?? null : null) }),
+    [teams, read]
+  );
+  // Where the prompt is: kept between visits; the first open starts where the page is.
+  const cwd = useMemo(() => savedCwd ?? page.path, [savedCwd, page.path]);
+  const here = useMemo(() => placeOf(world, cwd), [world, cwd]);
+  const cwdTeam = placeTeam(here);
+  // The team read is the cwd's: another team's (the terminal is on its way out of it) reads as none.
+  const ctx = read && cwdTeam && read.teamId === cwdTeam.id ? read : null;
   const players = useMemo(() => ctx?.players ?? [], [ctx?.players]);
+
+  // A first open keeps where the page put the prompt. A kept cwd that no longer names one of the
+  // teams (another account, the demo's team on a live page) goes back to /week; a day folder becomes
+  // the day it is once the week is read.
+  useEffect(() => {
+    const s = useTerminal.getState();
+    if (savedCwd == null) {
+      // The Week desk says which team it is on: wait for it rather than start in /week
+      if (registered || page.path[0] !== WEEK_DIR) s.setCwd(page.path);
+      return;
+    }
+    if (!teamsKnown || savedCwd[0] !== WEEK_DIR || savedCwd.length < 2) return;
+    if ("error" in here) {
+      const team = placeOf(world, savedCwd.slice(0, 2));
+      if ("error" in team) s.setCwd([...HOME_PATH]);
+      // A day the week doesn't have, once it is read: the team's own folder
+      else if (read && read.teamId === placeTeam(team)?.id && read.days) s.setCwd(placePath(team));
+      return;
+    }
+    const norm = placePath(here);
+    if (norm.join("/") !== savedCwd.join("/")) s.setCwd(norm);
+  }, [savedCwd, registered, page.path, teamsKnown, here, world, read]);
 
   const [value, setValue] = useState("");
   const [caret, setCaret] = useState(0);
@@ -193,10 +242,53 @@ function Pane() {
     requestAnimationFrame(() => input.current?.setSelectionRange(at, at));
   }, []);
 
+  /** Opens a place on the page: the Week desk on a team (turned to a day), or a desk. */
+  const nav = (place: Place): string | null => {
+    const s = useTerminal.getState();
+    const q = demo ? "?demo" : "";
+    // A day asked for earlier and not yet reached gives way to wherever this goes.
+    s.setPendingDay(null);
+    const open = (href: string) => {
+      if (pathname === href) return;
+      // A nav that opens another desk keeps the keyboard in the terminal there.
+      s.setFocusNext(true);
+      router.push(`${href}${q}`);
+    };
+    const week = page.week;
+    switch (place.kind) {
+      case "root":
+        return "nav opens a page: /week, a team, a day of its week, or a desk";
+      case "desk":
+        open(place.href);
+        return null;
+      case "teams":
+        open(WEEK_DESK);
+        return null;
+      case "team":
+        if (week?.teamId === place.team.id) week.setDay(null);
+        // The demo's team is a sample one: the account's own pick stays as it is.
+        else if (!demo) setSelectedTeam(place.team.id);
+        open(WEEK_DESK);
+        return null;
+      case "day":
+        if (week?.teamId === place.team.id && place.day) {
+          week.setDay(place.day.index);
+          open(WEEK_DESK);
+          return null;
+        }
+        if (!demo) setSelectedTeam(place.team.id);
+        s.setPendingDay({ teamId: place.team.id, key: place.key });
+        open(WEEK_DESK);
+        return null;
+    }
+  };
+
   const shell = (): Shell => ({
     world,
     cwd,
     ctx,
+    page,
+    demo,
     players,
     history: useTerminal.getState().history,
     prev: useTerminal.getState().prev,
@@ -215,43 +307,12 @@ function Pane() {
       useTerminal.getState().setFocusNext(true);
       router.push(href);
     },
-    go: (place) => {
+    cd: (path) => {
       const s = useTerminal.getState();
       s.setPrev(cwd);
-      const demo = ctx?.demo ?? isDeskDemo(pathname, new URLSearchParams(window.location.search));
-      const q = demo ? "?demo" : "";
-      // A day asked for earlier and not yet reached gives way to wherever this cd goes.
-      if (place.kind !== "day") s.setPendingDay(null);
-      // A cd that opens another desk keeps the keyboard in the terminal there.
-      const open = (href: string) => {
-        if (pathname === href) return;
-        s.setFocusNext(true);
-        router.push(`${href}${q}`);
-      };
-      switch (place.kind) {
-        case "home":
-          open("/home");
-          return;
-        case "desk":
-          open(place.href);
-          return;
-        case "team":
-          // The demo's teams are sample ones: the account's own pick stays as it is.
-          if (!demo) setSelectedTeam(place.team.id);
-          if (ctx?.week?.teamId === place.team.id) ctx.setDay?.(null);
-          open("/week");
-          return;
-        case "day":
-          if (ctx?.week?.teamId === place.team.id && place.day) {
-            ctx.setDay?.(place.day.index);
-            return;
-          }
-          if (!demo) setSelectedTeam(place.team.id);
-          s.setPendingDay({ teamId: place.team.id, key: place.key });
-          open("/week");
-          return;
-      }
+      s.setCwd(path);
     },
+    nav,
   });
 
   const runLine = (line: string) => {
@@ -502,8 +563,8 @@ function Pane() {
   }, []);
   const shown = room == null ? height : Math.max(TERMINAL_MIN_H, Math.min(height, room));
 
-  const crumbs = ["~", ...cwd];
-  const label = ctx?.label ?? (cwd.length ? cwd.join(" · ") : "your teams");
+  // The path as buttons: `/`, then each folder (a click runs `cd` there)
+  const crumbs = [{ seg: "/", path: [] as string[] }, ...cwd.map((seg, i) => ({ seg, path: cwd.slice(0, i + 1) }))];
 
   return (
     <section
@@ -521,21 +582,28 @@ function Pane() {
       }}
     >
       <span className={t.grip} onPointerDown={onGrip} aria-hidden />
+      {cwdTeam ? <TerminalTeam key={`${demo ? "demo" : "live"}:${cwdTeam.id}`} team={cwdTeam} demo={demo} /> : null}
       <div className={t.head}>
         <span className={t.title}>TERMINAL</span>
         <span className={t.crumbs}>
-          {crumbs.map((seg, i) => (
+          {crumbs.map((c, i) => (
             <span key={i} className={t.crumb}>
-              {i ? <span className={t.sep}>/</span> : null}
-              <button type="button" className={t.crumbBtn} onClick={() => runLine(`cd ${pathText(cwd.slice(0, i))}`)} disabled={i === crumbs.length - 1}>
-                {seg}
+              {i > 1 ? <span className={t.sep}>/</span> : null}
+              <button type="button" className={t.crumbBtn} onClick={() => runLine(`cd ${pathText(c.path)}`)} disabled={i === crumbs.length - 1}>
+                {c.seg}
               </button>
             </span>
           ))}
         </span>
         <span className={t.spacer} />
         <span className={t.ctx}>
-          reads <b>{label}</b>
+          {cwdTeam ? (
+            <>
+              reads <b>{ctx?.label ?? `${cwdTeam.name}…`}</b>
+              {" · "}
+            </>
+          ) : null}
+          page <b>{page.label}</b>
         </span>
         <span className={t.icons}>
           <button

@@ -120,7 +120,7 @@ describe("lineup commands on a day's board", () => {
 });
 
 describe("Tab on a write", () => {
-  const world: ShellWorld = { teams: [], selected: null, daysOf: () => null };
+  const world: ShellWorld = { teams: [], daysOf: () => null };
   const commands = [
     { name: "swap", arg: "roster" as const, note: "" },
     { name: "add", arg: "add" as const, note: "" },

@@ -25,9 +25,7 @@ import { useUIStore } from "@/stores/useUIStore";
 import { useWeekStage } from "@/stores/useWeekStage";
 import type { TeamOverview, TeamsOverviewData } from "@/types/team-overview";
 import { Board, HomeTape, rowEl, teamEl, weekEl } from "./Board";
-import { HomeList } from "./terminal-list";
-import { useTerminalContext, type TerminalContext } from "@/components/desk/useTerminal";
-import { shellTeams } from "@/lib/terminal";
+import { useTerminalPage, type PageContext } from "@/components/desk/useTerminal";
 import { TeamSide, type ActivityRead, type Doors } from "./TeamSide";
 import dk from "@/components/desk/desk.module.css";
 import s from "./home.module.css";
@@ -236,22 +234,17 @@ function HomeDesk({ model }: { model: HomeModel }) {
   const teams = data?.teams ?? NO_TEAMS;
   const team = teams.find((t) => t.team_id === picked) ?? null;
   const askTeam = askFor != null ? (teams.find((t) => t.team_id === askFor) ?? null) : null;
-  // The terminal at `~`: your teams as folders, and `ls` says where each stands.
-  const shellTeamList = useMemo(() => shellTeams(teams.map((t) => ({ id: t.team_id, name: t.team_name, note: t.league_name }))), [teams]);
-  const terminalCtx = useMemo<TerminalContext>(
+  // The terminal's page: where `nav /home` lands, and what `dime` hears of it.
+  const terminalPage = useMemo<PageContext>(
     () => ({
-      path: [],
       label: `Home · ${teams.length} team${teams.length === 1 ? "" : "s"}`,
-      teams: shellTeamList,
-      // The row picked here is the team `week` names, the demo's own pick included.
-      selected: picked,
-      list: (place) => (place.kind === "home" ? <HomeList teams={shellTeamList} overview={teams} /> : null),
+      path: ["home"],
       demo,
       dime: `the Home desk: every one of your teams at a glance (${teams.length})${picked != null ? `, team ${picked} picked` : ""}`,
     }),
-    [teams, shellTeamList, picked, demo]
+    [teams.length, picked, demo]
   );
-  useTerminalContext(terminalCtx);
+  useTerminalPage(terminalPage);
   const { duel, loading: duelLoading } = model.useDuel(team);
   const activity = model.useActivity(team);
   // Every team is on the same NBA date; the first that has one names it

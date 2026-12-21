@@ -5,35 +5,27 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { lineupKeys } from "@/hooks/useLineupEditor";
 import {
   matchupKeys,
-  useLiveMatchupQuery,
-  useMatchupQuery,
   useMatchupScoreHistoryQuery,
   usePastWeekQuery,
   usePastWeeksQuery,
-  useWeeklyMatchupQuery,
 } from "@/hooks/useMatchup";
-import { useRosterTransactionMutation } from "@/hooks/useRosterTransaction";
-import { useCancelPickupMutation, useSchedulePickupMutation, useScheduledPickupsQuery } from "@/hooks/useScheduledPickups";
+import { useCancelPickupMutation } from "@/hooks/useScheduledPickups";
 import { useClearHoldMutation, useTeamHoldsQuery } from "@/hooks/useTeamHolds";
-import { useRosterProtectionsQuery, useSetProtectionMutation } from "@/hooks/useRosterProtections";
+import { useSetProtectionMutation } from "@/hooks/useRosterProtections";
 import { useAiCheckinsQuery } from "@/hooks/useAi";
 import { autopilotLive } from "@/lib/ai-autonomy";
 import type { TeamHold } from "@/types/team-hold";
 import {
   useStartStreamLaneMutation,
   useStopStreamLaneMutation,
-  useStreamLanesQuery,
   useUpdateStreamLaneMutation,
 } from "@/hooks/useStreamLanes";
 import { apiClient } from "@/lib/api";
 import { demoLanePlan } from "@/lib/lanes";
 import { useConnectionsQuery } from "@/hooks/useConnections";
 import { useDailyActionsQuery } from "@/hooks/useDailyActions";
-import { useTeamAvailabilityQuery } from "@/hooks/useTeamAvailability";
-import { verdictAsk, withVerdicts } from "@/lib/availability";
 import { useSelectedTeam } from "@/hooks/useSelectedTeam";
 import { useStreamersQuery } from "@/hooks/useStreamers";
 import { useTeamScheduleQuery } from "@/hooks/useTeamSchedule";
@@ -45,28 +37,19 @@ import { AddTeamTray, type AddStart } from "@/components/account/AddTeamTray";
 import { ACCOUNT_DESK } from "@/components/desk/routes";
 import { useDemoAutopilot, useLiveAddTeam } from "@/components/account/useAccountModels";
 import type { DeskTeam } from "@/components/desk/TeamSwitch";
-import { staleLineup } from "@/lib/lineup-editor";
-import { currentFallback, racePeriod, sourceFromApi, weekBehindBoard, weekDaysFromApi } from "@/lib/week-source";
-import { liveSpan } from "@/lib/week-polling";
+import { racePeriod, weekBehindBoard } from "@/lib/week-source";
 import {
   DEMO_DAYS,
-  DEMO_ROSTER,
   DEMO_BREAKOUTS,
   DEMO_STREAMERS,
   DEMO_TODAY,
-  demoAssignment,
-  demoBoard,
   demoDailyActions,
   demoScoreHistory,
   demoDailyStreamers,
   demoPeriod,
-  demoPlan,
   demoSchedule,
-  demoScheduledPickup,
   demoSource,
-  demoTransact,
 } from "@/lib/week-demo";
-import type { LineupMove, LineupState } from "@/types/lineup-editor";
 import type { ScheduleGame } from "@/types/games";
 import type { StreamerPlayer } from "@/types/streamer";
 import type { BreakoutCandidateResp } from "@/types/breakout";
@@ -75,8 +58,9 @@ import type { DailyScorePoint, WeekFinal, WeeklyMatchupData } from "@/types/matc
 import type { ScheduledPickup, ScheduledPickupList } from "@/types/scheduled-pickup";
 import type { LaneNotify, StreamLane, StreamLaneList, StreamLanePlan, StreamLaneUpdateRequest } from "@/types/stream-lane";
 import { useBreakoutStreamersQuery } from "@/hooks/useBreakoutStreamers";
-import type { WeekSource } from "@/lib/week-grid";
-import { useDayBoards, type DayLineups } from "./useDayBoards";
+import type { DayLineups } from "./useDayBoards";
+import { NO_PROTECTED, NO_STREAMERS, useWeekCore, type TeamCore } from "./useWeekCore";
+import { DEMO_TEAM, useDemoCore, useDemoWeek } from "./useDemoWeek";
 import { WeekTerminal } from "./WeekTerminal";
 import type { WeekView } from "./Chrome";
 import type { WeekPickerModel } from "./WeekPicker";
@@ -84,7 +68,8 @@ import { currentWeek, pastSourceFromApi } from "@/lib/past-week";
 import { DEMO_PAST_WEEKS, demoPastWeek } from "@/lib/week-demo-past";
 import type { MarketMode } from "./Market";
 
-export type TerminalStatus = "ready" | "loading" | "signed-out" | "no-team" | "error" | "empty";
+export type { TerminalStatus, TransactOutcome } from "./useWeekCore";
+import type { TerminalStatus } from "./useWeekCore";
 
 export type TeamOption = DeskTeam;
 
@@ -104,20 +89,8 @@ export interface TodayActions {
   refetch: () => Promise<boolean>;
 }
 
-/**
- * How an add and/or drop went: made; refused, with the server's (or ESPN's)
- * sentence; or stale, the board it was pinned to having moved on ESPN (the
- * fresh one is cached, and nothing was made).
- */
-/** `verified: false`: ESPN took the write but the re-read hasn't shown it yet. */
-export type TransactOutcome = { status: "ok"; verified?: boolean } | { status: "stale" } | { status: "refused"; message: string };
-
 /** Everything the terminal needs from outside: data, each day's lineup, and the writes. */
-export interface TerminalData {
-  demo: boolean;
-  status: TerminalStatus;
-  message: string | null;
-  teamId: number | null;
+export interface TerminalData extends TeamCore {
   teams: TeamOption[];
   selectTeam: (id: number) => void;
   /** Opens the add-team flow on this desk; null in the demo. */
@@ -125,19 +98,12 @@ export interface TerminalData {
   notice: BarNotice | null;
   /** Dime Autopilot is running the team in view: the bar carries its mark. */
   autopilot: boolean;
-  /** The week, given today's ESPN lineup and each day's (who is on the roster that day). */
-  makeSource: (board: LineupState | null, boards?: ReadonlyArray<LineupState | undefined>) => WeekSource | null;
-  /** Each day's ESPN lineup and the lineup writes (ESPN teams). */
-  lineup: DayLineups;
   /**
    * The queries whose last answer the status line reports ("Updated 2 min ago").
    * It subscribes to them itself, so a poll re-renders the line, not the desk.
    */
   updatedFrom: readonly QueryKey[];
   refetch: () => void;
-  streamers: StreamerPlayer[];
-  streamersLoading: boolean;
-  requestStreamers: () => void;
   /** The single-day search for `dailyDay` (a day index), once a day is asked for. */
   daily: StreamerPlayer[];
   dailyLoading: boolean;
@@ -152,23 +118,9 @@ export interface TerminalData {
   /** The team whose games `schedule` holds (the last `setScheduleTeam`). */
   scheduleOf: string | null;
   setScheduleTeam: (team: string | null) => void;
-  /** Add and/or drop on the provider, pinned to `board`. */
-  transact: (add: number | null, drop: number | null, board: LineupState) => Promise<TransactOutcome>;
-  transacting: boolean;
-  transactError: string | null;
-  clearTransactError: () => void;
-  /** Scheduled pickups (ESPN teams): pending, soonest first, and those settled in the last week. */
-  pickups: ScheduledPickupList;
-  /** Schedule an add (with a drop, or into an open spot) for a later day of the week. */
-  schedulePickup: (add: StreamerPlayer, drop: number | null, day: number) => Promise<"ok" | "refused">;
-  scheduling: boolean;
-  scheduleError: string | null;
-  clearScheduleError: () => void;
   cancelPickup: (id: number) => void;
   /** The pickup being cancelled, while that request is out. */
   cancelling: number | null;
-  /** Stream lanes (ESPN teams): the open ones (up to four, one per spot, oldest first) and those ended this week. */
-  lanes: StreamLaneList;
   /** What a lane on this player's spot would do (a dry run); `firstDay` is the demo's first open day. */
   planLane: (playerId: number, firstDay: number) => Promise<StreamLanePlan>;
   /** Start one. Resolves "ok", or "refused" with `laneError` set. */
@@ -186,11 +138,6 @@ export interface TerminalData {
   clearHold: (holdId: number) => void;
   /** The hold being cleared, while that request is out. */
   clearingHold: number | null;
-  /**
-   * The players the user protected (ESPN ids; ESPN teams): never dropped, or suggested as a
-   * drop, by anything here or by Dime (the roster lock).
-   */
-  protectedIds: ReadonlySet<number>;
   /** Protect or unprotect him. Protecting cancels the pickups dropping him and stops the lanes on his spot. */
   setProtected: (playerId: number, on: boolean) => void;
   /** The player being protected or unprotected, while that request is out. */
@@ -212,9 +159,6 @@ export interface PastView {
 
 /** The demo has no Dime to set holds. */
 const NO_HOLDS: readonly TeamHold[] = [];
-
-/** A team with no protected players (and one whose provider can't have them). */
-const NO_PROTECTED: ReadonlySet<number> = new Set();
 
 /** The demo's status line watches no query (and a signed-out desk has none to watch). */
 const NOTHING_WATCHED: readonly QueryKey[] = [];
@@ -328,101 +272,38 @@ export function WeekPage({ demo, view, market }: { demo: boolean; view?: WeekVie
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
-  const [roster, setRoster] = useState(DEMO_ROSTER);
-  // The roster as the last transaction left it: a send reads its days again (and writes
-  // them) right after a drop, before the render that would hand it the new roster.
-  const latest = useRef(DEMO_ROSTER);
-  // Each day's own edit (where everyone sits), ESPN's carry-forward applied on read.
-  const edits = useRef<Record<number, Record<number, number>>>({});
-  // Adds made in the demo: each uses one of the matchup's, whoever is dropped later.
-  const addsMade = useRef(0);
-  const [version, setVersion] = useState(1);
-  const [applying, setApplying] = useState(false);
+  // The week, its lineups and the writes, shared with the terminal: a swap made there shows here.
+  const { core, roster, boards } = useDemoCore();
+  const pickups = core.pickups.pending;
+  const lanes = core.lanes;
   const [scheduleTeam, setScheduleTeam] = useState<string | null>(null);
-  const [transacting, setTransacting] = useState(false);
   const [dailyDay, setDailyDay] = useState<number | null>(null);
-  const [pickups, setPickups] = useState<ScheduledPickup[]>([]);
-  const [scheduling, setScheduling] = useState(false);
-  const [scheduleError, setScheduleError] = useState<string | null>(null);
-  const nextPickupId = useRef(1);
-  const [lanes, setLanes] = useState<StreamLaneList>({ open: [], recent: [] });
-  const nextLaneId = useRef(1);
-  const [protectedIds, setProtectedIds] = useState<ReadonlySet<number>>(NO_PROTECTED);
-
-  const boardFor = useCallback(
-    (r: typeof roster, day: number, v: number) =>
-      demoBoard(r, `demo-${v}-${day}`, day, demoAssignment(r, edits.current, day), addsMade.current),
+  const source = useMemo(() => demoSource(roster), [roster]);
+  const setLanes = useCallback(
+    (next: (prev: StreamLaneList) => StreamLaneList) => useDemoWeek.setState((st) => ({ lanes: next(st.lanes) })),
     []
   );
-  const boards = useMemo(
-    () => DEMO_DAYS.map((d) => (d.index >= DEMO_TODAY ? boardFor(roster, d.index, version) : undefined)),
-    [roster, version, boardFor]
-  );
-  const source = useMemo(() => demoSource(roster), [roster]);
-  const makeSource = useCallback(() => source, [source]);
-
-  const apply = useCallback(
-    async (day: number, board: LineupState, moves: LineupMove[]) => {
-      setApplying(true);
-      await wait(350);
-      const next: Record<number, number> = Object.fromEntries(board.players.map((p) => [p.player_id, p.lineup_slot_id]));
-      for (const m of moves) next[m.player_id] = m.to_slot_id;
-      edits.current = { ...edits.current, [day]: next };
-      // Functional: several days can be written in one send, each must re-render.
-      setVersion((v) => v + 1);
-      setApplying(false);
-      return { lineup: boardFor(latest.current, day, Date.now()), verified: true };
-    },
-    [boardFor]
+  const setPickups = useCallback(
+    (next: (prev: ScheduledPickup[]) => ScheduledPickup[]) => useDemoWeek.setState((st) => ({ pickups: next(st.pickups) })),
+    []
   );
 
-  const lineup: DayLineups = {
-    boards,
-    todayDay: DEMO_TODAY,
-    boardDate: DEMO_DAYS[DEMO_TODAY]?.date ?? null,
-    periodOf: (day) => demoPeriod(day),
-    loading: false,
-    apply,
-    // The demo's boards are built from its own edits on every render: nothing to read again.
-    settle: () => {},
-    refresh: async (day) => (day >= DEMO_TODAY ? boardFor(latest.current, day, Date.now()) : null),
-    planToday: async () => demoPlan(boards[DEMO_TODAY]!),
-    applying,
-  };
-
-  const transact = useCallback(async (add: number | null, drop: number | null) => {
-    setTransacting(true);
-    await wait(450);
-    latest.current = demoTransact(latest.current, add, drop);
-    if (add != null) addsMade.current += 1;
-    setRoster(latest.current);
-    setVersion((v) => v + 10);
-    setTransacting(false);
-    return { status: "ok" } as const;
-  }, []);
-
+  const coreSchedule = core.schedulePickup;
   const schedulePickup = useCallback(
     async (add: StreamerPlayer, drop: number | null, day: number) => {
-      setScheduleError(null);
-      if (pickups.some((p) => p.add.player_id === add.player_id)) {
-        setScheduleError(`A pickup of ${add.name} is already scheduled`);
-        return "refused" as const;
-      }
-      setScheduling(true);
-      await wait(400);
-      const out = drop != null ? roster.find((r) => r.id === drop) ?? null : null;
-      const pickup = demoScheduledPickup(nextPickupId.current++, add, out, day);
-      setPickups((list) => [...list, pickup].sort((a, b) => a.scoring_period_id - b.scoring_period_id || a.id - b.id));
-      setScheduling(false);
-      toast.success(`Pickup of ${add.name} scheduled for ${DEMO_DAYS[day].dow} (demo)`);
-      return "ok" as const;
+      const r = await coreSchedule(add, drop, day);
+      if (r === "ok") toast.success(`Pickup of ${add.name} scheduled for ${DEMO_DAYS[day].dow} (demo)`);
+      return r;
     },
-    [pickups, roster]
+    [coreSchedule]
   );
-  const cancelPickup = useCallback((id: number) => {
-    setPickups((list) => list.filter((p) => p.id !== id));
-    toast.success("Pickup cancelled (demo)");
-  }, []);
+  const cancelPickup = useCallback(
+    (id: number) => {
+      setPickups((list) => list.filter((p) => p.id !== id));
+      toast.success("Pickup cancelled (demo)");
+    },
+    [setPickups]
+  );
 
   const rosterIds = useMemo(() => new Set(roster.map((r) => r.id)), [roster]);
   const pool = useMemo(() => DEMO_STREAMERS.filter((x) => !rosterIds.has(x.player_id)), [rosterIds]);
@@ -444,10 +325,11 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const startLane = useCallback(async (playerId: number, notify: LaneNotify, plan: StreamLanePlan) => {
     await wait(350);
     const now = new Date(`${DEMO_DAYS[DEMO_TODAY].date}T19:05:00Z`).toISOString();
-    const id = nextLaneId.current++;
+    const id = useDemoWeek.getState().nextLaneId;
+    useDemoWeek.setState({ nextLaneId: id + 1 });
     const lane: StreamLane = {
       id,
-      team_id: 1,
+      team_id: DEMO_TEAM.id,
       status: "active",
       notify,
       holder: plan.holder,
@@ -472,7 +354,7 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     toast.success(`Streaming ${plan.holder.name}'s spot (demo: nothing runs)`);
     void playerId;
     return "ok" as const;
-  }, []);
+  }, [setLanes]);
   const updateLane = useCallback((laneId: number, body: StreamLaneUpdateRequest) => {
     setLanes((prev) => ({
       ...prev,
@@ -481,7 +363,7 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
       ),
     }));
     toast.success(body.status === "paused" ? "Stream lane paused (demo)" : body.status === "active" ? "Stream lane resumed (demo)" : "Stream lane updated (demo)");
-  }, []);
+  }, [setLanes]);
   const stopLane = useCallback(async (laneId: number) => {
     setLanes((prev) => {
       const lane = prev.open.find((l) => l.id === laneId);
@@ -491,16 +373,16 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     });
     toast.success("Stream lane stopped (demo)");
     return "ok" as const;
-  }, []);
+  }, [setLanes]);
   // The roster lock, as the server does it: protecting cancels his pickups and stops the lanes on his spot.
   const setProtected = useCallback(
     (playerId: number, on: boolean) => {
       const name = roster.find((r) => r.id === playerId)?.name ?? "the player";
-      setProtectedIds((prev) => {
-        const next = new Set(prev);
+      useDemoWeek.setState((st) => {
+        const next = new Set(st.protectedIds);
         if (on) next.add(playerId);
         else next.delete(playerId);
-        return next;
+        return { protectedIds: next };
       });
       if (!on) {
         toast.success(`${name} is no longer protected (demo)`);
@@ -525,7 +407,7 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
       ];
       toast.success(`Protected ${name}${gone.length ? `; cancelled ${gone.join(" and ")}` : ""} (demo)`);
     },
-    [roster, pickups, lanes.open]
+    [roster, pickups, lanes.open, setPickups, setLanes]
   );
 
   // The week picker: the demo's finished weeks 1 to 3, always at hand.
@@ -550,28 +432,20 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   }, []);
 
   const todayBoard = boards[DEMO_TODAY];
-  const autopilot = useDemoAutopilot(1);
+  const autopilot = useDemoAutopilot(DEMO_TEAM.id);
   const actions = useMemo(
     () => (todayBoard ? demoDailyActions(todayBoard, demoDailyStreamers(DEMO_TODAY)) : null),
     [todayBoard]
   );
   const data: TerminalData = {
-    demo: true,
-    status: "ready",
-    message: null,
-    teamId: 1,
-    teams: [{ id: 1, name: "Paint Beasts", tag: "ESPN · PTS" }],
+    ...core,
+    teams: [DEMO_TEAM],
     selectTeam: () => {},
     addTeam: null,
     notice: null,
     autopilot,
-    makeSource,
-    lineup,
     updatedFrom: NOTHING_WATCHED,
     refetch: () => {},
-    streamers: DEMO_STREAMERS.filter((s) => !rosterIds.has(s.player_id)),
-    streamersLoading: false,
-    requestStreamers: () => {},
     daily: dailyDay != null ? demoDailyStreamers(dailyDay).filter((s) => !rosterIds.has(s.player_id)) : [],
     dailyLoading: false,
     dailyDay,
@@ -582,18 +456,9 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     schedule: scheduleTeam ? demoSchedule(scheduleTeam) : null,
     scheduleOf: scheduleTeam,
     setScheduleTeam,
-    transact,
-    transacting,
-    transactError: null,
-    clearTransactError: () => {},
-    pickups: { pending: pickups, recent: [] },
     schedulePickup,
-    scheduling,
-    scheduleError,
-    clearScheduleError: () => setScheduleError(null),
     cancelPickup,
     cancelling: null,
-    lanes,
     planLane,
     startLane,
     startingLane: false,
@@ -605,7 +470,6 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     holds: NO_HOLDS,
     clearHold: () => {},
     clearingHold: null,
-    protectedIds,
     setProtected,
     protecting: null,
     actions: { data: actions, loading: false, error: null, refetch: () => Promise.resolve(true) },
@@ -638,11 +502,10 @@ const START_PROVIDER: AddStart = { step: "provider" };
 const REREADS = 4;
 const REREAD_STEP_MS = 30_000;
 // Stable stand-ins for lists not loaded yet: a fresh [] each render would re-rank the market.
-const NO_STREAMERS: StreamerPlayer[] = [];
 const NO_BREAKOUTS: BreakoutCandidateResp[] = [];
 
 function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
-  const { isSignedIn, isLoaded, getToken } = useAuth();
+  const { isSignedIn, getToken } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const selected = useSelectedTeam();
@@ -676,8 +539,8 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     }
   }, [arrival]);
 
-  const week = useWeeklyMatchupQuery(teamId);
-  const weekDays = useMemo(() => (week.data ? weekDaysFromApi(week.data) : null), [week.data]);
+  // The week, its lineups, the live score and the writes: what the terminal reads of a team too.
+  const { core, week, lineup, todayBoard, live, matchup, liveFailed } = useWeekCore(teamId);
   // A finished week picked in the bar (ESPN teams keep them): read from the stored lineups, shown
   // read-only beside the week under way. It belongs to the team it was picked on.
   const espn = selected.provider === "espn";
@@ -693,8 +556,6 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const rememberView = useCallback((v: WeekView) => {
     lastView.current = v;
   }, []);
-  const lineup = useDayBoards(teamId, selected.provider, weekDays);
-  const todayBoard = lineup.todayDay != null ? lineup.boards[lineup.todayDay] ?? null : null;
   // ESPN rolls its day at 3 AM ET and the board's poll follows it; the week,
   // read only on arrival and focus, would go on calling the day just played
   // today. Read it again when the board's day passes the week's, and a few
@@ -717,20 +578,6 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     }, tries * REREAD_STEP_MS);
     return () => clearTimeout(timer);
   }, [weekBehind, teamId, lineup.boardDate, weekSettled, refetchWeek, queryClient]);
-  // Your games tonight, from today's board: the live poll runs fast around them
-  // (and while any rostered player's box score is live).
-  const span = useMemo(() => liveSpan(todayBoard), [todayBoard]);
-  const live = useLiveMatchupQuery(teamId, span);
-  // The current matchup is live without tonight's overlay: read only as live's stand-in.
-  const liveFailed = currentFallback(live);
-  const matchup = useMatchupQuery(teamId, "season", { enabled: liveFailed });
-
-  const [wantStreamers, setWantStreamers] = useState(false);
-  const streamers = useStreamersQuery(wantStreamers ? teamId : null, {
-    mode: "week",
-    faCount: 150,
-    excludeInjured: true,
-  });
   const [dailyDay, setDailyDay] = useState<number | null>(null);
   const daily = useStreamersQuery(dailyDay != null ? teamId : null, {
     mode: "daily",
@@ -742,104 +589,21 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const breakouts = useBreakoutStreamersQuery(30, wantBreakouts);
   const [scheduleTeam, setScheduleTeam] = useState<string | null>(null);
   const schedule = useTeamScheduleQuery(scheduleTeam, true, 10);
-  const transaction = useRosterTransactionMutation(teamId ?? 0);
-  const pickups = useScheduledPickupsQuery(selected.provider === "espn" ? teamId : null);
   // Today's moves wait for the week: it is what the desk paints first, and this is the heaviest read.
   const actions = useDailyActionsQuery(teamId, selected.provider, { enabled: week.data !== undefined, board: todayBoard });
   const history = useMatchupScoreHistoryQuery(teamId, racePeriod(week.data));
-  const pickupSchedule = useSchedulePickupMutation(teamId ?? 0);
   const pickupCancel = useCancelPickupMutation(teamId ?? 0);
-  const lanes = useStreamLanesQuery(selected.provider === "espn" ? teamId : null);
   const holds = useTeamHoldsQuery(selected.provider === "espn" ? teamId : null);
   // Dime's teams, read only for an account on the AI desk (the holds say whether this one is), so nobody
   // else's desk asks: the bar carries autopilot's mark while it runs the team in view.
   const dime = useAiCheckinsQuery(holds.data.enabled);
   const autopilot = autopilotLive(dime.data?.teams.find((t) => t.team_id === teamId), dime.data?.acting ?? null);
   const holdClear = useClearHoldMutation(teamId ?? 0);
-  const protections = useRosterProtectionsQuery(selected.provider === "espn" ? teamId : null);
   const protect = useSetProtectionMutation(teamId ?? 0);
-  const protectionPlayers = protections.data.players;
-  const protectedIds = useMemo(
-    () => (protectionPlayers.length ? new Set(protectionPlayers.map((p) => p.espn_id)) : NO_PROTECTED),
-    [protectionPlayers]
-  );
   const laneStart = useStartStreamLaneMutation(teamId ?? 0);
   const laneUpdate = useUpdateStreamLaneMutation(teamId ?? 0);
   const laneStop = useStopStreamLaneMutation(teamId ?? 0);
 
-  const weekData = week.data;
-  const liveData = live.data;
-  const matchupData = matchup.data;
-  // Our verdicts on both rosters over the days left: they decide who is out, ESPN's status where we have none.
-  const ask = useMemo(
-    () => (weekData ? verdictAsk({ week: weekData, live: liveData, matchup: matchupData, board: todayBoard, boards: lineup.boards }) : null),
-    [weekData, liveData, matchupData, todayBoard, lineup.boards]
-  );
-  // Keyed by the ask's contents, so a poll that names the same players reads the same query.
-  const availability = useTeamAvailabilityQuery(teamId, ask);
-  const verdicts = availability.data?.verdicts;
-  const makeSource = useCallback(
-    (board: LineupState | null, boards?: ReadonlyArray<LineupState | undefined>) =>
-      weekData
-        ? withVerdicts(sourceFromApi({ week: weekData, live: liveData, matchup: matchupData, board, boards }), verdicts)
-        : null,
-    [weekData, liveData, matchupData, verdicts]
-  );
-
-  let status: TerminalStatus = "ready";
-  let message: string | null = null;
-  if (!isLoaded) status = "loading";
-  else if (!isSignedIn) status = "signed-out";
-  else if (selected.isLoading) status = "loading";
-  else if (teamId == null) status = "no-team";
-  else if (week.isLoading) status = "loading";
-  else if (week.error) {
-    status = "error";
-    message = userMessage(week.error, "Couldn't load this week");
-  } else if (!weekData || weekData.days.length === 0) status = "empty";
-
-  const mutateAsync = transaction.mutateAsync;
-  const transact = useCallback(
-    async (add: number | null, drop: number | null, board: LineupState) => {
-      if (board.scoring_period_id == null || teamId == null) {
-        return { status: "refused", message: "This day can't be edited" } as const;
-      }
-      // The later days' lineups hold the roster too; the shared mutation only refreshes today's.
-      const rereadLaterDays = () => void queryClient.invalidateQueries({ queryKey: lineupKeys.days(teamId) });
-      try {
-        const data = await mutateAsync({
-          add_player_id: add,
-          drop_player_id: drop,
-          expected_scoring_period_id: board.scoring_period_id,
-          roster_version: board.roster_version,
-        });
-        rereadLaterDays();
-        return { status: "ok", verified: data.verified } as const;
-      } catch (err) {
-        if (!staleLineup(err)) return { status: "refused", message: userMessage(err) } as const;
-        // A stale board was swapped in by the mutation; the preview no longer applies.
-        rereadLaterDays();
-        return { status: "stale" } as const;
-      }
-    },
-    [mutateAsync, queryClient, teamId]
-  );
-
-  const { periodOf } = lineup;
-  const scheduleAsync = pickupSchedule.mutateAsync;
-  const schedulePickup = useCallback(
-    async (add: StreamerPlayer, drop: number | null, day: number) => {
-      const period = periodOf(day);
-      if (period == null) return "refused" as const;
-      try {
-        await scheduleAsync({ add_player_id: add.player_id, drop_player_id: drop, scoring_period_id: period });
-        return "ok" as const;
-      } catch {
-        return "refused" as const;
-      }
-    },
-    [periodOf, scheduleAsync]
-  );
   const cancelMutate = pickupCancel.mutate;
   const clearHoldMutate = holdClear.mutate;
   const protectMutate = protect.mutate;
@@ -923,17 +687,12 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
       : null;
 
   const data: TerminalData = {
-    demo: false,
-    status,
-    message,
-    teamId,
+    ...core,
     teams,
     selectTeam: (id) => setSelectedTeam(id),
     addTeam: () => setAdd(START_PROVIDER),
     notice,
     autopilot,
-    makeSource,
-    lineup,
     updatedFrom,
     refetch: () => {
       void week.refetch();
@@ -941,9 +700,6 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
       if (liveFailed) void matchup.refetch();
       if (wantWeeks) void pastWeeks.refetch();
     },
-    streamers: streamers.data?.streamers ?? NO_STREAMERS,
-    streamersLoading: wantStreamers && streamers.isLoading,
-    requestStreamers: () => setWantStreamers(true),
     daily: dailyDay != null ? daily.data?.streamers ?? NO_STREAMERS : NO_STREAMERS,
     dailyLoading: dailyDay != null && daily.isLoading,
     dailyDay,
@@ -954,18 +710,8 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     schedule: schedule.data?.schedule ?? null,
     scheduleOf: scheduleTeam,
     setScheduleTeam,
-    transact,
-    transacting: transaction.isPending,
-    transactError: transaction.error ? userMessage(transaction.error) : null,
-    clearTransactError: transaction.reset,
-    pickups: pickups.data,
-    schedulePickup,
-    scheduling: pickupSchedule.isPending,
-    scheduleError: pickupSchedule.error ? userMessage(pickupSchedule.error) : null,
-    clearScheduleError: pickupSchedule.reset,
     cancelPickup: (id) => cancelMutate(id),
     cancelling: pickupCancel.isPending ? pickupCancel.variables ?? null : null,
-    lanes: lanes.data,
     planLane,
     startLane,
     startingLane: laneStart.isPending,
@@ -977,7 +723,6 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     holds: holds.data.holds,
     clearHold: (holdId) => clearHoldMutate(holdId),
     clearingHold: holdClear.isPending ? holdClear.variables ?? null : null,
-    protectedIds: selected.provider === "espn" ? protectedIds : NO_PROTECTED,
     setProtected: (playerId, on) => protectMutate({ playerId, on }),
     protecting: protect.isPending ? protect.variables?.playerId ?? null : null,
     actions:

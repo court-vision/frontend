@@ -17,7 +17,7 @@ import { apiClient } from "@/lib/api";
 import { toApiError } from "@/lib/api-error";
 import { StreamCut, streamTurn } from "@/lib/ai-stream";
 import type { GetTokenFn } from "@/lib/http";
-import { pathText, placeOf } from "@/lib/terminal";
+import { pathText, placeOf, type ShellDay } from "@/lib/terminal";
 import {
   askDime,
   dimeCost,
@@ -35,7 +35,7 @@ import {
   type DimeRun,
 } from "@/lib/terminal-dime";
 import type { AiAskBlock, AiBlock, AiChart, AiPlace, AiProposal, AiTable } from "@/types/ai";
-import { AI_DESK, isDeskDemo } from "./routes";
+import { AI_DESK } from "./routes";
 import { Acc, B, D, Dn, Err, L, Mid, Tbl, V } from "./terminal-pieces";
 import { useTerminal } from "./useTerminal";
 import type { Command, Shell } from "./terminal-commands";
@@ -140,32 +140,35 @@ async function runDime(id: number, ask: Ask): Promise<void> {
 // The command
 // ---------------------------------------------------------------------------
 
-/** The team the cwd is in, for the chat's "my team": the Week desk's team, or the path's. */
-function cwdTeam(sh: Pick<Shell, "world" | "cwd" | "ctx">): number | null {
+/** The team the cwd is in, for the chat's "my team", and the day folder it is in. */
+function cwdPlace(sh: Pick<Shell, "world" | "cwd">): { team: number | null; day: ShellDay | null } {
   const place = placeOf(sh.world, sh.cwd);
-  if ("error" in place || (place.kind !== "team" && place.kind !== "day")) return null;
-  return place.team.id;
+  if ("error" in place || (place.kind !== "team" && place.kind !== "day")) return { team: null, day: null };
+  return { team: place.team.id, day: place.kind === "day" ? place.day : null };
 }
 
 export const dime: Command = {
   name: "dime",
   arg: "none",
   usage: 'dime [-c] "question"',
-  note: "ask Dime about the page you're on; -c follows up",
+  note: "ask Dime about where the prompt is (and the page behind it); -c follows up",
   run: (_args, sh, rest) => {
     const parsed = parseDime(rest);
     if ("error" in parsed) return <Err cmd="dime">{parsed.error}</Err>;
-    const label = sh.ctx?.label ?? (sh.cwd.length ? sh.cwd.join(" · ") : "your teams");
-    // A demo desk that registers no context (Team, Scout) is a demo all the same: nothing is sent
-    const demo = sh.ctx?.demo ?? isDeskDemo(window.location.pathname, new URLSearchParams(window.location.search));
+    const cwd = pathText(sh.cwd);
+    const at = cwdPlace(sh);
+    // What the terminal read of the cwd's team, when it has (it may still be reading)
+    const read = sh.ctx && sh.ctx.teamId === at.team && !sh.ctx.failed ? sh.ctx : null;
+    const label = read?.label ? `${cwd} · ${read.label}` : cwd;
+    const demo = sh.demo;
     const id = ++runSeq;
     useTerminal.getState().setDime(id, newDimeRun({ question: parsed.question, follow: parsed.follow, label, demo }));
     void runDime(id, {
       question: parsed.question,
       follow: parsed.follow,
-      teamId: demo ? null : cwdTeam(sh),
-      place: dimePlace({ cwd: pathText(sh.cwd), label, detail: sh.ctx?.dime }),
-      demo: demo ? { label, roster: (sh.ctx?.players ?? []).filter((p) => p.where === "roster") } : null,
+      teamId: demo ? null : at.team,
+      place: dimePlace({ cwd, here: read?.dime?.(at.day) ?? undefined, page: sh.page ? sh.page.dime ?? sh.page.label : undefined }),
+      demo: demo ? { label, roster: (read?.players ?? []).filter((p) => p.where === "roster") } : null,
       auth: sh.ai ?? null,
     });
     return <DimeOut id={id} />;

@@ -1,10 +1,10 @@
 "use client";
 
 /*
- * The terminal's writes and macros on the Week desk. Each write is planned against what the desk
- * holds (the day's ESPN board, the roster, the free agents read), printed with what it does to the
- * week, and sent only after the y at the pane's [y/N]. A send plans again against what the desk
- * holds by then, so a lineup that moved since is caught before ESPN is asked. Nothing here stages
+ * The terminal's writes and macros for the team it has read (`terminal-team.tsx`). Each write is
+ * planned against what the terminal holds of the team (the day's ESPN board, the roster, the free
+ * agents read), printed with what it does to the week, and sent only after the y at the pane's
+ * [y/N]. A send plans again against what the terminal holds by then, so a lineup that moved since is caught before ESPN is asked. Nothing here stages
  * in the tray: the terminal's writes go straight to ESPN (James, 2026-12-20).
  */
 
@@ -30,7 +30,7 @@ import type { DayLineups } from "./useDayBoards";
 import type { TransactOutcome } from "./WeekPage";
 import { monthDay, signed } from "./format";
 
-/** What the desk hands its terminal writes: its state at the last render, read when a write plans or sends. */
+/** What the terminal holds of a team: its state at the last render, read when a write plans or sends. */
 export interface WeekShellInput {
   teamId: number;
   teamName: string;
@@ -44,7 +44,7 @@ export interface WeekShellInput {
   lineup: DayLineups;
   transact: (add: number | null, drop: number | null, board: LineupState) => Promise<TransactOutcome>;
   schedulePickup: (add: StreamerPlayer, drop: number | null, day: number) => Promise<"ok" | "refused">;
-  /** Why the last scheduled pickup was refused (the desk's own message). */
+  /** Why the last scheduled pickup was refused (the server's message). */
   scheduleError: string | null;
   /** A later day a pickup can be scheduled for. */
   schedulable: (day: number) => boolean;
@@ -52,7 +52,7 @@ export interface WeekShellInput {
   pickupDayLabel: (date: string) => string;
   laneHolders: ReadonlySet<number>;
   protectedIds: ReadonlySet<number>;
-  /** Why the desk would refuse to drop him now, or null. */
+  /** Why a drop of him would be refused now, or null. */
   dropReason: (id: number) => string | null;
   /** Today's roster and anyone joining it later in the week. */
   roster: readonly SourcePlayer[];
@@ -97,7 +97,7 @@ function lineupRefusal(err: unknown): string {
 
 /**
  * The terminal's writes and macros for `teamId` (null: none, as on a finished week): stable
- * functions that read the desk from `ref` when they plan and when they send. The desk fills `ref`
+ * functions that read the team from `ref` when they plan and when they send. Its reader fills `ref`
  * after each render, once everything it hands over is worked out.
  */
 export function useWeekShell(
@@ -115,9 +115,9 @@ export function useWeekShell(
 
   const writes = useMemo<TerminalWrites | undefined>(() => {
     if (teamId == null) return undefined;
-    // A send reads the desk when it goes, not as it was when the plan printed.
+    // A send reads the team when it goes, not as it was when the plan printed.
     const read: Read = () => ref.current;
-    const gone = { error: "the Week desk closed" };
+    const gone = { error: "the team's week isn't read yet" };
     return {
       teamId,
       lineup: (op, day) => (ref.current ? planLineup(ref.current, read, op, day) : gone),
@@ -128,9 +128,9 @@ export function useWeekShell(
   return { writes, macro };
 }
 
-/** The desk as its last render left it. */
+/** The team as its last render left it. */
 type Read = () => WeekShellInput | null;
-const CLOSED: WriteResult = { ok: false, message: "the Week desk closed before the send" };
+const CLOSED: WriteResult = { ok: false, message: "the terminal let go of the team before the send" };
 
 function dayLabel(x: WeekShellInput, d: number): string {
   const day = x.source.days[d];
@@ -205,7 +205,7 @@ async function sendLineup(read: Read, op: LineupOp, d: number, printed: LineupMo
   if (!box.plan) return { ok: false, message: `${dayLabel(x, d)}'s lineup can't be read from ESPN` };
   if ("error" in box.plan) return { ok: false, message: `${box.plan.error} (the lineup changed since)` };
   if (x.demo) return { ok: true, message: "the demo has it" };
-  return { ok: true, message: box.verified ? "ESPN has it" : "sent; ESPN hasn't shown it yet, the desk reads it again" };
+  return { ok: true, message: box.verified ? "ESPN has it" : "sent; ESPN hasn't shown it yet, it is read again" };
 }
 
 function LineupRows({ board, moves, date, tz }: { board: LineupState; moves: LineupMove[]; date: string; tz: string }) {
@@ -248,7 +248,7 @@ function Gain({ gain, what = "to your week" }: { gain: number; what?: string }) 
 
 function planAdd(x: WeekShellInput, read: Read, fa: ShellPlayer, drop: ShellPlayer | null, day: number | null): WriteAnswer {
   const f = fa.espnId != null ? x.faById.get(fa.espnId) : undefined;
-  if (!f) return x.marketReady ? { error: `${fa.name} isn't among the free agents the desk has read` } : { loading: "reading free agents" };
+  if (!f) return x.marketReady ? { error: `${fa.name} isn't among the free agents read for this team` } : { loading: "reading free agents" };
   if (drop && (drop.espnId == null || !x.roster.some((p) => p.id === drop.espnId))) return { error: `${drop.name} isn't on your roster` };
   const out = drop && drop.espnId != null ? { id: drop.espnId, name: drop.name } : null;
   const today = x.todayDay != null ? x.rawBoards[x.todayDay] ?? null : null;
@@ -341,7 +341,7 @@ function planDrop(x: WeekShellInput, read: Read, p: ShellPlayer): WriteAnswer {
   };
 }
 
-/** Why the desk would refuse the move now, asked again at the send; null when it still stands. */
+/** Why the move would be refused now, asked again at the send; null when it still stands. */
 type Recheck = (x: WeekShellInput) => string | null;
 
 async function sendTransact(read: Read, recheck: Recheck, add: number | null, drop: number | null): Promise<WriteResult> {
@@ -356,7 +356,7 @@ async function sendTransact(read: Read, recheck: Recheck, add: number | null, dr
   if (r.status === "refused") return { ok: false, message: r.message };
   if (drop != null) x.onDropped(drop);
   if (x.demo) return { ok: true, message: "the demo has it" };
-  return { ok: true, message: r.verified === false ? "sent; ESPN hasn't shown it yet, the desk reads it again" : "ESPN made it" };
+  return { ok: true, message: r.verified === false ? "sent; ESPN hasn't shown it yet, it is read again" : "ESPN made it" };
 }
 
 async function sendSchedule(read: Read, recheck: Recheck, fa: StreamerPlayer, drop: number | null, day: number): Promise<WriteResult> {
@@ -365,8 +365,8 @@ async function sendSchedule(read: Read, recheck: Recheck, fa: StreamerPlayer, dr
   const why = recheck(x);
   if (why) return { ok: false, message: why };
   const r = await x.schedulePickup(fa, drop, day);
-  if (r === "ok") return { ok: true, message: `queued: it tries before ${dayLabel(x, day)}'s games, and the desk's pickups list shows how it goes` };
-  // The desk's own message lands a render after the refusal.
+  if (r === "ok") return { ok: true, message: `queued: it tries before ${dayLabel(x, day)}'s games, and the Week desk's pickups list shows how it goes` };
+  // The server's message lands a render after the refusal.
   await new Promise((done) => setTimeout(done, 60));
   return { ok: false, message: read()?.scheduleError ?? "the pickup was refused" };
 }
