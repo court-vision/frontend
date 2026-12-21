@@ -2,7 +2,7 @@
 
 /*
  * The terminal's commands. Where you are (cd, ls, pwd) moves only the prompt, and `nav` moves the
- * page (James, 2026-12-21); players (stats, open); the writes (terminal-writes.tsx); `dime`
+ * page (James, 2026-12-21); players (stats, view, open); the writes (terminal-writes.tsx); `dime`
  * (terminal-dime.tsx); and the shell's own (help, history, clear). Each returns what it prints, or
  * null.
  */
@@ -190,6 +190,32 @@ const stats: Command = {
   },
 };
 
+/**
+ * A player's season as a full-pane view: a program in Rust (ratatui, compiled to Wasm) drawing into
+ * a terminal emulator in the pane, like a TUI in a real terminal (terminal-view.tsx). The same
+ * view built natively is the `cv` command line (features/terminal).
+ */
+const view: Command = {
+  name: "view",
+  arg: "player",
+  usage: "view <player>",
+  note: "a player's season drawn full-pane by Rust (Wasm): chart, sparklines, games · q closes",
+  run: (_args, sh, rest) => {
+    const q = unquote(rest);
+    if (!q) return <Err cmd="view">name a player: view wemby</Err>;
+    const token = ++viewToken;
+    const render = (p: ShellPlayer) => <ViewOpen player={p} token={token} />;
+    if (q.startsWith("@")) {
+      const one = macroPlayer(sh.ctx, q, macroDay(sh));
+      return one ? render(one) : <MacroList word={q} at={macroAt(sh)} id={nextListId()} cmd="view" one={render} />;
+    }
+    const picked = pickPlayer(sh, q);
+    if (picked === "many") return <Many cmd="view" q={q} players={matchPlayers(sh.players, q)} />;
+    if (picked) return render(picked);
+    return <SearchThen q={q} cmd="view" render={render} />;
+  },
+};
+
 const open: Command = {
   name: "open",
   arg: "player",
@@ -278,7 +304,7 @@ const clear: Command = {
   },
 };
 
-export const COMMANDS: Command[] = [cd, ls, pwd, nav, stats, open, ...WRITE_COMMANDS, dime, help, history, clear];
+export const COMMANDS: Command[] = [cd, ls, pwd, nav, stats, view, open, ...WRITE_COMMANDS, dime, help, history, clear];
 
 // ---------------------------------------------------------------------------
 // Players
@@ -307,6 +333,31 @@ function openPlayer(sh: Shell, p: ShellPlayer): React.ReactNode {
   if (p.nbaId == null) return <Err cmd="open">{p.name} has no sheet to open</Err>;
   sh.navigate(`/scout?p=${p.nbaId}`);
   return <L><D>opened {p.name} on the Scout desk</D></L>;
+}
+
+/** Views already opened: an entry drawn again (the pane reopened) opens nothing. */
+const VIEWED = new Set<number>();
+let viewToken = 0;
+
+/** Reads the player's season, then opens it as a full-pane view, once. */
+function ViewOpen({ player, token }: { player: ShellPlayer; token: number }) {
+  const byNba = player.nbaId != null;
+  const q = useQuery({ ...playerStatsQuery((byNba ? player.nbaId : player.espnId) ?? 0, byNba ? "nba" : "espn"), enabled: byNba || player.espnId != null });
+  const stats = q.data;
+  useEffect(() => {
+    if (!stats || VIEWED.has(token)) return;
+    VIEWED.add(token);
+    useTerminal.getState().setView({ id: token, title: player.name, input: JSON.stringify({ stats, pos: player.pos ?? null }) });
+  }, [stats, token, player.name, player.pos]);
+  if (q.isLoading) return <L><D>  reading {player.name}…</D></L>;
+  if (!stats) return <L>  {player.name} <D>· no stats stored</D></L>;
+  return (
+    <L>
+      {"  "}
+      <PlayerName name={player.name} nbaId={player.nbaId} espnId={player.espnId} />
+      <D> · his season, drawn by Rust in Wasm (ratatui)</D>
+    </L>
+  );
 }
 
 /** Searches that opened their player already: an entry drawn again (the pane reopened) opens nothing. */

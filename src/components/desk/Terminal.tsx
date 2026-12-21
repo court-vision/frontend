@@ -43,6 +43,9 @@ import t from "./terminal.module.css";
  */
 const TerminalTeam = dynamic(() => import("@/components/week/terminal-team"), { ssr: false });
 
+/** A full-pane view (`view wemby`), drawn by Rust in Wasm: xterm.js and the module load only when one opens. */
+const TerminalView = dynamic(() => import("./terminal-view"), { ssr: false });
+
 /** The keys while the terminal has the keyboard: the status line shows these instead of the desk's. */
 export const TERMINAL_KEYS: Array<[string, string]> = [
   ["⇥", "complete"],
@@ -51,6 +54,13 @@ export const TERMINAL_KEYS: Array<[string, string]> = [
   ["⌃L", "clear"],
   ["⌃⏎", "full height"],
   ["esc", "back to the desk"],
+  ["`", "close"],
+];
+
+/** The pane's keys while a full-pane view has the keyboard (the view prints its own on its last line). */
+export const TERMINAL_VIEW_KEYS: Array<[string, string]> = [
+  ["q", "back to the prompt"],
+  ["⌃⏎", "full height"],
   ["`", "close"],
 ];
 
@@ -142,6 +152,8 @@ function Pane() {
   const savedCwd = useTerminal((s) => s.cwd);
   // A write waiting on its [y/N]: the line answers it instead of running a command.
   const ask = useTerminal((s) => s.ask);
+  // A full-pane view running: it has the pane's body and the keyboard until q.
+  const viewRun = useTerminal((s) => s.view);
   const registered = currentPage(pages);
   const page = useMemo(() => registered ?? pageOf(pathname), [registered, pathname]);
   // Sample data: the page says so, or its address does (a demo desk that registers nothing).
@@ -580,8 +592,9 @@ function Pane() {
       style={full ? (box ? { top: box.top, bottom: box.bottom } : undefined) : { height: shown }}
       aria-label="Terminal"
       onMouseUp={(e) => {
-        // A click in the pane gives the field the keyboard, unless it selected text to copy or hit a control.
-        if (window.getSelection()?.toString()) return;
+        // A click in the pane gives the field the keyboard, unless it selected text to copy or hit a
+        // control, or a view has the pane (its emulator takes the click).
+        if (viewRun || window.getSelection()?.toString()) return;
         if ((e.target as HTMLElement).closest("a, button")) return;
         input.current?.focus();
       }}
@@ -602,6 +615,12 @@ function Pane() {
         </span>
         <span className={t.spacer} />
         <span className={t.ctx}>
+          {viewRun ? (
+            <>
+              view <b>{viewRun.title}</b>
+              {" · "}
+            </>
+          ) : null}
           {cwdTeam ? (
             <>
               reads <b>{ctx?.label ?? `${cwdTeam.name}…`}</b>
@@ -625,9 +644,11 @@ function Pane() {
           </button>
         </span>
       </div>
+      {viewRun ? <TerminalView key={viewRun.id} run={viewRun} /> : null}
       <div
         ref={scroller}
         className={t.scroll}
+        hidden={viewRun != null}
         onScroll={(e) => {
           const el = e.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;

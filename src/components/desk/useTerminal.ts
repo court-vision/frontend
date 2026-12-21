@@ -151,6 +151,19 @@ export interface TerminalEntry {
   out: React.ReactNode;
 }
 
+/**
+ * A full-pane view running in the pane (`view wemby`): a program drawn in Rust (ratatui, compiled
+ * to Wasm) into a terminal emulator, like a TUI in a real terminal. It has the keyboard until q.
+ */
+export interface TerminalViewRun {
+  /** The entry that opened it. */
+  id: number;
+  /** "Victor Wembanyama": what the pane's head says it shows. */
+  title: string;
+  /** What the view reads, as JSON: `{"stats": <the API's player stats>, "pos": "F-C"}`. */
+  input: string;
+}
+
 const HISTORY_MAX = 200;
 /** Entries the scrollback keeps. */
 const ENTRIES_MAX = 200;
@@ -192,6 +205,8 @@ interface TerminalStore {
   ask: number | null;
   /** Dime's answers by id, as their entries print them (not kept between visits). */
   dime: Record<number, DimeRun>;
+  /** The full-pane view open in the pane, if any (not kept between visits). */
+  view: TerminalViewRun | null;
   /** The last chat `dime` opened from each place (`dimeKey`), for `dime -c` (kept between visits). */
   dimeLast: Record<string, number>;
   setOpen: (open: boolean) => void;
@@ -217,6 +232,8 @@ interface TerminalStore {
   setDime: (id: number, next: DimeRun | ((run: DimeRun) => DimeRun)) => void;
   /** The chat a place follows up in; null forgets it. */
   setDimeLast: (key: string, conversationId: number | null) => void;
+  /** Opens a full-pane view; null closes it and gives the keyboard back to the prompt. */
+  setView: (view: TerminalViewRun | null) => void;
 }
 
 let nextId = 1;
@@ -246,7 +263,9 @@ export const useTerminal = create<TerminalStore>()(
       ask: null,
       dime: {},
       dimeLast: {},
-      setOpen: (open) => set((s) => (open ? { open, focusTick: s.focusTick + 1, focusNext: true } : { open, focused: false })),
+      view: null,
+      // Closing the pane quits a view in it, as closing a terminal quits what runs there.
+      setOpen: (open) => set((s) => (open ? { open, focusTick: s.focusTick + 1, focusNext: true } : { open, focused: false, view: null })),
       focus: () => set((s) => ({ focusTick: s.focusTick + 1 })),
       setFocused: (focused) => set({ focused }),
       setFocusNext: (focusNext) => set({ focusNext }),
@@ -279,6 +298,7 @@ export const useTerminal = create<TerminalStore>()(
           const kept = Object.entries(s.dime).filter(([k]) => Number(k) > id - ENTRIES_MAX);
           return { dime: { ...Object.fromEntries(kept), [id]: next } };
         }),
+      setView: (view) => set((s) => (view ? { view } : { view: null, focusTick: s.focusTick + 1 })),
       setDimeLast: (key, conversationId) =>
         set((s) => {
           const dimeLast = { ...s.dimeLast };
