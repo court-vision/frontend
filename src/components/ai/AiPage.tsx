@@ -31,7 +31,7 @@ import { useChipTray } from "@/hooks/useAiProposals";
 import { useSelectedTeam } from "@/hooks/useSelectedTeam";
 import { autopilotLive, checkinBanner } from "@/lib/ai-autonomy";
 import { AI_DEMO_CAP_USD, AI_DEMO_CONVERSATION, AI_DEMO_MONTH_USD, AI_DEMO_TEAM, AI_DEMO_TEAMS, seedAiDemo } from "@/lib/ai-demo";
-import { aiLocation, aiSearch, nextExpand, type AiExpand, type AiLocation, type AiPaneView } from "@/lib/ai-desk";
+import { aiLocation, aiSearch, modelLabel, nextExpand, type AiExpand, type AiLocation, type AiPaneView } from "@/lib/ai-desk";
 import { draftKey, loadDraft, saveDraft } from "@/lib/ai-drafts";
 import { DEMO_REFUSAL, DemoAuth, useDeskAuth } from "@/lib/demo-auth";
 import { pausedLine, showsTimeline } from "@/lib/ai-timeline";
@@ -178,10 +178,10 @@ function AiGate({ initial }: { initial: AiLocation }) {
       </div>
     );
   }
-  return <AiDesk initial={initial} monthUsd={usage.data?.month_usd ?? 0} capUsd={usage.data?.cap_usd ?? 0} />;
+  return <AiDesk initial={initial} monthUsd={usage.data?.month_usd ?? 0} capUsd={usage.data?.cap_usd ?? 0} model={usage.data?.model} />;
 }
 
-function AiDesk({ initial, monthUsd, capUsd, demo = false }: { initial: AiLocation; monthUsd: number; capUsd: number; demo?: boolean }) {
+function AiDesk({ initial, monthUsd, capUsd, model, demo = false }: { initial: AiLocation; monthUsd: number; capUsd: number; model?: string; demo?: boolean }) {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const { userId } = useDeskAuth();
   // Back on the desk (its link names no conversation) while a turn sent from it runs, or ended since
@@ -709,7 +709,7 @@ function AiDesk({ initial, monthUsd, capUsd, demo = false }: { initial: AiLocati
       </div>
 
       <DeskStatus keys={!leftShown ? CHAT_KEYS : hasTimeline && loc.view === "timeline" ? KEYS : PANE_KEYS}>
-        <span>{demo ? "Demo · sample data · nothing is sent" : "Opus 5.5 · answers from Court Vision's lookups"}</span>
+        <span>{demo ? "Demo · sample data · nothing is sent" : [modelLabel(model), "answers from Court Vision's lookups"].filter(Boolean).join(" · ")}</span>
       </DeskStatus>
 
       <DeskDialog
