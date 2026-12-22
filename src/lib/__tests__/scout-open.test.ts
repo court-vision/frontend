@@ -127,7 +127,7 @@ function avg(fpts: number): AvgStats {
 }
 
 function statsOf(id: number, name: string, team: string): PlayerStats {
-  return { id, name, team, games_played: 70, window: "season", window_games: 70, avg_stats: avg(61.25), advanced_stats: null, game_logs: [] };
+  return { id, name, team, games_played: 70, window: "season", window_games: 70, avg_stats: avg(61.25), advanced_stats: null, game_logs: [], point_weights: {} };
 }
 
 describe("flipping through the pool", () => {

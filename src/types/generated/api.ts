@@ -13036,6 +13036,10 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /** Point Weights */
+            point_weights: {
+                [key: string]: number;
+            };
             /** Team */
             team: string;
             /** Window */

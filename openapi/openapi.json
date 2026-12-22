@@ -26201,6 +26201,13 @@
             "title": "Name",
             "type": "string"
           },
+          "point_weights": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Point Weights",
+            "type": "object"
+          },
           "team": {
             "title": "Team",
             "type": "string"
@@ -26223,7 +26230,8 @@
           "window_games",
           "avg_stats",
           "advanced_stats",
-          "game_logs"
+          "game_logs",
+          "point_weights"
         ],
         "title": "PlayerStats",
         "type": "object"
