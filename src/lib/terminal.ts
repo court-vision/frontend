@@ -58,5 +58,6 @@ export function readingWith(reading: readonly number[], promptTeam: number | nul
   if (reading.includes(teamId)) return [...reading];
   const kept = promptTeam != null && reading.includes(promptTeam) ? [promptTeam] : [];
   const others = [...reading.filter((id) => id !== promptTeam), teamId];
-  return [...kept, ...others.slice(-(max - kept.length))];
+  const room = max - kept.length;
+  return [...kept, ...(room > 0 ? others.slice(-room) : [])];
 }

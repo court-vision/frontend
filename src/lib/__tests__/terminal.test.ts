@@ -30,4 +30,7 @@ describe("the teams the pane reads", () => {
   test("with no prompt team, the oldest gives way", () => {
     expect(readingWith([1, 2, 3], null, 4, 3)).toEqual([2, 3, 4]);
   });
+  test("with no room beside the prompt's team, the list still holds at most max", () => {
+    expect(readingWith([1, 2], 1, 3, 1)).toEqual([1]);
+  });
 });
