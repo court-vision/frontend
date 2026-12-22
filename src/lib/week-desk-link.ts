@@ -16,6 +16,9 @@
  *
  * While the tray is being sent, reads wait (`hold`): each write would start one, over a week that is
  * half sent. The press that ends the send reads everything once.
+ *
+ * Once the desk is left (`leave`), nothing asked before that goes on screen: the next desk on the
+ * same week has a link of its own, and what was staged here is gone.
  */
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { livePaceMs, lineupPollMs, liveSpan } from "@/lib/week-polling";
@@ -87,6 +90,14 @@ interface Pool {
   rows: StreamerPlayer[];
 }
 
+/** An answer about the free agents, and the search it is about (`list`, by the name the link keeps it under). */
+export interface MarketAnswer {
+  market: WeekMarketData["market"];
+  pool: StreamerPlayer[];
+  poolId: string;
+  list: string;
+}
+
 type Answer = WeekDeskData | null;
 /** An answer, and the switched view it was asked with. */
 interface Asked {
@@ -119,13 +130,18 @@ export class WeekDeskLink {
   private held = false;
   /** What was sent, until an answer has let go of it: whatever fails after a send, it isn't offered again. */
   private owed: WeekAct | null = null;
-  /** The last answer with nothing staged: what the desk opens on when it is next visited. */
-  private rest: Answer = null;
+  /** The last answer with nothing staged, and when its week was read: what the desk opens on when it is next visited. */
+  private rest: { answer: Answer; at: number } = { answer: null, at: 0 };
+  /** The desk is no longer on screen: nothing asked for it is drawn. */
+  private left = false;
 
-  // When each part of the week was last read, on this machine's clock.
+  // On this machine's clock: when each part of the week was last asked for, whether or not it could be
+  // read (the timer counts from these)...
   private liveAt = 0;
   private lineupAt = 0;
+  // ...when it was last read whole, and when the week on screen was read.
   private fullAt = 0;
+  private readAt = 0;
   private stamp: number | null = null;
 
   constructor(
@@ -226,7 +242,7 @@ export class WeekDeskLink {
     this.rev++;
     // Before the first answer there is nothing to draw again: the first read carries it all. While the
     // tray is being sent there is only a week half sent to draw: the press that ends the send draws it.
-    if (this.data && !this.held) void this.draw().catch(() => {});
+    if (this.data && !this.held && !this.left) void this.draw().catch(() => {});
   }
 
   // ---- asks ----
@@ -243,18 +259,21 @@ export class WeekDeskLink {
     const held = this.data;
     const view = this.view;
     const act = press ?? this.owed;
-    const answer = await this.io.desk(
+    const asked = this.io.desk(
       { choices: this.choices, look: this.look, rows: [...this.rows], free_agents: this.named(act), act: act ?? undefined, read, boards: held?.boards_id },
       signal
     );
+    const answer = await asked.finally(() => {
+      if (read !== "kept") this.liveAt = this.now();
+      if (read === "lineup" || read === "all") this.lineupAt = this.now();
+    });
     if (!answer) return { answer: null, view, act };
-    const now = this.now();
+    // The same `read_at`: a press, or a read the provider failed, over the week as it was.
     if (answer.read_at !== this.stamp) {
       this.stamp = answer.read_at;
-      this.liveAt = now;
+      this.readAt = this.now();
     }
-    if (read === "lineup" || read === "all") this.lineupAt = now;
-    if (read === "all") this.fullAt = now;
+    if (read === "all") this.fullAt = this.now();
     // The boards come only when they aren't the ones the ask named.
     return { answer: { ...answer, boards: answer.boards ?? held?.boards ?? [] }, view, act };
   }
@@ -264,18 +283,19 @@ export class WeekDeskLink {
     if (act === this.owed) this.owed = null;
     const got = answer?.desk.choices;
     if (got && this.view === view && ((view.mode ?? got.mode) !== got.mode || (view.view_day ?? got.view_day) !== got.view_day)) this.setView({});
-    if (!answer || nothingStaged(answer.desk.choices)) this.rest = answer;
+    if (!answer || nothingStaged(answer.desk.choices)) this.rest = { answer, at: this.readAt };
     return answer;
   }
 
   private next(ask: () => Promise<Asked>): Promise<Answer> {
     this.busy++;
     const run = this.queue
-      .then(ask)
+      .then(() => (this.left ? null : ask()))
       .then((asked) => {
+        if (!asked || this.left) return this.data;
         const answer = this.drawn(asked);
         // As old as the week in it: the status line says when that was read, not when it was last drawn.
-        this.client.setQueryData<Answer>(this.io.key, answer, { updatedAt: this.liveAt || undefined });
+        this.client.setQueryData<Answer>(this.io.key, answer, { updatedAt: this.readAt || undefined });
         return answer;
       })
       .finally(() => {
@@ -313,7 +333,7 @@ export class WeekDeskLink {
   /** The query's read. */
   read = async (signal?: AbortSignal): Promise<Answer> => {
     if (this.held) return this.data;
-    const { rev, data } = this;
+    const { rev, data, readAt } = this;
     const level = this.level();
     this.want = null;
     let asked: Asked;
@@ -327,6 +347,10 @@ export class WeekDeskLink {
       if (this.data) return this.draw();
       // The first answer goes up as it is, and what arrived while it was out is drawn on it next.
       setTimeout(() => this.redraw(), 0);
+    }
+    // Nothing newer could be read: once the query has stamped it as new, it is as old as it was.
+    if (asked.answer && this.readAt === readAt) {
+      setTimeout(() => this.client.setQueryData<Answer>(this.io.key, (d) => d, { updatedAt: readAt }), 0);
     }
     return this.drawn(asked);
   };
@@ -367,7 +391,8 @@ export class WeekDeskLink {
     const data = this.data;
     if (!data || this.io.still) return false;
     const now = this.now();
-    const live = this.liveAt + livePaceMs(liveSpan(this.today()), { playing: data.playing, ageMs: data.live_age_ms }, now, this.liveAt);
+    // The box scores' age counts on from when they were read; the wait, from when they were last asked for.
+    const live = this.liveAt + livePaceMs(liveSpan(this.today()), { playing: data.playing, ageMs: data.live_age_ms }, this.liveAt, this.readAt);
     return Math.max(MIN_WAIT, Math.min(live, this.lineupDue()) - now);
   }
 
@@ -382,16 +407,33 @@ export class WeekDeskLink {
     this.held = false;
   }
 
-  /** Leaving the desk lets go of everything staged on it, as it always has. */
+  /** The desk is on screen, over the week its last visit left in the cache if it is still there. */
+  enter(): void {
+    this.left = false;
+    const kept = this.client.getQueryState<Answer>(this.io.key);
+    if (!kept?.data || !nothingStaged(kept.data.desk.choices)) return;
+    this.stamp ??= kept.data.read_at;
+    this.readAt ||= kept.dataUpdatedAt;
+    this.rest = { answer: kept.data, at: this.readAt };
+  }
+
+  /** Leaving the desk lets go of everything staged on it, as it always has, and of every ask still out. */
   leave(): void {
+    const sending = this.held || this.owed != null;
+    this.left = true;
     this.owed = null;
-    if (this.data && !nothingStaged(this.choices)) this.client.setQueryData<Answer>(this.io.key, this.rest);
+    this.waiting = null;
+    if (this.data && !nothingStaged(this.choices)) {
+      this.client.setQueryData<Answer>(this.io.key, this.rest.answer, { updatedAt: this.rest.at || undefined });
+    }
+    // Left in the middle of a send: what was sent isn't in the week kept, so the next visit reads it.
+    if (sending) void this.client.invalidateQueries({ queryKey: this.io.key, exact: true, refetchType: "none" });
   }
 
   // ---- the market ----
 
   /** The free agents weighed against the week as it is staged. The list itself is sent once. */
-  async market(ask: WeekMarketAsk, signal?: AbortSignal): Promise<{ market: WeekMarketData["market"]; pool: StreamerPlayer[] } | null> {
+  async market(ask: WeekMarketAsk, signal?: AbortSignal): Promise<MarketAnswer | null> {
     const list = ask.day != null ? `day:${ask.day}` : WEEK_POOL;
     const held = this.pools.get(list);
     const answer = await this.io.market(
@@ -401,7 +443,12 @@ export class WeekDeskLink {
     if (!answer) return null;
     const rows = (answer.pool as StreamerPlayer[] | null) ?? held?.rows ?? [];
     if (held?.id !== answer.pool_id) this.keep(list, { id: answer.pool_id, rows });
-    return { market: answer.market, pool: rows };
+    return { market: answer.market, pool: rows, poolId: answer.pool_id, list };
+  }
+
+  /** An answer the desk took from the cache: another desk's link asked for it, so this one learns its free agents here. */
+  recall({ list, pool, poolId }: MarketAnswer): void {
+    if (!this.pools.has(list)) this.keep(list, { id: poolId, rows: pool });
   }
 
   /** Who a market ask names: the desk's own, and the free agent weighed against the roster. */

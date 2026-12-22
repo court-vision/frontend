@@ -329,15 +329,15 @@ const SLOT_IDS = Object.fromEntries(Object.entries(SLOT_NAMES).map(([id, name]) 
 const OPP_MONDAY: ReadonlyMap<number, number> = new Map(OPP.map((s) => [s.id, SLOT_IDS[s.slot] ?? BE]));
 
 export function demoSource(roster: MineSpec[] = MINE): WeekSource {
-  const onRoster = new Set(roster.map((s) => s.id));
-  const gone = [...MINE, CUT].filter((s) => MONDAY.has(s.id) && !onRoster.has(s.id));
+  const tonight = new Set(MINE.map((s) => s.id));
+  const gone = [...MINE, CUT].filter((s) => MONDAY.has(s.id) && !tonight.has(s.id));
   // Like the API's, a player dropped since has Monday's game and no other.
   const goneMine = gone.map((s) => {
     const p = sourcePlayer(s);
     return { ...p, games: p.games.map((g, i) => (DEMO_DAYS[i]?.kind === "past" ? g : null)) };
   });
   const opponents = OPP.map(sourceOpponent);
-  const youToday = sum(roster.filter((s) => s.slot !== BE && s.slot !== IR).map((s) => s.line?.tue?.fpts ?? 0));
+  const youToday = sum(MINE.filter((s) => s.slot !== BE && s.slot !== IR).map((s) => s.line?.tue?.fpts ?? 0));
   const oppToday = sum(OPP.filter((s) => !INACTIVE.has(s.slot)).map((s) => s.line?.tue?.fpts ?? 0));
   const counted = (slot: number | undefined) => slot != null && slot !== BE && slot !== IR;
   const youMon = sum([...MINE, CUT].filter((s) => counted(MONDAY.get(s.id))).map((s) => s.line?.mon ?? 0));
@@ -349,7 +349,12 @@ export function demoSource(roster: MineSpec[] = MINE): WeekSource {
     todayIndex: TODAY,
     you: { name: "Paint Beasts", current: sum([youMon, youToday]) },
     opp: { name: "Splash Dept.", current: sum([oppMon, oppToday]) },
-    mine: roster.map(sourcePlayer),
+    mine: MINE.map(sourcePlayer),
+    arriving: roster.filter((s) => !tonight.has(s.id)).map((s) => {
+      const p = sourcePlayer(s);
+      return { ...p, games: p.games.map((g, i) => (i > TODAY ? g : null)) };
+    }),
+    onRoster: DEMO_DAYS.map((d) => (d.kind === "past" ? null : new Set(demoRosterOn(roster, d.index).map((s) => s.id)))),
     opponents,
     pastTotals: { you: [youMon, null, null, null, null, null, null], opp: [oppMon, null, null, null, null, null, null] },
     pastLineups: { you: none.map((x, i) => (i === 0 ? MONDAY : x)), opp: none.map((x, i) => (i === 0 ? OPP_MONDAY : x)) },
@@ -456,6 +461,14 @@ export function demoSchedule(team: string): ScheduleGame[] {
       opponent_def_rating: null,
     }];
   });
+}
+
+/**
+ * Who is on the team on `day`, after the adds and drops made in the demo. Tonight's first game has
+ * tipped, so each counts from tomorrow: tonight's roster is the one the demo opens with.
+ */
+export function demoRosterOn(roster: MineSpec[], day: number): MineSpec[] {
+  return day <= TODAY ? MINE : roster;
 }
 
 /** The roster after a demo add/drop: the added player lands on the bench. */

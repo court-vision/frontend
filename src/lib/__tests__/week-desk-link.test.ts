@@ -58,12 +58,21 @@ function server(over: { nowMs?: number; still?: boolean } = {}) {
     },
   };
   const link = new WeekDeskLink(client, io, () => now);
+  /** The next desk on the same week: a link of its own, over the same cache. */
+  const again = () => {
+    const next = new WeekDeskLink(client, io, () => now);
+    next.enter();
+    return next;
+  };
   const query = new QueryObserver(client, { queryKey: KEY, queryFn: ({ signal }) => link.read(signal), staleTime: Infinity });
   return {
-    client, link, asks, markets,
+    client, link, again, asks, markets,
     open: () => query.subscribe(() => {}),
     refetch: () => void query.refetch({ cancelRefetch: false }),
     later: (ms: number) => (now += ms),
+    now: () => now,
+    /** How old the status line takes the week for. */
+    dated: () => client.getQueryState(KEY)?.dataUpdatedAt,
     giveMarket: (m: Partial<WeekMarketData>) => (market = { ...market, ...m }),
     staged: () => link.data?.desk.choices.staged,
   };
@@ -283,6 +292,34 @@ describe("reads", () => {
     expect(s.asks[1].body.read).toBe("all");
   });
 
+  test("one the provider failed waits its turn like any other, and the week stays as old as it was", async () => {
+    const s = await opened();
+    const wait = s.link.nextMs() as number;
+    expect(wait).toBeGreaterThan(5_000);
+    void s.link.press(staging(1, 11, 4)!);
+    await settle();
+    await s.asks[1].answer();
+    const read = { at: s.dated(), stamp: s.link.data!.read_at };
+    s.later(wait);
+    expect(s.link.nextMs()).toBe(5_000);
+
+    // The server answers with the week it kept.
+    s.refetch();
+    await settle();
+    expect(s.asks[2].body.read).toBe("live");
+    await s.asks[2].answer({ read_at: read.stamp });
+    expect(s.link.nextMs()).toBe(wait);
+    expect(s.dated()).toBe(read.at);
+
+    // The server can't be asked at all.
+    s.later(wait);
+    s.refetch();
+    await settle();
+    await s.asks[3].fail(new Error("offline"));
+    expect(s.link.nextMs()).toBe(wait);
+    expect(s.dated()).toBe(read.at);
+  });
+
   test("a finished week, or the demo's, is never read on a timer", async () => {
     const still = await opened({ still: true });
     expect(still.link.nextMs()).toBe(false);
@@ -307,6 +344,68 @@ describe("leaving the desk", () => {
     const before = s.link.data;
     s.link.leave();
     expect(s.link.data).toBe(before);
+  });
+
+  test("a press still out when it is left goes nowhere, and one in line behind it is never asked", async () => {
+    const s = await opened();
+    void s.link.press(staging(1, 11, 4)!);
+    void s.link.press(staging(1, 12, 5)!);
+    s.link.setLook({ matchup: true });
+    await settle();
+    s.link.leave();
+    const next = s.again();
+    void next.press(staging(2, 13, 6)!);
+    await settle();
+    await s.asks[2].answer();
+    expect(s.staged()).toEqual({ 2: { 13: 6 } });
+    await s.asks[1].answer();
+    expect(s.staged()).toEqual({ 2: { 13: 6 } });
+    expect(s.asks).toHaveLength(3);
+  });
+
+  test("left in the middle of a send, the week is read again on the next visit", async () => {
+    const s = await opened();
+    void s.link.press(staging(1, 11, 4)!);
+    await settle();
+    await s.asks[1].answer();
+    s.link.hold();
+    s.link.leave();
+    expect(s.staged()).toEqual({});
+    expect(s.client.getQueryState(KEY)?.isInvalidated).toBe(true);
+    // The send runs on to its end, and has no desk to draw.
+    s.link.release();
+    await s.link.sent({ days: [1], drops: [], add: false });
+    expect(s.asks).toHaveLength(2);
+  });
+
+  test("the next visit opens on the week kept, as old as it is, and leaves it as it found it", async () => {
+    const s = await opened();
+    const [before, at] = [s.link.data, s.dated()];
+    s.link.leave();
+    s.later(40_000);
+    const next = s.again();
+    void next.press(staging(1, 11, 4)!);
+    await settle();
+    await s.asks[1].answer();
+    expect(s.staged()).toEqual({ 1: { 11: 4 } });
+    expect(s.dated()).toBe(at);
+    next.leave();
+    expect(s.link.data).toEqual(before);
+    expect(s.dated()).toBe(at);
+  });
+
+  test("on screen again after React's rehearsal of leaving it, it draws", async () => {
+    const s = server();
+    s.link.enter();
+    s.link.leave();
+    s.link.enter();
+    s.open();
+    await settle();
+    await s.asks[0].answer();
+    void s.link.press(staging(1, 11, 4)!);
+    await settle();
+    await s.asks[1].answer();
+    expect(s.staged()).toEqual({ 1: { 11: 4 } });
   });
 });
 
@@ -344,6 +443,27 @@ describe("free agents", () => {
     expect((await s.link.market({ ask: "week" } as never))?.pool.map((p) => p.player_id)).toEqual([1, 2]);
     expect(s.markets[1].pool).toBe("p1");
     expect(s.link.pool?.map((p) => p.player_id)).toEqual([1, 2]);
+  });
+
+  test("an answer kept from the desk's last visit brings its free agents to this one", async () => {
+    const s = await opened();
+    s.giveMarket({ pool: [fa(1), fa(2)] as never, pool_id: "p1" });
+    const kept = (await s.link.market({ ask: "week" } as never))!;
+    s.link.leave();
+    const next = s.again();
+    expect(next.pool).toBeNull();
+    next.recall(kept);
+    expect(next.pool?.map((p) => p.player_id)).toEqual([1, 2]);
+    expect(next.agents.has(2)).toBe(true);
+    // Known by its name now too: the server needn't send the list again.
+    s.giveMarket({ pool: null });
+    await next.market({ ask: "week" } as never);
+    expect(s.markets[1].pool).toBe("p1");
+    // A list the desk has read itself is newer than anything kept.
+    s.giveMarket({ pool: [fa(3)] as never, pool_id: "p2" });
+    await next.market({ ask: "week" } as never);
+    next.recall(kept);
+    expect(next.pool?.map((p) => p.player_id)).toEqual([3]);
   });
 
   test("a day's search is a list of its own; the week's record of a player is the one kept", async () => {
