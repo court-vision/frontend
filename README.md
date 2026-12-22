@@ -285,7 +285,7 @@ Terminal panels require NBA IDs. When navigating from an ESPN-sourced component 
 ## How It Fits Into Court Vision
 
 ```
-cron-runner (Go)
+gofer (Go)
       |  triggers pipelines on schedule
       v
 data-platform (FastAPI, port 8001)
@@ -300,6 +300,6 @@ frontend (Next.js, port 3000)   <-- this repo
       |  sends lineup generation requests -> features service (Go, port 8080)
 ```
 
-The frontend never talks to the data platform or cron-runner directly. All requests go through the backend REST API (`https://api.courtvision.dev` in production).
+The frontend never talks to the data platform or gofer directly. All requests go through the backend REST API (`https://api.courtvision.dev` in production).
 
 Public endpoints (`/v1/rankings`, `/v1/players`, `/v1/live`, `/v1/games`) require no authentication and are called directly via `fetch`. Authenticated endpoints (`/v1/internal/...`) require a Clerk JWT sent as `Authorization: Bearer <token>`.

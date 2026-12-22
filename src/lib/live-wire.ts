@@ -1,8 +1,8 @@
 /**
  * The live wire: tonight's box scores pushed to this tab as they are written.
  *
- * cron-runner hands each live run's sheet (every game's score, every player's
- * line) to the live wire, a small service of its own (cron-runner's
+ * gofer hands each live run's sheet (every game's score, every player's
+ * line) to the live wire, a small service of its own (gofer's
  * cmd/live-wire), which streams what changed to every open tab as server-sent
  * events. One stream per tab, opened while a screen that shows live stats is
  * up and the pipeline is writing (the same moments the 15 s beat would run:
