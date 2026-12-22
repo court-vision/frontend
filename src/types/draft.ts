@@ -55,6 +55,8 @@ export type CategoryNeed = S["CategoryNeedResp"];
 export type Availability = NonNullable<DraftBoardRow["availability"]>;
 /** Lineup congestion on the caller's roster, as the board measured it on the calendar. */
 export type DraftCongestion = NonNullable<DraftBoardMeta["congestion"]>;
+/** The caller's drafted players in the league's lineup, and its caps. */
+export type DraftLineup = NonNullable<DraftBoardMeta["lineup"]>;
 /** Roster players sharing one NBA team's schedule, counted by the board. */
 export type DraftStack = DraftCongestion["stacks"][number];
 
