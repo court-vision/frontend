@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronsDownUp, ChevronsUpDown, X } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, PanelBottom, PanelRight, X } from "lucide-react";
 import { useTeamsQuery } from "@/hooks/useTeams";
 import { useDeskAuth } from "@/lib/demo-auth";
 import { DEMO_TEAM } from "@/lib/demo-team";
@@ -13,7 +13,7 @@ import { DESK_DIRS, WEEK_DIR } from "@/lib/terminal";
 import { useUIStore } from "@/stores/useUIStore";
 import { ALL_DESKS, isDeskDemo, WEEK_DESK } from "./routes";
 import type { PageDeps } from "./terminal-host";
-import { contextOf, currentPage, TERMINAL_MIN_H, useTerminal, type PageContext } from "./useTerminal";
+import { contextOf, currentPage, TERMINAL_MIN_H, TERMINAL_MIN_W, TERMINAL_SIDE_ROOM, useSideFits, useTerminal, useTerminalSide, type PageContext } from "./useTerminal";
 import t from "./terminal.module.css";
 
 /**
@@ -42,6 +42,11 @@ export const TERMINAL_VIEW_KEYS: Array<[string, string]> = [
   ["⌃⏎", "full height"],
   ["`", "close"],
 ];
+
+/** The keys as the status line lists them: a side pane is full height already, so ⌃⏎ goes. */
+export function terminalKeys(keys: Array<[string, string]>, side: boolean): Array<[string, string]> {
+  return side ? keys.filter(([k]) => k !== "⌃⏎") : keys;
+}
 
 /** The terminal's key, beside the palette's, while it is closed or the desk has the keyboard. */
 export const TERMINAL_KEY: [string, string] = ["`", "terminal"];
@@ -87,9 +92,10 @@ function pageOf(pathname: string): PageContext {
 
 /**
  * The terminal pane: it grows up out of the status line, edge to edge, in the line's own surface,
- * and the desk above gets shorter (nothing floats over it). Drag the seam to size it. It stands on
- * its own (James, 2026-12-21): `cd` moves only the prompt, the terminal reads the cwd's team itself,
- * and `nav` moves the page.
+ * and the desk above gets shorter (nothing floats over it). Or, docked to the side (James,
+ * 2026-12-22), it runs down the window's right edge, full height, and the whole desk gets narrower.
+ * Drag the seam to size it. It stands on its own (James, 2026-12-21): `cd` moves only the prompt,
+ * the terminal reads the cwd's team itself, and `nav` moves the page.
  */
 export function TerminalPane() {
   const open = useTerminal((s) => s.open);
@@ -108,6 +114,9 @@ function Pane() {
   const promptTeam = useTerminal((s) => s.promptTeam);
   const height = useTerminal((s) => s.height);
   const full = useTerminal((s) => s.full);
+  const side = useTerminalSide();
+  const fits = useSideFits();
+  const width = useTerminal((s) => s.width);
   const cwd = useTerminal((s) => s.cwd);
   const viewTitle = useTerminal((s) => s.viewTitle);
   const registered = currentPage(pages);
@@ -171,12 +180,20 @@ function Pane() {
   const nameOf = (id: number) => teams?.find((tm) => tm.id === id)?.name ?? `team ${id}`;
   const prompt = promptTeam != null ? contextOf(contexts, promptTeam) : null;
 
-  // The seam is the handle: drag up for more pane, down for less.
+  // The seam is the handle: drag up (or left, beside the desk) for more pane, down (or right) for less.
   const onGrip = (e: React.PointerEvent<HTMLSpanElement>) => {
     e.preventDefault();
+    const box0 = e.currentTarget.parentElement?.getBoundingClientRect();
+    const startX = e.clientX;
     const startY = e.clientY;
-    const startH = e.currentTarget.parentElement?.getBoundingClientRect().height ?? height;
+    const startW = box0?.width ?? width;
+    const startH = box0?.height ?? height;
     const move = (ev: PointerEvent) => {
+      if (side) {
+        const max = window.innerWidth - TERMINAL_SIDE_ROOM;
+        useTerminal.getState().setWidth(Math.min(max, Math.max(TERMINAL_MIN_W, startW + startX - ev.clientX)));
+        return;
+      }
       const max = window.innerHeight - PANE_HEADROOM;
       useTerminal.getState().setHeight(Math.min(max, Math.max(TERMINAL_MIN_H, startH + startY - ev.clientY)));
     };
@@ -193,7 +210,7 @@ function Pane() {
   const pane = useRef<HTMLElement>(null);
   const [box, setBox] = useState<{ top: number; bottom: number } | null>(null);
   useLayoutEffect(() => {
-    if (!full) {
+    if (!full || side) {
       setBox(null);
       return;
     }
@@ -207,17 +224,41 @@ function Pane() {
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, [full]);
+  }, [full, side]);
 
   // The saved height is the one wanted; the window may have shrunk since, so it shows no taller than fits.
-  const [room, setRoom] = useState<number | null>(null);
+  const [room, setRoom] = useState<{ h: number; w: number } | null>(null);
   useEffect(() => {
-    const fit = () => setRoom(window.innerHeight - PANE_HEADROOM);
+    const fit = () => setRoom({ h: window.innerHeight - PANE_HEADROOM, w: window.innerWidth - TERMINAL_SIDE_ROOM });
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
   }, []);
-  const shown = room == null ? height : Math.max(TERMINAL_MIN_H, Math.min(height, room));
+  const shown = room == null ? height : Math.max(TERMINAL_MIN_H, Math.min(height, room.h));
+  const shownW = room == null ? width : Math.max(TERMINAL_MIN_W, Math.min(width, room.w));
+
+  // Beside the desk, the frame gives the pane its width: the bar, the desk and the status line all
+  // get narrower, so nothing sits under the pane. A phone never shows the pane, so it keeps its room.
+  useLayoutEffect(() => {
+    const root = pane.current?.closest<HTMLElement>("[data-desk-root]");
+    if (!root || !side) return;
+    const phone = window.matchMedia(PHONE);
+    const clear = () => {
+      delete root.dataset.terminalSide;
+      root.style.removeProperty("--terminal-side");
+    };
+    const apply = () => {
+      if (phone.matches) return clear();
+      root.dataset.terminalSide = "";
+      root.style.setProperty("--terminal-side", `${shownW}px`);
+    };
+    apply();
+    phone.addEventListener("change", apply);
+    return () => {
+      phone.removeEventListener("change", apply);
+      clear();
+    };
+  }, [side, shownW]);
 
   // The path as buttons: `/`, then each folder (a click runs `cd` there)
   const crumbs = cwd ? [{ seg: "/", path: [] as string[] }, ...cwd.map((seg, i) => ({ seg, path: cwd.slice(0, i + 1) }))] : [];
@@ -227,8 +268,9 @@ function Pane() {
       ref={pane}
       className={t.pane}
       data-terminal=""
-      data-full={full ? "" : undefined}
-      style={full ? (box ? { top: box.top, bottom: box.bottom } : undefined) : { height: shown }}
+      data-full={full && !side ? "" : undefined}
+      data-side={side ? "" : undefined}
+      style={side ? { width: shownW } : full ? (box ? { top: box.top, bottom: box.bottom } : undefined) : { height: shown }}
       aria-label="Terminal"
       // The desk's keys stay with the desk while the shell has the keyboard; ⌘K still opens the
       // palette (it listens before this).
@@ -275,12 +317,24 @@ function Pane() {
           <button
             type="button"
             className={t.icon}
-            onClick={() => useTerminal.getState().toggleFull()}
-            title={full ? "Back to its height (⌃⏎)" : "Full height (⌃⏎)"}
-            aria-label={full ? "Back to its height" : "Full height"}
+            onClick={() => useTerminal.getState().setDock(side ? "bottom" : "right")}
+            disabled={!fits}
+            title={side ? "Under the desk" : fits ? "Beside the desk" : "Beside the desk needs a wider window"}
+            aria-label={side ? "Move the terminal under the desk" : "Move the terminal beside the desk"}
           >
-            {full ? <ChevronsDownUp size={13} /> : <ChevronsUpDown size={13} />}
+            {side ? <PanelBottom size={13} /> : <PanelRight size={13} />}
           </button>
+          {side ? null : (
+            <button
+              type="button"
+              className={t.icon}
+              onClick={() => useTerminal.getState().toggleFull()}
+              title={full ? "Back to its height (⌃⏎)" : "Full height (⌃⏎)"}
+              aria-label={full ? "Back to its height" : "Full height"}
+            >
+              {full ? <ChevronsDownUp size={13} /> : <ChevronsUpDown size={13} />}
+            </button>
+          )}
           <button type="button" className={t.icon} onClick={() => useTerminal.getState().setOpen(false)} title="Close (`)" aria-label="Close the terminal">
             <X size={13} />
           </button>
