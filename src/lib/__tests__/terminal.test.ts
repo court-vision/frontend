@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { pathText, shellDays } from "../terminal";
+import { pathText, readingWith, shellDays } from "../terminal";
 
 // The shell's own rules (paths, words, Tab, names) are tested in Rust: features/terminal.
 describe("a week's days as folders", () => {
@@ -15,5 +15,19 @@ describe("a week's days as folders", () => {
   test("paths read like addresses", () => {
     expect(pathText([])).toBe("/");
     expect(pathText(["week", "paint-beasts", "tue"])).toBe("/week/paint-beasts/tue");
+  });
+});
+
+describe("the teams the pane reads", () => {
+  test("the prompt's team stays; the oldest other one gives way", () => {
+    let reading = [1];
+    for (const id of [2, 3, 4]) reading = readingWith(reading, 1, id, 3);
+    expect(reading).toEqual([1, 3, 4]);
+  });
+  test("a team already read changes nothing", () => {
+    expect(readingWith([1, 2], 1, 2, 3)).toEqual([1, 2]);
+  });
+  test("with no prompt team, the oldest gives way", () => {
+    expect(readingWith([1, 2, 3], null, 4, 3)).toEqual([2, 3, 4]);
   });
 });

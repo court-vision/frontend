@@ -49,3 +49,14 @@ export function shellDays(days: ReadonlyArray<{ dow: string; date: string; kind?
 export function pathText(segs: readonly string[]): string {
   return `/${segs.join("/")}`;
 }
+
+/**
+ * The teams the pane keeps reading after it is asked for `teamId`: at most `max`, the prompt's team
+ * kept whatever comes, the oldest other team giving way.
+ */
+export function readingWith(reading: readonly number[], promptTeam: number | null, teamId: number, max: number): number[] {
+  if (reading.includes(teamId)) return [...reading];
+  const kept = promptTeam != null && reading.includes(promptTeam) ? [promptTeam] : [];
+  const others = [...reading.filter((id) => id !== promptTeam), teamId];
+  return [...kept, ...others.slice(-(max - kept.length))];
+}

@@ -4,6 +4,7 @@ import { useEffect, useId } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { MacroAnswer, MacroAsk, PlanAnswer, PlanOp, TeamWeek } from "@/lib/terminal-data";
+import { readingWith } from "@/lib/terminal";
 
 /**
  * One of your teams as the terminal's shell reads it, from the page: its week as data, the players a
@@ -176,7 +177,7 @@ export const useTerminal = create<TerminalStore>()(
         set((s) => {
           if (s.reading.includes(teamId)) return s;
           // The prompt's team stays first; the oldest other one gives way.
-          return { reading: [...s.reading, teamId].slice(-READING_MAX) };
+          return { reading: readingWith(s.reading, s.promptTeam, teamId, READING_MAX) };
         }),
       setPendingDay: (pendingDay) => set({ pendingDay }),
       register: (key, ctx) => set((s) => ({ contexts: [...s.contexts.filter((c) => c.key !== key), { key, ctx }] })),

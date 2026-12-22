@@ -52,6 +52,8 @@ async function start(el: HTMLElement): Promise<Screen> {
     lineHeight: LINE_HEIGHT,
     theme: themeOf(el),
     scrollback: 5000,
+    // The rows on screen and what is printed reach screen readers, as the old pane's DOM text did.
+    screenReaderMode: true,
     cursorBlink: false,
     cursorStyle: "block",
     cursorInactiveStyle: "outline",
