@@ -185,313 +185,6 @@
   outline-offset: -1px;
 }
 
-.scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 6px 16px 8px;
-  cursor: text;
-}
-
-/* Newest at the bottom, as a terminal reads. */
-.feed {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  min-height: 100%;
-  width: max-content;
-  min-width: 100%;
-}
-
-.entry {
-  display: flex;
-  flex-direction: column;
-}
-
-.entry + .entry {
-  margin-top: 4px;
-}
-
-.line {
-  white-space: pre;
-  min-height: 18px;
-}
-
-.cwd {
-  color: var(--accent);
-}
-
-.caret {
-  color: var(--text-3);
-  margin: 0 1ch;
-}
-
-/* A write's question on the line you type on: the answer goes after it. */
-.ask {
-  color: var(--text);
-  margin-right: 1ch;
-}
-
-/* The line you type on. A real input sits under a drawn copy so the cursor can be a block. */
-.inputLine {
-  display: flex;
-  align-items: center;
-  white-space: pre;
-  margin-top: 4px;
-}
-
-.field {
-  position: relative;
-  flex: 1;
-  min-width: 40ch;
-  height: 18px;
-}
-
-.input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  font: inherit;
-  color: transparent;
-  caret-color: transparent;
-}
-
-.input::selection {
-  background: var(--accent-soft);
-  color: transparent;
-}
-
-.overlay {
-  position: absolute;
-  inset: 0;
-  white-space: pre;
-  pointer-events: none;
-}
-
-.block {
-  background: var(--accent);
-  color: var(--accent-ink);
-  box-shadow: var(--glow);
-  animation: blink 1.1s steps(1) infinite;
-}
-
-/* Typing elsewhere on the page: the block goes hollow and still, like a terminal out of focus. */
-.block[data-idle] {
-  background: transparent;
-  color: inherit;
-  box-shadow: inset 0 0 0 1px var(--text-3);
-  animation: none;
-}
-
-@keyframes blink {
-  50% {
-    background: transparent;
-    color: inherit;
-    box-shadow: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .block {
-    animation: none;
-  }
-}
-
-.ghost {
-  color: var(--text-3);
-}
-
-/* Tab's choices under the line, zsh's way: the one Tab is on is lit and already on the line. */
-.menu {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 1ch;
-  padding: 2px 0 2px 2ch;
-  max-width: 120ch;
-}
-
-/* A macro's players: one a line, their notes lined up. */
-.menuCol {
-  display: grid;
-  grid-template-columns: max-content max-content;
-  justify-content: start;
-}
-
-.menuCol .opt {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  column-gap: 2ch;
-  /* Buttons centre their text; the numbers and names line up on the left. */
-  text-align: left;
-}
-
-.opt {
-  appearance: none;
-  border: 0;
-  background: none;
-  font: inherit;
-  display: inline-flex;
-  gap: 1ch;
-  padding: 0 1ch;
-  border-radius: calc(3px * var(--round, 1));
-  color: var(--text-2);
-  white-space: pre;
-  cursor: pointer;
-}
-
-.opt:hover {
-  color: var(--text);
-}
-
-.opt[data-on] {
-  background: var(--accent-soft);
-  color: var(--text);
-  box-shadow: inset 2px 0 0 var(--accent);
-}
-
-.opt[data-on] .dim {
-  color: var(--text-2);
-}
-
-.dim {
-  color: var(--text-3);
-}
-
-.mid {
-  color: var(--text-2);
-}
-
-.up {
-  color: var(--up);
-}
-
-.down {
-  color: var(--down);
-}
-
-.warn {
-  color: var(--warn);
-}
-
-.live {
-  color: var(--live);
-}
-
-.acc {
-  color: var(--accent);
-}
-
-.b {
-  font-weight: 600;
-}
-
-/* A word the shell recognised (a command): set apart from what you typed. */
-.verb {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.who {
-  appearance: none;
-  border: 0;
-  padding: 0;
-  background: none;
-  font: inherit;
-  color: var(--text);
-  cursor: pointer;
-}
-
-.who:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* Dime's answer (dime): a line per lookup, then prose that wraps like a terminal agent's. */
-.dime {
-  display: flex;
-  flex-direction: column;
-}
-
-.dimeTool {
-  display: inline-block;
-  min-width: 24ch;
-  margin-right: 2ch;
-  color: var(--text-2);
-}
-
-.answer {
-  margin: 4px 0 6px;
-  padding-left: 2ch;
-  max-width: 92ch;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  color: var(--text);
-}
-
-.dimeReason {
-  margin-top: 0;
-  padding-left: 4ch;
-}
-
-.code {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  border-radius: 3px;
-  padding: 0 0.4ch;
-}
-
-.dimeCursor {
-  display: inline-block;
-  width: 1ch;
-  margin-left: 1px;
-}
-
-.pulse {
-  color: var(--accent);
-  animation: pulse 1.2s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  50% {
-    opacity: 0.25;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pulse {
-    animation: none;
-  }
-}
-
-.tbl {
-  display: grid;
-  column-gap: 2ch;
-  padding-left: 2ch;
-  width: max-content;
-}
-
-.tbl > span {
-  white-space: pre;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.th {
-  color: var(--text-3);
-  font-size: 10.5px;
-  letter-spacing: var(--label-track);
-}
-
-.r {
-  text-align: right;
-}
-
 @media (max-width: 767.98px) {
   .pane {
     display: none;
@@ -499,22 +192,27 @@
 }
 
 /*
- * A full-pane view (`view wemby`): a Rust program drawing into a terminal emulator (xterm.js) where
- * the scrollback and the prompt were, until q. The emulator fills the box in whole cells; the
- * pane's own surface shows around them.
+ * The screen: a terminal emulator (xterm.js) with the shell (Rust, in Wasm) running in it, where
+ * the scrollback, the prompt and a full-pane view (`view wemby`) all draw. The emulator fills the
+ * box in whole cells; the pane's own surface shows around them.
  */
-.view {
+.screen {
   flex: 1;
   min-height: 0;
   display: flex;
-  padding: 8px 10px 6px 14px;
-  outline: none;
+  padding: 6px 10px 6px 16px;
 }
 
-.viewTerm {
+.screenTerm {
   flex: 1;
   min-width: 0;
   min-height: 0;
+}
+
+/* xterm's own scrollbar, in the pane's tones (it scrolls the scrollback). */
+.screenTerm :global(.xterm-viewport) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
 }
 
 .viewFailed {

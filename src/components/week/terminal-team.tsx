@@ -1,19 +1,20 @@
 "use client";
 
 /*
- * The terminal's own read of a team: the week of the team its cwd is in, whatever page is open
- * (James, 2026-12-21: "self-contained, almost like a headless version of court vision"). It reads
- * through the Week desk's own queries (`useWeekCore`), so a team the desk has open is read once,
- * and draws nothing: it hands the terminal what `ls`, Tab, `stats`, the writes and the macros read.
- * Lineups are ESPN's as set: the terminal's writes skip the desk's tray, so nothing staged there
- * counts here.
+ * The terminal's own read of a team: the week of a team the shell asks for (the prompt's, or one a
+ * command named), whatever page is open (James, 2026-12-21: "self-contained, almost like a headless
+ * version of court vision"). It reads through the Week desk's own queries (`useWeekCore`), so a team
+ * the desk has open is read once, and draws nothing: it hands the shell the week as data, and the
+ * plans and macros it asks for. Lineups are ESPN's as set: the terminal's writes skip the desk's
+ * tray, so nothing staged there counts here.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Staged } from "@/lib/lineup-editor";
 import { addsCountFrom, firstTipAt } from "@/lib/market";
 import { dropBlockedReason, withoutDropped, type DropLeave } from "@/lib/drops";
-import { shellDays, type ShellPlayer, type ShellTeam } from "@/lib/terminal";
+import { shellDays } from "@/lib/terminal";
+import type { ShellPlayer } from "@/lib/terminal-data";
 import { sourceFromStreamer } from "@/lib/week-source";
 import {
   buildWeekGrid,
@@ -26,8 +27,8 @@ import {
 import type { StreamerPlayer } from "@/types/streamer";
 import { terminalDropped, useTerminalContext, type TerminalContext } from "@/components/desk/useTerminal";
 import { useViewerZone } from "@/hooks/useViewerZone";
-import { monthDay, oppShort, tip } from "./format";
-import { DayList, WeekList } from "./terminal-list";
+import { monthDay } from "./format";
+import { teamWeekOf } from "./terminal-week";
 import { useWeekShell, type WeekShellInput } from "./terminal-writes";
 import { useDemoCore } from "./useDemoWeek";
 import { useWeekCore, type TeamCore } from "./useWeekCore";
@@ -47,31 +48,38 @@ function incomingFor(player: Incoming["player"], replaces: number, from: number 
   return from != null ? { player, replaces, from } : { player, replaces };
 }
 
+/** A team the terminal reads: its id, and its name for what it says. */
+interface Team {
+  id: number;
+  name: string;
+}
+
 /**
- * Reads `team` for the terminal and registers what it holds. The demo has one sample team, whose
+ * Reads a team for the terminal and registers what it holds. The demo has one sample team, whose
  * week the Week desk's demo shares.
  */
-export default function TerminalTeam({ team, demo }: { team: ShellTeam; demo: boolean }) {
+export default function TerminalTeam({ teamId, name, demo }: { teamId: number; name: string; demo: boolean }) {
+  const team = useMemo(() => ({ id: teamId, name }), [teamId, name]);
   return demo ? <DemoTeam team={team} /> : <LiveTeam team={team} />;
 }
 
-function LiveTeam({ team }: { team: ShellTeam }) {
+function LiveTeam({ team }: { team: Team }) {
   const { core } = useWeekCore(team.id);
   return <TeamShell team={team} core={core} />;
 }
 
-function DemoTeam({ team }: { team: ShellTeam }) {
+function DemoTeam({ team }: { team: Team }) {
   const { core } = useDemoCore();
   return <TeamShell team={team} core={core} />;
 }
 
 /** Why a team's week can't be read, for the terminal to print. */
-function failure(core: TeamCore, team: ShellTeam): string | null {
+function failure(core: TeamCore, team: Team): string | null {
   switch (core.status) {
     case "signed-out":
       return "sign in to read your teams";
     case "no-team":
-      return `${team.slug} isn't one of your teams`;
+      return `${team.name} isn't one of your teams`;
     case "error":
       return core.message ?? `${team.name}'s week couldn't be read`;
     case "empty":
@@ -81,7 +89,7 @@ function failure(core: TeamCore, team: ShellTeam): string | null {
   }
 }
 
-function TeamShell({ team, core }: { team: ShellTeam; core: TeamCore }) {
+function TeamShell({ team, core }: { team: Team; core: TeamCore }) {
   const tz = useViewerZone();
   const { lineup, makeSource, requestStreamers } = core;
   const rawBoards = lineup.boards;
@@ -217,7 +225,7 @@ function TeamShell({ team, core }: { team: ShellTeam; core: TeamCore }) {
 
   // The writes and macros read the team when they run (filled in below, after a render).
   const shellRef = useRef<WeekShellInput | null>(null);
-  const { writes, macro } = useWeekShell(shellRef, team.id);
+  const { plan, macro } = useWeekShell(shellRef);
   const shellInput: WeekShellInput | null = source
     ? {
         teamId: team.id,
@@ -267,41 +275,9 @@ function TeamShell({ team, core }: { team: ShellTeam; core: TeamCore }) {
     if (failed) return { teamId: team.id, failed };
     // Each day's ESPN lineup on its first read: a listing drawn before it would show a guessed one.
     if (!source || !grid || boardsLoading) return null;
-    const teamId = team.id;
-    const tonight = (p: ShellPlayer) => {
-      const today = source.todayIndex;
-      if (today == null || p.espnId == null || p.where === "fa") return null;
-      const found =
-        p.where === "roster"
-          ? [...source.mine, ...(source.arriving ?? [])].find((x) => x.id === p.espnId)
-          : source.opponents.find((x) => x.id === p.espnId);
-      const game = found?.games[today] ?? null;
-      if (!game) return null;
-      const opp = oppShort(game.opp);
-      const when = game.status === "live" ? game.clock ?? "live" : game.status === "final" ? "final" : tip(game.time, source.days[today]?.date, { tz });
-      return { line: game.line ?? null, fpts: game.fpts, label: `${opp} ${when}${game.out ? " · out" : ""}` };
-    };
-    return {
-      teamId,
-      label: `${team.name} · week ${source.period}`,
-      days,
-      players,
-      list: (place, here) => {
-        if (place.kind === "team" && place.team.id === teamId) return <WeekList source={source} grid={grid} days={days} focus={here} />;
-        if (place.kind === "day" && place.team.id === teamId && place.day) return <DayList grid={grid} index={place.day.index} day={place.day} tz={tz} />;
-        return null;
-      },
-      tonight,
-      writes,
-      macro,
-      market,
-      dime: (day) => {
-        const d = day ? source.days[day.index] : null;
-        const when = d ? `${d.dow} ${d.date}${d.kind === "today" ? " (today)" : ""}` : "the whole week";
-        return `team ${teamId} (${team.name}), week ${source.period}, ${when}, lineups as set on ESPN`;
-      },
-    };
-  }, [failed, team.id, team.name, source, grid, boardsLoading, days, players, tz, writes, macro, market]);
+    const week = teamWeekOf({ teamId: team.id, teamName: team.name, source, grid, days, players, marketReady, tz });
+    return { teamId: team.id, week, plan, macro, market };
+  }, [failed, team.id, team.name, source, grid, boardsLoading, days, players, marketReady, tz, plan, macro, market]);
   useTerminalContext(ctx);
   return null;
 }

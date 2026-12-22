@@ -190,7 +190,7 @@ export function DeskStatus({
   const christmas = useChristmas();
   const open = useTerminal((s) => s.open) && terminal;
   const typing = useTerminal((s) => s.focused) && open;
-  const viewing = useTerminal((s) => s.view != null) && typing;
+  const viewing = useTerminal((s) => s.viewTitle != null) && typing;
   return (
     <>
       {christmas ? <SnowYard /> : null}
