@@ -14059,7 +14059,7 @@ export interface components {
             protected: number[];
             /**
              * Read At
-             * @description When the week was last read from the provider, epoch ms
+             * @description When the week's scores were last read, epoch ms (each board has its own `fetched_at`)
              */
             read_at: number;
             /**
@@ -15848,7 +15848,7 @@ export interface components {
             playing: boolean;
             /**
              * Read At
-             * @description When the week was last read from the provider, epoch ms
+             * @description When the week's scores were last read, epoch ms (each board has its own `fetched_at`)
              */
             read_at: number;
             /**
