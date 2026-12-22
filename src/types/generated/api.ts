@@ -10042,6 +10042,33 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
+        /**
+         * LeagueTrack
+         * @description Where points come from over the window: your roster's number among every roster's.
+         */
+        LeagueTrack: {
+            /** Best */
+            best: number;
+            /** Higher */
+            higher: boolean;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "lineup" | "guards" | "forwards" | "centers" | "bench" | "depth" | "missed";
+            /** Line */
+            line: number;
+            /** Median */
+            median: number;
+            /** Rank */
+            rank: number;
+            /** Teams */
+            teams: number;
+            /** Worst */
+            worst: number;
+            /** You */
+            you: number;
+        };
         /** LeagueTradesData */
         LeagueTradesData: {
             /** Both Gain */
@@ -10108,6 +10135,7 @@ export interface components {
         LeagueValuesData: {
             /** Current Matchup */
             current_matchup: number;
+            edge: components["schemas"]["TierEdge"] | null;
             /** Final Matchup */
             final_matchup: number;
             /** Format */
@@ -10131,10 +10159,17 @@ export interface components {
             regular_season_matchups: number;
             /** Season End */
             season_end: string | null;
+            /** Starters */
+            starters: number;
             /** Tiers */
             tiers: components["schemas"]["TierBenchmark"][];
             /** Today */
             today: string;
+            /**
+             * Tracks
+             * @default []
+             */
+            tracks: components["schemas"]["LeagueTrack"][];
             window: components["schemas"]["ValueWindow"];
         };
         /** LeagueValuesResp */
@@ -15515,10 +15550,28 @@ export interface components {
             teams: number;
             /** Tier */
             tier: number;
+            /** Vs Average */
+            vs_average: number | null;
             /** Worst */
             worst: number | null;
             /** You */
             you: number | null;
+        };
+        /**
+         * TierEdge
+         * @description Your starters' tiers against the league's average, added up.
+         */
+        TierEdge: {
+            /** Ahead */
+            ahead: number;
+            /** Best */
+            best: number | null;
+            /** Tiers */
+            tiers: number;
+            /** Total */
+            total: number;
+            /** Worst */
+            worst: number | null;
         };
         /**
          * TopPerformer

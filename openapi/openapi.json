@@ -17052,6 +17052,69 @@
         "title": "LeagueSyncResp",
         "type": "object"
       },
+      "LeagueTrack": {
+        "description": "Where points come from over the window: your roster's number among every roster's.",
+        "properties": {
+          "best": {
+            "title": "Best",
+            "type": "number"
+          },
+          "higher": {
+            "title": "Higher",
+            "type": "boolean"
+          },
+          "id": {
+            "enum": [
+              "lineup",
+              "guards",
+              "forwards",
+              "centers",
+              "bench",
+              "depth",
+              "missed"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "number"
+          },
+          "median": {
+            "title": "Median",
+            "type": "number"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "teams": {
+            "title": "Teams",
+            "type": "integer"
+          },
+          "worst": {
+            "title": "Worst",
+            "type": "number"
+          },
+          "you": {
+            "title": "You",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "higher",
+          "you",
+          "median",
+          "line",
+          "best",
+          "worst",
+          "rank",
+          "teams"
+        ],
+        "title": "LeagueTrack",
+        "type": "object"
+      },
       "LeagueTradesData": {
         "properties": {
           "both_gain": {
@@ -17236,6 +17299,16 @@
             "title": "Current Matchup",
             "type": "integer"
           },
+          "edge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TierEdge"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "final_matchup": {
             "title": "Final Matchup",
             "type": "integer"
@@ -17311,6 +17384,10 @@
             ],
             "title": "Season End"
           },
+          "starters": {
+            "title": "Starters",
+            "type": "integer"
+          },
           "tiers": {
             "items": {
               "$ref": "#/components/schemas/TierBenchmark"
@@ -17321,6 +17398,14 @@
           "today": {
             "title": "Today",
             "type": "string"
+          },
+          "tracks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LeagueTrack"
+            },
+            "title": "Tracks",
+            "type": "array"
           },
           "window": {
             "$ref": "#/components/schemas/ValueWindow"
@@ -17339,7 +17424,10 @@
           "players",
           "free_agents_read",
           "ranked_players",
+          "starters",
           "tiers",
+          "edge",
+          "tracks",
           "notes"
         ],
         "title": "LeagueValuesData",
@@ -33877,6 +33965,17 @@
             "title": "Tier",
             "type": "integer"
           },
+          "vs_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vs Average"
+          },
           "worst": {
             "anyOf": [
               {
@@ -33905,12 +34004,61 @@
           "you",
           "rank",
           "average",
+          "vs_average",
           "median",
           "best",
           "worst",
           "teams"
         ],
         "title": "TierBenchmark",
+        "type": "object"
+      },
+      "TierEdge": {
+        "description": "Your starters' tiers against the league's average, added up.",
+        "properties": {
+          "ahead": {
+            "title": "Ahead",
+            "type": "integer"
+          },
+          "best": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best"
+          },
+          "tiers": {
+            "title": "Tiers",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number"
+          },
+          "worst": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worst"
+          }
+        },
+        "required": [
+          "total",
+          "ahead",
+          "tiers",
+          "best",
+          "worst"
+        ],
+        "title": "TierEdge",
         "type": "object"
       },
       "TopPerformer": {
