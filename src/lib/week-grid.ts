@@ -775,7 +775,17 @@ export function buildWeekGrid({
       rows.push({ ...rowFor(p, "player", null, "—"), later: true });
     }
   } else if (boardRows && viewBoard) {
-    for (const r of slotRows(viewBoard.board, viewBoard.staged)) {
+    // The day's lineup as it will stand: its own staged moves, or the ones carried into it.
+    const eff = asSetByDay[viewDay];
+    const carried: Staged = eff
+      ? Object.fromEntries(
+          viewBoard.board.players.flatMap((p) => {
+            const slot = eff.get(p.player_id);
+            return slot != null && slot !== p.lineup_slot_id ? [[p.player_id, slot]] : [];
+          })
+        )
+      : viewBoard.staged;
+    for (const r of slotRows(viewBoard.board, carried)) {
       const p = r.player ? byId.get(r.player.player_id) : undefined;
       if (r.player && p) rows.push(rowFor(p, "player", r.slot_id, r.slot));
       // Empty active slots (and an empty IR spot) stay as rows, so they can be dropped onto.
@@ -851,8 +861,14 @@ export function buildWeekGrid({
       projected += expected(c, r.player, d);
     }
     if (d.kind === "past") {
+      // With no total from the API: every game that counted that day, whoever the selected day shows.
       const api = source.pastTotals.you[d.index];
-      const total = api ?? actual;
+      const total =
+        api ??
+        roster.reduce((s, p) => {
+          const c = cellFor(p, d);
+          return s + (c.counts && (c.state === "final" || c.state === "live") ? c.value ?? 0 : 0);
+        }, 0);
       return { actual: round1(total), projected: round1(total), starts: 0 };
     }
     return { actual: d.kind === "today" ? round1(actual) : null, projected: round1(projected), starts };
@@ -861,10 +877,17 @@ export function buildWeekGrid({
   const activeCount = slots.reduce((n, s) => n + s.count, 0);
   const opp: DayTotal[] = days.map((d) => {
     if (d.kind === "past") {
+      // With no total from the API: the active spots' points as the day stood (every rostered
+      // player's with no record), counting players who have left since.
       const api = source.pastTotals.opp[d.index];
+      const stood = source.pastLineups?.opp[d.index] ?? null;
       const total =
         api ??
-        source.opponents.reduce((s, o) => s + (o.games[d.index]?.fpts ?? 0), 0);
+        [...source.opponents, ...(source.gone?.opp ?? [])].reduce((s, o) => {
+          const slot = stood?.get(o.id);
+          if (stood && (slot == null || !isActiveSlot(slot))) return s;
+          return s + (o.games[d.index]?.fpts ?? 0);
+        }, 0);
       return { actual: round1(total), projected: round1(total), starts: 0 };
     }
     if (d.kind === "today") {
@@ -1081,12 +1104,16 @@ function seatIncomingBest({ assign, incoming, roster, day, eligibleOf, slots, ir
     return g && !g.out && g.status === "scheduled" ? avgOn(p, day) : 0;
   };
 
+  // In IR on this day (one the day's lineup doesn't place: in IR today).
+  const inIr = (id: number) => {
+    const slot = assign.get(id);
+    return slot != null ? slot === IR_SLOT_ID : irIds.has(id);
+  };
   // Players who can move, and what the locked ones already hold.
-  const movers = [...roster.filter((p) => p.id !== incoming.replaces && !irIds.has(p.id) && !locked.has(p.id)), fa]
-    .filter((p) => p.id === fa.id || assign.get(p.id) !== IR_SLOT_ID);
+  const movers = [...roster.filter((p) => p.id !== incoming.replaces && !inIr(p.id) && !locked.has(p.id)), fa];
   const held = new Map<number, number>();
   for (const [id, slot] of assign) {
-    if (locked.has(id) && !irIds.has(id)) held.set(slot, (held.get(slot) ?? 0) + 1);
+    if (locked.has(id) && slot !== IR_SLOT_ID) held.set(slot, (held.get(slot) ?? 0) + 1);
   }
   const instances: number[] = [];
   for (const sl of slots) for (let k = held.get(sl.slotId) ?? 0; k < sl.count; k++) instances.push(sl.slotId);
