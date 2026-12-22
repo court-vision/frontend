@@ -6,39 +6,18 @@ import { BarChart3, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink } from "@/components/desk/PlayerLink";
 import dk from "@/components/desk/desk.module.css";
-import {
-  DEFAULT_FILTERS,
-  NO_DROP,
-  better,
-  isInjured,
-  joinBreakouts,
-  matchesFilters,
-  positionLabel,
-  rankingDrops,
-  stripFor,
-  type BreakoutRow,
-  type DropOption,
-  type MarketFilters,
-  type PositionFilter,
-  type StripState,
-} from "@/lib/market";
-import { faValue } from "@/lib/live-prices";
-import type { LineupMode, WeekDay } from "@/lib/week-grid";
+import { DEFAULT_FILTERS, isInjured, joinBreakouts, matchesFilters, positionLabel, type BreakoutRow, type MarketFilters, type PositionFilter } from "@/lib/market";
+import type { Pick } from "@/lib/week-desk";
+import type { Gain, LineupMode, MarketAnswer, MarketRow, StripState, WeekAdd, WeekDay } from "@/types/week-desk";
 import type { BreakoutCandidateResp } from "@/types/breakout";
 import type { StreamerPlayer } from "@/types/streamer";
-import { monthDay, pts, shortName, signed } from "./format";
+import { monthDay, pts, signed } from "./format";
+import type { MarketFailed } from "./useWeekDesk";
 import s from "./week.module.css";
 
 export type MarketMode = "week" | "day" | "breakouts";
-export interface MarketPick {
-  faId: number;
-  replaces: number;
-  /** Scheduled for this day (a day index) rather than made now. */
-  from?: number | null;
-}
-
-/** Ranking runs one grid per free agent and candidate drop; the pool beyond this is rarely worth it. */
-const RANKED = 120;
+/** A pick off the list: when it is made is the desk's to say. */
+export type MarketPick = Omit<Pick, "from">;
 
 const MODES: Array<{ id: MarketMode; label: string; title: string }> = [
   { id: "week", label: "WEEK", title: "Held for the rest of the week: every remaining game counts" },
@@ -50,8 +29,6 @@ const POSITIONS: PositionFilter[] = ["all", "PG", "SG", "SF", "PF", "C"];
 interface MarketProps {
   days: WeekDay[];
   todayIndex: number | null;
-  /** Active spots per day no counted game fills. */
-  open: number[];
   /** The first day an add made now counts (today's first tip has passed), or null. */
   addFrom: number | null;
   /** The grid's lineup view, which every gain here is measured in. */
@@ -61,28 +38,23 @@ interface MarketProps {
   /** The one-day mode's day (today or later), or null when no day of the week is left (the last day's games have started). */
   day: number | null;
   onDay: (day: number) => void;
+  /** The list as ranked for the week (or the day), best first; null until it is in. */
+  answer: MarketAnswer | null;
+  /** The free agents the answer names. */
   pool: StreamerPlayer[];
-  poolLoading: boolean;
-  daily: StreamerPlayer[];
-  dailyLoading: boolean;
+  loading: boolean;
+  failed: MarketFailed | null;
   breakouts: BreakoutCandidateResp[];
   breakoutsLoading: boolean;
-  /** Each drop's change to your week (and each day), for one free agent, made now or scheduled for `from`. Stable across hovers. */
-  evaluate: (fa: StreamerPlayer, dropIds: number[], from?: number | null) => DropOption[];
-  /** The likeliest drops, for ranking the list. */
-  drops: number[];
-  /** The roster players offered as drops for the selected free agent (the weakest few). */
-  allDrops: number[];
-  /** Roster players a drop of would be refused now (a stream lane's holder, one leaving for a scheduled pickup): no row assumes one. */
-  heldDrops: ReadonlySet<number>;
-  /** Open roster spots: an add needs no drop. */
-  room: number;
+  /** Everyone the picked free agent could replace, in the order to offer them; null until they are in. */
+  offers: MarketAnswer | null;
+  offersFailed: MarketFailed | null;
   nameOf: (id: number) => string;
   /** A roster player's projected points per game. */
   avgOf: (id: number) => number | null;
   /** A roster player's rest-of-season price (what giving him up costs), when the live projection has one. */
   seasonOf: (id: number) => number | null;
-  pinned: MarketPick | null;
+  pinned: WeekAdd | null;
   /** Why the pinned add can't be sent, if it can't. */
   pinnedBlocked: string | null;
   /** The player whose stats are open beside the market (any player, by ESPN id), if any. */
@@ -104,55 +76,38 @@ interface MarketProps {
 }
 
 /** What the market holds, in words: its head's line, and a phone's market row. */
-export function marketSummary({
-  mode,
-  pool,
-  daily,
-  breakouts,
-  room,
-}: {
-  mode: MarketMode;
-  pool: StreamerPlayer[];
-  daily: StreamerPlayer[];
-  breakouts: BreakoutCandidateResp[];
-  room: number;
-}): string {
+export function marketSummary({ mode, found, breakouts, room }: { mode: MarketMode; found: number; breakouts: BreakoutCandidateResp[]; room: number }): string {
   return (
-    (mode === "breakouts" ? `${breakouts.length} candidates` : `${(mode === "day" ? daily : pool).length} free agents`) +
+    (mode === "breakouts" ? `${breakouts.length} candidates` : `${found} free agents`) +
     (room > 0 ? ` · ${room} open roster spot${room === 1 ? "" : "s"}` : "")
   );
 }
 
 interface Ranked {
   fa: StreamerPlayer;
-  best: DropOption | null;
+  row: MarketRow;
 }
 
+const NO_OPEN: number[] = [];
+
 export function MarketPane(props: MarketProps) {
-  const { days, todayIndex, open, mode, onMode, day, onDay, pool, daily, evaluate, drops, heldDrops, room, seasonOf, pinned, onHover, onPin, onClose, inline = false } = props;
+  const { days, todayIndex, answer, mode, onMode, day, onDay, pool, pinned, onHover, onClose, inline = false } = props;
   const [filters, setFilters] = useState<MarketFilters>(DEFAULT_FILTERS);
   const set = (patch: Partial<MarketFilters>) => setFilters((f) => ({ ...f, ...patch }));
   const target = mode === "day" ? day : null;
-  // A drop cannot be taken back: with the roster priced on the rest of the season, a row assumes
-  // the cheapest player to lose there, not whoever this week's gain would rather be rid of.
-  const priced = useMemo(() => drops.some((id) => seasonOf(id) != null), [drops, seasonOf]);
-  const candidates = useMemo(() => rankingDrops(drops, room, priced, heldDrops), [drops, room, priced, heldDrops]);
-
+  const open = answer?.open ?? NO_OPEN;
   const ranked = useMemo<Ranked[]>(() => {
-    if (mode === "breakouts") return [];
-    const list = (mode === "day" ? daily : pool).slice(0, RANKED);
-    return list
-      .map((fa) => ({ fa, best: evaluate(fa, candidates).reduce<DropOption | null>((b, o) => better(b, o, target), null) }))
-      .sort((a, b) => {
-        const ka = target != null ? a.best?.byDay[target] ?? 0 : a.best?.week ?? 0;
-        const kb = target != null ? b.best?.byDay[target] ?? 0 : b.best?.week ?? 0;
-        return kb - ka || (b.best?.week ?? 0) - (a.best?.week ?? 0);
-      });
-  }, [mode, daily, pool, evaluate, candidates, target]);
+    const byId = new Map(pool.map((fa) => [fa.player_id, fa]));
+    return (answer?.rows ?? []).flatMap((row) => {
+      const fa = byId.get(row.player);
+      return fa ? [{ fa, row }] : [];
+    });
+  }, [answer, pool]);
+  const rowById = useMemo(() => new Map(ranked.map((r) => [r.fa.player_id, r.row])), [ranked]);
 
-  const visible = useMemo(() => ranked.filter((r) => matchesFilters(r.fa, filters)), [ranked, filters]);
+  const visible = useMemo(() => (mode === "breakouts" ? [] : ranked.filter((r) => matchesFilters(r.fa, filters))), [mode, ranked, filters]);
   const breakoutRows = useMemo(() => (mode === "breakouts" ? joinBreakouts(props.breakouts, pool) : []), [mode, props.breakouts, pool]);
-  const loading = mode === "day" ? props.dailyLoading : mode === "breakouts" ? props.breakoutsLoading || props.poolLoading : props.poolLoading;
+  const loading = props.loading || (mode === "breakouts" && props.breakoutsLoading);
   const remaining = days.filter((d) => d.kind !== "past");
   const dayInfo = day != null ? days[day] : undefined;
 
@@ -191,7 +146,7 @@ export function MarketPane(props: MarketProps) {
           <span className={dk.label} style={{ color: "var(--text)" }}>
             Market
           </span>
-          <span className={dk.sub}>{marketSummary({ mode, pool, daily, breakouts: props.breakouts, room })}</span>
+          <span className={dk.sub}>{answer ? marketSummary({ mode, found: pool.length, breakouts: props.breakouts, room: answer.room }) : ""}</span>
           <span className={dk.spacer} />
           <span className={dk.kbd}>P</span>
           <button type="button" className={dk.iconBtn} onClick={onClose} aria-label="Close the market" title="Close (P)">
@@ -314,8 +269,12 @@ export function MarketPane(props: MarketProps) {
           breakoutRows.length === 0 ? (
             <Empty text="No breakout candidates right now." />
           ) : (
-            breakoutRows.map((row) => <BreakoutItem key={row.candidate.beneficiary.player_id} row={row} {...props} candidates={candidates} />)
+            breakoutRows.map((b) => (
+              <BreakoutItem key={b.candidate.beneficiary.player_id} breakout={b} row={b.fa ? rowById.get(b.fa.player_id) : undefined} {...props} />
+            ))
           )
+        ) : props.failed ? (
+          <Failed {...props.failed} />
         ) : visible.length === 0 ? (
           <Empty
             text={
@@ -329,7 +288,7 @@ export function MarketPane(props: MarketProps) {
             }
           />
         ) : (
-          visible.map((r) => <FaItem key={r.fa.player_id} fa={r.fa} best={r.best} target={target} selected={pinned?.faId === r.fa.player_id} {...props} />)
+          visible.map((r) => <FaItem key={r.fa.player_id} fa={r.fa} row={r.row} target={target} selected={pinned?.player === r.fa.player_id} {...props} />)
         )}
       </div>
     </motion.aside>
@@ -348,6 +307,17 @@ function Empty({ text }: { text: string }) {
   return <div className={s.marketEmpty}>{text}</div>;
 }
 
+function Failed({ why, again }: MarketFailed) {
+  return (
+    <div className={s.marketEmpty} role="alert">
+      {why}{" "}
+      <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={again} style={{ marginLeft: 6 }}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
 function Strip({ states }: { states: StripState[] }) {
   return (
     <span className={s.strip} aria-hidden>
@@ -358,21 +328,24 @@ function Strip({ states }: { states: StripState[] }) {
   );
 }
 
+/** What a move does: to the day asked for, or to the week. */
+const gainFor = (g: Gain, day: number | null) => (day != null ? g.byDay[day] ?? 0 : g.week);
+
 interface ItemProps extends MarketProps {
   fa: StreamerPlayer;
-  best: DropOption | null;
+  row: MarketRow;
   target: number | null;
   selected: boolean;
 }
 
 function FaItem(props: ItemProps) {
-  const { fa, best, target, selected, days, open, nameOf, onHover, onPin, statsId, statsFollow, onStats } = props;
+  const { fa, row, target, selected, onHover, onPin, statsId, statsFollow, onStats } = props;
+  // `worth` is the price his gain is built on: the day's expected points, or those of the games an
+  // add made now still reaches, when the live projection has them; his recent average when it does not.
+  const { best, worth } = row;
   const statsOpen = statsId === fa.player_id;
-  const gain = best ? (target != null ? best.byDay[target] ?? 0 : best.week) : null;
+  const gain = best ? gainFor(best, target) : null;
   const injured = isInjured(fa);
-  // The price his gain is built on: the day's expected points, or those of the games an add made
-  // now still reaches, when the live projection has them; his recent average when it does not.
-  const worth = faValue(fa, target, props.addFrom);
   return (
     <div className={s.marketItem} data-selected={selected} role="listitem">
       <button
@@ -381,10 +354,10 @@ function FaItem(props: ItemProps) {
         data-fa-row
         // A hover previews this row only while the pointer (or focus) is on it, and never
         // over the picked free agent: his preview is the pinned one, with the drop chosen below.
-        onMouseEnter={() => best && !selected && onHover({ faId: fa.player_id, replaces: best.dropId })}
+        onMouseEnter={() => best && !selected && onHover({ player: fa.player_id, drop: best.drop })}
         onMouseLeave={() => onHover(null)}
         onFocus={() => {
-          if (best && !selected) onHover({ faId: fa.player_id, replaces: best.dropId });
+          if (best && !selected) onHover({ player: fa.player_id, drop: best.drop });
           // A free agent's stats walk the list with the focus.
           if (statsFollow && !statsOpen) onStats(fa);
         }}
@@ -394,7 +367,7 @@ function FaItem(props: ItemProps) {
           e.preventDefault();
           onStats(statsOpen ? null : fa);
         }}
-        onClick={() => onPin(selected ? null : best ? { faId: fa.player_id, replaces: best.dropId } : null)}
+        onClick={() => onPin(selected ? null : best ? { player: fa.player_id, drop: best.drop } : null)}
         title={selected ? "Stop previewing" : "Preview him in the grid"}
       >
         <Headshot nbaId={fa.nba_player_id ?? null} name={fa.name} size={30} />
@@ -419,7 +392,7 @@ function FaItem(props: ItemProps) {
             ) : null}
           </span>
         </span>
-        <Strip states={stripFor(fa, days, open, props.addFrom)} />
+        <Strip states={row.strip} />
         <span className={s.marketGain} data-sign={gain == null ? "none" : gain > 0.05 ? "up" : gain < -0.05 ? "down" : "flat"}>
           {gain == null ? "—" : signed(gain)}
         </span>
@@ -439,43 +412,39 @@ function FaItem(props: ItemProps) {
   );
 }
 
-/** The selected free agent: every drop that could make room, ranked, and the add. Evaluated only when open. */
-function DropOptions({ fa, target, days, evaluate, allDrops, room, nameOf, avgOf, seasonOf, pinned, pinnedBlocked, onHover, onPin }: ItemProps) {
-  const picked = pinned && pinned.faId === fa.player_id ? pinned.replaces : null;
-  const from = pinned && pinned.faId === fa.player_id ? pinned.from ?? null : null;
-  const priced = useMemo(() => allDrops.some((id) => seasonOf(id) != null), [allDrops, seasonOf]);
-  const options = useMemo(() => {
-    // The weakest few, plus whoever was picked from the roster.
-    const base = room > 0 ? [...allDrops, NO_DROP] : allDrops;
-    const ids = picked != null && !base.includes(picked) ? [...base, picked] : base;
-    const byGain = (a: DropOption, b: DropOption) => (target != null ? (b.byDay[target] ?? 0) - (a.byDay[target] ?? 0) : 0) || b.week - a.week;
-    // Priced on the rest of the season, the list reads cheapest to lose first (an open spot costs nothing).
-    const cost = (id: number) => (id === NO_DROP ? -Infinity : seasonOf(id) ?? avgOf(id) ?? Infinity);
-    return evaluate(fa, ids, from).sort(priced ? (a, b) => cost(a.dropId) - cost(b.dropId) || byGain(a, b) : byGain);
-  }, [evaluate, fa, allDrops, room, target, picked, from, priced, seasonOf, avgOf]);
-  const pick = pinned && pinned.faId === fa.player_id ? pinned : null;
-  const day = from != null ? days[from] : null;
+/** The selected free agent: everyone he could replace, in the server's order, and the add. */
+function DropOptions({ fa, target, days, offers, offersFailed, nameOf, avgOf, seasonOf, pinned, pinnedBlocked, onHover, onPin }: ItemProps) {
+  const pick = pinned && pinned.player === fa.player_id ? pinned : null;
+  const day = pick?.from != null ? days[pick.from] : null;
+  if (!offers) {
+    return (
+      <div className={s.marketDetail}>
+        <span className={dk.label}>Make room</span>
+        {offersFailed ? <Failed {...offersFailed} /> : null}
+      </div>
+    );
+  }
   return (
     <div className={s.marketDetail}>
       <span className={dk.label}>
-        {day ? `Make room from ${day.dow}` : "Make room"} · {priced ? "least to lose the rest of the season" : "your weakest players"}
+        {day ? `Make room from ${day.dow}` : "Make room"} · {offers.priced ? "least to lose the rest of the season" : "your weakest players"}
       </span>
       <div className={s.marketOptions}>
-        {options.filter((o, i) => i < 6 || o.dropId === picked).map((o) => {
-          const on = pick?.replaces === o.dropId;
-          const value = target != null ? o.byDay[target] ?? 0 : o.week;
-          const season = o.dropId === NO_DROP ? null : seasonOf(o.dropId);
+        {offers.drops.map((o) => {
+          const on = pick != null && pick.drop === o.drop;
+          const value = gainFor(o, target);
+          const season = o.drop == null ? null : seasonOf(o.drop);
           return (
-            <button key={o.dropId} type="button" className={s.marketOption} aria-pressed={on} onClick={() => {
+            <button key={o.drop ?? "open"} type="button" className={s.marketOption} aria-pressed={on} onClick={() => {
                 onHover(null);
-                onPin({ faId: fa.player_id, replaces: o.dropId });
+                onPin({ player: fa.player_id, drop: o.drop });
               }}>
-              <span className={s.marketOptionName}>{o.dropId === NO_DROP ? "Open roster spot" : nameOf(o.dropId)}</span>
+              <span className={s.marketOptionName}>{o.drop == null ? "Open roster spot" : nameOf(o.drop)}</span>
               <span
                 className={dk.sub}
                 title={season != null ? "Expected points a game over the rest of the season, the games he is expected to miss counted" : undefined}
               >
-                {o.dropId === NO_DROP ? "" : season != null ? `${pts(season)} ROS` : `${pts(avgOf(o.dropId))}/g`}
+                {o.drop == null ? "" : season != null ? `${pts(season)} ROS` : `${pts(avgOf(o.drop))}/g`}
                 {target != null ? ` · ${signed(o.week)} wk` : ""}
               </span>
               <span className={s.marketGain} data-sign={value > 0.05 ? "up" : value < -0.05 ? "down" : "flat"}>
@@ -494,26 +463,21 @@ function DropOptions({ fa, target, days, evaluate, allDrops, room, nameOf, avgOf
   );
 }
 
-function BreakoutItem({ row, ...props }: MarketProps & { row: BreakoutRow; candidates: number[] }) {
-  const { candidate, fa } = row;
+function BreakoutItem({ breakout, row, ...props }: MarketProps & { breakout: BreakoutRow; row: MarketRow | undefined }) {
+  const { candidate, fa } = breakout;
   const inj = candidate.injured_player;
   const sig = candidate.signals;
-  const { evaluate, candidates } = props;
-  const best = useMemo(
-    () => (fa ? evaluate(fa, candidates).reduce<DropOption | null>((b, o) => better(b, o, null), null) : null),
-    [fa, evaluate, candidates]
-  );
   const back = inj.expected_return ? `back ${monthDay(inj.expected_return)}` : "no return date";
   return (
-    <div className={s.breakout} data-available={!!fa}>
+    <div className={s.breakout} data-available={!!(fa && row)}>
       <div className={s.breakoutWhy}>
         <span className={`${s.marketTag} ${s.marketTagDown}`}>{inj.status}</span>
         <span>
           {inj.name} · {inj.avg_min.toFixed(0)} min · {back}
         </span>
       </div>
-      {fa ? (
-        <FaItem fa={fa} best={best} target={null} selected={props.pinned?.faId === fa.player_id} {...props} />
+      {fa && row ? (
+        <FaItem fa={fa} row={row} target={null} selected={props.pinned?.player === fa.player_id} {...props} />
       ) : (
         <div className={`${s.marketRow} ${s.marketRowStatic}`}>
           <Headshot nbaId={candidate.beneficiary.nba_player_id ?? null} name={candidate.beneficiary.name} size={30} />

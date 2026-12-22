@@ -1,101 +1,17 @@
 /**
- * The week desk's market: free agents judged by what they add to *this* week.
- *
- * The streamer search ranks the pool by its own score; the desk re-ranks it
- * by the change to your projected week, with the free agent started on his
- * game days in the best lineup each day and the roster player he replaces
- * dropped. The grid already computes exactly that for a preview, so the gain
- * is the grid with the move minus the grid without — these helpers only pick
- * the candidates, read the difference and describe a player's week.
- *
- * The two sides of a move are priced on different windows (lib/live-prices.ts):
- * the free agent on his games this week, each at that night's price; the player
- * given up on the rest of the season, because a drop cannot be taken back.
+ * The week desk's market in the browser: narrowing the list, matching breakout candidates to it, and
+ * the days an add can count. What a free agent adds to the week, and who to give up for him, come
+ * from the server (`fantasy::desk::pool` in the features repo).
  */
 import type { BreakoutCandidateResp } from "@/types/breakout";
 import type { LineupState } from "@/types/lineup-editor";
 import type { StreamerPlayer } from "@/types/streamer";
 import { IR_SLOT_ID } from "./lineup-editor";
-import { dropPrice } from "./live-prices";
 import { etInstant } from "./local-time";
-import type { WeekDay, WeekGrid, WeekSource } from "./week-grid";
+import type { WeekDay, WeekSource } from "./week-grid";
 
 /** `replaces` for an add that drops nobody (a roster with room). */
 export const NO_DROP = -1;
-
-export interface DropOption {
-  /** The roster player dropped, or NO_DROP. */
-  dropId: number;
-  /** Change to your projected week. */
-  week: number;
-  /** The same change, day by day. */
-  byDay: number[];
-}
-
-const round1 = (n: number) => Math.round(n * 10) / 10;
-const NO_IDS: ReadonlySet<number> = new Set();
-
-/** The change a move makes: `after` (the grid with it) minus `base`, the week and each day. */
-export function gainOf(base: WeekGrid, after: WeekGrid, dropId: number): DropOption {
-  return {
-    dropId,
-    week: round1(after.projected.you - base.projected.you),
-    byDay: after.you.map((d, i) => round1((d.projected ?? 0) - (base.you[i]?.projected ?? 0))),
-  };
-}
-
-/** The better of two options for ranking: a day's gain first when one is asked for, then the week. */
-export function better(a: DropOption | null, b: DropOption, day: number | null): DropOption {
-  if (!a) return b;
-  const ka = day != null ? a.byDay[day] ?? 0 : a.week;
-  const kb = day != null ? b.byDay[day] ?? 0 : b.week;
-  if (kb !== ka) return kb > ka ? b : a;
-  return b.week > a.week ? b : a;
-}
-
-/**
- * Who a streamer most plausibly replaces: the players it costs least to give
- * up, cheapest first, never one sitting on IR (he holds no roster spot worth
- * trading) or one the user protected (the roster lock: never suggested as a
- * drop). The cost is his rest-of-season price where he has one, so a slow
- * fortnight or a week on the injury report does not put a good player on the
- * list; without one it is his per-game figure, as before.
- */
-export function dropCandidates(
-  source: WeekSource,
-  board: LineupState | null,
-  k = 5,
-  protectedIds: ReadonlySet<number> = NO_IDS
-): number[] {
-  const ir = new Set((board?.players ?? []).filter((p) => p.lineup_slot_id === IR_SLOT_ID).map((p) => p.player_id));
-  return source.mine
-    .filter((p) => !ir.has(p.id) && !protectedIds.has(p.id))
-    .sort((a, b) => dropPrice(a) - dropPrice(b))
-    .slice(0, k)
-    .map((p) => p.id);
-}
-
-/**
- * The drops a free agent's row is ranked on. With the roster priced on the rest
- * of the season the row assumes one: an open spot when there is room (nobody is
- * given up for nothing), else the cheapest player to lose (`drops` come cheapest
- * first), whatever the week says: but never one a drop of would be refused now
- * (`held`: a stream lane's holder, a player already leaving for a scheduled
- * pickup) while another candidate is free, or every row would propose a move
- * that cannot be sent. Without prices every candidate is tried and the one that
- * does most for the week stands (`better`), as before.
- */
-export function rankingDrops(
-  drops: ReadonlyArray<number>,
-  room: number,
-  priced: boolean,
-  held: ReadonlySet<number> = NO_IDS
-): number[] {
-  if (!priced) return room > 0 ? [...drops, NO_DROP] : [...drops];
-  if (room > 0) return [NO_DROP];
-  const free = drops.filter((id) => !held.has(id));
-  return (free.length ? free : drops).slice(0, 1);
-}
 
 /**
  * When today's first NBA game tips (epoch ms), off today's board
@@ -147,43 +63,6 @@ export function rosterRoom(board: LineupState | null): number {
   const spots = board.slots.filter((s) => s.slot_id !== IR_SLOT_ID).reduce((n, s) => n + s.count, 0);
   const held = board.players.filter((p) => p.lineup_slot_id !== IR_SLOT_ID).length;
   return Math.max(0, spots - held);
-}
-
-/**
- * Active spots each day that no counted game fills, in the best lineup:
- * where a streamer's game counts without displacing anyone. Past days, none.
- */
-export function openSpots(grid: WeekGrid): number[] {
-  const active = grid.lineups.slots.map((s, i) => (s.group === "active" ? i : -1)).filter((i) => i >= 0);
-  return grid.days.map((d) => {
-    if (d.kind === "past") return 0;
-    const seats = grid.lineups.seats[d.index] ?? [];
-    return active.filter((i) => {
-      const seat = seats[i];
-      return !seat || !seat.cell.counts || seat.cell.state === "none";
-    }).length;
-  });
-}
-
-export type StripState = "none" | "past" | "open" | "busy";
-
-/**
- * A free agent's week at a glance: a game that lands in an open spot, one that
- * must displace someone, one too soon to count (`firstDay`: the first day an
- * add made now counts), none.
- */
-export function stripFor(
-  fa: Pick<StreamerPlayer, "game_days">,
-  days: WeekDay[],
-  open: number[],
-  firstDay: number | null = null
-): StripState[] {
-  const playing = new Set(fa.game_days);
-  return days.map((d) => {
-    if (!playing.has(d.index)) return "none";
-    if (d.kind === "past" || (firstDay != null && d.index < firstDay)) return "past";
-    return (open[d.index] ?? 0) > 0 ? "open" : "busy";
-  });
 }
 
 export type PositionFilter = "all" | "PG" | "SG" | "SF" | "PF" | "C";

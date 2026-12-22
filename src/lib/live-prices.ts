@@ -50,8 +50,3 @@ export function faValue(fa: Priced, day: number | null = null, from: number | nu
   }
   return games > 0 ? { value: sum / games, live: true } : recent;
 }
-
-/** What giving a roster player up costs: his rest-of-season price, or his per-game figure when he has none. */
-export function dropPrice(p: { avg: number; season?: number | null }): number {
-  return p.season ?? p.avg;
-}

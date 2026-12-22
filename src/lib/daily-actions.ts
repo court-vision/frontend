@@ -1,11 +1,9 @@
 /**
- * Today's moves on the Week desk: row order, which rows stage lineup moves and
- * which stage an add, whether a row is staged, the one button each row gets,
- * and how a row reads on the strip. The server writes the
- * row copy; this file decides what the buttons do. Pure.
+ * Today's moves on the Week desk: row order, the one button each row gets, and
+ * how a row reads on the strip. The server writes the row copy, stages a row
+ * and says which rows are staged (`fantasy::desk::today` in the features repo).
  */
-import { IR_SLOT_ID, stageMoves, unstageMoves, validateStaged, type Staged } from "./lineup-editor";
-import type { LineupState, MoveError } from "@/types/lineup-editor";
+import type { LineupState } from "@/types/lineup-editor";
 import type {
   DailyAction,
   DailyActionBlockedReason,
@@ -57,109 +55,6 @@ export function isLineupAction(a: DailyAction): boolean {
 /** A row that stages an add (and maybe a drop) into the desk's tray. */
 export function isTransactionAction(a: DailyAction): boolean {
   return (a.kind === "add" || a.kind === "add_drop") && !!a.transaction;
-}
-
-function subjectStaged(staged: Staged, a: DailyAction): boolean {
-  const first = movesOf(a)[0];
-  return !!first && staged[first.player_id] === first.to_slot_id;
-}
-
-/**
- * A lineup row is staged when its subject sits on its target. Subject-only on
- * purpose: when a start row benches X and the IR row sends X to IR, both rows
- * report staged; `stageRow` and `unstageRow` keep a press on either from
- * undoing the other. A scratch is the exception: it is there to take the
- * ruled-out starter out of the lineup, so it is staged only once every player
- * it moves has landed too, or sits on IR (the IR row's move for him).
- */
-export function isRowStaged(staged: Staged, a: DailyAction): boolean {
-  if (!subjectStaged(staged, a)) return false;
-  if (a.kind !== "scratch") return true;
-  return movesOf(a).slice(1).every((m) => staged[m.player_id] === m.to_slot_id || staged[m.player_id] === IR_SLOT_ID);
-}
-
-/**
- * An add row is staged when its free agent waits in the tray with the same
- * drop, made now (after today's first tip too: ESPN then counts it from
- * tomorrow), not scheduled for a later day.
- */
-export function isAddStaged(
-  a: DailyAction,
-  pinned: { faId: number; replaces: number; from: number | null } | null,
-  noDrop: number
-): boolean {
-  const t = a.transaction;
-  if (!t || !pinned || pinned.from != null) return false;
-  return pinned.faId === t.pickup.player_id && pinned.replaces === (t.drop_player_id ?? noDrop);
-}
-
-export function unstagedLineupActions(actions: readonly DailyAction[], staged: Staged): DailyAction[] {
-  return actions.filter((a) => isLineupAction(a) && !isRowStaged(staged, a));
-}
-
-/**
- * The order "stage all" applies lineup rows in: starts first, then IR. A
- * start that benches an OUT player and the IR row that sends him to IR both
- * land (the IR row's move is the later one, so it wins).
- */
-const STAGE_ALL_ORDER: Record<DailyActionKind, number> = { scratch: 0, start: 0, ir_in: 1, ir_out: 2, add: 3, add_drop: 3 };
-
-export function stageAllOrder(actions: readonly DailyAction[]): DailyAction[] {
-  return [...actions].sort((a, b) => STAGE_ALL_ORDER[a.kind] - STAGE_ALL_ORDER[b.kind]);
-}
-
-/**
- * Stage one lineup row. Its subject always lands; another player it moves
- * stays put when he's staged on IR, so a start pressed after the IR row
- * doesn't pull the OUT starter back to the bench (he's out of the slot
- * either way).
- */
-export function stageRow(board: LineupState, staged: Staged, a: DailyAction): Staged {
-  return stageMoves(board, staged, movesOf(a).filter((m, i) => i === 0 || staged[m.player_id] !== IR_SLOT_ID));
-}
-
-/**
- * Take one lineup row back: only the players still where it put them, then
- * whoever that took off another staged row goes back where that row puts
- * him. Taking back the start row leaves the IR row's player on IR; taking
- * back the IR row benches him, as the start row still staged says.
- */
-export function unstageRow(board: LineupState, staged: Staged, a: DailyAction, rows: readonly DailyAction[]): Staged {
-  let next = unstageMoves(board, staged, movesOf(a).filter((m) => staged[m.player_id] === m.to_slot_id));
-  // By subject: the moves taken back may be the ones another row still needs, which it stages again below.
-  const others = rows.filter((r) => r.id !== a.id && isLineupAction(r) && subjectStaged(next, r));
-  for (const r of stageAllOrder(others)) {
-    next = stageMoves(board, next, movesOf(r).filter((m) => m.player_id in staged && !(m.player_id in next)));
-  }
-  return next;
-}
-
-const problemKey = (e: MoveError) => `${e.code}:${e.player_id}:${e.message}`;
-
-/**
- * What "stage all" stages of `actions` (the unstaged lineup rows): each in
- * `stageAllOrder`, kept only when it adds no problem the staging didn't
- * already have. The server judges every row against the current board, so a
- * player off IR and a start can both claim the same open slot; the later one
- * keeps its own Stage button. `rows` are the ones that landed.
- */
-export function stageAllFold(
-  board: LineupState,
-  staged: Staged,
-  actions: readonly DailyAction[]
-): { staged: Staged; rows: DailyAction[] } {
-  let next = staged;
-  let known = new Set(validateStaged(board, next).map(problemKey));
-  const rows: DailyAction[] = [];
-  for (const a of stageAllOrder(actions)) {
-    const tried = stageRow(board, next, a);
-    const problems = validateStaged(board, tried).map(problemKey);
-    if (problems.some((k) => !known.has(k))) continue;
-    next = tried;
-    known = new Set(problems);
-    rows.push(a);
-  }
-  return { staged: next, rows };
 }
 
 export const ROW_BLOCKED_COPY: Record<DailyActionBlockedReason, string> = {

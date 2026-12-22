@@ -148,7 +148,7 @@ export interface SendStep {
 
 export interface SendIo {
   /** The board the desk holds for a day when the send began. */
-  board: (day: number) => LineupState | undefined;
+  board: (day: number) => LineupState | null | undefined;
   /** The moves a day still needs against a board: what is staged on it, less what the board already has. */
   moves: (day: number, board: LineupState) => LineupMove[];
   /** Write one day (`writeLineupDay`). */
@@ -157,6 +157,8 @@ export interface SendIo {
   refresh: (day: number) => Promise<LineupState | null>;
   /** The one wave of re-reads after the send (`settleLineupWrites`). */
   settle: (sent: SentDay[], failed?: unknown) => void;
+  /** Whether a day that failed is only left for later: the days after it still go. */
+  skip?: (step: SendStep, error: unknown) => boolean;
   /** The day going out now, then null when the send is over. */
   onSending?: (day: number | null) => void;
   /** A day done: written, or nothing left to send once read again. */
@@ -166,6 +168,8 @@ export interface SendIo {
 export interface SendResult<T extends SendStep> {
   /** The days done, in order. */
   done: T[];
+  /** The days left for later (`SendIo.skip`). */
+  skipped: T[];
   /** The day that stopped the send and why; null when every day went. */
   failed: { step: T; error: unknown } | null;
 }
@@ -178,6 +182,7 @@ export interface SendResult<T extends SendStep> {
 export async function sendLineupDays<T extends SendStep>(steps: T[], io: SendIo): Promise<SendResult<T>> {
   const written: SentDay[] = [];
   const done: T[] = [];
+  const skipped: T[] = [];
   let failed: SendResult<T>["failed"] = null;
   try {
     for (const step of steps) {
@@ -190,6 +195,10 @@ export async function sendLineupDays<T extends SendStep>(steps: T[], io: SendIo)
         const moves = io.moves(step.day, b);
         if (moves.length > 0) written.push(await io.apply(step.day, b, moves));
       } catch (error) {
+        if (io.skip?.(step, error)) {
+          skipped.push(step);
+          continue;
+        }
         failed = { step, error };
         break;
       }
@@ -200,5 +209,5 @@ export async function sendLineupDays<T extends SendStep>(steps: T[], io: SendIo)
     io.onSending?.(null);
     io.settle(written, failed?.error);
   }
-  return { done, failed };
+  return { done, skipped, failed };
 }

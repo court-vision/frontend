@@ -117,10 +117,20 @@ function pace(span: Span | null, now: number, fast: number, slow: number): numbe
  * pushed line of one of its players reads it, and this is the timer between.
  */
 export function livePollMs(span: Span | null, live: LiveMatchupData | null | undefined, now: number, readAt: number = 0): number {
+  return livePaceMs(span, { playing: gameOn(live), ageMs: live?.live_age_ms }, now, readAt);
+}
+
+/** The same by the two things it goes by: a rostered player's game is on, and how old the box scores were when read. */
+export function livePaceMs(
+  span: Span | null,
+  live: { playing: boolean; ageMs: number | null | undefined },
+  now: number,
+  readAt: number = 0
+): number {
   // While the live wire is up, a pushed line of this matchup's reads it (src/lib/live-wire.ts).
-  const beat = wireLive() ? null : liveReadMs(live?.live_age_ms, readAt, now);
+  const beat = wireLive() ? null : liveReadMs(live.ageMs, readAt, now);
   if (beat != null) return beat;
-  if (gameOn(live)) return LIVE_FAST;
+  if (live.playing) return LIVE_FAST;
   return pace(span, now, LIVE_FAST, LIVE_SLOW);
 }
 

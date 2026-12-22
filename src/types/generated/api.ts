@@ -1918,6 +1918,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/teams/{team_id}/desk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Week Desk
+         * @description The Week desk after a press. The browser sends what the user has chosen (`choices`), the press
+         *     (`act`) and what is on screen (`look`); the answer (`desk`) is the choices the press leaves and
+         *     everything to draw: the week's grid and totals, every move still open and what it does, the
+         *     tray, the stream lanes, the race. Nothing is sent to ESPN.
+         *
+         *     `read` says how much of the week to read again: `kept` works on the week last read (a press),
+         *     `live` reads tonight's box scores, `lineup` today's board too, `all` everything. A week not read
+         *     in the last quarter hour, or before a move was sent, is read whole whatever `read` says.
+         *     `period` is a finished week, read-only. An ask that names a day the week doesn't have is a
+         *     400 WEEK_BAD_ASK; a team with no matchup now answers with no data.
+         */
+        post: operations["post_week_desk_v1_internal_teams__team_id__desk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/teams/{team_id}/desk/market": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Week Desk Market
+         * @description The free agents weighed against the week as the user has it staged: everyone by what he adds to
+         *     the week or to a day (`ask`: `week`, `day`), one free agent against everyone he could replace
+         *     (`drops`), or everyone who could take a roster player's place (`replace`). The search behind the
+         *     list is kept for five minutes, or until a move is sent.
+         */
+        post: operations["post_week_desk_market_v1_internal_teams__team_id__desk_market_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/internal/teams/{team_id}/holds": {
         parameters: {
             query?: never;
@@ -2499,6 +2551,55 @@ export interface paths {
          *     with `data: null` means there is no matchup on the calendar.
          */
         post: operations["find_team_streamers_v1_internal_teams__team_id__streamers_find_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/teams/{team_id}/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Team Week
+         * @description The team's matchup week with the desk's what-ifs (staged moves and drops, a previewed add or
+         *     lane chain, the lineup mode, the day on view, days autoslot planned): the week's players and
+         *     games (`source`) and every day's lineup, cells and totals (`grid`).
+         *
+         *     Reads the provider's matchup once (its days and tonight's box scores), ESPN's board for each
+         *     day it will answer for and our verdicts, and has the features service work the week out. An
+         *     empty body is the week as ESPN holds it. An ask that names a day the week doesn't have is a
+         *     400 WEEK_BAD_ASK; a team with no matchup now answers with no data.
+         */
+        post: operations["post_team_week_v1_internal_teams__team_id__week_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/terminal/{team_id}/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Terminal Week
+         * @description The terminal's layout of the team's week as ESPN holds it (`TeamWeek`): its days, both sides'
+         *     totals and each player's cells, what `ls` prints in the pane and in `cv`. A time zone that
+         *     isn't one is a 400 TZ_INVALID.
+         */
+        get: operations["get_terminal_week_v1_internal_terminal__team_id__week_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3131,6 +3232,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/week/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sample Week
+         * @description What never changes about the sample: its breakouts, each team's games and the finished weeks.
+         */
+        get: operations["get_sample_week_v1_week_sample_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/week/sample/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Sample Actions
+         * @description The sample team's moves for today.
+         */
+        post: operations["post_sample_actions_v1_week_sample_actions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/week/sample/desk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Sample Desk
+         * @description The sample desk after a press, as `POST /teams/{id}/desk` answers a real team's. `sent` is what
+         *     was sent in the demo so far, oldest first: the week is worked out after it, and the send that
+         *     can't be made is refused as a real one is.
+         */
+        post: operations["post_sample_desk_v1_week_sample_desk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/week/sample/desk/market": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Sample Market
+         * @description The sample's free agents weighed against the week on the desk.
+         */
+        post: operations["post_sample_market_v1_week_sample_desk_market_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/week/sample/lane-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Sample Lane Plan
+         * @description What a stream lane on a player's spot would do.
+         */
+        post: operations["post_sample_lane_plan_v1_week_sample_lane_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3173,6 +3376,148 @@ export interface components {
             season_used: number;
             /** Waiver Hours */
             waiver_hours: number | null;
+        };
+        /**
+         * ActAdd
+         * @description Keep an add in the tray; null lets the one there go.
+         */
+        ActAdd: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "add";
+            pick?: components["schemas"]["WeekAdd"] | null;
+        };
+        /**
+         * ActAutoslot
+         * @description Plan these days' best lineups. Today's is the server's own fill, which knows ESPN's locks.
+         */
+        ActAutoslot: {
+            /** Days */
+            days: number[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "autoslot";
+        };
+        /**
+         * ActClear
+         * @description Everything staged on a day let go.
+         */
+        ActClear: {
+            /** Day */
+            day: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "clear";
+        };
+        /**
+         * ActDrop
+         * @description A player staged to drop, or taken back.
+         */
+        ActDrop: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "drop" | "undrop";
+            /** Player */
+            player: number;
+        };
+        /**
+         * ActMove
+         * @description Lineup moves on a day: a drag, the move menu.
+         */
+        ActMove: {
+            /** Day */
+            day: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "move";
+            /**
+             * Moves
+             * @description [player id, slot id] pairs
+             */
+            moves: [
+                number,
+                number
+            ][];
+        };
+        /**
+         * ActReset
+         * @description Let go of everything.
+         */
+        ActReset: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "reset";
+        };
+        /**
+         * ActRow
+         * @description One of today's moves staged, or taken back.
+         */
+        ActRow: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "row" | "unrow";
+            /** Id */
+            id: string;
+        };
+        /**
+         * ActRows
+         * @description Every one of today's moves that fits staged together.
+         */
+        ActRows: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "rows";
+        };
+        /**
+         * ActSent
+         * @description What a send made: those days' moves, those drops, the add with the drop it rode on.
+         */
+        ActSent: {
+            /**
+             * Add
+             * @default false
+             */
+            add?: boolean;
+            /** Days */
+            days?: number[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "sent";
+            /** Drops */
+            drops?: number[];
+        };
+        /**
+         * ActUnmove
+         * @description One player's move taken back.
+         */
+        ActUnmove: {
+            /** Day */
+            day: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "unmove";
+            /** Player */
+            player: number;
         };
         /** ActivityCheckin */
         ActivityCheckin: {
@@ -13653,6 +13998,213 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
+        /** SampleBase */
+        SampleBase: {
+            /**
+             * Sent
+             * @description What was sent in the demo so far, oldest first
+             */
+            sent?: (components["schemas"]["SentLineup"] | components["schemas"]["SentRoster"] | components["schemas"]["SentPickup"] | components["schemas"]["SentCancel"] | components["schemas"]["SentLane"] | components["schemas"]["SentLaneUpdate"] | components["schemas"]["SentLaneStop"] | components["schemas"]["SentProtect"])[];
+        };
+        /**
+         * SampleDeskData
+         * @description A real desk reads these from their own routes.
+         */
+        SampleDeskData: {
+            /**
+             * Boards
+             * @description Each day's lineup as ESPN holds it (`LineupState`), for the writes; null when they are the ones the browser said it holds
+             */
+            boards: ({
+                [key: string]: unknown;
+            } | null)[] | null;
+            /** Boards Id */
+            boards_id: string;
+            /**
+             * Desk
+             * @description Everything the desk draws, with the choices the press leaves
+             */
+            desk: {
+                [key: string]: unknown;
+            };
+            lanes: components["schemas"]["StreamLaneListData"];
+            /**
+             * Live Age Ms
+             * @description How old tonight's box scores were when read
+             */
+            live_age_ms: number | null;
+            /** Period */
+            period: number;
+            /**
+             * Periods
+             * @description ESPN's day number for each day
+             */
+            periods: (number | null)[];
+            pickups: components["schemas"]["ScheduledPickupListData"];
+            /**
+             * Plan Error
+             * @description Why autoslot left today alone, if it couldn't be planned
+             */
+            plan_error: string | null;
+            /**
+             * Playing
+             * @description A game of either roster is on
+             * @default false
+             */
+            playing: boolean;
+            /**
+             * Protected
+             * @description The protected players
+             */
+            protected: number[];
+            /**
+             * Read At
+             * @description When the week was last read from the provider, epoch ms
+             */
+            read_at: number;
+            /**
+             * Today Day
+             * @description The index of ESPN's today in the week
+             */
+            today_day: number | null;
+        };
+        /**
+         * SampleDeskReq
+         * @description One ask of the sample desk. `read` changes nothing: the sample never moves on its own.
+         */
+        SampleDeskReq: {
+            /** Act */
+            act?: (components["schemas"]["ActMove"] | components["schemas"]["ActUnmove"] | components["schemas"]["ActClear"] | components["schemas"]["ActRow"] | components["schemas"]["ActRows"] | components["schemas"]["ActAutoslot"] | components["schemas"]["ActDrop"] | components["schemas"]["ActAdd"] | components["schemas"]["ActSent"] | components["schemas"]["ActReset"]) | null;
+            /**
+             * Boards
+             * @description The `boards_id` the browser holds: the same boards aren't sent again
+             */
+            boards?: string | null;
+            choices?: components["schemas"]["WeekChoices"];
+            /**
+             * Free Agents
+             * @description The free agents the choices, the look and the open lanes name, as the searches gave them
+             */
+            free_agents?: components["schemas"]["WeekFreeAgent"][];
+            look?: components["schemas"]["WeekLook"];
+            /**
+             * Period
+             * @description A finished matchup period, read-only
+             */
+            period?: number | null;
+            /**
+             * Read
+             * @description How much of the week to read again: nothing (a press), tonight's box scores (live), today's lineup too, or everything
+             * @default kept
+             * @enum {string}
+             */
+            read?: "kept" | "live" | "lineup" | "all";
+            /**
+             * Rows
+             * @description Today's moves on screen
+             */
+            rows?: components["schemas"]["WeekRow"][];
+            /**
+             * Sent
+             * @description What was sent in the demo so far, oldest first
+             */
+            sent?: (components["schemas"]["SentLineup"] | components["schemas"]["SentRoster"] | components["schemas"]["SentPickup"] | components["schemas"]["SentCancel"] | components["schemas"]["SentLane"] | components["schemas"]["SentLaneUpdate"] | components["schemas"]["SentLaneStop"] | components["schemas"]["SentProtect"])[];
+        };
+        /** SampleDeskResp */
+        SampleDeskResp: {
+            data: components["schemas"]["SampleDeskData"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /** SampleLaneReq */
+        SampleLaneReq: {
+            /**
+             * Player Id
+             * @description The player whose spot to stream
+             */
+            player_id: number;
+            /**
+             * Sent
+             * @description What was sent in the demo so far, oldest first
+             */
+            sent?: (components["schemas"]["SentLineup"] | components["schemas"]["SentRoster"] | components["schemas"]["SentPickup"] | components["schemas"]["SentCancel"] | components["schemas"]["SentLane"] | components["schemas"]["SentLaneUpdate"] | components["schemas"]["SentLaneStop"] | components["schemas"]["SentProtect"])[];
+        };
+        /**
+         * SampleMarketReq
+         * @description The sample's free agents weighed against the week on the desk.
+         */
+        SampleMarketReq: {
+            /**
+             * Ask
+             * @description Everyone by what he adds to the week, or to `day`; one `player` against everyone he could replace; or everyone who could take a roster `player`'s place
+             * @default week
+             * @enum {string}
+             */
+            ask?: "week" | "day" | "drops" | "replace";
+            choices?: components["schemas"]["WeekChoices"];
+            /**
+             * Day
+             * @description The one-day search's day
+             */
+            day?: number | null;
+            /**
+             * Free Agents
+             * @description The free agents the choices, the look and the open lanes name, as the searches gave them
+             */
+            free_agents?: components["schemas"]["WeekFreeAgent"][];
+            /**
+             * From
+             * @description The day the add is scheduled for
+             */
+            from?: number | null;
+            /** Player */
+            player?: number | null;
+            /**
+             * Pool
+             * @description The `pool_id` the browser holds: the same free agents aren't sent again
+             */
+            pool?: string | null;
+            /**
+             * Sent
+             * @description What was sent in the demo so far, oldest first
+             */
+            sent?: (components["schemas"]["SentLineup"] | components["schemas"]["SentRoster"] | components["schemas"]["SentPickup"] | components["schemas"]["SentCancel"] | components["schemas"]["SentLane"] | components["schemas"]["SentLaneUpdate"] | components["schemas"]["SentLaneStop"] | components["schemas"]["SentProtect"])[];
+        };
+        /**
+         * SampleWeekData
+         * @description What never changes about the sample.
+         */
+        SampleWeekData: {
+            /** Breakouts */
+            breakouts: components["schemas"]["BreakoutCandidateResp"][];
+            /** Past Weeks */
+            past_weeks: components["schemas"]["PastWeek"][];
+            /**
+             * Schedules
+             * @description Each NBA team's games that week
+             */
+            schedules: {
+                [key: string]: components["schemas"]["ScheduleGame"][];
+            };
+            /** Team Name */
+            team_name: string;
+        };
+        /** SampleWeekResp */
+        SampleWeekResp: {
+            data: components["schemas"]["SampleWeekData"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
         /**
          * ScheduleGame
          * @description Individual game in a team's schedule.
@@ -13940,6 +14492,133 @@ export interface components {
             status: components["schemas"]["ApiStatus"];
             /** Timestamp */
             timestamp: string | null;
+        };
+        /** SentCancel */
+        SentCancel: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "cancel_pickup";
+            /** Id */
+            id: number;
+        };
+        /**
+         * SentLane
+         * @description A stream lane started on the plan shown for it. Its id is its place in the list, from 1.
+         */
+        SentLane: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "lane";
+            /**
+             * Notify
+             * @default email
+             * @enum {string}
+             */
+            notify?: "email" | "desk";
+            /**
+             * Plan
+             * @description The plan as `POST /week/sample/lane-plan` gave it
+             */
+            plan: {
+                [key: string]: unknown;
+            };
+            /** Player */
+            player: number;
+        };
+        /** SentLaneStop */
+        SentLaneStop: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "stop_lane";
+            /** Id */
+            id: number;
+        };
+        /** SentLaneUpdate */
+        SentLaneUpdate: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "update_lane";
+            /** Id */
+            id: number;
+            /** Notify */
+            notify?: ("email" | "desk") | null;
+            /** Status */
+            status?: ("active" | "paused") | null;
+        };
+        /**
+         * SentLineup
+         * @description A day's lineup moves, [player id, slot id] each. They hold for the later days too, up to one
+         *     with moves of its own.
+         */
+        SentLineup: {
+            /** Day */
+            day: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "lineup";
+            /**
+             * Moves
+             * @description [player id, slot id] pairs
+             */
+            moves: [
+                number,
+                number
+            ][];
+        };
+        /**
+         * SentPickup
+         * @description A pickup scheduled for a later day. Its id is its place in the list, from 1.
+         */
+        SentPickup: {
+            /** Add */
+            add: number;
+            /** Day */
+            day: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "pickup";
+            /** Drop */
+            drop?: number | null;
+        };
+        /**
+         * SentProtect
+         * @description The roster lock on a player, set or lifted.
+         */
+        SentProtect: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "protect" | "unprotect";
+            /** Player */
+            player: number;
+        };
+        /**
+         * SentRoster
+         * @description An add, a drop or both.
+         */
+        SentRoster: {
+            /** Add */
+            add?: number | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            do: "roster";
+            /** Drop */
+            drop?: number | null;
         };
         /** SideChange */
         SideChange: {
@@ -14748,6 +15427,23 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
+        /**
+         * TeamWeekResp
+         * @description `data`: the week's players and games (`source`) and every day's lineup, cells and totals (`grid`).
+         */
+        TeamWeekResp: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            } | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
         /** TeamsOverviewData */
         TeamsOverviewData: {
             /**
@@ -14773,6 +15469,24 @@ export interface components {
         /** TeamsOverviewResp */
         TeamsOverviewResp: {
             data: components["schemas"]["TeamsOverviewData"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /**
+         * TerminalWeekResp
+         * @description `data`: the terminal's layout of the week (`TeamWeek`: its days, both sides' totals, each
+         *     player's cells), what `ls` prints.
+         */
+        TerminalWeekResp: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            } | null;
             /** Error Code */
             error_code: string | null;
             /** Message */
@@ -14994,6 +15708,268 @@ export interface components {
             verdict: "out" | "doubtful" | "questionable" | "day_to_day" | "probable" | "available";
         };
         /**
+         * WeekAdd
+         * @description A free agent picked up: kept in the tray, or previewed under the pointer.
+         */
+        WeekAdd: {
+            /**
+             * Drop
+             * @description Who leaves for him; null: into an open spot
+             */
+            drop?: number | null;
+            /**
+             * From
+             * @description The day it is scheduled for; null: made now
+             */
+            from?: number | null;
+            /** Player */
+            player: number;
+            /**
+             * Took
+             * @description The staged drop it took over, given back when it is let go
+             */
+            took?: number | null;
+        };
+        /**
+         * WeekAsk
+         * @description The desk's what-ifs. All empty: the week as ESPN holds it.
+         */
+        WeekAsk: {
+            /** Dropping */
+            dropping?: components["schemas"]["WeekLeave"][];
+            /**
+             * Held
+             * @description Days autoslot planned whole
+             */
+            held?: number[];
+            /** Incoming */
+            incoming?: components["schemas"]["WeekIncoming"][];
+            /**
+             * Mode
+             * @description Days ahead as set on ESPN, or the best fit
+             * @default espn
+             * @enum {string}
+             */
+            mode?: "espn" | "best";
+            /**
+             * Staged
+             * @description Per day index: player id -> slot id, staged on that day
+             */
+            staged?: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /**
+             * View Day
+             * @description The day the roster column describes; default today
+             */
+            view_day?: number | null;
+        };
+        /**
+         * WeekChoices
+         * @description Everything staged on the desk, none of it on ESPN yet.
+         */
+        WeekChoices: {
+            /** @description The add kept in the tray */
+            add?: components["schemas"]["WeekAdd"] | null;
+            /**
+             * Drops
+             * @description Players staged to drop now
+             */
+            drops?: number[];
+            /**
+             * Held
+             * @description Days autoslot planned whole
+             */
+            held?: number[];
+            /**
+             * Mode
+             * @description Lineups as set on ESPN, or each day's best
+             * @default espn
+             * @enum {string}
+             */
+            mode?: "espn" | "best";
+            /**
+             * Staged
+             * @description Per day index, that day's staged moves
+             */
+            staged?: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /**
+             * View Day
+             * @description The player view's day; null: the desk's own
+             */
+            view_day?: number | null;
+        };
+        /** WeekDeskData */
+        WeekDeskData: {
+            /**
+             * Boards
+             * @description Each day's lineup as ESPN holds it (`LineupState`), for the writes; null when they are the ones the browser said it holds
+             */
+            boards: ({
+                [key: string]: unknown;
+            } | null)[] | null;
+            /** Boards Id */
+            boards_id: string;
+            /**
+             * Desk
+             * @description Everything the desk draws, with the choices the press leaves
+             */
+            desk: {
+                [key: string]: unknown;
+            };
+            /**
+             * Live Age Ms
+             * @description How old tonight's box scores were when read
+             */
+            live_age_ms: number | null;
+            /** Period */
+            period: number;
+            /**
+             * Periods
+             * @description ESPN's day number for each day
+             */
+            periods: (number | null)[];
+            /**
+             * Plan Error
+             * @description Why autoslot left today alone, if it couldn't be planned
+             */
+            plan_error: string | null;
+            /**
+             * Playing
+             * @description A game of either roster is on
+             * @default false
+             */
+            playing: boolean;
+            /**
+             * Read At
+             * @description When the week was last read from the provider, epoch ms
+             */
+            read_at: number;
+            /**
+             * Today Day
+             * @description The index of ESPN's today in the week
+             */
+            today_day: number | null;
+        };
+        /** WeekDeskMarketData */
+        WeekDeskMarketData: {
+            /**
+             * Market
+             * @description The free agents ranked: what each adds, and for whom
+             */
+            market: {
+                [key: string]: unknown;
+            };
+            /**
+             * Pool
+             * @description The free agents; null when they are the ones the browser said it holds
+             */
+            pool: components["schemas"]["StreamerPlayerResp"][] | null;
+            /** Pool Id */
+            pool_id: string;
+        };
+        /**
+         * WeekDeskMarketReq
+         * @description The free agents weighed against the week on the desk.
+         */
+        WeekDeskMarketReq: {
+            /**
+             * Ask
+             * @description Everyone by what he adds to the week, or to `day`; one `player` against everyone he could replace; or everyone who could take a roster `player`'s place
+             * @default week
+             * @enum {string}
+             */
+            ask?: "week" | "day" | "drops" | "replace";
+            choices?: components["schemas"]["WeekChoices"];
+            /**
+             * Day
+             * @description The one-day search's day
+             */
+            day?: number | null;
+            /**
+             * Free Agents
+             * @description The free agents the choices, the look and the open lanes name, as the searches gave them
+             */
+            free_agents?: components["schemas"]["WeekFreeAgent"][];
+            /**
+             * From
+             * @description The day the add is scheduled for
+             */
+            from?: number | null;
+            /** Player */
+            player?: number | null;
+            /**
+             * Pool
+             * @description The `pool_id` the browser holds: the same free agents aren't sent again
+             */
+            pool?: string | null;
+        };
+        /** WeekDeskMarketResp */
+        WeekDeskMarketResp: {
+            data: components["schemas"]["WeekDeskMarketData"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /**
+         * WeekDeskReq
+         * @description One ask of the desk. All empty: the week as ESPN holds it.
+         */
+        WeekDeskReq: {
+            /** Act */
+            act?: (components["schemas"]["ActMove"] | components["schemas"]["ActUnmove"] | components["schemas"]["ActClear"] | components["schemas"]["ActRow"] | components["schemas"]["ActRows"] | components["schemas"]["ActAutoslot"] | components["schemas"]["ActDrop"] | components["schemas"]["ActAdd"] | components["schemas"]["ActSent"] | components["schemas"]["ActReset"]) | null;
+            /**
+             * Boards
+             * @description The `boards_id` the browser holds: the same boards aren't sent again
+             */
+            boards?: string | null;
+            choices?: components["schemas"]["WeekChoices"];
+            /**
+             * Free Agents
+             * @description The free agents the choices, the look and the open lanes name, as the searches gave them
+             */
+            free_agents?: components["schemas"]["WeekFreeAgent"][];
+            look?: components["schemas"]["WeekLook"];
+            /**
+             * Period
+             * @description A finished matchup period, read-only
+             */
+            period?: number | null;
+            /**
+             * Read
+             * @description How much of the week to read again: nothing (a press), tonight's box scores (live), today's lineup too, or everything
+             * @default kept
+             * @enum {string}
+             */
+            read?: "kept" | "live" | "lineup" | "all";
+            /**
+             * Rows
+             * @description Today's moves on screen
+             */
+            rows?: components["schemas"]["WeekRow"][];
+        };
+        /** WeekDeskResp */
+        WeekDeskResp: {
+            data: components["schemas"]["WeekDeskData"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /**
          * WeekFinal
          * @description How a finished week ended (a past week read by number; never the current week).
          *
@@ -15031,6 +16007,96 @@ export interface components {
             /** Your Team Name */
             your_team_name: string;
         };
+        /**
+         * WeekFreeAgent
+         * @description A free agent as a search gave him (`StreamerPlayerResp`), the fields the week's math reads.
+         */
+        WeekFreeAgent: {
+            /** Acquisition Status */
+            acquisition_status?: string | null;
+            /** Avg Points Last N */
+            avg_points_last_n?: number | null;
+            /**
+             * Avg Points Season
+             * @default 0
+             */
+            avg_points_season?: number;
+            /** Game Days */
+            game_days?: number[];
+            /**
+             * Games Remaining
+             * @default 0
+             */
+            games_remaining?: number;
+            /** Injury Status */
+            injury_status?: string | null;
+            /** Live Values */
+            live_values?: number[] | null;
+            /** Name */
+            name: string;
+            /** Nba Player Id */
+            nba_player_id?: number | null;
+            /** Player Id */
+            player_id: number;
+            /** Team */
+            team: string;
+            /** Valid Positions */
+            valid_positions?: string[];
+        };
+        /**
+         * WeekIncoming
+         * @description A free agent previewed in place of a rostered player: one stretch of a stream lane's chain,
+         *     or an add (`from` the day a scheduled pickup lands, `until` the day the stretch ends, exclusive).
+         */
+        WeekIncoming: {
+            /** From */
+            from?: number | null;
+            /**
+             * Player
+             * @description The previewed player, as the week's source lists one (camelCase: id, name, team, nbaId, avg, eligible, games, ...)
+             */
+            player: {
+                [key: string]: unknown;
+            };
+            /** Replaces */
+            replaces: number;
+            /** Until */
+            until?: number | null;
+        };
+        /**
+         * WeekLeave
+         * @description A player staged to drop, gone from day `from` (an index into the week's days) on.
+         */
+        WeekLeave: {
+            /** From */
+            from: number;
+            /** Id */
+            id: number;
+        };
+        /**
+         * WeekLook
+         * @description What the user is looking at: it changes what is previewed, never what is staged.
+         */
+        WeekLook: {
+            /** @description The free agent under the pointer */
+            add?: components["schemas"]["WeekAdd"] | null;
+            /**
+             * Lane
+             * @description The stream lane whose plan is previewed
+             */
+            lane?: number | null;
+            /**
+             * Matchup
+             * @description The matchup view is open
+             * @default false
+             */
+            matchup?: boolean;
+            /**
+             * Stats
+             * @description The free agent whose stats are open
+             */
+            stats?: number | null;
+        };
         /** WeekResult */
         WeekResult: {
             /** Categories Lost */
@@ -15049,6 +16115,39 @@ export interface components {
             points_for: number;
             /** Won */
             won: boolean;
+        };
+        /**
+         * WeekRow
+         * @description One of today's moves as `GET /teams/{id}/actions` gave it, the fields staging reads.
+         */
+        WeekRow: {
+            /** Blocked Reason */
+            blocked_reason?: string | null;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Moves */
+            moves?: components["schemas"]["WeekRowMove"][];
+            transaction?: components["schemas"]["WeekRowAdd"] | null;
+        };
+        /** WeekRowAdd */
+        WeekRowAdd: {
+            /** Drop Player Id */
+            drop_player_id?: number | null;
+            pickup: components["schemas"]["WeekRowPickup"];
+        };
+        /** WeekRowMove */
+        WeekRowMove: {
+            /** Player Id */
+            player_id: number;
+            /** To Slot Id */
+            to_slot_id: number;
+        };
+        /** WeekRowPickup */
+        WeekRowPickup: {
+            /** Player Id */
+            player_id: number;
         };
         /**
          * WeeklyMatchupData
@@ -19082,6 +20181,76 @@ export interface operations {
             };
         };
     };
+    post_week_desk_v1_internal_teams__team_id__desk_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WeekDeskReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekDeskResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_week_desk_market_v1_internal_teams__team_id__desk_market_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WeekDeskMarketReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekDeskMarketResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_holds_v1_internal_teams__team_id__holds_get: {
         parameters: {
             query?: never;
@@ -20062,6 +21231,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StreamerResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_team_week_v1_internal_teams__team_id__week_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WeekAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamWeekResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_terminal_week_v1_internal_terminal__team_id__week_get: {
+        parameters: {
+            query?: {
+                /** @description IANA time zone for tip times (America/Chicago); default ET */
+                tz?: string | null;
+            };
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalWeekResp"];
                 };
             };
             /** @description Validation Error */
@@ -21328,6 +22566,158 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_sample_week_v1_week_sample_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleWeekResp"];
+                };
+            };
+        };
+    };
+    post_sample_actions_v1_week_sample_actions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SampleBase"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyActionsResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_sample_desk_v1_week_sample_desk_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SampleDeskReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleDeskResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_sample_market_v1_week_sample_desk_market_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SampleMarketReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekDeskMarketResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_sample_lane_plan_v1_week_sample_lane_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SampleLaneReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreamLanePlanResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

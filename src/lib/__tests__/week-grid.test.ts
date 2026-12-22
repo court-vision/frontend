@@ -9,7 +9,6 @@ import {
   planDay,
   recordedSlots,
   slotsFromPositions,
-  viewableDays,
   weekRoster,
   type DayGame,
   type Seat,
@@ -657,7 +656,6 @@ describe("a day already played", () => {
   });
 
   test("the player view can show it, read-only, with the players added since below", () => {
-    expect(viewableDays(source)).toEqual([0, 1, 2, 3, 4, 5, 6]);
     expect(defaultViewDay(source)).toBe(today);
     const grid = buildWeekGrid({ source, board, staged: {}, incoming: null, viewDay: MON });
     expect(grid.rows.filter((r) => r.slot === "UT").map((r) => r.player?.name)).toContain("Ausar Thompson");
@@ -712,8 +710,7 @@ describe("buildWeekGrid without a board", () => {
     activeSlotCount: 2,
   };
 
-  test("before the period starts every day is viewable and extras sit", () => {
-    expect(viewableDays(source)).toEqual([0]);
+  test("before the period starts extras sit", () => {
     expect(defaultViewDay(source)).toBe(0);
     const grid = buildWeekGrid({ source, board: null, staged: {}, incoming: null, viewDay: 0 });
     const sits = grid.rows.filter((r) => r.cells[0].tag === "SITS").map((r) => r.player?.id);

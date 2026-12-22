@@ -20,6 +20,7 @@ import {
   GAMES_API,
   OWNERSHIP_API,
   SCHEDULE_API,
+  SAMPLE_WEEK_API,
   NOTIFICATIONS_API,
   API_KEYS_API,
   DRAFTS_API,
@@ -140,6 +141,15 @@ import type {
   MatchupScoreHistoryResponse,
 } from "@/types/matchup";
 import type { StreamerData, StreamerFindRequest, StreamerResponse } from "@/types/streamer";
+import type {
+  SampleDeskData,
+  SampleSent,
+  SampleWeek,
+  WeekDeskData,
+  WeekDeskRequest,
+  WeekMarketData,
+  WeekMarketRequest,
+} from "@/types/week-desk";
 import type {
   YahooAuthUrlResponse,
   YahooLeaguesResponse,
@@ -734,6 +744,62 @@ class ApiClient {
       })
     );
     return env?.data ?? null;
+  }
+
+  /**
+   * The Week desk: a press and everything the desk draws after it (`fantasy::desk` on the features
+   * service). Null while the team has no matchup. Reading the whole week asks ESPN for each day.
+   */
+  async getWeekDesk(getToken: GetTokenFn, teamId: number, body: WeekDeskRequest, opts?: RequestOptions): Promise<WeekDeskData | null> {
+    const env = await fetchJson<BaseApiResponse<WeekDeskData>>(`${TEAMS_API}/${teamId}/desk`, {
+      ...opts,
+      getToken,
+      method: "POST",
+      body,
+      timeoutMs: LEAGUE_READ_TIMEOUT_MS,
+    });
+    return env.data ?? null;
+  }
+
+  /** The Week desk's market: the free agents weighed against the week as it is staged. */
+  async getWeekMarket(getToken: GetTokenFn, teamId: number, body: WeekMarketRequest, opts?: RequestOptions): Promise<WeekMarketData | null> {
+    const env = await fetchJson<BaseApiResponse<WeekMarketData>>(`${TEAMS_API}/${teamId}/desk/market`, {
+      ...opts,
+      getToken,
+      method: "POST",
+      body,
+      timeoutMs: LEAGUE_READ_TIMEOUT_MS,
+    });
+    return env.data ?? null;
+  }
+
+  /** What the demo's Week desk is about: its team, its finished weeks, the breakouts, who plays whom. */
+  async getSampleWeek(opts?: RequestOptions): Promise<SampleWeek> {
+    return unwrap(await fetchJson<BaseApiResponse<SampleWeek>>(SAMPLE_WEEK_API, opts));
+  }
+
+  /** The demo's Week desk after `sent`, which the browser keeps: the demo has no ESPN to send to. */
+  async getSampleDesk(body: WeekDeskRequest & { sent: SampleSent[] }, opts?: RequestOptions): Promise<SampleDeskData | null> {
+    const env = await fetchJson<BaseApiResponse<SampleDeskData>>(`${SAMPLE_WEEK_API}/desk`, { ...opts, method: "POST", body });
+    return env.data ?? null;
+  }
+
+  async getSampleMarket(body: WeekMarketRequest & { sent: SampleSent[] }, opts?: RequestOptions): Promise<WeekMarketData | null> {
+    const env = await fetchJson<BaseApiResponse<WeekMarketData>>(`${SAMPLE_WEEK_API}/desk/market`, { ...opts, method: "POST", body });
+    return env.data ?? null;
+  }
+
+  async getSampleActions(sent: SampleSent[], opts?: RequestOptions): Promise<DailyActionsData> {
+    return unwrap(await fetchJson<DailyActionsResponse>(`${SAMPLE_WEEK_API}/actions`, { ...opts, method: "POST", body: { sent } }));
+  }
+
+  async planSampleLane(sent: SampleSent[], playerId: number, opts?: RequestOptions): Promise<StreamLanePlan> {
+    const env = await fetchJson<StreamLanePlanResponse>(`${SAMPLE_WEEK_API}/lane-plan`, {
+      ...opts,
+      method: "POST",
+      body: { player_id: playerId, sent },
+    });
+    return unwrap(env);
   }
 
   // Breakout Streamers API (internal, Clerk auth)

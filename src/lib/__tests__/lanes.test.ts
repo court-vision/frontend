@@ -1,20 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import {
-  demoLanePlan,
-  eventLine,
-  laneCells,
-  laneMarks,
-  laneMovedRoster,
-  laneReason,
-  laneRoomRefusal,
-  laneStretches,
-  MAX_LANES,
-  passedDates,
-  projectedSource,
-} from "../lanes";
+import { eventLine, laneMarks, laneMovedRoster, laneReason } from "../lanes";
 import type { LanePlayer, LaneProjection, StreamLane, StreamLaneEvent } from "@/types/stream-lane";
-import type { SourcePlayer, WeekDay } from "../week-grid";
-import { DEMO_STREAMERS, demoSource } from "../week-demo";
+import type { WeekDay } from "../week-grid";
 
 const DATES = ["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21", "2026-11-22"];
 const DAYS: WeekDay[] = DATES.map((date, index) => ({
@@ -87,129 +74,6 @@ function lane(events: StreamLaneEvent[], proj: LaneProjection | null): StreamLan
     ended_at: null,
   };
 }
-
-describe("laneRoomRefusal", () => {
-  const on = (id: number, holder: LanePlayer): StreamLane => ({ ...lane([], null), id, holder, original: holder });
-
-  test("one lane per spot, up to four spots", () => {
-    expect(laneRoomRefusal([], HOLDER.player_id)).toBeNull();
-    expect(laneRoomRefusal([on(7, A)], HOLDER.player_id)).toBeNull();
-    expect(laneRoomRefusal([on(7, A), on(8, HOLDER)], HOLDER.player_id)).toBe("A stream lane is streaming this spot.");
-    const full = Array.from({ length: MAX_LANES }, (_, i) => on(10 + i, P(10 + i, `Spot ${i}`)));
-    expect(laneRoomRefusal(full, HOLDER.player_id)).toBe("You're streaming 4 spots already: stop a lane to stream this one.");
-    expect(laneRoomRefusal(full, 10)).toBe("A stream lane is streaming this spot.");
-  });
-});
-
-describe("laneCells", () => {
-  test("decided days from the events, the rest from the projection", () => {
-    const cells = laneCells(
-      lane(
-        [
-          event("started", DATES[1]),
-          event("keep", DATES[1]),
-          event("switch", DATES[2], { add: A, drop: HOLDER, pickup_id: 5, pickup_status: "executed" }),
-        ],
-        projection(2, [A, A, B, B, B])
-      ),
-      DAYS
-    );
-    expect(cells[0]).toBeNull();
-    expect(cells[1]).toMatchObject({ state: "kept", player: { name: "Holder" }, switch: false });
-    expect(cells[2]).toMatchObject({ state: "made", player: { name: "Alpha" }, switch: true, value: 20 });
-    expect(cells[3]).toMatchObject({ state: "projected", player: { name: "Alpha" }, switch: false });
-    expect(cells[4]).toMatchObject({ state: "projected", player: { name: "Bravo" }, switch: true });
-  });
-
-  test("a pending switch, one that didn't go through, and a missed day", () => {
-    const cells = laneCells(
-      lane(
-        [
-          event("blocked", DATES[1], { reason: "missed", detail: "No decision was made in time for ESPN day 29" }),
-          event("switch", DATES[2], { add: A, pickup_id: 5, pickup_status: "skipped" }),
-          event("blocked", DATES[2], { add: A, reason: "unavailable", pickup_id: 5 }),
-          event("switch", DATES[3], { add: B, pickup_id: 6, pickup_status: "pending" }),
-        ],
-        projection(3, [B, B, B, B])
-      ),
-      DAYS
-    );
-    expect(cells[1]).toMatchObject({ state: "missed", player: { name: "Holder" } });
-    expect(cells[2]).toMatchObject({ state: "failed", player: { name: "Holder" }, note: "Alpha: he was no longer available" });
-    expect(cells[3]).toMatchObject({ state: "scheduled", player: { name: "Bravo" }, switch: true });
-    expect(cells[4]).toMatchObject({ state: "projected", player: { name: "Bravo" } });
-  });
-
-  test("a switch never scheduled (that player's pickup already was) is a day not made, not the projection", () => {
-    const cells = laneCells(
-      lane([event("blocked", DATES[2], { add: A, drop: HOLDER, reason: "already_scheduled" })], projection(2, [A, A, A])),
-      DAYS
-    );
-    expect(cells[2]).toMatchObject({
-      state: "failed",
-      player: { name: "Holder" },
-      switch: false,
-      note: "Alpha: that player was already scheduled",
-    });
-    expect(cells[3]).toMatchObject({ state: "projected", player: { name: "Alpha" } });
-  });
-});
-
-describe("laneStretches", () => {
-  const sourceOf = (p: LanePlayer, from: number) => ({ id: p.player_id, name: p.name, from }) as unknown as SourcePlayer;
-
-  test("each run of a free agent's days is a stretch replacing the holder", () => {
-    const stretches = laneStretches(projection(1, [HOLDER, A, A, HOLDER, B, B]), HOLDER.player_id, DAYS, sourceOf);
-    expect(stretches.map((x) => [x.player.name, x.from, x.until])).toEqual([
-      ["Alpha", 2, 4],
-      ["Bravo", 5, undefined],
-    ]);
-    expect(stretches.every((x) => x.replaces === HOLDER.player_id)).toBe(true);
-  });
-
-  test("days already played add nothing, a stretch ends with the projection, and no projection is nothing", () => {
-    expect(laneStretches(projection(0, [A, A, B]), HOLDER.player_id, DAYS, sourceOf).map((x) => [x.player.name, x.from, x.until])).toEqual([
-      ["Alpha", 1, 2],
-      ["Bravo", 2, 3],
-    ]);
-    expect(laneStretches(null, HOLDER.player_id, DAYS, sourceOf)).toEqual([]);
-  });
-
-  test("a day the lane passed on keeps the spot's player, whatever the projection made before it said", () => {
-    const stretches = (l: StreamLane) =>
-      laneStretches(l.projection, HOLDER.player_id, DAYS, sourceOf, passedDates(laneCells(l, DAYS), DAYS)).map((x) => [
-        x.player.name,
-        x.from,
-        x.until,
-      ]);
-    // Wednesday's pickup of Alpha failed: the projection still has him from Wednesday.
-    const failed = lane(
-      [
-        event("switch", DATES[2], { add: A, drop: HOLDER, pickup_id: 5, pickup_status: "failed" }),
-        event("blocked", DATES[2], { add: A, drop: HOLDER, reason: "espn_rejected", pickup_id: 5 }),
-      ],
-      projection(2, [A, A, A])
-    );
-    expect(stretches(failed)).toEqual([["Alpha", 3, 5]]);
-    // Never scheduled (his pickup already was), or kept: the same.
-    expect(stretches(lane([event("blocked", DATES[2], { add: A, reason: "already_scheduled" })], projection(2, [A, A, A])))).toEqual([
-      ["Alpha", 3, 5],
-    ]);
-    expect(stretches(lane([event("keep", DATES[2])], projection(2, [A, A, A])))).toEqual([["Alpha", 3, 5]]);
-    // A pickup still to be made previews from its day.
-    expect(
-      stretches(lane([event("switch", DATES[2], { add: A, pickup_id: 5, pickup_status: "pending" })], projection(2, [A, A, A])))
-    ).toEqual([["Alpha", 2, 5]]);
-  });
-
-  test("a free agent the pool doesn't list plays the days he adds something", () => {
-    const proj = projection(2, [A, A, B]);
-    proj.days[1].value = 0;
-    const src = projectedSource(A, proj, DAYS);
-    expect(src.games.map((g) => (g ? 1 : 0))).toEqual([0, 0, 1, 0, 0, 0, 0]);
-    expect(src.avg).toBe(20);
-  });
-});
 
 describe("between reads", () => {
   const read = (open: StreamLane[], recent: StreamLane[] = []) => laneMarks({ open, recent });
@@ -285,19 +149,5 @@ describe("in words", () => {
     // The roster lock
     expect(laneReason("stopped_for_protected")).toBe("you protected the spot's player");
     expect(laneReason("protections_unread")).toBe("your protected players couldn't be read");
-  });
-});
-
-describe("demoLanePlan", () => {
-  test("switches while it pays and adds last, from the first open day", () => {
-    const source = demoSource();
-    const holder = source.mine.find((p) => p.name === "Keegan Murray")!;
-    const plan = demoLanePlan(source, holder.id, DEMO_STREAMERS, 2, 2, (d) => 30 + d, new Date("2026-11-17T23:00:00Z"))!;
-    expect(plan.start_period).toBe(32);
-    expect(plan.projection.days).toHaveLength(source.days.length - 2);
-    expect(plan.projection.adds).toBeLessThanOrEqual(2);
-    expect(plan.projection.days.filter((d) => d.switch)).toHaveLength(plan.projection.adds);
-    expect(plan.projection.gain).toBeCloseTo(plan.projection.value - plan.projection.hold_value);
-    expect(plan.projection.gain).toBeGreaterThan(0);
   });
 });

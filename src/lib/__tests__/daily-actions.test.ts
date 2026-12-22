@@ -1,28 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import {
-  boardMismatch,
-  isAddStaged,
-  isLineupAction,
-  isRowStaged,
-  isTransactionAction,
-  moveLine,
-  rowButton,
-  sortActions,
-  stageAllFold,
-  stageAllOrder,
-  stageRow,
-  streamersHint,
-  emptyMovesCopy,
-  surname,
-  unstageRow,
-  unstagedLineupActions,
-} from "../daily-actions";
-import { slotName, validateStaged, type Staged } from "../lineup-editor";
+import { boardMismatch, isLineupAction, isTransactionAction, moveLine, rowButton, sortActions, streamersHint, emptyMovesCopy, surname } from "../daily-actions";
+import { slotName, type Staged } from "../lineup-editor";
 import type { DailyAction, DailyActionKind } from "../../types/daily-actions";
 import type { LineupPlayer, LineupState } from "../../types/lineup-editor";
 
 const UT = 11, BE = 12, IR = 13, C = 4;
-const NO_DROP = -1;
 
 function move(pid: number, from: number, to: number) {
   const role = from === BE && to < BE ? "start" : to === BE ? "bench" : "shift";
@@ -93,14 +75,6 @@ function board(players: LineupPlayer[]): LineupState {
   };
 }
 
-// The board START and IR_IN were worked out against: 8 is OUT in UT, 11 waits on the bench, the IR seat is open.
-const BOARD = board([
-  player(10, C, [C, UT, BE]),
-  player(8, UT, [UT, BE, IR], { injured: true, injury_status: "OUT" }),
-  player(9, UT, [UT, BE]),
-  player(11, BE, [UT, BE]),
-]);
-
 describe("sortActions", () => {
   test("kind order, then tip-off, then name; idempotent", () => {
     const sorted = sortActions([ADD, START, IR_IN, START_EARLY, IR_OUT, ADD_DROP]);
@@ -122,87 +96,6 @@ describe("rows and staging", () => {
     expect(isLineupAction(ADD_DROP)).toBe(false);
     expect(isTransactionAction(ADD_DROP) && isTransactionAction(ADD)).toBe(true);
     expect(isTransactionAction(START)).toBe(false);
-  });
-
-  test("a lineup row is staged by its subject only, so overlapping rows both count", () => {
-    const staged: Staged = { 11: UT, 8: IR };
-    expect(isRowStaged(staged, START)).toBe(true);
-    expect(isRowStaged(staged, IR_IN)).toBe(true);
-    expect(isRowStaged({}, START)).toBe(false);
-    expect(unstagedLineupActions([START, IR_IN, IR_OUT, ADD], staged).map((a) => a.id)).toEqual(["ir_out:14"]);
-  });
-
-  test("a scratch is staged only once the ruled-out starter is out of the lineup too", () => {
-    // Hart into UT for someone else leaves Brunson starting: the scratch isn't done.
-    expect(isRowStaged({ 11: UT, 9: BE }, SCRATCH)).toBe(false);
-    expect(isRowStaged({ 11: UT }, SCRATCH)).toBe(false);
-    expect(unstagedLineupActions([SCRATCH], { 11: UT, 9: BE }).map((a) => a.id)).toEqual(["scratch:11"]);
-    expect(isRowStaged({ 11: UT, 8: BE }, SCRATCH)).toBe(true);
-    expect(isRowStaged({ 11: UT, 8: IR }, SCRATCH)).toBe(true);
-    // Taking back the IR row keeps the scratch, which benches him again.
-    const SCRATCH_IR = action("ir_in", 8, [[8, UT, IR]]);
-    expect(unstageRow(BOARD, { 11: UT, 8: IR }, SCRATCH_IR, [SCRATCH_IR, SCRATCH])).toEqual({ 11: UT, 8: BE });
-  });
-
-  test("stage all lands starts before IR, so a benched OUT starter still goes to IR", () => {
-    expect(stageAllOrder([IR_IN, IR_OUT, START, START_EARLY]).map((a) => a.id)).toEqual(["start:11", "start:12", "ir_in:8", "ir_out:14"]);
-  });
-
-  test("a start pressed after the IR row leaves its OUT starter on IR", () => {
-    const irFirst = stageRow(BOARD, stageRow(BOARD, {}, IR_IN), START);
-    expect(irFirst).toEqual({ 11: UT, 8: IR });
-    const startFirst = stageRow(BOARD, stageRow(BOARD, {}, START), IR_IN);
-    expect(startFirst).toEqual({ 11: UT, 8: IR });
-    for (const staged of [irFirst, startFirst]) {
-      expect(isRowStaged(staged, START) && isRowStaged(staged, IR_IN)).toBe(true);
-      expect(validateStaged(BOARD, staged)).toEqual([]);
-    }
-    // On its own, the start row still benches him.
-    expect(stageRow(BOARD, {}, START)).toEqual({ 11: UT, 8: BE });
-  });
-
-  test("taking back one of two overlapping rows keeps the other", () => {
-    const rows = [IR_IN, START];
-    const both: Staged = { 11: UT, 8: IR };
-    // The start row goes; he stays on IR.
-    const noStart = unstageRow(BOARD, both, START, rows);
-    expect(noStart).toEqual({ 8: IR });
-    expect(isRowStaged(noStart, IR_IN)).toBe(true);
-    expect(validateStaged(BOARD, noStart)).toEqual([]);
-    // The IR row goes; the start row still staged benches him, so UT isn't over capacity.
-    const noIr = unstageRow(BOARD, both, IR_IN, rows);
-    expect(noIr).toEqual({ 11: UT, 8: BE });
-    expect(isRowStaged(noIr, START)).toBe(true);
-    expect(validateStaged(BOARD, noIr)).toEqual([]);
-    // Alone, a row comes back whole.
-    expect(unstageRow(BOARD, { 11: UT, 8: BE }, START, rows)).toEqual({});
-  });
-
-  test("stage all leaves out a row that would overfill the slot an earlier row filled", () => {
-    // C is open: 14 is healthy on IR and 12 waits on the bench, and each row was worked out to take C.
-    const open = board([player(12, BE, [C, UT, BE]), player(14, IR, [C, UT, BE, IR]), player(9, UT, [UT, BE]), player(11, UT, [UT, BE])]);
-    const IR_OUT_C = action("ir_out", 14, [[14, IR, C]]);
-    const all = stageAllFold(open, {}, [IR_OUT_C, START_EARLY]);
-    expect(all.staged).toEqual({ 12: C });
-    expect(all.rows.map((a) => a.id)).toEqual(["start:12"]);
-    expect(validateStaged(open, all.staged)).toEqual([]);
-    // A problem the staging already had doesn't hold a row back.
-    const overfull = stageAllFold(open, { 14: UT }, [START_EARLY]);
-    expect(overfull.staged).toEqual({ 14: UT, 12: C });
-    expect(overfull.rows).toHaveLength(1);
-    // Rows that fit together all land.
-    const overlap = stageAllFold(BOARD, {}, [IR_IN, START]);
-    expect(overlap.staged).toEqual({ 11: UT, 8: IR });
-    expect(overlap.rows.map((a) => a.id)).toEqual(["start:11", "ir_in:8"]);
-  });
-
-  test("an add row is staged while its free agent waits in the dock with its drop, made now", () => {
-    expect(isAddStaged(ADD_DROP, { faId: 99, replaces: 12, from: null }, NO_DROP)).toBe(true);
-    expect(isAddStaged(ADD_DROP, { faId: 99, replaces: 7, from: null }, NO_DROP)).toBe(false);
-    expect(isAddStaged(ADD_DROP, { faId: 99, replaces: 12, from: 3 }, NO_DROP)).toBe(false);
-    expect(isAddStaged(ADD, { faId: 98, replaces: NO_DROP, from: null }, NO_DROP)).toBe(true);
-    expect(isAddStaged(ADD, null, NO_DROP)).toBe(false);
-    expect(isAddStaged(START, { faId: 11, replaces: NO_DROP, from: null }, NO_DROP)).toBe(false);
   });
 
   test("the button: Stage, Staged (unstages), or Blocked with the reason", () => {

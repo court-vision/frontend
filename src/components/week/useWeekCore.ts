@@ -3,10 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useQueryClient } from "@tanstack/react-query";
-import { lineupKeys } from "@/hooks/useLineupEditor";
 import { matchupKeys, useLiveMatchupQuery, useMatchupQuery, useWeeklyMatchupQuery } from "@/hooks/useMatchup";
-import { useRosterTransactionMutation } from "@/hooks/useRosterTransaction";
-import { useSchedulePickupMutation, useScheduledPickupsQuery } from "@/hooks/useScheduledPickups";
+import { useScheduledPickupsQuery } from "@/hooks/useScheduledPickups";
 import { useRosterProtectionsQuery } from "@/hooks/useRosterProtections";
 import { useStreamLanesQuery } from "@/hooks/useStreamLanes";
 import { useStreamersQuery } from "@/hooks/useStreamers";
@@ -14,7 +12,6 @@ import { useTeamAvailabilityQuery } from "@/hooks/useTeamAvailability";
 import { useSelectedTeam } from "@/hooks/useSelectedTeam";
 import { verdictAsk, withVerdicts } from "@/lib/availability";
 import { userMessage } from "@/lib/api-error";
-import { staleLineup } from "@/lib/lineup-editor";
 import { currentFallback, sourceFromApi, weekBehindBoard, weekDaysFromApi } from "@/lib/week-source";
 import { liveSpan } from "@/lib/week-polling";
 import type { WeekSource } from "@/lib/week-grid";
@@ -23,22 +20,15 @@ import type { ScheduledPickupList } from "@/types/scheduled-pickup";
 import type { StreamLaneList } from "@/types/stream-lane";
 import type { StreamerPlayer } from "@/types/streamer";
 import { useDayBoards, type DayLineups } from "./useDayBoards";
+import { useRosterWrites, type RosterWrites } from "./useTeamWrites";
 
 export type TerminalStatus = "ready" | "loading" | "signed-out" | "no-team" | "error" | "empty";
-
-/**
- * How an add and/or drop went: made; refused, with the server's (or ESPN's)
- * sentence; or stale, the board it was pinned to having moved on ESPN (the
- * fresh one is cached, and nothing was made).
- */
-/** `verified: false`: ESPN took the write but the re-read hasn't shown it yet. */
-export type TransactOutcome = { status: "ok"; verified?: boolean } | { status: "stale" } | { status: "refused"; message: string };
 
 /**
  * One team's week and the writes that change it: what the Week desk draws and what the terminal
  * reads, from the same queries (TanStack's cache serves both, so nothing is read twice).
  */
-export interface TeamCore {
+export interface TeamCore extends RosterWrites {
   demo: boolean;
   status: TerminalStatus;
   message: string | null;
@@ -47,18 +37,8 @@ export interface TeamCore {
   makeSource: (board: LineupState | null, boards?: ReadonlyArray<LineupState | undefined>) => WeekSource | null;
   /** Each day's ESPN lineup and the lineup writes (ESPN teams). */
   lineup: DayLineups;
-  /** Add and/or drop on the provider, pinned to `board`. */
-  transact: (add: number | null, drop: number | null, board: LineupState) => Promise<TransactOutcome>;
-  transacting: boolean;
-  transactError: string | null;
-  clearTransactError: () => void;
   /** Scheduled pickups (ESPN teams): pending, soonest first, and those settled in the last week. */
   pickups: ScheduledPickupList;
-  /** Schedule an add (with a drop, or into an open spot) for a later day of the week. */
-  schedulePickup: (add: StreamerPlayer, drop: number | null, day: number) => Promise<"ok" | "refused">;
-  scheduling: boolean;
-  scheduleError: string | null;
-  clearScheduleError: () => void;
   /** Stream lanes (ESPN teams): the open ones (up to four, one per spot, oldest first) and those ended this week. */
   lanes: StreamLaneList;
   /**
@@ -144,9 +124,7 @@ export function useWeekCore(teamId: number | null) {
     excludeInjured: true,
   });
   const requestStreamers = useCallback(() => setWantStreamers(true), []);
-  const transaction = useRosterTransactionMutation(teamId ?? 0);
   const pickups = useScheduledPickupsQuery(espn ? teamId : null);
-  const pickupSchedule = useSchedulePickupMutation(teamId ?? 0);
   const lanes = useStreamLanesQuery(espn ? teamId : null);
   const protections = useRosterProtectionsQuery(espn ? teamId : null);
   const protectionPlayers = protections.data.players;
@@ -186,49 +164,7 @@ export function useWeekCore(teamId: number | null) {
     message = userMessage(week.error, "Couldn't load this week");
   } else if (!weekData || weekData.days.length === 0) status = "empty";
 
-  const mutateAsync = transaction.mutateAsync;
-  const transact = useCallback(
-    async (add: number | null, drop: number | null, board: LineupState) => {
-      if (board.scoring_period_id == null || teamId == null) {
-        return { status: "refused", message: "This day can't be edited" } as const;
-      }
-      // The later days' lineups hold the roster too; the shared mutation only refreshes today's.
-      const rereadLaterDays = () => void queryClient.invalidateQueries({ queryKey: lineupKeys.days(teamId) });
-      try {
-        const data = await mutateAsync({
-          add_player_id: add,
-          drop_player_id: drop,
-          expected_scoring_period_id: board.scoring_period_id,
-          roster_version: board.roster_version,
-        });
-        rereadLaterDays();
-        return { status: "ok", verified: data.verified } as const;
-      } catch (err) {
-        if (!staleLineup(err)) return { status: "refused", message: userMessage(err) } as const;
-        // A stale board was swapped in by the mutation; the preview no longer applies.
-        rereadLaterDays();
-        return { status: "stale" } as const;
-      }
-    },
-    [mutateAsync, queryClient, teamId]
-  );
-
-  const { periodOf } = lineup;
-  const scheduleAsync = pickupSchedule.mutateAsync;
-  const schedulePickup = useCallback(
-    async (add: StreamerPlayer, drop: number | null, day: number) => {
-      const period = periodOf(day);
-      if (period == null) return "refused" as const;
-      try {
-        await scheduleAsync({ add_player_id: add.player_id, drop_player_id: drop, scoring_period_id: period });
-        return "ok" as const;
-      } catch {
-        return "refused" as const;
-      }
-    },
-    [periodOf, scheduleAsync]
-  );
-
+  const writes = useRosterWrites(teamId, lineup.periodOf);
   const core: TeamCore = {
     demo: false,
     status,
@@ -236,15 +172,8 @@ export function useWeekCore(teamId: number | null) {
     teamId,
     makeSource,
     lineup,
-    transact,
-    transacting: transaction.isPending,
-    transactError: transaction.error ? userMessage(transaction.error) : null,
-    clearTransactError: transaction.reset,
+    ...writes,
     pickups: pickups.data,
-    schedulePickup,
-    scheduling: pickupSchedule.isPending,
-    scheduleError: pickupSchedule.error ? userMessage(pickupSchedule.error) : null,
-    clearScheduleError: pickupSchedule.reset,
     lanes: lanes.data,
     protectedIds: espn ? protectedIds : NO_PROTECTED,
     streamers: streamers.data?.streamers ?? NO_STREAMERS,

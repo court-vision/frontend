@@ -1,30 +1,9 @@
 /**
- * A finished week in the Week desk: the week picker's rows, and a finished week
- * (`GET /matchups/week/{team}?matchup_period=N`) as the grid's source.
- *
- * A finished week is read from the stored lineups: every day is past, each side
- * on the lineup that counted that day, and `final` says how it ended. Nothing in
- * it can be changed, so the desk shows it read-only.
+ * The finished weeks of a season, as the Week desk's picker lists them and says how they ended. The
+ * week itself is read like the one under way, with its period (`src/types/week-desk.ts`).
  */
-import type { PastWeek, WeekFinal, WeeklyMatchupData } from "@/types/matchup";
-import type { WeekSource } from "./week-grid";
-import { sourceFromApi } from "./week-source";
-
-/** A finished week as the grid's source: its days as they stood, its final as the score. */
-export function pastSourceFromApi(week: WeeklyMatchupData): WeekSource {
-  const base = sourceFromApi({ week, live: null, matchup: null, board: null });
-  const final = week.final ?? null;
-  if (!final) return base;
-  const cmp = final.scoring_format === "categories" ? final.category_comparison ?? null : null;
-  return {
-    ...base,
-    you: { name: final.your_team_name, current: final.your_score },
-    opp: { name: final.opponent_team_name, current: final.opponent_score },
-    format: final.scoring_format === "categories" ? "categories" : "points",
-    categories: (cmp?.items ?? []).map((c) => ({ key: c.key, label: c.label, higherIsBetter: c.higher_is_better, isRate: c.is_rate })),
-    weekCategories: cmp ? cmp.items.map((c) => ({ key: c.key, you: c.you, opp: c.opp })) : null,
-  };
-}
+import type { PastWeek, WeekFinal } from "@/types/matchup";
+import type { DeskSource } from "@/types/week-desk";
 
 /** The week under way, as the picker's first row: its number, first and last day, opponent. */
 export interface CurrentWeek {
@@ -34,12 +13,11 @@ export interface CurrentWeek {
   opp: string | null;
 }
 
-/** The week under way as the picker lists it, from the week's own read; null before it has days. */
-export function currentWeek(week: WeeklyMatchupData | null | undefined): CurrentWeek | null {
-  if (!week || week.days.length === 0) return null;
-  const days = [...week.days].sort((a, b) => a.day_index - b.day_index);
-  const last = days[days.length - 1];
-  return { period: week.matchup_period, start: days[0].date, end: last.date, opp: last.opponent_team.team_name || null };
+/** The week under way as the picker lists it; null before it has days. */
+export function currentWeek(week: Pick<DeskSource, "period" | "days" | "opp">): CurrentWeek | null {
+  const { days } = week;
+  if (days.length === 0) return null;
+  return { period: week.period, start: days[0].date, end: days[days.length - 1].date, opp: week.opp.name || null };
 }
 
 /** One row of the week picker. */

@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { shareActions, shareLineup } from "../lineup-sharing";
-import { DEMO_STREAMERS, demoDailyActions } from "../week-demo";
 import type { DailyActionsData } from "../../types/daily-actions";
 import type { LineupState } from "../../types/lineup-editor";
 import * as F from "./week-api-fixtures";
@@ -10,7 +9,7 @@ import * as F from "./week-api-fixtures";
 let reads = 0;
 const stamp = () => `2026-10-28T19:${String(reads++ % 60).padStart(2, "0")}:00-04:00`;
 const board = (over: Partial<LineupState> = {}): LineupState => ({ ...F.espnBoard(), fetched_at: stamp(), ...over });
-const moves = (b: LineupState): DailyActionsData => demoDailyActions(b, DEMO_STREAMERS.slice(0, 5));
+const moves = (b: LineupState) => ({ lineup: b, actions: [], roster_version: b.roster_version, nba_date: b.nba_date }) as unknown as DailyActionsData;
 
 describe("shareLineup", () => {
   test("a read that differs only in its read stamp keeps the cached board", () => {

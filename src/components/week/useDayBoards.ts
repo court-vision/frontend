@@ -1,24 +1,17 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api";
-import { ROSTER_MOVE_INVALID, toApiError, userMessage } from "@/lib/api-error";
-import { staleLineup } from "@/lib/lineup-editor";
+import { userMessage } from "@/lib/api-error";
 import { shareLineup } from "@/lib/lineup-sharing";
 import { lineupKeys, useTeamLineupQuery } from "@/hooks/useLineupEditor";
 import type { WeekDay } from "@/lib/week-grid";
 import type { FantasyProvider } from "@/types/team";
-import type {
-  ApplyLineupMovesData,
-  ApplyLineupMovesRequest,
-  LineupMove,
-  LineupPlanData,
-  LineupState,
-} from "@/types/lineup-editor";
-import { settleLineupWrites, writeLineupDay, type SentDay } from "./lineup-send";
+import type { LineupPlanData, LineupState } from "@/types/lineup-editor";
+import { useLineupWrites, type LineupWrites } from "./useTeamWrites";
 
 /**
  * Every day's ESPN lineup in the matchup week, and the writes that change one.
@@ -27,7 +20,7 @@ import { settleLineupWrites, writeLineupDay, type SentDay } from "./lineup-send"
  * edit carries forward to later days until the next day that has its own edit,
  * so a write to one day re-reads every later day. Past days can't be read.
  */
-export interface DayLineups {
+export interface DayLineups extends LineupWrites {
   /** Per day index: that day's lineup, undefined while loading or when it can't be read. */
   boards: Array<LineupState | undefined>;
   /** The day index of ESPN's today, if it falls in this week (day 1 before the season). */
@@ -37,19 +30,8 @@ export interface DayLineups {
   /** ESPN's day number for a day index. */
   periodOf: (day: number) => number | null;
   loading: boolean;
-  /**
-   * Send one day's moves and cache the board the write returns; reads nothing
-   * again (`settle` does, once per send). Rejects with the API error; a stale
-   * board is swapped in first.
-   */
-  apply: (day: number, board: LineupState, moves: LineupMove[]) => Promise<SentDay>;
-  /** After a send of one or more days, once: read again what its writes may have changed. */
-  settle: (sent: SentDay[], failed?: unknown) => void;
-  /** Read a day's lineup again (after an earlier day's write may have changed it). */
-  refresh: (day: number) => Promise<LineupState | null>;
   /** Today's fill-only plan from the server (today only). */
   planToday: () => Promise<LineupPlanData | null>;
-  applying: boolean;
 }
 
 /** Whole days from `a` to `b` (YYYY-MM-DD), calendar dates without timezones. */
@@ -83,7 +65,6 @@ export function useDayBoards(
   days: WeekDay[] | null
 ): DayLineups {
   const { getToken, isSignedIn } = useAuth();
-  const queryClient = useQueryClient();
   const today = useTeamLineupQuery(teamId, provider);
   const anchor = today.data ?? null;
   const weekDays = useMemo(() => days ?? [], [days]);
@@ -136,63 +117,7 @@ export function useDayBoards(
     [weekDays, todayDay, anchor, later, laterData]
   );
 
-  // The team rides with each write. A mutation's options are the latest
-  // render's, so a team read from them would be whichever team is on screen
-  // now: a send still working through its days when the team changes would
-  // write its later days to the new team.
-  const mutation = useMutation<ApplyLineupMovesData, Error, { teamId: number; body: ApplyLineupMovesRequest }>({
-    mutationKey: ["lineup", "apply-day", teamId],
-    mutationFn: (vars) => apiClient.applyLineupMoves(getToken, vars.teamId, vars.body),
-    meta: { toast: false },
-  });
-
-  const mutateAsync = mutation.mutateAsync;
-  const apply = useCallback(
-    async (day: number, board: LineupState, moves: LineupMove[]) => {
-      if (!teamId || board.scoring_period_id == null) throw new Error("This day can't be edited");
-      try {
-        const sent = await writeLineupDay(queryClient, teamId, (body) => mutateAsync({ teamId, body }), board, moves);
-        if (!sent.verified) toast.warning(`Sent to ESPN for ${board.nba_date ?? "that day"} — not confirmed yet`);
-        return sent;
-      } catch (err) {
-        if (!staleLineup(err) && toApiError(err).code !== ROSTER_MOVE_INVALID) {
-          console.error("Apply lineup moves error:", err);
-        }
-        throw err;
-      }
-    },
-    [teamId, mutateAsync, queryClient]
-  );
-
-  const settle = useCallback(
-    (sent: SentDay[], failed?: unknown) => {
-      if (teamId) settleLineupWrites(queryClient, teamId, sent, failed);
-    },
-    [teamId, queryClient]
-  );
-
-  const refresh = useCallback(
-    async (day: number) => {
-      if (!teamId) return null;
-      if (day === todayDay) {
-        return queryClient.fetchQuery({
-          queryKey: lineupKeys.state(teamId),
-          queryFn: ({ signal }) => apiClient.getTeamLineup(getToken, teamId, { signal }),
-          staleTime: 0,
-          structuralSharing: shareLineup,
-        });
-      }
-      const period = periodOf(day);
-      if (period == null) return null;
-      return queryClient.fetchQuery({
-        queryKey: lineupKeys.day(teamId, period),
-        queryFn: ({ signal }) => apiClient.getTeamLineup(getToken, teamId, { signal }, period),
-        staleTime: 0,
-        structuralSharing: shareLineup,
-      });
-    },
-    [teamId, todayDay, periodOf, queryClient, getToken]
-  );
+  const { apply, settle, refresh, applying } = useLineupWrites(teamId, todayDay, periodOf);
 
   const planToday = useCallback(async () => {
     if (!teamId) return null;
@@ -205,7 +130,6 @@ export function useDayBoards(
   }, [teamId, getToken]);
 
   const loading = today.isLoading || laterDays.loading;
-  const applying = mutation.isPending;
   const boardDate = anchor?.nba_date ?? null;
   return useMemo(
     () => ({ boards, todayDay: todayDay >= 0 ? todayDay : null, boardDate, periodOf, loading, apply, settle, refresh, planToday, applying }),

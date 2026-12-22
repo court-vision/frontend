@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ApiError } from "../api-error";
-import { currentFallback, racePeriod, sourceFromApi, sourceFromStreamer, weekBehindBoard } from "../week-source";
+import { currentFallback, sourceFromApi, sourceFromStreamer, weekBehindBoard } from "../week-source";
 import { avgOn } from "../week-grid";
 import type { LiveMatchupData, MatchupData, WeeklyMatchupData } from "../../types/matchup";
 import type { StreamerPlayer } from "../../types/streamer";
@@ -239,21 +239,6 @@ describe("each day's own ESPN roster", () => {
     expect(avgOn(mine, 4)).toBe(mine.avg);                                  // no price that night
     expect(src.arriving![0].dayAvg?.[5]).toBe(12.25);
     expect(src.mine.find((p) => p.id === F.MINE[1].id)!.dayAvg).toBeUndefined();   // never priced: the average
-  });
-});
-
-describe("racePeriod", () => {
-  test("the preseason week (every day ahead) has no history to ask for", () => {
-    expect(racePeriod(F.weekOf({ today: -1 }))).toBeNull();
-  });
-
-  test("nor does a period's first day, before any day is finished", () => {
-    expect(racePeriod(F.weekOf({ today: 0 }))).toBeNull();
-  });
-
-  test("once a day is played, the period's snapshots are asked for", () => {
-    expect(racePeriod(F.weekOf())).toBe(F.PERIOD);
-    expect(racePeriod(undefined)).toBeNull();
   });
 });
 

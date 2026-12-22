@@ -17,9 +17,11 @@
  *   Scout's live leaders   written from the sheet itself (no read);
  *   today's slate          each game's score, status, period and clock patched
  *                          in place (no read);
- *   a live matchup         (Week desk, Home) read again when a pushed line is
- *                          one of its players, its provider read handed back as
- *                          on the beat (`readLiveMatchup`).
+ *   a live matchup         (Home, the terminal) read again when a pushed line
+ *                          is one of its players, its provider read handed back
+ *                          as on the beat (`readLiveMatchup`);
+ *   the Week desk          read again when a pushed line is one of its players
+ *                          (tonight's box scores only: src/lib/week-desk-link.ts).
  *
  * While the stream is up those screens drop the beat for their slow timers,
  * which every push re-arms, so they read on their own only when pushes stop
@@ -33,6 +35,7 @@ import { getTodayDate } from "@/lib/nba-date";
 import type { GamesOnDateData } from "@/types/games";
 import type { LivePlayerData } from "@/types/live";
 import type { LiveMatchupData } from "@/types/matchup";
+import type { WeekDeskData } from "@/types/week-desk";
 
 /** The wire's origin; empty = no stream. */
 export const LIVE_WIRE_URL = (process.env.NEXT_PUBLIC_LIVE_WIRE_URL ?? "").trim().replace(/\/+$/, "");
@@ -69,6 +72,9 @@ export interface WireSheet {
 export const LEADERS_KEY = ["live", "players", "today", "scout"] as const;
 export const slateKey = (date: string) => ["games", "date", date] as const;
 export const LIVE_MATCHUPS_KEY = ["matchups", "live"] as const;
+/** Every team's week; the Week desk's own answer is each one's child ending in "desk". */
+export const WEEKS_KEY = ["matchups", "week"] as const;
+const isDesk = (key: QueryKey) => key[3] === "desk";
 
 /** Scout's live leaders, as useLiveLeadersQuery holds them. */
 export interface LeadersData {
@@ -155,6 +161,15 @@ export function matchupTouched(live: LiveMatchupData | undefined, lines: LivePla
   return [...live.your_team.roster, ...live.opponent_team.roster].some(
     (p) => (p.nba_player_id != null && nba.has(p.nba_player_id)) || espn.has(p.player_id)
   );
+}
+
+/** Whether a pushed line is of a player on the Week desk (either side), and the desk's today is that night. */
+export function deskTouched(data: WeekDeskData | null | undefined, night: string, lines: LivePlayerData[]): boolean {
+  const source = data?.desk.source;
+  if (!source || source.todayIndex == null || source.days[source.todayIndex]?.date !== night) return false;
+  const nba = new Set(lines.map((l) => l.player_id));
+  const espn = new Set(lines.flatMap((l) => (l.espn_id == null ? [] : [l.espn_id])));
+  return [...source.mine, ...source.opponents].some((p) => (p.nbaId != null && nba.has(p.nbaId)) || espn.has(p.id));
 }
 
 /** What the wire needs of EventSource (a fake in tests). */
@@ -266,6 +281,7 @@ export class LiveWire {
     for (const queryKey of [LEADERS_KEY, slateKey(this.deps.today()), LIVE_MATCHUPS_KEY] as QueryKey[]) {
       void client.refetchQueries({ queryKey, type: "active" });
     }
+    void client.refetchQueries({ queryKey: WEEKS_KEY, type: "active", predicate: (q) => isDesk(q.queryKey) });
   }
 
   private parse(data: string): WireSheet | null {
@@ -324,6 +340,9 @@ export class LiveWire {
         // A refetch, not an invalidation: the provider read under it is handed back (`readLiveMatchup`).
         void client.refetchQueries({ queryKey, exact: true, type: "active" });
       }
+    }
+    for (const [queryKey, desk] of client.getQueriesData<WeekDeskData | null>({ queryKey: WEEKS_KEY, predicate: (q) => isDesk(q.queryKey) })) {
+      if (deskTouched(desk, sheet.game_date, lines)) void client.refetchQueries({ queryKey, exact: true, type: "active" });
     }
   }
 }

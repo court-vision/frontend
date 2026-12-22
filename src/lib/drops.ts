@@ -9,7 +9,6 @@
  * authoritative (`backend/services/roster_transaction_service.py`); these
  * gates mirror its refusals so the desk can say why before it asks.
  */
-import { unstage, type Staged } from "./lineup-editor";
 import { writeBlockedCopy, type LineupState } from "@/types/lineup-editor";
 
 /** A staged drop: the player (ESPN id) and the first day (index) he is gone. */
@@ -34,33 +33,6 @@ export function withoutDropped(
     if (!b.players.some((p) => gone.has(p.player_id))) return b;
     return { ...b, players: b.players.filter((p) => !gone.has(p.player_id)) };
   });
-}
-
-/**
- * Take a player's staged moves back on every day from `from` (the first day he
- * is gone) on, each with the swap it made (`unstage`): dropped, he can't move,
- * and whoever swapped with him would stay moved for nothing. Days before it he
- * still plays (dropped after today's first tip, he plays out today), so their
- * moves stay. `boards` are the ones the staging was made on. The same object
- * when he had nothing staged.
- */
-export function unstageEverywhere(
-  boards: ReadonlyArray<LineupState | undefined>,
-  stagedByDay: Readonly<Record<number, Staged>>,
-  playerId: number,
-  from = 0
-): Record<number, Staged> {
-  let out: Record<number, Staged> | null = null;
-  for (const [key, staged] of Object.entries(stagedByDay)) {
-    const day = Number(key);
-    const b = boards[day];
-    if (!b || day < from) continue;
-    const next = unstage(b, staged, playerId);
-    if (next === staged) continue;
-    out ??= { ...stagedByDay };
-    out[day] = next;
-  }
-  return out ?? stagedByDay;
 }
 
 export interface DropBlockedInput {

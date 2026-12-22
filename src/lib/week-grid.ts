@@ -471,11 +471,6 @@ export interface GridInput {
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-/** Days the roster column can show: every one, past days read-only. */
-export function viewableDays(source: WeekSource): number[] {
-  return source.days.map((d) => d.index);
-}
-
 /** The roster column's day until one is picked: today (the last day once the period is over, the first before it starts). */
 export function defaultViewDay(source: WeekSource): number {
   return source.todayIndex ?? (source.days.length > 0 && source.days.every((d) => d.kind === "past") ? source.days.length - 1 : 0);

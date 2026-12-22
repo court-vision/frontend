@@ -55,7 +55,7 @@ interface DailyGridProps {
   grid: Grid;
   todayIndex: number | null;
   /** Each day's ESPN lineup (locks are per day). */
-  boards: ReadonlyArray<LineupState | undefined>;
+  boards: ReadonlyArray<LineupState | null>;
   /** The day shown in full (whole names and the box score); null = every day collapsed. */
   focusDay: number | null;
   onFocusDay: (day: number) => void;
