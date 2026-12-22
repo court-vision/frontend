@@ -8,7 +8,7 @@ import { BarTrim, SnowYard, StringLights, useChristmas } from "./Christmas";
 import { PaletteBar } from "./CommandPalette";
 import { CrustLeaves } from "./FallLeaves";
 import { ACCOUNT, DESKS, DEVELOPER, type DeskId } from "./routes";
-import { TERMINAL_KEY, TERMINAL_KEYS, TERMINAL_VIEW_KEYS, TerminalPane } from "./Terminal";
+import { TERMINAL_KEY, TERMINAL_KEYS, TERMINAL_VIEW_KEYS, TerminalPane, terminalKeys } from "./Terminal";
 import { ThemePicker } from "./ThemePicker";
 import { themeLeaves } from "./themes";
 import { useDeskTheme } from "./useDeskTheme";
@@ -191,13 +191,14 @@ export function DeskStatus({
   const open = useTerminal((s) => s.open) && terminal;
   const typing = useTerminal((s) => s.focused) && open;
   const viewing = useTerminal((s) => s.viewTitle != null) && typing;
+  const side = useTerminal((s) => s.dock === "right");
   return (
     <>
       {christmas ? <SnowYard /> : null}
       {terminal ? <TerminalPane /> : null}
-      <footer className={dk.status} style={open ? { borderTop: 0 } : undefined}>
+      <footer className={dk.status} style={open && !side ? { borderTop: 0 } : undefined}>
         <span className={dk.keys}>
-          <div className={dk.keyList}>{(viewing ? TERMINAL_VIEW_KEYS : typing ? TERMINAL_KEYS : keys).map(hint)}</div>
+          <div className={dk.keyList}>{(viewing ? terminalKeys(TERMINAL_VIEW_KEYS, side) : typing ? terminalKeys(TERMINAL_KEYS, side) : keys).map(hint)}</div>
           {typing ? null : hint(TERMINAL_KEY)}
           {hint(PALETTE_KEY)}
         </span>
