@@ -13,7 +13,7 @@ import { ThemePicker } from "./ThemePicker";
 import { themeLeaves } from "./themes";
 import { useDeskTheme } from "./useDeskTheme";
 import { usePalette } from "./usePalette";
-import { useTerminal } from "./useTerminal";
+import { useTerminal, useTerminalSide } from "./useTerminal";
 import dk from "./desk.module.css";
 
 /** The command palette's key, the same on every desk, listed after the desk's own. Nothing else of it is on screen until pressed. */
@@ -191,7 +191,7 @@ export function DeskStatus({
   const open = useTerminal((s) => s.open) && terminal;
   const typing = useTerminal((s) => s.focused) && open;
   const viewing = useTerminal((s) => s.viewTitle != null) && typing;
-  const side = useTerminal((s) => s.dock === "right");
+  const side = useTerminalSide();
   return (
     <>
       {christmas ? <SnowYard /> : null}

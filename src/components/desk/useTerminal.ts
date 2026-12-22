@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId } from "react";
+import { useEffect, useId, useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { MacroAnswer, MacroAsk, PlanAnswer, PlanOp, TeamWeek } from "@/lib/terminal-data";
@@ -83,6 +83,31 @@ export const TERMINAL_DEFAULT_H = 320;
 export const TERMINAL_MIN_W = 420;
 /** Its width before any drag: about 80 columns. */
 export const TERMINAL_DEFAULT_W = 620;
+/** What the side pane leaves of the window beside it at least: a narrow desk. */
+export const TERMINAL_SIDE_ROOM = 480;
+/** A window narrower than both can't hold the pane beside the desk: it hangs under the desk instead. */
+const SIDE_FITS = `(min-width: ${TERMINAL_MIN_W + TERMINAL_SIDE_ROOM}px)`;
+
+function sideFits(): boolean {
+  return typeof window === "undefined" || window.matchMedia(SIDE_FITS).matches;
+}
+
+function onSideFits(change: () => void): () => void {
+  const query = window.matchMedia(SIDE_FITS);
+  query.addEventListener("change", change);
+  return () => query.removeEventListener("change", change);
+}
+
+/** Whether the window has room for the pane beside the desk (its least width and a narrow desk). */
+export function useSideFits(): boolean {
+  return useSyncExternalStore(onSideFits, sideFits, () => true);
+}
+
+/** Whether the pane shows beside the desk: docked there, and the window has room for it. */
+export function useTerminalSide(): boolean {
+  const right = useTerminal((s) => s.dock === "right");
+  return useSideFits() && right;
+}
 
 /** Where the pane sits: under the desk, hanging from the status line, or down the window's right edge. */
 export type TerminalDock = "bottom" | "right";
@@ -181,7 +206,8 @@ export const useTerminal = create<TerminalStore>()(
       setFocused: (focused) => set({ focused }),
       setFocusNext: (focusNext) => set({ focusNext }),
       setHeight: (height) => set({ height: Math.max(TERMINAL_MIN_H, Math.round(height)), full: false }),
-      toggleFull: () => set((s) => (s.dock === "bottom" ? { full: !s.full } : {})),
+      // Full height is for the pane under the desk; beside it the pane is full height already.
+      toggleFull: () => set((s) => (s.dock === "bottom" || !sideFits() ? { full: !s.full } : {})),
       setDock: (dock) => set({ dock }),
       setWidth: (width) => set({ width: Math.max(TERMINAL_MIN_W, Math.round(width)) }),
       keep: ({ history, cwd, dimeLast }) => set({ history, cwd, dimeLast }),

@@ -212,9 +212,15 @@
   cursor: pointer;
 }
 
-.icon:hover {
+.icon:hover:not(:disabled) {
   background: var(--surface-2);
   color: var(--text);
+}
+
+/* Beside the desk in a window too narrow for it: the button stays, faint, and says why on hover. */
+.icon:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .icon:focus-visible {

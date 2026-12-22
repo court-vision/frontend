@@ -13,7 +13,7 @@ import { DESK_DIRS, WEEK_DIR } from "@/lib/terminal";
 import { useUIStore } from "@/stores/useUIStore";
 import { ALL_DESKS, isDeskDemo, WEEK_DESK } from "./routes";
 import type { PageDeps } from "./terminal-host";
-import { contextOf, currentPage, TERMINAL_MIN_H, TERMINAL_MIN_W, useTerminal, type PageContext } from "./useTerminal";
+import { contextOf, currentPage, TERMINAL_MIN_H, TERMINAL_MIN_W, TERMINAL_SIDE_ROOM, useSideFits, useTerminal, useTerminalSide, type PageContext } from "./useTerminal";
 import t from "./terminal.module.css";
 
 /**
@@ -104,8 +104,6 @@ export function TerminalPane() {
 
 /** What the pane leaves of the window above it at most: the bar and a strip of the desk. */
 const PANE_HEADROOM = 140;
-/** What the side pane leaves of the window beside it at least: a narrow desk. */
-const PANE_SIDE_ROOM = 480;
 
 function Pane() {
   const router = useRouter();
@@ -116,7 +114,8 @@ function Pane() {
   const promptTeam = useTerminal((s) => s.promptTeam);
   const height = useTerminal((s) => s.height);
   const full = useTerminal((s) => s.full);
-  const side = useTerminal((s) => s.dock === "right");
+  const side = useTerminalSide();
+  const fits = useSideFits();
   const width = useTerminal((s) => s.width);
   const cwd = useTerminal((s) => s.cwd);
   const viewTitle = useTerminal((s) => s.viewTitle);
@@ -191,7 +190,7 @@ function Pane() {
     const startH = box0?.height ?? height;
     const move = (ev: PointerEvent) => {
       if (side) {
-        const max = window.innerWidth - PANE_SIDE_ROOM;
+        const max = window.innerWidth - TERMINAL_SIDE_ROOM;
         useTerminal.getState().setWidth(Math.min(max, Math.max(TERMINAL_MIN_W, startW + startX - ev.clientX)));
         return;
       }
@@ -230,7 +229,7 @@ function Pane() {
   // The saved height is the one wanted; the window may have shrunk since, so it shows no taller than fits.
   const [room, setRoom] = useState<{ h: number; w: number } | null>(null);
   useEffect(() => {
-    const fit = () => setRoom({ h: window.innerHeight - PANE_HEADROOM, w: window.innerWidth - PANE_SIDE_ROOM });
+    const fit = () => setRoom({ h: window.innerHeight - PANE_HEADROOM, w: window.innerWidth - TERMINAL_SIDE_ROOM });
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
@@ -319,7 +318,8 @@ function Pane() {
             type="button"
             className={t.icon}
             onClick={() => useTerminal.getState().setDock(side ? "bottom" : "right")}
-            title={side ? "Under the desk" : "Beside the desk"}
+            disabled={!fits}
+            title={side ? "Under the desk" : fits ? "Beside the desk" : "Beside the desk needs a wider window"}
             aria-label={side ? "Move the terminal under the desk" : "Move the terminal beside the desk"}
           >
             {side ? <PanelBottom size={13} /> : <PanelRight size={13} />}
