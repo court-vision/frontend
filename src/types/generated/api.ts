@@ -3486,7 +3486,7 @@ export interface components {
         };
         /**
          * ActSent
-         * @description What a send made: those days' moves, those drops, the add with the drop it rode on.
+         * @description What a send made: those days' moves, those drops (the one an add rode on among them), the add.
          */
         ActSent: {
             /**

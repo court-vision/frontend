@@ -148,6 +148,14 @@ describe("a refusal", () => {
 });
 
 describe("what the desk lets go of", () => {
+  test("an add names the drop it rode on, not another that was refused", async () => {
+    const riding = () => adding({ drop: named(HUFF), rides: true });
+    const s = espn([column(0, { drops: [named(POELTL)], add: riding() })], { refuse: [POELTL] });
+    expect(await s.send()).toMatchObject({ drops: [HUFF], add: true, dropErrors: { [POELTL]: "ESPN refused it" }, clean: false });
+    const refused = espn([column(0, { add: riding() })], { refuse: [CAMARA] });
+    expect(await refused.send()).toMatchObject({ drops: [], add: false });
+  });
+
   test("a held day ESPN already had as planned keeps its plan", async () => {
     const asIs: DeskTrayDay["moves"] = [{ player: named(DANIELS), from: BE, to: C, role: "start" }];
     const held = espn([column(1, { moves: asIs })], { choices: { held: [1] } });

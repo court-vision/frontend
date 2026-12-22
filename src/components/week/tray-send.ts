@@ -39,6 +39,7 @@ export interface TraySendIo {
 export interface TraySent {
   /** Made, for the desk to let go of. A held day ESPN already had as planned isn't among them. */
   days: number[];
+  /** The one the add rode on among them. */
   drops: number[];
   add: boolean;
   /** The add's roster had moved on ESPN, so nothing it was measured on holds: let it go. */
@@ -138,6 +139,7 @@ export async function sendTray({ desk, boards, today_day: todayDay }: WeekDeskDa
       made = false;
     } else {
       out.add = true;
+      if (rides && drop) out.drops.push(drop.id);
       io.onMade?.({ add: true });
       // Only an add that counts today frees the spot today. Scheduled (or made after today's first
       // tip) the drop lands with the add on its day, and he stays on today's roster until then.
