@@ -1,40 +1,63 @@
 /* tslint:disable */
 /* eslint-disable */
 
-export class WebStatsView {
+export class WebShell {
     free(): void;
     [Symbol.dispose](): void;
     /**
-     * The escape codes that bring the emulator's screen up to date: only the cells that changed.
+     * The codes to write before the emulator resizes: they take the prompt off the screen.
      */
-    frame(): string;
+    beforeResize(): string;
     /**
-     * A DOM key (`KeyboardEvent.key`). False once the view is done (q or Esc).
+     * One event of a stream a call is reading (Dime's answer), as JSON.
      */
-    key(key: string, shift: boolean): boolean;
+    event(stream: number, event: string): void;
     /**
-     * `input` is `{"stats": <the API's player stats>, "pos": "F-C"}`; the screen is `cols`×`rows` cells.
+     * What was typed or pasted (xterm's `onData`).
      */
-    constructor(input: string, cols: number, rows: number, credit: string);
+    input(data: string): void;
     /**
-     * The emulator's new size; the next frame clears and draws it all again.
+     * `init` is JSON: `{cols, rows, origin, history, cwd, dimeLast, home, tzOffset, tzName}`.
+     */
+    constructor(init: string, host: any);
+    /**
+     * A click on one of Tab's choices (a `cv:pick/N` link).
+     */
+    pick(index: number): void;
+    /**
+     * The emulator's new size, once it has reflowed.
      */
     resize(cols: number, rows: number): void;
+    /**
+     * Runs a line as if typed (a click on the pane's path).
+     */
+    run(line: string): void;
+    /**
+     * `{teams, demo, page, signedIn, user}`, as JSON.
+     */
+    setWorld(world: string): void;
 }
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
-    readonly __wbg_webstatsview_free: (a: number, b: number) => void;
-    readonly webstatsview_frame: (a: number) => [number, number];
-    readonly webstatsview_key: (a: number, b: number, c: number, d: number) => number;
-    readonly webstatsview_new: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
-    readonly webstatsview_resize: (a: number, b: number, c: number) => void;
-    readonly __wbindgen_externrefs: WebAssembly.Table;
-    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
+    readonly __wbg_webshell_free: (a: number, b: number) => void;
+    readonly webshell_beforeResize: (a: number) => [number, number];
+    readonly webshell_event: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly webshell_input: (a: number, b: number, c: number) => void;
+    readonly webshell_new: (a: number, b: number, c: any) => [number, number, number];
+    readonly webshell_pick: (a: number, b: number) => void;
+    readonly webshell_resize: (a: number, b: number, c: number) => void;
+    readonly webshell_run: (a: number, b: number, c: number) => void;
+    readonly webshell_setWorld: (a: number, b: number, c: number) => [number, number];
+    readonly wasm_bindgen_d0896ed8f68429d0___convert__closures_____invoke___wasm_bindgen_d0896ed8f68429d0___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_d0896ed8f68429d0___JsError___true_: (a: number, b: number, c: any) => [number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
+    readonly __externref_table_alloc: () => number;
+    readonly __wbindgen_externrefs: WebAssembly.Table;
+    readonly __wbindgen_destroy_closure: (a: number, b: number) => void;
     readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_start: () => void;
 }

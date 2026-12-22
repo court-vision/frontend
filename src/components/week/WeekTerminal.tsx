@@ -88,7 +88,7 @@ import { DailyGrid, type SeatDragApi } from "./DailyGrid";
 import { PhoneDays } from "./PhoneDays";
 import type { TerminalData } from "./WeekPage";
 import { monthDay, shortName, signed, whenTime } from "./format";
-import { shellDays, shellTeams, WEEK_DIR } from "@/lib/terminal";
+import { shellDays, WEEK_DIR } from "@/lib/terminal";
 import { onTerminalDrop, useTerminal, useTerminalPage, type PageContext } from "@/components/desk/useTerminal";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
@@ -703,8 +703,7 @@ export function WeekTerminal({
 
   // ---- the terminal: this desk's place (the team, the day turned to), for `nav` and `dime`. The
   // terminal reads the team itself; the copy kept out of sight behind a finished week registers nothing ----
-  const pageTeamList = useMemo(() => shellTeams(data.teams.map((tm) => ({ id: tm.id, name: tm.name, note: tm.tag }))), [data.teams]);
-  const pageTeam = pageTeamList.find((tm) => tm.id === data.teamId) ?? null;
+  const pageTeam = data.teams.find((tm) => tm.id === data.teamId) ?? null;
   const pageDays = useMemo(() => (source ? shellDays(source.days) : []), [source]);
   const turnToDay = useCallback(
     (index: number | null) => {
@@ -731,7 +730,10 @@ export function WeekTerminal({
       return { label: "Week", path: [WEEK_DIR], demo: data.demo, dime: "the Week desk, with no team's week on it", pending: data.status === "loading" };
     return {
       label: `${past ? `Week ${source.period} (over)` : "Week"} · ${pageTeam.name} · ${pageDay ? pageDay.label : `week ${source.period}`}`,
-      path: pageDay && !past ? [WEEK_DIR, pageTeam.slug, pageDay.key] : [WEEK_DIR, pageTeam.slug],
+      path: [WEEK_DIR],
+      // The shell names the team's folder; the day the desk is turned to (a finished week's aren't folders).
+      team: pageTeam.id,
+      day: pageDay && !past ? pageDay.key : undefined,
       demo: data.demo,
       dime: dimeDetail({ teamId: pageTeam.id, team: pageTeam.name, period: source.period, past: past != null, day: shownDay != null ? source.days[shownDay] ?? null : null, view, mode }),
       // A finished week's days aren't the week under way's: `nav` goes back to that week first.

@@ -1,25 +1,25 @@
 /* @ts-self-types="./cv_terminal.d.ts" */
 
-export class WebStatsView {
+export class WebShell {
     __destroy_into_raw() {
         const ptr = this.__wbg_ptr;
         this.__wbg_ptr = 0;
-        WebStatsViewFinalization.unregister(this);
+        WebShellFinalization.unregister(this);
         return ptr;
     }
     free() {
         const ptr = this.__destroy_into_raw();
-        wasm.__wbg_webstatsview_free(ptr, 0);
+        wasm.__wbg_webshell_free(ptr, 0);
     }
     /**
-     * The escape codes that bring the emulator's screen up to date: only the cells that changed.
+     * The codes to write before the emulator resizes: they take the prompt off the screen.
      * @returns {string}
      */
-    frame() {
+    beforeResize() {
         let deferred1_0;
         let deferred1_1;
         try {
-            const ret = wasm.webstatsview_frame(this.__wbg_ptr);
+            const ret = wasm.webshell_beforeResize(this.__wbg_ptr);
             deferred1_0 = ret[0];
             deferred1_1 = ret[1];
             return getStringFromWasm0(ret[0], ret[1]);
@@ -28,57 +28,82 @@ export class WebStatsView {
         }
     }
     /**
-     * A DOM key (`KeyboardEvent.key`). False once the view is done (q or Esc).
-     * @param {string} key
-     * @param {boolean} shift
-     * @returns {boolean}
+     * One event of a stream a call is reading (Dime's answer), as JSON.
+     * @param {number} stream
+     * @param {string} event
      */
-    key(key, shift) {
-        const val2 = +shift;
-        const ptr0 = passStringToWasm0(key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    event(stream, event) {
+        const val2 = +stream;
+        const ptr0 = passStringToWasm0(event, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.webstatsview_key(this.__wbg_ptr, ptr0, len0, val2);
-        return ret !== 0;
+        const ret = wasm.webshell_event(this.__wbg_ptr, val2, ptr0, len0);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
     }
     /**
-     * `input` is `{"stats": <the API's player stats>, "pos": "F-C"}`; the screen is `cols`×`rows` cells.
-     * @param {string} input
-     * @param {number} cols
-     * @param {number} rows
-     * @param {string} credit
+     * What was typed or pasted (xterm's `onData`).
+     * @param {string} data
      */
-    constructor(input, cols, rows, credit) {
-        const val3 = +cols;
-        const val4 = +rows;
-        let ptr0, len0, ptr1, len1;
-        try {
-            ptr0 = passStringToWasm0(input, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-            len0 = WASM_VECTOR_LEN;
-            ptr1 = passStringToWasm0(credit, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-            len1 = WASM_VECTOR_LEN;
-        } catch (e) {
-            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
-            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
-            throw e;
-        }
-        const ret = wasm.webstatsview_new(ptr0, len0, val3, val4, ptr1, len1);
+    input(data) {
+        const ptr0 = passStringToWasm0(data, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.webshell_input(this.__wbg_ptr, ptr0, len0);
+    }
+    /**
+     * `init` is JSON: `{cols, rows, origin, history, cwd, dimeLast, home, tzOffset, tzName}`.
+     * @param {string} init
+     * @param {any} host
+     */
+    constructor(init, host) {
+        const ptr0 = passStringToWasm0(init, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.webshell_new(ptr0, len0, host);
         if (ret[2]) {
             throw takeFromExternrefTable0(ret[1]);
         }
         this.__wbg_ptr = ret[0];
-        WebStatsViewFinalization.register(this, this.__wbg_ptr, this);
+        WebShellFinalization.register(this, this.__wbg_ptr, this);
         return this;
     }
     /**
-     * The emulator's new size; the next frame clears and draws it all again.
+     * A click on one of Tab's choices (a `cv:pick/N` link).
+     * @param {number} index
+     */
+    pick(index) {
+        wasm.webshell_pick(this.__wbg_ptr, index);
+    }
+    /**
+     * The emulator's new size, once it has reflowed.
      * @param {number} cols
      * @param {number} rows
      */
     resize(cols, rows) {
-        wasm.webstatsview_resize(this.__wbg_ptr, cols, rows);
+        wasm.webshell_resize(this.__wbg_ptr, cols, rows);
+    }
+    /**
+     * Runs a line as if typed (a click on the pane's path).
+     * @param {string} line
+     */
+    run(line) {
+        const ptr0 = passStringToWasm0(line, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.webshell_run(this.__wbg_ptr, ptr0, len0);
+    }
+    /**
+     * `{teams, demo, page, signedIn, user}`, as JSON.
+     * @param {string} world
+     */
+    setWorld(world) {
+        const ptr0 = passStringToWasm0(world, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.webshell_setWorld(this.__wbg_ptr, ptr0, len0);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
     }
 }
-if (Symbol.dispose) WebStatsView.prototype[Symbol.dispose] = WebStatsView.prototype.free;
+if (Symbol.dispose) WebShell.prototype[Symbol.dispose] = WebShell.prototype.free;
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
@@ -86,8 +111,74 @@ function __wbg_get_imports() {
             const ret = Error(getStringFromWasm0(arg0, arg1));
             return ret;
         },
+        __wbg___wbindgen_is_function_741ff2bb612836f5: function(arg0) {
+            const ret = typeof(arg0) === 'function';
+            return ret;
+        },
+        __wbg___wbindgen_is_undefined_be5b34249ff1fc15: function(arg0) {
+            const ret = arg0 === undefined;
+            return ret;
+        },
+        __wbg___wbindgen_string_get_7ce8eee7fd327545: function(arg0, arg1) {
+            const obj = arg1;
+            const ret = typeof(obj) === 'string' ? obj : undefined;
+            var ptr1 = isLikeNone(ret) ? 0 : passStringToWasm0(ret, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            var len1 = WASM_VECTOR_LEN;
+            getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 1, len1, true);
+            getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 0, ptr1, true);
+        },
         __wbg___wbindgen_throw_4c88d8bf264fd984: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
+        },
+        __wbg__wbg_cb_unref_09736879a3f67559: function(arg0) {
+            arg0._wbg_cb_unref();
+        },
+        __wbg_call_50f1b623aa153200: function(arg0, arg1, arg2, arg3, arg4) {
+            const ret = arg0.call(getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4));
+            return ret;
+        },
+        __wbg_queueMicrotask_1e8503a8a690f0a3: function(arg0) {
+            const ret = arg0.queueMicrotask;
+            return ret;
+        },
+        __wbg_queueMicrotask_4a1a4d8dd332373b: function(arg0) {
+            queueMicrotask(arg0);
+        },
+        __wbg_resolve_dbf78ab4942478b0: function(arg0) {
+            const ret = Promise.resolve(arg0);
+            return ret;
+        },
+        __wbg_static_accessor_GLOBAL_THIS_003ee833af9699fc: function() {
+            const ret = typeof globalThis === 'undefined' ? undefined : globalThis;
+            return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
+        },
+        __wbg_static_accessor_GLOBAL_e4293fb22cbe77da: function() {
+            const ret = typeof global === 'undefined' ? undefined : global;
+            return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
+        },
+        __wbg_static_accessor_SELF_53bb20457401453d: function() {
+            const ret = typeof self === 'undefined' ? undefined : self;
+            return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
+        },
+        __wbg_static_accessor_WINDOW_b5e0810bfecb7feb: function() {
+            const ret = typeof window === 'undefined' ? undefined : window;
+            return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
+        },
+        __wbg_then_656f253a5dd7d8ea: function(arg0, arg1, arg2) {
+            const ret = arg0.then(arg1, arg2);
+            return ret;
+        },
+        __wbg_then_e3f7f2d365708be8: function(arg0, arg1) {
+            const ret = arg0.then(arg1);
+            return ret;
+        },
+        __wbg_write_6057c1e1c0ca24a2: function(arg0, arg1, arg2) {
+            arg0.write(getStringFromWasm0(arg1, arg2));
+        },
+        __wbindgen_generic_0000000000000001: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 142, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_d0896ed8f68429d0___convert__closures_____invoke___wasm_bindgen_d0896ed8f68429d0___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_d0896ed8f68429d0___JsError___true_);
+            return ret;
         },
         __wbindgen_init_externref_table: function() {
             const table = wasm.__wbindgen_externrefs;
@@ -104,9 +195,34 @@ function __wbg_get_imports() {
     };
 }
 
-const WebStatsViewFinalization = (typeof FinalizationRegistry === 'undefined')
+function wasm_bindgen_d0896ed8f68429d0___convert__closures_____invoke___wasm_bindgen_d0896ed8f68429d0___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_d0896ed8f68429d0___JsError___true_(arg0, arg1, arg2) {
+    const ret = wasm.wasm_bindgen_d0896ed8f68429d0___convert__closures_____invoke___wasm_bindgen_d0896ed8f68429d0___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_d0896ed8f68429d0___JsError___true_(arg0, arg1, arg2);
+    if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+    }
+}
+
+const WebShellFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
-    : new FinalizationRegistry(ptr => wasm.__wbg_webstatsview_free(ptr, 1));
+    : new FinalizationRegistry(ptr => wasm.__wbg_webshell_free(ptr, 1));
+
+function addToExternrefTable0(obj) {
+    const idx = wasm.__externref_table_alloc();
+    wasm.__wbindgen_externrefs.set(idx, obj);
+    return idx;
+}
+
+const CLOSURE_DTORS = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(state => wasm.__wbindgen_destroy_closure(state.a, state.b));
+
+let cachedDataViewMemory0 = null;
+function getDataViewMemory0() {
+    if (cachedDataViewMemory0 === null || cachedDataViewMemory0.buffer.detached === true || (cachedDataViewMemory0.buffer.detached === undefined && cachedDataViewMemory0.buffer !== wasm.memory.buffer)) {
+        cachedDataViewMemory0 = new DataView(wasm.memory.buffer);
+    }
+    return cachedDataViewMemory0;
+}
 
 function getStringFromWasm0(ptr, len) {
     ptr = ptr >>> 0;
@@ -119,6 +235,38 @@ function getUint8ArrayMemory0() {
         cachedUint8ArrayMemory0 = new Uint8Array(wasm.memory.buffer);
     }
     return cachedUint8ArrayMemory0;
+}
+
+function isLikeNone(x) {
+    return x === undefined || x === null;
+}
+
+function makeMutClosure(arg0, arg1, f) {
+    const state = { a: arg0, b: arg1, cnt: 1 };
+    const real = (...args) => {
+
+        // First up with a closure we increment the internal reference
+        // count. This ensures that the Rust closure environment won't
+        // be deallocated while we're invoking it.
+        state.cnt++;
+        const a = state.a;
+        state.a = 0;
+        try {
+            return f(a, state.b, ...args);
+        } finally {
+            state.a = a;
+            real._wbg_cb_unref();
+        }
+    };
+    real._wbg_cb_unref = () => {
+        if (--state.cnt === 0) {
+            wasm.__wbindgen_destroy_closure(state.a, state.b);
+            state.a = 0;
+            CLOSURE_DTORS.unregister(state);
+        }
+    };
+    CLOSURE_DTORS.register(real, state, state);
+    return real;
 }
 
 function passStringToWasm0(arg, malloc, realloc) {
@@ -198,6 +346,7 @@ function __wbg_finalize_init(instance, module) {
     wasmInstance = instance;
     wasm = instance.exports;
     wasmModule = module;
+    cachedDataViewMemory0 = null;
     cachedUint8ArrayMemory0 = null;
     wasm.__wbindgen_start();
     return wasm;
@@ -283,7 +432,7 @@ async function __wbg_init_once(module_or_path) {
     }
 
     if (module_or_path === undefined) {
-        module_or_path = '/wasm/cv_terminal_bg.4762465e8ac4.wasm';
+        module_or_path = '/wasm/cv_terminal_bg.27924936f016.wasm';
     }
     const imports = __wbg_get_imports();
 

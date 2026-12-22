@@ -1,11 +1,10 @@
-"use client";
-
 /*
- * The terminal's writes and macros for the team it has read (`terminal-team.tsx`). Each write is
- * planned against what the terminal holds of the team (the day's ESPN board, the roster, the free
- * agents read), printed with what it does to the week, and sent only after the y at the pane's
- * [y/N]. A send plans again against what the terminal holds by then, so a lineup that moved since is caught before ESPN is asked. Nothing here stages
- * in the tray: the terminal's writes go straight to ESPN (James, 2026-12-20).
+ * The terminal's writes and macros for a team it has read (`terminal-team.tsx`), as data. Each write
+ * is planned against what the terminal holds of the team (the day's ESPN board, the roster, the free
+ * agents read) and answered to the shell (Rust), which prints it with what it does to the week and
+ * asks `Send to ESPN? [y/N]`; it is sent only after the y. A send plans again against what the
+ * terminal holds by then, so a lineup that moved since is caught before ESPN is asked. Nothing here
+ * stages in the tray: the terminal's writes go straight to ESPN (James, 2026-12-20).
  */
 
 import { useMemo, type RefObject } from "react";
@@ -15,16 +14,13 @@ import { BENCH_SLOT_ID, gameLabel, isActiveSlot, moveRole, slotName, staleLineup
 import { NO_DROP, rosterRoom } from "@/lib/market";
 import { matchupAdds } from "@/lib/matchup-adds";
 import { pickupTiming } from "@/lib/pickups";
-import type { Macro, ShellPlayer } from "@/lib/terminal";
+import type { MacroAnswer, MacroAsk, MacroPick, Plan, PlanAnswer, PlanMove, PlanOp, PlanPlayer, Sent, ShellPlayer } from "@/lib/terminal-data";
 import { planBench, planStart, planSwap, sameMoves, type LineupPlan } from "@/lib/terminal-writes";
 import type { SourcePlayer, WeekSource } from "@/lib/week-grid";
 import type { LineupMove, LineupState, MoveError } from "@/types/lineup-editor";
 import { writeBlockedCopy } from "@/types/lineup-editor";
 import type { ScheduledPickup } from "@/types/scheduled-pickup";
 import type { StreamerPlayer } from "@/types/streamer";
-import type { LineupOp, MacroAnswer, MacroPick, TerminalWrites, WriteAnswer, WriteResult } from "@/components/desk/useTerminal";
-import { PlayerName } from "@/components/desk/terminal-name";
-import { D, Dn, Mid, Tbl, Up, Wn, num } from "@/components/desk/terminal-pieces";
 import { sendLineupDays } from "./lineup-send";
 import type { DayLineups } from "./useDayBoards";
 import type { TransactOutcome } from "./WeekPage";
@@ -76,6 +72,13 @@ export interface WeekShellInput {
 /** How many of the pool `@fa` prices, best streamer first: each one is a build of the week. */
 const FA_POOL = 40;
 
+/** A value as the shell prints one: a decimal, or a dot for none. */
+const num = (n: number | null | undefined) => (n == null || Number.isNaN(n) ? "·" : n.toFixed(1));
+
+/** A lineup write on one day, its players by name and ESPN id. */
+type Named = { name: string; espnId: number | null };
+type LineupOp = { kind: "swap"; a: Named; b: Named } | { kind: "start" | "bench"; p: Named };
+
 function planOp(board: LineupState, op: LineupOp): LineupPlan {
   switch (op.kind) {
     case "swap":
@@ -96,41 +99,43 @@ function lineupRefusal(err: unknown): string {
 }
 
 /**
- * The terminal's writes and macros for `teamId` (null: none, as on a finished week): stable
- * functions that read the team from `ref` when they plan and when they send. Its reader fills `ref`
- * after each render, once everything it hands over is worked out.
+ * The terminal's plans and macros for a team: stable functions that read the team from `ref` when
+ * they plan and when they send. Its reader fills `ref` after each render, once everything it hands
+ * over is worked out.
  */
-export function useWeekShell(
-  ref: RefObject<WeekShellInput | null>,
-  teamId: number | null
-): { writes: TerminalWrites | undefined; macro: (m: Macro, day: number | null) => MacroAnswer } {
-
-  const macro = useMemo(() => {
-    return (m: Macro, day: number | null): MacroAnswer => {
-      const x = ref.current;
-      if (!x) return { error: `${m.word} needs a team's week` };
-      return macroOf(x, m, day);
-    };
-  }, [ref]);
-
-  const writes = useMemo<TerminalWrites | undefined>(() => {
-    if (teamId == null) return undefined;
+export function useWeekShell(ref: RefObject<WeekShellInput | null>): {
+  plan: (op: PlanOp, day: number | null) => PlanAnswer;
+  macro: (m: MacroAsk, day: number | null) => MacroAnswer;
+} {
+  return useMemo(() => {
     // A send reads the team when it goes, not as it was when the plan printed.
     const read: Read = () => ref.current;
-    const gone = { error: "the team's week isn't read yet" };
     return {
-      teamId,
-      lineup: (op, day) => (ref.current ? planLineup(ref.current, read, op, day) : gone),
-      add: (fa, drop, day) => (ref.current ? planAdd(ref.current, read, fa, drop, day) : gone),
-      drop: (p) => (ref.current ? planDrop(ref.current, read, p) : gone),
+      macro: (m, day) => (ref.current ? macroOf(ref.current, m, day) : { error: `${m.word} needs a team's week` }),
+      plan: (op, day) => (ref.current ? planWrite(ref.current, read, op, day) : { error: "the team's week isn't read yet" }),
     };
-  }, [teamId, ref]);
-  return { writes, macro };
+  }, [ref]);
 }
 
 /** The team as its last render left it. */
 type Read = () => WeekShellInput | null;
-const CLOSED: WriteResult = { ok: false, message: "the terminal let go of the team before the send" };
+const CLOSED: Sent = { ok: false, message: "the terminal let go of the team before the send" };
+
+/** A plan with nothing of the other kinds set. */
+const BLANK: Omit<Plan, "id" | "kind" | "team"> = {
+  day: null,
+  moves: [],
+  carries: null,
+  add: null,
+  games: null,
+  lands: null,
+  drop: null,
+  timing: null,
+  leaves: null,
+  scheduled: false,
+  gain: null,
+  addsLeft: null,
+};
 
 function dayLabel(x: WeekShellInput, d: number): string {
   const day = x.source.days[d];
@@ -141,11 +146,35 @@ function shellOf(x: WeekShellInput, id: number, where: ShellPlayer["where"]): Sh
   return x.players.find((p) => p.espnId === id && p.where === where) ?? null;
 }
 
+/** A player the shell named by ESPN id, as the team's read knows him. */
+function named(x: WeekShellInput, id: number): Named {
+  return { name: x.players.find((p) => p.espnId === id)?.name ?? `#${id}`, espnId: id };
+}
+
+function planWrite(x: WeekShellInput, read: Read, op: PlanOp, day: number | null): PlanAnswer {
+  switch (op.kind) {
+    case "swap":
+      return planLineup(x, read, { kind: "swap", a: named(x, op.a), b: named(x, op.b) }, day);
+    case "start":
+    case "bench":
+      return planLineup(x, read, { kind: op.kind, p: named(x, op.p) }, day);
+    case "add":
+      return planAdd(x, read, named(x, op.fa), op.drop != null ? named(x, op.drop) : null, day);
+    case "drop":
+      return planDrop(x, read, named(x, op.p));
+  }
+}
+
+/** A roster player in a plan: his rest-of-season value a game, or his average. */
+function planPlayer(p: SourcePlayer): PlanPlayer {
+  return { who: { name: p.name, nbaId: p.nbaId ?? null, espnId: p.id }, team: p.team ?? null, ros: p.season ?? null, avg: p.avg };
+}
+
 // ---------------------------------------------------------------------------
 // Lineup: swap, start, bench
 // ---------------------------------------------------------------------------
 
-function planLineup(x: WeekShellInput, read: Read, op: LineupOp, day: number | null): WriteAnswer {
+function planLineup(x: WeekShellInput, read: Read, op: LineupOp, day: number | null): PlanAnswer {
   const d = day ?? x.todayDay;
   if (d == null) return { error: "today isn't in this week: cd into one of its days" };
   const wd = x.source.days[d];
@@ -156,17 +185,25 @@ function planLineup(x: WeekShellInput, read: Read, op: LineupOp, day: number | n
   if (!x.demo && !board.can_write) return { error: writeBlockedCopy(board.write_blocked_reason) };
   const plan = planOp(board, op);
   if ("error" in plan) return plan;
-  const gain = x.lineupGain(d, plan.staged);
   // ESPN carries a day's lineup into the days after it, until one has its own edit (lineup-send.ts).
   const after = x.source.days.slice(d + 1);
   const carries = after.length ? `${after[0].dow}${after.length > 1 ? `–${after[after.length - 1].dow}` : ""}` : null;
+  const moves = plan.moves.map((m): PlanMove => {
+    const p = board.players.find((y) => y.player_id === m.player_id);
+    const role = moveRole(m);
+    return {
+      who: { name: p?.name ?? `#${m.player_id}`, nbaId: p?.nba_player_id ?? null, espnId: m.player_id },
+      role: role === "shift" ? "move" : role,
+      from: slotName(m.from_slot_id),
+      to: slotName(m.to_slot_id),
+      game: p ? gameLabel(p, { compact: true, date: wd.date, tz: x.tz }) || null : null,
+      status: p?.injury_status && p.injury_status !== "ACTIVE" ? p.injury_status.toLowerCase().replace(/_/g, " ") : null,
+      proj: p ? p.live_night ?? p.avg_points ?? null : null,
+      hasGame: !!p?.has_game_today,
+    };
+  });
   return {
-    head: `${x.teamName} · lineup · ${dayLabel(x, d)}`,
-    rows: <LineupRows board={board} moves={plan.moves} date={wd.date} tz={x.tz} />,
-    notes: [
-      <Gain key="g" gain={gain} />,
-      ...(carries ? [<D key="c">  ESPN carries it into {carries}, until a day there has its own lineup</D>] : []),
-    ],
+    plan: { ...BLANK, kind: "lineup", team: x.teamName, day: dayLabel(x, d), moves, carries, gain: x.lineupGain(d, plan.staged) },
     send: () => sendLineup(read, op, d, plan.moves),
   };
 }
@@ -177,7 +214,7 @@ function planLineup(x: WeekShellInput, read: Read, op: LineupOp, day: number | n
  * board carries its own roster version, so the server's stale check can't
  * catch it: if the op no longer comes out as the moves on screen, send none.
  */
-async function sendLineup(read: Read, op: LineupOp, d: number, printed: LineupMove[]): Promise<WriteResult> {
+async function sendLineup(read: Read, op: LineupOp, d: number, printed: LineupMove[]): Promise<Sent> {
   const x = read();
   if (!x) return CLOSED;
   const box: { plan: LineupPlan | null; verified: boolean; changed: boolean } = { plan: null, verified: true, changed: false };
@@ -208,45 +245,11 @@ async function sendLineup(read: Read, op: LineupOp, d: number, printed: LineupMo
   return { ok: true, message: box.verified ? "ESPN has it" : "sent; ESPN hasn't shown it yet, it is read again" };
 }
 
-function LineupRows({ board, moves, date, tz }: { board: LineupState; moves: LineupMove[]; date: string; tz: string }) {
-  return (
-    <Tbl
-      cols="1ch max-content max-content max-content max-content"
-      rows={moves.map((m) => {
-        const p = board.players.find((x) => x.player_id === m.player_id);
-        const role = moveRole(m);
-        const mark = role === "start" ? <Up key="a">↑</Up> : role === "bench" ? <Dn key="a">↓</Dn> : <Mid key="a">→</Mid>;
-        const status = p?.injury_status && p.injury_status !== "ACTIVE" ? p.injury_status.toLowerCase().replace(/_/g, " ") : null;
-        return [
-          mark,
-          p ? <PlayerName key="n" name={p.name} nbaId={p.nba_player_id} espnId={p.player_id} /> : `#${m.player_id}`,
-          <Mid key="s">
-            {slotName(m.from_slot_id)} → {slotName(m.to_slot_id)}
-          </Mid>,
-          <D key="g">{p ? gameLabel(p, { compact: true, date, tz }) : ""}</D>,
-          status ? <Wn key="x">{status}</Wn> : p?.has_game_today ? <D key="x">{num(p.live_night ?? p.avg_points)} proj</D> : <D key="x">·</D>,
-        ];
-      })}
-    />
-  );
-}
-
-function Gain({ gain, what = "to your week" }: { gain: number; what?: string }) {
-  if (Math.abs(gain) < 0.05) return <D>  no change to your week&apos;s projection</D>;
-  return (
-    <>
-      {"  "}
-      {gain > 0 ? <Up>{signed(gain)}</Up> : <Dn>{signed(gain)}</Dn>}
-      <D> {what}, as projected</D>
-    </>
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Add and drop
 // ---------------------------------------------------------------------------
 
-function planAdd(x: WeekShellInput, read: Read, fa: ShellPlayer, drop: ShellPlayer | null, day: number | null): WriteAnswer {
+function planAdd(x: WeekShellInput, read: Read, fa: Named, drop: Named | null, day: number | null): PlanAnswer {
   const f = fa.espnId != null ? x.faById.get(fa.espnId) : undefined;
   if (!f) return x.marketReady ? { error: `${fa.name} isn't among the free agents read for this team` } : { loading: "reading free agents" };
   if (drop && (drop.espnId == null || !x.roster.some((p) => p.id === drop.espnId))) return { error: `${drop.name} isn't on your roster` };
@@ -284,59 +287,40 @@ function planAdd(x: WeekShellInput, read: Read, fa: ShellPlayer, drop: ShellPlay
         : "Made now, counts today";
   const games = lands == null ? f.games_remaining : f.game_days.filter((g) => g >= lands).length;
   const adds = matchupAdds(today?.acquisitions, x.pending.map((p) => p.nba_date));
-  const gain = x.faGain(f, out?.id ?? NO_DROP, from);
-  const pos = (ps: readonly string[]) => ps.filter((v) => ["PG", "SG", "SF", "PF", "C"].includes(v)).join("/");
-  const rows: React.ReactNode[][] = [
-    [
-      <Up key="a">+</Up>,
-      <PlayerName key="n" name={f.name} nbaId={f.nba_player_id} espnId={f.player_id} />,
-      <D key="p">{[pos(f.valid_positions), f.team].filter(Boolean).join(" · ")}</D>,
-      <D key="g">
-        {games} game{games === 1 ? "" : "s"} {lands == null ? "left" : `from ${landsDow ?? "then"}`}
-      </D>,
-    ],
-  ];
-  if (leaving) {
-    rows.push([
-      <Dn key="a">−</Dn>,
-      <PlayerName key="n" name={leaving.name} nbaId={leaving.nbaId} espnId={leaving.id} />,
-      <D key="p">{leaving.team}</D>,
-      <D key="g">{leaving.season != null ? `ROS ${num(leaving.season)} a game` : `${num(leaving.avg)} a game`}</D>,
-    ]);
-  }
-  const notes: React.ReactNode[] = [<D key="t">  {timing}</D>, <Gain key="g" gain={gain} />];
-  if (adds?.left != null) notes.push(<D key="u">  uses 1 of the {adds.left} adds left this matchup</D>);
+  const pos = f.valid_positions.filter((v) => ["PG", "SG", "SF", "PF", "C"].includes(v)).join("/");
   return {
-    head: `${x.teamName} · ${out ? "add and drop" : "add"} · ${from != null ? `scheduled for ${dayLabel(x, from)}` : "now"}`,
-    rows: <Tbl cols="1ch max-content max-content max-content" rows={rows} />,
-    notes,
+    plan: {
+      ...BLANK,
+      kind: "add",
+      team: x.teamName,
+      day: from != null ? dayLabel(x, from) : null,
+      scheduled: from != null,
+      add: { who: { name: f.name, nbaId: f.nba_player_id ?? null, espnId: f.player_id }, team: [pos, f.team].filter(Boolean).join(" · ") || null, ros: null, avg: null },
+      games,
+      lands: lands == null ? null : landsDow ?? "then",
+      drop: leaving ? planPlayer(leaving) : null,
+      timing,
+      gain: x.faGain(f, out?.id ?? NO_DROP, from),
+      addsLeft: adds?.left ?? null,
+    },
     send: () => (from != null ? sendSchedule(read, blockedOn, f, out?.id ?? null, from) : sendTransact(read, blockedOn, f.player_id, out?.id ?? null)),
   };
 }
 
-function planDrop(x: WeekShellInput, read: Read, p: ShellPlayer): WriteAnswer {
+function planDrop(x: WeekShellInput, read: Read, p: Named): PlanAnswer {
   const leaving = p.espnId != null ? x.roster.find((r) => r.id === p.espnId) : undefined;
   if (!leaving) return { error: `${p.name} isn't on your roster` };
   const why = x.dropReason(leaving.id);
   if (why) return { error: why };
-  const gain = x.dropGain(leaving.id);
-  const when = x.addFrom != null ? `made now: he plays out today and leaves from ${x.source.days[x.addFrom]?.dow ?? "next week"}` : "made now";
   return {
-    head: `${x.teamName} · drop · ${when}`,
-    rows: (
-      <Tbl
-        cols="1ch max-content max-content max-content"
-        rows={[
-          [
-            <Dn key="a">−</Dn>,
-            <PlayerName key="n" name={leaving.name} nbaId={leaving.nbaId} espnId={leaving.id} />,
-            <D key="p">{leaving.team}</D>,
-            <D key="g">{leaving.season != null ? `ROS ${num(leaving.season)} a game` : `${num(leaving.avg)} a game`}</D>,
-          ],
-        ]}
-      />
-    ),
-    notes: [<Gain key="g" gain={gain} />],
+    plan: {
+      ...BLANK,
+      kind: "drop",
+      team: x.teamName,
+      drop: planPlayer(leaving),
+      leaves: x.addFrom != null ? x.source.days[x.addFrom]?.dow ?? "next week" : null,
+      gain: x.dropGain(leaving.id),
+    },
     send: () => sendTransact(read, (y) => y.dropReason(leaving.id), null, leaving.id),
   };
 }
@@ -344,7 +328,7 @@ function planDrop(x: WeekShellInput, read: Read, p: ShellPlayer): WriteAnswer {
 /** Why the move would be refused now, asked again at the send; null when it still stands. */
 type Recheck = (x: WeekShellInput) => string | null;
 
-async function sendTransact(read: Read, recheck: Recheck, add: number | null, drop: number | null): Promise<WriteResult> {
+async function sendTransact(read: Read, recheck: Recheck, add: number | null, drop: number | null): Promise<Sent> {
   const x = read();
   if (!x) return CLOSED;
   const why = recheck(x);
@@ -359,7 +343,7 @@ async function sendTransact(read: Read, recheck: Recheck, add: number | null, dr
   return { ok: true, message: r.verified === false ? "sent; ESPN hasn't shown it yet, it is read again" : "ESPN made it" };
 }
 
-async function sendSchedule(read: Read, recheck: Recheck, fa: StreamerPlayer, drop: number | null, day: number): Promise<WriteResult> {
+async function sendSchedule(read: Read, recheck: Recheck, fa: StreamerPlayer, drop: number | null, day: number): Promise<Sent> {
   const x = read();
   if (!x) return CLOSED;
   const why = recheck(x);
@@ -375,7 +359,7 @@ async function sendSchedule(read: Read, recheck: Recheck, fa: StreamerPlayer, dr
 // Macros
 // ---------------------------------------------------------------------------
 
-function macroOf(x: WeekShellInput, m: Macro, day: number | null): MacroAnswer {
+function macroOf(x: WeekShellInput, m: MacroAsk, day: number | null): MacroAnswer {
   const d = day ?? x.todayDay ?? x.source.todayIndex;
   const label = d != null ? dayLabel(x, d) : "today";
   const mine = x.roster;
