@@ -105,6 +105,12 @@ describe("withVerdicts", () => {
     expect(mine(s, 5)).toBe(mine(src, 5));
   });
 
+  test("a player joining on a later day takes his verdicts too", () => {
+    const joining = { ...mine(src, 1), id: 7, nbaId: 107, games: src.mine[0].games.map((g, i) => (i === 2 ? g : null)) };
+    const s = withVerdicts({ ...src, arriving: [joining] }, [verdict(107, "2026-11-11", "out")]);
+    expect(s.arriving![0].games[2]).toMatchObject({ out: true, ruling: { verdict: "out" } });
+  });
+
   test("a game under way keeps playing, with the verdict beside it", () => {
     const live = { ...src, mine: src.mine.map((p) => (p.id === 1 ? { ...p, games: p.games.map((g, i) => (i === 1 && g ? { ...g, status: "live" as const } : g)) } : p)) };
     const s = withVerdicts(live, [verdict(101, "2026-11-10", "out")]);

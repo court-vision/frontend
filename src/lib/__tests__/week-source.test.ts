@@ -207,6 +207,12 @@ describe("each day's own ESPN roster", () => {
     expect(games[4]).toBeNull();
   });
 
+  test("one the week lists whom only a later day's board prices takes that board's average", () => {
+    // The week's days list him; neither the matchup nor today's board does, Thursday's board does.
+    const src = sourceFromApi({ week: F.weekOf({ mine: later }), live: F.live(F.current()), matchup: undefined, board: boards[F.TODAY], boards });
+    expect(src.mine.find((p) => p.id === pickup.id)?.avg).toBe(27.4);
+  });
+
   test("who is on the roster each day: today's board today, each later day's own from then", () => {
     expect(src.onRoster?.[F.TODAY]?.has(F.MINE[3].id)).toBe(true);
     expect(src.onRoster?.[3]?.has(F.MINE[3].id)).toBe(false);

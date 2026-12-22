@@ -590,6 +590,11 @@ export function buildWeekGrid({
   const irIds = new Set(
     (board?.players ?? []).filter((p) => p.lineup_slot_id === IR_SLOT_ID).map((p) => p.player_id)
   );
+  /** In IR on `day`: as ESPN has that day set (its own board, or carried), else as today's board has it. */
+  const inIrOn = (id: number, day: number) => {
+    const slot = asSetByDay[day]?.get(id);
+    return slot != null ? slot === IR_SLOT_ID : irIds.has(id);
+  };
 
   const eligibleOf = (p: SourcePlayer): number[] => {
     const b = boardById.get(p.id);
@@ -661,7 +666,7 @@ export function buildWeekGrid({
     const cands: PlanCandidate[] = [];
     const out = replacedOn(d.index);
     for (const p of poolOn(d.index)) {
-      if (p.id === out || irIds.has(p.id)) continue;
+      if (p.id === out || inIrOn(p.id, d.index)) continue;
       const g = p.games[d.index];
       if (!g || g.out || g.status === "final") continue;
       cands.push({ id: p.id, avg: avgOn(p, d.index), eligible: eligibleOf(p) });
@@ -675,7 +680,7 @@ export function buildWeekGrid({
     const capacity = (slot: number) => slots.find((x) => x.slotId === slot)?.count ?? 0;
     for (const p of poolOn(d.index)) {
       if (plan.has(p.id)) continue;
-      if (irIds.has(p.id)) {
+      if (inIrOn(p.id, d.index)) {
         plan.set(p.id, IR_SLOT_ID);
         continue;
       }
@@ -775,7 +780,18 @@ export function buildWeekGrid({
       rows.push({ ...rowFor(p, "player", null, "—"), later: true });
     }
   } else if (boardRows && viewBoard) {
-    for (const r of slotRows(viewBoard.board, viewBoard.staged)) {
+    // The day's lineup as it will stand: its own staged moves or the ones carried into it, with a
+    // previewed pickup seated (and anyone he moves).
+    const eff = dayAssign[viewDay];
+    const carried: Staged = eff
+      ? Object.fromEntries(
+          viewBoard.board.players.flatMap((p) => {
+            const slot = eff.get(p.player_id);
+            return slot != null && slot !== p.lineup_slot_id ? [[p.player_id, slot]] : [];
+          })
+        )
+      : viewBoard.staged;
+    for (const r of slotRows(viewBoard.board, carried)) {
       const p = r.player ? byId.get(r.player.player_id) : undefined;
       if (r.player && p) rows.push(rowFor(p, "player", r.slot_id, r.slot));
       // Empty active slots (and an empty IR spot) stay as rows, so they can be dropped onto.
@@ -802,11 +818,11 @@ export function buildWeekGrid({
       }
     }
     const benched = current
-      .filter((p) => !rows.some((r) => r.player?.id === p.id) && !irIds.has(p.id) && rostered(p.id, viewDay))
+      .filter((p) => !rows.some((r) => r.player?.id === p.id) && !inIrOn(p.id, viewDay) && rostered(p.id, viewDay))
       .sort((a, b) => Number(!!b.games[viewDay]) - Number(!!a.games[viewDay]) || b.avg - a.avg);
     for (const p of benched) rows.push(rowFor(p, "player", BENCH_SLOT_ID, "BE"));
-    for (const p of current.filter((x) => irIds.has(x.id))) rows.push(rowFor(p, "player", IR_SLOT_ID, "IR"));
-    for (const p of current.filter((x) => !irIds.has(x.id) && !rostered(x.id, viewDay))) {
+    for (const p of current.filter((x) => inIrOn(x.id, viewDay))) rows.push(rowFor(p, "player", IR_SLOT_ID, "IR"));
+    for (const p of current.filter((x) => !inIrOn(x.id, viewDay) && !rostered(x.id, viewDay))) {
       rows.push({ ...rowFor(p, "player", null, "—"), later: true });
     }
   }
@@ -851,8 +867,14 @@ export function buildWeekGrid({
       projected += expected(c, r.player, d);
     }
     if (d.kind === "past") {
+      // With no total from the API: every game that counted that day, whoever the selected day shows.
       const api = source.pastTotals.you[d.index];
-      const total = api ?? actual;
+      const total =
+        api ??
+        roster.reduce((s, p) => {
+          const c = cellFor(p, d);
+          return s + (c.counts && (c.state === "final" || c.state === "live") ? c.value ?? 0 : 0);
+        }, 0);
       return { actual: round1(total), projected: round1(total), starts: 0 };
     }
     return { actual: d.kind === "today" ? round1(actual) : null, projected: round1(projected), starts };
@@ -861,10 +883,17 @@ export function buildWeekGrid({
   const activeCount = slots.reduce((n, s) => n + s.count, 0);
   const opp: DayTotal[] = days.map((d) => {
     if (d.kind === "past") {
+      // With no total from the API: the active spots' points as the day stood (every rostered
+      // player's with no record), counting players who have left since.
       const api = source.pastTotals.opp[d.index];
+      const stood = source.pastLineups?.opp[d.index] ?? null;
       const total =
         api ??
-        source.opponents.reduce((s, o) => s + (o.games[d.index]?.fpts ?? 0), 0);
+        [...source.opponents, ...(source.gone?.opp ?? [])].reduce((s, o) => {
+          const slot = stood?.get(o.id);
+          if (stood && (slot == null || !isActiveSlot(slot))) return s;
+          return s + (o.games[d.index]?.fpts ?? 0);
+        }, 0);
       return { actual: round1(total), projected: round1(total), starts: 0 };
     }
     if (d.kind === "today") {
@@ -922,7 +951,7 @@ export function buildWeekGrid({
     const players = d.kind === "past" ? rosterOn(d.index) : poolOn(d.index).filter((p) => p.id !== replacedOn(d.index));
     const groups = new Map<number, SourcePlayer[]>();
     for (const p of players) {
-      const slot = assign.get(p.id) ?? (irIds.has(p.id) ? IR_SLOT_ID : BENCH_SLOT_ID);
+      const slot = assign.get(p.id) ?? (inIrOn(p.id, d.index) ? IR_SLOT_ID : BENCH_SLOT_ID);
       const list = groups.get(slot) ?? [];
       list.push(p);
       groups.set(slot, list);
@@ -1081,12 +1110,16 @@ function seatIncomingBest({ assign, incoming, roster, day, eligibleOf, slots, ir
     return g && !g.out && g.status === "scheduled" ? avgOn(p, day) : 0;
   };
 
+  // In IR on this day (one the day's lineup doesn't place: in IR today).
+  const inIr = (id: number) => {
+    const slot = assign.get(id);
+    return slot != null ? slot === IR_SLOT_ID : irIds.has(id);
+  };
   // Players who can move, and what the locked ones already hold.
-  const movers = [...roster.filter((p) => p.id !== incoming.replaces && !irIds.has(p.id) && !locked.has(p.id)), fa]
-    .filter((p) => p.id === fa.id || assign.get(p.id) !== IR_SLOT_ID);
+  const movers = [...roster.filter((p) => p.id !== incoming.replaces && !inIr(p.id) && !locked.has(p.id)), fa];
   const held = new Map<number, number>();
   for (const [id, slot] of assign) {
-    if (locked.has(id) && !irIds.has(id)) held.set(slot, (held.get(slot) ?? 0) + 1);
+    if (locked.has(id) && slot !== IR_SLOT_ID) held.set(slot, (held.get(slot) ?? 0) + 1);
   }
   const instances: number[] = [];
   for (const sl of slots) for (let k = held.get(sl.slotId) ?? 0; k < sl.count; k++) instances.push(sl.slotId);

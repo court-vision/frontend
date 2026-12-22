@@ -143,7 +143,12 @@ export function withVerdicts(source: WeekSource, verdicts: readonly Verdict[] | 
     return { ...p, games, ...(now ? { injury: statusOf(now.verdict, p.injury ?? null) } : {}) };
   };
 
-  return { ...source, mine: source.mine.map(overlay), opponents: source.opponents.map(overlay) };
+  return {
+    ...source,
+    mine: source.mine.map(overlay),
+    opponents: source.opponents.map(overlay),
+    ...(source.arriving ? { arriving: source.arriving.map(overlay) } : {}),
+  };
 }
 
 function monthDay(iso: string): string | null {

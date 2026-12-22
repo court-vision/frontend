@@ -448,6 +448,72 @@ describe("each day's own ESPN lineup", () => {
     expect(wedHart?.staged).toBe(true);
   });
 
+  test("a later day's roster column shows the move carried into it", () => {
+    const hart = board.players.find((p) => p.name === "Josh Hart")!.player_id;
+    const kessler = board.players.find((p) => p.name === "Walker Kessler")!.player_id;
+    const staged = { [kessler]: 11, [hart]: 12 };
+    const dayBoards = [null, { board, staged }, { board: wednesday, staged: {} }, { board: thursday, staged: {} }];
+    const { rows } = buildWeekGrid({ source, board, staged, dayBoards, incoming: null, viewDay: 2 });
+    const row = (id: number) => rows.find((r) => r.player?.id === id)!;
+    expect(row(hart)).toMatchObject({ slot: "BE", staged: true });
+    expect(row(kessler)).toMatchObject({ slot: "UT", staged: true });
+  });
+
+  test("a player back from IR on a later day keeps his spot when a free agent is previewed that day", () => {
+    // Hart plays Wednesday: in IR today, back in his spot on Wednesday's board.
+    const back = board.players.find((p) => p.name === "Josh Hart")!;
+    const bench = board.players.find((p) => p.lineup_slot_id === 12)!;
+    const inIr = { ...board, players: board.players.map((p) => (p.player_id === back.player_id ? { ...p, lineup_slot_id: 13 } : p)) };
+    const fa = DEMO_STREAMERS.find((s) => s.name === "Toumani Camara")!;
+    const dayBoards = [null, { board: inIr, staged: {} }, { board: wednesday, staged: {} }];
+    const grid = buildWeekGrid({
+      source,
+      board: inIr,
+      staged: {},
+      dayBoards,
+      incoming: { player: sourceFromStreamer(fa, DEMO_DAYS, demoSchedule(fa.team), 2), replaces: bench.player_id, from: 2 },
+      viewDay: today,
+    });
+    const { slots, seats } = grid.lineups;
+    expect(slots.filter((st) => isActiveSlot(st.slotId))).toHaveLength(source.activeSlotCount);
+    const active = seats[2].filter((st, i) => st && isActiveSlot(slots[i].slotId)).map((st) => st!.player.id);
+    expect(active).toHaveLength(source.activeSlotCount);
+    expect(active).toContain(back.player_id);
+  });
+
+  test("best mode sits a player in IR on a day ESPN has him there, though he is active today", () => {
+    const wed = 2;
+    const star = [...source.mine]
+      .filter((p) => p.games[wed] && board.players.find((b) => b.player_id === p.id && isActiveSlot(b.lineup_slot_id)))
+      .sort((a, b) => b.avg - a.avg)[0];
+    const hurt = demoBoard(undefined, "demo-1-2", wed, { [star.id]: 13 });
+    const dayBoards = [null, { board, staged: {} }, { board: hurt, staged: {} }];
+    const { slots, seats } = buildWeekGrid({ source, board, staged: {}, dayBoards, incoming: null, viewDay: today, mode: "best" }).lineups;
+    const seated = (d: number) => seats[d].filter((st, i) => st && isActiveSlot(slots[i].slotId)).map((st) => st!.player.id);
+    expect(seated(today)).toContain(star.id);
+    expect(seated(wed)).not.toContain(star.id);
+  });
+
+  test("a previewed pickup's day lists its roster as that day's lineup stands, everyone he moves included", () => {
+    const wed = 2;
+    const dayBoards = [null, { board, staged: {} }, { board: wednesday, staged: {} }];
+    let moved = 0;
+    for (const fa of DEMO_STREAMERS.slice(0, 8)) {
+      for (const out of board.players.filter((p) => p.lineup_slot_id !== 13)) {
+        const player = sourceFromStreamer(fa, DEMO_DAYS, demoSchedule(fa.team), wed);
+        const grid = buildWeekGrid({ source, board, staged: {}, dayBoards, incoming: { player, replaces: out.player_id, from: wed }, viewDay: wed });
+        const { slots, seats } = grid.lineups;
+        for (const row of grid.rows.filter((r) => r.kind === "player" && r.player && !r.outgoing)) {
+          const i = seats[wed].findIndex((st) => st?.player.id === row.player!.id);
+          if (i < 0) continue;
+          expect(row.slotId).toBe(slots[i].slotId);
+          if (row.slotId !== wednesday.players.find((p) => p.player_id === row.player!.id)?.lineup_slot_id) moved++;
+        }
+      }
+    }
+    expect(moved).toBeGreaterThan(0);
+  });
+
   test("a day autoslot holds keeps its own lineup, with nothing staged on it", () => {
     const hart = board.players.find((p) => p.name === "Josh Hart")!.player_id;
     const kessler = board.players.find((p) => p.name === "Walker Kessler")!.player_id;
@@ -603,6 +669,21 @@ describe("a day already played", () => {
     const onToday = buildWeekGrid({ source, board, staged: {}, incoming: null, viewDay: today });
     expect(grid.projected).toEqual(onToday.projected);
     expect(grid.you.map((t) => t.projected)).toEqual(onToday.you.map((t) => t.projected));
+  });
+
+  test("with no total from the API, a day's total is the games that counted, whichever day is shown", () => {
+    const untold = { ...source, pastTotals: { you: source.pastTotals.you.map(() => null), opp: source.pastTotals.opp.map(() => null) } };
+    for (const viewDay of [MON, today]) {
+      const grid = buildWeekGrid({ source: untold, board, staged: {}, incoming: null, viewDay });
+      // Thompson's 24.5 from his UT spot counts though he has left; Hart's 33.5 from the bench doesn't.
+      expect(grid.you[MON].actual).toBe(source.pastTotals.you[MON]);
+      // Theirs: only their active spots as the day stood.
+      expect(grid.opp[MON].actual).toBe(source.pastTotals.opp[MON]);
+    }
+    // A starter of theirs who has left since still counts.
+    const starter = untold.opponents.find((o) => o.active && o.games[MON]?.fpts)!;
+    const left = { ...untold, opponents: untold.opponents.filter((o) => o !== starter), gone: { ...untold.gone!, opp: [starter] } };
+    expect(buildWeekGrid({ source: left, board, staged: {}, incoming: null, viewDay: today }).opp[MON].actual).toBe(source.pastTotals.opp[MON]);
   });
 
   test("with no lineup on record it sits in today's spots and every game shows as counted", () => {

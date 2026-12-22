@@ -331,6 +331,9 @@ export function sourceFromApi({ week, live, matchup, board, boards }: SourceInpu
   // A roster player's price on each unplayed day, off that day's own board: what the pricing
   // engine expects him to score that night, his chance of playing counted. A day without a board
   // (or without a game for him) reads his per-game figure.
+  /** The latest unplayed day's board that lists him (a pickup ESPN has from a later day). */
+  const laterBoardEntry = (id: number) =>
+    rosterBoards.reduce<LineupPlayer | undefined>((found, b) => b?.players.find((p) => p.player_id === id) ?? found, undefined);
   const nightsOf = (id: number): Pick<SourcePlayer, "dayAvg"> => {
     const nights = rosterBoards.map((b) => b?.players.find((p) => p.player_id === id)?.live_night ?? null);
     return nights.some((n) => n != null) ? { dayAvg: nights } : {};
@@ -347,7 +350,7 @@ export function sourceFromApi({ week, live, matchup, board, boards }: SourceInpu
       name: b?.name ?? m?.name ?? w?.name ?? `Player ${id}`,
       team: b?.team ?? m?.team ?? w?.team ?? "",
       nbaId: b?.nba_player_id ?? m?.nba_player_id ?? w?.nba_player_id ?? null,
-      avg: b?.avg_points ?? m?.avg_points ?? 0,
+      avg: b?.avg_points ?? m?.avg_points ?? laterBoardEntry(id)?.avg_points ?? 0,
       ...nightsOf(id),
       season: b?.live_season ?? null,
       injury,
