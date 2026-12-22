@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { aiLocation, aiSearch, draftsRedirect, nextExpand, type AiLocation } from "../ai-desk";
+import { aiLocation, aiSearch, draftsRedirect, modelLabel, nextExpand, type AiLocation } from "../ai-desk";
 
 describe("the AI desk's URL", () => {
   test("reads the left pane, the open conversation and the day", () => {
@@ -54,5 +54,18 @@ describe("the AI desk's URL", () => {
     expect(nextExpand("none")).toBe("timeline");
     expect(nextExpand("timeline")).toBe("chat");
     expect(nextExpand("chat")).toBe("none");
+  });
+});
+
+describe("the model's name in the status line", () => {
+  test("reads as people say it", () => {
+    expect(modelLabel("claude-opus-5-6")).toBe("Opus 5.6");
+    expect(modelLabel("claude-opus-5")).toBe("Opus 5");
+    expect(modelLabel("claude-haiku-4-5-20251001")).toBe("Haiku 4.5");
+  });
+
+  test("an id of another shape shows as it is, and none shows nothing", () => {
+    expect(modelLabel("some-model")).toBe("some-model");
+    expect(modelLabel(undefined)).toBe("");
   });
 });
