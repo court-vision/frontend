@@ -83,3 +83,10 @@ export type AiExpand = "none" | "timeline" | "chat";
 export function nextExpand(e: AiExpand): AiExpand {
   return e === "none" ? "timeline" : e === "timeline" ? "chat" : "none";
 }
+
+/** The model's name as people say it, from the id the server reports: "claude-opus-5-6" is "Opus 5.6". An id of another shape shows as it is. */
+export function modelLabel(id: string | null | undefined): string {
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(id ?? "");
+  if (!m) return id ?? "";
+  return `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[3] ? `${m[2]}.${m[3]}` : m[2]}`;
+}
