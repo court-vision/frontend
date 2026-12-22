@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import type { LiveSheet, LiveSheetGame, LiveSheetLine } from "typestry/data-platform";
 import { gamesKeys } from "@/hooks/useGames";
 import { matchupKeys } from "@/hooks/useMatchup";
 import {
@@ -16,12 +17,9 @@ import {
   slateKey,
   type LeadersData,
   type WireDeps,
-  type WireGame,
-  type WireSheet,
   type WireSource,
 } from "../live-wire";
 import type { GamesOnDateData } from "@/types/games";
-import type { LivePlayerData } from "@/types/live";
 import type { LiveMatchupData } from "@/types/matchup";
 
 const DATE = "2026-12-11";
@@ -30,7 +28,7 @@ const LATE = "0022600401";
 const WEMBY = 1641705;
 const WEMBY_ESPN = 5104157;
 
-function line(over: Partial<LivePlayerData> = {}): LivePlayerData {
+function line(over: Partial<LiveSheetLine> = {}): LiveSheetLine {
   return {
     player_id: WEMBY, espn_id: WEMBY_ESPN, player_name: "Victor Wembanyama", game_id: SPURS, game_date: DATE,
     game_status: 2, period: 3, game_clock: "PT08M12.00S", fpts: 41, pts: 22, reb: 9, ast: 3, stl: 1, blk: 4, tov: 2,
@@ -39,17 +37,17 @@ function line(over: Partial<LivePlayerData> = {}): LivePlayerData {
   };
 }
 
-const fox = (over: Partial<LivePlayerData> = {}) =>
+const fox = (over: Partial<LiveSheetLine> = {}) =>
   line({ player_id: 1628368, espn_id: 4066259, player_name: "De'Aaron Fox", fpts: 25, ...over });
 
-function game(over: Partial<WireGame> = {}): WireGame {
+function game(over: Partial<LiveSheetGame> = {}): LiveSheetGame {
   return {
     game_id: SPURS, home_team: "SAS", away_team: "DAL", home_score: 61, away_score: 58, period: 3,
     game_clock: "PT08M12.00S", game_status: 2, captured_at: "2026-12-12T01:30:00.100000", ...over,
   };
 }
 
-function sheet(over: Partial<WireSheet> = {}): WireSheet {
+function sheet(over: Partial<LiveSheet> = {}): LiveSheet {
   return { game_date: DATE, written_at: "2026-12-12T01:30:00.250000", games: [game()], lines: [line(), fox()], ...over };
 }
 
@@ -282,7 +280,7 @@ describe("LiveWire", () => {
     expect(h.client.getQueryData<GamesOnDateData>(slateKey(DATE))!.games[0].home_score).toBe(63);
     expect([mine(), theirs()]).toEqual([1, 0]); // Fox is on neither
 
-    src.emit("final", { game_date: DATE, game_id: SPURS });
+    src.emit("final", sheet({ games: [game({ game_status: 3 })], lines: [] }));
     await settle();
     expect(slateReads()).toBe(1); // the server's own final word on the game
   });
