@@ -1055,7 +1055,7 @@ export interface paths {
         put?: never;
         /**
          * Redact Questions
-         * @description cron-runner's question-retention job, once a day: the text and context of AI questions older
+         * @description gofer's question-retention job, once a day: the text and context of AI questions older
          *     than 90 days are nulled (services/ai/questions.py). A sweep that fails answers 500, so the job is
          *     reported failed; the next day's tries again.
          */
@@ -1153,7 +1153,7 @@ export interface paths {
          * Run Asks
          * @description The asks that fell due: start each one's check-in (services/ai/asks.py).
          *
-         *     cron-runner's dime-asks job calls it at an ask's time with its due event (ask.due {asks},
+         *     gofer's dime-asks job calls it at an ask's time with its due event (ask.due {asks},
          *     migration 0070); one not due yet goes back on the bus. One per team a call: a team with a check-in
          *     running keeps its ask waiting until that check-in ends (which puts it back on the bus), and one an
          *     hour past its time is missed. A hand call with no body takes every due ask, after failing the
@@ -1181,7 +1181,7 @@ export interface paths {
          * Run Checkins
          * @description Dime's check-in schedule (services/ai/checkins.py): start what is due on the teams named.
          *
-         *     cron-runner's dime-checkins job calls it with due events (migration 0070): checkin.due {teams}
+         *     gofer's dime-checkins job calls it with due events (migration 0070): checkin.due {teams}
          *     when a switched-on team's next look comes (a check-in opening, or one due once the team's running
          *     check-in is through), checkin.stale {checkins} when a running check-in outlives its turn (its
          *     process died: it is failed, which frees its team), and schedule.changed, which looks at every
@@ -1235,7 +1235,7 @@ export interface paths {
         put?: never;
         /**
          * Dime Events
-         * @description cron-runner's dime-events job: news.stored and verdict.reaction events become Dime's events
+         * @description gofer's dime-events job: news.stored and verdict.reaction events become Dime's events
          *     (services/event_jobs.py). An event sent twice records nothing new.
          */
         post: operations["dime_events_v1_internal_jobs_events_dime_post"];
@@ -1256,7 +1256,7 @@ export interface paths {
         put?: never;
         /**
          * Late Scratch Events
-         * @description cron-runner's late-scratch job: each change a verdict.reaction event carries is answered on every
+         * @description gofer's late-scratch job: each change a verdict.reaction event carries is answered on every
          *     team at notify or act, in the order the verdicts changed, and the owner emailed what it did or
          *     suggests (services/event_jobs.py). Each change is answered once, however often the event is sent.
          *     Answers 500 when a change's answer raised, so the events are sent again; the rest stay answered.
@@ -1307,7 +1307,7 @@ export interface paths {
          *
          *     Until the trigger runner's step 3 the data platform's scheduled-pickups pipeline
          *     called this every minute and emailed the outcomes. Hand calls should use /pickups/run, which
-         *     is what cron-runner calls and emails the outcomes too; this route stays for a run that
+         *     is what gofer calls and emails the outcomes too; this route stays for a run that
          *     must email no one. Each row's outcome is reported in
          *     `data.results`, never raised: executed, skipped (the player is gone — the
          *     no-op), failed, expired, or deferred (a lock, a waiver period or a writer
@@ -1334,7 +1334,7 @@ export interface paths {
         put?: never;
         /**
          * Run Pickups
-         * @description The scheduled-pickups executor (services/clock_jobs.py). cron-runner calls it when a pickup or a
+         * @description The scheduled-pickups executor (services/clock_jobs.py). gofer calls it when a pickup or a
          *     stream lane decision falls due, with the due events (pickup.due {pickups}, lane.due {lanes},
          *     migration 0069) in the body: the lane decisions and rows named are made (as /pickups/execute
          *     does), and one not due yet is put back on the bus at its time. A hand call with no body takes
@@ -8742,7 +8742,7 @@ export interface components {
         };
         /**
          * EventsReq
-         * @description POST body of an event job. cron-runner sends at most 200 events a call.
+         * @description POST body of an event job. gofer sends at most 200 events a call.
          */
         EventsReq: {
             /** Events */
@@ -12028,7 +12028,7 @@ export interface components {
         /**
          * PickupExecuteReq
          * @description Without ids, the run takes every due row and lane decision, up to `limit` of each. With ids
-         *     (cron-runner's due events, migration 0069), it takes the rows and lanes named and nothing else:
+         *     (gofer's due events, migration 0069), it takes the rows and lanes named and nothing else:
          *     each that is due is made, and one that is not due yet is put back on the bus at its own time.
          */
         PickupExecuteReq: {
@@ -12122,7 +12122,7 @@ export interface components {
         };
         /**
          * PickupRunData
-         * @description cron-runner's scheduled-pickups run (POST /jobs/pickups/run): whether anything was due, and if
+         * @description gofer's scheduled-pickups run (POST /jobs/pickups/run): whether anything was due, and if
          *     so the run's results and lane notices, as /pickups/execute answers them, and the emails sent.
          */
         PickupRunData: {

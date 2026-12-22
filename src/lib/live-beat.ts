@@ -2,7 +2,7 @@
  * Reading live stats just after they are written.
  *
  * The live pipeline writes tonight's box scores every 15 seconds on the clock
- * (cron-runner's live-stats job, at :00, :15, :30 and :45; a run takes about a
+ * (gofer's live-stats job, at :00, :15, :30 and :45; a run takes about a
  * second). A screen that polls every 15 s on a timer of its own reads each
  * write anywhere from at once to 15 s after it landed: 7.5 s late on average,
  * so a stat the pipeline had within 15 s can be 30 s old on screen.
@@ -32,7 +32,7 @@
  */
 import { wireLive } from "@/lib/live-wire";
 
-/** cron-runner's live-stats schedule: one write every 15 s while games are on. */
+/** gofer's live-stats schedule: one write every 15 s while games are on. */
 export const LIVE_TICK = 15_000;
 /** How long after a write is due it is read: a run's writes land within about a second of each other. */
 export const WRITE_MARGIN = 1_000;

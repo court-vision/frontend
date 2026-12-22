@@ -14406,7 +14406,7 @@
         "type": "object"
       },
       "EventsReq": {
-        "description": "POST body of an event job. cron-runner sends at most 200 events a call.",
+        "description": "POST body of an event job. gofer sends at most 200 events a call.",
         "properties": {
           "events": {
             "items": {
@@ -24128,7 +24128,7 @@
         "type": "object"
       },
       "PickupExecuteReq": {
-        "description": "Without ids, the run takes every due row and lane decision, up to `limit` of each. With ids\n(cron-runner's due events, migration 0069), it takes the rows and lanes named and nothing else:\neach that is due is made, and one that is not due yet is put back on the bus at its own time.",
+        "description": "Without ids, the run takes every due row and lane decision, up to `limit` of each. With ids\n(gofer's due events, migration 0069), it takes the rows and lanes named and nothing else:\neach that is due is made, and one that is not due yet is put back on the bus at its own time.",
         "properties": {
           "lane_ids": {
             "anyOf": [
@@ -24451,7 +24451,7 @@
         "type": "object"
       },
       "PickupRunData": {
-        "description": "cron-runner's scheduled-pickups run (POST /jobs/pickups/run): whether anything was due, and if\nso the run's results and lane notices, as /pickups/execute answers them, and the emails sent.",
+        "description": "gofer's scheduled-pickups run (POST /jobs/pickups/run): whether anything was due, and if\nso the run's results and lane notices, as /pickups/execute answers them, and the emails sent.",
         "properties": {
           "due": {
             "default": 0,
@@ -36683,7 +36683,7 @@
     },
     "/v1/internal/jobs/ai/questions/redact": {
       "post": {
-        "description": "cron-runner's question-retention job, once a day: the text and context of AI questions older\nthan 90 days are nulled (services/ai/questions.py). A sweep that fails answers 500, so the job is\nreported failed; the next day's tries again.",
+        "description": "gofer's question-retention job, once a day: the text and context of AI questions older\nthan 90 days are nulled (services/ai/questions.py). A sweep that fails answers 500, so the job is\nreported failed; the next day's tries again.",
         "operationId": "redact_questions_v1_internal_jobs_ai_questions_redact_post",
         "responses": {
           "200": {
@@ -36837,7 +36837,7 @@
     },
     "/v1/internal/jobs/asks/run": {
       "post": {
-        "description": "The asks that fell due: start each one's check-in (services/ai/asks.py).\n\ncron-runner's dime-asks job calls it at an ask's time with its due event (ask.due {asks},\nmigration 0070); one not due yet goes back on the bus. One per team a call: a team with a check-in\nrunning keeps its ask waiting until that check-in ends (which puts it back on the bus), and one an\nhour past its time is missed. A hand call with no body takes every due ask, after failing the\ncheck-ins left running by a dead process. The check-ins run on here after the response, so this\nanswers in a second or two. (Until the trigger runner's step 4 the job asked every minute, and\nuntil step 3 through the data platform.)",
+        "description": "The asks that fell due: start each one's check-in (services/ai/asks.py).\n\ngofer's dime-asks job calls it at an ask's time with its due event (ask.due {asks},\nmigration 0070); one not due yet goes back on the bus. One per team a call: a team with a check-in\nrunning keeps its ask waiting until that check-in ends (which puts it back on the bus), and one an\nhour past its time is missed. A hand call with no body takes every due ask, after failing the\ncheck-ins left running by a dead process. The check-ins run on here after the response, so this\nanswers in a second or two. (Until the trigger runner's step 4 the job asked every minute, and\nuntil step 3 through the data platform.)",
         "operationId": "run_asks_v1_internal_jobs_asks_run_post",
         "requestBody": {
           "content": {
@@ -36891,7 +36891,7 @@
     },
     "/v1/internal/jobs/checkins/run": {
       "post": {
-        "description": "Dime's check-in schedule (services/ai/checkins.py): start what is due on the teams named.\n\ncron-runner's dime-checkins job calls it with due events (migration 0070): checkin.due {teams}\nwhen a switched-on team's next look comes (a check-in opening, or one due once the team's running\ncheck-in is through), checkin.stale {checkins} when a running check-in outlives its turn (its\nprocess died: it is failed, which frees its team), and schedule.changed, which looks at every\nteam. Each team looked at gets at most one check-in, one at a time; a window that closed before\nits check-in could run is recorded as missed, and its next look is written. A hand call with no\nbody looks at every switched-on team. The check-ins run on here after the response, as detached\nturns, so this answers in a second or two. (Until the trigger runner's step 4 the job ticked every\nquarter hour, and until step 3 through the data platform.)",
+        "description": "Dime's check-in schedule (services/ai/checkins.py): start what is due on the teams named.\n\ngofer's dime-checkins job calls it with due events (migration 0070): checkin.due {teams}\nwhen a switched-on team's next look comes (a check-in opening, or one due once the team's running\ncheck-in is through), checkin.stale {checkins} when a running check-in outlives its turn (its\nprocess died: it is failed, which frees its team), and schedule.changed, which looks at every\nteam. Each team looked at gets at most one check-in, one at a time; a window that closed before\nits check-in could run is recorded as missed, and its next look is written. A hand call with no\nbody looks at every switched-on team. The check-ins run on here after the response, as detached\nturns, so this answers in a second or two. (Until the trigger runner's step 4 the job ticked every\nquarter hour, and until step 3 through the data platform.)",
         "operationId": "run_checkins_v1_internal_jobs_checkins_run_post",
         "requestBody": {
           "content": {
@@ -36992,7 +36992,7 @@
     },
     "/v1/internal/jobs/events/dime": {
       "post": {
-        "description": "cron-runner's dime-events job: news.stored and verdict.reaction events become Dime's events\n(services/event_jobs.py). An event sent twice records nothing new.",
+        "description": "gofer's dime-events job: news.stored and verdict.reaction events become Dime's events\n(services/event_jobs.py). An event sent twice records nothing new.",
         "operationId": "dime_events_v1_internal_jobs_events_dime_post",
         "requestBody": {
           "content": {
@@ -37039,7 +37039,7 @@
     },
     "/v1/internal/jobs/events/late-scratch": {
       "post": {
-        "description": "cron-runner's late-scratch job: each change a verdict.reaction event carries is answered on every\nteam at notify or act, in the order the verdicts changed, and the owner emailed what it did or\nsuggests (services/event_jobs.py). Each change is answered once, however often the event is sent.\nAnswers 500 when a change's answer raised, so the events are sent again; the rest stay answered.",
+        "description": "gofer's late-scratch job: each change a verdict.reaction event carries is answered on every\nteam at notify or act, in the order the verdicts changed, and the owner emailed what it did or\nsuggests (services/event_jobs.py). Each change is answered once, however often the event is sent.\nAnswers 500 when a change's answer raised, so the events are sent again; the rest stay answered.",
         "operationId": "late_scratch_events_v1_internal_jobs_events_late_scratch_post",
         "requestBody": {
           "content": {
@@ -37143,7 +37143,7 @@
     },
     "/v1/internal/jobs/pickups/execute": {
       "post": {
-        "description": "Attempt every scheduled pickup that is due, up to `limit` rows (or only the rows and lanes\nnamed in `pickup_ids` / `lane_ids`), and email no one.\n\nUntil the trigger runner's step 3 the data platform's scheduled-pickups pipeline\ncalled this every minute and emailed the outcomes. Hand calls should use /pickups/run, which\nis what cron-runner calls and emails the outcomes too; this route stays for a run that\nmust email no one. Each row's outcome is reported in\n`data.results`, never raised: executed, skipped (the player is gone \u2014 the\nno-op), failed, expired, or deferred (a lock, a waiver period or a writer\noutage; the row waits for `next_attempt_at`). A write is sent at most once:\none that got no answer is settled by the next attempt from the board alone\n(executed, or failed `interrupted`). With roster writes switched off nothing\nis attempted and due rows are pushed back ten minutes.",
+        "description": "Attempt every scheduled pickup that is due, up to `limit` rows (or only the rows and lanes\nnamed in `pickup_ids` / `lane_ids`), and email no one.\n\nUntil the trigger runner's step 3 the data platform's scheduled-pickups pipeline\ncalled this every minute and emailed the outcomes. Hand calls should use /pickups/run, which\nis what gofer calls and emails the outcomes too; this route stays for a run that\nmust email no one. Each row's outcome is reported in\n`data.results`, never raised: executed, skipped (the player is gone \u2014 the\nno-op), failed, expired, or deferred (a lock, a waiver period or a writer\noutage; the row waits for `next_attempt_at`). A write is sent at most once:\none that got no answer is settled by the next attempt from the board alone\n(executed, or failed `interrupted`). With roster writes switched off nothing\nis attempted and due rows are pushed back ten minutes.",
         "operationId": "execute_pickups_v1_internal_jobs_pickups_execute_post",
         "requestBody": {
           "content": {
@@ -37190,7 +37190,7 @@
     },
     "/v1/internal/jobs/pickups/run": {
       "post": {
-        "description": "The scheduled-pickups executor (services/clock_jobs.py). cron-runner calls it when a pickup or a\nstream lane decision falls due, with the due events (pickup.due {pickups}, lane.due {lanes},\nmigration 0069) in the body: the lane decisions and rows named are made (as /pickups/execute\ndoes), and one not due yet is put back on the bus at its time. A hand call with no body takes\nevery due one, up to `limit` (one query when none is). Each owner is emailed what became of\ntheirs: a settled pickup, a lane that paused or missed a day (a desk-only lane emails nothing; a\ndeferred row waits silently, its new time its next event).",
+        "description": "The scheduled-pickups executor (services/clock_jobs.py). gofer calls it when a pickup or a\nstream lane decision falls due, with the due events (pickup.due {pickups}, lane.due {lanes},\nmigration 0069) in the body: the lane decisions and rows named are made (as /pickups/execute\ndoes), and one not due yet is put back on the bus at its time. A hand call with no body takes\nevery due one, up to `limit` (one query when none is). Each owner is emailed what became of\ntheirs: a settled pickup, a lane that paused or missed a day (a desk-only lane emails nothing; a\ndeferred row waits silently, its new time its next event).",
         "operationId": "run_pickups_v1_internal_jobs_pickups_run_post",
         "parameters": [
           {
