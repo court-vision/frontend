@@ -460,7 +460,8 @@ describe("each day's own ESPN lineup", () => {
   });
 
   test("a player back from IR on a later day keeps his spot when a free agent is previewed that day", () => {
-    const back = board.players.find((p) => p.lineup_slot_id === UT)!;
+    // Hart plays Wednesday: in IR today, back in his spot on Wednesday's board.
+    const back = board.players.find((p) => p.name === "Josh Hart")!;
     const bench = board.players.find((p) => p.lineup_slot_id === 12)!;
     const inIr = { ...board, players: board.players.map((p) => (p.player_id === back.player_id ? { ...p, lineup_slot_id: 13 } : p)) };
     const fa = DEMO_STREAMERS.find((s) => s.name === "Toumani Camara")!;
@@ -477,7 +478,40 @@ describe("each day's own ESPN lineup", () => {
     expect(slots.filter((st) => isActiveSlot(st.slotId))).toHaveLength(source.activeSlotCount);
     const active = seats[2].filter((st, i) => st && isActiveSlot(slots[i].slotId)).map((st) => st!.player.id);
     expect(active).toHaveLength(source.activeSlotCount);
-    expect(seats[2].map((st) => st?.player.id)).toContain(back.player_id);
+    expect(active).toContain(back.player_id);
+  });
+
+  test("best mode sits a player in IR on a day ESPN has him there, though he is active today", () => {
+    const wed = 2;
+    const star = [...source.mine]
+      .filter((p) => p.games[wed] && board.players.find((b) => b.player_id === p.id && isActiveSlot(b.lineup_slot_id)))
+      .sort((a, b) => b.avg - a.avg)[0];
+    const hurt = demoBoard(undefined, "demo-1-2", wed, { [star.id]: 13 });
+    const dayBoards = [null, { board, staged: {} }, { board: hurt, staged: {} }];
+    const { slots, seats } = buildWeekGrid({ source, board, staged: {}, dayBoards, incoming: null, viewDay: today, mode: "best" }).lineups;
+    const seated = (d: number) => seats[d].filter((st, i) => st && isActiveSlot(slots[i].slotId)).map((st) => st!.player.id);
+    expect(seated(today)).toContain(star.id);
+    expect(seated(wed)).not.toContain(star.id);
+  });
+
+  test("a previewed pickup's day lists its roster as that day's lineup stands, everyone he moves included", () => {
+    const wed = 2;
+    const dayBoards = [null, { board, staged: {} }, { board: wednesday, staged: {} }];
+    let moved = 0;
+    for (const fa of DEMO_STREAMERS.slice(0, 8)) {
+      for (const out of board.players.filter((p) => p.lineup_slot_id !== 13)) {
+        const player = sourceFromStreamer(fa, DEMO_DAYS, demoSchedule(fa.team), wed);
+        const grid = buildWeekGrid({ source, board, staged: {}, dayBoards, incoming: { player, replaces: out.player_id, from: wed }, viewDay: wed });
+        const { slots, seats } = grid.lineups;
+        for (const row of grid.rows.filter((r) => r.kind === "player" && r.player && !r.outgoing)) {
+          const i = seats[wed].findIndex((st) => st?.player.id === row.player!.id);
+          if (i < 0) continue;
+          expect(row.slotId).toBe(slots[i].slotId);
+          if (row.slotId !== wednesday.players.find((p) => p.player_id === row.player!.id)?.lineup_slot_id) moved++;
+        }
+      }
+    }
+    expect(moved).toBeGreaterThan(0);
   });
 
   test("a day autoslot holds keeps its own lineup, with nothing staged on it", () => {

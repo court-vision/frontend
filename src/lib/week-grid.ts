@@ -590,6 +590,11 @@ export function buildWeekGrid({
   const irIds = new Set(
     (board?.players ?? []).filter((p) => p.lineup_slot_id === IR_SLOT_ID).map((p) => p.player_id)
   );
+  /** In IR on `day`: as ESPN has that day set (its own board, or carried), else as today's board has it. */
+  const inIrOn = (id: number, day: number) => {
+    const slot = asSetByDay[day]?.get(id);
+    return slot != null ? slot === IR_SLOT_ID : irIds.has(id);
+  };
 
   const eligibleOf = (p: SourcePlayer): number[] => {
     const b = boardById.get(p.id);
@@ -661,7 +666,7 @@ export function buildWeekGrid({
     const cands: PlanCandidate[] = [];
     const out = replacedOn(d.index);
     for (const p of poolOn(d.index)) {
-      if (p.id === out || irIds.has(p.id)) continue;
+      if (p.id === out || inIrOn(p.id, d.index)) continue;
       const g = p.games[d.index];
       if (!g || g.out || g.status === "final") continue;
       cands.push({ id: p.id, avg: avgOn(p, d.index), eligible: eligibleOf(p) });
@@ -675,7 +680,7 @@ export function buildWeekGrid({
     const capacity = (slot: number) => slots.find((x) => x.slotId === slot)?.count ?? 0;
     for (const p of poolOn(d.index)) {
       if (plan.has(p.id)) continue;
-      if (irIds.has(p.id)) {
+      if (inIrOn(p.id, d.index)) {
         plan.set(p.id, IR_SLOT_ID);
         continue;
       }
@@ -775,8 +780,9 @@ export function buildWeekGrid({
       rows.push({ ...rowFor(p, "player", null, "—"), later: true });
     }
   } else if (boardRows && viewBoard) {
-    // The day's lineup as it will stand: its own staged moves, or the ones carried into it.
-    const eff = asSetByDay[viewDay];
+    // The day's lineup as it will stand: its own staged moves or the ones carried into it, with a
+    // previewed pickup seated (and anyone he moves).
+    const eff = dayAssign[viewDay];
     const carried: Staged = eff
       ? Object.fromEntries(
           viewBoard.board.players.flatMap((p) => {
@@ -812,11 +818,11 @@ export function buildWeekGrid({
       }
     }
     const benched = current
-      .filter((p) => !rows.some((r) => r.player?.id === p.id) && !irIds.has(p.id) && rostered(p.id, viewDay))
+      .filter((p) => !rows.some((r) => r.player?.id === p.id) && !inIrOn(p.id, viewDay) && rostered(p.id, viewDay))
       .sort((a, b) => Number(!!b.games[viewDay]) - Number(!!a.games[viewDay]) || b.avg - a.avg);
     for (const p of benched) rows.push(rowFor(p, "player", BENCH_SLOT_ID, "BE"));
-    for (const p of current.filter((x) => irIds.has(x.id))) rows.push(rowFor(p, "player", IR_SLOT_ID, "IR"));
-    for (const p of current.filter((x) => !irIds.has(x.id) && !rostered(x.id, viewDay))) {
+    for (const p of current.filter((x) => inIrOn(x.id, viewDay))) rows.push(rowFor(p, "player", IR_SLOT_ID, "IR"));
+    for (const p of current.filter((x) => !inIrOn(x.id, viewDay) && !rostered(x.id, viewDay))) {
       rows.push({ ...rowFor(p, "player", null, "—"), later: true });
     }
   }
@@ -945,7 +951,7 @@ export function buildWeekGrid({
     const players = d.kind === "past" ? rosterOn(d.index) : poolOn(d.index).filter((p) => p.id !== replacedOn(d.index));
     const groups = new Map<number, SourcePlayer[]>();
     for (const p of players) {
-      const slot = assign.get(p.id) ?? (irIds.has(p.id) ? IR_SLOT_ID : BENCH_SLOT_ID);
+      const slot = assign.get(p.id) ?? (inIrOn(p.id, d.index) ? IR_SLOT_ID : BENCH_SLOT_ID);
       const list = groups.get(slot) ?? [];
       list.push(p);
       groups.set(slot, list);
