@@ -106,7 +106,15 @@ async function start(el: HTMLElement): Promise<Screen> {
       write: (codes: string) => term.write(codes),
       call: (kind: string, args: string) =>
         deps
-          ? answer(kind, JSON.parse(args) as Record<string, unknown>, { ...deps, event: (stream, e) => shell.event(stream, JSON.stringify(e)) })
+          ? answer(kind, JSON.parse(args) as Record<string, unknown>, {
+              ...deps,
+              event: (stream, e) => shell.event(stream, JSON.stringify(e)),
+              // A screen reader hears what is written: not the cat's every step, which would also
+              // use up what it is told before the answer comes.
+              moving: (on) => {
+                term.options.screenReaderMode = !on;
+              },
+            })
           : Promise.resolve(JSON.stringify({ err: { message: "the pane is closed" } })),
     }
   );
