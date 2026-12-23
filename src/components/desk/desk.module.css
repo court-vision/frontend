@@ -2955,6 +2955,32 @@ button.menuItem:hover:not(:disabled) {
   vertical-align: middle;
 }
 
+/* ---------------------------------------------------------------- tooltips */
+
+/* The app's one tooltip (Tooltip.tsx), shown for every `title`: a menu's finish at a caption's size, over
+   everything, dialogs included. The script places it; lines in the text are kept. */
+.tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 100;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 7px 10px 8px;
+  border-radius: calc(6px * var(--round, 1));
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  white-space: pre-line;
+  pointer-events: none;
+  animation: fadeIn 90ms ease-out;
+}
+
 /* ---------------------------------------------------------------- toasts */
 
 .toast {
@@ -3026,6 +3052,7 @@ button.menuItem:hover:not(:disabled) {
   .liveDot,
   .skel,
   .menu,
+  .tip,
   .dialog,
   .paletteDrawer,
   .overlay {
