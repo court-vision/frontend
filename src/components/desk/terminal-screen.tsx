@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ITheme, Terminal as XTerm } from "@xterm/xterm";
 import type { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
+import { toast } from "sonner";
 import type { WebShell } from "@/lib/cv-terminal/cv_terminal";
 import { CV_TERMINAL_WASM } from "@/lib/cv-terminal/wasm";
 import { zoneName } from "@/lib/local-time";
@@ -149,7 +150,9 @@ function follow(text: string) {
       const espnId = url.searchParams.get("espn");
       return openPlayer(espnId ? Number(espnId) : null, Number(url.searchParams.get("p")), deps);
     }
-    deps.push(`${url.pathname}${url.search}`);
+    // The demo stays the demo, its team with it.
+    const demo = deps.demo ? (url.search ? "&demo" : "?demo") : "";
+    deps.push(`${url.pathname}${url.search}${demo}`);
   });
 }
 
@@ -259,6 +262,14 @@ export default function TerminalScreen({
   useEffect(() => {
     if (ready && focusTick !== mountTick.current) ready.term.focus();
   }, [focusTick, ready]);
+  // A line a page asked for: on the prompt, not run. Something in front (a command, a view, a y/N)
+  // keeps it, so it is said rather than typed later into whatever comes next.
+  const toType = useTerminal((s) => s.toType);
+  useEffect(() => {
+    if (!ready || toType == null) return;
+    if (!ready.shell.put(toType.line, toType.team)) toast("The terminal is busy: finish what is in it first, or stop it with ⌃C.");
+    useTerminal.getState().typed();
+  }, [ready, toType]);
   // A pane that goes while it has the keyboard, the pane staying open (a desk drawn again once it has
   // loaded, `nav` to another desk, the dock moved), hands the keyboard to the next one. Before React
   // takes the emulator out of the page, while the keyboard is still in it.

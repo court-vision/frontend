@@ -127,6 +127,8 @@ interface TerminalStore {
   pages: Array<{ key: string; page: PageContext }>;
   /** The full-pane view open in the shell (`view wemby`): what it shows. Null at the prompt. */
   viewTitle: string | null;
+  /** A line a page asked for on the prompt (the CLI docs' "Try it"), until the shell has it. */
+  toType: { line: string; team: boolean } | null;
   setOpen: (open: boolean) => void;
   focus: () => void;
   setFocused: (focused: boolean) => void;
@@ -146,6 +148,13 @@ interface TerminalStore {
   registerPage: (key: string, page: PageContext) => void;
   unregisterPage: (key: string) => void;
   setViewTitle: (title: string | null) => void;
+  /**
+   * Opens the terminal with a line typed on its prompt and not run: whoever asked for it reads it and presses ⏎.
+   * `team`: the line needs a team's folder, so a prompt outside one goes into one first.
+   */
+  typeLine: (line: string, team?: boolean) => void;
+  /** The shell has the line, or couldn't take it. */
+  typed: () => void;
 }
 
 /**
@@ -173,7 +182,8 @@ export const useTerminal = create<TerminalStore>()(
       pendingDay: null,
       pages: [],
       viewTitle: null,
-      setOpen: (open) => set((s) => (open ? { open, focusTick: s.focusTick + 1, focusNext: true } : { open, focused: false })),
+      toType: null,
+      setOpen: (open) => set((s) => (open ? { open, focusTick: s.focusTick + 1, focusNext: true } : { open, focused: false, toType: null })),
       focus: () => set((s) => ({ focusTick: s.focusTick + 1 })),
       setFocused: (focused) => set({ focused }),
       setFocusNext: (focusNext) => set({ focusNext }),
@@ -190,6 +200,8 @@ export const useTerminal = create<TerminalStore>()(
       registerPage: (key, page) => set((s) => ({ pages: [...s.pages.filter((c) => c.key !== key), { key, page }] })),
       unregisterPage: (key) => set((s) => ({ pages: s.pages.filter((c) => c.key !== key) })),
       setViewTitle: (viewTitle) => set({ viewTitle }),
+      typeLine: (line, team = false) => set((s) => ({ toType: { line, team }, focusTick: s.focusTick + 1, ...(s.open ? {} : { open: true, focusNext: true }) })),
+      typed: () => set({ toType: null }),
     }),
     {
       name: "cv.terminal",

@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Database, ExternalLink, KeyRound, Play } from "lucide-react";
+import { BookOpen, Database, ExternalLink, KeyRound, Play, SquareTerminal } from "lucide-react";
 import { API_BASE } from "@/endpoints";
 import type { HealthBody } from "@/lib/health";
 import { curlFor } from "@/lib/openapi";
@@ -29,7 +29,7 @@ export function Overview({ health, healthError, opCount, keyCount, signedIn, dem
       <div className={s.hero}>
         <span className={s.heroTitle}>Developer</span>
         <span className={s.heroSub}>
-          Court Vision is a data product first. Everything the desks show comes from a public API with no key and no account, and the tables behind it can be queried directly. This desk is the reference, a place to try requests, your keys, and the query builder.
+          Court Vision is a data product first. Everything the desks show comes from a public API with no key and no account, and the tables behind it can be queried directly. This desk is the reference, a place to try requests, your keys, the query builder, and the docs for the command line.
         </span>
         <div className={s.cards} style={{ marginTop: 12 }}>
           <button type="button" className={s.navCard} onClick={() => go("reference")}>
@@ -55,6 +55,12 @@ export function Overview({ health, healthError, opCount, keyCount, signedIn, dem
               <Database size={14} className={dk.chev} /> Query
             </span>
             <span className={s.navCardText}>SQLMate: pick tables and columns, filter, order, run. Joins are resolved for you; results export or save.</span>
+          </button>
+          <button type="button" className={s.navCard} onClick={() => go("cli")}>
+            <span className={s.navCardTitle}>
+              <SquareTerminal size={14} className={dk.chev} /> CLI
+            </span>
+            <span className={s.navCardText}>Your team by command: in the app&apos;s terminal, or as cv on your computer. Every command, with examples you can try.</span>
           </button>
         </div>
       </div>

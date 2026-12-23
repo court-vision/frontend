@@ -168,7 +168,7 @@ Change `true` to `false` to point at a local backend instance running on port 80
 | `/manage-teams` | Yes | Connect ESPN/Yahoo teams via league ID |
 | `/your-teams` | Yes | Per-team roster and schedule overview |
 | `/query-builder` | Yes | SQL-style query interface for player data |
-| `/developer` | Yes | API key management for public API access |
+| `/developer` | No (API keys: yes) | The public API's docs and playground, API keys, the query builder, and the CLI docs |
 | `/settings` | Yes | Notification preferences |
 | `/account` | Yes | Account info and email verification |
 | `/cv` | Asks for it | Where `cv login` sends you: approve the code your terminal shows |
@@ -257,6 +257,16 @@ The command bar (`TerminalCommandBar`) merges team and player search results (te
 - `[` / `]` – toggle left/right panels
 - `,` / `.` / `<` / `>` – resize panels
 - `Escape` – clears focus (Player Mode → Team Mode → Overview)
+
+### CLI docs (`/developer?view=cli`)
+
+The docs of the terminal pane and of `cv`, in `src/components/dev/cli/`. What a command is called, takes and does comes from the terminal itself: `src/lib/cv-terminal/reference.json`, which `features/terminal/build-web.sh` writes with the Wasm module. What is written here is the rest:
+
+- `pages.ts`: a page for each command, and the group it is listed in
+- `guides.ts`: the guides (install `cv`, places, naming players, pipes, keys)
+- `examples.json`: what each example prints, recorded by running it in the real shell on the demo's team. After adding or changing an example, record it: `bun scripts/cli-examples.ts [page ids…]`
+
+`src/lib/__tests__/cli-docs.test.ts` fails when a command has no page, a page names a command or flag that is gone, a link leads nowhere, or an example has no recording.
 
 ### Context Providers (root layout)
 

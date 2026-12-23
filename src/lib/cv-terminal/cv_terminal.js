@@ -74,6 +74,20 @@ export class WebShell {
         wasm.webshell_pick(this.__wbg_ptr, index);
     }
     /**
+     * Puts a line on the prompt without running it; false when something else is in front. `team`:
+     * it needs a team, so a prompt outside one goes into one first.
+     * @param {string} line
+     * @param {boolean} team
+     * @returns {boolean}
+     */
+    put(line, team) {
+        const val2 = +team;
+        const ptr0 = passStringToWasm0(line, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.webshell_put(this.__wbg_ptr, ptr0, len0, val2);
+        return ret !== 0;
+    }
+    /**
      * The emulator's new size, once it has reflowed.
      * @param {number} cols
      * @param {number} rows
@@ -180,8 +194,8 @@ function __wbg_get_imports() {
             arg0.write(getStringFromWasm0(arg1, arg2));
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 281, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_d0896ed8f68429d0___convert__closures_____invoke___wasm_bindgen_d0896ed8f68429d0___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_d0896ed8f68429d0___JsError___true_);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 303, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_6ab03824c48b2dcc___convert__closures_____invoke___wasm_bindgen_6ab03824c48b2dcc___JsValue__core_7d5f0a2ba6a62c33___result__Result_____wasm_bindgen_6ab03824c48b2dcc___JsError___true_);
             return ret;
         },
         __wbindgen_init_externref_table: function() {
@@ -199,8 +213,8 @@ function __wbg_get_imports() {
     };
 }
 
-function wasm_bindgen_d0896ed8f68429d0___convert__closures_____invoke___wasm_bindgen_d0896ed8f68429d0___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_d0896ed8f68429d0___JsError___true_(arg0, arg1, arg2) {
-    const ret = wasm.wasm_bindgen_d0896ed8f68429d0___convert__closures_____invoke___wasm_bindgen_d0896ed8f68429d0___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_d0896ed8f68429d0___JsError___true_(arg0, arg1, arg2);
+function wasm_bindgen_6ab03824c48b2dcc___convert__closures_____invoke___wasm_bindgen_6ab03824c48b2dcc___JsValue__core_7d5f0a2ba6a62c33___result__Result_____wasm_bindgen_6ab03824c48b2dcc___JsError___true_(arg0, arg1, arg2) {
+    const ret = wasm.wasm_bindgen_6ab03824c48b2dcc___convert__closures_____invoke___wasm_bindgen_6ab03824c48b2dcc___JsValue__core_7d5f0a2ba6a62c33___result__Result_____wasm_bindgen_6ab03824c48b2dcc___JsError___true_(arg0, arg1, arg2);
     if (ret[1]) {
         throw takeFromExternrefTable0(ret[0]);
     }
@@ -436,7 +450,7 @@ async function __wbg_init_once(module_or_path) {
     }
 
     if (module_or_path === undefined) {
-        module_or_path = '/wasm/cv_terminal_bg.b15863011ae8.wasm';
+        module_or_path = '/wasm/cv_terminal_bg.c95eecdcbda6.wasm';
     }
     const imports = __wbg_get_imports();
 
