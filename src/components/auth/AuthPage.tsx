@@ -1,14 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
 import { SignIn, SignUp } from "@clerk/nextjs";
-import { Logo } from "@/components/brand/Logo";
-import { ThemePicker } from "@/components/desk/ThemePicker";
 import { ACCOUNT_DESK, HOME_DESK } from "@/components/desk/routes";
-import { useDeskScheme, useDeskTheme } from "@/components/desk/useDeskTheme";
-import { CourtField } from "@/components/landing/CourtField";
-import { STAT_WALL } from "@/components/landing/stat-wall";
+import { useDeskTheme } from "@/components/desk/useDeskTheme";
+import { AuthFrame } from "./AuthFrame";
 import s from "./auth.module.css";
 
 /**
@@ -70,7 +66,6 @@ function readTokens(el: HTMLElement): Tokens {
 const noop = () => () => {};
 
 export function AuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
-  const scheme = useDeskScheme();
   const theme = useDeskTheme((st) => st.theme);
   const page = useRef<HTMLDivElement>(null);
   // Clerk's form renders one shape on the server and another once its script
@@ -86,32 +81,20 @@ export function AuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
   const appearance = inBrowser && tokens ? appearanceFor(tokens.tokens) : null;
 
   return (
-    <div ref={page} className={s.page} data-scheme={scheme}>
-      <pre className={s.wall} aria-hidden>
-        {STAT_WALL}
-      </pre>
-      <CourtField className={s.field} cycle={false} across={0.72} />
-      <header className={s.top}>
-        <Link href="/" className={s.mark} aria-label="Court Vision">
-          <Logo mark={34} word={19} neutral />
-        </Link>
-        <ThemePicker />
-      </header>
-      <main className={s.main}>
-        {!appearance ? (
-          <div className={s.formSpace} aria-hidden />
-        ) : mode === "sign-in" ? (
-          <SignIn appearance={appearance} routing="path" path="/sign-in" signUpUrl="/sign-up" fallbackRedirectUrl={HOME_DESK} />
-        ) : (
-          <SignUp
-            appearance={appearance}
-            routing="path"
-            path="/sign-up"
-            signInUrl="/sign-in"
-            fallbackRedirectUrl={`${ACCOUNT_DESK}?add`}
-          />
-        )}
-      </main>
-    </div>
+    <AuthFrame ref={page}>
+      {!appearance ? (
+        <div className={s.formSpace} aria-hidden />
+      ) : mode === "sign-in" ? (
+        <SignIn appearance={appearance} routing="path" path="/sign-in" signUpUrl="/sign-up" fallbackRedirectUrl={HOME_DESK} />
+      ) : (
+        <SignUp
+          appearance={appearance}
+          routing="path"
+          path="/sign-up"
+          signInUrl="/sign-in"
+          fallbackRedirectUrl={`${ACCOUNT_DESK}?add`}
+        />
+      )}
+    </AuthFrame>
   );
 }

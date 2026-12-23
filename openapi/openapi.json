@@ -8972,6 +8972,463 @@
         "title": "CreateApiKeyResp",
         "type": "object"
       },
+      "CvLoginClaim": {
+        "properties": {
+          "state": {
+            "enum": [
+              "pending",
+              "approved",
+              "denied",
+              "expired"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "cv's token, once, when the login was approved.",
+            "title": "Token"
+          }
+        },
+        "required": [
+          "state",
+          "token"
+        ],
+        "title": "CvLoginClaim",
+        "type": "object"
+      },
+      "CvLoginClaimReq": {
+        "properties": {
+          "device_code": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Device Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_code"
+        ],
+        "title": "CvLoginClaimReq",
+        "type": "object"
+      },
+      "CvLoginClaimResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CvLoginClaim"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "CvLoginClaimResp",
+        "type": "object"
+      },
+      "CvLoginStartReq": {
+        "properties": {
+          "name": {
+            "default": "",
+            "description": "What the terminal calls its computer. The approve page shows it.",
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "title": "CvLoginStartReq",
+        "type": "object"
+      },
+      "CvLoginStartResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CvLoginStarted"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "CvLoginStartResp",
+        "type": "object"
+      },
+      "CvLoginStarted": {
+        "properties": {
+          "code": {
+            "description": "The code the person checks on the approve page, like WDJB-MJHT.",
+            "title": "Code",
+            "type": "string"
+          },
+          "device_code": {
+            "description": "The terminal's own secret, to trade for its token. Never shown.",
+            "title": "Device Code",
+            "type": "string"
+          },
+          "expires_in_seconds": {
+            "title": "Expires In Seconds",
+            "type": "integer"
+          },
+          "poll_seconds": {
+            "description": "How long to wait between two asks for the token.",
+            "title": "Poll Seconds",
+            "type": "integer"
+          },
+          "url": {
+            "description": "The approve page, with the code in it.",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_code",
+          "code",
+          "url",
+          "expires_in_seconds",
+          "poll_seconds"
+        ],
+        "title": "CvLoginStarted",
+        "type": "object"
+      },
+      "CvLoginWaiting": {
+        "properties": {
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "approved",
+              "denied"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "state",
+          "asked_at",
+          "expires_at"
+        ],
+        "title": "CvLoginWaiting",
+        "type": "object"
+      },
+      "CvLoginWaitingResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CvLoginWaiting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "CvLoginWaitingResp",
+        "type": "object"
+      },
+      "CvMe": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "description": "What this terminal is called in the account's list.",
+            "title": "Name",
+            "type": "string"
+          },
+          "signed_in_at": {
+            "format": "date-time",
+            "title": "Signed In At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "name",
+          "signed_in_at"
+        ],
+        "title": "CvMe",
+        "type": "object"
+      },
+      "CvMeResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CvMe"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "CvMeResp",
+        "type": "object"
+      },
+      "CvTerminal": {
+        "description": "A terminal signed in to the account. Never the token, which nobody can read back.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_used_at": {
+            "format": "date-time",
+            "title": "Last Used At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "signed_in_at": {
+            "format": "date-time",
+            "title": "Signed In At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "signed_in_at",
+          "last_used_at"
+        ],
+        "title": "CvTerminal",
+        "type": "object"
+      },
+      "CvTerminalsResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CvTerminal"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "CvTerminalsResp",
+        "type": "object"
+      },
       "DailyAction": {
         "properties": {
           "blocked_reason": {
@@ -36025,6 +36482,90 @@
         ]
       }
     },
+    "/v1/cv/login": {
+      "post": {
+        "description": "A code to show the person, the page where they approve it, and the terminal's own secret.",
+        "operationId": "start_login_v1_cv_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CvLoginStartReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvLoginStartResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start signing a terminal in",
+        "tags": [
+          "cv"
+        ]
+      }
+    },
+    "/v1/cv/login/token": {
+      "post": {
+        "description": "How the login stands. Once approved it answers with the token, once, and the login is gone.",
+        "operationId": "claim_login_v1_cv_login_token_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CvLoginClaimReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvLoginClaimResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trade an approved login for its token",
+        "tags": [
+          "cv"
+        ]
+      }
+    },
     "/v1/games/{game_date}": {
       "get": {
         "description": "Returns all NBA games scheduled for or played on a specific date.",
@@ -37902,6 +38443,299 @@
         "summary": "Verify Connection",
         "tags": [
           "provider connections"
+        ]
+      }
+    },
+    "/v1/internal/cv/logins/{code}": {
+      "get": {
+        "description": "The terminal that shows this code, for its person to check before they approve it.",
+        "operationId": "get_login_v1_internal_cv_logins__code__get",
+        "parameters": [
+          {
+            "description": "The short code the terminal shows, like WDJB-MJHT",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "The short code the terminal shows, like WDJB-MJHT",
+              "maxLength": 20,
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvLoginWaitingResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The code expired, was used, or somebody else answered it (CV_LOGIN_NOT_FOUND)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Login",
+        "tags": [
+          "cv"
+        ]
+      }
+    },
+    "/v1/internal/cv/logins/{code}/approve": {
+      "post": {
+        "description": "Sign that terminal in to the caller's account.",
+        "operationId": "approve_login_v1_internal_cv_logins__code__approve_post",
+        "parameters": [
+          {
+            "description": "The short code the terminal shows, like WDJB-MJHT",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "The short code the terminal shows, like WDJB-MJHT",
+              "maxLength": 20,
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvLoginWaitingResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The code expired, was used, or somebody else answered it (CV_LOGIN_NOT_FOUND)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Approve Login",
+        "tags": [
+          "cv"
+        ]
+      }
+    },
+    "/v1/internal/cv/logins/{code}/deny": {
+      "post": {
+        "description": "Turn that terminal away.",
+        "operationId": "deny_login_v1_internal_cv_logins__code__deny_post",
+        "parameters": [
+          {
+            "description": "The short code the terminal shows, like WDJB-MJHT",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "The short code the terminal shows, like WDJB-MJHT",
+              "maxLength": 20,
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvLoginWaitingResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The code expired, was used, or somebody else answered it (CV_LOGIN_NOT_FOUND)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Deny Login",
+        "tags": [
+          "cv"
+        ]
+      }
+    },
+    "/v1/internal/cv/me": {
+      "delete": {
+        "description": "`cv logout`: sign this terminal out.",
+        "operationId": "log_out_v1_internal_cv_me_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Log Out",
+        "tags": [
+          "cv"
+        ]
+      },
+      "get": {
+        "description": "`cv whoami`: the account this terminal is signed in to.",
+        "operationId": "whoami_v1_internal_cv_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvMeResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Whoami",
+        "tags": [
+          "cv"
+        ]
+      }
+    },
+    "/v1/internal/cv/terminals": {
+      "get": {
+        "description": "The terminals signed in to the caller's account, the newest first.",
+        "operationId": "list_terminals_v1_internal_cv_terminals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvTerminalsResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Terminals",
+        "tags": [
+          "cv"
+        ]
+      }
+    },
+    "/v1/internal/cv/terminals/{terminal_id}": {
+      "delete": {
+        "description": "Sign a terminal out. Its next call is refused.",
+        "operationId": "revoke_terminal_v1_internal_cv_terminals__terminal_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "terminal_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "title": "Terminal Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not one of the caller's terminals (CV_TOKEN_NOT_FOUND)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revoke Terminal",
+        "tags": [
+          "cv"
         ]
       }
     },

@@ -171,6 +171,7 @@ Change `true` to `false` to point at a local backend instance running on port 80
 | `/developer` | Yes | API key management for public API access |
 | `/settings` | Yes | Notification preferences |
 | `/account` | Yes | Account info and email verification |
+| `/cv` | Asks for it | Where `cv login` sends you: approve the code your terminal shows |
 
 Route protection is enforced in `middleware.ts` via Clerk's `createRouteMatcher`. Public routes (`/`, `/rankings`, `/terminal`) also have their `X-Robots-Tag: noindex` header removed so search engines can index them.
 

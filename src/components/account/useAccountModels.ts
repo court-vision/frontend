@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { create } from "zustand";
 import { useAiCheckinsQuery, useAiUsageQuery, useSetAiAutopilot, useSetAiFeatures } from "@/hooks/useAi";
 import { useConnectEspnMutation, useConnectionsQuery, useDeleteConnectionMutation, useEspnAccountTeamsQuery, useVerifyConnectionMutation } from "@/hooks/useConnections";
+import { useCvTerminalsQuery, useRevokeCvTerminal } from "@/hooks/useCv";
 import {
   notificationKeys,
   useBrowserPushQuery,
@@ -34,6 +35,7 @@ import {
   DEMO_THIS_BROWSER,
   DEMO_TEAMS,
   DEMO_TEAM_PREFS,
+  DEMO_TERMINALS,
   DEMO_USER,
   DEMO_YAHOO_LEAGUES,
   DEMO_YAHOO_TEAMS,
@@ -49,6 +51,7 @@ import {
 import { useUIStore } from "@/stores/useUIStore";
 import type { AiFeatures } from "@/types/ai";
 import type { EspnAccountTeam, ProviderConnection } from "@/types/connections";
+import type { CvTerminal } from "@/types/cv";
 import type { NotificationPreference, NotificationTeamPreference, NotificationTeamPreferenceRequest, PushDevice, PushState } from "@/types/notifications";
 import type { LeagueDetail, LeagueInfoRequest, TeamResponseData } from "@/types/team";
 import type { YahooLeague, YahooTeam } from "@/types/yahoo";
@@ -73,6 +76,7 @@ const useLiveYahooLeagues = (connectionId: number | null): Loaded<YahooLeague[]>
 const useLiveYahooTeams = (connectionId: number | null, leagueKey: string | null): Loaded<YahooTeam[]> => loaded(useYahooTeams(connectionId, leagueKey));
 const useLivePrefs = (): Loaded<NotificationPreference> => loaded(useNotificationPreferencesQuery());
 const useLiveTeamPrefs = (): Loaded<NotificationTeamPreference[]> => loaded(useTeamNotificationPreferencesQuery());
+const useLiveTerminals = (): Loaded<CvTerminal[]> => loaded(useCvTerminalsQuery());
 const useLivePush = (): Loaded<PushState> => loaded(usePushStateQuery());
 const useLiveThisBrowser = (): Loaded<BrowserPush> => loaded(useBrowserPushQuery());
 
@@ -176,6 +180,7 @@ export function useLiveAccount(): AccountModel {
   const clearTeamPrefs = useDeleteTeamPreferenceMutation();
   const setAutopilot = useSetAiAutopilot();
   const setFeatures = useSetAiFeatures();
+  const revokeTerminal = useRevokeCvTerminal();
 
   let status: ModelStatus = "ready";
   let message: string | null = null;
@@ -199,6 +204,7 @@ export function useLiveAccount(): AccountModel {
   const clearTeamPrefsAsync = clearTeamPrefs.mutateAsync;
   const setAutopilotAsync = setAutopilot.mutateAsync;
   const setFeaturesAsync = setFeatures.mutateAsync;
+  const revokeTerminalAsync = revokeTerminal.mutateAsync;
 
   /** The update route wants the whole league_info back; blanks keep what is stored. */
   const updateTeam = useCallback(
@@ -323,6 +329,8 @@ export function useLiveAccount(): AccountModel {
     setFeatures: async (change) => {
       await setFeaturesAsync(change);
     },
+    useTerminals: useLiveTerminals,
+    revokeTerminal: (terminalId) => revokeTerminalAsync(terminalId),
     user: isSignedIn
       ? {
           name: user?.fullName ?? user?.firstName ?? null,
@@ -349,6 +357,7 @@ interface DemoState {
   /** The account's push devices, and this browser's endpoint once push is on here. */
   pushDevices: PushDevice[];
   thisEndpoint: string | null;
+  terminals: CvTerminal[];
   dime: DemoDime[];
   features: AiFeatures;
   selectedTeamId: number | null;
@@ -364,6 +373,7 @@ const useDemoStore = create<DemoState>()((set) => ({
   teamPrefs: DEMO_TEAM_PREFS,
   pushDevices: DEMO_PUSH_DEVICES,
   thisEndpoint: null,
+  terminals: DEMO_TERMINALS,
   dime: demoDime(),
   features: DEMO_FEATURES,
   selectedTeamId: 1,
@@ -388,6 +398,7 @@ const useDemoYahooTeams = (connectionId: number | null, leagueKey: string | null
   useMemo(() => ready(connectionId != null && leagueKey ? (DEMO_YAHOO_TEAMS[leagueKey] ?? []) : []), [connectionId, leagueKey]);
 const useDemoPrefs = (): Loaded<NotificationPreference> => ready(useDemoStore((s) => s.prefs));
 const useDemoTeamPrefs = (): Loaded<NotificationTeamPreference[]> => ready(useDemoStore((s) => s.teamPrefs));
+const useDemoTerminals = (): Loaded<CvTerminal[]> => ready(useDemoStore((s) => s.terminals));
 const useDemoPush = (): Loaded<PushState> => {
   const delivery = useDemoStore((s) => s.prefs.delivery);
   const devices = useDemoStore((s) => s.pushDevices);
@@ -734,6 +745,12 @@ export function useDemoAccount(): AccountModel {
     setFeatures: async (change) => {
       await wait(300);
       set((s) => ({ features: { ...s.features, ...change } }));
+    },
+    useTerminals: useDemoTerminals,
+    revokeTerminal: async (terminalId) => {
+      await wait(300);
+      set((s) => ({ terminals: s.terminals.filter((t) => t.id !== terminalId) }));
+      toast.success("That terminal is signed out (demo)");
     },
     user: DEMO_USER,
     signOut: () => toast.info("Demo: nothing to sign out of"),
