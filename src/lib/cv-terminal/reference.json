@@ -1,0 +1,1117 @@
+{
+  "called": [
+    [
+      "ad",
+      "Anthony Davis"
+    ],
+    [
+      "beard",
+      "James Harden"
+    ],
+    [
+      "dame",
+      "Damian Lillard"
+    ],
+    [
+      "dlo",
+      "D'Angelo Russell"
+    ],
+    [
+      "fvv",
+      "Fred VanVleet"
+    ],
+    [
+      "greekfreak",
+      "Giannis Antetokounmpo"
+    ],
+    [
+      "jdub",
+      "Jalen Williams"
+    ],
+    [
+      "jjj",
+      "Jaren Jackson Jr."
+    ],
+    [
+      "joker",
+      "Nikola Jokic"
+    ],
+    [
+      "kat",
+      "Karl-Anthony Towns"
+    ],
+    [
+      "kcp",
+      "Kentavious Caldwell-Pope"
+    ],
+    [
+      "kd",
+      "Kevin Durant"
+    ],
+    [
+      "klaw",
+      "Kawhi Leonard"
+    ],
+    [
+      "kp",
+      "Kristaps Porzingis"
+    ],
+    [
+      "melo",
+      "LaMelo Ball"
+    ],
+    [
+      "mpj",
+      "Michael Porter Jr."
+    ],
+    [
+      "naw",
+      "Nickeil Alexander-Walker"
+    ],
+    [
+      "sga",
+      "Shai Gilgeous-Alexander"
+    ],
+    [
+      "spida",
+      "Donovan Mitchell"
+    ],
+    [
+      "tjd",
+      "Trayce Jackson-Davis"
+    ],
+    [
+      "wemby",
+      "Victor Wembanyama"
+    ]
+  ],
+  "commands": [
+    {
+      "about": "move the prompt (the app stays where it is: nav moves it)",
+      "days": false,
+      "flags": [],
+      "home": "own",
+      "name": "cd",
+      "stands": [],
+      "usage": "[place | .. | - | ~]",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "what is here: your teams, a week, a day",
+      "days": false,
+      "flags": [],
+      "home": "own",
+      "name": "ls",
+      "stands": [],
+      "usage": "[place | @macro]",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "a lineup, spot by spot: any team's today, or a day's (cat . is where the prompt is)",
+      "days": false,
+      "flags": [],
+      "home": "own",
+      "name": "cat",
+      "stands": [],
+      "usage": "[team | day | .]",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "where the prompt is",
+      "days": false,
+      "flags": [],
+      "home": "own",
+      "name": "pwd",
+      "stands": [],
+      "usage": "",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "open a place in the app: bare nav opens where the prompt is",
+      "days": false,
+      "flags": [],
+      "home": "own",
+      "name": "nav",
+      "stands": [],
+      "usage": "[place]",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "the moves worth making today, and the command that makes each",
+      "days": false,
+      "flags": [],
+      "home": "own",
+      "name": "today",
+      "stands": [],
+      "usage": "",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "the score, and a day of it spot against spot (today, unless you name one)",
+      "days": true,
+      "flags": [
+        [
+          "--watch",
+          "keep it up to date while today's games are on"
+        ]
+      ],
+      "home": "own",
+      "name": "matchup",
+      "stands": [],
+      "usage": "[day] [--watch]",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "your players: this week's games, what each is worth, who is hurt",
+      "days": false,
+      "flags": [],
+      "home": "own",
+      "name": "roster",
+      "stands": [],
+      "usage": "[them]",
+      "words": [
+        [
+          "them",
+          "the opponent's"
+        ]
+      ],
+      "writes": false
+    },
+    {
+      "about": "the free agents by what each adds to your week, or to a day they play",
+      "days": true,
+      "flags": [
+        [
+          "--pos",
+          "only a position: C, G, PG/SF"
+        ],
+        [
+          "--n",
+          "how many (15)"
+        ],
+        [
+          "--waivers",
+          "only those on waivers"
+        ],
+        [
+          "--free",
+          "only those free to add now"
+        ]
+      ],
+      "home": "own",
+      "name": "fa",
+      "stands": [],
+      "usage": "[day] [--pos C] [--n 15] [--waivers | --free]",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "the pickups scheduled, how the last ones went, and your adds left",
+      "days": false,
+      "flags": [],
+      "home": "own",
+      "name": "pickups",
+      "stands": [],
+      "usage": "",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "a night's NBA games and scores, with who of your matchup plays",
+      "days": true,
+      "flags": [],
+      "home": "own",
+      "name": "games",
+      "stands": [],
+      "usage": "[day | 12/25]",
+      "words": [
+        [
+          "today",
+          "tonight's games"
+        ],
+        [
+          "tomorrow",
+          "the next night's"
+        ],
+        [
+          "yesterday",
+          "the last night's"
+        ]
+      ],
+      "writes": false
+    },
+    {
+      "about": "a game's plays as they happen: your matchup's in a team, else tonight's",
+      "days": false,
+      "flags": [
+        [
+          "--scoring",
+          "only the plays that put points on the board"
+        ],
+        [
+          "--all",
+          "every play: of a player's whole game, or of every game tonight"
+        ],
+        [
+          "--once",
+          "what has happened so far, without following"
+        ],
+        [
+          "-n",
+          "how many past plays of each game first: -n 20"
+        ]
+      ],
+      "home": "own",
+      "name": "plays",
+      "stands": [],
+      "usage": "[team | player] [threes blocks] [-n 20]",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "a player's status and latest news; alone, the latest on your roster",
+      "days": false,
+      "flags": [],
+      "home": "own",
+      "name": "news",
+      "stands": [],
+      "usage": "[player | --league]",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "a player's season and last five games",
+      "days": false,
+      "flags": [],
+      "home": "own",
+      "name": "stats",
+      "stands": [],
+      "usage": "<player>",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "a player's season, or a game or your matchup live, on the full screen until q",
+      "days": false,
+      "flags": [],
+      "home": "own",
+      "name": "view",
+      "stands": [],
+      "usage": "<player> | [game] [team | player] [day]",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "open a player in the app: the Week desk's stats pane, else Scout",
+      "days": false,
+      "flags": [],
+      "home": "own",
+      "name": "open",
+      "stands": [],
+      "usage": "<player>",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "the best lineup, for the day you're in or for every day left",
+      "days": true,
+      "flags": [
+        [
+          "--dry",
+          "say what it would do, send nothing"
+        ],
+        [
+          "-y",
+          "send without asking"
+        ],
+        [
+          "--yes",
+          "send without asking"
+        ]
+      ],
+      "home": "own",
+      "name": "auto",
+      "stands": [],
+      "usage": "[day | week] [-y | --dry]",
+      "words": [
+        [
+          "week",
+          "every day left in the week"
+        ]
+      ],
+      "writes": true
+    },
+    {
+      "about": "two of yours trade spots on the day (on the week: today)",
+      "days": false,
+      "flags": [
+        [
+          "--dry",
+          "say what it would do, send nothing"
+        ],
+        [
+          "-y",
+          "send without asking"
+        ],
+        [
+          "--yes",
+          "send without asking"
+        ]
+      ],
+      "home": "own",
+      "name": "swap",
+      "stands": [],
+      "usage": "<player> <player> [-y | --dry]",
+      "words": [],
+      "writes": true
+    },
+    {
+      "about": "a bench player into an open spot he can play",
+      "days": false,
+      "flags": [
+        [
+          "--dry",
+          "say what it would do, send nothing"
+        ],
+        [
+          "-y",
+          "send without asking"
+        ],
+        [
+          "--yes",
+          "send without asking"
+        ]
+      ],
+      "home": "own",
+      "name": "start",
+      "stands": [],
+      "usage": "<player> [-y | --dry]",
+      "words": [],
+      "writes": true
+    },
+    {
+      "about": "a starter to the bench",
+      "days": false,
+      "flags": [
+        [
+          "--dry",
+          "say what it would do, send nothing"
+        ],
+        [
+          "-y",
+          "send without asking"
+        ],
+        [
+          "--yes",
+          "send without asking"
+        ]
+      ],
+      "home": "own",
+      "name": "bench",
+      "stands": [],
+      "usage": "<player> [-y | --dry]",
+      "words": [],
+      "writes": true
+    },
+    {
+      "about": "an injured player to an IR spot (start or bench brings him back)",
+      "days": false,
+      "flags": [
+        [
+          "--dry",
+          "say what it would do, send nothing"
+        ],
+        [
+          "-y",
+          "send without asking"
+        ],
+        [
+          "--yes",
+          "send without asking"
+        ]
+      ],
+      "home": "own",
+      "name": "ir",
+      "stands": [],
+      "usage": "<player> [-y | --dry]",
+      "words": [],
+      "writes": true
+    },
+    {
+      "about": "pick up a free agent (on a later day: scheduled for it)",
+      "days": false,
+      "flags": [
+        [
+          "--dry",
+          "say what it would do, send nothing"
+        ],
+        [
+          "-y",
+          "send without asking"
+        ],
+        [
+          "--yes",
+          "send without asking"
+        ]
+      ],
+      "home": "own",
+      "name": "add",
+      "stands": [],
+      "usage": "<free agent> [drop <player>] [-y | --dry]",
+      "words": [],
+      "writes": true
+    },
+    {
+      "about": "let a player go, now",
+      "days": false,
+      "flags": [
+        [
+          "--dry",
+          "say what it would do, send nothing"
+        ],
+        [
+          "-y",
+          "send without asking"
+        ],
+        [
+          "--yes",
+          "send without asking"
+        ]
+      ],
+      "home": "own",
+      "name": "drop",
+      "stands": [],
+      "usage": "<player> [-y | --dry]",
+      "words": [],
+      "writes": true
+    },
+    {
+      "about": "call off a pickup that is still waiting for its day",
+      "days": false,
+      "flags": [
+        [
+          "--dry",
+          "say what it would do, send nothing"
+        ],
+        [
+          "-y",
+          "send without asking"
+        ],
+        [
+          "--yes",
+          "send without asking"
+        ]
+      ],
+      "home": "own",
+      "name": "cancel",
+      "stands": [],
+      "usage": "<player> [-y | --dry]",
+      "words": [],
+      "writes": true
+    },
+    {
+      "about": "a player nothing drops, not Dime or a scheduled pickup, until unprotect",
+      "days": false,
+      "flags": [
+        [
+          "--dry",
+          "say what it would do, send nothing"
+        ],
+        [
+          "-y",
+          "send without asking"
+        ],
+        [
+          "--yes",
+          "send without asking"
+        ]
+      ],
+      "home": "own",
+      "name": "protect",
+      "stands": [],
+      "usage": "<player> [-y | --dry]",
+      "words": [],
+      "writes": true
+    },
+    {
+      "about": "he can be dropped again",
+      "days": false,
+      "flags": [
+        [
+          "--dry",
+          "say what it would do, send nothing"
+        ],
+        [
+          "-y",
+          "send without asking"
+        ],
+        [
+          "--yes",
+          "send without asking"
+        ]
+      ],
+      "home": "own",
+      "name": "unprotect",
+      "stands": [],
+      "usage": "<player> [-y | --dry]",
+      "words": [],
+      "writes": true
+    },
+    {
+      "about": "the @words that name players for you",
+      "days": false,
+      "flags": [],
+      "home": "own",
+      "name": "macros",
+      "stands": [],
+      "usage": "",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "ask Dime about where the prompt is (and the page behind it); -c follows up",
+      "days": false,
+      "flags": [],
+      "home": "own",
+      "name": "dime",
+      "stands": [],
+      "usage": "[-c] \"question\"",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "the commands, or one of them",
+      "days": false,
+      "flags": [],
+      "home": "own",
+      "name": "help",
+      "stands": [],
+      "usage": "[command]",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "the lines you ran",
+      "days": false,
+      "flags": [],
+      "home": "own",
+      "name": "history",
+      "stands": [],
+      "usage": "",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "clear the screen (⌃L)",
+      "days": false,
+      "flags": [],
+      "home": "own",
+      "name": "clear",
+      "stands": [],
+      "usage": "",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "close the terminal",
+      "days": false,
+      "flags": [],
+      "home": "own",
+      "name": "exit",
+      "stands": [],
+      "usage": "",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "the matchup, kept up to date on the screen: matchup --watch",
+      "days": false,
+      "flags": [],
+      "home": "unix",
+      "name": "top",
+      "stands": [
+        "matchup"
+      ],
+      "usage": "",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "the last plays; -f follows those to come",
+      "days": false,
+      "flags": [
+        [
+          "--scoring",
+          "only the plays that put points on the board"
+        ],
+        [
+          "--all",
+          "every play: of a player's whole game, or of every game tonight"
+        ],
+        [
+          "--once",
+          "what has happened so far, without following"
+        ],
+        [
+          "-n",
+          "how many past plays of each game first: -n 20"
+        ]
+      ],
+      "home": "unix",
+      "name": "tail",
+      "stands": [
+        "plays"
+      ],
+      "usage": "[-f] [team | player] [-n 10]",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "a command, run again each time the scores change",
+      "days": false,
+      "flags": [],
+      "home": "unix",
+      "name": "watch",
+      "stands": [],
+      "usage": "<command>",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "who is on the court now, yours and theirs",
+      "days": false,
+      "flags": [],
+      "home": "unix",
+      "name": "who",
+      "stands": [],
+      "usage": "",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "a player to another spot, or in another's place",
+      "days": false,
+      "flags": [
+        [
+          "--dry",
+          "say what it would do, send nothing"
+        ],
+        [
+          "-y",
+          "send without asking"
+        ],
+        [
+          "--yes",
+          "send without asking"
+        ]
+      ],
+      "home": "unix",
+      "name": "mv",
+      "stands": [],
+      "usage": "<player> <spot | bench | ir | player> [-f | --dry]",
+      "words": [],
+      "writes": true
+    },
+    {
+      "about": "let a player go: drop (-f doesn't ask)",
+      "days": false,
+      "flags": [
+        [
+          "--dry",
+          "say what it would do, send nothing"
+        ],
+        [
+          "-y",
+          "send without asking"
+        ],
+        [
+          "--yes",
+          "send without asking"
+        ]
+      ],
+      "home": "unix",
+      "name": "rm",
+      "stands": [
+        "drop"
+      ],
+      "usage": "<player> [-f | --dry]",
+      "words": [],
+      "writes": true
+    },
+    {
+      "about": "-w: nothing drops him (protect); +w: he can be dropped again",
+      "days": false,
+      "flags": [
+        [
+          "--dry",
+          "say what it would do, send nothing"
+        ],
+        [
+          "-y",
+          "send without asking"
+        ],
+        [
+          "--yes",
+          "send without asking"
+        ]
+      ],
+      "home": "unix",
+      "name": "chmod",
+      "stands": [
+        "protect",
+        "unprotect"
+      ],
+      "usage": "-w | +w <player> [-f | --dry]",
+      "words": [],
+      "writes": true
+    },
+    {
+      "about": "a command on another day: at thu add <player> schedules him",
+      "days": true,
+      "flags": [],
+      "home": "unix",
+      "name": "at",
+      "stands": [],
+      "usage": "<day> <command>",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "the pickups scheduled: pickups",
+      "days": false,
+      "flags": [],
+      "home": "unix",
+      "name": "atq",
+      "stands": [
+        "pickups"
+      ],
+      "usage": "",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "call a scheduled pickup off: cancel",
+      "days": false,
+      "flags": [
+        [
+          "--dry",
+          "say what it would do, send nothing"
+        ],
+        [
+          "-y",
+          "send without asking"
+        ],
+        [
+          "--yes",
+          "send without asking"
+        ]
+      ],
+      "home": "unix",
+      "name": "atrm",
+      "stands": [
+        "cancel"
+      ],
+      "usage": "<player> [-f | --dry]",
+      "words": [],
+      "writes": true
+    },
+    {
+      "about": "two players side by side, or what changes between two days' lineups",
+      "days": false,
+      "flags": [],
+      "home": "unix",
+      "name": "diff",
+      "stands": [],
+      "usage": "<player> <player> | <day> <day>",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "the room left: adds, roster spots, IR, tonight's lineup",
+      "days": false,
+      "flags": [],
+      "home": "unix",
+      "name": "df",
+      "stands": [],
+      "usage": "",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "log: the moves made lately, and by what; status: those worth making today",
+      "days": false,
+      "flags": [],
+      "home": "unix",
+      "name": "git",
+      "stands": [
+        "today"
+      ],
+      "usage": "log [-5] | status",
+      "words": [
+        [
+          "log",
+          "the moves made lately, and by what"
+        ],
+        [
+          "status",
+          "the moves worth making today"
+        ]
+      ],
+      "writes": false
+    },
+    {
+      "about": "who in your league has a player, or that he is free",
+      "days": false,
+      "flags": [],
+      "home": "unix",
+      "name": "whereis",
+      "stands": [],
+      "usage": "<player>",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "a player's season full screen: view",
+      "days": false,
+      "flags": [],
+      "home": "unix",
+      "name": "less",
+      "stands": [
+        "view"
+      ],
+      "usage": "<player>",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "help",
+      "days": false,
+      "flags": [],
+      "home": "unix",
+      "name": "man",
+      "stands": [
+        "help"
+      ],
+      "usage": "[command]",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "sign this terminal in: approve it on Court Vision",
+      "days": false,
+      "flags": [],
+      "home": "cli",
+      "name": "login",
+      "stands": [],
+      "usage": "",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "sign this terminal out",
+      "days": false,
+      "flags": [],
+      "home": "cli",
+      "name": "logout",
+      "stands": [],
+      "usage": "",
+      "words": [],
+      "writes": false
+    },
+    {
+      "about": "the account this terminal is signed in to",
+      "days": false,
+      "flags": [],
+      "home": "cli",
+      "name": "whoami",
+      "stands": [],
+      "usage": "",
+      "words": [],
+      "writes": false
+    }
+  ],
+  "filters": [
+    {
+      "about": "the rows with those words: C the centers, SAS the Spurs; -v all but those",
+      "name": "grep",
+      "usage": "[-v] <words>"
+    },
+    {
+      "about": "the rows by a column, as headed or by its number; -r from the top",
+      "name": "sort",
+      "usage": "[-r] [column]"
+    },
+    {
+      "about": "the first 10 rows, or so many",
+      "name": "head",
+      "usage": "[-5]"
+    },
+    {
+      "about": "the last 10 rows, or so many",
+      "name": "tail",
+      "usage": "[-5]"
+    },
+    {
+      "about": "how many rows",
+      "name": "wc",
+      "usage": "[-l]"
+    }
+  ],
+  "macros": [
+    {
+      "about": "the top N free agents, by what each adds to your week",
+      "counted": true,
+      "example": "add @fa:5",
+      "name": "fa"
+    },
+    {
+      "about": "the engine's drop: lowest rest-of-season value, not protected",
+      "counted": false,
+      "example": "drop @worst",
+      "name": "worst"
+    },
+    {
+      "about": "your players ruled out for the day",
+      "counted": false,
+      "example": "bench @out",
+      "name": "out"
+    },
+    {
+      "about": "your starters with no game that day",
+      "counted": false,
+      "example": "swap @idle @bench",
+      "name": "idle"
+    },
+    {
+      "about": "your bench players with a game that day",
+      "counted": false,
+      "example": "start @bench",
+      "name": "bench"
+    },
+    {
+      "about": "the other side's roster",
+      "counted": false,
+      "example": "stats @opp",
+      "name": "opp"
+    }
+  ],
+  "places": [
+    {
+      "about": "every team at a glance",
+      "href": "/home",
+      "name": "home"
+    },
+    {
+      "about": "one player, NBA team or night",
+      "href": "/scout",
+      "name": "scout"
+    },
+    {
+      "about": "draft rooms",
+      "href": "/draft",
+      "name": "draft"
+    },
+    {
+      "about": "your team against the league",
+      "href": "/team",
+      "name": "team"
+    },
+    {
+      "about": "Dime",
+      "href": "/ai",
+      "name": "ai"
+    },
+    {
+      "about": "your teams and alerts",
+      "href": "/account",
+      "name": "account"
+    },
+    {
+      "about": "the API, the query builder, the CLI docs",
+      "href": "/developer",
+      "name": "dev"
+    }
+  ],
+  "plays": [
+    {
+      "about": "the plays that put points on the board",
+      "words": [
+        "scoring",
+        "points",
+        "pts"
+      ]
+    },
+    {
+      "about": "threes made",
+      "words": [
+        "threes",
+        "three",
+        "3s",
+        "3pm"
+      ]
+    },
+    {
+      "about": "rebounds, a team's included",
+      "words": [
+        "rebounds",
+        "rebound",
+        "reb"
+      ]
+    },
+    {
+      "about": "baskets someone set up",
+      "words": [
+        "assists",
+        "assist",
+        "ast"
+      ]
+    },
+    {
+      "about": "steals",
+      "words": [
+        "steals",
+        "steal",
+        "stl"
+      ]
+    },
+    {
+      "about": "blocked shots",
+      "words": [
+        "blocks",
+        "block",
+        "blk"
+      ]
+    },
+    {
+      "about": "turnovers, a team's included",
+      "words": [
+        "turnovers",
+        "turnover",
+        "tov"
+      ]
+    },
+    {
+      "about": "fouls, by who committed them",
+      "words": [
+        "fouls",
+        "foul",
+        "pf"
+      ]
+    },
+    {
+      "about": "who came on and who went off",
+      "words": [
+        "subs",
+        "sub",
+        "substitutions"
+      ]
+    }
+  ]
+}

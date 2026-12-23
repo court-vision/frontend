@@ -1,0 +1,254 @@
+/*
+ * The CLI docs: the command list, a command's page, and an example's screen drawn in the colors the
+ * terminal pane gives it (terminal-screen's themeOf).
+ */
+
+/* ---------------------------------------------------------------- ledger */
+
+.row {
+  grid-template-columns: 74px minmax(0, 1fr);
+  min-height: 27px;
+}
+
+.rowName {
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.rowAbout {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+/* ---------------------------------------------------------------- sheet */
+
+.usage {
+  margin: 0;
+  font-weight: 400;
+  gap: 4px 10px;
+}
+
+.usage b {
+  font-weight: 600;
+}
+
+.usage em {
+  font-size: 13px;
+}
+
+.title {
+  margin: 0;
+}
+
+.mono {
+  font-family: var(--desk-mono), ui-monospace, monospace;
+}
+
+.stands {
+  font-size: 13px;
+}
+
+.stands + div {
+  margin-top: 12px;
+}
+
+.guide > * + * {
+  margin-top: 14px;
+}
+
+.next {
+  margin-top: 20px;
+}
+
+.rows {
+  width: auto;
+  min-width: min(100%, 520px);
+}
+
+.rows td:first-child,
+.rows th:first-child {
+  padding-right: 28px;
+}
+
+.rows td:first-child {
+  white-space: pre;
+  color: var(--text);
+}
+
+.called {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0 24px;
+  max-width: 760px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.called > div {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  padding: 4px 0;
+}
+
+.called dt {
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 11.5px;
+}
+
+.called dd {
+  margin: 0;
+  color: var(--text-2);
+}
+
+/* ---------------------------------------------------------------- an example */
+
+.example {
+  margin: 0;
+  max-width: 760px;
+}
+
+.example + .example {
+  margin-top: 18px;
+}
+
+.says {
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.shell {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: calc(8px * var(--round, 1));
+  background: var(--surface-2);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 4px 6px 4px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.line[data-alone] {
+  border-bottom: 0;
+}
+
+.typed {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: pre;
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.prompt {
+  margin-right: 8px;
+  color: var(--accent);
+}
+
+.tools {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.screen {
+  max-height: 440px;
+  margin: 0;
+  padding: 10px 14px 12px;
+  overflow: auto;
+  outline-offset: -2px;
+  background: var(--surface);
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text);
+  white-space: pre;
+  font-variant-ligatures: none;
+}
+
+/* A view fills its screen: its boxes join from row to row, so the rows leave no gap. */
+.screen[data-view] {
+  max-height: none;
+  line-height: 1.25;
+}
+
+/* A row is as tall as the terminal's, whatever font a drawn character comes from. */
+.screenLine {
+  display: block;
+  height: 1.45em;
+}
+
+.screen[data-view] .screenLine {
+  height: 1.25em;
+}
+
+.cell {
+  display: inline-block;
+  width: 1ch;
+  text-align: center;
+}
+
+.screenLine [data-c="accent"] {
+  color: var(--accent);
+}
+
+.screenLine [data-c="up"] {
+  color: var(--up);
+}
+
+.screenLine [data-c="down"] {
+  color: var(--down);
+}
+
+.screenLine [data-c="warn"] {
+  color: var(--warn);
+}
+
+.screenLine [data-c="live"] {
+  color: var(--live);
+}
+
+.screenLine [data-c="blue"] {
+  color: var(--series-2);
+}
+
+.screenLine [data-c="soft"] {
+  color: var(--text-2);
+}
+
+.screenLine [data-c="muted"] {
+  color: var(--text-3);
+}
+
+.screenLine [data-b] {
+  font-weight: 600;
+}
+
+.screenLine [data-i] {
+  background: var(--accent-soft);
+}
+
+/* A phone has no terminal to type in. */
+@media (max-width: 767.98px) {
+  .tryIt {
+    display: none;
+  }
+
+  .rows td:first-child {
+    white-space: pre-wrap;
+    padding-right: 16px;
+  }
+}

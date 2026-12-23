@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { LayoutList, Search } from "lucide-react";
+import { LayoutList, Search, SquareTerminal } from "lucide-react";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import { SegRail } from "@/components/desk/SegRail";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
@@ -21,9 +22,13 @@ import { GuideSheet, OpFinder, OpSheet, ReferenceLedger, type RefSelection } fro
 import { Skeleton } from "./blocks";
 import { useDemoKeys, useDemoQuery, useLiveKeys, useLiveQuery, type KeysModel, type QueryModel } from "./useDevModels";
 import { useDevStore, useSessionKey, type HistoryEntry } from "./useDevStore";
-import { VIEWS, isView, nextView, type DevInitial, type DevView } from "./views";
+import { CLI_START, cliParam, VIEWS, devInitial, nextView, type CliSelection, type DevInitial, type DevView } from "./views";
 import dk from "@/components/desk/desk.module.css";
 import s from "./dev.module.css";
+
+/** The CLI docs with their recorded output: a chunk of their own, loaded when the view is opened. */
+const CliLedger = dynamic(() => import("./cli/CliView").then((m) => m.CliLedger));
+const CliSheet = dynamic(() => import("./cli/CliView").then((m) => m.CliSheet), { loading: () => <Skeleton rows={8} /> });
 
 const KEYS: Array<[string, string]> = [
   ["[ ]", "view"],
@@ -31,6 +36,18 @@ const KEYS: Array<[string, string]> = [
   ["⌘⏎", "send / run"],
   ["T", "theme"],
 ];
+
+const CLI_KEYS: Array<[string, string]> = [
+  ["[ ]", "view"],
+  ["/", "command"],
+  ["T", "theme"],
+];
+
+/** Which side a phone or a narrow window shows first: the sheet where one is asked for, else the list. */
+function firstPane(at: DevInitial): "list" | "sheet" {
+  if (at.view === "reference" || at.view === "playground") return at.op || at.guide ? "sheet" : "list";
+  return at.view === "query" ? "list" : "sheet";
+}
 
 export function DevPage({ demo, initial }: { demo: boolean; initial: DevInitial }) {
   return demo ? <DemoDev initial={initial} /> : <LiveDev initial={initial} />;
@@ -49,9 +66,11 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
   const [view, setViewState] = useState<DevView>(initial.view);
   const [opId, setOpId] = useState<string | null>(initial.op);
   const [guideId, setGuideId] = useState<string | null>(initial.guide);
+  const [cli, setCli] = useState<CliSelection>(initial.cli ?? CLI_START);
+  const cliFilter = useRef<HTMLInputElement>(null);
   const [replayed, setReplayed] = useState<HistoryEntry | null>(null);
   const [finderOpen, setFinderOpen] = useState(false);
-  const [pane, setPane] = useState<"list" | "sheet">(initial.op || initial.guide ? "sheet" : "list");
+  const [pane, setPane] = useState<"list" | "sheet">(firstPane(initial));
   const [today] = useState(() => getTodayDate());
   const sheet = useRef<HTMLElement>(null);
   const toggleTheme = useDeskTheme((st) => st.toggle);
@@ -69,11 +88,13 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
   // ---- URL
 
   const sync = useCallback(
-    (next: { view: DevView; op: string | null; guide: string | null }, mode: "push" | "replace") => {
+    (next: { view: DevView; op: string | null; guide: string | null; cli: CliSelection }, mode: "push" | "replace") => {
       const q = new URLSearchParams();
       if (next.view !== "overview") q.set("view", next.view);
       if (next.op && (next.view === "reference" || next.view === "playground")) q.set("op", next.op);
       if (next.guide && next.view === "reference") q.set("g", next.guide);
+      const page = next.view === "cli" ? cliParam(next.cli) : null;
+      if (page) q.set(...page);
       if (demo) q.set("demo", "");
       const qs = q.toString().replace(/=(&|$)/g, "$1");
       const url = `${pathname}${qs ? `?${qs}` : ""}`;
@@ -85,38 +106,57 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
   );
 
   const go = useCallback(
-    (next: DevView, extra?: { op?: string | null; guide?: string | null }) => {
+    (next: DevView, extra?: { op?: string | null; guide?: string | null; cli?: CliSelection }) => {
       const op = extra?.op === undefined ? opId : extra.op;
       const guide = extra?.guide === undefined ? guideId : extra.guide;
+      const page = extra?.cli ?? cli;
       setViewState(next);
       if (extra?.op !== undefined) setOpId(extra.op);
       if (extra?.guide !== undefined) setGuideId(extra.guide);
-      sync({ view: next, op, guide }, "push");
+      if (extra?.cli) setCli(extra.cli);
+      sync({ view: next, op, guide, cli: page }, "push");
     },
-    [opId, guideId, sync]
+    [opId, guideId, cli, sync]
   );
 
-  useEffect(() => {
-    const onPop = () => {
-      const p = new URLSearchParams(window.location.search);
-      const v = isView(p.get("view")) ? (p.get("view") as DevView) : "overview";
-      const op = p.get("op");
-      const g = p.get("g");
-      setViewState(v);
-      setOpId(op);
-      setGuideId(g);
-      setPane(v === "reference" || v === "playground" ? (op || g ? "sheet" : "list") : v === "query" ? "list" : "sheet");
-    };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+  const readUrl = useCallback(() => {
+    const at = devInitial(Object.fromEntries(new URLSearchParams(window.location.search)));
+    setViewState(at.view);
+    setOpId(at.op);
+    setGuideId(at.guide);
+    if (at.view === "cli") setCli(at.cli ?? CLI_START);
+    setPane(firstPane(at));
   }, []);
+  useEffect(() => {
+    window.addEventListener("popstate", readUrl);
+    return () => window.removeEventListener("popstate", readUrl);
+  }, [readUrl]);
+
+  // A link followed to this page while it is up (the terminal's `help fa` ends with one, `nav dev`
+  // is another) brings a new `initial`: the address by then is what was asked for.
+  const shown = useRef(initial);
+  useEffect(() => {
+    if (shown.current === initial) return;
+    shown.current = initial;
+    readUrl();
+  }, [initial, readUrl]);
 
   useEffect(() => {
     sheet.current?.scrollTo({ top: 0 });
-  }, [view, opId, guideId]);
+  }, [view, opId, guideId, cli]);
 
   // ---- keys
 
+  /** `/` and the toolbar's button: a route from any view, a command in the CLI docs (its list's own filter). */
+  const find = useCallback(() => {
+    if (latest.current.view !== "cli") return setFinderOpen(true);
+    setPane("list");
+    // After the list is on screen, where the window shows one side at a time.
+    requestAnimationFrame(() => {
+      cliFilter.current?.focus();
+      cliFilter.current?.select();
+    });
+  }, []);
   const latest = useRef({ view, finderOpen });
   latest.current = { view, finderOpen };
   useEffect(() => {
@@ -130,14 +170,14 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
       if (L.finderOpen || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
       if (e.key === "/") {
         e.preventDefault();
-        setFinderOpen(true);
+        find();
       } else if (e.key === "[") go(nextView(L.view, -1));
       else if (e.key === "]") go(nextView(L.view, 1));
       else if (e.key === "t" || e.key === "T") toggleTheme();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go, toggleTheme]);
+  }, [go, find, toggleTheme]);
 
   // The route finder from the command palette too, listed first while this desk is up.
   useDeskCommands(
@@ -153,8 +193,17 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
           keywords: ["route", "api", "endpoint", "reference", "find", "search", "openapi"],
           run: () => setFinderOpen(true),
         },
+        {
+          id: "developer-cli",
+          label: "CLI docs",
+          note: "The terminal and cv: every command, with examples",
+          icon: <SquareTerminal size={14} />,
+          group: "Developer",
+          keywords: ["cli", "cv", "terminal", "command", "commands", "help", "docs", "install"],
+          run: () => go("cli"),
+        },
       ],
-      []
+      [go]
     )
   );
 
@@ -166,6 +215,10 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
     setPane("sheet");
     if (sel.kind === "guide") go("reference", { guide: sel.id, op: null });
     else go("reference", { op: sel.id, guide: null });
+  };
+  const selectCli = (sel: CliSelection) => {
+    setPane("sheet");
+    go("cli", { cli: sel });
   };
   const pickOp = (o: ApiOp) => {
     setReplayed(null);
@@ -184,8 +237,8 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
   };
 
   const context =
-    view === "overview" ? "Overview" : view === "reference" ? (selection?.kind === "guide" ? GUIDES.find((g) => g.id === selection.id)?.title ?? "Reference" : op ? `${op.method} ${op.path}` : "Reference") : view === "playground" ? (op ? `${op.method} ${op.path}` : "Playground") : view === "keys" ? "Keys" : "Query";
-  const hasLedger = view === "reference" || view === "playground" || view === "query";
+    view === "overview" ? "Overview" : view === "reference" ? (selection?.kind === "guide" ? GUIDES.find((g) => g.id === selection.id)?.title ?? "Reference" : op ? `${op.method} ${op.path}` : "Reference") : view === "playground" ? (op ? `${op.method} ${op.path}` : "Playground") : view === "keys" ? "Keys" : view === "cli" ? (cli.kind === "command" ? `CLI · ${cli.id}` : "CLI") : "Query";
+  const hasLedger = view === "reference" || view === "playground" || view === "query" || view === "cli";
   const healthState = health.isError ? "down" : !health.data ? "unknown" : health.data.status === "ok" ? "ok" : "degraded";
 
   return (
@@ -226,7 +279,7 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
                 aria-checked={on}
                 className={`${dk.seg} ${on ? dk.segOn : ""}`}
                 onClick={() => {
-                  setPane(v.id === "reference" || v.id === "playground" ? (opId || guideId ? "sheet" : "list") : v.id === "query" ? "list" : "sheet");
+                  setPane(firstPane({ view: v.id, op: opId, guide: guideId, cli }));
                   go(v.id);
                 }}
                 title={v.title}
@@ -238,13 +291,13 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
         </SegRail>
         <span className={`${dk.kbd} ${dk.wideOnly}`}>[ ]</span>
         <span className={`${dk.divider} ${dk.wideOnly}`} />
-        <button type="button" className={`${dk.btn} ${s.finderBtn}`} onClick={() => setFinderOpen(true)} disabled={ops.length === 0} title="Find a route (/)">
+        <button type="button" className={`${dk.btn} ${s.finderBtn}`} onClick={find} disabled={view !== "cli" && ops.length === 0} title={view === "cli" ? "Find a command (/)" : "Find a route (/)"}>
           <Search size={13} />
-          Find a route
+          {view === "cli" ? "Find a command" : "Find a route"}
           <span className={`${dk.kbd} ${dk.wideOnly}`}>/</span>
         </button>
         <span className={dk.spacer} />
-        {spec.isError ? <span className={dk.error}>Couldn&apos;t read the API&apos;s OpenAPI document: {userMessage(spec.error, "unreachable")}</span> : null}
+        {spec.isError && view !== "cli" ? <span className={dk.error}>Couldn&apos;t read the API&apos;s OpenAPI document: {userMessage(spec.error, "unreachable")}</span> : null}
       </div>
 
       <div className={`${s.body} ${hasLedger ? "" : s.bodyWide} ${dk.desk}`} data-pane={hasLedger ? pane : "sheet"}>
@@ -254,6 +307,8 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
               <ReferenceLedger ops={ops} selected={selection} select={selectRef} loading={spec.isLoading} />
             ) : view === "playground" ? (
               <PlaygroundLedger ops={ops} opId={opId} pick={pickOp} replay={replay} />
+            ) : view === "cli" ? (
+              <CliLedger selected={cli} select={selectCli} filterRef={cliFilter} />
             ) : (
               <QueryLedger model={query} canvas={canvas} add={(t) => { addToCanvas(t); setPane("sheet"); }} />
             )}
@@ -280,13 +335,15 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
             )
           ) : view === "keys" ? (
             <KeysSheet model={keys} openPlayground={() => go("playground")} />
+          ) : view === "cli" ? (
+            <CliSheet selected={cli} select={selectCli} />
           ) : (
             <QuerySheet model={query} canvas={canvas} setCanvas={setCanvas} />
           )}
         </main>
       </div>
 
-      <DeskStatus keys={KEYS}>
+      <DeskStatus keys={view === "cli" ? CLI_KEYS : KEYS}>
         {spec.data?.info ? (
           <span>
             {spec.data.info.title ?? "API"} {spec.data.info.version ?? ""} · {ops.length} public routes

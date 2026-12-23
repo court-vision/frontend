@@ -4,7 +4,7 @@ import { devInitial } from "@/components/dev/views";
 
 export const metadata: Metadata = {
   title: "Developer",
-  description: "The Court Vision API: reference, playground, keys and the query builder.",
+  description: "The Court Vision API and command line: reference, playground, keys, the query builder, and every cv command with examples.",
 };
 
 export default async function Page({

@@ -1,4 +1,4 @@
-export type DevView = "overview" | "reference" | "playground" | "keys" | "query";
+export type DevView = "overview" | "reference" | "playground" | "keys" | "query" | "cli";
 
 export const VIEWS: ReadonlyArray<{ id: DevView; label: string; title: string }> = [
   { id: "overview", label: "OVERVIEW", title: "Status, where things are, the first call" },
@@ -6,6 +6,7 @@ export const VIEWS: ReadonlyArray<{ id: DevView; label: string; title: string }>
   { id: "playground", label: "PLAYGROUND", title: "Fill a route in and send it" },
   { id: "keys", label: "KEYS", title: "Your API keys" },
   { id: "query", label: "QUERY", title: "SQLMate, the visual query builder" },
+  { id: "cli", label: "CLI", title: "The terminal and cv: every command, with examples" },
 ];
 
 export function isView(v: unknown): v is DevView {
@@ -17,18 +18,36 @@ export function nextView(view: DevView, step: 1 | -1): DevView {
   return VIEWS[(i + step + VIEWS.length) % VIEWS.length].id;
 }
 
+/** What is open in the CLI docs: a command's page or a guide. */
+export interface CliSelection {
+  kind: "command" | "guide";
+  id: string;
+}
+
+/** Where the CLI docs open. */
+export const CLI_START: CliSelection = { kind: "guide", id: "start" };
+
+/** Its part of the URL, as `devInitial` reads it back; none for where the docs open. A command and a guide may share a name (`start`). */
+export function cliParam({ kind, id }: CliSelection): [name: "c" | "g", value: string] | null {
+  if (kind === CLI_START.kind && id === CLI_START.id) return null;
+  return [kind === "guide" ? "g" : "c", id];
+}
+
 export interface DevInitial {
   view: DevView;
   op: string | null;
   guide: string | null;
+  cli: CliSelection | null;
 }
 
-/** What the URL asks the desk to open: `?view=`, `?op=<method:path>`, `?g=<guide>`. */
+/** What the URL asks the desk to open: `?view=`, `?op=<method:path>`, `?g=<guide>`; in the CLI docs `?c=<command>` or `?g=<guide>`. */
 export function devInitial(params: Record<string, string | string[] | undefined>): DevInitial {
   const view = isView(params.view) ? params.view : "overview";
-  return {
-    view,
-    op: typeof params.op === "string" && params.op ? params.op : null,
-    guide: typeof params.g === "string" && params.g ? params.g : null,
-  };
+  const said = (v: string | string[] | undefined) => (typeof v === "string" && v ? v : null);
+  const guide = said(params.g);
+  if (view === "cli") {
+    const command = said(params.c);
+    return { view, op: null, guide: null, cli: command ? { kind: "command", id: command } : guide ? { kind: "guide", id: guide } : null };
+  }
+  return { view, op: said(params.op), guide, cli: null };
 }

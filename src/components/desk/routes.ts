@@ -34,8 +34,8 @@ export const DEVELOPER = {
   id: "developer",
   label: "Developer",
   href: DEVELOPER_DESK,
-  note: "The API, keys and the query builder",
-  keywords: ["api", "keys", "sql", "query", "playground", "reference", "dev", "docs"],
+  note: "The API, keys, the query builder and the CLI docs",
+  keywords: ["api", "keys", "sql", "query", "playground", "reference", "dev", "docs", "cli", "cv", "command line", "commands"],
 } as const;
 
 /** The Account desk sits behind your avatar, last on the bar. */

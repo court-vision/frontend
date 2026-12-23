@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Command } from "cmdk";
 import { BookOpen, Play } from "lucide-react";
@@ -236,8 +238,11 @@ export function GuideSheet({ guide, openGuide }: { guide: Guide; openGuide: (id:
   );
 }
 
-/** The guides' little markdown: headings, paragraphs, bullets, inline code, fenced blocks, bold. */
-export function renderGuide(body: string): React.ReactNode[] {
+/** What a link in a guide does instead of leaving the page (another guide of the same desk); null for one that leaves. */
+type Door = (href: string) => (() => void) | null;
+
+/** The guides' little markdown: headings, paragraphs, bullets, inline code, links, fenced blocks, bold. */
+export function renderGuide(body: string, door?: Door): React.ReactNode[] {
   const out: React.ReactNode[] = [];
   const lines = body.split("\n");
   let i = 0;
@@ -246,14 +251,14 @@ export function renderGuide(body: string): React.ReactNode[] {
   let bullets: string[] = [];
   const flush = () => {
     if (para.length) {
-      out.push(<p key={k++}>{inline(para.join(" "))}</p>);
+      out.push(<p key={k++}>{inline(para.join(" "), door)}</p>);
       para = [];
     }
     if (bullets.length) {
       out.push(
         <ul key={k++}>
           {bullets.map((b, j) => (
-            <li key={j}>{inline(b)}</li>
+            <li key={j}>{inline(b, door)}</li>
           ))}
         </ul>
       );
@@ -294,20 +299,45 @@ export function renderGuide(body: string): React.ReactNode[] {
   return out;
 }
 
-function inline(text: string): React.ReactNode[] {
+function inline(text: string, door?: Door): React.ReactNode[] {
   const out: React.ReactNode[] = [];
-  const re = /`([^`]+)`|\*\*([^*]+)\*\*/g;
+  // Code in double backticks may hold one of its own (`` ` ``).
+  const re = /``\s?(.+?)\s?``|`([^`]+)`|\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
   let last = 0;
   let m: RegExpExecArray | null;
   let k = 0;
   while ((m = re.exec(text)) !== null) {
     if (m.index > last) out.push(<span key={k++}>{text.slice(last, m.index)}</span>);
-    if (m[1]) out.push(<code key={k++}>{m[1]}</code>);
-    else out.push(<strong key={k++}>{m[2]}</strong>);
+    if (m[1] || m[2]) out.push(<code key={k++}>{m[1] ?? m[2]}</code>);
+    else if (m[3]) out.push(<strong key={k++}>{m[3]}</strong>);
+    else out.push(<GuideLink key={k++} text={m[4]} href={m[5]} open={door?.(m[5]) ?? null} />);
     last = m.index + m[0].length;
   }
   if (last < text.length) out.push(<span key={k++}>{text.slice(last)}</span>);
   return out;
+}
+
+function GuideLink({ text, href, open }: { text: string; href: string; open: (() => void) | null }) {
+  const demo = useSearchParams().has("demo");
+  if (/^https?:/.test(href))
+    return (
+      <a href={href} target="_blank" rel="noreferrer">
+        {text}
+      </a>
+    );
+  const follow = (e: React.MouseEvent) => {
+    // A new tab is the browser's to open.
+    if (!open || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    open();
+  };
+  // From the demo, the demo's page.
+  const to = demo && !/[?&]demo\b/.test(href) ? `${href}${href.includes("?") ? "&" : "?"}demo` : href;
+  return (
+    <Link href={to} onClick={follow} prefetch={false}>
+      {text}
+    </Link>
+  );
 }
 
 // ---------------------------------------------------------------------------
