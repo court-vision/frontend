@@ -55,7 +55,10 @@ export function Tooltip() {
     let at = { x: 0, y: 0 };
     let shown = false;
     let shownUntil = -Infinity;
+    /** The wait before a tooltip shows; 0 when none is running. */
     let timer = 0;
+    /** Put away by a press, a key or a scroll: it stays away until the pointer comes to something else. */
+    let dismissed = false;
 
     const titles = new MutationObserver((changes) => {
       for (const el of new Set(changes.filter((c) => c.attributeName === "title").map((c) => c.target as Element))) {
@@ -66,22 +69,34 @@ export function Tooltip() {
       }
       titles.takeRecords(); // our own blanks
       if (shown) show();
+      else if (!timer && !dismissed) rest(REST_MS); // it had nothing to say until now
     });
 
     const textOf = (el: Element) => (held.get(el)?.title ?? el.getAttribute("data-tip") ?? "").trim();
 
     const hide = () => {
       window.clearTimeout(timer);
+      timer = 0;
       if (shown) shownUntil = performance.now();
       shown = false;
       setTip(null);
     };
 
+    const dismiss = () => {
+      dismissed = true;
+      hide();
+    };
+
     const show = () => {
+      timer = 0;
       const text = over?.isConnected ? textOf(over) : "";
       if (!over || !text) return hide();
       shown = true;
       setTip({ text, anchor: anchorOf(over.getBoundingClientRect(), at) });
+    };
+
+    const rest = (ms: number) => {
+      timer = window.setTimeout(show, ms);
     };
 
     const hold = (el: Element) => {
@@ -122,8 +137,9 @@ export function Tooltip() {
       if (nearest === over) return;
       const warm = shown || performance.now() - shownUntil < WARM_MS;
       hide();
+      dismissed = false;
       over = nearest;
-      if (over && textOf(over)) timer = window.setTimeout(show, warm ? NEXT_MS : REST_MS);
+      if (over) rest(warm ? NEXT_MS : REST_MS);
     };
 
     // Moves count too, not only arrivals: an element can gain a title while the pointer is on it.
@@ -133,34 +149,33 @@ export function Tooltip() {
       moveTo(e.pointerType !== "touch" && e.target instanceof Element ? e.target : null);
     };
     const onLeave = () => moveTo(null);
-    // A press, a key or a scroll puts it away until the pointer comes to something else, as the browser's own did.
-    // A modifier alone doesn't: that is how a screenshot of a tooltip starts.
+    // Dismissed as the browser's own was. A modifier alone doesn't do it: that is how a screenshot of a tooltip starts.
     const onKey = (e: KeyboardEvent) => {
-      if (!["Meta", "Shift", "Control", "Alt"].includes(e.key)) hide();
+      if (!["Meta", "Shift", "Control", "Alt"].includes(e.key)) dismiss();
     };
     const onScroll = (e: Event) => {
-      if (over && e.target instanceof Node && e.target.contains(over)) hide();
+      if (over && e.target instanceof Node && e.target.contains(over)) dismiss();
     };
 
     const page = document.documentElement;
     const passive = { capture: true, passive: true };
     document.addEventListener("pointerover", onPointer, passive);
     document.addEventListener("pointermove", onPointer, passive);
-    document.addEventListener("pointerdown", hide, passive);
+    document.addEventListener("pointerdown", dismiss, passive);
     document.addEventListener("keydown", onKey, passive);
     document.addEventListener("scroll", onScroll, passive);
     page.addEventListener("pointerleave", onLeave);
-    window.addEventListener("blur", hide);
-    window.addEventListener("resize", hide);
+    window.addEventListener("blur", dismiss);
+    window.addEventListener("resize", dismiss);
     return () => {
       document.removeEventListener("pointerover", onPointer, passive);
       document.removeEventListener("pointermove", onPointer, passive);
-      document.removeEventListener("pointerdown", hide, passive);
+      document.removeEventListener("pointerdown", dismiss, passive);
       document.removeEventListener("keydown", onKey, passive);
       document.removeEventListener("scroll", onScroll, passive);
       page.removeEventListener("pointerleave", onLeave);
-      window.removeEventListener("blur", hide);
-      window.removeEventListener("resize", hide);
+      window.removeEventListener("blur", dismiss);
+      window.removeEventListener("resize", dismiss);
       moveTo(null);
       titles.disconnect();
     };
