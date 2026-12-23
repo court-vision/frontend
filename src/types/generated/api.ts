@@ -75,6 +75,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cv/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start signing a terminal in
+         * @description A code to show the person, the page where they approve it, and the terminal's own secret.
+         */
+        post: operations["start_login_v1_cv_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cv/login/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trade an approved login for its token
+         * @description How the login stands. Once approved it answers with the token, once, and the login is gone.
+         */
+        post: operations["claim_login_v1_cv_login_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/games/{game_date}": {
         parameters: {
             query?: never;
@@ -682,6 +722,130 @@ export interface paths {
          */
         post: operations["verify_connection_v1_internal_connections__connection_id__verify_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/cv/logins/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Login
+         * @description The terminal that shows this code, for its person to check before they approve it.
+         */
+        get: operations["get_login_v1_internal_cv_logins__code__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/cv/logins/{code}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Login
+         * @description Sign that terminal in to the caller's account.
+         */
+        post: operations["approve_login_v1_internal_cv_logins__code__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/cv/logins/{code}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deny Login
+         * @description Turn that terminal away.
+         */
+        post: operations["deny_login_v1_internal_cv_logins__code__deny_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/cv/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whoami
+         * @description `cv whoami`: the account this terminal is signed in to.
+         */
+        get: operations["whoami_v1_internal_cv_me_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Log Out
+         * @description `cv logout`: sign this terminal out.
+         */
+        delete: operations["log_out_v1_internal_cv_me_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/cv/terminals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Terminals
+         * @description The terminals signed in to the caller's account, the newest first.
+         */
+        get: operations["list_terminals_v1_internal_cv_terminals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/cv/terminals/{terminal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Terminal
+         * @description Sign a terminal out. Its next call is refused.
+         */
+        delete: operations["revoke_terminal_v1_internal_cv_terminals__terminal_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7048,6 +7212,171 @@ export interface components {
          */
         CreateApiKeyResp: {
             data: components["schemas"]["CreateApiKeyData"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /** CvLoginClaim */
+        CvLoginClaim: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "approved" | "denied" | "expired";
+            /**
+             * Token
+             * @description cv's token, once, when the login was approved.
+             */
+            token: string | null;
+        };
+        /** CvLoginClaimReq */
+        CvLoginClaimReq: {
+            /** Device Code */
+            device_code: string;
+        };
+        /** CvLoginClaimResp */
+        CvLoginClaimResp: {
+            data: components["schemas"]["CvLoginClaim"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /** CvLoginStartReq */
+        CvLoginStartReq: {
+            /**
+             * Name
+             * @description What the terminal calls its computer. The approve page shows it.
+             * @default
+             */
+            name?: string;
+        };
+        /** CvLoginStartResp */
+        CvLoginStartResp: {
+            data: components["schemas"]["CvLoginStarted"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /** CvLoginStarted */
+        CvLoginStarted: {
+            /**
+             * Code
+             * @description The code the person checks on the approve page, like WDJB-MJHT.
+             */
+            code: string;
+            /**
+             * Device Code
+             * @description The terminal's own secret, to trade for its token. Never shown.
+             */
+            device_code: string;
+            /** Expires In Seconds */
+            expires_in_seconds: number;
+            /**
+             * Poll Seconds
+             * @description How long to wait between two asks for the token.
+             */
+            poll_seconds: number;
+            /**
+             * Url
+             * @description The approve page, with the code in it.
+             */
+            url: string;
+        };
+        /** CvLoginWaiting */
+        CvLoginWaiting: {
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /** Code */
+            code: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "approved" | "denied";
+        };
+        /** CvLoginWaitingResp */
+        CvLoginWaitingResp: {
+            data: components["schemas"]["CvLoginWaiting"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /** CvMe */
+        CvMe: {
+            /** Email */
+            email: string;
+            /**
+             * Name
+             * @description What this terminal is called in the account's list.
+             */
+            name: string;
+            /**
+             * Signed In At
+             * Format: date-time
+             */
+            signed_in_at: string;
+        };
+        /** CvMeResp */
+        CvMeResp: {
+            data: components["schemas"]["CvMe"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /**
+         * CvTerminal
+         * @description A terminal signed in to the account. Never the token, which nobody can read back.
+         */
+        CvTerminal: {
+            /** Id */
+            id: number;
+            /**
+             * Last Used At
+             * Format: date-time
+             */
+            last_used_at: string;
+            /** Name */
+            name: string;
+            /**
+             * Signed In At
+             * Format: date-time
+             */
+            signed_in_at: string;
+        };
+        /** CvTerminalsResp */
+        CvTerminalsResp: {
+            /** Data */
+            data: components["schemas"]["CvTerminal"][] | null;
             /** Error Code */
             error_code: string | null;
             /** Message */
@@ -16773,6 +17102,72 @@ export interface operations {
             };
         };
     };
+    start_login_v1_cv_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvLoginStartReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvLoginStartResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_login_v1_cv_login_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvLoginClaimReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvLoginClaimResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_games_on_date_v1_games__game_date__get: {
         parameters: {
             query?: never;
@@ -18392,6 +18787,221 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProviderConnectionResp"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_login_v1_internal_cv_logins__code__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The short code the terminal shows, like WDJB-MJHT */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvLoginWaitingResp"];
+                };
+            };
+            /** @description The code expired, was used, or somebody else answered it (CV_LOGIN_NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_login_v1_internal_cv_logins__code__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The short code the terminal shows, like WDJB-MJHT */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvLoginWaitingResp"];
+                };
+            };
+            /** @description The code expired, was used, or somebody else answered it (CV_LOGIN_NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deny_login_v1_internal_cv_logins__code__deny_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The short code the terminal shows, like WDJB-MJHT */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvLoginWaitingResp"];
+                };
+            };
+            /** @description The code expired, was used, or somebody else answered it (CV_LOGIN_NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    whoami_v1_internal_cv_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvMeResp"];
+                };
+            };
+        };
+    };
+    log_out_v1_internal_cv_me_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaseResponse"];
+                };
+            };
+        };
+    };
+    list_terminals_v1_internal_cv_terminals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvTerminalsResp"];
+                };
+            };
+        };
+    };
+    revoke_terminal_v1_internal_cv_terminals__terminal_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terminal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaseResponse"];
+                };
+            };
+            /** @description Not one of the caller's terminals (CV_TOKEN_NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

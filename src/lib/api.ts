@@ -27,6 +27,7 @@ import {
   API_KEYS_API,
   DRAFTS_API,
   CONNECTIONS_API,
+  CV_API,
   AI_API,
 } from "@/endpoints";
 import type {
@@ -49,6 +50,7 @@ import type {
   ProviderConnectionListResponse,
   ProviderConnectionResponse,
 } from "@/types/connections";
+import type { CvLogin, CvLoginResponse, CvTerminal, CvTerminalsResponse } from "@/types/cv";
 import type {
   ScheduleWeeksData,
 } from "@/types/lineup";
@@ -945,6 +947,34 @@ class ApiClient {
       getToken,
       method: "DELETE",
     });
+  }
+
+  // cv, the terminal as a program of its own
+
+  /** The terminal that shows this code and asks to sign in. */
+  async getCvLogin(getToken: GetTokenFn, code: string): Promise<CvLogin> {
+    const env = await fetchJson<CvLoginResponse>(`${CV_API}/logins/${encodeURIComponent(code)}`, { getToken });
+    return unwrap(env);
+  }
+
+  /** Sign that terminal in to this account, or turn it away. */
+  async answerCvLogin(getToken: GetTokenFn, code: string, approve: boolean): Promise<CvLogin> {
+    const env = await fetchJson<CvLoginResponse>(`${CV_API}/logins/${encodeURIComponent(code)}/${approve ? "approve" : "deny"}`, {
+      getToken,
+      method: "POST",
+    });
+    return unwrap(env);
+  }
+
+  /** The terminals signed in to the account, the newest first. */
+  async getCvTerminals(getToken: GetTokenFn): Promise<CvTerminal[]> {
+    const env = await fetchJson<CvTerminalsResponse>(`${CV_API}/terminals`, { getToken });
+    return unwrap(env, []);
+  }
+
+  /** Sign one of them out. */
+  async revokeCvTerminal(getToken: GetTokenFn, terminalId: number): Promise<void> {
+    await fetchJson<BaseApiResponse>(`${CV_API}/terminals/${terminalId}`, { getToken, method: "DELETE" });
   }
 
   // Notifications API

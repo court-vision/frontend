@@ -1,0 +1,18 @@
+/**
+ * Signing in to cv, the terminal as a program of its own — generated from the
+ * backend's OpenAPI schema.
+ *
+ * Shim over `src/types/generated/api.ts`; regenerate with `bun run
+ * generate:api`.
+ */
+import type { components } from "./generated/api";
+
+type S = components["schemas"];
+
+/** A terminal that asks to sign in: the code it shows, and what it calls its computer. */
+export type CvLogin = S["CvLoginWaiting"];
+/** A terminal signed in to the account. */
+export type CvTerminal = S["CvTerminal"];
+
+export type CvLoginResponse = S["CvLoginWaitingResp"];
+export type CvTerminalsResponse = S["CvTerminalsResp"];
