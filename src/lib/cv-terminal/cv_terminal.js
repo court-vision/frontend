@@ -436,7 +436,7 @@ async function __wbg_init_once(module_or_path) {
     }
 
     if (module_or_path === undefined) {
-        module_or_path = '/wasm/cv_terminal_bg.118d73ed4f42.wasm';
+        module_or_path = '/wasm/cv_terminal_bg.01900b0cc928.wasm';
     }
     const imports = __wbg_get_imports();
 
