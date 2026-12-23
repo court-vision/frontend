@@ -58,13 +58,24 @@ jobs:
           bun run generate:api --published
           bun run typecheck
 
-  # Who reads which message is found in the readers' code, for the ops dashboard's Messages page.
+  # Which messages the app uses, and which of their fields, is found in its code: for the ops dashboard's
+  # Messages page, and so that the backend can't delete what a page still reads (the backend's Contract
+  # check). On main TypeScript goes through the whole app for it, about two minutes, so what the
+  # typecheck needs has to be installed.
   messages:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.14"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
 
       - name: Say which messages the app uses
         uses: court-vision/typestry/uses@6c388b96679b12578e0b1ec7bc55d861b261f20a
