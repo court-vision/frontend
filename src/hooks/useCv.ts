@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api";
-import { untilOver } from "@/lib/cv";
 
 // Keyed by the Clerk user too, as connections are: one account's terminals are not the next one's.
 export const cvKeys = {
@@ -10,6 +9,8 @@ export const cvKeys = {
   terminals: (userId: string | null | undefined) => [...cvKeys.all, "terminals", userId ?? null] as const,
   login: (userId: string | null | undefined, code: string) => [...cvKeys.all, "login", userId ?? null, code] as const,
 };
+
+const ASK_AGAIN_MS = 30_000;
 
 /** The terminal that shows this code and waits to be signed in. The page says why when there is none. */
 export function useCvLoginQuery(code: string | null, waiting: boolean) {
@@ -19,8 +20,8 @@ export function useCvLoginQuery(code: string | null, waiting: boolean) {
     queryKey: cvKeys.login(userId, code ?? ""),
     queryFn: () => apiClient.getCvLogin(getToken, code!),
     enabled: code !== null && waiting && isSignedIn === true,
-    // Asked again when its time is up: the server says it is gone, whatever this computer's clock says.
-    refetchInterval: ({ state }) => (state.data && !state.error ? untilOver(state.data, Date.now()) : false),
+    // Asked again while it waits: the server says when its time is up, whatever this computer's clock says.
+    refetchInterval: ({ state }) => (state.data?.state === "pending" && !state.error ? ASK_AGAIN_MS : false),
     // People leave for their terminal and come back.
     refetchIntervalInBackground: true,
     staleTime: 0,

@@ -114,10 +114,10 @@ function Body({ view, email, busy, error, onAnswer, onCode, onRetry }: Props) {
       return (
         <>
           <h1 className={s.title}>
-            <Terminal size={20} aria-hidden /> You&apos;re signed in
+            <Terminal size={20} aria-hidden /> Approved
           </h1>
           <p className={s.text}>
-            Go back to your terminal: <b>{view.login.name}</b> is signed in to Court Vision, and you can close this page.
+            Go back to your terminal: <b>{view.login.name}</b> signs in now, and you can close this page.
           </p>
           <p className={s.text}>
             Sign it out there with <code>cv logout</code>, or from here on your <Link href={`${ACCOUNT_DESK}?v=account`}>Account desk</Link>.

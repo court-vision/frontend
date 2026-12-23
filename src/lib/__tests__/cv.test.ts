@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { CvLogin } from "@/types/cv";
-import { cvCode, cvPagePath, terminalSub, untilOver } from "../cv";
+import { cvCode, cvPagePath, terminalSub } from "../cv";
 
 describe("cvCode", () => {
   test("reads the code however it was typed", () => {
@@ -13,29 +12,6 @@ describe("cvCode", () => {
 
   test("the page's address carries it", () => {
     expect(cvPagePath("WDJB-MJHT")).toBe("/cv?code=WDJB-MJHT");
-  });
-});
-
-describe("untilOver", () => {
-  const login = (state: CvLogin["state"]): CvLogin => ({
-    code: "WDJB-MJHT",
-    name: "macbook (macOS)",
-    state,
-    asked_at: "2026-12-23T18:00:00Z",
-    expires_at: "2026-12-23T18:10:00Z",
-  });
-
-  test("a waiting login is asked about again when its time is up", () => {
-    expect(untilOver(login("pending"), Date.parse("2026-12-23T18:04:00Z"))).toBe(6 * 60_000 + 1_000);
-  });
-
-  test("a clock that is ahead asks every so often, never in a rush", () => {
-    expect(untilOver(login("pending"), Date.parse("2026-12-23T19:00:00Z"))).toBe(30_000);
-  });
-
-  test("an answered one is settled", () => {
-    expect(untilOver(login("approved"), 0)).toBe(false);
-    expect(untilOver(login("denied"), 0)).toBe(false);
   });
 });
 

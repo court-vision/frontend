@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { create } from "zustand";
 import { useAiCheckinsQuery, useAiUsageQuery, useSetAiAutopilot, useSetAiFeatures } from "@/hooks/useAi";
 import { useConnectEspnMutation, useConnectionsQuery, useDeleteConnectionMutation, useEspnAccountTeamsQuery, useVerifyConnectionMutation } from "@/hooks/useConnections";
-import { useCvTerminalsQuery, useRevokeCvTerminal } from "@/hooks/useCv";
+import { cvKeys, useCvTerminalsQuery, useRevokeCvTerminal } from "@/hooks/useCv";
 import {
   notificationKeys,
   useBrowserPushQuery,
@@ -238,6 +238,7 @@ export function useLiveAccount(): AccountModel {
     refetch: () => {
       void teams.refetch();
       void connections.refetch();
+      void queryClient.invalidateQueries({ queryKey: cvKeys.terminals(user?.id) });
     },
     useLeague: useLiveLeague,
     syncLeague: async (teamId) => {

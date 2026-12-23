@@ -249,7 +249,8 @@ function AccountDesk({ model, initial }: { model: AccountModel; initial: Account
         </div>
       </div>
     );
-  } else if (model.status === "error") {
+  } else if (model.status === "error" && focus.kind !== "account") {
+    // The account's own sheet reads neither teams nor connections: a lost laptop can be signed out regardless
     body = (
       <div className={s.hero}>
         <span className={s.heroTitle}>Your account could not be loaded</span>
