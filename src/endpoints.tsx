@@ -25,6 +25,8 @@ export const DRAFTS_API = `${API_BASE}/v1/internal/drafts`;
 export const SQLMATE_INTERNAL_API = `${API_BASE}/v1/internal/sqlmate`;
 // The AI desk: conversations with the agent (docs/AI_AGENT_PLAN.md)
 export const AI_API = `${API_BASE}/v1/internal/ai`;
+// What the terminal's matchup, fa, roster, games, pickups and news read, for a team of yours
+export const TERMINAL_INTERNAL_API = `${API_BASE}/v1/internal/terminal`;
 
 // The Draft Tap extension. Live ESPN draft sync connects to it; unset means the
 // feature is off and the room stays fully manual.
@@ -42,6 +44,7 @@ export const DRAFT_TAP_STORE_URL = DRAFT_TAP_EXTENSION_IDS[0]
 
 // API v1 Public endpoints
 export const SAMPLE_WEEK_API = `${API_BASE}/v1/week/sample`;
+export const TERMINAL_API = `${API_BASE}/v1/terminal`;
 export const LIVE_API = `${API_BASE}/v1/live`;
 export const RANKINGS_API = `${API_BASE}/v1/rankings`;
 export const PLAYERS_API = `${API_BASE}/v1/players`;
