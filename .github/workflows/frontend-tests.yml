@@ -46,12 +46,31 @@ jobs:
       - name: Unit tests
         run: bun test src/lib
 
-      - name: Generated API types are fresh
-        # src/types/generated is codegen output from openapi/openapi.json —
-        # a stale checkout means someone edited one without the other.
+      - name: Typecheck against the API as the backend's main has it
+        # The app's own copy of the API's types (src/types/generated/api.ts) may be behind the
+        # backend's, which is harmless, but not ahead: a page that reads something the API doesn't
+        # serve fails here. Not on a pull request, whose backend half may not have merged yet.
+        #
+        # The backend's Contract run puts its newest document in typestry a minute or two after a
+        # merge there. A red run right after one may only mean that it hasn't yet: run it again.
+        if: github.event_name != 'pull_request'
         run: |
-          bun run generate:api
-          git diff --exit-code src/types/generated
+          bun run generate:api --published
+          bun run typecheck
+
+  # Who reads which message is found in the readers' code, for the ops dashboard's Messages page.
+  messages:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Say which messages the app uses
+        uses: court-vision/typestry/uses@6c388b96679b12578e0b1ec7bc55d861b261f20a
+        with:
+          reader: frontend
+          key: ${{ secrets.TYPESTRY_DEPLOY_KEY }}
 
   # A full production build on every PR: `tsc --noEmit` misses Next-specific
   # failures (RSC boundary violations, route typing), and Vercel only builds

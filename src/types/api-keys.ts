@@ -3,7 +3,7 @@
  *
  * This file is a shim: the names below are the ones the app has always
  * imported, re-exported from `src/types/generated/api.ts` (regenerate with
- * `bun run generate:api` after updating `openapi/openapi.json`).
+ * `bun run generate:api`).
  */
 import type { components } from "./generated/api";
 
