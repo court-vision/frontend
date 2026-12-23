@@ -41,7 +41,7 @@
         "postcss": "^8.4.38",
         "tailwindcss": "^3.4.3",
         "typescript": "^5",
-        "typestry": "https://github.com/court-vision/typestry/archive/ba7effcf59a3688f639ba2e7232d5081cee059cf.tar.gz",
+        "typestry": "https://github.com/court-vision/typestry/archive/6c388b96679b12578e0b1ec7bc55d861b261f20a.tar.gz",
       },
     },
   },
@@ -1205,7 +1205,7 @@
 
     "typescript-eslint": ["typescript-eslint@8.52.0", "", { "dependencies": { "@typescript-eslint/eslint-plugin": "8.52.0", "@typescript-eslint/parser": "8.52.0", "@typescript-eslint/typescript-estree": "8.52.0", "@typescript-eslint/utils": "8.52.0" }, "peerDependencies": { "eslint": "^8.57.0 || ^9.0.0", "typescript": ">=4.8.4 <6.0.0" } }, "sha512-atlQQJ2YkO4pfTVQmQ+wvYQwexPDOIgo+RaVcD7gHgzy/IQA+XTyuxNM9M9TVXvttkF7koBHmcwisKdOAf2EcA=="],
 
-    "typestry": ["typestry@https://github.com/court-vision/typestry/archive/ba7effcf59a3688f639ba2e7232d5081cee059cf.tar.gz", {}, "sha512-WDyIxTWptRYnbeM+g5eEOIBP9NFhHDOybL/RKJ9RInD/Cze5id2OOAt+73hfmIAKlgeQUi4dSdk8K7CZ8HI41A=="],
+    "typestry": ["typestry@https://github.com/court-vision/typestry/archive/6c388b96679b12578e0b1ec7bc55d861b261f20a.tar.gz", {}, "sha512-ltixPnouxcM6OGDqXHMHUoaGryKGHizSDXntf/BtkZrzjsYi2OltNCHvCRXu5zE34vyV4TZlug97hwngmHy52Q=="],
 
     "unbox-primitive": ["unbox-primitive@1.1.0", "", { "dependencies": { "call-bound": "^1.0.3", "has-bigints": "^1.0.2", "has-symbols": "^1.1.0", "which-boxed-primitive": "^1.1.1" } }, "sha512-nWJ91DjeOkej/TA8pXQ3myruKpKEYgqvpw9lz4OPHj/NWFNluYrjbz9j01CJ8yKQd2g4jFoOkINCTW2I5LEEyw=="],
 
