@@ -7,6 +7,7 @@ import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { DEVELOPER_DESK } from "@/components/desk/routes";
 import type { AccountModel } from "./model";
 import { Block } from "./blocks";
+import { Terminals } from "./Terminals";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
 
@@ -57,6 +58,8 @@ export function AccountSheet({ model }: { model: AccountModel }) {
         </div>
         {model.openProfile ? <span className={s.fieldHint} style={{ display: "block", marginTop: 10 }}>Email, password, connected sign-ins and sessions live in Clerk&apos;s own dialog.</span> : null}
       </Block>
+
+      <Terminals model={model} />
 
       <Block title="Theme" note="every desk">
         <div className={s.trayOptions} style={{ maxWidth: 520 }}>
