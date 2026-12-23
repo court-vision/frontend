@@ -5,15 +5,7 @@ import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink } from "@/components/desk/PlayerLink";
 import dk from "@/components/desk/desk.module.css";
 import { needBar, needsByUrgency, paceLabel } from "@/lib/draft-board";
-import {
-  capStatuses,
-  congestionSummary,
-  fillLineup,
-  myRoster,
-  openStartingSlots,
-  stacksFrom,
-  type KeeperStatus,
-} from "@/lib/draft-roster";
+import { congestionSummary, myRoster, seatedRoster, type KeeperStatus } from "@/lib/draft-roster";
 import type { DraftBoardResult, DraftRecommendation, DraftSession } from "@/types/draft";
 import { big, ordinal, shortName, signed } from "./format";
 import s from "./draft.module.css";
@@ -159,10 +151,10 @@ interface RosterProps {
 export function Roster({ session, board, keepers, onEditKeepers, onRecordKeepers, recordingKeepers, onUndo, canUndo }: RosterProps) {
   const players = useMemo(() => myRoster(board?.roster ?? [], session.picks), [board, session.picks]);
   const meta = board?.meta ?? null;
-  const lineup = useMemo(() => fillLineup(meta?.roster_slots ?? {}, players), [meta, players]);
-  const open = openStartingSlots(lineup);
-  const caps = capStatuses(players, meta?.position_limits ?? {});
-  const stacks = stacksFrom(meta?.congestion, players);
+  const lineup = useMemo(() => seatedRoster(meta?.lineup, players), [meta, players]);
+  const open = meta?.lineup?.open ?? [];
+  const caps = meta?.lineup?.caps ?? [];
+  const stacks = meta?.congestion?.stacks ?? [];
   const congestion = congestionSummary(meta?.congestion);
   const pending = keepers.filter((k) => !k.recorded && k.blocker === null);
   const allowance = session.keeper_count ?? 0;
@@ -221,6 +213,15 @@ export function Roster({ session, board, keepers, onEditKeepers, onRecordKeepers
                 </div>
               );
             })}
+            {lineup.waiting.map((p) => (
+              <div key={p.player_id} className={s.slot}>
+                <span className={s.slotChip}>…</span>
+                <PlayerLink nbaId={p.player_id} newTab className={s.slotName}>
+                  {p.name}
+                </PlayerLink>
+                <span className={s.slotPick}>{p.overall_pick != null ? `#${p.overall_pick}` : ""}</span>
+              </div>
+            ))}
             {lineup.overflow.map((p) => (
               <div key={p.player_id} className={s.slot}>
                 <span className={s.slotChip} style={{ color: "var(--warn)" }}>+</span>
@@ -235,7 +236,7 @@ export function Roster({ session, board, keepers, onEditKeepers, onRecordKeepers
         <div className={s.facts}>
           {open.length ? (
             <span className={s.fact} title="Starting slots still empty">
-              open {open.map((o) => (o.open > 1 ? `${o.slot}×${o.open}` : o.slot)).join(" ")}
+              open {open.map((o) => (o.count > 1 ? `${o.slot}×${o.count}` : o.slot)).join(" ")}
             </span>
           ) : players.length ? (
             <span className={s.fact}>starters filled</span>

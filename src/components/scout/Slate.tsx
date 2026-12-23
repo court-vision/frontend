@@ -16,6 +16,7 @@ import type { GameDetailData, GameInfo, GameLine, GameScoreSnapshot, InjuredPlay
 import type { LivePlayerData } from "@/types/live";
 import type { RankingsPlayer } from "@/types/rankings";
 import { Block, Skeleton } from "./blocks";
+import { Plays } from "./Plays";
 import dk from "@/components/desk/desk.module.css";
 import s from "./scout.module.css";
 
@@ -401,6 +402,11 @@ export function GameSheet({ date, gameId, today, open, live }: { date: string; g
   // the final before nba.games does in the hours between the 6 AM ET flip and the post-game run.
   const game = ended?.game ?? listed;
 
+  // A game watched live has its plays above the lines, and keeps them there when it ends; one opened after the final has the lines first.
+  const liveNow = game != null && gameState(game.status) === "live";
+  const [watched, setWatched] = useState(liveNow);
+  if (liveNow && !watched) setWatched(true);
+
   const detail = useNBATeamLiveGameQuery(isToday && !frozen && listed ? listed.home_team : null);
   const d: NBATeamLiveGameData | null = detail.data && listed && detail.data.game_id === listed.game_id ? detail.data : detail.data && listed && detail.data.home_team === listed.home_team && detail.data.away_team === listed.away_team ? detail.data : null;
   const liveLines = useMemo(() => (isToday && !frozen && listed?.game_id && live.leaders ? live.leaders.filter((p) => p.game_id === listed.game_id) : []), [isToday, frozen, listed, live.leaders]);
@@ -436,6 +442,7 @@ export function GameSheet({ date, gameId, today, open, live }: { date: string; g
   const lineCount = view.lines.away.length + view.lines.home.length + view.lines.other.length;
   // A past game still listed as not played (postponed, or its night never recorded) has nothing to freeze.
   const unplayed = frozen && state === "scheduled" && !box.isLoading && !box.error && lineCount === 0;
+  const plays = state === "scheduled" ? null : <Plays date={date} gameId={game.game_id ?? gameId} away={game.away_team} home={game.home_team} tonight={isToday} open={open} />;
 
   return (
     <div className={s.sheetInner}>
@@ -518,6 +525,8 @@ export function GameSheet({ date, gameId, today, open, live }: { date: string; g
         </div>
       ) : null}
 
+      {watched ? plays : null}
+
       {frozen && !unplayed ? (
         <Block title="On the floor" note={lineCount ? `${lineCount} players · as the game ended · by fantasy points` : undefined}>
           {box.isLoading ? (
@@ -545,6 +554,8 @@ export function GameSheet({ date, gameId, today, open, live }: { date: string; g
           <div className={s.blockEmpty}>{unplayed ? "This game is still listed as not played, and no lines are on record." : `Tips ${status}. Lines appear here while it runs.`}</div>
         </Block>
       )}
+
+      {watched ? null : plays}
 
       {view.performers || view.injured ? (
         <div className={s.two}>

@@ -3,49 +3,49 @@
  * each stat was worth in a game, the last-N-days span its slider sets, and the
  * result of each game. Kept here, apart from the component, so it can be tested.
  */
-import type { GameLog } from "@/types/player";
+import type { GameLog, PointWeights } from "@/types/player";
 import { windowGames } from "@/lib/statWindow";
 import type { Window } from "@/lib/scout";
 
 // ---------------------------------------------------------------------------
-// What each stat was worth: the house points formula, one term per stat.
-// pts + reb + 2ast + 4stl + 4blk - 2to + 3pm + (2fgm - fga) + (ftm - fta)
-// The terms add up to the stored fpts; the tests hold them to it.
+// What each stat was worth: its count times its weight in the house points
+// formula. The weights come with the player's games, so the parts add up to the
+// stored fpts.
 // ---------------------------------------------------------------------------
 
 export interface MeshCat {
   key: string;
   label: string;
-  worth: (x: GameLog) => number;
+  /** The game log fields it is worth: one stat, or a shooting line's makes and attempts together. */
+  stats: ReadonlyArray<"pts" | "reb" | "ast" | "stl" | "blk" | "tov" | "fg3m" | "fgm" | "fga" | "ftm" | "fta">;
 }
 
 /** In drawing order, which is also the order of the chart's eight colors. */
 export const MESH: readonly MeshCat[] = [
-  { key: "pts", label: "PTS", worth: (x) => x.pts },
-  { key: "reb", label: "REB", worth: (x) => x.reb },
-  { key: "ast", label: "AST", worth: (x) => 2 * x.ast },
-  { key: "stl", label: "STL", worth: (x) => 4 * x.stl },
-  { key: "blk", label: "BLK", worth: (x) => 4 * x.blk },
-  { key: "fg3m", label: "3PM", worth: (x) => x.fg3m },
-  { key: "shot", label: "Shooting", worth: (x) => 2 * x.fgm - x.fga + x.ftm - x.fta },
-  { key: "tov", label: "TO", worth: (x) => -2 * x.tov },
+  { key: "pts", label: "PTS", stats: ["pts"] },
+  { key: "reb", label: "REB", stats: ["reb"] },
+  { key: "ast", label: "AST", stats: ["ast"] },
+  { key: "stl", label: "STL", stats: ["stl"] },
+  { key: "blk", label: "BLK", stats: ["blk"] },
+  { key: "fg3m", label: "3PM", stats: ["fg3m"] },
+  { key: "shot", label: "Shooting", stats: ["fgm", "fga", "ftm", "fta"] },
+  { key: "tov", label: "TO", stats: ["tov"] },
 ];
 
 /** One game's points split by the stat that earned (or cost) them, in `MESH` order. */
-export function meshParts(x: GameLog): number[] {
-  return MESH.map((c) => c.worth(x));
+export function meshParts(x: GameLog, weights: PointWeights): number[] {
+  return MESH.map((c) => c.stats.reduce((sum, k) => sum + x[k] * (weights[k] ?? 0), 0));
 }
 
 /**
- * The chart's value range: the tallest single part and the deepest negative one
+ * The chart's value range over the games' parts: the tallest single part and the deepest negative one
  * when each stat has its own bar, else the stacked totals above and below zero.
  * The stacked view also makes room for the season average line.
  */
-export function meshRange(games: readonly GameLog[], split: boolean, mean: number | null): { lo: number; hi: number } {
+export function meshRange(games: ReadonlyArray<readonly number[]>, split: boolean, mean: number | null): { lo: number; hi: number } {
   let hi = 1;
   let lo = 0;
-  games.forEach((x) => {
-    const p = meshParts(x);
+  games.forEach((p) => {
     if (split) {
       p.forEach((v) => {
         hi = Math.max(hi, v);

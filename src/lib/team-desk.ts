@@ -1,11 +1,12 @@
 /**
- * The Team desk's arithmetic: your team against the league's other rosters, projected the same
- * way. Everything here is pure over the desk's reads (src/types/team-desk.ts), so the desk and its
- * tests share it.
+ * How the Team desk words and lays out its reads (src/types/team-desk.ts): your team against the
+ * league's other rosters, projected the same way. The numbers are the server's; everything here is
+ * pure over them, so the desk and its tests share it.
  */
 import type {
   FoundTrade,
   LeagueProjectionData,
+  LeagueTrack,
   LeagueTradesData,
   LeagueValuesData,
   MatchupBenchmark,
@@ -126,42 +127,6 @@ export function matchupSpan(first: number, last: number): string {
 // Ranking a number among the league's
 // ---------------------------------------------------------------------------
 
-export interface LeagueSpread {
-  you: number;
-  median: number;
-  /** The playoff line: the Nth best, N the league's playoff spots. */
-  line: number;
-  best: number;
-  worst: number;
-  /** 1 = best. */
-  rank: number;
-  teams: number;
-}
-
-function median(sorted: number[]): number {
-  const n = sorted.length;
-  if (!n) return 0;
-  const mid = Math.floor(n / 2);
-  return n % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
-
-/** `you` among every team's value (yours included); `higher` says which way is better. */
-export function spread(you: number, all: number[], playoffTeams: number, higher = true): LeagueSpread {
-  const better = (a: number, b: number) => (higher ? a > b + 1e-9 : a < b - 1e-9);
-  const order = [...all].sort((a, b) => (higher ? b - a : a - b));
-  const n = order.length;
-  const at = Math.max(1, Math.min(n, playoffTeams || Math.ceil(n / 2)));
-  return {
-    you,
-    median: median([...all].sort((a, b) => a - b)),
-    line: order[at - 1] ?? you,
-    best: order[0] ?? you,
-    worst: order[n - 1] ?? you,
-    rank: 1 + all.filter((v) => better(v, you)).length,
-    teams: n,
-  };
-}
-
 /** A rank's tone among `teams`: the top quarter is good news, the bottom quarter bad. */
 export function rankTone(rank: number, teams: number): "up" | "down" | "flat" {
   const q = Math.max(1, Math.ceil(teams / 4));
@@ -174,100 +139,30 @@ export function rankTone(rank: number, teams: number): "up" | "down" | "flat" {
 // Where your points come from: every roster's window, split the same way
 // ---------------------------------------------------------------------------
 
-export type TrackId = "lineup" | "guards" | "forwards" | "centers" | "bench" | "depth" | "missed";
-
-export interface Track extends LeagueSpread {
-  id: TrackId;
+/** A track as the server sends it, with its words. */
+export interface Track extends LeagueTrack {
   label: string;
-  /** Higher is better (false: fewer is better, so the track runs the other way). */
-  higher: boolean;
   /** What the number is, for its title. */
   note: string;
 }
 
-type Group = "G" | "F" | "C";
-const POSITION_GROUP: Record<string, Group> = { PG: "G", SG: "G", G: "G", SF: "F", PF: "F", F: "F", C: "C" };
-
-/** A player's share of each position group: split evenly across the groups he's eligible at. */
-export function groupShares(positions: readonly string[]): Partial<Record<Group, number>> {
-  const groups = [...new Set(positions.map((p) => POSITION_GROUP[p]).filter(Boolean))] as Group[];
-  if (!groups.length) return {};
-  return Object.fromEntries(groups.map((g) => [g, 1 / groups.length]));
+/** The tracks in the server's order, each with its label. Null when your team isn't known in the league. */
+export function trackRows(values: LeagueValuesData): Track[] | null {
+  const first = values.starters + 1;
+  const words: Record<LeagueTrack["id"], [label: string, note: string]> = {
+    lineup: ["Your lineup", "What your lineup scores over the window, every seat filled best first each day"],
+    guards: ["From guards", "Lineup points from guards (a player eligible at two groups counts half to each)"],
+    forwards: ["From forwards", "Lineup points from forwards (a player eligible at two groups counts half to each)"],
+    centers: ["From centers", "Lineup points from centers (a player eligible at two groups counts half to each)"],
+    bench: ["Left on your bench", "Points your players score on days every seat is already full"],
+    depth: [`Depth, ${ordinal(first)}–${ordinal(first + 2)}`, `What your ${ordinal(first)} to ${ordinal(first + 2)} best players are worth over the window`],
+    missed: ["Lost to missed games", "Each player's points per game times the games he's expected to miss (injury and rest)"],
+  };
+  if (!values.tracks.length) return null;
+  return values.tracks.map((t) => ({ ...t, label: words[t.id][0], note: words[t.id][1] }));
 }
 
-interface RosterSums {
-  lineup: number;
-  guards: number;
-  forwards: number;
-  centers: number;
-  bench: number;
-  depth: number;
-  missed: number;
-}
-
-/** Each rostered team's sums over the window, by league team id. */
-export function rosterSums(players: readonly PlayerWindowValue[], starters: number): Map<number, RosterSums> {
-  const byTeam = new Map<number, PlayerWindowValue[]>();
-  for (const p of players) {
-    if (p.league_team_id == null) continue;
-    const list = byTeam.get(p.league_team_id) ?? [];
-    list.push(p);
-    byTeam.set(p.league_team_id, list);
-  }
-  const out = new Map<number, RosterSums>();
-  for (const [id, list] of byTeam) {
-    const sums: RosterSums = { lineup: 0, guards: 0, forwards: 0, centers: 0, bench: 0, depth: 0, missed: 0 };
-    for (const p of list) {
-      const started = p.started ?? 0;
-      sums.lineup += started;
-      const shares = groupShares(p.positions);
-      sums.guards += started * (shares.G ?? 0);
-      sums.forwards += started * (shares.F ?? 0);
-      sums.centers += started * (shares.C ?? 0);
-      sums.bench += Math.max(p.value - started, 0);
-      sums.missed += p.per_game * Math.max(p.team_games - p.games, 0);
-    }
-    const values = list.map((p) => p.value).sort((a, b) => b - a);
-    sums.depth = values.slice(starters, starters + 3).reduce((s, v) => s + v, 0);
-    out.set(id, sums);
-  }
-  return out;
-}
-
-/** The lineup's seats: every slot but the bench and IR (10 when the league's slots aren't known). */
-export function startersOf(slots: Record<string, number> | null | undefined): number {
-  if (!slots) return 10;
-  const n = Object.entries(slots)
-    .filter(([slot]) => slot !== "BE" && slot !== "IR")
-    .reduce((s, [, count]) => s + count, 0);
-  return n > 0 ? n : 10;
-}
-
-/**
- * Your team on each track against the league's rosters over the window. Null until your roster
- * is in the read.
- */
-export function teamTracks(values: LeagueValuesData, opts: { starters: number; playoffTeams: number }): Track[] | null {
-  const mineId = values.players.find((p) => p.mine)?.league_team_id;
-  if (mineId == null) return null;
-  const sums = rosterSums(values.players, opts.starters);
-  const you = sums.get(mineId);
-  if (!you) return null;
-  const all = [...sums.values()];
-  const first = opts.starters + 1;
-  const defs: Array<{ id: TrackId; label: string; higher: boolean; note: string }> = [
-    { id: "lineup", label: "Your lineup", higher: true, note: "What your lineup scores over the window, every seat filled best first each day" },
-    { id: "guards", label: "From guards", higher: true, note: "Lineup points from guards (a player eligible at two groups counts half to each)" },
-    { id: "forwards", label: "From forwards", higher: true, note: "Lineup points from forwards (a player eligible at two groups counts half to each)" },
-    { id: "centers", label: "From centers", higher: true, note: "Lineup points from centers (a player eligible at two groups counts half to each)" },
-    { id: "bench", label: "Left on your bench", higher: false, note: "Points your players score on days every seat is already full" },
-    { id: "depth", label: `Depth, ${ordinal(first)}–${ordinal(first + 2)}`, higher: true, note: `What your ${ordinal(first)} to ${ordinal(first + 2)} best players are worth over the window` },
-    { id: "missed", label: "Lost to missed games", higher: false, note: "Each player's points per game times the games he's expected to miss (injury and rest)" },
-  ];
-  return defs.map((d) => ({ ...d, ...spread(you[d.id], all.map((s) => s[d.id]), opts.playoffTeams, d.higher) }));
-}
-
-/** Where `v` sits on a track running worst (0) to best (100). */
+/** Where `v` sits on a track running worst (0) to best (100), whichever way is better. */
 export function trackPos(v: number, t: Pick<Track, "best" | "worst">): number {
   if (t.best === t.worst) return 50;
   const f = (v - t.worst) / (t.best - t.worst);
@@ -278,63 +173,16 @@ export function trackPos(v: number, t: Pick<Track, "best" | "worst">): number {
 // Your roster by tier
 // ---------------------------------------------------------------------------
 
-export interface TierRow {
-  tier: number;
-  /** Your Nth best player over the window (by value), when you have one. */
+/** A tier with the player of yours who holds it: your Nth best over the window, when you have one. */
+export interface TierRow extends TierBenchmark {
   player: PlayerWindowValue | null;
-  you: number | null;
-  average: number | null;
-  /** you − the league's average Nth best. */
-  diff: number | null;
-  rank: number | null;
-  teams: number;
 }
 
 export function tierRows(values: LeagueValuesData): TierRow[] {
   const mine = values.players
     .filter((p) => p.mine)
     .sort((a, b) => b.value - a.value || a.window_rank - b.window_rank);
-  return [...values.tiers]
-    .sort((a: TierBenchmark, b: TierBenchmark) => a.tier - b.tier)
-    .map((t) => ({
-      tier: t.tier,
-      player: mine[t.tier - 1] ?? null,
-      you: t.you ?? null,
-      average: t.average ?? null,
-      diff: t.you != null && t.average != null ? t.you - t.average : null,
-      rank: t.rank ?? null,
-      teams: t.teams,
-    }));
-}
-
-export interface TierEdge {
-  /** Σ (your Nth best − the league's average Nth best) over the tiers. */
-  total: number;
-  /** Tiers where you beat the average. */
-  ahead: number;
-  tiers: number;
-  /** The tier you trail the league by most, when you trail at any. */
-  worst: TierRow | null;
-  /** The tier you lead the league by most, when you lead at any. */
-  best: TierRow | null;
-}
-
-/** Your first `count` tiers against the league's average. */
-export function tierEdge(rows: readonly TierRow[], count: number): TierEdge {
-  const top = rows.filter((r) => r.tier <= count && r.diff != null);
-  let worst: TierRow | null = null;
-  let best: TierRow | null = null;
-  for (const r of top) {
-    if (r.diff! < 0 && (!worst || r.diff! < worst.diff!)) worst = r;
-    if (r.diff! > 0 && (!best || r.diff! > best.diff!)) best = r;
-  }
-  return {
-    total: top.reduce((s, r) => s + r.diff!, 0),
-    ahead: top.filter((r) => r.diff! > 0).length,
-    tiers: top.length,
-    worst,
-    best,
-  };
+  return values.tiers.map((t) => ({ ...t, player: mine[t.tier - 1] ?? null }));
 }
 
 // ---------------------------------------------------------------------------

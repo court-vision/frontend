@@ -1,0 +1,251 @@
+"use client";
+
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowUp } from "lucide-react";
+import { PlayerLink } from "@/components/desk/PlayerLink";
+import { TeamLogo } from "@/components/desk/TeamLogo";
+import { useGamePlaysQuery } from "@/hooks/useGamePlays";
+import { userMessage } from "@/lib/api-error";
+import { firstLines, heldBack, lineCount, periodTitle, playsByPeriod, type SubsLine, type Swing } from "@/lib/game-plays";
+import { clockText, type Focus } from "@/lib/scout";
+import type { GamePlay } from "@/types/games";
+import { Block, MiniRail, Skeleton } from "./blocks";
+import dk from "@/components/desk/desk.module.css";
+import s from "./scout.module.css";
+import p from "./plays.module.css";
+
+/** How many of the newest lines show before the whole game is asked for. */
+const LATEST = 8;
+
+const VIEWS = [
+  { v: "all", label: "All", title: "Every play" },
+  { v: "scoring", label: "Scoring", title: "Only the plays that put points on the board" },
+] as const;
+
+const NONE: GamePlay[] = [];
+
+interface PlaysProps {
+  date: string;
+  gameId: string;
+  away: string;
+  home: string;
+  /** One of tonight's games that has tipped: its plays keep coming. */
+  tonight: boolean;
+  open: (focus: Focus) => void;
+}
+
+/**
+ * A game's play-by-play, newest first: the latest few lines, or the whole game
+ * by period. While plays come in, the lines stand still for a reader who has
+ * scrolled past the top of them, and a count of the new ones leads back up.
+ */
+export function Plays({ date, gameId, away, home, tonight, open }: PlaysProps) {
+  const query = useGamePlaysQuery(date, gameId, { enabled: true, tonight });
+  const plays = query.data?.plays ?? NONE;
+  const [view, setView] = useState<(typeof VIEWS)[number]["v"]>("all");
+  const [whole, setWhole] = useState(false);
+  const scoring = view === "scoring";
+  const newest = plays.length > 0 ? plays[plays.length - 1].position : null;
+
+  // The lines that came with the last change light up for a moment; what a first read brings does not.
+  const [came, setCame] = useState({ newest, after: newest });
+  if (newest !== came.newest) setCame({ newest, after: came.newest ?? newest });
+
+  const { block, top, heldAt } = useHold(newest, tonight && plays.length > 0);
+
+  const periods = useMemo(() => playsByPeriod(plays, scoring), [plays, scoring]);
+  const { shown, newer } = useMemo(() => heldBack(periods, heldAt), [periods, heldAt]);
+  const total = lineCount(shown);
+  // A line or two more than the latest few is not worth a button.
+  const cut = !whole && total > LATEST + 2;
+  const listed = useMemo(() => (cut ? firstLines(shown, LATEST) : shown), [cut, shown]);
+
+  // Every sheet render hands down a new `open`: the rows keep one that calls the latest.
+  const opener = useRef(open);
+  useEffect(() => {
+    opener.current = open;
+  });
+  const openPlayer = useCallback((id: number) => opener.current({ kind: "player", id }), []);
+
+  const toTop = () => block.current?.scrollIntoView({ block: "start" });
+
+  if (plays.length === 0) {
+    if (query.error) {
+      return (
+        <Block title="Plays">
+          <div className={dk.error}>{userMessage(query.error, "Couldn't load this game's plays")}</div>
+        </Block>
+      );
+    }
+    // Most games before this season have none on record: nothing to say on those.
+    if (!tonight) return null;
+    return <Block title="Plays">{query.isLoading ? <Skeleton rows={5} className={s.ledgerSkel} /> : <div className={s.blockEmpty}>None yet. They come in as the league posts them.</div>}</Block>;
+  }
+
+  return (
+    <div ref={block}>
+      <Block
+        title="Plays"
+        note={scoring ? <Scores periods={periods} /> : "newest first"}
+        right={<MiniRail value={view} options={VIEWS} onChange={setView} label="Which plays" />}
+      >
+        <div ref={top} className={p.top} aria-hidden />
+        {listed.map((g) => (
+          <section key={g.period} className={p.period}>
+            <div className={p.periodHead}>
+              <span className={p.periodName}>{periodTitle(g.period)}</span>
+              <span className={p.periodScore}>
+                {away} <b>{g.away}</b> · {home} <b>{g.home}</b>
+              </span>
+              {newer > 0 ? (
+                <button type="button" className={p.newer} onClick={toTop}>
+                  <ArrowUp size={11} aria-hidden />
+                  {newer} new
+                </button>
+              ) : null}
+            </div>
+            <ol className={p.lines}>
+              {g.lines.map((l) =>
+                l.kind === "subs" ? (
+                  <SubsRow key={`s${l.id}`} line={l} openPlayer={openPlayer} />
+                ) : (
+                  <PlayRow key={l.play.play_id} play={l.play} swing={l.swing} came={came.after != null && l.position > came.after} away={away} home={home} openPlayer={openPlayer} />
+                )
+              )}
+            </ol>
+          </section>
+        ))}
+        {total > LATEST + 2 ? (
+          <button
+            type="button"
+            className={p.more}
+            aria-expanded={whole}
+            onClick={() => {
+              setWhole(!whole);
+              if (whole) toTop();
+            }}
+          >
+            {whole ? "Only the latest" : scoring ? `All ${total + newer} scores` : `All ${plays.length} plays`}
+          </button>
+        ) : null}
+      </Block>
+    </div>
+  );
+}
+
+/**
+ * Where the list was when its reader scrolled past the top of it: the newest
+ * play's place then, or null while the top is in view (or still below). Only
+ * for a list that is growing (`on`).
+ */
+function useHold(newest: number | null, on: boolean) {
+  const block = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLDivElement>(null);
+  const latest = useRef(newest);
+  const [heldAt, setHeldAt] = useState<number | null>(null);
+  useEffect(() => {
+    latest.current = newest;
+  });
+  useEffect(() => {
+    const el = top.current;
+    if (!on || !el) return;
+    const watch = new IntersectionObserver(
+      ([entry]) => {
+        const above = !entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0);
+        setHeldAt((held) => (above ? (held ?? latest.current) : null));
+      },
+      { root: el.closest(`.${s.sheet}`) }
+    );
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [on]);
+  return { block, top, heldAt: on ? heldAt : null };
+}
+
+/** "103 scores · 8 lead changes · 5 ties". */
+function Scores({ periods }: { periods: ReturnType<typeof playsByPeriod> }) {
+  const swings = { lead: 0, tie: 0 };
+  for (const g of periods) for (const l of g.lines) if (l.kind === "play" && l.swing) swings[l.swing]++;
+  const n = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
+  return [n(lineCount(periods), "score"), n(swings.lead, "lead change"), n(swings.tie, "tie")].join(" · ");
+}
+
+const PlayRow = memo(function PlayRow({
+  play,
+  swing,
+  came,
+  away,
+  home,
+  openPlayer,
+}: {
+  play: GamePlay;
+  swing: Swing | null;
+  came: boolean;
+  away: string;
+  home: string;
+  openPlayer: (id: number) => void;
+}) {
+  const id = play.player_id;
+  const door = id != null ? () => openPlayer(id) : undefined;
+  return (
+    <li className={`${p.row} ${door ? p.door : ""}`} data-scored={play.points > 0 || undefined} data-came={came || undefined} onClick={door}>
+      <span className={p.clock}>{clockText(play.clock)}</span>
+      <Side team={play.team} />
+      <span className={p.what}>
+        {play.player ? (
+          <>
+            <PlayerLink nbaId={id} onOpen={door} className={p.who}>
+              {play.player}
+            </PlayerLink>{" "}
+          </>
+        ) : null}
+        <span className={p.words}>{play.words}</span>
+        {play.note ? <> <span className={p.note}>{play.note}</span></> : null}
+      </span>
+      {play.points > 0 ? (
+        <span className={p.score}>
+          {swing ? <span className={p.swing}>{swing === "tie" ? "tied" : `${play.away_score > play.home_score ? away : home} leads`}</span> : null}
+          <span className={p.sides}>
+            <b data-by={play.team === away || undefined}>{play.away_score}</b>–<b data-by={play.team === home || undefined}>{play.home_score}</b>
+          </span>
+        </span>
+      ) : null}
+    </li>
+  );
+});
+
+function SubsRow({ line, openPlayer }: { line: SubsLine; openPlayer: (id: number) => void }) {
+  const names = (list: GamePlay[]) =>
+    list.map((q, i) => (
+      <span key={q.play_id}>
+        {i > 0 ? ", " : ""}
+        <PlayerLink nbaId={q.player_id} onOpen={q.player_id != null ? () => openPlayer(q.player_id!) : undefined} className={p.who}>
+          {q.player ?? "a player"}
+        </PlayerLink>
+      </span>
+    ));
+  return (
+    <li className={p.row}>
+      <span className={p.clock}>{clockText(line.clock)}</span>
+      <Side team={line.team} />
+      <span className={p.what}>
+        {line.on.length > 0 ? <span className={p.subs}>in {names(line.on)}</span> : null}{" "}
+        {line.off.length > 0 ? <span className={p.subs}>out {names(line.off)}</span> : null}
+      </span>
+    </li>
+  );
+}
+
+/** Whose play it is, by the logo; read out as the abbreviation. */
+function Side({ team }: { team: string | null }) {
+  return (
+    <span className={p.team}>
+      {team ? (
+        <>
+          <TeamLogo abbrev={team} size={16} />
+          <span className={s.srOnly}>{team}</span>
+        </>
+      ) : null}
+    </span>
+  );
+}

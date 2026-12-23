@@ -15,7 +15,7 @@ import { countAtRisk, marketNote, stepHighlight, targetRow } from "@/lib/draft-b
 import { askAbout } from "@/lib/draft-dime";
 import type { ComposerHandle } from "@/components/ai/Composer";
 import { mockAdvanceToast, mockBlocker, mockMyTurnBlocker, needsSeatConfirm } from "@/lib/draft-mock";
-import { fillLineup, keeperStatuses, lastPick, myRoster, openStartingSlots, samePlayer } from "@/lib/draft-roster";
+import { keeperStatuses, lastPick, myRoster, samePlayer } from "@/lib/draft-roster";
 import { buildTape, myUpcoming } from "@/lib/draft-tape";
 import { pickIsUndoable, undoBlocker } from "@/lib/draft-undo";
 import { canDraftLabel, secondsOnClock, sendFailureMessage, type SyncState } from "@/lib/espn-draft/sync-state";
@@ -164,7 +164,7 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
     [keepers]
   );
   const players = useMemo(() => myRoster(board?.roster ?? [], session.picks), [board, session.picks]);
-  const openSlots = openStartingSlots(fillLineup(meta?.roster_slots ?? {}, players)).reduce((a, o) => a + o.open, 0);
+  const openSlots = (meta?.lineup?.open ?? []).reduce((n, o) => n + o.count, 0);
   const atRisk = useMemo(() => countAtRisk(rows), [rows]);
   // Dime's pick on the board, and the line where the user's next pick lands (one identity
   // each until they move, for the memoized board)

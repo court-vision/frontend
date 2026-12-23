@@ -5,6 +5,7 @@
  */
 import type { AiActing, AiAutopilotChange, AiAutopilotTeam, AiFeatures } from "@/types/ai";
 import type { EspnAccountTeam, ProviderConnection } from "@/types/connections";
+import type { CvTerminal } from "@/types/cv";
 import type { BrowserPush } from "@/lib/push";
 import type {
   AlertChannel,
@@ -140,6 +141,12 @@ export interface AccountModel extends AddTeamModel {
   setDime: (teamId: number, change: AiAutopilotChange) => Promise<AiAutopilotTeam>;
   /** Turn the account's AI features on or off. Throws with the refusal. */
   setFeatures: (change: Partial<AiFeatures>) => Promise<void>;
+
+  // ---- cv, the terminal as a program of its own
+  /** The terminals signed in to the account. A hook. */
+  useTerminals: () => Loaded<CvTerminal[]>;
+  /** Sign one out from here. Throws with the refusal. */
+  revokeTerminal: (terminalId: number) => Promise<void>;
 
   // ---- the account itself
   user: AccountUser | null;

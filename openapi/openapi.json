@@ -8972,6 +8972,463 @@
         "title": "CreateApiKeyResp",
         "type": "object"
       },
+      "CvLoginClaim": {
+        "properties": {
+          "state": {
+            "enum": [
+              "pending",
+              "approved",
+              "denied",
+              "expired"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "cv's token, once, when the login was approved.",
+            "title": "Token"
+          }
+        },
+        "required": [
+          "state",
+          "token"
+        ],
+        "title": "CvLoginClaim",
+        "type": "object"
+      },
+      "CvLoginClaimReq": {
+        "properties": {
+          "device_code": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Device Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_code"
+        ],
+        "title": "CvLoginClaimReq",
+        "type": "object"
+      },
+      "CvLoginClaimResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CvLoginClaim"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "CvLoginClaimResp",
+        "type": "object"
+      },
+      "CvLoginStartReq": {
+        "properties": {
+          "name": {
+            "default": "",
+            "description": "What the terminal calls its computer. The approve page shows it.",
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "title": "CvLoginStartReq",
+        "type": "object"
+      },
+      "CvLoginStartResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CvLoginStarted"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "CvLoginStartResp",
+        "type": "object"
+      },
+      "CvLoginStarted": {
+        "properties": {
+          "code": {
+            "description": "The code the person checks on the approve page, like WDJB-MJHT.",
+            "title": "Code",
+            "type": "string"
+          },
+          "device_code": {
+            "description": "The terminal's own secret, to trade for its token. Never shown.",
+            "title": "Device Code",
+            "type": "string"
+          },
+          "expires_in_seconds": {
+            "title": "Expires In Seconds",
+            "type": "integer"
+          },
+          "poll_seconds": {
+            "description": "How long to wait between two asks for the token.",
+            "title": "Poll Seconds",
+            "type": "integer"
+          },
+          "url": {
+            "description": "The approve page, with the code in it.",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_code",
+          "code",
+          "url",
+          "expires_in_seconds",
+          "poll_seconds"
+        ],
+        "title": "CvLoginStarted",
+        "type": "object"
+      },
+      "CvLoginWaiting": {
+        "properties": {
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "approved",
+              "denied"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "state",
+          "asked_at",
+          "expires_at"
+        ],
+        "title": "CvLoginWaiting",
+        "type": "object"
+      },
+      "CvLoginWaitingResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CvLoginWaiting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "CvLoginWaitingResp",
+        "type": "object"
+      },
+      "CvMe": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "description": "What this terminal is called in the account's list.",
+            "title": "Name",
+            "type": "string"
+          },
+          "signed_in_at": {
+            "format": "date-time",
+            "title": "Signed In At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "name",
+          "signed_in_at"
+        ],
+        "title": "CvMe",
+        "type": "object"
+      },
+      "CvMeResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CvMe"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "CvMeResp",
+        "type": "object"
+      },
+      "CvTerminal": {
+        "description": "A terminal signed in to the account. Never the token, which nobody can read back.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_used_at": {
+            "format": "date-time",
+            "title": "Last Used At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "signed_in_at": {
+            "format": "date-time",
+            "title": "Signed In At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "signed_in_at",
+          "last_used_at"
+        ],
+        "title": "CvTerminal",
+        "type": "object"
+      },
+      "CvTerminalsResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CvTerminal"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "CvTerminalsResp",
+        "type": "object"
+      },
       "DailyAction": {
         "properties": {
           "blocked_reason": {
@@ -10812,6 +11269,17 @@
             ],
             "title": "League Size"
           },
+          "lineup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftLineupResp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The caller's drafted players in the league's lineup, and its caps. Set on every board."
+          },
           "live_ranks": {
             "anyOf": [
               {
@@ -11086,6 +11554,7 @@
           "seats_drafted",
           "settings_synced",
           "unsupported",
+          "lineup",
           "congestion",
           "playoffs",
           "in_season",
@@ -11697,6 +12166,30 @@
           "score"
         ],
         "title": "DraftBoardRow",
+        "type": "object"
+      },
+      "DraftCapResp": {
+        "description": "The caller's players at one capped primary position.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "position": {
+            "title": "Position",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position",
+          "count",
+          "limit"
+        ],
+        "title": "DraftCapResp",
         "type": "object"
       },
       "DraftCongestionResp": {
@@ -12380,6 +12873,51 @@
         "title": "DraftLeagueAdoption",
         "type": "object"
       },
+      "DraftLineupResp": {
+        "description": "The caller's drafted players in the league's lineup, best first at the most specific slot\neach can play. A slot is open only when no arrangement of them fills it.",
+        "properties": {
+          "caps": {
+            "description": "Every position the league caps, in position order",
+            "items": {
+              "$ref": "#/components/schemas/DraftCapResp"
+            },
+            "title": "Caps",
+            "type": "array"
+          },
+          "open": {
+            "description": "Starting slots still empty, the bench left out",
+            "items": {
+              "$ref": "#/components/schemas/DraftOpenSlotResp"
+            },
+            "title": "Open",
+            "type": "array"
+          },
+          "overflow": {
+            "description": "Players no slot is left for",
+            "items": {
+              "$ref": "#/components/schemas/DraftedPlayer"
+            },
+            "title": "Overflow",
+            "type": "array"
+          },
+          "seats": {
+            "description": "Every slot but IR, the bench last; empty when the league's lineup is unknown",
+            "items": {
+              "$ref": "#/components/schemas/DraftSeatResp"
+            },
+            "title": "Seats",
+            "type": "array"
+          }
+        },
+        "required": [
+          "seats",
+          "overflow",
+          "open",
+          "caps"
+        ],
+        "title": "DraftLineupResp",
+        "type": "object"
+      },
       "DraftLiveRanksResp": {
         "description": "The stored daily boards an in-season board's moves and ESPN ranks were read from.",
         "properties": {
@@ -12453,6 +12991,24 @@
           "espn_as_of"
         ],
         "title": "DraftLiveRanksResp",
+        "type": "object"
+      },
+      "DraftOpenSlotResp": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot",
+          "count"
+        ],
+        "title": "DraftOpenSlotResp",
         "type": "object"
       },
       "DraftPickCreate": {
@@ -13155,6 +13711,32 @@
           "injury_status"
         ],
         "title": "DraftRosterEntry",
+        "type": "object"
+      },
+      "DraftSeatResp": {
+        "description": "One lineup slot and who fills it.",
+        "properties": {
+          "holder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftedPlayer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: the slot is open"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot",
+          "holder"
+        ],
+        "title": "DraftSeatResp",
         "type": "object"
       },
       "DraftSessionCreate": {
@@ -13969,6 +14551,40 @@
           "message"
         ],
         "title": "DraftSyncConflict",
+        "type": "object"
+      },
+      "DraftedPlayer": {
+        "description": "One of the caller's drafted players: his id, or the pick that took him when he isn't in\n`nba.players` yet.",
+        "properties": {
+          "pick": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The overall pick; set only without a `player_id`",
+            "title": "Pick"
+          },
+          "player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Id"
+          }
+        },
+        "required": [
+          "player_id",
+          "pick"
+        ],
+        "title": "DraftedPlayer",
         "type": "object"
       },
       "ESPNMarketData": {
@@ -15401,6 +16017,231 @@
           "fta"
         ],
         "title": "GameLog",
+        "type": "object"
+      },
+      "GamePlay": {
+        "description": "One play of a game, in the words Court Vision shows it with.",
+        "properties": {
+          "away_score": {
+            "description": "Away score after it",
+            "title": "Away Score",
+            "type": "integer"
+          },
+          "clock": {
+            "description": "Time left in the period (ISO 8601 duration)",
+            "title": "Clock",
+            "type": "string"
+          },
+          "home_score": {
+            "description": "Home score after it",
+            "title": "Home Score",
+            "type": "integer"
+          },
+          "kind": {
+            "description": "The league's word for it: 2pt, 3pt, heave, freethrow, rebound, steal, block, turnover, foul, violation, substitution, timeout, jumpball, period, game; others can appear",
+            "title": "Kind",
+            "type": "string"
+          },
+          "made": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether a shot or a free throw went in; null for any other play",
+            "title": "Made"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What goes beside it: the assist, his points so far",
+            "title": "Note"
+          },
+          "period": {
+            "description": "1-4, then 5 and up for overtimes",
+            "title": "Period",
+            "type": "integer"
+          },
+          "play_id": {
+            "description": "Names the play within its game; not its place in it",
+            "title": "Play Id",
+            "type": "integer"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "His name, shortened (V. Wembanyama)",
+            "title": "Player"
+          },
+          "player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "NBA id of the player whose play it is; null for a team's play",
+            "title": "Player Id"
+          },
+          "players": {
+            "description": "NBA ids of everyone in it: whose play it is, the assister, the fouled. For a feed of some players' plays",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "points": {
+            "description": "Points it scored",
+            "title": "Points",
+            "type": "integer"
+          },
+          "position": {
+            "description": "Its place in the game: plays sorted by this are in order",
+            "title": "Position",
+            "type": "integer"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose play it is; null for the game's own, such as a period's end",
+            "title": "Team"
+          },
+          "words": {
+            "description": "What happened, without the player's name",
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "play_id",
+          "position",
+          "period",
+          "clock",
+          "kind",
+          "team",
+          "player_id",
+          "player",
+          "words",
+          "note",
+          "made",
+          "points",
+          "home_score",
+          "away_score",
+          "players"
+        ],
+        "title": "GamePlay",
+        "type": "object"
+      },
+      "GamePlaysData": {
+        "description": "Every play of one game so far, in order.",
+        "properties": {
+          "final": {
+            "description": "The game is over. The league can still correct a play that night",
+            "title": "Final",
+            "type": "boolean"
+          },
+          "game_id": {
+            "title": "Game Id",
+            "type": "string"
+          },
+          "plays": {
+            "description": "Oldest first; empty when none are on record",
+            "items": {
+              "$ref": "#/components/schemas/GamePlay"
+            },
+            "title": "Plays",
+            "type": "array"
+          },
+          "rev": {
+            "description": "Goes up by one each time the game's plays change, corrections included; 0 before the first play. The live wire's changes carry the rev they lead to",
+            "title": "Rev",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "game_id",
+          "rev",
+          "final",
+          "plays"
+        ],
+        "title": "GamePlaysData",
+        "type": "object"
+      },
+      "GamePlaysResp": {
+        "description": "Response for GET /v1/games/{date}/{game_id}/plays.",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GamePlaysData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "GamePlaysResp",
         "type": "object"
       },
       "GameScoreSnapshot": {
@@ -17052,6 +17893,69 @@
         "title": "LeagueSyncResp",
         "type": "object"
       },
+      "LeagueTrack": {
+        "description": "Where points come from over the window: your roster's number among every roster's.",
+        "properties": {
+          "best": {
+            "title": "Best",
+            "type": "number"
+          },
+          "higher": {
+            "title": "Higher",
+            "type": "boolean"
+          },
+          "id": {
+            "enum": [
+              "lineup",
+              "guards",
+              "forwards",
+              "centers",
+              "bench",
+              "depth",
+              "missed"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "number"
+          },
+          "median": {
+            "title": "Median",
+            "type": "number"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "teams": {
+            "title": "Teams",
+            "type": "integer"
+          },
+          "worst": {
+            "title": "Worst",
+            "type": "number"
+          },
+          "you": {
+            "title": "You",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "higher",
+          "you",
+          "median",
+          "line",
+          "best",
+          "worst",
+          "rank",
+          "teams"
+        ],
+        "title": "LeagueTrack",
+        "type": "object"
+      },
       "LeagueTradesData": {
         "properties": {
           "both_gain": {
@@ -17236,6 +18140,16 @@
             "title": "Current Matchup",
             "type": "integer"
           },
+          "edge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TierEdge"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "final_matchup": {
             "title": "Final Matchup",
             "type": "integer"
@@ -17311,6 +18225,10 @@
             ],
             "title": "Season End"
           },
+          "starters": {
+            "title": "Starters",
+            "type": "integer"
+          },
           "tiers": {
             "items": {
               "$ref": "#/components/schemas/TierBenchmark"
@@ -17321,6 +18239,14 @@
           "today": {
             "title": "Today",
             "type": "string"
+          },
+          "tracks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LeagueTrack"
+            },
+            "title": "Tracks",
+            "type": "array"
           },
           "window": {
             "$ref": "#/components/schemas/ValueWindow"
@@ -17339,7 +18265,10 @@
           "players",
           "free_agents_read",
           "ranked_players",
+          "starters",
           "tiers",
+          "edge",
+          "tracks",
           "notes"
         ],
         "title": "LeagueValuesData",
@@ -25954,6 +26883,13 @@
             "title": "Name",
             "type": "string"
           },
+          "point_weights": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Point Weights",
+            "type": "object"
+          },
           "team": {
             "title": "Team",
             "type": "string"
@@ -25976,7 +26912,8 @@
           "window_games",
           "avg_stats",
           "advanced_stats",
-          "game_logs"
+          "game_logs",
+          "point_weights"
         ],
         "title": "PlayerStats",
         "type": "object"
@@ -33766,6 +34703,61 @@
         "title": "TeamsOverviewResp",
         "type": "object"
       },
+      "TerminalMacroResp": {
+        "description": "`data`: who the macro names, as the shell reads it: `{\"picks\": [{\"player\": ..., \"note\": ...}],\n\"about\": ...}`, each player as the shell names him (`name`, `team`, `pos`, `nbaId`, `espnId`,\n`where`); or `{\"error\": ...}`, why it names nobody (no day to work on, a lineup that can't be\nread, nobody who can be dropped).",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "TerminalMacroResp",
+        "type": "object"
+      },
       "TerminalWeekResp": {
         "description": "`data`: the terminal's layout of the week (`TeamWeek`: its days, both sides' totals, each\nplayer's cells), what `ls` prints.",
         "properties": {
@@ -33877,6 +34869,17 @@
             "title": "Tier",
             "type": "integer"
           },
+          "vs_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vs Average"
+          },
           "worst": {
             "anyOf": [
               {
@@ -33905,12 +34908,61 @@
           "you",
           "rank",
           "average",
+          "vs_average",
           "median",
           "best",
           "worst",
           "teams"
         ],
         "title": "TierBenchmark",
+        "type": "object"
+      },
+      "TierEdge": {
+        "description": "Your starters' tiers against the league's average, added up.",
+        "properties": {
+          "ahead": {
+            "title": "Ahead",
+            "type": "integer"
+          },
+          "best": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best"
+          },
+          "tiers": {
+            "title": "Tiers",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number"
+          },
+          "worst": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worst"
+          }
+        },
+        "required": [
+          "total",
+          "ahead",
+          "tiers",
+          "best",
+          "worst"
+        ],
+        "title": "TierEdge",
         "type": "object"
       },
       "TopPerformer": {
@@ -36025,6 +37077,90 @@
         ]
       }
     },
+    "/v1/cv/login": {
+      "post": {
+        "description": "A code to show the person, the page where they approve it, and the terminal's own secret.",
+        "operationId": "start_login_v1_cv_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CvLoginStartReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvLoginStartResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start signing a terminal in",
+        "tags": [
+          "cv"
+        ]
+      }
+    },
+    "/v1/cv/login/token": {
+      "post": {
+        "description": "How the login stands. Once approved it answers with the token, once, and the login is gone.",
+        "operationId": "claim_login_v1_cv_login_token_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CvLoginClaimReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvLoginClaimResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trade an approved login for its token",
+        "tags": [
+          "cv"
+        ]
+      }
+    },
     "/v1/games/{game_date}": {
       "get": {
         "description": "Returns all NBA games scheduled for or played on a specific date.",
@@ -36133,6 +37269,70 @@
           }
         },
         "summary": "Get one game",
+        "tags": [
+          "Games"
+        ]
+      }
+    },
+    "/v1/games/{game_date}/{game_id}/plays": {
+      "get": {
+        "description": "Every play of one game, in order: shots, free throws, rebounds, turnovers, fouls and the rest, each with the score after it. A game in play has them up to a few seconds ago. The league corrects plays as it goes, so one can change, move or disappear between two reads.",
+        "operationId": "get_game_plays_v1_games__game_date___game_id__plays_get",
+        "parameters": [
+          {
+            "description": "Date in YYYY-MM-DD format",
+            "in": "path",
+            "name": "game_date",
+            "required": true,
+            "schema": {
+              "description": "Date in YYYY-MM-DD format",
+              "format": "date",
+              "title": "Game Date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "NBA game ID (e.g. 0022600001)",
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "description": "NBA game ID (e.g. 0022600001)",
+              "pattern": "^\\d{10}$",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GamePlaysResp"
+                }
+              }
+            },
+            "description": "Plays retrieved successfully"
+          },
+          "404": {
+            "description": "No such game on this date"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "summary": "Get a game's plays",
         "tags": [
           "Games"
         ]
@@ -37902,6 +39102,299 @@
         "summary": "Verify Connection",
         "tags": [
           "provider connections"
+        ]
+      }
+    },
+    "/v1/internal/cv/logins/{code}": {
+      "get": {
+        "description": "The terminal that shows this code, for its person to check before they approve it.",
+        "operationId": "get_login_v1_internal_cv_logins__code__get",
+        "parameters": [
+          {
+            "description": "The short code the terminal shows, like WDJB-MJHT",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "The short code the terminal shows, like WDJB-MJHT",
+              "maxLength": 20,
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvLoginWaitingResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The code expired, was used, or somebody else answered it (CV_LOGIN_NOT_FOUND)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Login",
+        "tags": [
+          "cv"
+        ]
+      }
+    },
+    "/v1/internal/cv/logins/{code}/approve": {
+      "post": {
+        "description": "Sign that terminal in to the caller's account.",
+        "operationId": "approve_login_v1_internal_cv_logins__code__approve_post",
+        "parameters": [
+          {
+            "description": "The short code the terminal shows, like WDJB-MJHT",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "The short code the terminal shows, like WDJB-MJHT",
+              "maxLength": 20,
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvLoginWaitingResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The code expired, was used, or somebody else answered it (CV_LOGIN_NOT_FOUND)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Approve Login",
+        "tags": [
+          "cv"
+        ]
+      }
+    },
+    "/v1/internal/cv/logins/{code}/deny": {
+      "post": {
+        "description": "Turn that terminal away.",
+        "operationId": "deny_login_v1_internal_cv_logins__code__deny_post",
+        "parameters": [
+          {
+            "description": "The short code the terminal shows, like WDJB-MJHT",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "description": "The short code the terminal shows, like WDJB-MJHT",
+              "maxLength": 20,
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvLoginWaitingResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The code expired, was used, or somebody else answered it (CV_LOGIN_NOT_FOUND)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Deny Login",
+        "tags": [
+          "cv"
+        ]
+      }
+    },
+    "/v1/internal/cv/me": {
+      "delete": {
+        "description": "`cv logout`: sign this terminal out.",
+        "operationId": "log_out_v1_internal_cv_me_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Log Out",
+        "tags": [
+          "cv"
+        ]
+      },
+      "get": {
+        "description": "`cv whoami`: the account this terminal is signed in to.",
+        "operationId": "whoami_v1_internal_cv_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvMeResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Whoami",
+        "tags": [
+          "cv"
+        ]
+      }
+    },
+    "/v1/internal/cv/terminals": {
+      "get": {
+        "description": "The terminals signed in to the caller's account, the newest first.",
+        "operationId": "list_terminals_v1_internal_cv_terminals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvTerminalsResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Terminals",
+        "tags": [
+          "cv"
+        ]
+      }
+    },
+    "/v1/internal/cv/terminals/{terminal_id}": {
+      "delete": {
+        "description": "Sign a terminal out. Its next call is refused.",
+        "operationId": "revoke_terminal_v1_internal_cv_terminals__terminal_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "terminal_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "title": "Terminal Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not one of the caller's terminals (CV_TOKEN_NOT_FOUND)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revoke Terminal",
+        "tags": [
+          "cv"
         ]
       }
     },
@@ -43188,6 +44681,132 @@
           }
         ],
         "summary": "Post Team Week",
+        "tags": [
+          "week"
+        ]
+      }
+    },
+    "/v1/internal/terminal/{team_id}/macros/{name}": {
+      "get": {
+        "description": "Who one of the terminal's macros names on the team's week as ESPN holds it, each with a note:\nthe best free agents by what each adds to the week (`fa`, from `day` when a pickup can be\nscheduled for it), the cheapest player who can be dropped now (`worst`), your players ruled out\n(`out`), starters with no game (`idle`) and bench players with one (`bench`) on the day, and the\nopponent's roster (`opp`). A macro that names nobody says why (`error`). Reads today's lineup\nfrom ESPN again; `fa` reads the market's search, kept for five minutes. A day the week doesn't\nhave is a 400 WEEK_BAD_ASK, a time zone that isn't one a 400 TZ_INVALID.",
+        "operationId": "get_terminal_macro_v1_internal_terminal__team_id__macros__name__get",
+        "parameters": [
+          {
+            "description": "The macro: fa, worst, out, idle, bench or opp",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "description": "The macro: fa, worst, out, idle, bench or opp",
+              "enum": [
+                "fa",
+                "worst",
+                "out",
+                "idle",
+                "bench",
+                "opp"
+              ],
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The day the prompt is in, by index in the week; default today",
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMaximum": 14,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The day the prompt is in, by index in the week; default today",
+              "title": "Day"
+            }
+          },
+          {
+            "description": "How many `@fa` names; default 10",
+            "in": "query",
+            "name": "n",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 25,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many `@fa` names; default 10",
+              "title": "N"
+            }
+          },
+          {
+            "description": "IANA time zone for tip times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for tip times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalMacroResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Terminal Macro",
         "tags": [
           "week"
         ]

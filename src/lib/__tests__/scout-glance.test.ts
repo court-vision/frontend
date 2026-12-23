@@ -38,32 +38,36 @@ describe("the mesh", () => {
     log("2026-10-20", { fpts: 38, pts: 12, reb: 13, ast: 3, stl: 1, blk: 6, tov: 4, fgm: 1, fga: 13, fg3m: 0, fg3a: 4, ftm: 10, fta: 12 }),
   ];
 
+  // The weights as the API serves them beside the games.
+  const weights = { pts: 1, reb: 1, ast: 2, stl: 4, blk: 4, tov: -2, fg3m: 1, fgm: 2, fga: -1, ftm: 1, fta: -1 };
+  const parts = (x: GameLog) => meshParts(x, weights);
+
   test("each game's parts add up to its fantasy points", () => {
-    stored.forEach((x) => expect(sum(meshParts(x))).toBe(x.fpts));
+    stored.forEach((x) => expect(sum(parts(x))).toBe(x.fpts));
   });
 
   test("has eight parts, one per chart color, turnovers last and never positive", () => {
     expect(MESH).toHaveLength(8);
     expect(MESH[7].key).toBe("tov");
-    stored.forEach((x) => expect(meshParts(x)[7]).toBeLessThanOrEqual(0));
+    stored.forEach((x) => expect(parts(x)[7]).toBeLessThanOrEqual(0));
   });
 
   test("bad shooting counts against him", () => {
     // 1 of 13 from the field and 10 of 12 at the line.
-    expect(meshParts(stored[2])[6]).toBe(2 * 1 - 13 + 10 - 12);
+    expect(parts(stored[2])[6]).toBe(2 * 1 - 13 + 10 - 12);
   });
 
   test("the stacked range covers each game's totals above and below zero", () => {
-    expect(meshRange(stored, false, null)).toEqual({ lo: -21, hi: 121 });
+    expect(meshRange(stored.map(parts), false, null)).toEqual({ lo: -21, hi: 121 });
   });
 
   test("the split range covers single parts only", () => {
     // Tallest part: Nov 4's 52 points; deepest: Oct 20's shooting.
-    expect(meshRange(stored, true, null)).toEqual({ lo: -13, hi: 52 });
+    expect(meshRange(stored.map(parts), true, null)).toEqual({ lo: -13, hi: 52 });
   });
 
   test("the stacked range makes room for the season average line", () => {
-    expect(meshRange([stored[2]], false, 75).hi).toBe(75);
+    expect(meshRange([parts(stored[2])], false, 75).hi).toBe(75);
   });
 
   test("axis steps are round", () => {

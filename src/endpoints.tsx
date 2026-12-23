@@ -20,6 +20,8 @@ export const YAHOO_API = `${API_BASE}/v1/internal/yahoo`;
 export const CONNECTIONS_API = `${API_BASE}/v1/internal/connections`;
 export const NOTIFICATIONS_API = `${API_BASE}/v1/internal/notifications`;
 export const API_KEYS_API = `${API_BASE}/v1/internal/api-keys`;
+// cv, the terminal as a program of its own: the logins to approve and the terminals signed in
+export const CV_API = `${API_BASE}/v1/internal/cv`;
 // Draft Lab: sessions, picks, and the board scored for either.
 export const DRAFTS_API = `${API_BASE}/v1/internal/drafts`;
 export const SQLMATE_INTERNAL_API = `${API_BASE}/v1/internal/sqlmate`;

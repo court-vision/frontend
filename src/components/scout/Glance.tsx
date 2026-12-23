@@ -9,7 +9,7 @@ import { kindLabel, newsAge, newsStories } from "@/lib/player-news";
 import { averageLine, dow, fmtDelta, fmtPct, fmtStat, gameFocus, monthDay, deltaSign, type Focus, type StatLine, type Window } from "@/lib/scout";
 import { MESH, dayAt, dayAtX, dayIndex, gameResult, gamesIn, meshParts, meshRange, moveSpan, nearerHandle, niceStep, rangeOf, spanDays, spanOf, startFor, type DateSpan, type Handle, type Span } from "@/lib/scout-glance";
 import type { ScheduleGame } from "@/types/games";
-import type { GameLog, PlayerStatusData } from "@/types/player";
+import type { GameLog, PlayerStatusData, PointWeights } from "@/types/player";
 import { StatusChip } from "./blocks";
 import g from "./glance.module.css";
 
@@ -21,6 +21,8 @@ export interface GlanceProps {
   playerId: number;
   name: string | null;
   logs: GameLog[];
+  /** What one of each stat is worth, as sent with the games. */
+  weights: PointWeights;
   seasonLine: StatLine | null;
   /** The page's window: changing it moves the slider to the same span. */
   window: Window;
@@ -73,7 +75,7 @@ function useMinute(): number {
 }
 
 export function Glance(props: GlanceProps) {
-  const { playerId, name, logs, seasonLine, window, today, team, status, next, nextState, rank, espnRank, owned, owned7d, settled, open, onAllNews } = props;
+  const { playerId, name, logs, weights, seasonLine, window, today, team, status, next, nextState, rank, espnRank, owned, owned7d, settled, open, onAllNews } = props;
 
   // ---- the span: a first and a last day between his first game and today,
   // one day a step, each on its own handle. The page's window is a separate
@@ -318,7 +320,7 @@ export function Glance(props: GlanceProps) {
               <span className={g.key}>Fantasy points by stat</span>
               <span className={g.boxNote}>{games.length <= SPLIT_AT ? "each stat its own bar" : "stacked per game"}</span>
             </div>
-            {games.length ? <Mesh games={games} mean={seasonLine?.fpts ?? null} hover={hover} setHover={setHover} onOpen={openGame} /> : <div className={g.empty}>No games in {toToday ? `the last ${days} ${days === 1 ? "day" : "days"}` : days === 1 ? "that day" : "those days"}. Widen the span for more.</div>}
+            {games.length ? <Mesh games={games} weights={weights} mean={seasonLine?.fpts ?? null} hover={hover} setHover={setHover} onOpen={openGame} /> : <div className={g.empty}>No games in {toToday ? `the last ${days} ${days === 1 ? "day" : "days"}` : days === 1 ? "that day" : "those days"}. Widen the span for more.</div>}
             <ul className={g.legend} aria-label="Legend">
               {MESH.map((c, i) => (
                 <li key={c.key}>
@@ -334,8 +336,8 @@ export function Glance(props: GlanceProps) {
                 </span>
                 <b>{shown.fpts.toFixed(1)}</b>
                 <span>=</span>
-                {MESH.map((c) => {
-                  const v = c.worth(shown);
+                {meshParts(shown, weights).map((v, i) => {
+                  const c = MESH[i];
                   return (
                     <span key={c.key} className={g.readPart}>
                       {c.label} {v < 0 ? "−" : "+"}
@@ -472,7 +474,7 @@ function Moved({ v }: { v: number | null }) {
 // games or fewer each stat stands as its own bar.
 // ---------------------------------------------------------------------------
 
-function Mesh({ games, mean, hover, setHover, onOpen }: { games: GameLog[]; mean: number | null; hover: string | null; setHover: (k: string | null) => void; onOpen: (x: GameLog) => void }) {
+function Mesh({ games, weights, mean, hover, setHover, onOpen }: { games: GameLog[]; weights: PointWeights; mean: number | null; hover: string | null; setHover: (k: string | null) => void; onOpen: (x: GameLog) => void }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const split = games.length <= SPLIT_AT;
   const H = 232;
@@ -481,8 +483,8 @@ function Mesh({ games, mean, hover, setHover, onOpen }: { games: GameLog[]; mean
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
 
-  const parts = games.map(meshParts);
-  const range = meshRange(games, split, mean);
+  const parts = games.map((x) => meshParts(x, weights));
+  const range = meshRange(parts, split, mean);
   const step = niceStep((range.hi - range.lo) / 4);
   const hi = Math.ceil(range.hi / step) * step;
   const lo = Math.floor(range.lo / step) * step;

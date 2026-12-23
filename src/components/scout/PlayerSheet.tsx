@@ -144,7 +144,8 @@ export function PlayerSheet(props: PlayerSheetProps) {
     if (name) onIdentity({ id, name, team });
   }, [id, name, team, onIdentity]);
 
-  const logs = useMemo(() => sortLogs(season.data?.game_logs ?? stats.data?.game_logs ?? []), [season.data, stats.data]);
+  const played = season.data ?? stats.data;
+  const logs = useMemo(() => sortLogs(played?.game_logs ?? []), [played]);
   const splits = useMemo(() => splitLines(logs), [logs]);
   const seasonLine = useMemo(() => (season.data ? lineFromAvg(season.data.avg_stats, season.data.games_played) : averageLine(logs)), [season.data, logs]);
   const windowLine = useMemo(() => {
@@ -276,12 +277,13 @@ export function PlayerSheet(props: PlayerSheetProps) {
         </div>
       </header>
 
-      {logs.length ? (
+      {played && logs.length ? (
         <Glance
           key={id}
           playerId={id}
           name={name}
           logs={logs}
+          weights={played.point_weights}
           seasonLine={seasonLine}
           window={window}
           today={today}

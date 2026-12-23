@@ -75,6 +75,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cv/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start signing a terminal in
+         * @description A code to show the person, the page where they approve it, and the terminal's own secret.
+         */
+        post: operations["start_login_v1_cv_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cv/login/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trade an approved login for its token
+         * @description How the login stands. Once approved it answers with the token, once, and the login is gone.
+         */
+        post: operations["claim_login_v1_cv_login_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/games/{game_date}": {
         parameters: {
             query?: never;
@@ -107,6 +147,26 @@ export interface paths {
          * @description One game of a night: its score, the score by period, the score through the game, and every player's line. A finished game comes back as it stood at the final buzzer: the lines are the settled game log once the post-game run has written it, the live box score's last read before.
          */
         get: operations["get_game_v1_games__game_date___game_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/games/{game_date}/{game_id}/plays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a game's plays
+         * @description Every play of one game, in order: shots, free throws, rebounds, turnovers, fouls and the rest, each with the score after it. A game in play has them up to a few seconds ago. The league corrects plays as it goes, so one can change, move or disappear between two reads.
+         */
+        get: operations["get_game_plays_v1_games__game_date___game_id__plays_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -662,6 +722,130 @@ export interface paths {
          */
         post: operations["verify_connection_v1_internal_connections__connection_id__verify_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/cv/logins/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Login
+         * @description The terminal that shows this code, for its person to check before they approve it.
+         */
+        get: operations["get_login_v1_internal_cv_logins__code__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/cv/logins/{code}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Login
+         * @description Sign that terminal in to the caller's account.
+         */
+        post: operations["approve_login_v1_internal_cv_logins__code__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/cv/logins/{code}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deny Login
+         * @description Turn that terminal away.
+         */
+        post: operations["deny_login_v1_internal_cv_logins__code__deny_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/cv/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whoami
+         * @description `cv whoami`: the account this terminal is signed in to.
+         */
+        get: operations["whoami_v1_internal_cv_me_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Log Out
+         * @description `cv logout`: sign this terminal out.
+         */
+        delete: operations["log_out_v1_internal_cv_me_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/cv/terminals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Terminals
+         * @description The terminals signed in to the caller's account, the newest first.
+         */
+        get: operations["list_terminals_v1_internal_cv_terminals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/cv/terminals/{terminal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Terminal
+         * @description Sign a terminal out. Its next call is refused.
+         */
+        delete: operations["revoke_terminal_v1_internal_cv_terminals__terminal_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2578,6 +2762,32 @@ export interface paths {
          *     400 WEEK_BAD_ASK; a team with no matchup now answers with no data.
          */
         post: operations["post_team_week_v1_internal_teams__team_id__week_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/terminal/{team_id}/macros/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Terminal Macro
+         * @description Who one of the terminal's macros names on the team's week as ESPN holds it, each with a note:
+         *     the best free agents by what each adds to the week (`fa`, from `day` when a pickup can be
+         *     scheduled for it), the cheapest player who can be dropped now (`worst`), your players ruled out
+         *     (`out`), starters with no game (`idle`) and bench players with one (`bench`) on the day, and the
+         *     opponent's roster (`opp`). A macro that names nobody says why (`error`). Reads today's lineup
+         *     from ESPN again; `fa` reads the market's search, kept for five minutes. A day the week doesn't
+         *     have is a 400 WEEK_BAD_ASK, a time zone that isn't one a 400 TZ_INVALID.
+         */
+        get: operations["get_terminal_macro_v1_internal_terminal__team_id__macros__name__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6932,6 +7142,171 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
+        /** CvLoginClaim */
+        CvLoginClaim: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "approved" | "denied" | "expired";
+            /**
+             * Token
+             * @description cv's token, once, when the login was approved.
+             */
+            token: string | null;
+        };
+        /** CvLoginClaimReq */
+        CvLoginClaimReq: {
+            /** Device Code */
+            device_code: string;
+        };
+        /** CvLoginClaimResp */
+        CvLoginClaimResp: {
+            data: components["schemas"]["CvLoginClaim"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /** CvLoginStartReq */
+        CvLoginStartReq: {
+            /**
+             * Name
+             * @description What the terminal calls its computer. The approve page shows it.
+             * @default
+             */
+            name?: string;
+        };
+        /** CvLoginStartResp */
+        CvLoginStartResp: {
+            data: components["schemas"]["CvLoginStarted"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /** CvLoginStarted */
+        CvLoginStarted: {
+            /**
+             * Code
+             * @description The code the person checks on the approve page, like WDJB-MJHT.
+             */
+            code: string;
+            /**
+             * Device Code
+             * @description The terminal's own secret, to trade for its token. Never shown.
+             */
+            device_code: string;
+            /** Expires In Seconds */
+            expires_in_seconds: number;
+            /**
+             * Poll Seconds
+             * @description How long to wait between two asks for the token.
+             */
+            poll_seconds: number;
+            /**
+             * Url
+             * @description The approve page, with the code in it.
+             */
+            url: string;
+        };
+        /** CvLoginWaiting */
+        CvLoginWaiting: {
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /** Code */
+            code: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "approved" | "denied";
+        };
+        /** CvLoginWaitingResp */
+        CvLoginWaitingResp: {
+            data: components["schemas"]["CvLoginWaiting"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /** CvMe */
+        CvMe: {
+            /** Email */
+            email: string;
+            /**
+             * Name
+             * @description What this terminal is called in the account's list.
+             */
+            name: string;
+            /**
+             * Signed In At
+             * Format: date-time
+             */
+            signed_in_at: string;
+        };
+        /** CvMeResp */
+        CvMeResp: {
+            data: components["schemas"]["CvMe"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /**
+         * CvTerminal
+         * @description A terminal signed in to the account. Never the token, which nobody can read back.
+         */
+        CvTerminal: {
+            /** Id */
+            id: number;
+            /**
+             * Last Used At
+             * Format: date-time
+             */
+            last_used_at: string;
+            /** Name */
+            name: string;
+            /**
+             * Signed In At
+             * Format: date-time
+             */
+            signed_in_at: string;
+        };
+        /** CvTerminalsResp */
+        CvTerminalsResp: {
+            /** Data */
+            data: components["schemas"]["CvTerminal"][] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
         /** DailyAction */
         DailyAction: {
             /** Blocked Reason */
@@ -7543,6 +7918,8 @@ export interface components {
             in_season: components["schemas"]["DraftInSeasonResp"] | null;
             /** League Size */
             league_size: number | null;
+            /** @description The caller's drafted players in the league's lineup, and its caps. Set on every board. */
+            lineup: components["schemas"]["DraftLineupResp"] | null;
             /** @description In season: the stored daily boards behind every row's `move_1d`, `move_7d` and ESPN rank. None before opening night, and while nothing near enough is stored. */
             live_ranks: components["schemas"]["DraftLiveRanksResp"] | null;
             /** Market As Of */
@@ -7891,6 +8268,18 @@ export interface components {
              * @enum {string}
              */
             value_source: "projection" | "baseline" | "season" | "live" | "market";
+        };
+        /**
+         * DraftCapResp
+         * @description The caller's players at one capped primary position.
+         */
+        DraftCapResp: {
+            /** Count */
+            count: number;
+            /** Limit */
+            limit: number;
+            /** Position */
+            position: string;
         };
         /**
          * DraftCongestionResp
@@ -8251,6 +8640,33 @@ export interface components {
             team_name: string;
         };
         /**
+         * DraftLineupResp
+         * @description The caller's drafted players in the league's lineup, best first at the most specific slot
+         *     each can play. A slot is open only when no arrangement of them fills it.
+         */
+        DraftLineupResp: {
+            /**
+             * Caps
+             * @description Every position the league caps, in position order
+             */
+            caps: components["schemas"]["DraftCapResp"][];
+            /**
+             * Open
+             * @description Starting slots still empty, the bench left out
+             */
+            open: components["schemas"]["DraftOpenSlotResp"][];
+            /**
+             * Overflow
+             * @description Players no slot is left for
+             */
+            overflow: components["schemas"]["DraftedPlayer"][];
+            /**
+             * Seats
+             * @description Every slot but IR, the bench last; empty when the league's lineup is unknown
+             */
+            seats: components["schemas"]["DraftSeatResp"][];
+        };
+        /**
          * DraftLiveRanksResp
          * @description The stored daily boards an in-season board's moves and ESPN ranks were read from.
          */
@@ -8281,6 +8697,13 @@ export interface components {
              * @description The earlier board `move_7d` is measured from; null when none is near enough
              */
             week: string | null;
+        };
+        /** DraftOpenSlotResp */
+        DraftOpenSlotResp: {
+            /** Count */
+            count: number;
+            /** Slot */
+            slot: string;
         };
         /**
          * DraftPickCreate
@@ -8568,6 +8991,16 @@ export interface components {
              * @enum {string}
              */
             value_source: "projection" | "baseline" | "season" | "live" | "market";
+        };
+        /**
+         * DraftSeatResp
+         * @description One lineup slot and who fills it.
+         */
+        DraftSeatResp: {
+            /** @description None: the slot is open */
+            holder: components["schemas"]["DraftedPlayer"] | null;
+            /** Slot */
+            slot: string;
         };
         /**
          * DraftSessionCreate
@@ -8860,6 +9293,20 @@ export interface components {
              * @enum {string}
              */
             reason: "pick_number_taken" | "player_already_drafted";
+        };
+        /**
+         * DraftedPlayer
+         * @description One of the caller's drafted players: his id, or the pick that took him when he isn't in
+         *     `nba.players` yet.
+         */
+        DraftedPlayer: {
+            /**
+             * Pick
+             * @description The overall pick; set only without a `player_id`
+             */
+            pick: number | null;
+            /** Player Id */
+            player_id: number | null;
         };
         /** ESPNMarketData */
         ESPNMarketData: {
@@ -9429,6 +9876,124 @@ export interface components {
              * @description Turnovers
              */
             tov: number;
+        };
+        /**
+         * GamePlay
+         * @description One play of a game, in the words Court Vision shows it with.
+         */
+        GamePlay: {
+            /**
+             * Away Score
+             * @description Away score after it
+             */
+            away_score: number;
+            /**
+             * Clock
+             * @description Time left in the period (ISO 8601 duration)
+             */
+            clock: string;
+            /**
+             * Home Score
+             * @description Home score after it
+             */
+            home_score: number;
+            /**
+             * Kind
+             * @description The league's word for it: 2pt, 3pt, heave, freethrow, rebound, steal, block, turnover, foul, violation, substitution, timeout, jumpball, period, game; others can appear
+             */
+            kind: string;
+            /**
+             * Made
+             * @description Whether a shot or a free throw went in; null for any other play
+             */
+            made: boolean | null;
+            /**
+             * Note
+             * @description What goes beside it: the assist, his points so far
+             */
+            note: string | null;
+            /**
+             * Period
+             * @description 1-4, then 5 and up for overtimes
+             */
+            period: number;
+            /**
+             * Play Id
+             * @description Names the play within its game; not its place in it
+             */
+            play_id: number;
+            /**
+             * Player
+             * @description His name, shortened (V. Wembanyama)
+             */
+            player: string | null;
+            /**
+             * Player Id
+             * @description NBA id of the player whose play it is; null for a team's play
+             */
+            player_id: number | null;
+            /**
+             * Players
+             * @description NBA ids of everyone in it: whose play it is, the assister, the fouled. For a feed of some players' plays
+             */
+            players: number[];
+            /**
+             * Points
+             * @description Points it scored
+             */
+            points: number;
+            /**
+             * Position
+             * @description Its place in the game: plays sorted by this are in order
+             */
+            position: number;
+            /**
+             * Team
+             * @description Whose play it is; null for the game's own, such as a period's end
+             */
+            team: string | null;
+            /**
+             * Words
+             * @description What happened, without the player's name
+             */
+            words: string;
+        };
+        /**
+         * GamePlaysData
+         * @description Every play of one game so far, in order.
+         */
+        GamePlaysData: {
+            /**
+             * Final
+             * @description The game is over. The league can still correct a play that night
+             */
+            final: boolean;
+            /** Game Id */
+            game_id: string;
+            /**
+             * Plays
+             * @description Oldest first; empty when none are on record
+             */
+            plays: components["schemas"]["GamePlay"][];
+            /**
+             * Rev
+             * @description Goes up by one each time the game's plays change, corrections included; 0 before the first play. The live wire's changes carry the rev they lead to
+             */
+            rev: number;
+        };
+        /**
+         * GamePlaysResp
+         * @description Response for GET /v1/games/{date}/{game_id}/plays.
+         */
+        GamePlaysResp: {
+            data: components["schemas"]["GamePlaysData"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
         };
         /**
          * GameScoreSnapshot
@@ -10042,6 +10607,33 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
+        /**
+         * LeagueTrack
+         * @description Where points come from over the window: your roster's number among every roster's.
+         */
+        LeagueTrack: {
+            /** Best */
+            best: number;
+            /** Higher */
+            higher: boolean;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "lineup" | "guards" | "forwards" | "centers" | "bench" | "depth" | "missed";
+            /** Line */
+            line: number;
+            /** Median */
+            median: number;
+            /** Rank */
+            rank: number;
+            /** Teams */
+            teams: number;
+            /** Worst */
+            worst: number;
+            /** You */
+            you: number;
+        };
         /** LeagueTradesData */
         LeagueTradesData: {
             /** Both Gain */
@@ -10108,6 +10700,7 @@ export interface components {
         LeagueValuesData: {
             /** Current Matchup */
             current_matchup: number;
+            edge: components["schemas"]["TierEdge"] | null;
             /** Final Matchup */
             final_matchup: number;
             /** Format */
@@ -10131,10 +10724,17 @@ export interface components {
             regular_season_matchups: number;
             /** Season End */
             season_end: string | null;
+            /** Starters */
+            starters: number;
             /** Tiers */
             tiers: components["schemas"]["TierBenchmark"][];
             /** Today */
             today: string;
+            /**
+             * Tracks
+             * @default []
+             */
+            tracks: components["schemas"]["LeagueTrack"][];
             window: components["schemas"]["ValueWindow"];
         };
         /** LeagueValuesResp */
@@ -12929,6 +13529,10 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /** Point Weights */
+            point_weights: {
+                [key: string]: number;
+            };
             /** Team */
             team: string;
             /** Window */
@@ -15478,6 +16082,26 @@ export interface components {
             timestamp: string | null;
         };
         /**
+         * TerminalMacroResp
+         * @description `data`: who the macro names, as the shell reads it: `{"picks": [{"player": ..., "note": ...}],
+         *     "about": ...}`, each player as the shell names him (`name`, `team`, `pos`, `nbaId`, `espnId`,
+         *     `where`); or `{"error": ...}`, why it names nobody (no day to work on, a lineup that can't be
+         *     read, nobody who can be dropped).
+         */
+        TerminalMacroResp: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            } | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /**
          * TerminalWeekResp
          * @description `data`: the terminal's layout of the week (`TeamWeek`: its days, both sides' totals, each
          *     player's cells), what `ls` prints.
@@ -15515,10 +16139,28 @@ export interface components {
             teams: number;
             /** Tier */
             tier: number;
+            /** Vs Average */
+            vs_average: number | null;
             /** Worst */
             worst: number | null;
             /** You */
             you: number | null;
+        };
+        /**
+         * TierEdge
+         * @description Your starters' tiers against the league's average, added up.
+         */
+        TierEdge: {
+            /** Ahead */
+            ahead: number;
+            /** Best */
+            best: number | null;
+            /** Tiers */
+            tiers: number;
+            /** Total */
+            total: number;
+            /** Worst */
+            worst: number | null;
         };
         /**
          * TopPerformer
@@ -16382,6 +17024,72 @@ export interface operations {
             };
         };
     };
+    start_login_v1_cv_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvLoginStartReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvLoginStartResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_login_v1_cv_login_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvLoginClaimReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvLoginClaimResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_games_on_date_v1_games__game_date__get: {
         parameters: {
             query?: never;
@@ -16442,6 +17150,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GameDetailResp"];
+                };
+            };
+            /** @description No such game on this date */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_game_plays_v1_games__game_date___game_id__plays_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Date in YYYY-MM-DD format */
+                game_date: string;
+                /** @description NBA game ID (e.g. 0022600001) */
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Plays retrieved successfully */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamePlaysResp"];
                 };
             };
             /** @description No such game on this date */
@@ -17953,6 +18709,221 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProviderConnectionResp"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_login_v1_internal_cv_logins__code__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The short code the terminal shows, like WDJB-MJHT */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvLoginWaitingResp"];
+                };
+            };
+            /** @description The code expired, was used, or somebody else answered it (CV_LOGIN_NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_login_v1_internal_cv_logins__code__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The short code the terminal shows, like WDJB-MJHT */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvLoginWaitingResp"];
+                };
+            };
+            /** @description The code expired, was used, or somebody else answered it (CV_LOGIN_NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deny_login_v1_internal_cv_logins__code__deny_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The short code the terminal shows, like WDJB-MJHT */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvLoginWaitingResp"];
+                };
+            };
+            /** @description The code expired, was used, or somebody else answered it (CV_LOGIN_NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    whoami_v1_internal_cv_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvMeResp"];
+                };
+            };
+        };
+    };
+    log_out_v1_internal_cv_me_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaseResponse"];
+                };
+            };
+        };
+    };
+    list_terminals_v1_internal_cv_terminals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvTerminalsResp"];
+                };
+            };
+        };
+    };
+    revoke_terminal_v1_internal_cv_terminals__terminal_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                terminal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaseResponse"];
+                };
+            };
+            /** @description Not one of the caller's terminals (CV_TOKEN_NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -21266,6 +22237,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamWeekResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_terminal_macro_v1_internal_terminal__team_id__macros__name__get: {
+        parameters: {
+            query?: {
+                /** @description The day the prompt is in, by index in the week; default today */
+                day?: number | null;
+                /** @description How many `@fa` names; default 10 */
+                n?: number | null;
+                /** @description IANA time zone for tip times (America/Chicago); default ET */
+                tz?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description The macro: fa, worst, out, idle, bench or opp */
+                name: "fa" | "worst" | "out" | "idle" | "bench" | "opp";
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalMacroResp"];
                 };
             };
             /** @description Validation Error */
