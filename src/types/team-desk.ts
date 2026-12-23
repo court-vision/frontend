@@ -4,7 +4,8 @@
  * - `GET /teams/{id}/league/projections`: every roster in the league projected the same way,
  *   the league's benchmarks per matchup, playoff odds.
  * - `GET /teams/{id}/league/values?window=`: every rostered player (and the best free agents)
- *   priced over a window of matchups, and each roster's tiers against the league's.
+ *   priced over a window of matchups, each roster's tiers against the league's, and where its
+ *   points come from.
  * - `GET /teams/{id}/league/streaming-line?window=`: the points per game of the free agents
  *   optimal streaming picks up, and each of your players against it (up to four matchups).
  * - `GET /teams/{id}/league/trades?window=&partner=`: the trades both teams gain from over a
@@ -25,6 +26,8 @@ export type LeagueValuesResponse = S["LeagueValuesResp"];
 export type ValueWindow = S["ValueWindow"];
 export type PlayerWindowValue = S["PlayerWindowValue"];
 export type TierBenchmark = S["TierBenchmark"];
+export type TierEdge = S["TierEdge"];
+export type LeagueTrack = S["LeagueTrack"];
 
 export type StreamingLineData = S["StreamingLineData"];
 export type StreamingLineResponse = S["StreamingLineResp"];

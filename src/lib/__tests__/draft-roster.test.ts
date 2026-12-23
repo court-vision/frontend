@@ -3,30 +3,21 @@ import {
   DEFAULT_ROUNDS,
   canonicalSlot,
   draftableSpots,
-  capStatuses,
   congestionSummary,
-  fillLineup,
   keeperStatuses,
   lastPick,
   myRoster,
-  noTeamPlayers,
-  openStartingSlots,
-  stacksFrom,
-  startableSlots,
-  teamStacks,
+  seatedRoster,
   type RosterPlayer,
   weekSpan,
 } from "../draft-roster";
-import type { DraftCongestion, DraftKeeperOut, DraftPick, DraftRosterEntry } from "../../types/draft";
+import type { DraftCongestion, DraftKeeperOut, DraftLineup, DraftPick, DraftRosterEntry } from "../../types/draft";
 
 const ESPN_SLOTS = { PG: 1, SG: 1, SF: 1, PF: 1, C: 1, G: 1, F: 1, UT: 3, BE: 3, IR: 1 };
 
 function player(overrides: Partial<RosterPlayer> & { player_id: number }): RosterPlayer {
   return {
     name: `P${overrides.player_id}`,
-    primary_position: null,
-    positions: null,
-    team: null,
     overall_pick: null,
     keeper: false,
     ...overrides,
@@ -68,17 +59,6 @@ function congestion(overrides: Partial<DraftCongestion> = {}): DraftCongestion {
   };
 }
 
-describe("startableSlots", () => {
-  test("ESPN's eligibility wins, bench and IR dropped", () => {
-    expect(startableSlots({ primary_position: "C", positions: ["C", "UT", "BE", "IR"] })).toEqual(["C", "UT"]);
-  });
-
-  test("falls back to what the primary position implies, then to UT alone", () => {
-    expect(startableSlots({ primary_position: "PG", positions: null })).toEqual(["PG", "G", "G/F", "UT"]);
-    expect(startableSlots({ primary_position: null, positions: [] })).toEqual(["UT"]);
-  });
-});
-
 describe("draftableSpots", () => {
   test("counts every seat but IR, so the bench drafts too", () => {
     expect(draftableSpots(ESPN_SLOTS)).toBe(13);
@@ -97,63 +77,39 @@ describe("draftableSpots", () => {
   });
 });
 
-describe("fillLineup", () => {
-  test("a pure centre takes C before the PF/C does, and the rest fall to UT and the bench", () => {
-    const pfc = player({ player_id: 1, positions: ["PF", "C", "F", "UT"], primary_position: "PF" });
-    const c = player({ player_id: 2, positions: ["C", "UT"], primary_position: "C" });
-    const lineup = fillLineup(ESPN_SLOTS, [pfc, c]);
-    const at = (slot: string) => lineup.slots.find((s) => s.slot === slot)?.player?.player_id ?? null;
-    expect(at("C")).toBe(2);
-    expect(at("PF")).toBe(1);
-    expect(lineup.overflow).toEqual([]);
+describe("seatedRoster", () => {
+  const seat = (slot: string, player_id: number | null, atPick: number | null = null): DraftLineup["seats"][number] => ({
+    slot,
+    holder: player_id == null && atPick == null ? null : { player_id, pick: atPick },
+  });
+  const lineup = (seats: DraftLineup["seats"], overflow: number[] = []): DraftLineup => ({
+    seats,
+    overflow: overflow.map((player_id) => ({ player_id, pick: null })),
+    open: [],
+    caps: [],
+  });
+  const ids = (list: RosterPlayer[]) => list.map((p) => p.player_id);
+
+  test("each player in the slot the board seated him in", () => {
+    const got = seatedRoster(lineup([seat("C", 2), seat("UT", null), seat("BE", 1)], [3]), [player({ player_id: 1 }), player({ player_id: 2 }), player({ player_id: 3 })]);
+    expect(got.slots.map((x) => [x.slot, x.player?.player_id ?? null])).toEqual([["C", 2], ["UT", null], ["BE", 1]]);
+    expect(ids(got.overflow)).toEqual([3]);
+    expect(got.waiting).toEqual([]);
   });
 
-  test("an unplaceable player is overflow, not dropped", () => {
-    const centres = [1, 2, 3, 4, 5, 6, 7, 8].map((id) =>
-      player({ player_id: id, positions: ["C", "UT"], primary_position: "C" })
-    );
-    // 1 C + 3 UT + 3 BE = 7 seats for eight centres.
-    const lineup = fillLineup(ESPN_SLOTS, centres);
-    expect(lineup.slots.filter((s) => s.player !== null)).toHaveLength(7);
-    expect(lineup.overflow).toHaveLength(1);
+  test("a pick with no player behind it is seated by its number", () => {
+    const [unknown] = myRoster([], [pick({ overall_pick: 23, player_name: "Not Synced Yet", by_me: true })]);
+    expect(seatedRoster(lineup([seat("UT", null, 23)]), [unknown]).slots[0].player?.name).toBe("Not Synced Yet");
   });
 
-  test("slots the league does not have are not invented", () => {
-    const lineup = fillLineup({ C: 2, BE: 1 }, [player({ player_id: 1, primary_position: "PG" })]);
-    expect(lineup.slots.map((s) => s.slot)).toEqual(["C", "C", "BE"]);
-    expect(lineup.slots[2].player?.player_id).toBe(1);   // a guard can only sit
+  test("a pick made since the board answered waits, and one undone leaves its slot open", () => {
+    const got = seatedRoster(lineup([seat("C", 2), seat("UT", 4)]), [player({ player_id: 2 }), player({ player_id: 9 })]);
+    expect(got.slots.map((x) => x.player?.player_id ?? null)).toEqual([2, null]);
+    expect(ids(got.waiting)).toEqual([9]);
   });
 
-  test("open starting slots count what is empty, bench excluded", () => {
-    const lineup = fillLineup(ESPN_SLOTS, [player({ player_id: 1, primary_position: "C", positions: ["C", "UT"] })]);
-    expect(openStartingSlots(lineup)).toEqual([
-      { slot: "PG", open: 1 }, { slot: "SG", open: 1 }, { slot: "SF", open: 1 }, { slot: "PF", open: 1 },
-      { slot: "G", open: 1 }, { slot: "F", open: 1 }, { slot: "UT", open: 3 },
-    ]);
-  });
-});
-
-describe("capStatuses and teamStacks", () => {
-  test("caps count primary positions only, in position order", () => {
-    const players = [
-      player({ player_id: 1, primary_position: "C" }),
-      player({ player_id: 2, primary_position: "C" }),
-      player({ player_id: 3, primary_position: "PF", positions: ["PF", "C", "UT"] }),   // C-eligible, not a C
-    ];
-    expect(capStatuses(players, { C: 4, PG: 2 })).toEqual([
-      { position: "PG", count: 0, limit: 2 },
-      { position: "C", count: 2, limit: 4 },
-    ]);
-  });
-
-  test("stacks start at two, biggest first", () => {
-    const players = [
-      player({ player_id: 1, team: "DEN" }), player({ player_id: 2, team: "DEN" }),
-      player({ player_id: 3, team: "DEN" }), player({ player_id: 4, team: "LAL" }),
-      player({ player_id: 5, team: "LAL" }), player({ player_id: 6, team: "BOS" }),
-      player({ player_id: 7, team: null }),
-    ];
-    expect(teamStacks(players)).toEqual([{ team: "DEN", count: 3 }, { team: "LAL", count: 2 }]);
+  test("with no lineup from the board every player waits", () => {
+    expect(seatedRoster(null, [player({ player_id: 2 })])).toEqual({ slots: [], overflow: [], waiting: [player({ player_id: 2 })] });
   });
 });
 
@@ -191,7 +147,7 @@ describe("myRoster and lastPick", () => {
     value: 40, value_source: "baseline", injury_status: null, ...extra,
   });
 
-  test("my picks in order, joined to the board's roster entries; an unplaced pick still shows", () => {
+  test("my picks in order, joined to the board's roster entries; a pick with no entry still shows", () => {
     const picks = [
       pick({ overall_pick: 18, player_id: 2, by_me: true, source: "keeper" }),
       pick({ overall_pick: 3, player_id: 1, by_me: true }),
@@ -199,9 +155,7 @@ describe("myRoster and lastPick", () => {
       pick({ overall_pick: 23, player_name: "Not Synced Yet", by_me: true }),   // player_id null
     ];
     const roster = myRoster([entry(1), entry(2)], picks);
-    expect(roster.map((p) => [p.player_id, p.overall_pick, p.keeper, p.primary_position])).toEqual([
-      [1, 3, false, "C"], [2, 18, true, "C"], [-23, 23, false, null],
-    ]);
+    expect(roster.map((p) => [p.player_id, p.overall_pick, p.keeper])).toEqual([[1, 3, false], [2, 18, true], [-23, 23, false]]);
     expect(roster[2].name).toBe("Not Synced Yet");
   });
 
@@ -218,30 +172,13 @@ describe("myRoster and lastPick", () => {
 });
 
 describe("provider slot labels", () => {
-  test("UTIL, BN and IL normalize onto the labels the fill understands", () => {
+  test("UTIL, BN and IL normalize onto the names the league's slots go by", () => {
     expect(canonicalSlot("UTIL")).toBe("UT");
     expect(canonicalSlot("util")).toBe("UT");
     expect(canonicalSlot("BN")).toBe("BE");
     expect(canonicalSlot("IL")).toBe("IR");
     expect(canonicalSlot("PG")).toBe("PG");
     expect(canonicalSlot(" C ")).toBe("C");
-  });
-
-  test("a league spelling its slots UTIL still gets those seats", () => {
-    const lineup = fillLineup({ C: 1, UTIL: 2, BN: 1 }, [
-      player({ player_id: 1, primary_position: "C", positions: ["C", "UTIL"] }),
-      player({ player_id: 2, primary_position: "PG", positions: ["PG", "UTIL"] }),
-      player({ player_id: 3, primary_position: "SF", positions: ["SF", "UTIL"] }),
-    ]);
-    expect(lineup.slots.map((s) => s.slot)).toEqual(["C", "UT", "UT", "BE"]);
-    expect(lineup.overflow).toEqual([]);
-    // ...and the UT seats really were filled, not merely present.
-    expect(lineup.slots.filter((s) => s.player !== null)).toHaveLength(3);
-  });
-
-  test("duplicate spellings of one slot add up rather than overwrite", () => {
-    const lineup = fillLineup({ UT: 1, UTIL: 1 }, []);
-    expect(lineup.slots.map((s) => s.slot)).toEqual(["UT", "UT"]);
   });
 });
 
@@ -283,40 +220,5 @@ describe("congestionSummary", () => {
     const line = congestionSummary(congestion({ benched_per_week: 0.3, benched_season: 7.2 }));
     expect(line?.label).toBe("~0/week benched");
     expect(line?.tone).toBe("muted");
-  });
-});
-
-describe("stacksFrom", () => {
-  const roster = [player({ player_id: 1, team: "DEN" }), player({ player_id: 2, team: "DEN" })];
-
-  test("the board's stacks win over the client count, an empty list included", () => {
-    const measured = congestion({ stacks: [{ team: "BOS", count: 3, player_ids: [5, 6, 7] }] });
-    expect(stacksFrom(measured, roster)).toEqual([{ team: "BOS", count: 3 }]);
-    // Two Nuggets on the roster, but the board measured no stack: no stack.
-    expect(stacksFrom(congestion({ stacks: [] }), roster)).toEqual([]);
-  });
-
-  test("without congestion the stateless count stands", () => {
-    expect(stacksFrom(null, roster)).toEqual(teamStacks(roster));
-    expect(stacksFrom(undefined, roster)).toEqual([{ team: "DEN", count: 2 }]);
-  });
-
-  test("biggest first, then by team", () => {
-    const measured = congestion({
-      stacks: [
-        { team: "MIA", count: 2, player_ids: [1, 2] },
-        { team: "BOS", count: 3, player_ids: [5, 6, 7] },
-        { team: "ATL", count: 2, player_ids: [8, 9] },
-      ],
-    });
-    expect(stacksFrom(measured, roster).map((s) => s.team)).toEqual(["BOS", "ATL", "MIA"]);
-  });
-});
-
-describe("noTeamPlayers", () => {
-  test("names the players the matching left out, by id when the roster cannot", () => {
-    const roster = [player({ player_id: 4, name: "Rookie" })];
-    expect(noTeamPlayers([4, 9], roster)).toEqual(["Rookie", "#9"]);
-    expect(noTeamPlayers([], roster)).toEqual([]);
   });
 });

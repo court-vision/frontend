@@ -16,6 +16,7 @@ import type {
   DraftBoardRow,
   DraftKeeper,
   DraftKeeperOut,
+  DraftLineup,
   DraftPick,
   DraftPickCreate,
   DraftRecapResult,
@@ -355,6 +356,26 @@ function availability(row: DraftBoardRow, horizon: number | null, size: number, 
   return "likely";
 }
 
+/** The slots the demo's league has, in the order the board shows them. */
+const DEMO_SLOTS = ["PG", "SG", "SF", "PF", "C", "G", "F", "UT", "BE"];
+
+/** The caller's picks in the league's slots: whoever fits the fewest first, each at the first open slot he fits. */
+function demoLineup(meta: DraftBoardMeta, roster: DraftRosterEntry[]): DraftLineup {
+  const seats: DraftLineup["seats"] = DEMO_SLOTS.flatMap((slot) => Array.from({ length: meta.roster_slots?.[slot] ?? 0 }, () => ({ slot, holder: null })));
+  const overflow: DraftLineup["overflow"] = [];
+  const fits = (r: DraftRosterEntry) => r.positions ?? ["UT"];
+  for (const r of [...roster].sort((a, b) => fits(a).length - fits(b).length)) {
+    const seat = seats.find((x) => x.holder === null && (x.slot === "BE" || fits(r).includes(x.slot)));
+    const who = { player_id: r.player_id, pick: null };
+    if (seat) seat.holder = who;
+    else overflow.push(who);
+  }
+  const open = DEMO_SLOTS.filter((slot) => slot !== "BE")
+    .map((slot) => ({ slot, count: seats.filter((x) => x.slot === slot && x.holder === null).length }))
+    .filter((o) => o.count > 0);
+  return { seats, overflow, open, caps: [] };
+}
+
 export function demoBoard(room: DemoRoom, fixture: DemoFixture, source: BoardSource): DraftBoardResult {
   const taken = new Set(room.picks.map((p) => p.playerId));
   const byId = rowsById(fixture);
@@ -402,6 +423,7 @@ export function demoBoard(room: DemoRoom, fixture: DemoFixture, source: BoardSou
     rank_basis_reason: source === "espn" ? "league_less_room" : source === "cv" ? "caller_chose_cv" : "caller_chose_my_team",
     punts: room.punts,
     category_need: needs,
+    lineup: demoLineup(meta0, roster),
     seats_drafted: seatsDrafted,
     pace_source: cats ? (seatsDrafted >= 3 ? "seats" : "tier") : null,
   };

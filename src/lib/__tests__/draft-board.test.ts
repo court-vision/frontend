@@ -130,6 +130,7 @@ function meta(overrides: Partial<DraftBoardMeta> = {}): DraftBoardMeta {
     pace_source: null,
     seats_drafted: 0,
     congestion: null,
+    lineup: null,
     playoffs: null,
     in_season: null,
     live_ranks: null,

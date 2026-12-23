@@ -155,6 +155,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/games/{game_date}/{game_id}/plays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a game's plays
+         * @description Every play of one game, in order: shots, free throws, rebounds, turnovers, fouls and the rest, each with the score after it. A game in play has them up to a few seconds ago. The league corrects plays as it goes, so one can change, move or disappear between two reads.
+         */
+        get: operations["get_game_plays_v1_games__game_date___game_id__plays_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/internal/ai/asks": {
         parameters: {
             query?: never;
@@ -7872,6 +7892,8 @@ export interface components {
             in_season: components["schemas"]["DraftInSeasonResp"] | null;
             /** League Size */
             league_size: number | null;
+            /** @description The caller's drafted players in the league's lineup, and its caps. Set on every board. */
+            lineup: components["schemas"]["DraftLineupResp"] | null;
             /** @description In season: the stored daily boards behind every row's `move_1d`, `move_7d` and ESPN rank. None before opening night, and while nothing near enough is stored. */
             live_ranks: components["schemas"]["DraftLiveRanksResp"] | null;
             /** Market As Of */
@@ -8220,6 +8242,18 @@ export interface components {
              * @enum {string}
              */
             value_source: "projection" | "baseline" | "season" | "live" | "market";
+        };
+        /**
+         * DraftCapResp
+         * @description The caller's players at one capped primary position.
+         */
+        DraftCapResp: {
+            /** Count */
+            count: number;
+            /** Limit */
+            limit: number;
+            /** Position */
+            position: string;
         };
         /**
          * DraftCongestionResp
@@ -8580,6 +8614,33 @@ export interface components {
             team_name: string;
         };
         /**
+         * DraftLineupResp
+         * @description The caller's drafted players in the league's lineup, best first at the most specific slot
+         *     each can play. A slot is open only when no arrangement of them fills it.
+         */
+        DraftLineupResp: {
+            /**
+             * Caps
+             * @description Every position the league caps, in position order
+             */
+            caps: components["schemas"]["DraftCapResp"][];
+            /**
+             * Open
+             * @description Starting slots still empty, the bench left out
+             */
+            open: components["schemas"]["DraftOpenSlotResp"][];
+            /**
+             * Overflow
+             * @description Players no slot is left for
+             */
+            overflow: components["schemas"]["DraftedPlayer"][];
+            /**
+             * Seats
+             * @description Every slot but IR, the bench last; empty when the league's lineup is unknown
+             */
+            seats: components["schemas"]["DraftSeatResp"][];
+        };
+        /**
          * DraftLiveRanksResp
          * @description The stored daily boards an in-season board's moves and ESPN ranks were read from.
          */
@@ -8610,6 +8671,13 @@ export interface components {
              * @description The earlier board `move_7d` is measured from; null when none is near enough
              */
             week: string | null;
+        };
+        /** DraftOpenSlotResp */
+        DraftOpenSlotResp: {
+            /** Count */
+            count: number;
+            /** Slot */
+            slot: string;
         };
         /**
          * DraftPickCreate
@@ -8897,6 +8965,16 @@ export interface components {
              * @enum {string}
              */
             value_source: "projection" | "baseline" | "season" | "live" | "market";
+        };
+        /**
+         * DraftSeatResp
+         * @description One lineup slot and who fills it.
+         */
+        DraftSeatResp: {
+            /** @description None: the slot is open */
+            holder: components["schemas"]["DraftedPlayer"] | null;
+            /** Slot */
+            slot: string;
         };
         /**
          * DraftSessionCreate
@@ -9189,6 +9267,20 @@ export interface components {
              * @enum {string}
              */
             reason: "pick_number_taken" | "player_already_drafted";
+        };
+        /**
+         * DraftedPlayer
+         * @description One of the caller's drafted players: his id, or the pick that took him when he isn't in
+         *     `nba.players` yet.
+         */
+        DraftedPlayer: {
+            /**
+             * Pick
+             * @description The overall pick; set only without a `player_id`
+             */
+            pick: number | null;
+            /** Player Id */
+            player_id: number | null;
         };
         /** ESPNMarketData */
         ESPNMarketData: {
@@ -9758,6 +9850,124 @@ export interface components {
              * @description Turnovers
              */
             tov: number;
+        };
+        /**
+         * GamePlay
+         * @description One play of a game, in the words Court Vision shows it with.
+         */
+        GamePlay: {
+            /**
+             * Away Score
+             * @description Away score after it
+             */
+            away_score: number;
+            /**
+             * Clock
+             * @description Time left in the period (ISO 8601 duration)
+             */
+            clock: string;
+            /**
+             * Home Score
+             * @description Home score after it
+             */
+            home_score: number;
+            /**
+             * Kind
+             * @description The league's word for it: 2pt, 3pt, heave, freethrow, rebound, steal, block, turnover, foul, violation, substitution, timeout, jumpball, period, game; others can appear
+             */
+            kind: string;
+            /**
+             * Made
+             * @description Whether a shot or a free throw went in; null for any other play
+             */
+            made: boolean | null;
+            /**
+             * Note
+             * @description What goes beside it: the assist, his points so far
+             */
+            note: string | null;
+            /**
+             * Period
+             * @description 1-4, then 5 and up for overtimes
+             */
+            period: number;
+            /**
+             * Play Id
+             * @description Names the play within its game; not its place in it
+             */
+            play_id: number;
+            /**
+             * Player
+             * @description His name, shortened (V. Wembanyama)
+             */
+            player: string | null;
+            /**
+             * Player Id
+             * @description NBA id of the player whose play it is; null for a team's play
+             */
+            player_id: number | null;
+            /**
+             * Players
+             * @description NBA ids of everyone in it: whose play it is, the assister, the fouled. For a feed of some players' plays
+             */
+            players: number[];
+            /**
+             * Points
+             * @description Points it scored
+             */
+            points: number;
+            /**
+             * Position
+             * @description Its place in the game: plays sorted by this are in order
+             */
+            position: number;
+            /**
+             * Team
+             * @description Whose play it is; null for the game's own, such as a period's end
+             */
+            team: string | null;
+            /**
+             * Words
+             * @description What happened, without the player's name
+             */
+            words: string;
+        };
+        /**
+         * GamePlaysData
+         * @description Every play of one game so far, in order.
+         */
+        GamePlaysData: {
+            /**
+             * Final
+             * @description The game is over. The league can still correct a play that night
+             */
+            final: boolean;
+            /** Game Id */
+            game_id: string;
+            /**
+             * Plays
+             * @description Oldest first; empty when none are on record
+             */
+            plays: components["schemas"]["GamePlay"][];
+            /**
+             * Rev
+             * @description Goes up by one each time the game's plays change, corrections included; 0 before the first play. The live wire's changes carry the rev they lead to
+             */
+            rev: number;
+        };
+        /**
+         * GamePlaysResp
+         * @description Response for GET /v1/games/{date}/{game_id}/plays.
+         */
+        GamePlaysResp: {
+            data: components["schemas"]["GamePlaysData"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
         };
         /**
          * GameScoreSnapshot
@@ -10371,6 +10581,33 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
+        /**
+         * LeagueTrack
+         * @description Where points come from over the window: your roster's number among every roster's.
+         */
+        LeagueTrack: {
+            /** Best */
+            best: number;
+            /** Higher */
+            higher: boolean;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "lineup" | "guards" | "forwards" | "centers" | "bench" | "depth" | "missed";
+            /** Line */
+            line: number;
+            /** Median */
+            median: number;
+            /** Rank */
+            rank: number;
+            /** Teams */
+            teams: number;
+            /** Worst */
+            worst: number;
+            /** You */
+            you: number;
+        };
         /** LeagueTradesData */
         LeagueTradesData: {
             /** Both Gain */
@@ -10437,6 +10674,7 @@ export interface components {
         LeagueValuesData: {
             /** Current Matchup */
             current_matchup: number;
+            edge: components["schemas"]["TierEdge"] | null;
             /** Final Matchup */
             final_matchup: number;
             /** Format */
@@ -10460,10 +10698,17 @@ export interface components {
             regular_season_matchups: number;
             /** Season End */
             season_end: string | null;
+            /** Starters */
+            starters: number;
             /** Tiers */
             tiers: components["schemas"]["TierBenchmark"][];
             /** Today */
             today: string;
+            /**
+             * Tracks
+             * @default []
+             */
+            tracks: components["schemas"]["LeagueTrack"][];
             window: components["schemas"]["ValueWindow"];
         };
         /** LeagueValuesResp */
@@ -13258,6 +13503,10 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /** Point Weights */
+            point_weights: {
+                [key: string]: number;
+            };
             /** Team */
             team: string;
             /** Window */
@@ -15844,10 +16093,28 @@ export interface components {
             teams: number;
             /** Tier */
             tier: number;
+            /** Vs Average */
+            vs_average: number | null;
             /** Worst */
             worst: number | null;
             /** You */
             you: number | null;
+        };
+        /**
+         * TierEdge
+         * @description Your starters' tiers against the league's average, added up.
+         */
+        TierEdge: {
+            /** Ahead */
+            ahead: number;
+            /** Best */
+            best: number | null;
+            /** Tiers */
+            tiers: number;
+            /** Total */
+            total: number;
+            /** Worst */
+            worst: number | null;
         };
         /**
          * TopPerformer
@@ -16837,6 +17104,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GameDetailResp"];
+                };
+            };
+            /** @description No such game on this date */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_game_plays_v1_games__game_date___game_id__plays_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Date in YYYY-MM-DD format */
+                game_date: string;
+                /** @description NBA game ID (e.g. 0022600001) */
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Plays retrieved successfully */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamePlaysResp"];
                 };
             };
             /** @description No such game on this date */

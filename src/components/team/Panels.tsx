@@ -11,7 +11,6 @@ import {
   pts,
   rankTone,
   signedPts,
-  tierEdge,
   trackPos,
   tradeMoves,
   tradesSummary,
@@ -24,9 +23,11 @@ import type {
   FreeAgentMove,
   LeagueProjectionData,
   LeagueTradesData,
+  LeagueValuesData,
   LinePlayerValue,
   MovePlayer,
   StreamingLineData,
+  TierEdge,
   ValueWindowKey,
 } from "@/types/team-desk";
 import { PlayerLink, usePlayerRow } from "@/components/desk/PlayerLink";
@@ -114,7 +115,7 @@ function Tile({ label, value, sub, title }: { label: string; value: React.ReactN
   );
 }
 
-export function Tape({ p, tiers, starters, windowLabel }: { p: LeagueProjectionData | undefined; tiers: TierRow[] | null; starters: number; windowLabel: string }) {
+export function Tape({ p, v, windowLabel }: { p: LeagueProjectionData | undefined; v: LeagueValuesData | undefined; windowLabel: string }) {
   if (!p) {
     return (
       <div className={s.tape} aria-busy>
@@ -144,7 +145,7 @@ export function Tape({ p, tiers, starters, windowLabel }: { p: LeagueProjectionD
     if (b.rank === p.playoff_teams) return "you are the playoff line";
     return d >= 0 ? `${signedPts(d)} over the playoff line (${ordinal(p.playoff_teams)})` : `${pts(-d)} under the playoff line (${ordinal(p.playoff_teams)})`;
   };
-  const edge = tiers ? tierEdge(tiers, starters) : null;
+  const edge = v?.edge;
   return (
     <div className={s.tape}>
       <Tile
@@ -202,19 +203,21 @@ export function Tape({ p, tiers, starters, windowLabel }: { p: LeagueProjectionD
         sub={me ? `${me.wins}–${me.losses}${me.ties ? `–${me.ties}` : ""}${me.standing ? ` · ${ordinal(me.standing)}` : ""} · ${pts(me.points_against)} against${paRank ? `, ${ordinal(paRank)}-most` : ""}` : ""}
       />
       <Tile
-        label={`Your top ${starters} · ${windowLabel}`}
+        label={`${v ? `Your top ${v.starters}` : "Your starters"} · ${windowLabel}`}
         value={
           edge ? (
             <>
               <span className={edge.total >= 0 ? s.upText : s.downText}>{signedPts(edge.total)}</span>
               <small>vs the league</small>
             </>
+          ) : v ? (
+            "–"
           ) : (
             <span className={dk.skel} style={{ width: 90, height: 18 }} />
           )
         }
         sub={edge ? `ahead at ${edge.ahead} of ${edge.tiers} tiers` : ""}
-        title={`Your 1st to ${ordinal(starters)} best players against the league's average 1st to ${ordinal(starters)} best, over the window`}
+        title={v ? `Your 1st to ${ordinal(v.starters)} best players against the league's average 1st to ${ordinal(v.starters)} best, over the window` : undefined}
       />
     </div>
   );
@@ -269,9 +272,9 @@ export function Tracks({ tracks }: { tracks: Track[] }) {
 // Your roster by tier
 // ---------------------------------------------------------------------------
 
-export function Tiers({ rows, starters }: { rows: TierRow[]; starters: number }) {
-  const scale = Math.max(1, ...rows.map((r) => Math.abs(r.diff ?? 0)));
-  const edge = tierEdge(rows, starters);
+export function Tiers({ rows, starters, edge }: { rows: TierRow[]; starters: number; edge: TierEdge | null }) {
+  const scale = Math.max(1, ...rows.map((r) => Math.abs(r.vs_average ?? 0)));
+  const gap = (tier: number) => signedPts(rows.find((r) => r.tier === tier)?.vs_average);
   const open = usePlayerRow();
   return (
     <>
@@ -289,7 +292,7 @@ export function Tiers({ rows, starters }: { rows: TierRow[]; starters: number })
         </thead>
         <tbody>
           {rows.map((r) => {
-            const d = r.diff ?? 0;
+            const d = r.vs_average ?? 0;
             const w = Math.min(46, (Math.abs(d) / scale) * 46);
             return (
               <Fragment key={r.tier}>
@@ -320,10 +323,10 @@ export function Tiers({ rows, starters }: { rows: TierRow[]; starters: number })
                   <td className={s.c}>
                     <span className={s.diverge}>
                       <span className={s.divergeAxis} />
-                      {r.diff != null ? <i className={d >= 0 ? s.divergeUp : s.divergeDown} style={d >= 0 ? { left: "50%", width: w } : { right: "50%", width: w }} /> : null}
+                      {r.vs_average != null ? <i className={d >= 0 ? s.divergeUp : s.divergeDown} style={d >= 0 ? { left: "50%", width: w } : { right: "50%", width: w }} /> : null}
                     </span>
                   </td>
-                  <td className={d > 0.05 ? s.upText : d < -0.05 ? s.downText : s.dim}>{signedPts(r.diff)}</td>
+                  <td className={d > 0.05 ? s.upText : d < -0.05 ? s.downText : s.dim}>{signedPts(r.vs_average)}</td>
                   <td className={s.dim}>{r.rank ?? "–"}</td>
                 </tr>
               </Fragment>
@@ -331,17 +334,17 @@ export function Tiers({ rows, starters }: { rows: TierRow[]; starters: number })
           })}
         </tbody>
       </table>
-      {edge.best || edge.worst ? (
+      {edge?.best || edge?.worst ? (
         <p className={s.foot}>
           {edge.best ? (
             <>
-              Your {ordinal(edge.best.tier)} best is your biggest edge, <b className={s.upText}>{signedPts(edge.best.diff)}</b>
+              Your {ordinal(edge.best)} best is your biggest edge, <b className={s.upText}>{gap(edge.best)}</b>
               {edge.worst ? ", and " : "."}
             </>
           ) : null}
           {edge.worst ? (
             <>
-              {edge.best ? "your" : "Your"} {ordinal(edge.worst.tier)} best gives back the most, <b className={s.downText}>{signedPts(edge.worst.diff)}</b>.
+              {edge.best ? "your" : "Your"} {ordinal(edge.worst)} best gives back the most, <b className={s.downText}>{gap(edge.worst)}</b>.
             </>
           ) : null}
         </p>

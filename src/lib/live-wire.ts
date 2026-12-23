@@ -4,9 +4,10 @@
  * gofer hands each live run's sheet (every game's score, every player's
  * line) to the live wire, a small service of its own (gofer's
  * cmd/live-wire), which streams what changed to every open tab as server-sent
- * events. One stream per tab, opened while a screen that shows live stats is
- * up and the pipeline is writing (the same moments the 15 s beat would run:
- * `liveReadMs`), closed when the tab is hidden. Every event carries a sheet:
+ * events (src/lib/wire-stream.ts holds one). One stream per tab, opened while a
+ * screen that shows live stats is up and the pipeline is writing (the same
+ * moments the 15 s beat would run: `liveReadMs`), closed when the tab is hidden.
+ * Every event carries a sheet:
  *
  *   snapshot  on connect, and on a new night: the whole of it;
  *   lines     after a run that changed something: only what changed, whole;
@@ -36,18 +37,11 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { LiveSheet, LiveSheetGame, LiveSheetLine } from "typestry/data-platform";
 import { getTodayDate } from "@/lib/nba-date";
+import { LIVE_WIRE_URL, WireStream, browserStream, canStream, followVisibility, type StreamDeps } from "@/lib/wire-stream";
 import type { GamesOnDateData } from "@/types/games";
 import type { LivePlayerData } from "@/types/live";
 import type { LiveMatchupData } from "@/types/matchup";
 import type { WeekDeskData } from "@/types/week-desk";
-
-/** The wire's origin; empty = no stream. */
-export const LIVE_WIRE_URL = (process.env.NEXT_PUBLIC_LIVE_WIRE_URL ?? "").trim().replace(/\/+$/, "");
-
-/** A stream that drops is given this long to come back before the screens go back to the beat. */
-export const WIRE_GRACE = 5_000;
-/** A stream the wire refused (the browser does not retry those) is asked for again after this. */
-export const WIRE_RETRY = 30_000;
 
 // The caches the pushes write. They are the hooks' own keys (useScout's live
 // leaders, useGames' gamesKeys.onDate, useMatchup's matchupKeys.live), spelled
@@ -155,107 +149,62 @@ export function deskTouched(data: WeekDeskData | null | undefined, night: string
   return [...source.mine, ...source.opponents].some((p) => (p.nbaId != null && nba.has(p.nbaId)) || espn.has(p.id));
 }
 
-/** What the wire needs of EventSource (a fake in tests). */
-export interface WireSource {
-  readonly readyState: number;
-  onopen: ((ev: Event) => unknown) | null;
-  onerror: ((ev: Event) => unknown) | null;
-  addEventListener(type: string, listener: (ev: MessageEvent) => void): void;
-  close(): void;
-}
-
-export interface WireDeps {
+export interface WireDeps extends StreamDeps {
   url: string;
   client: QueryClient;
-  open: (url: string) => WireSource;
-  visible: () => boolean;
   today: () => string;
-  setTimer: (fn: () => void, ms: number) => unknown;
-  clearTimer: (t: unknown) => void;
 }
 
-const OPEN = 1; // EventSource.OPEN
-const CLOSED = 2; // EventSource.CLOSED: the browser gave up on it
-
-/** The tab's one stream, and what it does with each event. */
+/** The tab's one stream of the night's sheet, and what it does with each event. */
 export class LiveWire {
   private demand = 0;
-  private source: WireSource | null = null;
+  private readonly stream: WireStream;
   private sheet: LiveSheet | null = null;
   // The sheet a closed stream left (the tab was hidden): what the next stream's
   // first snapshot is compared with, so the lines that moved meanwhile still
   // refresh their matchups. Not a sheet to be live on.
   private baseline: LiveSheet | null = null;
-  private grace: unknown = null;
 
-  constructor(private readonly deps: WireDeps) {}
+  constructor(private readonly deps: WireDeps) {
+    this.stream = new WireStream(deps, `${deps.url}/v1/live/stream`, {
+      events: {
+        snapshot: (data) => this.onSnapshot(data),
+        lines: (data) => this.onLines(data),
+        final: (data) => this.onFinal(data),
+      },
+      // Back to the beat, if the screens had left it.
+      lost: () => {
+        if (this.sheet && !this.live()) this.backToTheBeat();
+      },
+      closed: () => {
+        this.baseline = this.sheet ?? this.baseline;
+        this.sheet = null;
+      },
+    });
+  }
 
   /** A screen wants the stream (true) or no longer does (false). */
   want(on: boolean): void {
     this.demand = Math.max(0, this.demand + (on ? 1 : -1));
-    this.sync();
+    this.stream.want(this.demand > 0);
   }
 
   /** The tab was shown or hidden. */
   visibilityChanged(): void {
-    this.sync();
+    this.stream.visibilityChanged();
   }
 
   /** The stream is open and holds tonight's sheet: the screens can leave the beat. */
   live(): boolean {
-    return this.source?.readyState === OPEN && this.sheet?.game_date === this.deps.today();
+    return this.stream.isOpen() && this.sheet?.game_date === this.deps.today();
   }
 
   /** Ends the stream for good (the page is going). */
   stop(): void {
     this.demand = 0;
-    this.close();
-    this.baseline = null;
-  }
-
-  private sync(): void {
-    const should = this.demand > 0 && this.deps.visible();
-    if (should && !this.source) this.connect();
-    else if (!should && this.source) this.close();
-  }
-
-  private connect(): void {
-    const source = this.deps.open(`${this.deps.url}/v1/live/stream`);
-    this.source = source;
-    source.onopen = () => this.cancelGrace();
-    source.onerror = () => {
-      // A refused stream (a cap, a deploy's 502) is not retried by the browser: ask again later.
-      if (source.readyState === CLOSED && this.source === source) {
-        this.source = null;
-        this.deps.setTimer(() => this.sync(), WIRE_RETRY);
-      }
-      this.dropped();
-    };
-    source.addEventListener("snapshot", (ev) => this.onSnapshot(ev.data));
-    source.addEventListener("lines", (ev) => this.onLines(ev.data));
-    source.addEventListener("final", (ev) => this.onFinal(ev.data));
-  }
-
-  private close(): void {
-    this.source?.close();
-    this.source = null;
-    this.baseline = this.sheet ?? this.baseline;
+    this.stream.want(false);
     this.sheet = null;
-    this.cancelGrace();
-  }
-
-  /** The stream dropped (it reconnects by itself): back to the beat unless it is back soon. */
-  private dropped(): void {
-    if (this.grace != null || !this.sheet) return;
-    this.grace = this.deps.setTimer(() => {
-      this.grace = null;
-      if (!this.live()) this.backToTheBeat();
-    }, WIRE_GRACE);
-  }
-
-  private cancelGrace(): void {
-    if (this.grace != null) this.deps.clearTimer(this.grace);
-    this.grace = null;
+    this.baseline = null;
   }
 
   /** Read the live screens now, so their timers go back on the beat. */
@@ -282,7 +231,6 @@ export class LiveWire {
     const changed = changedLines(this.sheet ?? this.baseline, next);
     this.sheet = next;
     this.baseline = null;
-    this.cancelGrace();
     this.write(next, next.games, changed);
   }
 
@@ -346,22 +294,13 @@ let pending = 0; // screens that asked before the wire started
 
 /** Starts the tab's wire over `client` (QueryProvider); a no-op without LIVE_WIRE_URL or EventSource. */
 export function startLiveWire(client: QueryClient): () => void {
-  if (!LIVE_WIRE_URL || typeof window === "undefined" || typeof EventSource === "undefined" || wire) return () => {};
-  const w = new LiveWire({
-    url: LIVE_WIRE_URL,
-    client,
-    open: (url) => new EventSource(url),
-    visible: () => document.visibilityState !== "hidden",
-    today: () => getTodayDate(),
-    setTimer: (fn, ms) => window.setTimeout(fn, ms),
-    clearTimer: (t) => window.clearTimeout(t as number),
-  });
+  if (!canStream() || wire) return () => {};
+  const w = new LiveWire({ ...browserStream(), url: LIVE_WIRE_URL, client, today: () => getTodayDate() });
   wire = w;
   for (; pending > 0; pending--) w.want(true);
-  const onVisibility = () => w.visibilityChanged();
-  document.addEventListener("visibilitychange", onVisibility);
+  const unfollow = followVisibility(w);
   return () => {
-    document.removeEventListener("visibilitychange", onVisibility);
+    unfollow();
     w.stop();
     if (wire === w) wire = null;
   };
