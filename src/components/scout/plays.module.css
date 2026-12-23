@@ -1,5 +1,130 @@
 /* The game sheet's Plays block (Plays.tsx): a line a play, the clock in a mono column, the score on the plays that moved it. */
 
+/* Which plays: the kinds with how many of each, then whose; the players open under both. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 0 -7px 8px;
+}
+
+.kinds,
+.whose,
+.roster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.whose {
+  margin-left: auto;
+}
+
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  height: 24px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: calc(5px * var(--round, 1));
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 11.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pick:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.pick[aria-pressed="true"],
+.pick[data-on] {
+  background: var(--pill);
+  box-shadow: var(--pill-shadow);
+  color: var(--text);
+}
+
+.pick:focus-visible,
+.clear:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.count {
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  color: var(--text-3);
+}
+
+/* None of them yet: still there to be picked. */
+.pick[data-none]:not([aria-pressed="true"]) {
+  color: var(--text-3);
+}
+
+/* With one side picked, the other steps back. */
+.whose:has(.side[aria-pressed="true"]) .side[aria-pressed="false"] {
+  opacity: 0.45;
+}
+
+.chevron {
+  color: var(--text-3);
+  transition: transform 0.15s ease;
+}
+
+.pick[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+.rosters {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: 6px 20px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+/* The logo beside the names, however many lines they take. */
+.roster {
+  position: relative;
+  align-content: flex-start;
+  padding-left: 30px;
+}
+
+.rosterLogo {
+  position: absolute;
+  left: 7px;
+  top: 4px;
+}
+
+.person {
+  padding-left: 3px;
+}
+
+.clear {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.clear:hover {
+  text-decoration: underline;
+}
+
+.none {
+  padding: 8px 0 2px;
+}
+
 .top {
   height: 1px;
   margin-bottom: -1px;
@@ -199,6 +324,51 @@
 
 /* A phone: the lead or the tie goes under the score, which leaves the words their width. */
 @media (max-width: 767.98px) {
+  /* The kinds in one line that slides, whose under it, all tall enough for a finger. */
+  .filters {
+    gap: 4px;
+    margin: 0 -20px 6px;
+  }
+
+  .kinds {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    /* Above and below too: a line that slides cuts off what stands out of it, a picked kind's edge. */
+    margin: -3px 0;
+    padding: 3px 13px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, transparent, #000 13px, #000 calc(100% - 28px), transparent);
+  }
+
+  .whose {
+    margin-left: 0;
+    padding: 0 13px;
+  }
+
+  .pick {
+    height: 34px;
+    font-size: 12.5px;
+  }
+
+  .rosters {
+    padding: 6px 13px;
+  }
+
+  .rosterLogo {
+    top: 9px;
+  }
+
+  .clear {
+    position: relative;
+  }
+
+  .clear::after {
+    content: "";
+    position: absolute;
+    inset: -10px -8px;
+  }
+
   .row {
     grid-template-columns: 34px 16px minmax(0, 1fr) auto;
     gap: 0 8px;

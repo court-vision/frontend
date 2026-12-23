@@ -1,7 +1,8 @@
 /**
  * A game's play-by-play, as the Scout desk's game sheet shows it: the pushed
- * changes laid over the plays a screen holds, and the plays set out for
- * reading (newest first, by period, a run of substitutions on one line).
+ * changes laid over the plays a screen holds, the kinds and the players a
+ * reader keeps of them, and the plays set out for reading (newest first, by
+ * period, a run of substitutions on one line).
  */
 import type { PlaysChange } from "typestry/data-platform";
 import type { GamePlay, GamePlaysData } from "@/types/games";
@@ -30,6 +31,88 @@ export function layPlays(held: GamePlaysData | null, change: PlaysChange): GameP
 /** A read, unless the pushes moved on while it was out: the plays held are then the newer. */
 export function newerPlays(held: GamePlaysData | null | undefined, read: GamePlaysData | null): GamePlaysData | null {
   return held && held.rev > (read?.rev ?? 0) ? held : read;
+}
+
+// ---------------------------------------------------------------------------
+// Which of them to show
+// ---------------------------------------------------------------------------
+
+/** The kinds a reader can pick, any number at once, in the order they are offered: the box score's columns first. */
+export const PLAY_KINDS = [
+  { v: "scoring", label: "Scoring", title: "The plays that put points on the board" },
+  { v: "threes", label: "Threes", title: "Threes made" },
+  { v: "rebounds", label: "Rebounds", title: "Rebounds, a team's included" },
+  { v: "assists", label: "Assists", title: "Baskets someone set up" },
+  { v: "steals", label: "Steals", title: "Steals" },
+  { v: "blocks", label: "Blocks", title: "Blocked shots" },
+  { v: "turnovers", label: "Turnovers", title: "Turnovers, a team's included" },
+  { v: "fouls", label: "Fouls", title: "Fouls, by who committed them" },
+  { v: "subs", label: "Subs", title: "Who came on and who went off" },
+] as const;
+export type PlayKind = (typeof PLAY_KINDS)[number]["v"];
+
+/** Everyone (null), one side, or some players by their NBA ids. */
+export type PlaysWho = { team: string } | { players: readonly number[] } | null;
+
+export interface PlaysFilter {
+  /** None is every play. */
+  kinds: readonly PlayKind[];
+  who: PlaysWho;
+}
+
+/** Who set a basket up: the other player in it. */
+const passer = (p: GamePlay): number | null => (p.made && p.points > 1 ? (p.players.find((id) => id !== p.player_id) ?? null) : null);
+
+/** Whether a play is one of a kind. */
+const IS: Record<PlayKind, (p: GamePlay) => boolean> = {
+  scoring: (p) => p.points > 0,
+  threes: (p) => p.points === 3,
+  rebounds: (p) => p.kind === "rebound",
+  assists: (p) => passer(p) != null,
+  steals: (p) => p.kind === "steal",
+  blocks: (p) => p.kind === "block",
+  turnovers: (p) => p.kind === "turnover",
+  fouls: (p) => p.kind === "foul",
+  subs: (p) => p.kind === "substitution",
+};
+
+/** A play of a kind, counted for whom the box score counts it: an assist is the passer's, the rest whose play it is. */
+function counts(p: GamePlay, kind: PlayKind, who: PlaysWho): boolean {
+  if (!IS[kind](p)) return false;
+  if (!who) return true;
+  if ("team" in who) return p.team === who.team;
+  const his = kind === "assists" ? passer(p) : p.player_id;
+  return his != null && who.players.includes(his);
+}
+
+/** Whether a filter keeps a play. With no kind picked, a player's plays are all those he is in: his assists and the fouls he drew too. */
+export function keeps(p: GamePlay, { kinds, who }: PlaysFilter): boolean {
+  if (kinds.length > 0) return kinds.some((k) => counts(p, k, who));
+  if (!who) return true;
+  return "team" in who ? p.team === who.team : p.players.some((id) => who.players.includes(id));
+}
+
+/** How many plays of each kind there are: everyone's, a side's, or some players' as their box score lines have them. */
+export function kindCounts(plays: readonly GamePlay[], who: PlaysWho): Record<PlayKind, number> {
+  return Object.fromEntries(PLAY_KINDS.map(({ v }) => [v, plays.filter((p) => counts(p, v, who)).length])) as Record<PlayKind, number>;
+}
+
+export interface PlaysPlayer {
+  id: number;
+  name: string;
+}
+
+/** Each side's players who have a play to their name, by last name. */
+export function playersIn(plays: readonly GamePlay[]): Map<string, PlaysPlayer[]> {
+  const sides = new Map<string, Map<number, PlaysPlayer>>();
+  for (const p of plays) {
+    if (p.player_id == null || !p.player || !p.team) continue;
+    const side = sides.get(p.team) ?? new Map<number, PlaysPlayer>();
+    side.set(p.player_id, { id: p.player_id, name: p.player });
+    sides.set(p.team, side);
+  }
+  const last = (name: string) => name.slice(name.indexOf(" ") + 1);
+  return new Map([...sides].map(([team, side]) => [team, [...side.values()].sort((a, b) => last(a.name).localeCompare(last(b.name)) || a.name.localeCompare(b.name))]));
 }
 
 // ---------------------------------------------------------------------------
@@ -80,8 +163,8 @@ function subsLines(run: GamePlay[]): SubsLine[] {
   return [...sides.values()];
 }
 
-/** The plays by period, newest first; `scoring` keeps only those that put points on the board. */
-export function playsByPeriod(plays: readonly GamePlay[], scoring: boolean = false): PeriodPlays[] {
+/** The plays by period, newest first, only those `keep` takes. What a period came to and who took the lead are read off all of them. */
+export function playsByPeriod(plays: readonly GamePlay[], keep: (p: GamePlay) => boolean = () => true): PeriodPlays[] {
   const periods: PeriodPlays[] = [];
   let away = 0;
   let home = 0;
@@ -99,7 +182,7 @@ export function playsByPeriod(plays: readonly GamePlay[], scoring: boolean = fal
   for (const p of plays) {
     if (p.kind === "substitution") {
       if (run.length > 0 && run[0].period !== p.period) endRun();
-      if (!scoring) run.push(p);
+      if (keep(p)) run.push(p);
       continue;
     }
     endRun();
@@ -111,7 +194,7 @@ export function playsByPeriod(plays: readonly GamePlay[], scoring: boolean = fal
     group.home += p.home_score - home;
     away = p.away_score;
     home = p.home_score;
-    if (scoring && p.points === 0) continue;
+    if (!keep(p)) continue;
     const swing = p.points === 0 ? null : ahead === 0 ? "tie" : led !== 0 && ahead !== led ? "lead" : null;
     group.lines.push({ kind: "play", play: p, position: p.position, swing });
   }
@@ -134,7 +217,7 @@ export function firstLines(periods: PeriodPlays[], n: number): PeriodPlays[] {
 /**
  * The lines up to `position`, and how many newer ones that leaves out: what a
  * reader who has scrolled down the list keeps in front of them, so a new play
- * doesn't push the line they are on.
+ * doesn't push the line they are on. With no line left to be on, all of them.
  */
 export function heldBack(periods: PeriodPlays[], position: number | null): { shown: PeriodPlays[]; newer: number } {
   if (position == null) return { shown: periods, newer: 0 };
@@ -145,7 +228,7 @@ export function heldBack(periods: PeriodPlays[], position: number | null): { sho
     newer += g.lines.length - lines.length;
     if (lines.length > 0) shown.push({ ...g, lines });
   }
-  return { shown, newer };
+  return shown.length > 0 ? { shown, newer } : { shown: periods, newer: 0 };
 }
 
 export const lineCount = (periods: PeriodPlays[]): number => periods.reduce((n, g) => n + g.lines.length, 0);

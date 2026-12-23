@@ -6,21 +6,18 @@ import { PlayerLink } from "@/components/desk/PlayerLink";
 import { TeamLogo } from "@/components/desk/TeamLogo";
 import { useGamePlaysQuery } from "@/hooks/useGamePlays";
 import { userMessage } from "@/lib/api-error";
-import { firstLines, heldBack, lineCount, periodTitle, playsByPeriod, type SubsLine, type Swing } from "@/lib/game-plays";
+import { firstLines, heldBack, keeps, lineCount, periodTitle, playsByPeriod, type PeriodPlays, type PlaysFilter, type PlaysWho, type SubsLine, type Swing } from "@/lib/game-plays";
 import { clockText, type Focus } from "@/lib/scout";
 import type { GamePlay } from "@/types/games";
-import { Block, MiniRail, Skeleton } from "./blocks";
+import { Block, Skeleton } from "./blocks";
+import { PlayFilters } from "./PlayFilters";
+import { useScoutStore } from "./useScoutStore";
 import dk from "@/components/desk/desk.module.css";
 import s from "./scout.module.css";
 import p from "./plays.module.css";
 
 /** How many of the newest lines show before the whole game is asked for. */
 const LATEST = 8;
-
-const VIEWS = [
-  { v: "all", label: "All", title: "Every play" },
-  { v: "scoring", label: "Scoring", title: "Only the plays that put points on the board" },
-] as const;
 
 const NONE: GamePlay[] = [];
 
@@ -36,15 +33,20 @@ interface PlaysProps {
 
 /**
  * A game's play-by-play, newest first: the latest few lines, or the whole game
- * by period. While plays come in, the lines stand still for a reader who has
+ * by period, of every play or of the kinds and the players picked. The kinds
+ * stay picked from game to game; whose plays is this game's own. While plays
+ * come in, the lines stand still for a reader who has
  * scrolled past the top of them, and a count of the new ones leads back up.
  */
 export function Plays({ date, gameId, away, home, tonight, open }: PlaysProps) {
   const query = useGamePlaysQuery(date, gameId, { enabled: true, tonight });
   const plays = query.data?.plays ?? NONE;
-  const [view, setView] = useState<(typeof VIEWS)[number]["v"]>("all");
+  const kinds = useScoutStore((st) => st.playKinds);
+  const setKinds = useScoutStore((st) => st.setPlayKinds);
+  const [who, setWho] = useState<PlaysWho>(null);
+  const filter = useMemo<PlaysFilter>(() => ({ kinds, who }), [kinds, who]);
+  const filtered = kinds.length > 0 || who != null;
   const [whole, setWhole] = useState(false);
-  const scoring = view === "scoring";
   const newest = plays.length > 0 ? plays[plays.length - 1].position : null;
 
   // The lines that came with the last change light up for a moment; what a first read brings does not.
@@ -53,7 +55,8 @@ export function Plays({ date, gameId, away, home, tonight, open }: PlaysProps) {
 
   const { block, top, heldAt } = useHold(newest, tonight && plays.length > 0);
 
-  const periods = useMemo(() => playsByPeriod(plays, scoring), [plays, scoring]);
+  const kept = useMemo(() => plays.filter((q) => keeps(q, filter)).length, [plays, filter]);
+  const periods = useMemo(() => playsByPeriod(plays, (q) => keeps(q, filter)), [plays, filter]);
   const { shown, newer } = useMemo(() => heldBack(periods, heldAt), [periods, heldAt]);
   const total = lineCount(shown);
   // A line or two more than the latest few is not worth a button.
@@ -86,10 +89,34 @@ export function Plays({ date, gameId, away, home, tonight, open }: PlaysProps) {
     <div ref={block}>
       <Block
         title="Plays"
-        note={scoring ? <Scores periods={periods} /> : "newest first"}
-        right={<MiniRail value={view} options={VIEWS} onChange={setView} label="Which plays" />}
+        note={filtered ? `${kept} of ${plays.length} plays${swings(periods)}` : "newest first"}
+        right={
+          filtered ? (
+            <button
+              type="button"
+              className={p.clear}
+              title="Every play again"
+              onClick={() => {
+                setKinds([]);
+                setWho(null);
+              }}
+            >
+              Clear
+            </button>
+          ) : null
+        }
       >
+        <PlayFilters
+          plays={plays}
+          sides={[away, home]}
+          filter={filter}
+          onChange={(patch) => {
+            if (patch.kinds) setKinds([...patch.kinds]);
+            if (patch.who !== undefined) setWho(patch.who);
+          }}
+        />
         <div ref={top} className={p.top} aria-hidden />
+        {kept === 0 ? <div className={`${s.blockEmpty} ${p.none}`}>{query.data?.final ? "Nothing like that in this game." : "Nothing like that yet."}</div> : null}
         {listed.map((g) => (
           <section key={g.period} className={p.period}>
             <div className={p.periodHead}>
@@ -125,7 +152,7 @@ export function Plays({ date, gameId, away, home, tonight, open }: PlaysProps) {
               if (whole) toTop();
             }}
           >
-            {whole ? "Only the latest" : scoring ? `All ${total + newer} scores` : `All ${plays.length} plays`}
+            {whole ? "Only the latest" : `All ${kept} plays`}
           </button>
         ) : null}
       </Block>
@@ -162,12 +189,17 @@ function useHold(newest: number | null, on: boolean) {
   return { block, top, heldAt: on ? heldAt : null };
 }
 
-/** "103 scores · 8 lead changes · 5 ties". */
-function Scores({ periods }: { periods: ReturnType<typeof playsByPeriod> }) {
-  const swings = { lead: 0, tie: 0 };
-  for (const g of periods) for (const l of g.lines) if (l.kind === "play" && l.swing) swings[l.swing]++;
-  const n = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
-  return [n(lineCount(periods), "score"), n(swings.lead, "lead change"), n(swings.tie, "tie")].join(" · ");
+/** " · 8 lead changes · 5 ties": what the baskets shown did to the game, when they are all baskets. */
+function swings(periods: PeriodPlays[]): string {
+  const n = { lead: 0, tie: 0 };
+  for (const g of periods) {
+    for (const l of g.lines) {
+      if (l.kind === "subs" || l.play.points === 0) return "";
+      if (l.swing) n[l.swing]++;
+    }
+  }
+  const said = (count: number, one: string) => (count > 0 ? ` · ${count} ${one}${count === 1 ? "" : "s"}` : "");
+  return said(n.lead, "lead change") + said(n.tie, "tie");
 }
 
 const PlayRow = memo(function PlayRow({
