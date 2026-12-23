@@ -78,7 +78,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Say which messages the app uses
-        uses: court-vision/typestry/uses@6c388b96679b12578e0b1ec7bc55d861b261f20a
+        uses: court-vision/typestry/uses@db803b07b5f3bd01cb5a5f28a7ccf762dd2f9530
         with:
           reader: frontend
           key: ${{ secrets.TYPESTRY_DEPLOY_KEY }}
