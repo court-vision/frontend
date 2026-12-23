@@ -29989,6 +29989,143 @@
         "title": "SampleMarketReq",
         "type": "object"
       },
+      "SampleReadReq": {
+        "description": "One read of the sample team, with what each command takes.",
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 14.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "maximum": 50.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N"
+          },
+          "pos": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pos"
+          },
+          "sent": {
+            "description": "What was sent in the demo so far, oldest first",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "cancel_pickup": "#/components/schemas/SentCancel",
+                  "lane": "#/components/schemas/SentLane",
+                  "lineup": "#/components/schemas/SentLineup",
+                  "pickup": "#/components/schemas/SentPickup",
+                  "protect": "#/components/schemas/SentProtect",
+                  "roster": "#/components/schemas/SentRoster",
+                  "stop_lane": "#/components/schemas/SentLaneStop",
+                  "unprotect": "#/components/schemas/SentProtect",
+                  "update_lane": "#/components/schemas/SentLaneUpdate"
+                },
+                "propertyName": "do"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SentLineup"
+                },
+                {
+                  "$ref": "#/components/schemas/SentRoster"
+                },
+                {
+                  "$ref": "#/components/schemas/SentPickup"
+                },
+                {
+                  "$ref": "#/components/schemas/SentCancel"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLane"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLaneUpdate"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLaneStop"
+                },
+                {
+                  "$ref": "#/components/schemas/SentProtect"
+                }
+              ]
+            },
+            "maxItems": 200,
+            "title": "Sent",
+            "type": "array"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "waivers",
+                  "free"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "them": {
+            "default": false,
+            "title": "Them",
+            "type": "boolean"
+          },
+          "tz": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tz"
+          },
+          "when": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When"
+          }
+        },
+        "title": "SampleReadReq",
+        "type": "object"
+      },
       "SampleWeekData": {
         "description": "What never changes about the sample.",
         "properties": {
@@ -34074,6 +34211,544 @@
           "timestamp"
         ],
         "title": "TerminalMacroResp",
+        "type": "object"
+      },
+      "TerminalMove": {
+        "description": "One of today's moves, as the app words it, and the write that makes it.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why, its times on the reader's clock",
+            "title": "Detail"
+          },
+          "kind": {
+            "enum": [
+              "start",
+              "scratch",
+              "ir_in",
+              "ir_out",
+              "add",
+              "add_drop"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "other": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TerminalMovePlayer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who he trades spots with (`swap`), or who is dropped for him (`add`)"
+          },
+          "player": {
+            "$ref": "#/components/schemas/TerminalMovePlayer"
+          },
+          "title": {
+            "description": "Start Victor Wembanyama",
+            "title": "Title",
+            "type": "string"
+          },
+          "write": {
+            "anyOf": [
+              {
+                "enum": [
+                  "start",
+                  "swap",
+                  "add"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The terminal's command for it; none when no one command makes it",
+            "title": "Write"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "detail",
+          "write",
+          "player",
+          "other"
+        ],
+        "title": "TerminalMove",
+        "type": "object"
+      },
+      "TerminalMovePlayer": {
+        "properties": {
+          "espn_id": {
+            "title": "Espn Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nba_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nba Id"
+          }
+        },
+        "required": [
+          "name",
+          "nba_id",
+          "espn_id"
+        ],
+        "title": "TerminalMovePlayer",
+        "type": "object"
+      },
+      "TerminalNews": {
+        "properties": {
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TerminalNewsItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TerminalNewsPlayer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose news; none for a roster's or the league's"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TerminalVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "player",
+          "verdict",
+          "items"
+        ],
+        "title": "TerminalNews",
+        "type": "object"
+      },
+      "TerminalNewsItem": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was published, on the reader's clock",
+            "title": "At"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One player's news only",
+            "title": "Body"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "players": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TerminalNewsPlayer"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "at",
+          "source",
+          "kind",
+          "headline",
+          "body",
+          "url",
+          "players"
+        ],
+        "title": "TerminalNewsItem",
+        "type": "object"
+      },
+      "TerminalNewsPlayer": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nba_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nba Id"
+          }
+        },
+        "required": [
+          "name",
+          "nba_id"
+        ],
+        "title": "TerminalNewsPlayer",
+        "type": "object"
+      },
+      "TerminalNewsResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TerminalNews"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "TerminalNewsResp",
+        "type": "object"
+      },
+      "TerminalReadResp": {
+        "description": "`data`: what the command prints, as `fantasy::terminal::read` lays it out.",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "TerminalReadResp",
+        "type": "object"
+      },
+      "TerminalToday": {
+        "properties": {
+          "adds_blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why no pickup is offered, when it is the league's adds",
+            "title": "Adds Blocked"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Wed 12/23",
+            "title": "Day"
+          },
+          "idle": {
+            "default": [],
+            "description": "Bench players with a game today and no spot to play it in",
+            "items": {
+              "type": "string"
+            },
+            "title": "Idle",
+            "type": "array"
+          },
+          "moves": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TerminalMove"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
+          "no_pool": {
+            "default": false,
+            "description": "The free agents couldn't be read, so no pickup was looked for",
+            "title": "No Pool",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "day",
+          "moves",
+          "idle",
+          "adds_blocked",
+          "no_pool"
+        ],
+        "title": "TerminalToday",
+        "type": "object"
+      },
+      "TerminalTodayResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TerminalToday"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "TerminalTodayResp",
+        "type": "object"
+      },
+      "TerminalVerdict": {
+        "description": "Whether a player plays his next game.",
+        "properties": {
+          "back": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When he is expected back: 12/28",
+            "title": "Back"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The game it is about: Wed 12/23",
+            "title": "Day"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it last changed, on the reader's clock",
+            "title": "Since"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who decided it: the NBA injury report",
+            "title": "Source"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          },
+          "word": {
+            "description": "out, doubtful, questionable, day to day, probable or available",
+            "title": "Word",
+            "type": "string"
+          }
+        },
+        "required": [
+          "word",
+          "day",
+          "why",
+          "source",
+          "back",
+          "since"
+        ],
+        "title": "TerminalVerdict",
         "type": "object"
       },
       "TerminalWeekResp": {
@@ -43563,6 +44238,240 @@
         ]
       }
     },
+    "/v1/internal/terminal/{team_id}/fa": {
+      "get": {
+        "description": "The free agents by what each adds to the projected week, with the cheapest player to lose given\nup when the roster is full. With `day`, only those who play it, by what each adds to it.",
+        "operationId": "get_free_agents_v1_internal_terminal__team_id__fa_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A day of the week, by index",
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMaximum": 14,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A day of the week, by index",
+              "title": "Day"
+            }
+          },
+          {
+            "description": "C, G, PG/SF: any of the positions named",
+            "in": "query",
+            "name": "pos",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "C, G, PG/SF: any of the positions named",
+              "title": "Pos"
+            }
+          },
+          {
+            "description": "How many; default 15",
+            "in": "query",
+            "name": "n",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 50,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many; default 15",
+              "title": "N"
+            }
+          },
+          {
+            "description": "Only those on waivers, or only those free to add",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "waivers",
+                    "free"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only those on waivers, or only those free to add",
+              "title": "Status"
+            }
+          },
+          {
+            "description": "IANA time zone for times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalReadResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Free Agents",
+        "tags": [
+          "terminal"
+        ]
+      }
+    },
+    "/v1/internal/terminal/{team_id}/games": {
+      "get": {
+        "description": "A night's games, each with who of the team's matchup plays in it when the night is one of the\nweek's. A night it can't read is a 400 NIGHT_INVALID.",
+        "operationId": "get_games_v1_internal_terminal__team_id__games_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "today, tomorrow, yesterday, a weekday, 12/25 or 2026-12-25",
+            "in": "query",
+            "name": "when",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "today, tomorrow, yesterday, a weekday, 12/25 or 2026-12-25",
+              "title": "When"
+            }
+          },
+          {
+            "description": "IANA time zone for times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalReadResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Games",
+        "tags": [
+          "terminal"
+        ]
+      }
+    },
     "/v1/internal/terminal/{team_id}/macros/{name}": {
       "get": {
         "description": "Who one of the terminal's macros names on the team's week as ESPN holds it, each with a note:\nthe best free agents by what each adds to the week (`fa`, from `day` when a pickup can be\nscheduled for it), the cheapest player who can be dropped now (`worst`), your players ruled out\n(`out`), starters with no game (`idle`) and bench players with one (`bench`) on the day, and the\nopponent's roster (`opp`). A macro that names nobody says why (`error`). Reads today's lineup\nfrom ESPN again; `fa` reads the market's search, kept for five minutes. A day the week doesn't\nhave is a 400 WEEK_BAD_ASK, a time zone that isn't one a 400 TZ_INVALID.",
@@ -43686,6 +44595,431 @@
         "summary": "Get Terminal Macro",
         "tags": [
           "week"
+        ]
+      }
+    },
+    "/v1/internal/terminal/{team_id}/matchup": {
+      "get": {
+        "description": "The score and the projected finish, a category league's categories and record, the chance to win\n(`chance`, null when it can't be told) and one day spot against spot (`day`; today without one).\n`age` is how many seconds ago the scores were read.",
+        "operationId": "get_matchup_v1_internal_terminal__team_id__matchup_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A day of the week, by index",
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMaximum": 14,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A day of the week, by index",
+              "title": "Day"
+            }
+          },
+          {
+            "description": "IANA time zone for times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalReadResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Matchup",
+        "tags": [
+          "terminal"
+        ]
+      }
+    },
+    "/v1/internal/terminal/{team_id}/news": {
+      "get": {
+        "description": "One player's verdict and latest news items, or without one the latest on the roster.",
+        "operationId": "get_news_v1_internal_terminal__team_id__news_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "NBA player id",
+            "in": "query",
+            "name": "player",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "NBA player id",
+              "title": "Player"
+            }
+          },
+          {
+            "description": "ESPN player id, without an NBA one",
+            "in": "query",
+            "name": "espn_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ESPN player id, without an NBA one",
+              "title": "Espn Id"
+            }
+          },
+          {
+            "description": "How many items; default 10",
+            "in": "query",
+            "name": "n",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 30,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many items; default 10",
+              "title": "N"
+            }
+          },
+          {
+            "description": "IANA time zone for times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalNewsResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get News",
+        "tags": [
+          "terminal"
+        ]
+      }
+    },
+    "/v1/internal/terminal/{team_id}/pickups": {
+      "get": {
+        "description": "The pickups scheduled for later days, what became of the last week's, and the adds left.",
+        "operationId": "get_pickups_v1_internal_terminal__team_id__pickups_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "IANA time zone for times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalReadResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Pickups",
+        "tags": [
+          "terminal"
+        ]
+      }
+    },
+    "/v1/internal/terminal/{team_id}/roster": {
+      "get": {
+        "description": "A side's players in lineup order: each day's game, what each is worth a game, his health and\nwhat is up with him (protected, streamed, leaving for a scheduled pickup).",
+        "operationId": "get_roster_v1_internal_terminal__team_id__roster_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The opponent's",
+            "in": "query",
+            "name": "them",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The opponent's",
+              "title": "Them",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "IANA time zone for times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalReadResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Roster",
+        "tags": [
+          "terminal"
+        ]
+      }
+    },
+    "/v1/internal/terminal/{team_id}/today": {
+      "get": {
+        "description": "Today's moves, as the Week desk lists them (`GET /teams/{team_id}/actions`), each with the\nterminal command that makes it.",
+        "operationId": "get_today_v1_internal_terminal__team_id__today_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "IANA time zone for times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalTodayResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Today",
+        "tags": [
+          "terminal"
         ]
       }
     },
@@ -45849,6 +47183,189 @@
         ]
       }
     },
+    "/v1/terminal/games": {
+      "get": {
+        "description": "A night's games, tips in the reader's zone. A night it can't read is a 400 NIGHT_INVALID.",
+        "operationId": "get_games_v1_terminal_games_get",
+        "parameters": [
+          {
+            "description": "today, tomorrow, yesterday, a weekday, 12/25 or 2026-12-25",
+            "in": "query",
+            "name": "when",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "today, tomorrow, yesterday, a weekday, 12/25 or 2026-12-25",
+              "title": "When"
+            }
+          },
+          {
+            "description": "IANA time zone for times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalReadResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Games",
+        "tags": [
+          "terminal"
+        ]
+      }
+    },
+    "/v1/terminal/news": {
+      "get": {
+        "description": "One player's verdict and latest news items, or without one the league's latest.",
+        "operationId": "get_news_v1_terminal_news_get",
+        "parameters": [
+          {
+            "description": "NBA player id",
+            "in": "query",
+            "name": "player",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "NBA player id",
+              "title": "Player"
+            }
+          },
+          {
+            "description": "ESPN player id, without an NBA one",
+            "in": "query",
+            "name": "espn_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ESPN player id, without an NBA one",
+              "title": "Espn Id"
+            }
+          },
+          {
+            "description": "How many items; default 10",
+            "in": "query",
+            "name": "n",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 30,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many items; default 10",
+              "title": "N"
+            }
+          },
+          {
+            "description": "IANA time zone for times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalNewsResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get News",
+        "tags": [
+          "terminal"
+        ]
+      }
+    },
     "/v1/week/sample": {
       "get": {
         "description": "What never changes about the sample: its breakouts, each team's games and the finished weeks.",
@@ -46031,6 +47548,66 @@
           }
         },
         "summary": "Post Sample Lane Plan",
+        "tags": [
+          "week"
+        ]
+      }
+    },
+    "/v1/week/sample/terminal/{what}": {
+      "post": {
+        "description": "What the terminal's `today`, `matchup`, `fa`, `roster`, `games` and `pickups` read of the sample\nteam, as `GET /terminal/{team_id}/{what}` answers a real team's.",
+        "operationId": "post_sample_terminal_read_v1_week_sample_terminal__what__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "what",
+            "required": true,
+            "schema": {
+              "enum": [
+                "today",
+                "matchup",
+                "fa",
+                "roster",
+                "games",
+                "pickups"
+              ],
+              "title": "What",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleReadReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalReadResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Sample Terminal Read",
         "tags": [
           "week"
         ]
