@@ -5,6 +5,7 @@ import { Toaster } from "sonner";
 import { AlertTriangle, CheckCircle2, Info, Loader2, XCircle } from "lucide-react";
 import { Snowfall } from "./Christmas";
 import { LeafFall } from "./FallLeaves";
+import { Tooltip } from "./Tooltip";
 import { themeChristmas, themeLeaves } from "./themes";
 import { useDeskScheme, useDeskTheme } from "./useDeskTheme";
 import dk from "./desk.module.css";
@@ -18,7 +19,7 @@ export function useDeskPortal(): HTMLElement | null {
 
 /**
  * The one element every desk renders inside: tokens, theme, fonts (from the
- * layout's class) and the desk's own toasts.
+ * layout's class), the desk's own toasts and its tooltip.
  */
 export function DeskFrame({ className, children }: { className?: string; children: React.ReactNode }) {
   const theme = useDeskTheme((s) => s.theme);
@@ -34,6 +35,7 @@ export function DeskFrame({ className, children }: { className?: string; childre
       {themeLeaves(theme) ? <LeafFall key={theme} /> : null}
       {/* Not keyed: the snow keeps falling when T swaps Peppermint for Evergreen. */}
       {themeChristmas(theme) ? <Snowfall /> : null}
+      <Tooltip className={dk.tip} />
       <Toaster
         theme={scheme}
         position="bottom-right"
