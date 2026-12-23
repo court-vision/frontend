@@ -7,8 +7,6 @@ import {
   LEADERS_KEY,
   LIVE_MATCHUPS_KEY,
   LiveWire,
-  WIRE_GRACE,
-  WIRE_RETRY,
   changedLines,
   leadersFrom,
   matchupTouched,
@@ -17,8 +15,8 @@ import {
   slateKey,
   type LeadersData,
   type WireDeps,
-  type WireSource,
 } from "../live-wire";
+import { WIRE_GRACE, WIRE_RETRY, type WireSource } from "../wire-stream";
 import type { GamesOnDateData } from "@/types/games";
 import type { LiveMatchupData } from "@/types/matchup";
 
