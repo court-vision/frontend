@@ -13,7 +13,7 @@ function play(over: Partial<GamePlay> = {}): GamePlay {
   return {
     play_id: next, position: next * 10, period: 1, clock: "PT10M00.00S", kind: "2pt", team: "SAS", player_id: WEMBY,
     player: "V. Wembanyama", words: "misses 10-ft hook", note: null, made: false, points: 0, home_score: 0, away_score: 0,
-    players: [WEMBY], ...over,
+    players: [WEMBY], happened_at: null, ...over,
   };
 }
 const basket = (team: string, points: number, away: number, home: number, over: Partial<GamePlay> = {}) =>
@@ -23,13 +23,12 @@ const sub = (team: string, player: string, way: "in" | "out", over: Partial<Game
 
 const held = (plays: GamePlay[], rev = 4): GamePlaysData => ({ game_id: SPURS, rev, final: false, plays });
 const change = (over: Partial<PlaysChange>): PlaysChange => ({ game_id: SPURS, game_date: "2026-12-22", rev: 5, final: false, plays: [], gone: [], ...over });
-const wired = (p: GamePlay) => ({ ...p, happened_at: null });
 
 describe("layPlays", () => {
   test("a change goes over the plays held: new, corrected, taken back, in the game's order", () => {
     const [a, b, c] = [play(), play(), play()];
     const late = play({ position: a.position + 5 });
-    const next = layPlays(held([a, b, c]), change({ plays: [wired({ ...b, words: "makes 10-ft hook" }), wired(late)], gone: [c.play_id] }));
+    const next = layPlays(held([a, b, c]), change({ plays: [{ ...b, words: "makes 10-ft hook" }, late], gone: [c.play_id] }));
     expect(next).toMatchObject({ rev: 5, final: false });
     const plays = (next as GamePlaysData).plays;
     expect(plays.map((p) => p.play_id)).toEqual([a.play_id, late.play_id, b.play_id]);
@@ -40,7 +39,7 @@ describe("layPlays", () => {
   test("the first change goes on nothing", () => {
     const p = play();
     for (const none of [null, held([], 0)]) {
-      expect((layPlays(none, change({ rev: 1, plays: [wired(p)] })) as GamePlaysData).plays).toHaveLength(1);
+      expect((layPlays(none, change({ rev: 1, plays: [p] })) as GamePlaysData).plays).toHaveLength(1);
     }
   });
 
