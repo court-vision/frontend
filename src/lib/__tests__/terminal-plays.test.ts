@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { PlaysChange } from "typestry/data-platform";
-import { followPlays, type PlaysEvent } from "../terminal-plays";
+import { followPlays, followScores, type FollowDeps, type PlaysEvent, type ScoresEvent } from "../terminal-plays";
 import { WIRE_GRACE, WIRE_RETRY, type WireSource } from "../wire-stream";
 
 const SPURS = "0022600400";
@@ -31,16 +31,20 @@ class FakeSource implements WireSource {
   }
 }
 
-function harness() {
+type Told = PlaysEvent | ScoresEvent;
+
+const spursAndHeat = (deps: FollowDeps, tell: (event: Told) => void, stop: AbortSignal) => followPlays(deps, [SPURS, HEAT], tell, stop);
+
+function harness(follow = spursAndHeat) {
   const h = {
     sources: [] as FakeSource[],
     timers: [] as { fn: () => void; ms: number; cleared: boolean }[],
-    told: [] as PlaysEvent[],
+    told: [] as Told[],
     stop: new AbortController(),
     followed: 0,
     ended: false,
   };
-  const done = followPlays(
+  const done = follow(
     {
       url: "https://wire.test",
       open: (url) => {
@@ -58,7 +62,6 @@ function harness() {
         return () => h.followed--;
       },
     },
-    [SPURS, HEAT],
     (e) => h.told.push(e),
     h.stop.signal
   ).then(() => {
@@ -110,4 +113,15 @@ describe("the terminal's stream of plays", () => {
     expect(h.sources[0].readyState).toBe(2);
     expect(h.followed).toBe(0);
   });
+});
+
+test("the night's box scores: what changed and each game's end, without the sheet a stream opens with", () => {
+  const { h } = harness(followScores);
+  expect(h.sources.map((s) => s.url)).toEqual(["https://wire.test/v1/live/stream"]);
+  h.sources[0].open();
+  h.sources[0].emit("snapshot", "{}");
+  const lines = { games: [], lines: [{ player_id: 1641705, fpts: 41.5 }] };
+  h.sources[0].emit("lines", JSON.stringify(lines));
+  h.sources[0].emit("final", JSON.stringify({ games: [] }));
+  expect(h.told).toEqual([{ event: "_up" }, { event: "lines", data: lines }, { event: "final", data: { games: [] } }]);
 });
