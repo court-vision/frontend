@@ -12,6 +12,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { aiKeys, aiMessage } from "@/hooks/useAi";
 import { lineupKeys } from "@/hooks/useLineupEditor";
 import { matchupKeys } from "@/hooks/useMatchup";
+import { invalidateProtected, protectionKeys } from "@/hooks/useRosterProtections";
 import { invalidateRoster, pickupKeys } from "@/hooks/useScheduledPickups";
 import { streamersKeys } from "@/hooks/useStreamers";
 import { teamDeskKeys } from "@/hooks/useTeamDesk";
@@ -76,6 +77,8 @@ interface Kept {
   drop: number | null;
   /** A pickup scheduled for a later day: nothing reaches ESPN until then. */
   scheduled: boolean;
+  /** The roster lock set or lifted: ESPN has no part in it, and nobody moves. */
+  protection?: boolean;
   /** A move Dime proposed: once sent, the AI desk shows its chip sent. */
   chip?: boolean;
   /** In the demo: the send that makes it, and what was asked and printed, to plan it again at its y. */
@@ -276,6 +279,7 @@ async function plan(a: Record<string, unknown>, deps: HostDeps): Promise<{ plan:
 
 /** What the host keeps of a plan for after its send. */
 function leaving(teamId: number, plan: Omit<Plan, "id">): Kept {
+  if (plan.kind === "protect" || plan.kind === "unprotect") return { teamId, drop: null, scheduled: false, protection: true };
   // A pickup called off changes the scheduled pickups alone: its drop is the player who stays.
   const scheduled = plan.scheduled || plan.kind === "cancel";
   return { teamId, drop: scheduled ? null : plan.drop?.who.espnId ?? null, scheduled };
@@ -327,12 +331,19 @@ function chipRead(deps: HostDeps): void {
   void deps.queryClient.invalidateQueries({ queryKey: aiKeys.user(deps.userId) });
 }
 
+/** After the roster lock was set or lifted from the terminal, or may have been: every desk's list of who is protected, and what follows it. */
+function protectionSent(queryClient: QueryClient, teamId: number): void {
+  void queryClient.invalidateQueries({ queryKey: protectionKeys.team(teamId) });
+  invalidateProtected(queryClient, teamId);
+}
+
 /**
  * After a send with no answer: the team's scheduled pickups (where a pickup that went out shows, with
  * its cancel) and, for a write made now, its lineup and roster are read again. Nobody is let go of
  * on a Week desk: the drop isn't known to have happened.
  */
 function reconcile(queryClient: QueryClient, teamId: number, kept: Kept): void {
+  if (kept.protection) return protectionSent(queryClient, teamId);
   void queryClient.invalidateQueries({ queryKey: pickupKeys.team(teamId) });
   if (kept.scheduled) return;
   invalidateRoster(queryClient, teamId);
@@ -346,6 +357,7 @@ function reconcile(queryClient: QueryClient, teamId: number, kept: Kept): void {
  * the send's answer doesn't say whether ESPN showed it yet.
  */
 function settle(queryClient: QueryClient, teamId: number, kept: Kept): void {
+  if (kept.protection) return protectionSent(queryClient, teamId);
   void queryClient.invalidateQueries({ queryKey: pickupKeys.team(teamId) });
   void queryClient.invalidateQueries({ queryKey: overviewKeys.all() });
   if (kept.scheduled) return;

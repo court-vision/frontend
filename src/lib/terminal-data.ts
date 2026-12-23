@@ -166,8 +166,11 @@ export interface PlanMove {
 export interface Plan {
   /** The server's name for it (the demo's is the host's): the send names it. */
   id: number;
-  /** `lineup` is one day's or, with `days`, several's (`auto week`); `cancel` calls a scheduled pickup off. */
-  kind: "lineup" | "add" | "drop" | "cancel";
+  /**
+   * `lineup` is one day's or, with `days`, several's (`auto week`); `cancel` calls a scheduled pickup
+   * off; `protect` and `unprotect` set and lift the roster lock on `add`, one of your own.
+   */
+  kind: "lineup" | "add" | "drop" | "cancel" | "protect" | "unprotect";
   team: string;
   /** The lineup's day, or the day a pickup is scheduled for: "Tue 12/22". */
   day: string | null;
@@ -188,6 +191,8 @@ export interface Plan {
   scheduled: boolean;
   gain: number | null;
   addsLeft: number | null;
+  /** What protecting him calls off, a line each: "the pickup of A Free Agent on Thu 12/24". */
+  cancels?: string[];
 }
 
 /** How a send went. */
@@ -205,7 +210,8 @@ export type PlanOp =
   | { kind: "auto"; week: boolean }
   | { kind: "cancel"; pickup: number }
   | { kind: "add"; fa: number; drop: number | null }
-  | { kind: "drop"; p: number };
+  | { kind: "drop"; p: number }
+  | { kind: "protect" | "unprotect"; p: number };
 
 /** A write the shell asks to plan from a signed-in pane: one of its own, or a move Dime proposed (an AI desk chip, by id). */
 export type TerminalOp = PlanOp | { kind: "chip"; proposal: number };
