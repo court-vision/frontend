@@ -152,7 +152,7 @@ async function call(kind: string, a: Record<string, unknown>, deps: HostDeps): P
     case "stats":
       return a.nbaId != null ? apiClient.getPlayerStats(a.nbaId as number, "nba") : apiClient.getPlayerStats(a.espnId as number, "espn");
     case "search":
-      return (await apiClient.searchPlayers(a.q as string, 12))?.players ?? [];
+      return (await apiClient.searchPlayers(a.q as string, (a.limit as number | undefined) ?? 12))?.players ?? [];
     case "dime_new":
       return { id: (await apiClient.createAiConversation(deps.getToken, (a.teamId as number | null) ?? null)).id };
     case "dime_turn":
