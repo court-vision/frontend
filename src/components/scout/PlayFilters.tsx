@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { TeamLogo } from "@/components/desk/TeamLogo";
 import { kindCounts, PLAY_KINDS, playersIn, type PlayKind, type PlaysFilter } from "@/lib/game-plays";
@@ -11,21 +11,25 @@ import p from "./plays.module.css";
 
 interface PlayFiltersProps {
   plays: readonly GamePlay[];
+  /** Those of them the search finds: what the kinds count. */
+  found: readonly GamePlay[];
   sides: readonly [away: string, home: string];
   filter: PlaysFilter;
   onChange: (patch: Partial<PlaysFilter>) => void;
+  typed: string;
+  onType: (typed: string) => void;
 }
 
 /**
- * Which of a game's plays to show: any of the kinds, and one side or some
- * players. Each kind says how many there are of whoever is picked, so with one
- * player picked the kinds read as his line. The players open in place under
- * the row, both sides at once.
+ * Which of a game's plays to show: any of the kinds, the ones with the words
+ * typed, and one side or some players. Each kind says how many there are of
+ * whoever is picked, so with one player picked the kinds read as his line. The
+ * players open in place under the row, both sides at once.
  */
-export function PlayFilters({ plays, sides, filter, onChange }: PlayFiltersProps) {
+export function PlayFilters({ plays, found, sides, filter, onChange, typed, onType }: PlayFiltersProps) {
   const [naming, setNaming] = useState(false);
   const { kinds, who } = filter;
-  const counts = useMemo(() => kindCounts(plays, who), [plays, who]);
+  const counts = useMemo(() => kindCounts(found, who), [found, who]);
   const rosters = useMemo(() => playersIn(plays), [plays]);
   const side = who && "team" in who ? who.team : null;
   const picked = who && "players" in who ? who.players : [];
@@ -48,6 +52,24 @@ export function PlayFilters({ plays, sides, filter, onChange }: PlayFiltersProps
         ))}
       </div>
       <div className={p.whose}>
+        <label className={p.search}>
+          <Search size={12} className={p.searchIcon} aria-hidden />
+          <input
+            value={typed}
+            onChange={(e) => onType(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Escape") return;
+              if (typed) onType("");
+              else e.currentTarget.blur();
+            }}
+            placeholder="Search plays"
+            aria-label="Search this game's plays"
+            title="Every word has to be in the play: step-back three, flagg dunk, warriors q4"
+            autoComplete="off"
+            spellCheck={false}
+            enterKeyHint="search"
+          />
+        </label>
         {sides.map((team) => (
           <button key={team} type="button" className={`${p.pick} ${p.side}`} aria-pressed={side === team} title={`Only ${team}'s plays`} onClick={() => onChange({ who: side === team ? null : { team } })}>
             <TeamLogo abbrev={team} size={16} />

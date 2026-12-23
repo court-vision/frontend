@@ -7,6 +7,7 @@ import { TeamLogo } from "@/components/desk/TeamLogo";
 import { useGamePlaysQuery } from "@/hooks/useGamePlays";
 import { userMessage } from "@/lib/api-error";
 import { firstLines, heldBack, keeps, lineCount, periodTitle, playsByPeriod, type PeriodPlays, type PlaysFilter, type PlaysWho, type SubsLine, type Swing } from "@/lib/game-plays";
+import { finds, marked, searchWords } from "@/lib/play-search";
 import { clockText, type Focus } from "@/lib/scout";
 import type { GamePlay } from "@/types/games";
 import { Block, Skeleton } from "./blocks";
@@ -26,6 +27,8 @@ interface PlaysProps {
   gameId: string;
   away: string;
   home: string;
+  /** Its box score's lines: a play has a player's name short, and he is searched for by the whole of it. */
+  people: readonly { player_id: number; player_name: string }[];
   /** One of tonight's games that has tipped: its plays keep coming. */
   tonight: boolean;
   open: (focus: Focus) => void;
@@ -33,19 +36,23 @@ interface PlaysProps {
 
 /**
  * A game's play-by-play, newest first: the latest few lines, or the whole game
- * by period, of every play or of the kinds and the players picked. The kinds
- * stay picked from game to game; whose plays is this game's own. While plays
- * come in, the lines stand still for a reader who has
- * scrolled past the top of them, and a count of the new ones leads back up.
+ * by period, of every play or of the kinds and the players picked and the words
+ * searched for. The kinds stay picked from game to game; whose plays, and the
+ * search, are this game's own. While plays come in, the lines stand still for
+ * a reader who has scrolled past the top of them, and a count of the new ones
+ * leads back up.
  */
-export function Plays({ date, gameId, away, home, tonight, open }: PlaysProps) {
+export function Plays({ date, gameId, away, home, people, tonight, open }: PlaysProps) {
   const query = useGamePlaysQuery(date, gameId, { enabled: true, tonight });
   const plays = query.data?.plays ?? NONE;
   const kinds = useScoutStore((st) => st.playKinds);
   const setKinds = useScoutStore((st) => st.setPlayKinds);
   const [who, setWho] = useState<PlaysWho>(null);
   const filter = useMemo<PlaysFilter>(() => ({ kinds, who }), [kinds, who]);
-  const filtered = kinds.length > 0 || who != null;
+  const [typed, setTyped] = useState("");
+  const words = useMemo(() => searchWords(typed), [typed]);
+  const names = useMemo(() => new Map(people.map((q) => [q.player_id, q.player_name])), [people]);
+  const filtered = kinds.length > 0 || who != null || words.length > 0;
   const [whole, setWhole] = useState(false);
   const newest = plays.length > 0 ? plays[plays.length - 1].position : null;
 
@@ -55,8 +62,9 @@ export function Plays({ date, gameId, away, home, tonight, open }: PlaysProps) {
 
   const { block, top, heldAt } = useHold(newest, tonight && plays.length > 0);
 
-  const kept = useMemo(() => plays.filter((q) => keeps(q, filter)).length, [plays, filter]);
-  const periods = useMemo(() => playsByPeriod(plays, (q) => keeps(q, filter)), [plays, filter]);
+  const found = useMemo(() => (words.length > 0 ? plays.filter((q) => finds(q, words, names)) : plays), [plays, words, names]);
+  const kept = useMemo(() => new Set(found.filter((q) => keeps(q, filter))), [found, filter]);
+  const periods = useMemo(() => playsByPeriod(plays, (q) => kept.has(q)), [plays, kept]);
   const { shown, newer } = useMemo(() => heldBack(periods, heldAt), [periods, heldAt]);
   const total = lineCount(shown);
   // A line or two more than the latest few is not worth a button.
@@ -89,7 +97,7 @@ export function Plays({ date, gameId, away, home, tonight, open }: PlaysProps) {
     <div ref={block}>
       <Block
         title="Plays"
-        note={filtered ? `${kept} of ${plays.length} plays${swings(periods)}` : "newest first"}
+        note={filtered ? `${kept.size} of ${plays.length} plays${swings(periods)}` : "newest first"}
         right={
           filtered ? (
             <button
@@ -99,6 +107,7 @@ export function Plays({ date, gameId, away, home, tonight, open }: PlaysProps) {
               onClick={() => {
                 setKinds([]);
                 setWho(null);
+                setTyped("");
               }}
             >
               Clear
@@ -108,15 +117,18 @@ export function Plays({ date, gameId, away, home, tonight, open }: PlaysProps) {
       >
         <PlayFilters
           plays={plays}
+          found={found}
           sides={[away, home]}
           filter={filter}
+          typed={typed}
+          onType={setTyped}
           onChange={(patch) => {
             if (patch.kinds) setKinds([...patch.kinds]);
             if (patch.who !== undefined) setWho(patch.who);
           }}
         />
         <div ref={top} className={p.top} aria-hidden />
-        {kept === 0 ? <div className={`${s.blockEmpty} ${p.none}`}>{query.data?.final ? "Nothing like that in this game." : "Nothing like that yet."}</div> : null}
+        {kept.size === 0 ? <div className={`${s.blockEmpty} ${p.none}`}>{query.data?.final ? "Nothing like that in this game." : "Nothing like that yet."}</div> : null}
         {listed.map((g) => (
           <section key={g.period} className={p.period}>
             <div className={p.periodHead}>
@@ -134,9 +146,9 @@ export function Plays({ date, gameId, away, home, tonight, open }: PlaysProps) {
             <ol className={p.lines}>
               {g.lines.map((l) =>
                 l.kind === "subs" ? (
-                  <SubsRow key={`s${l.id}`} line={l} openPlayer={openPlayer} />
+                  <SubsRow key={`s${l.id}`} line={l} words={words} openPlayer={openPlayer} />
                 ) : (
-                  <PlayRow key={l.play.play_id} play={l.play} swing={l.swing} came={came.after != null && l.position > came.after} away={away} home={home} openPlayer={openPlayer} />
+                  <PlayRow key={l.play.play_id} play={l.play} swing={l.swing} words={words} came={came.after != null && l.position > came.after} away={away} home={home} openPlayer={openPlayer} />
                 )
               )}
             </ol>
@@ -152,7 +164,7 @@ export function Plays({ date, gameId, away, home, tonight, open }: PlaysProps) {
               if (whole) toTop();
             }}
           >
-            {whole ? "Only the latest" : `All ${kept} plays`}
+            {whole ? "Only the latest" : `All ${kept.size} plays`}
           </button>
         ) : null}
       </Block>
@@ -205,6 +217,7 @@ function swings(periods: PeriodPlays[]): string {
 const PlayRow = memo(function PlayRow({
   play,
   swing,
+  words,
   came,
   away,
   home,
@@ -212,6 +225,8 @@ const PlayRow = memo(function PlayRow({
 }: {
   play: GamePlay;
   swing: Swing | null;
+  /** The words searched for: marked where the line has them. */
+  words: readonly string[];
   came: boolean;
   away: string;
   home: string;
@@ -227,12 +242,21 @@ const PlayRow = memo(function PlayRow({
         {play.player ? (
           <>
             <PlayerLink nbaId={id} onOpen={door} className={p.who}>
-              {play.player}
+              <Said text={play.player} words={words} />
             </PlayerLink>{" "}
           </>
         ) : null}
-        <span className={p.words}>{play.words}</span>
-        {play.note ? <> <span className={p.note}>{play.note}</span></> : null}
+        <span className={p.words}>
+          <Said text={play.words} words={words} />
+        </span>
+        {play.note ? (
+          <>
+            {" "}
+            <span className={p.note}>
+              <Said text={play.note} words={words} />
+            </span>
+          </>
+        ) : null}
       </span>
       {play.points > 0 ? (
         <span className={p.score}>
@@ -246,13 +270,13 @@ const PlayRow = memo(function PlayRow({
   );
 });
 
-function SubsRow({ line, openPlayer }: { line: SubsLine; openPlayer: (id: number) => void }) {
+function SubsRow({ line, words, openPlayer }: { line: SubsLine; words: readonly string[]; openPlayer: (id: number) => void }) {
   const names = (list: GamePlay[]) =>
     list.map((q, i) => (
       <span key={q.play_id}>
         {i > 0 ? ", " : ""}
         <PlayerLink nbaId={q.player_id} onOpen={q.player_id != null ? () => openPlayer(q.player_id!) : undefined} className={p.who}>
-          {q.player ?? "a player"}
+          <Said text={q.player ?? "a player"} words={words} />
         </PlayerLink>
       </span>
     ));
@@ -265,6 +289,20 @@ function SubsRow({ line, openPlayer }: { line: SubsLine; openPlayer: (id: number
         {line.off.length > 0 ? <span className={p.subs}>out {names(line.off)}</span> : null}
       </span>
     </li>
+  );
+}
+
+/** What a line says, the words searched for marked in it. */
+function Said({ text, words }: { text: string; words: readonly string[] }) {
+  if (words.length === 0) return text;
+  return marked(text, words).map((m, i) =>
+    m.hit ? (
+      <mark key={i} className={p.hit}>
+        {m.text}
+      </mark>
+    ) : (
+      m.text
+    )
   );
 }
 
