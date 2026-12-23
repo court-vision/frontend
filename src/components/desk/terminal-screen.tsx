@@ -251,6 +251,16 @@ export default function TerminalScreen({
   useEffect(() => {
     if (ready && focusTick !== mountTick.current) ready.term.focus();
   }, [focusTick, ready]);
+  // A pane that goes while it has the keyboard, the pane staying open (a desk drawn again once it has
+  // loaded, `nav` to another desk, the dock moved), hands the keyboard to the next one. Before React
+  // takes the emulator out of the page, while the keyboard is still in it.
+  useLayoutEffect(() => {
+    if (!ready) return;
+    return () => {
+      const s = useTerminal.getState();
+      if (s.open && ready.term.element?.contains(document.activeElement)) s.setFocusNext(true);
+    };
+  }, [ready]);
 
   return (
     <div className={t.screen}>

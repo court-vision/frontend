@@ -143,3 +143,32 @@ describe("a send with no answer, and plans from another world", () => {
     expect(planSpy).toHaveBeenCalledTimes(4);
   });
 });
+
+describe("a move Dime proposed", () => {
+  const spies: Array<{ mockRestore: () => void }> = [];
+  afterEach(() => {
+    spies.splice(0).forEach((s) => s.mockRestore());
+    cancelCatchUp(TEAM);
+  });
+
+  test("is planned by its chip and, once sent, has the AI desk read its chips again", async () => {
+    const plan = addPlan(701, false);
+    const planSpy = spyOn(apiClient, "planTerminalWrite").mockResolvedValue({ data: { plan }, message: "" });
+    spies.push(planSpy, spyOn(apiClient, "sendTerminalPlan").mockResolvedValue({ ok: true, message: "ESPN made it" }));
+    const queryClient = new QueryClient();
+    const read = spyOn(queryClient, "invalidateQueries");
+    const d = deps(queryClient);
+    await answer("plan", { teamId: TEAM, day: null, op: { kind: "chip", proposal: 88 } }, d);
+    expect(planSpy.mock.calls[0][2]).toMatchObject({ day: null, op: { kind: "chip", proposal: 88 } });
+    expect(JSON.parse(await answer("send", { id: 701, teamId: TEAM }, d)).ok.ok).toBe(true);
+    expect(read.mock.calls.map(([f]) => (f as { queryKey: unknown[] }).queryKey)).toContainEqual(["ai", "u"]);
+  });
+
+  test("is not planned in the demo", async () => {
+    const planSpy = spyOn(apiClient, "planSampleTerminalWrite");
+    spies.push(planSpy);
+    const said = JSON.parse(await answer("plan", { teamId: TEAM, day: null, op: { kind: "chip", proposal: 88 } }, deps(new QueryClient(), true)));
+    expect(said.err.message).toBe("the demo has no moves of Dime's to send");
+    expect(planSpy).not.toHaveBeenCalled();
+  });
+});

@@ -201,3 +201,6 @@ export type PlanOp =
   | { kind: "add"; fa: number; drop: number | null }
   | { kind: "drop"; p: number };
 
+/** A write the shell asks to plan from a signed-in pane: one of its own, or a move Dime proposed (an AI desk chip, by id). */
+export type TerminalOp = PlanOp | { kind: "chip"; proposal: number };
+
