@@ -39,6 +39,18 @@ describe("terminalAsk", () => {
     expect(terminalAsk({ teamId: 1, what: "news", query: {} }, ZONE, true)).toHaveProperty("refused");
   });
 
+  test("the moves made and who has a player are a real team's alone", () => {
+    expect(terminalAsk({ teamId: 7, what: "log", query: { n: 5 } }, ZONE, false)).toEqual({
+      from: "api",
+      teamId: 7,
+      what: "log",
+      query: { n: "5", tz: ZONE },
+    });
+    expect(terminalAsk({ teamId: 7, what: "whereis", query: { player: 1641705 } }, ZONE, false)).toMatchObject({ from: "api", what: "whereis" });
+    expect(terminalAsk({ teamId: 1, what: "log", query: {} }, ZONE, true)).toHaveProperty("refused");
+    expect(terminalAsk({ teamId: 1, what: "whereis", query: { player: 1641705 } }, ZONE, true)).toHaveProperty("refused");
+  });
+
   test("a name the API has no route for goes nowhere", () => {
     expect(terminalAsk({ teamId: 7, what: "../teams/7", query: {} }, ZONE, false)).toHaveProperty("refused");
   });
