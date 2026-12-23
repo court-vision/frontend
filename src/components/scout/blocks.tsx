@@ -191,17 +191,6 @@ export function MoveChip({ change }: { change: number | null | undefined }) {
   return <span className={`${dk.chip} ${change > 0 ? dk.up : dk.down}`}>{change > 0 ? `▲${change}` : `▼${-change}`}</span>;
 }
 
-/** A signed number as a chip, coloured by whether it is good news. */
-export function DeltaChip({ value, better = "high", digits = 1, suffix = "" }: { value: number | null | undefined; better?: "high" | "low"; digits?: number; suffix?: string }) {
-  const sign = deltaSign(value, better);
-  return (
-    <span className={`${dk.chip} ${sign === "up" ? dk.up : sign === "down" ? dk.down : dk.flat}`}>
-      {fmtDelta(value, digits)}
-      {suffix}
-    </span>
-  );
-}
-
 /**
  * True once `key` has stayed the same for `ms`: the extras of a sheet load
  * when it rests, not while flipping. With no wait (`ms` 0, anything but a

@@ -47,7 +47,6 @@ interface DraftRoomStore {
   setOnlyLikelyGone: (only: boolean) => void;
   setSearch: (search: string) => void;
   setHighlight: (highlightId: number | null) => void;
-  resetView: () => void;
 }
 
 const DEFAULT_VIEW = {
@@ -95,7 +94,6 @@ export const useDraftRoomStore = create<DraftRoomStore>()(
       setOnlyLikelyGone: (onlyLikelyGone) => set({ onlyLikelyGone }),
       setSearch: (search) => set({ search }),
       setHighlight: (highlightId) => set({ highlightId }),
-      resetView: () => set({ ...DEFAULT_VIEW }),
     }),
     {
       name: "draft-room-store",

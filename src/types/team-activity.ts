@@ -11,7 +11,6 @@ export type TeamActivityData = S["TeamActivityData"];
 export type TeamActivityResponse = S["TeamActivityResp"];
 export type ActivityEntry = S["ActivityEntry"];
 export type ActivityBy = ActivityEntry["by"];
-export type ActivityKind = ActivityEntry["kind"];
 export type ActivityWrite = S["ActivityWrite"];
 export type ActivityMove = S["ActivityMove"];
 export type ActivityCheckin = S["ActivityCheckin"];

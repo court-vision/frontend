@@ -11,7 +11,6 @@ import {
   dayName,
   daysBetween,
   dow,
-  filterPool,
   gameFocus,
   gameState,
   gameStatusText,
@@ -381,6 +380,3 @@ function MarketLedger({ focus, open, cursor, setCursor, onRows, lens }: LedgerPr
     </div>
   );
 }
-
-/** The pool rows the ledger's filter would keep: shared with the search box. */
-export { filterPool };

@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { typedWindow, windowGames, windowLabel } from "@/lib/statWindow";
-import type { StatWindow } from "@/types/terminal";
+import { typedWindow, windowGames, windowLabel, type StatWindow } from "@/lib/statWindow";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 import { useStatWindow } from "./useStatWindow";

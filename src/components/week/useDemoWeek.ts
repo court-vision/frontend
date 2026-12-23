@@ -128,19 +128,11 @@ export function demoSendPlanned(what: SampleSent): Promise<void> {
 
 /** The demo's writes, as a team's: the Week desk's demo and the terminal send with the same ones. */
 export function useDemoWrites(): { lineup: LineupWrites; roster: RosterWrites } {
-  const [applying, setApplying] = useState(false);
-  const [transacting, setTransacting] = useState(false);
-  const [scheduling, setScheduling] = useState(false);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const clearScheduleError = useCallback(() => setScheduleError(null), []);
 
   const apply = useCallback(async (day: number, board: LineupState, moves: LineupMove[]) => {
-    setApplying(true);
-    try {
-      await demoWrites.lineup(day, board, moves);
-    } finally {
-      setApplying(false);
-    }
+    await demoWrites.lineup(day, board, moves);
     return { lineup: boardFor(day, Date.now()), verified: true };
   }, []);
   const lineup = useMemo<LineupWrites>(
@@ -149,39 +141,32 @@ export function useDemoWrites(): { lineup: LineupWrites; roster: RosterWrites } 
       // Its answer to the next ask is worked out after everything sent: nothing to read again.
       settle: noop,
       refresh: async (day) => (day >= DEMO_TODAY ? boardFor(day, Date.now()) : null),
-      applying,
     }),
-    [apply, applying]
+    [apply]
   );
 
   const transact = useCallback(async (add: number | null, drop: number | null) => {
-    setTransacting(true);
     try {
       await demoWrites.roster(add, drop);
       return { status: "ok" } as const;
     } catch (err) {
       return { status: "refused", message: userMessage(err) } as const;
-    } finally {
-      setTransacting(false);
     }
   }, []);
 
   const schedulePickup = useCallback(async (add: StreamerPlayer, drop: number | null, day: number) => {
     setScheduleError(null);
-    setScheduling(true);
     try {
       await demoSend({ do: "pickup", add: add.player_id, drop, day });
       return "ok" as const;
     } catch (err) {
       setScheduleError(userMessage(err));
       return "refused" as const;
-    } finally {
-      setScheduling(false);
     }
   }, []);
 
   return {
     lineup,
-    roster: { transact, transacting, transactError: null, clearTransactError: noop, schedulePickup, scheduling, scheduleError, clearScheduleError },
+    roster: { transact, schedulePickup, scheduleError, clearScheduleError },
   };
 }

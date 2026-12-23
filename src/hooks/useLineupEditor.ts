@@ -1,20 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
-import { toast } from "sonner";
 import { apiClient } from "@/lib/api";
-import { ROSTER_MOVE_INVALID, toApiError, userMessage } from "@/lib/api-error";
-import { staleLineup } from "@/lib/lineup-editor";
 import { shareLineup } from "@/lib/lineup-sharing";
 import { lineupPollMs } from "@/lib/week-polling";
-import { matchupKeys } from "@/hooks/useMatchup";
-import { teamsKeys } from "@/hooks/useTeams";
-import { overviewKeys } from "@/hooks/useTeamsOverview";
 import type { FantasyProvider } from "@/types/team";
-import type {
-  ApplyLineupMovesData,
-  ApplyLineupMovesRequest,
-  LineupState,
-} from "@/types/lineup-editor";
+import type { LineupState } from "@/types/lineup-editor";
 
 // Query keys
 export const lineupKeys = {

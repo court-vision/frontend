@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { groupMatches, matchCommands, type PaletteEntry } from "@/lib/palette";
+import { groupMatches, type PaletteEntry } from "@/lib/palette";
 
 const ENTRIES: PaletteEntry[] = [
   { label: "Week", note: "Your team's matchup week", group: "Desks", keywords: ["matchup", "lineup"] },
@@ -11,9 +11,11 @@ const ENTRIES: PaletteEntry[] = [
   { label: "Sign out", group: "Account", keywords: ["log out", "logout"] },
 ];
 
-const labels = (q: string) => matchCommands(q, ENTRIES).map((e) => e.label);
+// One group holds them all, each one's own group among its keywords, so the order is the matching's alone.
+const TOGETHER = ENTRIES.map((e) => ({ ...e, group: "", keywords: [...(e.keywords ?? []), e.group] }));
+const labels = (q: string) => groupMatches(q, TOGETHER, []).flatMap((g) => g.entries.map((e) => e.label));
 
-describe("matchCommands", () => {
+describe("what a query keeps, and in what order", () => {
   test("a blank query keeps everything, in order", () => {
     expect(labels("")).toEqual(ENTRIES.map((e) => e.label));
     expect(labels("   ")).toEqual(ENTRIES.map((e) => e.label));
@@ -48,7 +50,7 @@ describe("matchCommands", () => {
   });
 
   test("the group is searchable too", () => {
-    expect(labels("account")).toEqual(["Teams and connections", "Sign out"]);
+    expect(groupMatches("account", ENTRIES, []).map((g) => g.entries.map((e) => e.label))).toEqual([["Teams and connections", "Sign out"]]);
   });
 });
 

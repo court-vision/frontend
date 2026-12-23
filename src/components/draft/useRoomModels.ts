@@ -132,7 +132,6 @@ export function useLiveRecap(sessionId: number): RecapModel {
     message,
     session: session.data ?? null,
     recap: recap.data ?? null,
-    recapLoading: recap.isLoading,
     refetch: () => {
       void session.refetch();
       void recap.refetch();
@@ -344,7 +343,6 @@ export function useDemoRecap(id: number): RecapModel {
     message: status === "error" ? "This demo room does not exist (any more). The lobby has the others." : null,
     session,
     recap,
-    recapLoading: false,
     refetch: () => undefined,
     hrefs: demoHrefs(id),
   };

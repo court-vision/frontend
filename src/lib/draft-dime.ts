@@ -21,20 +21,16 @@ export interface DimeRecapFacts {
   grade: string | null;
   place: number | null;
   seats: number | null;
-  valueOverSlot: number | null;
   byDime: number;
 }
 
 /** Dime's pick for one of the user's picks: the player the board highlights, and why. */
 export interface DimePick {
-  noteId: number;
   forPick: number;
   playerId: number;
   name: string;
   position: string | null;
-  team: string | null;
   reason: string | null;
-  conversationId: number | null;
 }
 
 /** How many times the server lets Dime pick again for one pick after its player went first (backend RETAKES). */
@@ -49,26 +45,22 @@ export function recapFacts(note: Pick<DimeDraftNote, "facts">): DimeRecapFacts {
     grade: str(f.grade),
     place: numOr(f.place),
     seats: numOr(f.seats),
-    valueOverSlot: numOr(f.value_over_slot),
     byDime: numOr(f.by_dime) ?? 0,
   };
 }
 
 /** The player a finished pick note chose, read defensively (the server's dict is untyped on the wire). */
-export function pickOf(note: Pick<DimeDraftNote, "id" | "kind" | "seat" | "state" | "for_pick" | "pick" | "conversation_id">): DimePick | null {
+export function pickOf(note: Pick<DimeDraftNote, "kind" | "seat" | "state" | "for_pick" | "pick">): DimePick | null {
   if (note.kind !== "pick" || note.seat || note.state !== "done" || note.for_pick == null) return null;
   const p = note.pick ?? {};
   const playerId = numOr(p.player_id);
   if (playerId == null) return null;
   return {
-    noteId: note.id,
     forPick: note.for_pick,
     playerId,
     name: str(p.name) ?? "—",
     position: str(p.position),
-    team: str(p.team),
     reason: str(p.reason),
-    conversationId: note.conversation_id,
   };
 }
 
@@ -81,10 +73,6 @@ export function noteForPick(notes: readonly DimeDraftNote[], pick: number | null
 /** The picks Dime made holding the seat, oldest first. */
 export function seatPicks(notes: readonly DimeDraftNote[]): DimeDraftNote[] {
   return notes.filter((n) => n.kind === "pick" && n.seat && n.state === "done" && n.took).reverse();
-}
-
-export function latestRecap(notes: readonly DimeDraftNote[]): DimeDraftNote | null {
-  return notes.find((n) => n.kind === "recap") ?? null;
 }
 
 /** Whether Dime is drafting the seat now (asked to stop counts until its pick is in). */

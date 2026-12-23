@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { apiClient } from "@/lib/api";
 import { readBrowserPush } from "@/lib/push";
 import type {
-  NotificationPreferenceRequest,
   NotificationTeamPreference,
   NotificationTeamPreferenceRequest,
 } from "@/types/notifications";
@@ -29,23 +28,6 @@ export function useNotificationPreferencesQuery() {
     queryFn: () => apiClient.getNotificationPreferences(getToken),
     enabled: isSignedIn === true,
     staleTime: 1000 * 60 * 5, // 5 minutes
-  });
-}
-
-export function useUpdateNotificationPreferencesMutation() {
-  const queryClient = useQueryClient();
-  const { getToken } = useAuth();
-
-  return useMutation({
-    mutationFn: (data: NotificationPreferenceRequest) =>
-      apiClient.updateNotificationPreferences(getToken, data),
-    onSuccess: () => {
-      toast.success("Preferences saved.");
-      queryClient.invalidateQueries({ queryKey: notificationKeys.preferences() });
-    },
-    onError: (error) => {
-      console.error("Update notification preferences error:", error);
-    },
   });
 }
 

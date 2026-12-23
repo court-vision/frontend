@@ -50,8 +50,6 @@ const UNSUPPORTED = new Set(["LEAGUE_PROJECTION_ESPN_ONLY", "LEAGUE_PROJECTION_P
 interface Read<T> {
   data: T | undefined;
   error: unknown;
-  /** Nothing to show yet. */
-  loading: boolean;
   /** A read is under way behind what is shown (a window change keeps the last one up). */
   fetching: boolean;
   refetch: () => void;
@@ -85,11 +83,11 @@ export interface PartnerPickState {
 const NOTHING = () => {};
 
 function idle<T>(data?: T): Read<T> {
-  return { data, error: null, loading: data === undefined, fetching: false, refetch: NOTHING };
+  return { data, error: null, fetching: false, refetch: NOTHING };
 }
 
-function readOf<T>(q: { data: T | undefined; error: unknown; isLoading: boolean; isFetching: boolean; refetch: () => unknown }): Read<T> {
-  return { data: q.data, error: q.error, loading: q.isLoading, fetching: q.isFetching, refetch: () => void q.refetch() };
+function readOf<T>(q: { data: T | undefined; error: unknown; isFetching: boolean; refetch: () => unknown }): Read<T> {
+  return { data: q.data, error: q.error, fetching: q.isFetching, refetch: () => void q.refetch() };
 }
 
 /** The partner picked for this team, when it is still one of its league's other teams (unknown until the league is read). */

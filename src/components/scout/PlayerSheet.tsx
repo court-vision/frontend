@@ -41,12 +41,11 @@ import {
 } from "@/lib/scout";
 import type { LiveBoard } from "@/lib/live-rankings";
 import { localDate } from "@/lib/local-time";
-import { windowGames } from "@/lib/statWindow";
+import { windowGames, type StatWindow } from "@/lib/statWindow";
 import type { GameLog, PercentileData, PlayerStats } from "@/types/player";
 import type { RankingsPlayer } from "@/types/rankings";
 import type { CategoryDef } from "@/types/scoring";
 import type { LivePlayerData } from "@/types/live";
-import type { StatWindow } from "@/types/terminal";
 import { Block, KV, MoveChip, PercentBar, Skeleton, StatTile, StatusChip, ZBar, useSettled, type KVItem } from "./blocks";
 import { RankBlock } from "./LiveRankings";
 import { NewsBlock } from "./NewsBlock";

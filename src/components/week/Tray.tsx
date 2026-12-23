@@ -3,20 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronUp, X } from "lucide-react";
 import { slotName, type MoveRole } from "@/lib/lineup-editor";
-import type { LineupMove, MoveError } from "@/types/lineup-editor";
 import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
 import { shortName, signed } from "./format";
 import { SlideToSend } from "./SlideToSend";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
-
-/** One day's staged moves and the problems they'd hit at ESPN. */
-export interface PendingDay {
-  day: number;
-  label: string;
-  moves: LineupMove[];
-  problems: MoveError[];
-}
 
 export interface TrayMove {
   playerId: number;

@@ -1,7 +1,6 @@
 /**
- * What the page says about an add or a drop on ESPN: why nobody can be dropped
- * right now, and the copy for the outcome or the refusal. The rules themselves
- * are the server's (`backend/services/roster_transactions`).
+ * What the page says about an add or a drop on ESPN: the copy for the outcome
+ * or the refusal. The rules themselves are the server's (`backend/services/roster_transactions`).
  */
 import {
   ROSTER_TRANSACTION_INVALID,
@@ -12,23 +11,8 @@ import {
   userMessage,
 } from "./api-error";
 import { formatNbaDate } from "./lineup-editor";
-import { writeBlockedCopy, type LineupState } from "@/types/lineup-editor";
+import type { LineupState } from "@/types/lineup-editor";
 import type { RosterTransactionData, TransactionInvalidReason } from "@/types/roster-transaction";
-import type { FantasyProvider } from "@/types/team";
-
-/** Why nobody can be dropped right now, or null when a drop may be offered. */
-export function dropBlockedReason({
-  state,
-  provider,
-}: {
-  /** Today's board; null/undefined while it is still loading. */
-  state: LineupState | null | undefined;
-  provider: FantasyProvider | null | undefined;
-}): string | null {
-  if (provider !== "espn") return "Dropping players is available for ESPN teams";
-  if (state && !state.can_write) return writeBlockedCopy(state.write_blocked_reason);
-  return null;
-}
 
 export interface TransactionOutcomeCopy {
   tone: "success" | "warning";

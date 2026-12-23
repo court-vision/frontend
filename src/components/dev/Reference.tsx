@@ -9,7 +9,7 @@ import { BookOpen, Play } from "lucide-react";
 import { useDeskPortal } from "@/components/desk/DeskFrame";
 import { buildUrl, curlFor, fetchSnippet, groupByTag, matchOps, paramDefaults, pythonSnippet, sampleValue, schemaTree, typeLabel, type ApiOp, type OpenApiDoc } from "@/lib/openapi";
 import { GUIDES, type Guide } from "./Guides";
-import { Block, Code, MethodBadge, SchemaTreeView, tintJson } from "./blocks";
+import { Block, Code, MethodBadge, SchemaTreeView } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
 import s from "./dev.module.css";
 
@@ -378,5 +378,3 @@ export function OpFinder({ open, onOpenChange, ops, onPick }: { open: boolean; o
     </Dialog.Root>
   );
 }
-
-export { tintJson };

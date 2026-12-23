@@ -1,10 +1,9 @@
 /**
- * The terminal's stat window: `"season"`, or `"lN"` for a player's last N games,
- * N from 1 to 82 -- the range `:window` accepts. The backend computes averages
- * for any N; these helpers let every panel that slices or labels game logs do
- * the same, instead of each matching a hard-coded l5 / l10 / l20.
+ * A stat window: `"season"`, or `"lN"` for a player's last N games, N from 1 to
+ * 82. The backend computes averages for any N; these helpers let everything that
+ * slices or labels game logs do the same.
  */
-import type { StatWindow } from "@/types/terminal";
+export type StatWindow = string;
 
 const LAST_N = /^l(\d+)$/i;
 /** A season's games: no window is longer. */

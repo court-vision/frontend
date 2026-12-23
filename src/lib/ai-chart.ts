@@ -156,7 +156,7 @@ export function xTickIndexes(count: number, max = 6): number[] {
  * least `gap` from its neighbours, inside `lo..hi` when that fits.
  */
 export function spreadLabels(ys: readonly number[], gap: number, lo: number, hi: number): number[] {
-  const order = ys.map((y, i) => i).sort((a, b) => ys[a] - ys[b]);
+  const order = ys.map((_, i) => i).sort((a, b) => ys[a] - ys[b]);
   const out = ys.slice();
   for (let k = 0; k < order.length; k++) {
     const i = order[k];

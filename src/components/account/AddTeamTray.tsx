@@ -445,7 +445,7 @@ export function AddTeamTray({ open, onOpenChange, model, start, returnTo, onAdde
                     })
                   }
                   onTracked={(teamId) => {
-                    onAdded?.({ teamId, alreadyExists: true, team: null });
+                    onAdded?.({ teamId });
                     close();
                   }}
                 />

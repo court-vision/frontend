@@ -26,13 +26,6 @@ export type DraftKeeperOut = S["DraftKeeper-Output"];
 export type PickSource = DraftPick["source"];
 
 /**
- * Whose board the room drafts off: ESPN's own ranking for the league's format,
- * or Court Vision's composite value. Sent to the API — it changes what comes
- * back, not just how it is displayed.
- */
-export type RankSource = NonNullable<DraftBoardMeta["rank_source"]>;
-
-/**
  * Whose rankings the drafter asked to order the board: ESPN's published rank
  * (the default), Court Vision's, or Court Vision's re-ordered for the
  * drafter's own roster (`my_team`). Sent to the API as `board`;
@@ -57,13 +50,9 @@ export type Availability = NonNullable<DraftBoardRow["availability"]>;
 export type DraftCongestion = NonNullable<DraftBoardMeta["congestion"]>;
 /** The caller's drafted players in the league's lineup, and its caps. */
 export type DraftLineup = NonNullable<DraftBoardMeta["lineup"]>;
-/** Roster players sharing one NBA team's schedule, counted by the board. */
-export type DraftStack = DraftCongestion["stacks"][number];
 
 /** The result of reconciling a session with an ESPN INIT snapshot. */
 export type DraftInitSync = S["DraftInitSyncResp"];
-export type DraftInitSyncRequest = S["DraftInitSyncRequest"];
-export type DraftSyncConflict = S["DraftSyncConflict"];
 
 /** The finished draft, read back: every pick priced, every seat graded. */
 export type RecapPick = S["RecapPickResp"];
@@ -71,8 +60,6 @@ export type RecapPick = S["RecapPickResp"];
 export type RecapSeat = S["RecapSeatResp"];
 /** Where a seat's drafted roster projects to finish. */
 export type RecapStanding = S["RecapStandingResp"];
-export type RecapCategoryLine = S["RecapCategoryLine"];
-export type RecapH2HCell = S["RecapH2HCell"];
 export type RecapMeta = S["RecapMeta"];
 /** What the grades rank on. An auction has no value ladder to price picks against. */
 export type RecapGradedBy = RecapMeta["graded_by"];
@@ -84,7 +71,6 @@ export type DraftImport = S["DraftImportResp"];
 export type MockAdvance = S["MockAdvanceResp"];
 /** How far to play a mock forward. `end` drafts your own seat too. */
 export type MockUntil = S["MockAdvanceRequest"]["until"];
-export type MockStopReason = MockAdvance["stopped_reason"];
 
 /** Request bodies. The `-Input` variant is the one a client sends. */
 export type DraftSessionCreate = S["DraftSessionCreate"];
@@ -93,9 +79,8 @@ export type DraftPickCreate = S["DraftPickCreate"];
 export type DraftKeeper = S["DraftKeeper-Input"];
 
 export type DraftKind = DraftSession["kind"];
-export type DraftStatus = DraftSession["status"];
 export type DraftType = DraftSession["draft_type"];
-export type ValueSource = DraftBoardRow["value_source"];
+
 /** What a league-less room drafts for; a room with a league takes its format. */
 export type ScoringFormat = NonNullable<DraftSession["scoring_format"]>;
 
@@ -202,4 +187,3 @@ export type DimeDraftRoomResponse = S["DimeDraftRoomResp"];
 export type DimeDraftNote = S["DimeDraftNote"];
 export type DimeDraftNoteResponse = S["DimeDraftNoteResp"];
 export type DimeDraftNoteKind = DimeDraftNote["kind"];
-export type DimeDraftSeat = S["DimeDraftSeat"];

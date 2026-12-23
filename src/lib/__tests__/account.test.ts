@@ -15,7 +15,6 @@ import {
   connectionState,
   connectionTitle,
   espnSeasonId,
-  firstStep,
   focusFromSearch,
   focusToSearch,
   formatLabel,
@@ -287,14 +286,6 @@ describe("providers", () => {
 });
 
 describe("adding a team", () => {
-  test("starts at the account's teams when an account is usable, else at connecting", () => {
-    expect(firstStep("espn", [])).toBe("espn-connect");
-    expect(firstStep("espn", [connection({ status: "expired" })])).toBe("espn-connect");
-    expect(firstStep("espn", [connection({ status: "unknown" })])).toBe("espn-list");
-    expect(firstStep("yahoo", [])).toBe("yahoo-connect");
-    expect(firstStep("yahoo", [connection({ provider: "yahoo" })])).toBe("yahoo-league");
-  });
-
   test("ESPN's team list is read out of its validation message", () => {
     expect(teamNamesFromMessage("Team 'X' not found in league 1; teams: Goblins, Paint Beasts , Team C")).toEqual(["Goblins", "Paint Beasts", "Team C"]);
     expect(teamNamesFromMessage("ESPN league not found")).toEqual([]);

@@ -19,7 +19,6 @@ import type {
   AiCheckins,
   AiConversation,
   AiConversationSummary,
-  AiFeedback,
   AiNote,
   AiTimeline,
   AiNoteCreateRequest,
@@ -417,8 +416,6 @@ export function useMoveOutcomesQuery(teamId: number | null, scope: MoveScope, en
 }
 
 // ---- the live turn (lib/ai-live.ts)
-
-export type { LivePart, LiveTurn } from "@/lib/ai-live";
 
 /**
  * The page's own turn in a conversation, streamed into the store as it arrives (stores/useAiLive.ts),

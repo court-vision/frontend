@@ -8,12 +8,10 @@
  * the seats against each other and said on what (`meta.graded_by`); this
  * module only orders, labels and tones what it was told.
  */
-import { recordOutcome, type Outcome } from "@/lib/category-format";
 import type {
   PickSortKey,
   PickSource,
   RecapGradedBy,
-  RecapH2HCell,
   RecapMeta,
   RecapPick,
   RecapSeat,
@@ -179,22 +177,6 @@ export function pickColumnsFor(meta: RecapMeta | null): PickColumn[] {
 
 // ---- seats ---------------------------------------------------------------------
 
-/** Seats carry no team names on the wire, so a seat is its slot — and "you" when it is. */
-export function seatLabel(seat: Pick<RecapSeat, "slot" | "is_me">): string {
-  return seat.is_me ? `Seat ${seat.slot} · you` : `Seat ${seat.slot}`;
-}
-
-export function seatTitle(seat: Pick<RecapSeat, "espn_team_id">): string | undefined {
-  return seat.espn_team_id != null ? `ESPN team ${seat.espn_team_id}` : undefined;
-}
-
-/** The pick table's seat cell: the slot, marked when it is the caller's. */
-export function slotLabel(slot: number | null | undefined, seats: Pick<RecapSeat, "slot" | "is_me">[]): string {
-  if (slot === null || slot === undefined) return "—";
-  const seat = seats.find((s) => s.slot === slot);
-  return seat?.is_me ? `${slot} · you` : String(slot);
-}
-
 export function resolvePick(picks: RecapPick[], overall: number | null | undefined): RecapPick | null {
   if (overall === null || overall === undefined) return null;
   return picks.find((p) => p.overall_pick === overall) ?? null;
@@ -215,16 +197,6 @@ export function gradedPickValue(
     default:
       return pick.value_over_slot ?? null;
   }
-}
-
-/** "N. Jokić (#1, +8.4)": the player, the pick, and what the pick was worth on the ladder the seats grade on. */
-export function pickLabel(pick: RecapPick | null, gradedBy: RecapGradedBy | null | undefined = null): string {
-  if (!pick) return "—";
-  const name = pick.player_name ?? `Pick ${pick.overall_pick}`;
-  const vos = gradedPickValue(pick, gradedBy);
-  return vos === null
-    ? `${name} (#${pick.overall_pick})`
-    : `${name} (#${pick.overall_pick}, ${signed(vos)})`;
 }
 
 export function ordinal(n: number): string {
@@ -374,14 +346,6 @@ export function sortSeats(seats: RecapSeat[]): RecapSeat[] {
 export function sortStandings(standings: RecapStanding[], mode: StandingsMode): RecapStanding[] {
   const rank = (s: RecapStanding) => (mode === "categories" ? s.roto_rank : s.value_rank);
   return [...standings].sort((a, b) => nullsLast(rank(a), rank(b)) || a.slot - b.slot);
-}
-
-export function h2hCell(standing: RecapStanding, opponentSlot: number): RecapH2HCell | null {
-  return standing.h2h.find((cell) => cell.opponent_slot === opponentSlot) ?? null;
-}
-
-export function h2hOutcome(cell: Pick<RecapH2HCell, "won" | "lost">): Outcome {
-  return recordOutcome(cell.won, cell.lost);
 }
 
 // ---- the page's caveats ---------------------------------------------------------

@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { windowGames } from "@/lib/statWindow";
-import type { StatWindow } from "@/types/terminal";
+import { windowGames, type StatWindow } from "@/lib/statWindow";
 
 interface StatWindowStore {
   window: StatWindow;

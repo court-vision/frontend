@@ -30,7 +30,7 @@ export type AiChartSeries = S["AiChartSeries"];
 export type AiProposal = S["AiProposal"];
 /** The chip without its block id: what the proposal routes return. */
 export type AiProposalChip = S["AiProposalChip"];
-export type AiProposalPlayer = S["AiProposalPlayer"];
+
 /** One slot move of a lineup chip, as the lineup write takes it and the tray shows it. */
 export type AiProposalMove = S["AiProposalMove"];
 export type AiProposalState = AiProposalChip["state"];
@@ -44,9 +44,8 @@ export type AiProposalKind = AiProposalChip["kind"];
  */
 export type AiSteerAction = S["AiSteerAction"];
 export type AiHoldChange = S["AiHoldChange"];
-export type AiHoldCleared = S["AiHoldCleared"];
 export type AiLaneAction = S["AiLaneAction"];
-export type AiCancelPickupAction = S["AiCancelPickupAction"];
+
 /** The chip as it stands plus why it can't be staged now (`problems` empty when it can). */
 export type AiProposalCheck = S["AiProposalCheckData"];
 export type AiProposalResponse = S["AiProposalResp"];

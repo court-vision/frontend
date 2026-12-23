@@ -4,13 +4,11 @@ import { matchupKeys } from "@/hooks/useMatchup";
 import { rereadMarketAfterRefusal } from "@/hooks/useRosterTransaction";
 import {
   STALE_POOL_REASONS,
-  dropBlockedReason,
   transactionError,
   transactionOutcomeCopy,
 } from "../roster-transaction";
 import { ApiError } from "../api-error";
 import { MOCK_LINEUP_STATE } from "../../__fixtures__/lineupState";
-import { writeBlockedCopy } from "../../types/lineup-editor";
 
 function invalid(reason: string, message: string, playerId: number | null = 4396993): ApiError {
   const body = {
@@ -125,19 +123,5 @@ describe("rereadMarketAfterRefusal", () => {
   test("any other refusal says nothing about the market", async () => {
     expect(await refuse(invalid("drop_locked", "Malik Monk is locked"))).toEqual([1, 1]);
     expect(await refuse(new Error("boom"))).toEqual([1, 1]);
-  });
-});
-
-describe("dropBlockedReason", () => {
-  test("ESPN only, then the board's own gate, never waivers", () => {
-    expect(dropBlockedReason({ state: MOCK_LINEUP_STATE, provider: "yahoo" })).toMatch(/ESPN teams/);
-    expect(
-      dropBlockedReason({
-        state: { ...MOCK_LINEUP_STATE, can_write: false, write_blocked_reason: "writes_disabled" },
-        provider: "espn",
-      })
-    ).toBe(writeBlockedCopy("writes_disabled"));
-    expect(dropBlockedReason({ state: null, provider: "espn" })).toBeNull();
-    expect(dropBlockedReason({ state: MOCK_LINEUP_STATE, provider: "espn" })).toBeNull();
   });
 });

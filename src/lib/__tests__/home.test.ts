@@ -68,7 +68,6 @@ describe("what a row leads with", () => {
     const head = rowHead(t);
     expect(head.say).toBe("Start Mara for Irving");
     expect(head.detail).toBe("The late-scratch swap is set to make this move.");
-    expect(head.coveredBy).toBe("late_scratch");
     expect(moreItems(t)).toBe(0);
   });
   test("the lead move carries its copy and its deadline", () => {

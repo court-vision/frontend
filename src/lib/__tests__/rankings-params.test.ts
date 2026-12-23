@@ -1,29 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import {
-  DEFAULT_RANKINGS_PARAMS,
   normalizeParams,
   paramsKey,
-  parseRankingsSearchParams,
   toApiQuery,
-  toSearchString,
 } from "../rankings-params";
 
 describe("rankings scope", () => {
   test("defaults to global, and anything unrecognised is global", () => {
-    expect(DEFAULT_RANKINGS_PARAMS.scope).toBe("global");
     expect(normalizeParams(null).scope).toBe("global");
     expect(normalizeParams({ scope: "nonsense" as never }).scope).toBe("global");
     expect(normalizeParams({ scope: "league" }).scope).toBe("league");
-  });
-
-  test("round-trips through the URL, and stays out of it when global", () => {
-    expect(toSearchString(normalizeParams({ scope: "global" }))).toBe("");
-    expect(toSearchString(normalizeParams({ scope: "league", window: 14 }))).toBe(
-      "scope=league&window=14"
-    );
-    expect(parseRankingsSearchParams("?scope=league").scope).toBe("league");
-    expect(parseRankingsSearchParams("?scope=bogus").scope).toBeUndefined();
-    expect(parseRankingsSearchParams("?window=7").scope).toBeUndefined();
   });
 
   test("is not sent to the API — it picks the endpoint, not a query param", () => {

@@ -15,7 +15,6 @@ export interface WeekPickerModel {
   current: CurrentWeek | null;
   /** The finished weeks, oldest first; null until read (the first open asks). */
   past: readonly PastWeek[] | null;
-  loading: boolean;
   error: string | null;
   /** The finished week on screen; null for the week under way. */
   picked: number | null;

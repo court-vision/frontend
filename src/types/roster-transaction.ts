@@ -14,7 +14,6 @@ type S = components["schemas"];
 /** At least one of `add_player_id` / `drop_player_id` must be set. */
 export type RosterTransactionRequest = S["RosterTransactionReq"];
 export type RosterTransactionData = S["RosterTransactionData"];
-export type RosterTransactionPlayer = S["RosterTransactionPlayer"];
 export type RosterTransactionResponse = S["RosterTransactionResp"];
 
 /**

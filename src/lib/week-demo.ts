@@ -7,11 +7,10 @@
  *
  * Every player, score and schedule here is sample data.
  */
-import type { LineupPlanData, LineupPlayer, LineupState } from "@/types/lineup-editor";
+import type { LineupPlayer, LineupState } from "@/types/lineup-editor";
 import type { StreamerPlayer } from "@/types/streamer";
-import type { ScheduleGame } from "@/types/games";
 import type { ScheduledPickup } from "@/types/scheduled-pickup";
-import type { DayGame, Ruling, SourceOpponent, SourcePlayer, StatLine, WeekDay, WeekSource } from "./week-grid";
+import type { WeekDay } from "./week-grid";
 import { SLOT_NAMES } from "./lineup-editor";
 
 const PG = 0, SG = 1, SF = 2, PF = 3, C = 4, G = 5, F = 6, UT = 11, BE = 12, IR = 13;
@@ -53,63 +52,11 @@ function gameOn(team: string, day: number): { opp: string; time: string } | null
   return null;
 }
 
-/**
- * A plausible box score for `fpts` (made up: shares of the total, rounded).
- * `share` < 1 is a game in progress.
- */
-function demoLine(fpts: number, share = 1): StatLine {
-  const pts = Math.round(fpts * 0.52);
-  const fga = Math.max(1, Math.round(pts / 2.15));
-  const fta = Math.round(pts * 0.22);
-  return {
-    min: Math.round(34 * share),
-    pts,
-    reb: Math.round(fpts * 0.21),
-    ast: Math.round(fpts * 0.12),
-    stl: Math.round(fpts / 30),
-    blk: Math.round(fpts / 38),
-    tov: Math.max(0, Math.round(fpts / 22)),
-    fgm: Math.round(fga * 0.49),
-    fga,
-    ftm: Math.round(fta * 0.8),
-    fta,
-    fg3m: Math.round(pts * 0.09),
-  };
-}
-
 /** Points a player scored on a played day, and today's live state. */
 interface Line {
   mon?: number;
   tue?: { fpts: number; status: "live" | "final"; clock?: string; remaining?: number };
 }
-
-function games(team: string, line: Line, out: boolean): Array<DayGame | null> {
-  return DEMO_DAYS.map((d) => {
-    const g = gameOn(team, d.index);
-    if (!g) return null;
-    if (d.kind === "past") {
-      const fpts = line.mon ?? null;
-      return {
-        opp: g.opp, time: g.time, status: "final", fpts, clock: null, remaining: 0, out: false,
-        line: fpts != null ? demoLine(fpts) : null,
-      };
-    }
-    if (d.kind === "today" && line.tue) {
-      const t = line.tue;
-      const remaining = t.status === "final" ? 0 : t.remaining ?? 0.5;
-      return {
-        opp: g.opp, time: g.time, status: t.status, fpts: t.fpts,
-        clock: t.clock ?? null, remaining, out: false, line: demoLine(t.fpts, 1 - remaining),
-      };
-    }
-    return { opp: g.opp, time: g.time, status: "scheduled", fpts: null, clock: null, remaining: 1, out, ...(out ? { ruling: DEMO_RULING } : {}) };
-  });
-}
-
-/** The demo's one ruled-out player, as our verdicts would put it (the cell's tooltip). */
-const DEMO_RULING: Ruling = {
-  verdict: "out", decidedBy: "nba_report", reason: "Left Knee; Soreness", expectedReturn: null, changedAt: null,
-};
 
 interface MineSpec {
   id: number; nbaId: number; name: string; team: string; slot: number; eligible: number[];
@@ -132,26 +79,6 @@ const MINE: MineSpec[] = [
   { id: 3078576, nbaId: 1628401, name: "Derrick White", team: "BOS", slot: BE, eligible: [PG, SG, G, UT], avg: 33.5 },
   { id: 4433136, nbaId: 1631117, name: "Walker Kessler", team: "UTA", slot: BE, eligible: [C, UT], avg: 28.0, ros: 27.5 },
   { id: 4594327, nbaId: 1631099, name: "Keegan Murray", team: "SAC", slot: BE, eligible: [SF, PF, F, UT], avg: 26.0, ros: 30.5 },
-];
-
-interface OppSpec {
-  id: number; nbaId: number; name: string; team: string; avg: number; slot: string; line?: Line; injury?: string;
-}
-
-const OPP: OppSpec[] = [
-  { id: 4594268, nbaId: 1630162, name: "Anthony Edwards", team: "MIN", avg: 50.0, slot: "SG", line: { tue: { fpts: 48.5, status: "live", clock: "Q3 2:05", remaining: 0.29 } } },
-  { id: 4066261, nbaId: 1628389, name: "Bam Adebayo", team: "MIA", avg: 40.5, slot: "C", line: { tue: { fpts: 39.0, status: "final" } } },
-  { id: 4432573, nbaId: 1631094, name: "Paolo Banchero", team: "ORL", avg: 44.5, slot: "SF", line: { mon: 41.0, tue: { fpts: 44.0, status: "live", clock: "Q4 9:30", remaining: 0.2 } } },
-  { id: 4432166, nbaId: 1630595, name: "Cade Cunningham", team: "DET", avg: 47.0, slot: "G", line: { mon: 46.5 } },
-  { id: 4066457, nbaId: 1630559, name: "Austin Reaves", team: "LAL", avg: 36.0, slot: "UT", line: { mon: 35.0 } },
-  { id: 3934672, nbaId: 1628973, name: "Jalen Brunson", team: "NYK", avg: 45.5, slot: "PG", line: { mon: 44.0 } },
-  { id: 4433255, nbaId: 1631096, name: "Chet Holmgren", team: "OKC", avg: 38.0, slot: "F", line: { mon: 37.5, tue: { fpts: 18.0, status: "live", clock: "Q2 7:48", remaining: 0.66 } } },
-  { id: 3155942, nbaId: 1627734, name: "Domantas Sabonis", team: "SAC", avg: 47.5, slot: "UT" },
-  { id: 4278049, nbaId: 1629627, name: "Zion Williamson", team: "NOP", avg: 41.5, slot: "PF", line: { mon: 42.0 } },
-  { id: 5104157, nbaId: 1641705, name: "Victor Wembanyama", team: "SAS", avg: 56.0, slot: "UT", line: { mon: 55.0, tue: { fpts: 27.0, status: "live", clock: "Q2 7:48", remaining: 0.66 } } },
-  { id: 4395725, nbaId: 1629639, name: "Tyler Herro", team: "MIA", avg: 33.0, slot: "BE", line: { tue: { fpts: 31.5, status: "final" } } },
-  { id: 4683021, nbaId: 1642276, name: "Kel'el Ware", team: "MIA", avg: 29.0, slot: "BE", line: { tue: { fpts: 22.0, status: "final" } } },
-  { id: 4066336, nbaId: 1628374, name: "Lauri Markkanen", team: "UTA", avg: 35.5, slot: "BE" },
 ];
 
 function lineupPlayer(s: MineSpec, slot: number = s.slot, day: number = TODAY): LineupPlayer {
@@ -245,27 +172,6 @@ export function demoBoard(
   };
 }
 
-/** What the server's fill-only planner answers for the demo board: White starts for the OUT Maxey. */
-export function demoPlan(board: LineupState): LineupPlanData {
-  const white = board.players.find((p) => p.name === "Derrick White");
-  const maxey = board.players.find((p) => p.name === "Tyrese Maxey");
-  const moves =
-    white && maxey && white.lineup_slot_id === BE && maxey.lineup_slot_id === PG
-      ? [
-          { player_id: white.player_id, name: white.name, from_slot_id: BE, from_slot: "BE", to_slot_id: PG, to_slot: "PG", role: "start" as const, note: "Game at 10:30 PM" },
-          { player_id: maxey.player_id, name: maxey.name, from_slot_id: PG, from_slot: "PG", to_slot_id: BE, to_slot: "BE", role: "bench" as const, note: "Ruled out" },
-        ]
-      : [];
-  return {
-    moves,
-    unfilled: [],
-    summary: moves.length ? "Start Derrick White for Tyrese Maxey" : "Your lineup is already set",
-    nba_date: board.nba_date,
-    roster_version: board.roster_version,
-    scoring_period_id: board.scoring_period_id,
-  };
-}
-
 /**
  * Where everyone sits on `day`, ESPN's way: the latest day at or before it
  * that has its own edit wins; with none, the roster spec's slots.
@@ -284,84 +190,6 @@ export function demoAssignment(
 }
 
 export { TODAY as DEMO_TODAY };
-
-function sourcePlayer(s: MineSpec): SourcePlayer {
-  return {
-    id: s.id, name: s.name, team: s.team, nbaId: s.nbaId, avg: s.avg, season: s.ros ?? s.avg,
-    injury: s.injury ?? null, eligible: s.eligible,
-    games: games(s.team, s.line ?? {}, s.injury === "OUT"),
-  };
-}
-
-const INACTIVE = new Set(["BE", "IR"]);
-
-function sourceOpponent(s: OppSpec): SourceOpponent {
-  return {
-    id: s.id,
-    name: s.name,
-    avg: s.avg,
-    active: !INACTIVE.has(s.slot),
-    games: games(s.team, s.line ?? {}, false),
-    team: s.team,
-    nbaId: s.nbaId,
-    slot: s.slot,
-    injury: s.injury ?? null,
-  };
-}
-
-const sum = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) * 10) / 10;
-
-/** Cut after Monday's games, for Keegan Murray: on Monday's lineup, on no roster since. */
-const CUT: MineSpec = {
-  id: 4683688, nbaId: 1641709, name: "Ausar Thompson", team: "DET", slot: UT, eligible: [SG, SF, G, F, UT], avg: 27.5, line: { mon: 24.5 },
-};
-const ADDED_TUESDAY = 4594327;
-
-/**
- * Monday's lineup as it stood (the nightly record): Hart sat on the bench, so
- * his 33.5 didn't count; Thompson held a UT spot; Murray wasn't on the roster.
- */
-const MONDAY: ReadonlyMap<number, number> = new Map([
-  ...MINE.filter((s) => s.id !== ADDED_TUESDAY).map((s): [number, number] => [s.id, s.name === "Josh Hart" ? BE : s.slot]),
-  [CUT.id, CUT.slot],
-]);
-const SLOT_IDS = Object.fromEntries(Object.entries(SLOT_NAMES).map(([id, name]) => [name, Number(id)]));
-const OPP_MONDAY: ReadonlyMap<number, number> = new Map(OPP.map((s) => [s.id, SLOT_IDS[s.slot] ?? BE]));
-
-export function demoSource(roster: MineSpec[] = MINE): WeekSource {
-  const tonight = new Set(MINE.map((s) => s.id));
-  const gone = [...MINE, CUT].filter((s) => MONDAY.has(s.id) && !tonight.has(s.id));
-  // Like the API's, a player dropped since has Monday's game and no other.
-  const goneMine = gone.map((s) => {
-    const p = sourcePlayer(s);
-    return { ...p, games: p.games.map((g, i) => (DEMO_DAYS[i]?.kind === "past" ? g : null)) };
-  });
-  const opponents = OPP.map(sourceOpponent);
-  const youToday = sum(MINE.filter((s) => s.slot !== BE && s.slot !== IR).map((s) => s.line?.tue?.fpts ?? 0));
-  const oppToday = sum(OPP.filter((s) => !INACTIVE.has(s.slot)).map((s) => s.line?.tue?.fpts ?? 0));
-  const counted = (slot: number | undefined) => slot != null && slot !== BE && slot !== IR;
-  const youMon = sum([...MINE, CUT].filter((s) => counted(MONDAY.get(s.id))).map((s) => s.line?.mon ?? 0));
-  const oppMon = sum(OPP.filter((s) => counted(OPP_MONDAY.get(s.id))).map((s) => s.line?.mon ?? 0));
-  const none = DEMO_DAYS.map(() => null);
-  return {
-    period: 4,
-    days: DEMO_DAYS,
-    todayIndex: TODAY,
-    you: { name: "Paint Beasts", current: sum([youMon, youToday]) },
-    opp: { name: "Splash Dept.", current: sum([oppMon, oppToday]) },
-    mine: MINE.map(sourcePlayer),
-    arriving: roster.filter((s) => !tonight.has(s.id)).map((s) => {
-      const p = sourcePlayer(s);
-      return { ...p, games: p.games.map((g, i) => (i > TODAY ? g : null)) };
-    }),
-    onRoster: DEMO_DAYS.map((d) => (d.kind === "past" ? null : new Set(demoRosterOn(roster, d.index).map((s) => s.id)))),
-    opponents,
-    pastTotals: { you: [youMon, null, null, null, null, null, null], opp: [oppMon, null, null, null, null, null, null] },
-    pastLineups: { you: none.map((x, i) => (i === 0 ? MONDAY : x)), opp: none.map((x, i) => (i === 0 ? OPP_MONDAY : x)) },
-    gone: { mine: goneMine, opp: [] },
-    activeSlotCount: 10,
-  };
-}
 
 // ---- free agents ----
 
@@ -444,25 +272,6 @@ export const DEMO_STREAMERS: StreamerPlayer[] = FREE_AGENTS.map((f) => {
   };
 });
 
-/** A team's demo schedule, shaped like `GET /teams/{abbrev}/schedule`. */
-export function demoSchedule(team: string): ScheduleGame[] {
-  return DEMO_DAYS.flatMap((d) => {
-    const g = gameOn(team, d.index);
-    if (!g) return [];
-    const started = d.kind === "past" || (d.kind === "today" && g.time < "21:55");
-    return [{
-      date: d.date,
-      opponent: g.opp.split(" ")[1],
-      home: g.opp.startsWith("vs"),
-      back_to_back: false,
-      status: started ? (d.kind === "past" ? "final" : "in_progress") : "scheduled",
-      team_score: null,
-      opponent_score: null,
-      opponent_def_rating: null,
-    }];
-  });
-}
-
 /**
  * Who is on the team on `day`, after the adds and drops made in the demo. Tonight's first game has
  * tipped, so each counts from tomorrow: tonight's roster is the one the demo opens with.
@@ -524,4 +333,3 @@ export function demoScheduledPickup(
 }
 
 export { MINE as DEMO_ROSTER };
-export type { MineSpec as DemoRosterSpec };

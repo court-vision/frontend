@@ -14,7 +14,6 @@ type S = components["schemas"];
 
 export type LineupState = S["LineupState"];
 export type LineupPlayer = S["LineupPlayer"];
-export type LineupSlotDef = S["LineupSlotDef"];
 
 /** One slot change: `from_slot_id` is the slot the board showed, `to_slot_id` the target. */
 export type LineupMove = S["LineupMoveReq"];
@@ -22,18 +21,8 @@ export type ApplyLineupMovesRequest = S["ApplyLineupMovesReq"];
 export type ApplyLineupMovesData = S["ApplyLineupMovesData"];
 export type ApplyLineupMovesResponse = S["ApplyLineupMovesResp"];
 
-export type LineupPlanData = S["LineupPlanData"];
-export type LineupPlanResponse = S["LineupPlanResp"];
 export type LineupStateResponse = S["LineupStateResp"];
 export type LineupMoveResult = S["LineupMoveResult"];
-/**
- * ESPN's limits on adds and what the team has used, on every board
- * (`LineupState.acquisitions`). Either kind is a matchup total usable on any day:
- * a number per matchup, or `per_game_day` for each of the matchup's days with games
- * (`limit` once those are known); null limits are none.
- */
-export type AcquisitionState = S["AcquisitionState"];
-export type LineupUnfilled = S["LineupUnfilled"];
 
 /**
  * One reason a set of moves cannot be sent (backend `MoveErrorResp`). It only

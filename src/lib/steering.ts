@@ -17,7 +17,7 @@
  * lane routes, the pickup's cancel), which checks the chip and marks it sent.
  * The pure pieces the chip, the hook and the Week desk's hold rows share.
  */
-import type { AiHoldChange, AiProposalChip, AiProposalKind } from "@/types/ai";
+import type { AiProposalChip, AiProposalKind } from "@/types/ai";
 import type { TeamHold, TeamHoldKind, TeamHolds } from "@/types/team-hold";
 
 export const STEERING_KINDS: ReadonlySet<AiProposalKind> = new Set<AiProposalKind>(["steer", "lane", "cancel_pickup"]);
@@ -53,11 +53,6 @@ export function holdVerb(kind: TeamHoldKind, share: number | null | undefined): 
   return share != null && share <= 0 ? "Count out" : `Count at ${Math.round((share ?? 0) * 100)}%`;
 }
 
-/** One line of a steer chip: what a hold it sets does, to whom, on which days. */
-export function holdLine(h: Pick<AiHoldChange, "kind" | "share" | "player" | "starts_on" | "ends_on">): string {
-  return `${holdVerb(h.kind, h.share)} ${h.player.name} · ${daySpan(h.starts_on, h.ends_on)}`;
-}
-
 /** The button that applies a steering chip, in words. */
 export function applyLabel(chip: Pick<AiProposalChip, "kind" | "lane" | "steer">): string {
   if (chip.kind === "cancel_pickup") return "Cancel the pickup";
@@ -83,11 +78,6 @@ export function steerHow(chip: Pick<AiProposalChip, "kind">): string {
 /** The chip's state label once it isn't proposed: a steering chip is applied, not sent. */
 export function doneLabel(chip: Pick<AiProposalChip, "kind">): string {
   return isSteering(chip) ? "Applied" : "Sent";
-}
-
-/** The holds in force on `date` (ISO), in the order the server lists them (by first day). */
-export function holdsOn(holds: readonly TeamHold[], date: string): TeamHold[] {
-  return holds.filter((h) => h.starts_on <= date && date <= h.ends_on);
 }
 
 /** Which of `dates` (ISO, a week's days) a hold covers, by index. */

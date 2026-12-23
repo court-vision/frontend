@@ -52,7 +52,7 @@ import { useUIStore } from "@/stores/useUIStore";
 import type { AiFeatures } from "@/types/ai";
 import type { EspnAccountTeam, ProviderConnection } from "@/types/connections";
 import type { CvTerminal } from "@/types/cv";
-import type { NotificationPreference, NotificationTeamPreference, NotificationTeamPreferenceRequest, PushDevice, PushState } from "@/types/notifications";
+import type { NotificationPreference, NotificationTeamPreference, PushDevice, PushState } from "@/types/notifications";
 import type { LeagueDetail, LeagueInfoRequest, TeamResponseData } from "@/types/team";
 import type { YahooLeague, YahooTeam } from "@/types/yahoo";
 import type { AccountModel, AddTeamModel, DimeState, Loaded, ModelStatus } from "./model";
@@ -115,7 +115,7 @@ export function useLiveAddTeam(): AddTeamModel {
     async (body: { espn_s2: string; swid: string }) => {
       const res = await connectAsync(body);
       if (!res.data) throw new Error(res.message || "ESPN did not answer");
-      return { connection: res.data, created: !!res.created, message: res.message };
+      return { connection: res.data, message: res.message };
     },
     [connectAsync]
   );
@@ -132,7 +132,7 @@ export function useLiveAddTeam(): AddTeamModel {
       if (res.already_exists) toast.info(`${body.team_name} is already here.`);
       else if (res.moved_from_season != null) toast.success(`${body.team_name} rolled over to ${seasonLabel("espn", body.year)}.`);
       else toast.success(league?.settings_synced ? `${body.team_name} added: ${scoringLabel(league)}.` : `${body.team_name} added.`);
-      return { teamId, alreadyExists: !!res.already_exists, team: res.data ?? null };
+      return { teamId };
     },
     [addAsync, queryClient]
   );
@@ -513,7 +513,7 @@ export function useDemoAddTeam(): AddTeamModel {
         ? { ...existing, status: "ok", verified_at: now, auth_failed_at: null, updated_at: now }
         : { id: 3, provider: "espn", account_hint: `…${body.swid.replace(/[{}\s]/g, "").slice(-4).toUpperCase()}`, status: "ok", verified_at: now, auth_failed_at: null, created_at: now, updated_at: now, teams: [] };
       set((s) => ({ connections: existing ? s.connections.map((c) => (c.id === connection.id ? connection : c)) : [...s.connections, connection] }));
-      return { connection, created: !existing, message: existing ? "ESPN cookies updated (demo)" : "ESPN account connected (demo)" };
+      return { connection, message: existing ? "ESPN cookies updated (demo)" : "ESPN account connected (demo)" };
     },
     [connections, set]
   );
@@ -522,7 +522,7 @@ export function useDemoAddTeam(): AddTeamModel {
     await wait(500);
     const s = useDemoStore.getState();
     const dup = s.teams.find((t) => t.league_info.league_id === body.league_id && t.league_info.team_name === body.team_name);
-    if (dup) return { teamId: dup.team_id, alreadyExists: true, team: dup };
+    if (dup) return { teamId: dup.team_id };
     if (body.provider !== "yahoo" && body.espn_connection_id == null && !body.espn_s2 && body.team_name.toLowerCase().includes("private")) {
       throw new Error("This ESPN league is private and no credentials were sent — connect the ESPN account first (demo)");
     }
@@ -538,7 +538,7 @@ export function useDemoAddTeam(): AddTeamModel {
       teamPrefs: [...s.teamPrefs, { team_id: team.team_id, has_override: false, lineup_alerts_enabled: null, alert_minutes_before: null, auto_lineup_enabled: null, late_scratch_level: null, daily_actions_level: null, email: null, channels: null }],
     });
     toast.success(`${body.team_name} added (demo)`);
-    return { teamId: team.team_id, alreadyExists: false, team };
+    return { teamId: team.team_id };
   }, []);
 
   const startYahoo = useCallback(async (returnTo: string) => {

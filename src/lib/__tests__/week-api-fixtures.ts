@@ -294,14 +294,3 @@ function futureRow(s: Spec, day: number): DailyMatchupFuturePlayer {
     injured: s.injury === "OUT", injury_status: s.injury ?? null,
   };
 }
-
-/** A Yahoo team: Yahoo's own player ids and slot names, no board. */
-export const YAHOO_MINE: Spec[] = [
-  { id: 6014, nbaId: 203999, name: "Nikola Jokic", team: "DEN", position: "C", slot: "C", slotId: -1, eligible: [], avg: 59.9, tips: MINE[0].tips },
-  { id: 6450, nbaId: 1628983, name: "Shai Gilgeous-Alexander", team: "OKC", position: "PG", slot: "Util", slotId: -1, eligible: [], avg: 51.2, tips: MINE[2].tips },
-  { id: 6604, nbaId: 1641705, name: "Victor Wembanyama", team: "SAS", position: "C", slot: "BN", slotId: -1, eligible: [], avg: 54.1, tips: MINE[4].tips },
-];
-export const YAHOO_THEIRS: Spec[] = [
-  { id: 5826, nbaId: 1628369, name: "Jayson Tatum", team: "BOS", position: "SF", slot: "IL", slotId: -1, eligible: [], avg: 46.5, injury: "INJ", tips: THEIRS[0].tips },
-  { id: 6513, nbaId: 1629627, name: "Zion Williamson", team: "NOP", position: "PF", slot: "PF", slotId: -1, eligible: [], avg: 37.4, tips: THEIRS[2].tips },
-];

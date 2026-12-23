@@ -5,10 +5,8 @@
  * Rates are 0–1 fractions everywhere.
  */
 
-import type { CategoryDef, ValueKind } from "@/types/scoring";
+import type { CategoryDef } from "@/types/scoring";
 import type { LeagueSummary } from "@/types/team";
-
-export type Outcome = "win" | "loss" | "tie";
 
 /** Standard 9-cat, in the order leagues conventionally list them. */
 export const DEFAULT_9CAT: CategoryDef[] = [
@@ -67,33 +65,16 @@ function isFiniteNumber(v: unknown): v is number {
  */
 export function formatCategoryValue(
   value: number | null | undefined,
-  def: Pick<CategoryDef, "is_rate">,
-  opts: { decimals?: number } = {}
+  def: Pick<CategoryDef, "is_rate">
 ): string {
   if (!isFiniteNumber(value)) return "—";
   if (def.is_rate) return `${(value * 100).toFixed(1)}%`;
-  const decimals = opts.decimals ?? 1;
-  return Number.isInteger(value) ? String(value) : value.toFixed(decimals);
-}
-
-export function recordOutcome(wins: number, losses: number): Outcome {
-  if (wins > losses) return "win";
-  if (wins < losses) return "loss";
-  return "tie";
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
 /** `↓` for lower-is-better categories (turnovers), empty otherwise. */
 export function polarityGlyph(def: Pick<CategoryDef, "higher_is_better">): string {
   return def.higher_is_better ? "" : "↓";
-}
-
-/** Column label for an `avg_points` value: `fptsLabel`, or `catLabel` for category values. */
-export function valueLabel(
-  kind: ValueKind | null | undefined,
-  fptsLabel: string,
-  catLabel = "Cat val"
-): string {
-  return kind === "cat_value" ? catLabel : fptsLabel;
 }
 
 /** Human label for a team's detected league format, e.g. `H2H 9-Cat` / `H2H Points`. */

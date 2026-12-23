@@ -18,7 +18,6 @@ import type {
   SeatGroup,
   SourcePlayer,
   StatLine,
-  WeekDay,
   WeekGrid,
   WeekSource,
 } from "@/lib/week-grid";
@@ -29,23 +28,17 @@ type S = components["schemas"];
 
 export type {
   DailyLineups,
-  DayGame,
-  DayKind,
   GridCell,
-  GridRow,
   LineupMode,
   MatchupCategory,
   Seat,
-  SeatGroup,
   SlotRowDef,
   SourceOpponent,
   SourcePlayer,
   StatLine,
   WeekDay,
   WeekGrid,
-  WeekSource,
 } from "@/lib/week-grid";
-export type { MatchupAdds } from "@/lib/matchup-adds";
 
 // ---------------------------------------------------------------------------
 // Asks

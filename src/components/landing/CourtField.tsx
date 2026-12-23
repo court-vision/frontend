@@ -19,7 +19,6 @@ import { arcPoint, BALL_RADIUS, buildField, type Field } from "./court-field";
 
 const BALL = 0;
 const FLOOR = 1;
-const SHOTS = 2;
 /** Seconds each shape holds before it turns into the next. */
 const HOLD = [3.4, 3.6, 5.8];
 const MORPH = 2.4;

@@ -32,39 +32,9 @@ export interface SaveTableResponse {
   details: StatusResponse;
 }
 
-export interface DeleteTableRequest {
-  table_names: string[];
-}
-
 export interface DeleteTableResponse {
   details: StatusResponse;
   deleted_tables: string[] | null;
-}
-
-export interface TableUpdateAttribute {
-  attribute: string;
-  value: string;
-}
-
-export interface TableUpdateConstraint {
-  attribute: string;
-  operator: string;
-  value: string;
-}
-
-export interface UpdateQueryParams {
-  table: string;
-  updates: TableUpdateAttribute[];
-  constraints: TableUpdateConstraint[];
-}
-
-export interface UpdateTableRequest {
-  query_params: UpdateQueryParams;
-}
-
-export interface UpdateTableResponse {
-  status: StatusResponse;
-  rows_affected?: number;
 }
 
 export interface QueryAttribute {
