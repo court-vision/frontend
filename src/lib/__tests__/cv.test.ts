@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { cvCode, cvPagePath, terminalSub } from "../cv";
+import type { CvLogin } from "@/types/cv";
+import { ApiError } from "../api-error";
+import { cvCode, cvLoginAskAgain, cvLoginGone, cvPagePath, terminalSub } from "../cv";
 
 describe("cvCode", () => {
   test("reads the code however it was typed", () => {
@@ -12,6 +14,30 @@ describe("cvCode", () => {
 
   test("the page's address carries it", () => {
     expect(cvPagePath("WDJB-MJHT")).toBe("/cv?code=WDJB-MJHT");
+  });
+});
+
+describe("cvLoginAskAgain", () => {
+  const login = (state: CvLogin["state"]): CvLogin => ({
+    code: "WDJB-MJHT",
+    name: "macbook (macOS)",
+    state,
+    asked_at: "2026-12-23T18:00:00Z",
+    expires_at: "2026-12-23T18:10:00Z",
+  });
+  const gone = new ApiError({ message: "gone", status: 404, code: "CV_LOGIN_NOT_FOUND" });
+
+  test("a waiting login is read until the server says it is gone, through a read that fails", () => {
+    const reads = [null, new TypeError("Failed to fetch"), new ApiError({ message: "later", status: 503 }), null];
+    for (const error of reads) expect(cvLoginAskAgain(login("pending"), error)).toBe(30_000);
+    expect(cvLoginAskAgain(login("pending"), gone)).toBe(false);
+    expect(cvLoginGone(gone)).toBe(true);
+  });
+
+  test("an answered one is settled, and one never read has nothing to go stale", () => {
+    expect(cvLoginAskAgain(login("approved"), null)).toBe(false);
+    expect(cvLoginAskAgain(login("denied"), null)).toBe(false);
+    expect(cvLoginAskAgain(undefined, new TypeError("Failed to fetch"))).toBe(false);
   });
 });
 

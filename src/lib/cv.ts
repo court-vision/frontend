@@ -2,9 +2,10 @@
  * The approve page's code (`cv login` prints it and puts it in the page's address), and the words on
  * a signed-in terminal's row. Pure, so they test without a browser.
  */
+import { ApiError } from "./api-error";
 import { shortDay } from "./push-copy";
 import { formatRelativeTime } from "./relative-time";
-import type { CvTerminal } from "@/types/cv";
+import type { CvLogin, CvTerminal } from "@/types/cv";
 
 /** Where `cv login` sends its person. */
 export const CV_PAGE = "/cv";
@@ -18,6 +19,21 @@ export function cvCode(typed: string | null | undefined): string | null {
 /** The approve page for a code. */
 export function cvPagePath(code: string): string {
   return `${CV_PAGE}?code=${encodeURIComponent(code)}`;
+}
+
+/** The code expired, was used already, or somebody else answered it: this one won't come back. */
+export function cvLoginGone(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "CV_LOGIN_NOT_FOUND";
+}
+
+const ASK_AGAIN_MS = 30_000;
+
+/**
+ * When to read a login on the page again: every so often while it waits, since only the server knows
+ * when its time is up (this computer's clock may be off). A read that failed is tried again too.
+ */
+export function cvLoginAskAgain(login: CvLogin | undefined, error: unknown): number | false {
+  return login?.state === "pending" && !cvLoginGone(error) ? ASK_AGAIN_MS : false;
 }
 
 /** A signed-in terminal's line: since when, and when it last asked for something. */

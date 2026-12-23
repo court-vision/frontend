@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { AuthFrame } from "@/components/auth/AuthFrame";
 import { useAnswerCvLogin, useCvLoginQuery } from "@/hooks/useCv";
-import { ApiError, userMessage } from "@/lib/api-error";
-import { cvCode, cvPagePath } from "@/lib/cv";
+import { userMessage } from "@/lib/api-error";
+import { cvCode, cvLoginGone, cvPagePath } from "@/lib/cv";
 import type { CvLogin } from "@/types/cv";
 import { CvApprove, type CvView } from "./CvApprove";
 
@@ -30,7 +30,7 @@ export function CvPage({ code: linked }: { code: string | null }) {
   else if (!code) view = { kind: "type-code", wrong: Boolean(linked) };
   else if (!isSignedIn) view = { kind: "signed-out", code };
   else if (shown && shown.state !== "pending") view = { kind: shown.state, login: shown };
-  else if (gone(answer.error) || gone(login.error)) view = { kind: "gone" };
+  else if (cvLoginGone(answer.error) || cvLoginGone(login.error)) view = { kind: "gone" };
   else if (login.error && !shown) view = { kind: "failed", message: userMessage(login.error, "The login could not be read.") };
   else if (!shown) view = { kind: "loading" };
   else view = { kind: "pending", login: shown };
@@ -41,7 +41,7 @@ export function CvPage({ code: linked }: { code: string | null }) {
         view={view}
         email={user?.primaryEmailAddress?.emailAddress ?? null}
         busy={answer.isPending ? (answer.variables.approve ? "approve" : "deny") : null}
-        error={answer.error && !gone(answer.error) ? userMessage(answer.error, "That didn't go through.") : null}
+        error={answer.error && !cvLoginGone(answer.error) ? userMessage(answer.error, "That didn't go through.") : null}
         onAnswer={(approve) => {
           if (code) answer.mutate({ code, approve }, { onSuccess: setAnswered });
         }}
@@ -53,9 +53,4 @@ export function CvPage({ code: linked }: { code: string | null }) {
       />
     </AuthFrame>
   );
-}
-
-/** The code expired, was used already, or somebody else answered it: this one won't come back. */
-function gone(error: unknown): boolean {
-  return error instanceof ApiError && error.code === "CV_LOGIN_NOT_FOUND";
 }
