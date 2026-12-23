@@ -18,3 +18,5 @@ export type GameScoreSnapshot = S["GameScoreSnapshot"];
 export type NBATeamLiveGameData = S["NBATeamLiveGameData"];
 export type GameLine = S["GameLine"];
 export type GameDetailData = S["GameDetailData"];
+export type GamePlay = S["GamePlay"];
+export type GamePlaysData = S["GamePlaysData"];

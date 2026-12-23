@@ -15562,6 +15562,231 @@
         "title": "GameLog",
         "type": "object"
       },
+      "GamePlay": {
+        "description": "One play of a game, in the words Court Vision shows it with.",
+        "properties": {
+          "away_score": {
+            "description": "Away score after it",
+            "title": "Away Score",
+            "type": "integer"
+          },
+          "clock": {
+            "description": "Time left in the period (ISO 8601 duration)",
+            "title": "Clock",
+            "type": "string"
+          },
+          "home_score": {
+            "description": "Home score after it",
+            "title": "Home Score",
+            "type": "integer"
+          },
+          "kind": {
+            "description": "The league's word for it: 2pt, 3pt, heave, freethrow, rebound, steal, block, turnover, foul, violation, substitution, timeout, jumpball, period, game; others can appear",
+            "title": "Kind",
+            "type": "string"
+          },
+          "made": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether a shot or a free throw went in; null for any other play",
+            "title": "Made"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What goes beside it: the assist, his points so far",
+            "title": "Note"
+          },
+          "period": {
+            "description": "1-4, then 5 and up for overtimes",
+            "title": "Period",
+            "type": "integer"
+          },
+          "play_id": {
+            "description": "Names the play within its game; not its place in it",
+            "title": "Play Id",
+            "type": "integer"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "His name, shortened (V. Wembanyama)",
+            "title": "Player"
+          },
+          "player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "NBA id of the player whose play it is; null for a team's play",
+            "title": "Player Id"
+          },
+          "players": {
+            "description": "NBA ids of everyone in it: whose play it is, the assister, the fouled. For a feed of some players' plays",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "points": {
+            "description": "Points it scored",
+            "title": "Points",
+            "type": "integer"
+          },
+          "position": {
+            "description": "Its place in the game: plays sorted by this are in order",
+            "title": "Position",
+            "type": "integer"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose play it is; null for the game's own, such as a period's end",
+            "title": "Team"
+          },
+          "words": {
+            "description": "What happened, without the player's name",
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "play_id",
+          "position",
+          "period",
+          "clock",
+          "kind",
+          "team",
+          "player_id",
+          "player",
+          "words",
+          "note",
+          "made",
+          "points",
+          "home_score",
+          "away_score",
+          "players"
+        ],
+        "title": "GamePlay",
+        "type": "object"
+      },
+      "GamePlaysData": {
+        "description": "Every play of one game so far, in order.",
+        "properties": {
+          "final": {
+            "description": "The game is over. The league can still correct a play that night",
+            "title": "Final",
+            "type": "boolean"
+          },
+          "game_id": {
+            "title": "Game Id",
+            "type": "string"
+          },
+          "plays": {
+            "description": "Oldest first; empty when none are on record",
+            "items": {
+              "$ref": "#/components/schemas/GamePlay"
+            },
+            "title": "Plays",
+            "type": "array"
+          },
+          "rev": {
+            "description": "Goes up by one each time the game's plays change, corrections included; 0 before the first play. The live wire's changes carry the rev they lead to",
+            "title": "Rev",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "game_id",
+          "rev",
+          "final",
+          "plays"
+        ],
+        "title": "GamePlaysData",
+        "type": "object"
+      },
+      "GamePlaysResp": {
+        "description": "Response for GET /v1/games/{date}/{game_id}/plays.",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GamePlaysData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "GamePlaysResp",
+        "type": "object"
+      },
       "GameScoreSnapshot": {
         "description": "Score snapshot for an NBA game at a specific point in time.",
         "properties": {
@@ -36448,6 +36673,70 @@
           }
         },
         "summary": "Get one game",
+        "tags": [
+          "Games"
+        ]
+      }
+    },
+    "/v1/games/{game_date}/{game_id}/plays": {
+      "get": {
+        "description": "Every play of one game, in order: shots, free throws, rebounds, turnovers, fouls and the rest, each with the score after it. A game in play has them up to a few seconds ago. The league corrects plays as it goes, so one can change, move or disappear between two reads.",
+        "operationId": "get_game_plays_v1_games__game_date___game_id__plays_get",
+        "parameters": [
+          {
+            "description": "Date in YYYY-MM-DD format",
+            "in": "path",
+            "name": "game_date",
+            "required": true,
+            "schema": {
+              "description": "Date in YYYY-MM-DD format",
+              "format": "date",
+              "title": "Game Date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "NBA game ID (e.g. 0022600001)",
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "description": "NBA game ID (e.g. 0022600001)",
+              "pattern": "^\\d{10}$",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GamePlaysResp"
+                }
+              }
+            },
+            "description": "Plays retrieved successfully"
+          },
+          "404": {
+            "description": "No such game on this date"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "summary": "Get a game's plays",
         "tags": [
           "Games"
         ]

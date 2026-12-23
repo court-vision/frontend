@@ -115,6 +115,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/games/{game_date}/{game_id}/plays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a game's plays
+         * @description Every play of one game, in order: shots, free throws, rebounds, turnovers, fouls and the rest, each with the score after it. A game in play has them up to a few seconds ago. The league corrects plays as it goes, so one can change, move or disappear between two reads.
+         */
+        get: operations["get_game_plays_v1_games__game_date___game_id__plays_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/internal/ai/asks": {
         parameters: {
             query?: never;
@@ -9503,6 +9523,124 @@ export interface components {
             tov: number;
         };
         /**
+         * GamePlay
+         * @description One play of a game, in the words Court Vision shows it with.
+         */
+        GamePlay: {
+            /**
+             * Away Score
+             * @description Away score after it
+             */
+            away_score: number;
+            /**
+             * Clock
+             * @description Time left in the period (ISO 8601 duration)
+             */
+            clock: string;
+            /**
+             * Home Score
+             * @description Home score after it
+             */
+            home_score: number;
+            /**
+             * Kind
+             * @description The league's word for it: 2pt, 3pt, heave, freethrow, rebound, steal, block, turnover, foul, violation, substitution, timeout, jumpball, period, game; others can appear
+             */
+            kind: string;
+            /**
+             * Made
+             * @description Whether a shot or a free throw went in; null for any other play
+             */
+            made: boolean | null;
+            /**
+             * Note
+             * @description What goes beside it: the assist, his points so far
+             */
+            note: string | null;
+            /**
+             * Period
+             * @description 1-4, then 5 and up for overtimes
+             */
+            period: number;
+            /**
+             * Play Id
+             * @description Names the play within its game; not its place in it
+             */
+            play_id: number;
+            /**
+             * Player
+             * @description His name, shortened (V. Wembanyama)
+             */
+            player: string | null;
+            /**
+             * Player Id
+             * @description NBA id of the player whose play it is; null for a team's play
+             */
+            player_id: number | null;
+            /**
+             * Players
+             * @description NBA ids of everyone in it: whose play it is, the assister, the fouled. For a feed of some players' plays
+             */
+            players: number[];
+            /**
+             * Points
+             * @description Points it scored
+             */
+            points: number;
+            /**
+             * Position
+             * @description Its place in the game: plays sorted by this are in order
+             */
+            position: number;
+            /**
+             * Team
+             * @description Whose play it is; null for the game's own, such as a period's end
+             */
+            team: string | null;
+            /**
+             * Words
+             * @description What happened, without the player's name
+             */
+            words: string;
+        };
+        /**
+         * GamePlaysData
+         * @description Every play of one game so far, in order.
+         */
+        GamePlaysData: {
+            /**
+             * Final
+             * @description The game is over. The league can still correct a play that night
+             */
+            final: boolean;
+            /** Game Id */
+            game_id: string;
+            /**
+             * Plays
+             * @description Oldest first; empty when none are on record
+             */
+            plays: components["schemas"]["GamePlay"][];
+            /**
+             * Rev
+             * @description Goes up by one each time the game's plays change, corrections included; 0 before the first play. The live wire's changes carry the rev they lead to
+             */
+            rev: number;
+        };
+        /**
+         * GamePlaysResp
+         * @description Response for GET /v1/games/{date}/{game_id}/plays.
+         */
+        GamePlaysResp: {
+            data: components["schemas"]["GamePlaysData"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /**
          * GameScoreSnapshot
          * @description Score snapshot for an NBA game at a specific point in time.
          */
@@ -16571,6 +16709,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GameDetailResp"];
+                };
+            };
+            /** @description No such game on this date */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_game_plays_v1_games__game_date___game_id__plays_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Date in YYYY-MM-DD format */
+                game_date: string;
+                /** @description NBA game ID (e.g. 0022600001) */
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Plays retrieved successfully */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamePlaysResp"];
                 };
             };
             /** @description No such game on this date */

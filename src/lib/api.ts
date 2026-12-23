@@ -125,7 +125,7 @@ import type {
   PlayerSearchData,
   PlayerTrendsData,
 } from "@/types/scout";
-import type { GameDetailData, GamesOnDateData, TeamScheduleData, NBATeamLiveGameData } from "@/types/games";
+import type { GameDetailData, GamePlaysData, GamesOnDateData, TeamScheduleData, NBATeamLiveGameData } from "@/types/games";
 import type { NBATeamStatsData, NBATeamRosterData } from "@/types/nba-team";
 import type {
   MatchupData,
@@ -1208,6 +1208,11 @@ class ApiClient {
   /** One game of a night; a finished one as it stood at the final buzzer. Null when the night has no such game. */
   async getGameDetail(date: string, gameId: string, opts?: RequestOptions): Promise<GameDetailData | null> {
     return nullOn404(this.getData<GameDetailData>(`${GAMES_API}/${date}/${encodeURIComponent(gameId)}`, opts));
+  }
+
+  /** Every play of a game so far, oldest first; `rev` 0 and none before the first is read. Null when the night has no such game. */
+  async getGamePlays(date: string, gameId: string, opts?: RequestOptions): Promise<GamePlaysData | null> {
+    return nullOn404(this.getData<GamePlaysData>(`${GAMES_API}/${date}/${encodeURIComponent(gameId)}/plays`, opts));
   }
 
   // Schedule API (public - no auth required)
