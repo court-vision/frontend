@@ -7,13 +7,15 @@
 import type { StatWindow } from "@/types/terminal";
 
 const LAST_N = /^l(\d+)$/i;
+/** A season's games: no window is longer. */
+const MOST = 82;
 
 /** Games a window covers, or null for the full season (and for anything unreadable). */
 export function windowGames(window: StatWindow): number | null {
   const match = LAST_N.exec(window);
   if (!match) return null;
   const n = Number(match[1]);
-  return n >= 1 && n <= 82 ? n : null;
+  return n >= 1 && n <= MOST ? n : null;
 }
 
 /** "Season", or "L15" for the last 15 games. */
@@ -26,4 +28,11 @@ export function windowLabel(window: StatWindow): string {
 export function lastGames<T>(logs: readonly T[], window: StatWindow): T[] {
   const n = windowGames(window);
   return n === null ? [...logs] : logs.slice(-n);
+}
+
+/** The window for a number of games as typed ("7", "120" → the longest there is); null for none. */
+export function typedWindow(text: string): StatWindow | null {
+  const digits = text.replace(/\D/g, "");
+  const n = Math.min(MOST, Number(digits));
+  return digits && n >= 1 ? `l${n}` : null;
 }

@@ -5551,6 +5551,37 @@ export interface ScheduledPickupResp {
   timestamp: string | null;
 }
 
+export interface PlayerLinesResp {
+  data: PlayerLinesData | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+export interface PlayerLinesData {
+  lines: PlayerLine[];
+  season: string;
+  window: string;
+}
+
+/** One player's averages a game over the window. */
+export interface PlayerLine {
+  ast: number;
+  blk: number;
+  fg3m: number;
+  fg_pct: number | null;
+  fpts: number | null;
+  ft_pct: number | null;
+  gp: number;
+  min: number;
+  nba_player_id: number;
+  pts: number;
+  reb: number;
+  stl: number;
+  tov: number;
+}
+
 export interface RosterProtectionsResp {
   data: RosterProtectionsData | null;
   error_code: string | null;
@@ -7648,6 +7679,9 @@ export interface components {
     "ScheduledPickupListData": ScheduledPickupListData;
     "SchedulePickupReq": SchedulePickupReq;
     "ScheduledPickupResp": ScheduledPickupResp;
+    "PlayerLinesResp": PlayerLinesResp;
+    "PlayerLinesData": PlayerLinesData;
+    "PlayerLine": PlayerLine;
     "RosterProtectionsResp": RosterProtectionsResp;
     "RosterProtectionsData": RosterProtectionsData;
     "ProtectionCancelled": ProtectionCancelled;
@@ -9137,6 +9171,22 @@ export interface routes {
     takes: undefined;
     answers: ScheduledPickupResp;
   };
+  /**
+   * These players' averages a game over the season or their last N games, with fantasy points under
+   * the team's league (null in a category league): the stats the Week desk's market shows beside its
+   * free agents. A window counts games, not days. A player with no game this season has no line;
+   * before the season's first game every line is last season's (`season`). Never reads ESPN.
+   */
+  "GET /v1/internal/teams/{team_id}/player-lines": {
+    query: {
+      /** 'season', or 'lN' for each player's last N games (l1 to l99). Left out, it reads as "season". */
+      window?: string;
+      /** NBA player ids (at most 200). Left out, it reads as []. */
+      nba_ids?: number[];
+    };
+    takes: undefined;
+    answers: PlayerLinesResp;
+  };
   /** The team's protected players, by name. No ESPN call. */
   "GET /v1/internal/teams/{team_id}/protections": {
     query: undefined;
@@ -9902,6 +9952,18 @@ export interface routes {
     query: undefined;
     takes: SampleLaneReq;
     answers: StreamLanePlanResp;
+  };
+  /**
+   * The sample's players' averages over the season or their last N games, as `GET
+   * /teams/{id}/player-lines` gives a real team's: their own real games, on the standard scoring.
+   */
+  "GET /v1/week/sample/player-lines": {
+    query: {
+      /** 'season', or 'lN' for each player's last N games (l1 to l99). Left out, it reads as "season". */
+      window?: string;
+    };
+    takes: undefined;
+    answers: PlayerLinesResp;
   };
   /**
    * What the terminal's `today`, `matchup`, `fa`, `roster`, `games` and `pickups` read of the sample
