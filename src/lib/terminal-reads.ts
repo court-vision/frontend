@@ -5,7 +5,7 @@
  */
 
 /** Every command the shell may ask for: each is a path of the API's, so nothing else goes in one. */
-const READS = ["matchup", "fa", "roster", "games", "pickups", "news"] as const;
+const READS = ["today", "matchup", "fa", "roster", "games", "pickups", "news"] as const;
 type Read = (typeof READS)[number];
 
 export type TerminalAsk =
