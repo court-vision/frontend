@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { keepPreviousData, useQuery, type QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -472,10 +472,9 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
 
   // An address that names a team (`cv nav`): the desk opens on it, turned to the day it names. It is
   // used up, so a reload or another team picked here isn't pulled back to it.
-  const addressRead = useRef(false);
+  const query = useSearchParams().toString();
   useEffect(() => {
-    if (addressRead.current || !teamsLoaded) return;
-    addressRead.current = true;
+    if (!teamsLoaded) return;
     const search = new URLSearchParams(window.location.search);
     const address = weekAddress(search, selected.teams.map((t) => t.team_id));
     if (!address) return;
@@ -485,8 +484,13 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
       return;
     }
     setSelectedTeam(address.teamId);
-    if (address.day) useTerminal.getState().setPendingDay({ teamId: address.teamId, key: address.day });
-  }, [teamsLoaded, selected.teams, setSelectedTeam]);
+    useTerminal.getState().setPendingDay(address.day ? { teamId: address.teamId, key: address.day } : null);
+  }, [query, teamsLoaded, selected.teams, setSelectedTeam]);
+  // A day asked for on a team that gave way to another before its week arrived: not turned to later.
+  useEffect(() => {
+    const { pendingDay, setPendingDay } = useTerminal.getState();
+    if (pendingDay && pendingDay.teamId !== useUIStore.getState().selectedTeam) setPendingDay(null);
+  }, [teamId]);
 
   // Back from Yahoo's sign-in: the callback appended its verdict to this URL.
   const [arrival, setArrival] = useState<YahooReturn | null | undefined>(undefined);

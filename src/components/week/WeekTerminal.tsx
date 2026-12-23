@@ -503,11 +503,10 @@ export function WeekTerminal({
     if (!pendingDay || hidden || past || !pageTeam || !pageDays.length) return;
     // The demo has one sample team, whichever team the path named.
     if (pendingDay.teamId !== pageTeam.id) return;
+    // An address can name a day this week doesn't have: today, then.
     const key = pendingDay.key;
     const day =
-      key === "today"
-        ? pageDays.find((d) => d.today)
-        : pageDays.find((d) => d.key === key) ?? pageDays.find((d) => d.key.startsWith(`${key}-`));
+      pageDays.find((d) => d.key === key) ?? pageDays.find((d) => d.key.startsWith(`${key}-`)) ?? pageDays.find((d) => d.today);
     useTerminal.getState().setPendingDay(null);
     if (day) turnToDay(day.index);
   }, [pendingDay, hidden, past, pageTeam, pageDays, turnToDay]);
