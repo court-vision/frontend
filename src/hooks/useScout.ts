@@ -145,7 +145,6 @@ export function useLivePlayerRankQuery(playerId: number | null, enabled: boolean
  */
 export function useLiveLeadersQuery(enabled: boolean = true) {
   const query = useQuery({
-    // Its own key: the old terminal caches a bare list under ["live", "players", "today", "all"].
     queryKey: ["live", "players", "today", "scout"],
     queryFn: async ({ signal }) => {
       const data = await apiClient.getLivePlayersToday({ signal });

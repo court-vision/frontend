@@ -174,7 +174,7 @@ async function desk(espn: Espn) {
 const cached = (day: number) =>
   client.getQueryData<LineupState>(day === 0 ? lineupKeys.state(TEAM) : lineupKeys.day(TEAM, periodOf(day)));
 
-/** useDayBoards' `refresh`: the day read again whatever the cache holds. */
+/** useTeamWrites' `refresh`: the day read again whatever the cache holds. */
 const refresh = (espn: Espn) => (day: number) =>
   day === 0
     ? client.fetchQuery({ queryKey: lineupKeys.state(TEAM), queryFn: () => espn.read(), staleTime: 0 })

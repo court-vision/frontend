@@ -48,8 +48,7 @@ export function useLiveMatchupQuery(teamId: number | null, span: Span | null = n
     staleTime: LIVE_TICK,
     refetchInterval: (query) => livePollMs(span, query.state.data, Date.now(), query.state.dataUpdatedAt),
     refetchOnWindowFocus: true,
-    // Live polling: the next poll is the retry (the Week desk reads /matchups/current
-    // meanwhile), and the panel shows its own badge
+    // Live polling: the next poll is the retry
     retry: false,
     meta: { toast: false },
   });

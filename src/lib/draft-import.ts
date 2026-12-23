@@ -10,7 +10,7 @@ export interface ImportFailure {
   message: string;
   /** The room that already follows this ESPN draft, when that is the refusal. */
   existingSessionId: number | null;
-  /** The stored ESPN credentials were rejected: point at Manage Teams. */
+  /** The stored ESPN credentials were rejected: point at Account. */
   reconnect: boolean;
   /**
    * The response was lost (network, timeout), so the server may well have

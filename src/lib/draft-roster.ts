@@ -178,7 +178,7 @@ export function congestionSummary(
     return {
       label: "no lineup slots known",
       title:
-        "This league's starting slots are unknown, so nothing can be benched — sync its settings from Manage Teams",
+        "This league's starting slots are unknown, so nothing can be benched — sync its settings from Account",
       tone: "muted",
     };
   }

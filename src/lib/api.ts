@@ -846,7 +846,7 @@ class ApiClient {
    * The Yahoo authorize URL. `returnTo` is the path on this app the callback
    * sends the browser back to afterwards (with `?yahoo_connected=true&
    * yahoo_connection=<id>` or `?yahoo_error=<code>` appended); the backend
-   * falls back to Manage Teams when it is not a plain path of our own.
+   * falls back to the Account desk when it is not a plain path of our own.
    */
   async getYahooAuthUrl(getToken: GetTokenFn, returnTo?: string): Promise<string> {
     const query = returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : "";

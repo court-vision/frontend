@@ -11,21 +11,21 @@ import type { QueryRequest, QueryResponse, SchemaTable } from "@/types/sqlmate";
 const col = (name: string, type: string) => ({ name, type });
 
 export const DEMO_SCHEMA: SchemaTable[] = [
-  { table: "nba.players", columns: [col("id", "INT"), col("espn_id", "INT"), col("name", "STR"), col("position", "STR"), col("created_at", "DATE"), col("updated_at", "DATE")] },
-  { table: "nba.teams", columns: [col("id", "STR"), col("name", "STR"), col("conference", "STR"), col("division", "STR")] },
+  { table: "nba.players", columns: [col("id", "INT"), col("espn_id", "INT"), col("name", "VARCHAR(255)"), col("position", "VARCHAR(255)"), col("created_at", "TIMESTAMP"), col("updated_at", "TIMESTAMP")] },
+  { table: "nba.teams", columns: [col("id", "VARCHAR(255)"), col("name", "VARCHAR(255)"), col("conference", "VARCHAR(255)"), col("division", "VARCHAR(255)")] },
   {
     table: "nba.player_season_stats",
-    columns: ["player_id:INT", "team_id:STR", "as_of_date:DATE", "season:STR", "gp:INT", "fpts:INT", "pts:INT", "reb:INT", "ast:INT", "stl:INT", "blk:INT", "tov:INT", "min:INT", "fgm:INT", "fga:INT", "fg3m:INT", "fg3a:INT", "ftm:INT", "fta:INT", "rost_pct:FLOAT"].map((s) => col(...(s.split(":") as [string, string]))),
+    columns: ["player_id:INT", "team_id:VARCHAR(255)", "as_of_date:DATE", "season:VARCHAR(255)", "gp:INT", "fpts:INT", "pts:INT", "reb:INT", "ast:INT", "stl:INT", "blk:INT", "tov:INT", "min:INT", "fgm:INT", "fga:INT", "fg3m:INT", "fg3a:INT", "ftm:INT", "fta:INT", "rost_pct:DECIMAL(10,2)"].map((s) => col(...(s.split(":") as [string, string]))),
   },
   {
     table: "nba.player_game_stats",
-    columns: ["player_id:INT", "team_id:STR", "game_date:DATE", "game_id:STR", "fpts:INT", "pts:INT", "reb:INT", "ast:INT", "stl:INT", "blk:INT", "tov:INT", "min:INT", "fgm:INT", "fga:INT", "fg3m:INT", "fg3a:INT", "ftm:INT", "fta:INT"].map((s) => col(...(s.split(":") as [string, string]))),
+    columns: ["player_id:INT", "team_id:VARCHAR(255)", "game_date:DATE", "game_id:VARCHAR(255)", "fpts:INT", "pts:INT", "reb:INT", "ast:INT", "stl:INT", "blk:INT", "tov:INT", "min:INT", "fgm:INT", "fga:INT", "fg3m:INT", "fg3a:INT", "ftm:INT", "fta:INT"].map((s) => col(...(s.split(":") as [string, string]))),
   },
-  { table: "nba.rankings", columns: ["id:INT", "curr_rank:INT", "name:STR", "team:STR", "fpts:INT", "avg_fpts:FLOAT", "rank_change:INT", "gp:INT", "as_of_date:DATE", "season:STR", "position:STR"].map((s) => col(...(s.split(":") as [string, string]))) },
-  { table: "nba.team_stats", columns: ["team_id:STR", "as_of_date:DATE", "season:STR", "gp:INT", "w:INT", "l:INT", "w_pct:FLOAT", "pts:FLOAT", "reb:FLOAT", "ast:FLOAT", "off_rating:FLOAT", "def_rating:FLOAT", "net_rating:FLOAT", "pace:FLOAT"].map((s) => col(...(s.split(":") as [string, string]))) },
-  { table: "nba.games", columns: ["game_id:STR", "game_date:DATE", "season:STR", "home_team_id:STR", "away_team_id:STR", "home_score:INT", "away_score:INT", "status:STR", "start_time_et:STR", "arena:STR"].map((s) => col(...(s.split(":") as [string, string]))) },
-  { table: "nba.player_injuries", columns: ["player_id:INT", "report_date:DATE", "status:STR", "injury_type:STR", "injury_detail:STR", "expected_return:DATE"].map((s) => col(...(s.split(":") as [string, string]))) },
-  { table: "nba.player_ownership", columns: ["player_id:INT", "snapshot_date:DATE", "rost_pct:FLOAT"].map((s) => col(...(s.split(":") as [string, string]))) },
+  { table: "nba.rankings", columns: ["id:INT", "curr_rank:INT", "name:VARCHAR(255)", "team:VARCHAR(255)", "fpts:INT", "avg_fpts:DECIMAL(10,2)", "rank_change:INT", "gp:INT", "as_of_date:DATE", "season:VARCHAR(255)", "position:VARCHAR(255)"].map((s) => col(...(s.split(":") as [string, string]))) },
+  { table: "nba.team_stats", columns: ["team_id:VARCHAR(255)", "as_of_date:DATE", "season:VARCHAR(255)", "gp:INT", "w:INT", "l:INT", "w_pct:DECIMAL(10,2)", "pts:DECIMAL(10,2)", "reb:DECIMAL(10,2)", "ast:DECIMAL(10,2)", "off_rating:DECIMAL(10,2)", "def_rating:DECIMAL(10,2)", "net_rating:DECIMAL(10,2)", "pace:DECIMAL(10,2)"].map((s) => col(...(s.split(":") as [string, string]))) },
+  { table: "nba.games", columns: ["game_id:VARCHAR(255)", "game_date:DATE", "season:VARCHAR(255)", "home_team_id:VARCHAR(255)", "away_team_id:VARCHAR(255)", "home_score:INT", "away_score:INT", "status:VARCHAR(255)", "start_time_et:TIME WITHOUT TIME ZONE", "arena:VARCHAR(255)"].map((s) => col(...(s.split(":") as [string, string]))) },
+  { table: "nba.player_injuries", columns: ["player_id:INT", "report_date:DATE", "status:VARCHAR(255)", "injury_type:VARCHAR(255)", "injury_detail:VARCHAR(255)", "expected_return:DATE"].map((s) => col(...(s.split(":") as [string, string]))) },
+  { table: "nba.player_ownership", columns: ["player_id:INT", "snapshot_date:DATE", "rost_pct:DECIMAL(10,2)"].map((s) => col(...(s.split(":") as [string, string]))) },
 ];
 
 type Row = Record<string, unknown>;

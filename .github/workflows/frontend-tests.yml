@@ -8,12 +8,10 @@ on:
   pull_request:
     paths:
       - "**"
-      - ".github/workflows/frontend-tests.yml"
   push:
     branches: ["main"]
     paths:
       - "**"
-      - ".github/workflows/frontend-tests.yml"
   schedule:
     # 07:00 UTC daily — same slot as the backend suites
     - cron: "0 7 * * *"
@@ -104,10 +102,8 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      # src/endpoints.tsx falls back to the PRODUCTION API when this is unset,
-      # and /rankings has a server-side prefetch that runs during the build.
-      # Point it at a dead port instead: the prefetch swallows failures
-      # (src/app/rankings/layout.tsx) and the client refetches at runtime.
+      # src/endpoints.tsx falls back to the PRODUCTION API when this is unset.
+      # Point it at a dead port, so nothing in the build can call it.
       NEXT_PUBLIC_API_BASE: "http://127.0.0.1:9"
       # pk_test publishable keys are public by design — repo variable, not a secret.
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.CLERK_PUBLISHABLE_KEY_TEST }}

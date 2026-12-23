@@ -385,9 +385,9 @@ export function userMessage(error: unknown, fallback = "Something went wrong"): 
     }
     const provider = providerName(err);
     if (provider === "ESPN") {
-      return "ESPN rejected this league's credentials — check espn_s2, SWID and the season in Manage Teams";
+      return "ESPN rejected this league's credentials — check espn_s2, SWID and the season in Account";
     }
-    return `Your ${provider ?? "league"} connection expired — reconnect it in Manage Teams`;
+    return `Your ${provider ?? "league"} connection expired — reconnect it in Account`;
   }
   const roster = rosterMessage(err);
   if (roster) return roster;

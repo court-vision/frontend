@@ -216,7 +216,7 @@ describe("userMessage", () => {
       data: { provider: "espn" },
     });
     expect(userMessage(espn)).toBe(
-      "ESPN rejected this league's credentials — check espn_s2, SWID and the season in Manage Teams"
+      "ESPN rejected this league's credentials — check espn_s2, SWID and the season in Account"
     );
     const yahoo = ApiError.fromEnvelope({
       status: "authorization_error",
@@ -224,7 +224,7 @@ describe("userMessage", () => {
       data: { provider: "yahoo" },
     });
     expect(userMessage(yahoo)).toBe(
-      "Your Yahoo connection expired — reconnect it in Manage Teams"
+      "Your Yahoo connection expired — reconnect it in Account"
     );
   });
   test("provider unavailable", () => {
@@ -298,7 +298,7 @@ describe("userMessage", () => {
     test("a blocked board explains why", () => {
       expect(
         userMessage(roster(409, "ROSTER_WRITE_BLOCKED", "blocked", { reason: "no_credentials" }))
-      ).toBe("Add your ESPN cookies in Manage Teams to edit your lineup here.");
+      ).toBe("Add your ESPN cookies in Account to edit your lineup here.");
     });
   });
 });
