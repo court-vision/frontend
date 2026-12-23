@@ -33766,6 +33766,61 @@
         "title": "TeamsOverviewResp",
         "type": "object"
       },
+      "TerminalMacroResp": {
+        "description": "`data`: who the macro names, as the shell reads it: `{\"picks\": [{\"player\": ..., \"note\": ...}],\n\"about\": ...}`, each player as the shell names him (`name`, `team`, `pos`, `nbaId`, `espnId`,\n`where`); or `{\"error\": ...}`, why it names nobody (no day to work on, a lineup that can't be\nread, nobody who can be dropped).",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "TerminalMacroResp",
+        "type": "object"
+      },
       "TerminalWeekResp": {
         "description": "`data`: the terminal's layout of the week (`TeamWeek`: its days, both sides' totals, each\nplayer's cells), what `ls` prints.",
         "properties": {
@@ -43188,6 +43243,132 @@
           }
         ],
         "summary": "Post Team Week",
+        "tags": [
+          "week"
+        ]
+      }
+    },
+    "/v1/internal/terminal/{team_id}/macros/{name}": {
+      "get": {
+        "description": "Who one of the terminal's macros names on the team's week as ESPN holds it, each with a note:\nthe best free agents by what each adds to the week (`fa`, from `day` when a pickup can be\nscheduled for it), the cheapest player who can be dropped now (`worst`), your players ruled out\n(`out`), starters with no game (`idle`) and bench players with one (`bench`) on the day, and the\nopponent's roster (`opp`). A macro that names nobody says why (`error`). Reads today's lineup\nfrom ESPN again; `fa` reads the market's search, kept for five minutes. A day the week doesn't\nhave is a 400 WEEK_BAD_ASK, a time zone that isn't one a 400 TZ_INVALID.",
+        "operationId": "get_terminal_macro_v1_internal_terminal__team_id__macros__name__get",
+        "parameters": [
+          {
+            "description": "The macro: fa, worst, out, idle, bench or opp",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "description": "The macro: fa, worst, out, idle, bench or opp",
+              "enum": [
+                "fa",
+                "worst",
+                "out",
+                "idle",
+                "bench",
+                "opp"
+              ],
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The day the prompt is in, by index in the week; default today",
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMaximum": 14,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The day the prompt is in, by index in the week; default today",
+              "title": "Day"
+            }
+          },
+          {
+            "description": "How many `@fa` names; default 10",
+            "in": "query",
+            "name": "n",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 25,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many `@fa` names; default 10",
+              "title": "N"
+            }
+          },
+          {
+            "description": "IANA time zone for tip times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for tip times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalMacroResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Terminal Macro",
         "tags": [
           "week"
         ]

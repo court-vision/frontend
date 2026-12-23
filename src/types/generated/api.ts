@@ -2584,6 +2584,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/terminal/{team_id}/macros/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Terminal Macro
+         * @description Who one of the terminal's macros names on the team's week as ESPN holds it, each with a note:
+         *     the best free agents by what each adds to the week (`fa`, from `day` when a pickup can be
+         *     scheduled for it), the cheapest player who can be dropped now (`worst`), your players ruled out
+         *     (`out`), starters with no game (`idle`) and bench players with one (`bench`) on the day, and the
+         *     opponent's roster (`opp`). A macro that names nobody says why (`error`). Reads today's lineup
+         *     from ESPN again; `fa` reads the market's search, kept for five minutes. A day the week doesn't
+         *     have is a 400 WEEK_BAD_ASK, a time zone that isn't one a 400 TZ_INVALID.
+         */
+        get: operations["get_terminal_macro_v1_internal_terminal__team_id__macros__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/internal/terminal/{team_id}/week": {
         parameters: {
             query?: never;
@@ -15478,6 +15504,26 @@ export interface components {
             timestamp: string | null;
         };
         /**
+         * TerminalMacroResp
+         * @description `data`: who the macro names, as the shell reads it: `{"picks": [{"player": ..., "note": ...}],
+         *     "about": ...}`, each player as the shell names him (`name`, `team`, `pos`, `nbaId`, `espnId`,
+         *     `where`); or `{"error": ...}`, why it names nobody (no day to work on, a lineup that can't be
+         *     read, nobody who can be dropped).
+         */
+        TerminalMacroResp: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            } | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /**
          * TerminalWeekResp
          * @description `data`: the terminal's layout of the week (`TeamWeek`: its days, both sides' totals, each
          *     player's cells), what `ls` prints.
@@ -21266,6 +21312,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamWeekResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_terminal_macro_v1_internal_terminal__team_id__macros__name__get: {
+        parameters: {
+            query?: {
+                /** @description The day the prompt is in, by index in the week; default today */
+                day?: number | null;
+                /** @description How many `@fa` names; default 10 */
+                n?: number | null;
+                /** @description IANA time zone for tip times (America/Chicago); default ET */
+                tz?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description The macro: fa, worst, out, idle, bench or opp */
+                name: "fa" | "worst" | "out" | "idle" | "bench" | "opp";
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalMacroResp"];
                 };
             };
             /** @description Validation Error */
