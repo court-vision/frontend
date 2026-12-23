@@ -9,7 +9,7 @@ export type GuidePart =
   | string
   | { rows: Array<[string, string]>; head?: [string, string] }
   | { example: Example }
-  | { list: "places" | "called" | "macros" | "filters" };
+  | { list: "places" | "called" | "macros" | "filters" | "commands" };
 
 export interface CliGuide {
   id: string;
@@ -26,9 +26,11 @@ export const GUIDES: CliGuide[] = [
   {
     id: "start",
     title: "Start here",
-    summary: "What the terminal is, and the first five lines to type.",
+    summary: "What the terminal is, and the first lines to type.",
     parts: [
-      `Court Vision has a command line. Your teams are folders, a day of the week is a folder inside one, and there is a command for each thing you do for a team during the season: read the matchup, find a pickup, set the lineup, ask Dime.
+      `Court Vision has a command line. Your teams are folders, and what a team has is a file in its folder: the matchup, the roster, the free agents. A command is for something you do: set the lineup, pick someone up, ask Dime.
+
+These pages are laid out as those folders are. \`docs/\` has the guides, and under [~](/developer?view=cli&p=~) is what you find in the terminal, where you find it.
 
 It runs in two places, and it is the same shell in both:
 
@@ -39,10 +41,11 @@ Phones have no terminal, but everything here can be read on one.
 
 ## Type these first
 \`ls ~\` lists your teams, and \`cd\` with a name goes into one. From there:`,
+      { example: { line: "ls", team: true, says: "What is here." } },
       { example: { line: "today", says: "What is worth doing now, with the command that does it." } },
       { example: { line: "fa 5", says: "The free agents who help this week the most." } },
       { example: { line: "stats wemby", says: "Any player in the league." } },
-      `\`⇥\` finishes whatever you are typing: a command, a team, a day, a player from any letters of his name. \`help\` lists the commands, and \`help fa\` says what one takes.
+      `\`⇥\` finishes whatever you are typing: a command, a team, a day, a player from any letters of his name. \`help\` says what works where you are, and \`help fa\` what one command takes.
 
 No account yet? The [demo](/week?demo) has a sample team, and the terminal works on it. The output on these pages is from that team.`,
     ],
@@ -80,7 +83,7 @@ Every command on these pages works after \`cv\`. A pipe there is your own shell'
 Into a pipe or a file it prints plain text, without colors. There is nobody to ask there, so a move is sent only with \`-y\`; without it nothing is sent and \`cv\` exits with 1.
 
 \`\`\`bash
-cv cat . > lineup.txt
+cv cat lineup > lineup.txt
 cv auto -y && echo "lineup set"
 \`\`\``,
       {
@@ -97,58 +100,6 @@ cv auto -y && echo "lineup set"
 The sign-in, your history and the folder you were in are in \`~/.config/cv\` (or \`$XDG_CONFIG_HOME/cv\`), readable by you alone. \`cv logout\` ends the sign-in, and the [Account desk](/account) lists every terminal signed in and can sign out any of them.
 
 Set \`NO_COLOR\` to turn the colors off.`,
-    ],
-  },
-  {
-    id: "places",
-    title: "Places",
-    summary: "Teams and days as folders, and what the folder you are in changes.",
-    parts: [
-      `The prompt is always somewhere, and its path reads like the app's own addresses.`,
-      {
-        head: ["Path", "What it is"],
-        rows: [
-          ["/", "the top"],
-          ["/week", "your teams; ~ is short for it"],
-          ["/week/paint-beasts", "a team: its week"],
-          ["/week/paint-beasts/thu", "a day of that week"],
-        ],
-      },
-      `The folder decides what a line means. In a team's folder \`auto\` sets today's lineup, and in \`thu\` it sets Thursday's. \`add\` in a later day's folder schedules the pickup for that day.
-
-\`cd\` takes \`..\`, \`~\` and \`-\` as you would expect. \`cd ../sat\` goes from one day to another, and \`at thu\` before a command runs just that one on Thursday.`,
-      { example: { line: "ls", team: true, says: "A team's folder: its week." } },
-      `## What reads the folder
-The commands marked "in a team's folder" need one, and so does an \`@\` word. These work anywhere, and are about your team inside one:`,
-      {
-        head: ["Command", "In a team's folder"],
-        rows: [
-          ["plays", "your matchup's plays; elsewhere, every game's scoring"],
-          ["news", "your roster's; elsewhere, the league's"],
-          ["games", "adds who plays for you and for your opponent"],
-          ["view spurs", "both teams' players stand out"],
-          ["dime", "Dime is told which team and day you are in"],
-        ],
-      },
-      `In a day's folder these are about that day. Outside one, they are about today or the week:`,
-      {
-        head: ["Command", "In a day's folder"],
-        rows: [
-          ["auto, swap, start, bench, ir, mv", "change that day's lineup"],
-          ["add", "schedules the pickup, if the day is still to come"],
-          ["matchup", "that day, spot against spot; view matchup too"],
-          ["fa", "who plays that day, by what they add to it"],
-          ["games", "that night's games"],
-          ["ls, cat .", "that day's lineup"],
-          ["@bench, @out, @fa", "who fits on that day"],
-        ],
-      },
-      `\`today\`, \`who\` and \`drop\` are about now, whichever day you are in.`,
-      `## The prompt and the page
-\`cd\` moves the prompt and leaves the page where it is, so you can work on a team while you look at something else. \`nav\` opens a place in the app, and \`nav\` alone opens the one the prompt is in.
-
-The desks are folders beside \`/week\`, with nothing inside them: they are there for \`nav\`.`,
-      { list: "places" },
     ],
   },
   {
@@ -196,7 +147,7 @@ A drop is always made now. A pickup is made now from today, and scheduled from a
 - A move your league wouldn't take is refused with the reason, before anything is asked.
 - Moves go to ESPN. A Yahoo team can be read here, and its moves are made in Yahoo.
 
-Every move, wherever it was made, is in \`git log\`.`,
+Every move, wherever it was made, is in the team's [log](/developer?view=cli&p=paint-beasts/log).`,
     ],
   },
   {

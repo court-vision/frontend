@@ -2,7 +2,7 @@ import data from "@/lib/cv-terminal/reference.json";
 
 /**
  * The terminal's own command table (features/terminal `shell::reference`), as `build-web.sh` wrote it
- * beside the Wasm module: what `help` prints, and the words and flags Tab offers. The CLI docs take
+ * beside the Wasm module: what `help` prints, the flags Tab offers and the files `ls` lists. The CLI docs take
  * each command's name, usage and one-line account from here, so they can't name one the terminal
  * hasn't got.
  */
@@ -16,14 +16,21 @@ export interface Command {
   stands: string[];
   /** It changes the team: it prints its plan and asks before anything is sent. */
   writes: boolean;
-  /** It takes a day of the week (`thu`, `tomorrow`). */
-  days: boolean;
-  words: Array<[string, string]>;
   flags: Array<[string, string]>;
+}
+
+/** A file in one of the terminal's folders: its name, and the line that prints it there. */
+export interface TerminalFile {
+  name: string;
+  line: string;
+  about: string;
 }
 
 interface Reference {
   commands: Command[];
+  /** The commands that are no file's, by what they are for: `/bin` as `ls` lists it. */
+  groups: Array<[title: string, names: string[]]>;
+  files: { top: TerminalFile[]; team: TerminalFile[]; day: TerminalFile[] };
   filters: Array<{ name: string; usage: string; about: string }>;
   macros: Array<{ name: string; counted: boolean; about: string; example: string }>;
   places: Array<{ name: string; href: string; about: string }>;

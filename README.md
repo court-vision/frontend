@@ -262,11 +262,13 @@ The command bar (`TerminalCommandBar`) merges team and player search results (te
 
 The docs of the terminal pane and of `cv`, in `src/components/dev/cli/`. What a command is called, takes and does comes from the terminal itself: `src/lib/cv-terminal/reference.json`, which `features/terminal/build-web.sh` writes with the Wasm module. What is written here is the rest:
 
-- `pages.ts`: a page for each command, and the group it is listed in
-- `guides.ts`: the guides (install `cv`, places, naming players, pipes, keys)
+- `tree.ts`: where each page sits. The pages are laid out as the terminal's own folders are: the guides in `docs/`, and under `~` a team's folder with its files, its week and a day of it, then the commands in `bin/`. The folders and files come from `reference.json` too
+- `places.ts`: a page for each folder, and for each file that no command is named after
+- `pages.ts`: a page for each command
+- `guides.ts`: the guides (install `cv`, naming players, pipes, keys)
 - `examples.json`: what each example prints, recorded by running it in the real shell on the demo's team. After adding or changing an example, record it: `bun scripts/cli-examples.ts [page ids…]`
 
-`src/lib/__tests__/cli-docs.test.ts` fails when a command has no page, a page names a command or flag that is gone, a link leads nowhere, or an example has no recording.
+`src/lib/__tests__/cli-docs.test.ts` fails when a command, folder or file has no page, a page names a command or flag that is gone, a link leads nowhere, or an example has no recording.
 
 ### Context Providers (root layout)
 

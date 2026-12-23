@@ -438,7 +438,6 @@ async function pushed(a: Record<string, unknown>, deps: HostDeps, followed: Foll
 /** Opens a place on the page: the Week desk on a team (turned to a day), or a desk. */
 function nav(a: Record<string, unknown>, deps: HostDeps): null {
   const s = useTerminal.getState();
-  const path = (a.path as string[]) ?? [];
   const href = a.href as string | null;
   const teamId = a.teamId as number | null;
   const day = a.day as string | null;
@@ -456,11 +455,7 @@ function nav(a: Record<string, unknown>, deps: HostDeps): null {
     go(href);
     return null;
   }
-  if (teamId == null) {
-    if (path.length === 0) return refuse("nav opens a page: /week, a team, a day of its week, or a desk");
-    go(WEEK_DESK);
-    return null;
-  }
+  if (teamId == null) return refuse("nav opens a page: a team, a day of its week, or a desk");
   if (day == null) {
     // The team's finished week on the page: back to the week under way.
     if (week?.teamId === teamId) (week.back ?? (() => week.setDay(null)))();

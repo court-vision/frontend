@@ -1,16 +1,17 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
-import { BookOpen, SquareTerminal } from "lucide-react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { BookOpen, ChevronRight, FileText, Folder, FolderOpen, SquareTerminal } from "lucide-react";
 import { useTerminal } from "@/components/desk/useTerminal";
 import { Block, CopyBtn } from "../blocks";
 import { renderGuide } from "../Reference";
-import type { CliSelection } from "../views";
-import { commandPage, commandSearch, guideSearch, linked, needsTeam } from "./docs";
+import { CLI_START, devInitial, type CliSelection } from "../views";
+import { commandPage, linked, needsTeam } from "./docs";
 import { recordedOf, type Example, type Line } from "./examples";
 import { GUIDES, type CliGuide, type GuidePart } from "./guides";
-import { GROUPS } from "./pages";
+import { placePage, type PlacePage } from "./places";
 import { CLI, commandNamed, otherNames, type Command } from "./reference";
+import { commandGroups, DAY, filtered, firstFound, namesakes, trailTo, type TreeNode } from "./tree";
 import dk from "@/components/desk/desk.module.css";
 import s from "../dev.module.css";
 import c from "./cli.module.css";
@@ -18,25 +19,80 @@ import c from "./cli.module.css";
 type Select = (sel: CliSelection) => void;
 
 // ---------------------------------------------------------------------------
-// Ledger: the guides, then every command by what it is for
+// Ledger: the terminal's folders, as a tree
 // ---------------------------------------------------------------------------
+
+/** Closed until asked for: a day has a team's files again, and `bin/` is long. */
+const FOLDED = new Set([DAY, "bin"]);
+
+type Folds = Record<string, boolean>;
+
+/** The folds with every folder on the way to a page open. */
+function openTo(trail: TreeNode[], folds: Folds): Folds {
+  const shut = trail.filter((n) => n.children && !(folds[n.path] ?? !FOLDED.has(n.path)));
+  return shut.length ? { ...folds, ...Object.fromEntries(shut.map((n) => [n.path, true])) } : folds;
+}
+
+const holds = (n: TreeNode) => (n.children ?? []).reduce((sum, g) => sum + g.nodes.length, 0);
 
 export function CliLedger({ selected, select, filterRef }: { selected: CliSelection; select: Select; filterRef: React.RefObject<HTMLInputElement | null> }) {
   const [q, setQ] = useState("");
-  const guides = useMemo(() => GUIDES.filter((g) => guideSearch(g, q)), [q]);
-  const groups = useMemo(
-    () =>
-      GROUPS.map((g) => ({ title: g.title, commands: g.commands.flatMap((name) => commandNamed(name) ?? []).filter((cmd) => commandSearch(cmd, q)) })).filter((g) => g.commands.length > 0),
-    [q]
-  );
-  // Enter takes the command typed whole, else the first in the list.
-  const enter = () => {
-    const named = commandNamed(q.trim().toLowerCase());
-    const first = named ?? groups[0]?.commands[0];
-    if (first) select({ kind: "command", id: first.name });
-    else if (guides[0]) select({ kind: "guide", id: guides[0].id });
-  };
-  const on = (kind: CliSelection["kind"], id: string) => selected.kind === kind && selected.id === id;
+  const nodes = useMemo(() => filtered(q), [q]);
+  const trail = useMemo(() => trailTo(selected), [selected]);
+  // The folders opened and closed so far; any other is open unless it starts folded.
+  const [folds, setFolds] = useState(() => openTo(trail, {}));
+  const at = trail[trail.length - 1]?.path;
+  const row = useRef<HTMLDivElement>(null);
+  // A page opened from a link is seen in the tree: the folders on the way to it open, and so does its own.
+  useEffect(() => {
+    setFolds((prev) => openTo(trail, prev));
+    const frame = requestAnimationFrame(() => row.current?.scrollIntoView({ block: "nearest" }));
+    return () => cancelAnimationFrame(frame);
+  }, [trail]);
+  // What the filter found is all in view.
+  const isOpen = (n: TreeNode) => (q.trim() ? true : folds[n.path] ?? !FOLDED.has(n.path));
+  const fold = (n: TreeNode, open: boolean) => setFolds((prev) => ({ ...prev, [n.path]: open }));
+
+  const branch = (nodes: TreeNode[]) =>
+    nodes.map((n) => {
+      const open = n.children != null && isOpen(n);
+      const on = n.path === at;
+      const press = () => {
+        // A folder opens with its page; pressed again, it closes.
+        if (n.children) fold(n, n.sel && !on ? true : !open);
+        if (n.sel) select(n.sel);
+      };
+      return (
+        <li key={n.path}>
+          <div ref={on ? row : undefined} className={`${c.node} ${on ? c.nodeOn : ""}`}>
+            {n.children ? (
+              <button type="button" className={c.chevron} aria-expanded={open} aria-label={`What is in ${n.name}`} onClick={() => fold(n, !open)}>
+                <ChevronRight size={13} data-open={open || undefined} />
+              </button>
+            ) : (
+              <span className={c.chevron} />
+            )}
+            <button type="button" className={c.nodeName} aria-current={on || undefined} onClick={press} title={n.about}>
+              <NodeIcon node={n} open={open} />
+              <span className={c.name}>{n.name}</span>
+              {/* A folder says how much is in it; what the filter found, what it is. */}
+              {q.trim() ? <span className={c.about}>{n.about}</span> : holds(n) > 1 ? <span className={c.count}>{holds(n)}</span> : null}
+            </button>
+          </div>
+          {open ? (
+            <ul className={c.inside}>
+              {n.children!.map((g, i) => (
+                <Fragment key={g.title ?? i}>
+                  {g.title ? <li className={c.groupName}>{g.title}</li> : null}
+                  {branch(g.nodes)}
+                </Fragment>
+              ))}
+            </ul>
+          ) : null}
+        </li>
+      );
+    });
+
   return (
     <>
       <div className={s.ledgerHead}>
@@ -46,49 +102,41 @@ export function CliLedger({ selected, select, filterRef }: { selected: CliSelect
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && q.trim()) enter();
+            const first = e.key === "Enter" && q.trim() ? firstFound(q) : null;
+            if (first) select(first);
             else if (e.key === "Escape") e.currentTarget.blur();
           }}
-          placeholder="Filter commands: lineup, drop, git"
+          placeholder="Filter: lineup, drop, git"
           aria-label="Filter the CLI docs"
         />
-        <span className={s.ledgerNote}>{CLI.commands.length} commands, the same in the app&apos;s terminal and in cv.</span>
       </div>
-      <div className={s.rows} role="list">
-        {guides.length ? (
-          <div>
-            <div className={s.group}>
-              <span className={dk.label}>Guides</span>
-            </div>
-            {guides.map((g) => (
-              <button key={g.id} type="button" className={`${s.row} ${s.rowPlain} ${on("guide", g.id) ? s.rowOn : ""}`} aria-current={on("guide", g.id) || undefined} onClick={() => select({ kind: "guide", id: g.id })}>
-                <span>
-                  <span style={{ fontWeight: 500 }}>{g.title}</span>
-                  <span className={s.rowSub}>{g.summary}</span>
-                </span>
-                <BookOpen size={12} className={dk.chev} />
-              </button>
-            ))}
-          </div>
-        ) : null}
-        {groups.map((g) => (
-          <div key={g.title}>
-            <div className={s.group}>
-              <span className={dk.label}>{g.title}</span>
-              <span className={dk.sub}>{g.commands.length}</span>
-            </div>
-            {g.commands.map((cmd) => (
-              <button key={cmd.name} type="button" className={`${s.row} ${c.row} ${on("command", cmd.name) ? s.rowOn : ""}`} aria-current={on("command", cmd.name) || undefined} onClick={() => select({ kind: "command", id: cmd.name })} title={cmd.about}>
-                <span className={c.rowName}>{cmd.name}</span>
-                <span className={c.rowAbout}>{cmd.about}</span>
-              </button>
-            ))}
-          </div>
-        ))}
-        {guides.length + groups.length === 0 ? <div className={s.ledgerEmpty}>Nothing matches “{q}”.</div> : null}
-      </div>
+      <nav className={c.tree} aria-label="CLI docs">
+        <ul>{branch(nodes)}</ul>
+        {nodes.length === 0 ? <div className={s.ledgerEmpty}>Nothing matches “{q}”.</div> : null}
+      </nav>
+      <dl className={c.foot}>
+        <div>
+          <dt>in the app</dt>
+          <dd>
+            <span className={dk.kbd}>`</span> opens it
+          </dd>
+        </div>
+        <div>
+          <dt>on your computer</dt>
+          <dd>
+            <button type="button" className={c.footLink} onClick={() => select({ kind: "guide", id: "cv" })}>
+              cv
+            </button>
+          </dd>
+        </div>
+      </dl>
     </>
   );
+}
+
+function NodeIcon({ node, open }: { node: TreeNode; open?: boolean }) {
+  const Icon = node.kind === "folder" ? (open ? FolderOpen : Folder) : node.kind === "command" ? SquareTerminal : node.kind === "guide" ? BookOpen : FileText;
+  return <Icon size={13} className={c.icon} aria-hidden />;
 }
 
 // ---------------------------------------------------------------------------
@@ -96,9 +144,79 @@ export function CliLedger({ selected, select, filterRef }: { selected: CliSelect
 // ---------------------------------------------------------------------------
 
 export function CliSheet({ selected, select }: { selected: CliSelection; select: Select }) {
-  const command = selected.kind === "command" ? commandNamed(selected.id) : null;
-  if (command) return <CommandSheet key={command.name} command={command} select={select} />;
-  return <CliGuideSheet guide={GUIDES.find((g) => g.id === selected.id) ?? GUIDES[0]} select={select} />;
+  // An address that names nothing opens where the docs start.
+  const found = trailTo(selected);
+  const trail = found.length ? found : trailTo(CLI_START);
+  const node = trail[trail.length - 1];
+  const sel = node.sel!;
+  return (
+    <>
+      <Crumbs trail={trail} select={select} />
+      <div key={node.path} className={`${s.sheetInner} ${c.page}`}>
+        {sel.kind === "command" ? (
+          <CommandSheet command={commandNamed(sel.id)!} node={node} select={select} />
+        ) : sel.kind === "place" ? (
+          <PlaceSheet page={placePage(sel.id)!} node={node} select={select} />
+        ) : (
+          <CliGuideSheet guide={GUIDES.find((g) => g.id === sel.id)!} select={select} />
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Where the page is, as a path: each folder on the way opens. */
+function Crumbs({ trail, select }: { trail: TreeNode[]; select: Select }) {
+  return (
+    <nav className={c.crumbs} aria-label="Where this page is">
+      <ol className={c.path}>
+        <Folder size={12} className={c.icon} aria-hidden />
+        {trail.map((n, i) => {
+          const last = i === trail.length - 1;
+          const name = n.name.replace(/\/$/, "");
+          return (
+            <li key={n.path}>
+              {i ? <ChevronRight size={11} className={c.sep} aria-hidden /> : null}
+              {last || !n.sel ? <span aria-current={last ? "page" : undefined}>{name}</span> : <button type="button" onClick={() => select(n.sel!)}>{name}</button>}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+/** What kind of thing a page is about, over its name. */
+function Eyebrow({ children }: { children: React.ReactNode }) {
+  return <span className={c.eyebrow}>{children}</span>;
+}
+
+/** The folder a file is in, in words. */
+function inWords(node: TreeNode): string {
+  const depth = node.path.split("/").length;
+  return depth === 1 ? "at the top" : depth === 2 ? "in a team's folder" : "in a day's folder";
+}
+
+function PlaceSheet({ page, node, select }: { page: PlacePage; node: TreeNode; select: Select }) {
+  return (
+    <>
+      <header className={s.head}>
+        <div className={s.headBody}>
+          <Eyebrow>{node.kind === "folder" ? "folder" : `file ${inWords(node)}`}</Eyebrow>
+          <h1 className={`${s.headPath} ${c.usage}`}>
+            <b>{node.name}</b>
+          </h1>
+          <span className={s.headSub}>{page.summary}</span>
+        </div>
+      </header>
+      <section className={`${s.block} ${c.guide}`}>
+        {page.parts.map((part, i) => (
+          <Part key={i} part={part} select={select} />
+        ))}
+      </section>
+      <SeeAlso see={page.see} select={select} />
+    </>
+  );
 }
 
 /** Two spellings of one flag (-y, --yes) share a row. */
@@ -112,16 +230,18 @@ function flagRows(flags: Array<[string, string]>): Array<[string, string]> {
   return rows;
 }
 
-function CommandSheet({ command, select }: { command: Command; select: Select }) {
+function CommandSheet({ command, node, select }: { command: Command; node: TreeNode; select: Select }) {
   const page = commandPage(command.name);
+  const elsewhere = namesakes(node);
   const also = otherNames(command.name);
   const text = (body: string) => renderGuide(body, (href) => door(href, select));
   const rows = [...(page.takes ?? []), ...flagRows(command.flags)];
   const takesPlays = command.name === "plays" || command.name === "tail";
   return (
-    <div className={s.sheetInner}>
+    <>
       <header className={s.head}>
         <div className={s.headBody}>
+          <Eyebrow>{node.kind === "file" ? `file ${inWords(node)}` : "command"}</Eyebrow>
           <h1 className={`${s.headPath} ${c.usage}`}>
             <b>{command.name}</b>
             {command.usage ? <em>{command.usage}</em> : null}
@@ -129,14 +249,14 @@ function CommandSheet({ command, select }: { command: Command; select: Select })
           <span className={s.headSub}>{sentence(command.about)}</span>
           <span className={s.headChips}>
             {command.writes ? <span className={`${dk.chip} ${dk.pv}`}>asks before it sends</span> : null}
-            {page.team ? <span className={`${dk.chip} ${dk.flat}`}>in a team&apos;s folder</span> : null}
+            {page.team && node.kind === "command" ? <span className={`${dk.chip} ${dk.flat}`}>in a team&apos;s folder</span> : null}
             {command.home === "cli" ? <span className={`${dk.chip} ${dk.flat}`}>only in cv</span> : null}
             {also.length ? <span className={`${dk.chip} ${dk.flat}`}>also {also.join(", ")}</span> : null}
           </span>
         </div>
       </header>
 
-      {page.body || command.stands.length ? (
+      {page.body || command.stands.length || node.kind === "file" ? (
         <section className={s.block}>
           {command.stands.length ? (
             <div className={`${s.linkRow} ${c.stands}`}>
@@ -148,6 +268,18 @@ function CommandSheet({ command, select }: { command: Command; select: Select })
             </div>
           ) : null}
           {page.body ? <div className={s.prose}>{text(page.body)}</div> : null}
+          {node.kind === "file" ? (
+            <div className={`${s.linkRow} ${c.alsoIn}`}>
+              <span className={s.muted}>
+                {/* `cat plays` prints the ones so far: `plays` itself goes on. */}
+                <code>cat {command.name}</code> {node.line === command.name ? "prints it, and so does its name alone." : <>is <code>{node.line}</code>.</>}
+                {elsewhere.length ? " Also in" : ""}
+              </span>
+              {elsewhere.map((n) => (
+                <SeeButton key={n.path} to={`place:${n.path}`} select={select} />
+              ))}
+            </div>
+          ) : null}
         </section>
       ) : null}
 
@@ -170,25 +302,31 @@ function CommandSheet({ command, select }: { command: Command; select: Select })
         </Block>
       ) : null}
 
-      {page.see?.length ? (
-        <Block title="See also">
-          <div className={s.linkRow}>
-            {page.see.map((to) => (
-              <SeeButton key={to} to={to} select={select} />
-            ))}
-          </div>
-        </Block>
-      ) : null}
-    </div>
+      <SeeAlso see={page.see} select={select} />
+    </>
+  );
+}
+
+function SeeAlso({ see, select }: { see?: string[]; select: Select }) {
+  if (!see?.length) return null;
+  return (
+    <Block title="See also">
+      <div className={s.linkRow}>
+        {see.map((to) => (
+          <SeeButton key={to} to={to} select={select} />
+        ))}
+      </div>
+    </Block>
   );
 }
 
 function CliGuideSheet({ guide, select }: { guide: CliGuide; select: Select }) {
   const next = GUIDES[GUIDES.findIndex((g) => g.id === guide.id) + 1];
   return (
-    <div className={s.sheetInner}>
+    <>
       <header className={s.head}>
         <div className={s.headBody}>
+          <Eyebrow>guide</Eyebrow>
           <h1 className={`${s.headTitle} ${c.title}`}>{guide.title}</h1>
           <span className={s.headSub}>{guide.summary}</span>
         </div>
@@ -205,7 +343,7 @@ function CliGuideSheet({ guide, select }: { guide: CliGuide; select: Select }) {
           </div>
         ) : null}
       </section>
-    </div>
+    </>
   );
 }
 
@@ -216,6 +354,28 @@ function Part({ part, select }: { part: GuidePart; select: Select }) {
   switch (part.list) {
     case "places":
       return <Rows rows={CLI.places.map((p) => [`/${p.name}`, p.about])} />;
+    case "commands":
+      return (
+        <div className={c.commands}>
+          {commandGroups().map((g) => (
+            <section key={g.title}>
+              <h2 className={dk.label}>{g.title}</h2>
+              <dl>
+                {g.commands.map((cmd) => (
+                  <div key={cmd.name}>
+                    <dt>
+                      <button type="button" onClick={() => select({ kind: "command", id: cmd.name })}>
+                        {cmd.name}
+                      </button>
+                    </dt>
+                    <dd>{cmd.about}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+        </div>
+      );
     case "filters":
       return <Rows rows={CLI.filters.map((f) => [`${f.name} ${f.usage}`, f.about])} />;
     case "macros":
@@ -264,11 +424,15 @@ function Rows({ rows, head }: { rows: Array<[string, string]>; head?: [string, s
 
 function SeeButton({ to, select }: { to: string; select: Select }) {
   const sel = linked(to);
-  const guide = sel.kind === "guide" ? GUIDES.find((g) => g.id === sel.id) : null;
+  const node = trailTo(sel).at(-1);
+  if (!node) return null;
+  const guide = node.kind === "guide";
+  // A folder, and a file in more than one, are named with the way there.
+  const path = sel.kind === "place" && node.path !== "~" ? `~/${node.path}` : node.name;
   return (
     <button type="button" className={`${dk.btn} ${dk.btnSmall} ${guide ? "" : c.mono}`} onClick={() => select(sel)}>
-      {guide ? <BookOpen size={12} /> : null}
-      {guide?.title ?? sel.id}
+      <NodeIcon node={node} />
+      {guide ? node.about : path}
     </button>
   );
 }
@@ -348,9 +512,8 @@ function celled(text: string): React.ReactNode {
 function door(href: string, select: Select): (() => void) | null {
   const url = new URL(href, "https://cv.invalid");
   if (url.pathname !== "/developer" || url.searchParams.get("view") !== "cli") return null;
-  const command = url.searchParams.get("c");
-  const guide = url.searchParams.get("g");
-  return () => select(command ? { kind: "command", id: command } : { kind: "guide", id: guide ?? GUIDES[0].id });
+  const { cli } = devInitial(Object.fromEntries(url.searchParams));
+  return () => select(cli ?? CLI_START);
 }
 
 /** The table's line as a sentence: "What is here: your teams, a week, a day." */
