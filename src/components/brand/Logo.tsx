@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 
-import dk from "@/components/desk/desk.module.css";
+// Relative: the ops dashboard builds with this file as it is here.
+import dk from "../desk/desk.module.css";
 import { MARK_BOX_LIST, MARK_BOXES, MARK_FACE, MARK_PINS, MARK_PLATE, MARK_SHADOW, NEUTRAL_MARK, SMALL_MARK_PX, markLayout } from "./mark";
 import s from "./logo.module.css";
 
