@@ -16420,7 +16420,7 @@ export interface components {
         };
         /**
          * TerminalReadResp
-         * @description `data`: what the command prints, as `fantasy::terminal::read` lays it out.
+         * @description `data`: what the command prints, as `typestry.features.TerminalRead` has it.
          */
         TerminalReadResp: {
             /** Data */
