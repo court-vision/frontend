@@ -35,6 +35,7 @@ let screen: Promise<Screen> | null = null;
 /** What the shell was last told of where it runs. */
 let worldSent = "";
 
+const FONT_SIZE = 12;
 /** The line height the shell's rows are drawn at: blocks and box lines join across it (WebGL). */
 const LINE_HEIGHT = 1.25;
 
@@ -44,11 +45,18 @@ async function start(el: HTMLElement): Promise<Screen> {
     import("@xterm/addon-fit"),
     import("@/lib/cv-terminal/cv_terminal"),
   ]);
-  // The module, and the pane's font: the emulator measures its cells by the font it is given.
-  await Promise.all([wasm.default({ module_or_path: CV_TERMINAL_WASM }), document.fonts.ready]);
+  // The module, and the pane's font: the emulator measures its cells by the font it is given. The
+  // font's accented letters are a file of their own, which a browser only fetches once one is drawn,
+  // and the emulator keeps the stand-in it drew meanwhile: ask for them now (Dončić, Jokić, Şengün).
+  const fontFamily = getComputedStyle(el).fontFamily;
+  await Promise.all([
+    wasm.default({ module_or_path: CV_TERMINAL_WASM }),
+    document.fonts.load(`${FONT_SIZE}px ${fontFamily}`, "ač").catch(() => []),
+    document.fonts.ready,
+  ]);
   const term = new Terminal({
-    fontFamily: getComputedStyle(el).fontFamily,
-    fontSize: 12,
+    fontFamily,
+    fontSize: FONT_SIZE,
     lineHeight: LINE_HEIGHT,
     theme: themeOf(el),
     scrollback: 5000,
