@@ -24,7 +24,7 @@ import { catchUp, catchUpDelays } from "@/lib/catch-up-reads";
 import type { GetTokenFn } from "@/lib/http";
 import { viewerZone } from "@/lib/local-time";
 import { getTodayDate } from "@/lib/nba-date";
-import type { MacroAnswer, Plan, PlanOp, Sent, TeamWeek } from "@/lib/terminal-data";
+import type { MacroAnswer, Plan, PlanOp, Sent, TeamWeek, TerminalOp } from "@/lib/terminal-data";
 import { followPlays } from "@/lib/terminal-plays";
 import { terminalAsk } from "@/lib/terminal-reads";
 import { LIVE_WIRE_URL, browserStream, canStream, followVisibility } from "@/lib/wire-stream";
@@ -76,6 +76,8 @@ interface Kept {
   drop: number | null;
   /** A pickup scheduled for a later day: nothing reaches ESPN until then. */
   scheduled: boolean;
+  /** A move Dime proposed: once sent, the AI desk shows its chip sent. */
+  chip?: boolean;
   /** In the demo: the send that makes it, and what was asked and printed, to plan it again at its y. */
   sample?: { sent: SampleSent; ask: PlanAsk; printed: string };
 }
@@ -255,15 +257,18 @@ function keep(planId: number, kept: Kept): void {
 /** What a write would do on the prompt's day: the server keeps it for the send, the demo's is kept here. */
 async function plan(a: Record<string, unknown>, deps: HostDeps): Promise<{ plan: Plan }> {
   const teamId = a.teamId as number;
-  const ask: PlanAsk = { day: (a.day as number | null) ?? null, op: a.op as PlanOp, tz: viewerZone() };
+  const op = a.op as TerminalOp;
+  const day = (a.day as number | null) ?? null;
   if (deps.demo) {
+    if (op.kind === "chip") return refuse("the demo has no moves of Dime's to send");
+    const ask: PlanAsk = { day, op, tz: viewerZone() };
     const planned = await apiClient.planSampleTerminalWrite(await demoSent(), ask).catch(refusedAsked);
     const planId = nextDemoPlan++;
     keep(planId, { ...leaving(teamId, planned.plan), sample: { sent: planned.sent, ask, printed: JSON.stringify(planned.plan) } });
     return { plan: { ...planned.plan, id: planId } };
   }
-  const planned = whyNot(await apiClient.planTerminalWrite(deps.getToken, teamId, ask).catch(refusedAsked), "this team has no matchup week under way");
-  keep(planned.plan.id, leaving(teamId, planned.plan));
+  const planned = whyNot(await apiClient.planTerminalWrite(deps.getToken, teamId, { day, op, tz: viewerZone() }).catch(refusedAsked), "this team has no matchup week under way");
+  keep(planned.plan.id, { ...leaving(teamId, planned.plan), chip: op.kind === "chip" });
   return planned;
 }
 
@@ -300,6 +305,7 @@ async function send(a: Record<string, unknown>, deps: HostDeps): Promise<Sent> {
   try {
     sent = await apiClient.sendTerminalPlan(deps.getToken, teamId, planId);
   } catch (e) {
+    if (kept.chip) chipRead(deps);
     const err = toApiError(e);
     // Refused before anything reached ESPN.
     if (err.status >= 400 && err.status < 500) return { ok: false, message: err.message || userMessage(err), ms: took() };
@@ -308,7 +314,13 @@ async function send(a: Record<string, unknown>, deps: HostDeps): Promise<Sent> {
     throw e;
   }
   if (sent.ok) settle(deps.queryClient, teamId, kept);
+  if (kept.chip) chipRead(deps);
   return sent;
+}
+
+/** After a send of a move Dime proposed, made or not: the AI desk reads its chips again (sent, or still proposed). */
+function chipRead(deps: HostDeps): void {
+  void deps.queryClient.invalidateQueries({ queryKey: aiKeys.user(deps.userId) });
 }
 
 /**

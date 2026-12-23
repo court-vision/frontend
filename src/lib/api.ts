@@ -170,7 +170,7 @@ import type {
   CreateApiKeyResponse,
 } from "@/types/api-keys";
 import type { BreakoutData, BreakoutResponse } from "@/types/breakout";
-import type { MacroAnswer, Plan, PlanOp, Sent, TeamWeek } from "@/lib/terminal-data";
+import type { MacroAnswer, Plan, PlanOp, Sent, TeamWeek, TerminalOp } from "@/lib/terminal-data";
 import type { LivePlayersData, LivePlayersResponse } from "@/types/live";
 import type {
   NotificationPreference,
@@ -278,10 +278,10 @@ interface TerminalMacroAsk {
   tz: string;
 }
 
-/** A write the terminal asks to plan, on the prompt's day (null: today). */
-interface TerminalPlanAsk {
+/** A write the terminal asks to plan, on the prompt's day (null: today; a chip is planned on its own day). */
+interface TerminalPlanAsk<Op = TerminalOp> {
   day: number | null;
-  op: PlanOp;
+  op: Op;
   tz: string;
 }
 
@@ -867,7 +867,7 @@ class ApiClient {
   }
 
   /** What a write would do on the demo team's week after `sent`, and the send that makes it (the demo keeps no plans). */
-  async planSampleTerminalWrite(sent: SampleSent[], body: TerminalPlanAsk, opts?: RequestOptions): Promise<{ plan: Omit<Plan, "id">; sent: SampleSent }> {
+  async planSampleTerminalWrite(sent: SampleSent[], body: TerminalPlanAsk<PlanOp>, opts?: RequestOptions): Promise<{ plan: Omit<Plan, "id">; sent: SampleSent }> {
     const env = await fetchJson<BaseApiResponse<{ plan: Omit<Plan, "id">; sent: SampleSent }>>(`${SAMPLE_WEEK_API}/terminal/plans`, {
       ...opts,
       method: "POST",
