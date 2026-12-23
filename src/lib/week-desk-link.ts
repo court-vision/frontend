@@ -52,6 +52,8 @@ export interface DeskIo {
 export type DeskView = Pick<WeekChoices, "mode" | "view_day">;
 
 export const NO_CHOICES: WeekChoices = { staged: {}, held: [], drops: [], add: null, mode: "espn", view_day: null };
+/** A team with no protected players (and one whose provider can't have them). */
+export const NO_PROTECTED: ReadonlySet<number> = new Set();
 const NO_LOOK: WeekLook = { matchup: false };
 /** The free agents one ask may name (`MAX_NAMED` in the backend's schemas/week_desk.py). */
 const MAX_NAMED = 60;

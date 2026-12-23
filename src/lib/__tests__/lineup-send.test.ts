@@ -11,7 +11,7 @@ import { lineupKeys } from "@/hooks/useLineupEditor";
 import { matchupKeys } from "@/hooks/useMatchup";
 import { ApiError, ROSTER_STALE, ROSTER_WRITE_REJECTED } from "@/lib/api-error";
 import { cancelCatchUp, catchUp, catchUpDelays, catchUpPending } from "@/lib/catch-up-reads";
-import { diff, normalize, type Staged } from "@/lib/lineup-editor";
+import { diff, type Staged } from "@/lib/lineup-editor";
 import type { ApplyLineupMovesData, ApplyLineupMovesRequest, LineupState } from "@/types/lineup-editor";
 import { MOCK_LINEUP_STATE } from "../../__fixtures__/lineupState";
 
@@ -190,7 +190,7 @@ async function send(espn: Espn, staged: Record<number, Staged>) {
   let settled = -1;
   const result: SendResult<SendStep> = await sendLineupDays(steps, {
     board: (day) => boards[day],
-    moves: (day, b) => diff(b, normalize(b, staged[day])),
+    moves: (day, b) => diff(b, staged[day]),
     apply: (_day, b, moves) => writeLineupDay(client, TEAM, (body) => espn.post(body), b, moves),
     refresh: refresh(espn),
     settle: (sent, failed) => {

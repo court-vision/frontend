@@ -13,14 +13,8 @@ import { DESK_DIRS, WEEK_DIR } from "@/lib/terminal";
 import { useUIStore } from "@/stores/useUIStore";
 import { ALL_DESKS, isDeskDemo, WEEK_DESK } from "./routes";
 import type { PageDeps } from "./terminal-host";
-import { contextOf, currentPage, TERMINAL_MIN_H, TERMINAL_MIN_W, TERMINAL_SIDE_ROOM, useSideFits, useTerminal, useTerminalSide, type PageContext } from "./useTerminal";
+import { currentPage, TERMINAL_MIN_H, TERMINAL_MIN_W, TERMINAL_SIDE_ROOM, useSideFits, useTerminal, useTerminalSide, type PageContext } from "./useTerminal";
 import t from "./terminal.module.css";
-
-/**
- * The terminal's own read of a team the shell asks for: loaded only once the pane is open, so the
- * Week desk's queries and sums stay out of every other page's first load.
- */
-const TerminalTeam = dynamic(() => import("@/components/week/terminal-team"), { ssr: false });
 
 /** The emulator and the shell (Rust in Wasm): xterm.js and the module load when the pane first opens. */
 const TerminalScreen = dynamic(() => import("./terminal-screen"), { ssr: false });
@@ -109,9 +103,8 @@ function Pane() {
   const router = useRouter();
   const pathname = usePathname() ?? "";
   const pages = useTerminal((s) => s.pages);
-  const contexts = useTerminal((s) => s.contexts);
-  const reading = useTerminal((s) => s.reading);
   const promptTeam = useTerminal((s) => s.promptTeam);
+  const promptLabel = useTerminal((s) => (s.promptTeam != null ? s.weekLabels[s.promptTeam] : undefined));
   const height = useTerminal((s) => s.height);
   const full = useTerminal((s) => s.full);
   const side = useTerminalSide();
@@ -176,9 +169,8 @@ function Pane() {
     runLine.current = run;
   }, []);
 
-  // The teams the shell asked for: the prompt's, and the last others a command named.
+  // The prompt's team, by its week's label once the shell has read it.
   const nameOf = (id: number) => teams?.find((tm) => tm.id === id)?.name ?? `team ${id}`;
-  const prompt = promptTeam != null ? contextOf(contexts, promptTeam) : null;
 
   // The seam is the handle: drag up (or left, beside the desk) for more pane, down (or right) for less.
   const onGrip = (e: React.PointerEvent<HTMLSpanElement>) => {
@@ -277,9 +269,6 @@ function Pane() {
       onKeyDown={(e) => e.stopPropagation()}
     >
       <span className={t.grip} onPointerDown={onGrip} aria-hidden />
-      {reading.map((id) => (
-        <TerminalTeam key={`${demo ? "demo" : "live"}:${id}`} teamId={id} name={nameOf(id)} demo={demo} />
-      ))}
       <div className={t.head}>
         <span className={t.title}>TERMINAL</span>
         <span className={t.crumbs}>
@@ -307,7 +296,7 @@ function Pane() {
           ) : null}
           {promptTeam != null ? (
             <>
-              reads <b>{prompt?.week?.label ?? (prompt?.failed ? nameOf(promptTeam) : `${nameOf(promptTeam)}…`)}</b>
+              reads <b>{promptLabel ?? nameOf(promptTeam)}</b>
               {" · "}
             </>
           ) : null}

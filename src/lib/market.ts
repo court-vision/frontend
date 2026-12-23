@@ -1,49 +1,11 @@
 /**
  * The week desk's market in the browser: narrowing the list, matching breakout candidates to it, and
- * the days an add can count. What a free agent adds to the week, and who to give up for him, come
+ * the day the one-day search asks for. What a free agent adds to the week, and who to give up for him, come
  * from the server (`fantasy::desk::pool` in the features repo).
  */
 import type { BreakoutCandidateResp } from "@/types/breakout";
-import type { LineupState } from "@/types/lineup-editor";
 import type { StreamerPlayer } from "@/types/streamer";
-import { IR_SLOT_ID } from "./lineup-editor";
-import { etInstant } from "./local-time";
-import type { WeekDay, WeekSource } from "./week-grid";
-
-/** `replaces` for an add that drops nobody (a roster with room). */
-export const NO_DROP = -1;
-
-/**
- * When today's first NBA game tips (epoch ms), off today's board
- * (`first_game_time_et`, the earliest tip on the whole slate, not only the two
- * rosters'); null without today's board or with no games today.
- */
-export function firstTipAt(source: WeekSource, board: LineupState | null): number | null {
-  const today = source.todayIndex;
-  if (today == null || !board || board.nba_date !== source.days[today]?.date) return null;
-  return etInstant(board.nba_date, board.first_game_time_et);
-}
-
-/**
- * The first day an add made now counts: ESPN puts a pickup made after a day's
- * first tip on the next day. Null when today still counts (or the week is ahead).
- * The tip is the slate's first, whoever plays in it, as the backend's
- * `next_day_period` reads it (James, 2026-11-29); a game of either roster's
- * under way or over says so too, should the board lack a tip time.
- */
-export function addsCountFrom(source: WeekSource, board: LineupState | null, now: number = Date.now()): number | null {
-  const today = source.todayIndex;
-  if (today == null) return null;
-  const tip = firstTipAt(source, board);
-  const started =
-    (tip != null && now >= tip) ||
-    [...source.mine, ...source.opponents].some((p) => {
-      const g = p.games[today];
-      return !!g && g.status !== "scheduled";
-    }) ||
-    (board?.players.some((p) => p.game_started) ?? false);
-  return started ? today + 1 : null;
-}
+import type { WeekDay } from "./week-grid";
 
 /**
  * The day the one-day market searches: the day asked for, but never a day already
@@ -55,14 +17,6 @@ export function oneDayTarget(days: ReadonlyArray<Pick<WeekDay, "index" | "kind">
   const first = addFrom ?? days.find((d) => d.kind !== "past")?.index ?? 0;
   const day = Math.max(asked, first);
   return day < days.length ? day : null;
-}
-
-/** Open roster spots: room to add without dropping anyone. */
-export function rosterRoom(board: LineupState | null): number {
-  if (!board) return 0;
-  const spots = board.slots.filter((s) => s.slot_id !== IR_SLOT_ID).reduce((n, s) => n + s.count, 0);
-  const held = board.players.filter((p) => p.lineup_slot_id !== IR_SLOT_ID).length;
-  return Math.max(0, spots - held);
 }
 
 export type PositionFilter = "all" | "PG" | "SG" | "SF" | "PF" | "C";

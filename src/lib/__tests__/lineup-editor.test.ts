@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { assignment, diff, eligibleTargets, formatNbaDate, formatTipTime, gameLabel, moveRole, slotName, slotRows, stage, swapPartner, unstage, validateStaged, type Staged } from "../lineup-editor";
+import { diff, formatNbaDate, moveRole, slotName, type Staged } from "../lineup-editor";
 import type { LineupPlayer, LineupState } from "../../types/lineup-editor";
 
-const PG = 0, SG = 1, SF = 2, G = 5, UT = 11, BE = 12, IR = 13;
+const PG = 0, SG = 1, G = 5, UT = 11, BE = 12, IR = 13;
 
 function player(
   overrides: Partial<LineupPlayer> & {
@@ -89,163 +89,6 @@ const ir = player({
 });
 const STATE = board([pg, sgLocked, g, ut1, ut2, bench, ir]);
 
-const rowsBySlot = (rows: ReturnType<typeof slotRows>, slot: number) =>
-  rows.filter((r) => r.slot_id === slot).map((r) => r.player?.player_id ?? null);
-
-describe("slotRows", () => {
-  test("one row per slot instance, empties last in their group", () => {
-    const rows = slotRows(STATE, {});
-    expect(rows).toHaveLength(8);
-    expect(rowsBySlot(rows, UT)).toEqual([4, 5]);
-    expect(rowsBySlot(rows, BE)).toEqual([6, null]);
-    expect(rows.filter((r) => r.slot_id === BE).map((r) => r.ordinal)).toEqual([0, 1]);
-  });
-
-  test("a swapped-in player takes the vacated ordinal", () => {
-    const staged = stage(STATE, {}, bench.player_id, UT); // swaps with ut1 (no game)
-    const rows = slotRows(STATE, staged);
-    expect(rowsBySlot(rows, UT)).toEqual([6, 5]);
-    expect(rowsBySlot(rows, BE)).toEqual([4, null]);
-  });
-});
-
-describe("eligibleTargets", () => {
-  test("a bench player may take an empty-capacity slot or swap with an unlocked eligible holder", () => {
-    // UT: ut1 can go to BE (anyone can) → swap; G: g can go to BE → swap; SG: locked → no.
-    // IR: he is IR-eligible and IR is full of ir, who is eligible for BE → swap.
-    expect(eligibleTargets(STATE, {}, bench.player_id)).toEqual([G, UT, IR]);
-  });
-
-  test("a locked player has no targets", () => {
-    expect(eligibleTargets(STATE, {}, sgLocked.player_id)).toEqual([]);
-  });
-
-  test("UT → UT is not a target; the bench always is", () => {
-    const targets = eligibleTargets(STATE, {}, ut2.player_id);
-    expect(targets).not.toContain(UT);
-    expect(targets).toContain(BE);
-    // PG holder is eligible for UT → swap allowed; G holder likewise.
-    expect(targets).toEqual([PG, G, BE]);
-  });
-
-  test("IR only when the player is IR-eligible and the IR holder can leave", () => {
-    expect(eligibleTargets(STATE, {}, pg.player_id)).not.toContain(IR); // not IR-eligible
-    const irLockedBoard = board([pg, sgLocked, g, ut1, ut2, bench, { ...ir, locked: true }]);
-    expect(eligibleTargets(irLockedBoard, {}, bench.player_id)).not.toContain(IR);
-    const openIr = board([pg, sgLocked, g, ut1, ut2, bench]);
-    expect(eligibleTargets(openIr, {}, bench.player_id)).toContain(IR);
-  });
-
-  test("IR is not offered to a healthy player, even though ESPN lists it for him", () => {
-    // The production shape: every ESPN roster carries 13 in eligible_slot_ids, so the
-    // slot list alone can't gate IR — validateStaged would refuse what we offered.
-    const healthy = player({
-      player_id: 8, lineup_slot_id: BE, eligible_slot_ids: [SG, G, UT, BE, IR],
-    });
-    const openIr = board([pg, sgLocked, g, ut1, ut2, healthy]);
-    expect(eligibleTargets(openIr, {}, healthy.player_id)).not.toContain(IR);
-    expect(eligibleTargets(openIr, {}, healthy.player_id)).toContain(UT); // his other slots stand
-
-    // Injured, and IR appears — the same board, the same list, ESPN's flag the only change.
-    const hurt = board([pg, sgLocked, g, ut1, ut2, { ...healthy, injured: true, injury_status: "OUT" }]);
-    expect(eligibleTargets(hurt, {}, healthy.player_id)).toContain(IR);
-  });
-
-  test("every target offered would also pass validateStaged", () => {
-    // The two gates must not disagree: an offered slot that validation refuses is a
-    // dead end for the user. Run it on the production shape, where ESPN has listed
-    // slot 13 for every player on the roster.
-    const espnShaped = board(
-      STATE.players.map((p) => ({
-        ...p,
-        eligible_slot_ids: p.eligible_slot_ids.includes(IR)
-          ? p.eligible_slot_ids
-          : [...p.eligible_slot_ids, IR],
-      }))
-    );
-    let checked = 0;
-    for (const p of espnShaped.players.filter((q) => !q.locked)) {
-      for (const slot of eligibleTargets(espnShaped, {}, p.player_id)) {
-        expect(validateStaged(espnShaped, stage(espnShaped, {}, p.player_id, slot))).toEqual([]);
-        checked += 1;
-      }
-    }
-    expect(checked).toBeGreaterThan(0);
-  });
-
-  test("a full slot whose holders are all locked is never a target", () => {
-    const lockedUt = board([
-      pg, sgLocked, g,
-      { ...ut1, locked: true, game_started: true },
-      { ...ut2, locked: true, game_started: true },
-      bench, ir,
-    ]);
-    expect(eligibleTargets(lockedUt, {}, bench.player_id)).not.toContain(UT);
-  });
-
-  test("ESPN's bench is unbounded: a starter can always be benched, even past its slot count", () => {
-    const fullBench = board([
-      pg, sgLocked, g, ut1, ut2,
-      { ...bench, locked: true },
-      player({ player_id: 8, lineup_slot_id: BE, eligible_slot_ids: [UT, BE], locked: true }),
-      ir,
-    ]);
-    expect(eligibleTargets(fullBench, {}, ut2.player_id)).toContain(BE);
-    // A plain move, leaving his spot empty: nobody has to swap up.
-    expect(swapPartner(fullBench, {}, ut2.player_id, BE)).toBeNull();
-    const staged = stage(fullBench, {}, ut2.player_id, BE);
-    expect(staged).toEqual({ 5: BE });
-    expect(validateStaged(fullBench, staged)).toEqual([]);
-  });
-});
-
-describe("stage / unstage", () => {
-  test("into spare capacity stages one move", () => {
-    const staged = stage(STATE, {}, ut1.player_id, BE);
-    expect(staged).toEqual({ 4: BE });
-    expect(diff(STATE, staged)).toEqual([{ player_id: 4, from_slot_id: UT, to_slot_id: BE }]);
-  });
-
-  test("into a full slot swaps with the first unlocked holder eligible for the mover's slot", () => {
-    const staged = stage(STATE, {}, bench.player_id, G);
-    expect(staged).toEqual({ 6: G, 3: BE });
-  });
-
-  test("a two-step chain via successive stages", () => {
-    // bench → UT (ut1 sits), then the benched ut1 → SG? locked. ut1 → G instead (g sits).
-    let staged: Staged = stage(STATE, {}, bench.player_id, UT);
-    expect(staged).toEqual({ 6: UT, 4: BE });
-    staged = stage(STATE, staged, ut2.player_id, G); // ut2 UT → G, g G → UT
-    expect(assignment(STATE, staged).get(5)).toBe(G);
-    expect(assignment(STATE, staged).get(3)).toBe(UT);
-    expect(diff(STATE, staged)).toHaveLength(4);
-    expect(validateStaged(STATE, staged)).toEqual([]);
-  });
-
-  test("staging back onto the server slot clears the entry", () => {
-    const staged = stage(STATE, { 4: BE }, ut1.player_id, UT);
-    expect(staged).toEqual({});
-  });
-
-  test("a no-op or impossible target returns the same staging", () => {
-    const start: Staged = {};
-    expect(stage(STATE, start, ut2.player_id, UT)).toBe(start);
-    expect(stage(STATE, start, sgLocked.player_id, BE)).not.toBe(start); // locked movers are the UI's job…
-    expect(stage(STATE, start, bench.player_id, SG)).toBe(start); // …but a locked holder blocks the swap
-  });
-
-  test("unstage undoes both halves of a swap", () => {
-    const staged = stage(STATE, {}, bench.player_id, UT);
-    expect(unstage(STATE, staged, bench.player_id)).toEqual({});
-    expect(unstage(STATE, staged, ut1.player_id)).toEqual({});
-  });
-
-  test("unstage leaves an unrelated move alone", () => {
-    const staged: Staged = { 4: BE, 6: G, 3: BE };
-    expect(unstage(STATE, staged, ut1.player_id)).toEqual({ 6: G, 3: BE });
-  });
-});
-
 describe("diff ordering", () => {
   test("starts before benchings, with a swap's two moves adjacent", () => {
     const staged: Staged = { 4: BE, 6: UT, 5: BE };
@@ -262,79 +105,9 @@ describe("diff ordering", () => {
   });
 });
 
-describe("validateStaged", () => {
-  test("clean staging has no errors", () => {
-    expect(validateStaged(STATE, stage(STATE, {}, bench.player_id, UT))).toEqual([]);
-  });
-
-  test("over capacity is a slot-level CAPACITY error", () => {
-    const errors = validateStaged(STATE, { 6: UT });
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatchObject({ player_id: null, code: "CAPACITY" });
-    expect(errors[0].message).toContain("UT");
-  });
-
-  test("coming off IR needs a roster spot", () => {
-    // Seven spots off IR (PG SG G UT UT BE BE): six players use them, so one may come off IR.
-    expect(validateStaged(STATE, { 7: BE })).toEqual([]);
-    const full = board([pg, sgLocked, g, ut1, ut2, bench, player({ player_id: 8, lineup_slot_id: BE, eligible_slot_ids: [UT, BE] }), ir]);
-    const errors = validateStaged(full, { 7: BE });
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatchObject({ player_id: null, code: "ROSTER_FULL" });
-    // Swapping him with an injured player keeps the count: fine.
-    expect(validateStaged(full, { 7: BE, 6: IR })).toEqual([]);
-  });
-
-  test("locked and ineligible movers are reported per player, before capacity", () => {
-    const errors = validateStaged(STATE, { 2: BE, 1: SG });
-    expect(errors.map((e) => e.code).sort()).toEqual(["INELIGIBLE", "LOCKED"]);
-    expect(errors.find((e) => e.code === "LOCKED")?.player_id).toBe(2);
-    expect(errors.find((e) => e.code === "INELIGIBLE")?.player_id).toBe(1);
-  });
-
-  test("a suspension keeps a player out of the lineup without opening IR", () => {
-    // ESPN refuses the IR transaction for anyone it does not consider injured, and a
-    // suspended player is unavailable, not injured (mirrors IR_STATUSES on the server).
-    const suspended = player({
-      player_id: 8, lineup_slot_id: BE, eligible_slot_ids: [SG, G, UT, BE, IR],
-      injury_status: "SUSPENSION", has_game_today: false, opponent: null, playable: false,
-    });
-    const openIr = board([pg, sgLocked, g, ut1, ut2, suspended]);
-    const errors = validateStaged(openIr, { 8: IR });
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatchObject({ player_id: 8, code: "INELIGIBLE" });
-    expect(errors[0].message).toContain("injured");
-
-    // ESPN's own flag still decides: a suspended player it also marks injured may go on IR.
-    const hurtBoard = board([pg, sgLocked, g, ut1, ut2, { ...suspended, injured: true }]);
-    expect(validateStaged(hurtBoard, { 8: IR })).toEqual([]);
-  });
-
-  test("ESPN's 14/15 are untouchable", () => {
-    const odd = board([...STATE.players, player({ player_id: 9, lineup_slot_id: 14, eligible_slot_ids: [UT, BE] })]);
-    expect(validateStaged(odd, { 9: BE })).toEqual([
-      { player_id: 9, code: "UNTOUCHABLE_SLOT", message: "That slot cannot be edited" },
-    ]);
-    expect(eligibleTargets(odd, {}, 9)).toEqual([]);
-  });
-});
-
 describe("labels", () => {
-  test("tip times and dates", () => {
-    expect(formatTipTime("19:30")).toBe("7:30 PM");
-    expect(formatTipTime("00:05")).toBe("12:05 AM");
-    expect(formatTipTime("12:00")).toBe("12:00 PM");
-    expect(formatTipTime(null)).toBe("");
-    expect(formatTipTime("19:30", "2026-11-05", { tz: "America/Los_Angeles" })).toBe("4:30 PM");
+  test("NBA dates", () => {
     expect(formatNbaDate("2026-10-20")).toBe("Tue, Oct 20");
     expect(formatNbaDate(null)).toBe("");
-  });
-});
-
-describe("gameLabel compact", () => {
-  test("phone form drops the separator and shortens the meridiem", () => {
-    expect(gameLabel(pg, { compact: true })).toBe("vs LAL 7:30P");
-    expect(gameLabel(pg, { compact: true, date: "2026-11-05", tz: "America/Chicago" })).toBe("vs LAL 6:30P");
-    expect(gameLabel({ has_game_today: true, opponent: "@ BOS", game_time_et: "00:30" }, { compact: true })).toBe("@ BOS 12:30A");
   });
 });

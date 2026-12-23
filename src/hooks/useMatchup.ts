@@ -1,5 +1,4 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { apiClient } from "@/lib/api";
 import { LIVE_TICK, pipelineWriting } from "@/lib/live-beat";
@@ -32,22 +31,6 @@ export const matchupKeys = {
 };
 
 // Hooks
-export function useMatchupQuery(
-  teamId: number | null,
-  avgWindow: AvgWindow = "season",
-  opts: { enabled?: boolean } = {}
-) {
-  const { getToken, isSignedIn } = useAuth();
-
-  return useQuery({
-    queryKey: matchupKeys.detail(teamId!, avgWindow),
-    queryFn: ({ signal }) => apiClient.getMatchup(getToken, teamId!, avgWindow, { signal }),
-    enabled: (opts.enabled ?? true) && !!teamId && isSignedIn === true,
-    staleTime: 1000 * 60 * 2, // 2 minutes - matchup data changes during games
-    refetchOnWindowFocus: true, // Refetch when user returns to tab
-  });
-}
-
 /**
  * The current matchup with tonight's box scores on top. While rostered box
  * scores are being written it reads a second after each write (every 15 s),
@@ -79,41 +62,6 @@ export function useLiveMatchupQuery(teamId: number | null, span: Span | null = n
   });
   // While box scores are written, a pushed line of one of its players reads it (src/lib/live-wire.ts).
   useLiveWire(query.isEnabled && pipelineWriting(query.data?.live_age_ms, query.dataUpdatedAt));
-  return query;
-}
-
-/**
- * Fetches all days in the current matchup period in a single request.
- * One call instead of one per day.
- *
- * After the data loads, each day is seeded into the individual daily query
- * cache so DailyBreakdownPanel gets instant cache hits when the user selects
- * any day.
- */
-export function useWeeklyMatchupQuery(teamId: number | null) {
-  const { getToken, isSignedIn } = useAuth();
-  const queryClient = useQueryClient();
-
-  const query = useQuery({
-    queryKey: matchupKeys.week(teamId!),
-    queryFn: () => apiClient.getWeeklyMatchup(getToken, teamId!),
-    enabled: !!teamId && isSignedIn === true,
-    staleTime: 1000 * 60 * 10, // 10 minutes - same as individual daily queries
-    refetchOnWindowFocus: true,
-  });
-
-  // Seed per-day cache so DailyBreakdownPanel gets instant hits for any date
-  useEffect(() => {
-    if (!query.data || !teamId) return;
-    query.data.days.forEach((day) => {
-      const key = matchupKeys.daily(teamId, day.date);
-      // Only seed if there's no fresher data already cached
-      if (!queryClient.getQueryState(key)?.data) {
-        queryClient.setQueryData(key, day);
-      }
-    });
-  }, [query.data, teamId, queryClient]);
-
   return query;
 }
 

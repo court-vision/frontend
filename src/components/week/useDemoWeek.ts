@@ -2,31 +2,16 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { create } from "zustand";
-import {
-  DEMO_DAYS,
-  DEMO_ROSTER,
-  DEMO_STREAMERS,
-  DEMO_TODAY,
-  demoAssignment,
-  demoBoard,
-  demoPeriod,
-  demoPlan,
-  demoRosterOn,
-  demoSource,
-  demoTransact,
-} from "@/lib/week-demo";
+import { DEMO_ROSTER, DEMO_TODAY, demoAssignment, demoBoard, demoRosterOn, demoTransact } from "@/lib/week-demo";
 import { apiClient } from "@/lib/api";
 import { userMessage } from "@/lib/api-error";
-import { NO_CHOICES } from "@/lib/week-desk-link";
+import { NO_CHOICES, NO_PROTECTED } from "@/lib/week-desk-link";
 import type { LineupMove, LineupState } from "@/types/lineup-editor";
 import type { ScheduledPickup } from "@/types/scheduled-pickup";
 import type { StreamLaneList } from "@/types/stream-lane";
 import type { StreamerPlayer } from "@/types/streamer";
 import type { SampleSent } from "@/types/week-desk";
-import type { DayLineups } from "./useDayBoards";
-import { DEMO_TEAM } from "@/lib/demo-team";
 import type { LineupWrites, RosterWrites } from "./useTeamWrites";
-import { NO_PROTECTED, type TeamCore } from "./useWeekCore";
 
 export { DEMO_TEAM } from "@/lib/demo-team";
 
@@ -35,10 +20,10 @@ type Roster = typeof DEMO_ROSTER;
 /**
  * The demo week as it stands after what was done to it. Its server (`/v1/week/sample`) stores
  * nothing: it works the week out after `sent`, everything sent so far, which goes with every ask.
- * The pickups, lanes and protections are its answer's. The terminal still builds the week here, from
- * the roster after adds and drops and each day's lineup edit (ESPN's carry-forward applied on read).
- * One store, so the Week desk and the terminal (on any desk) change the same week. Kept until the
- * page reloads.
+ * The pickups, lanes and protections are its answer's. The roster after adds and drops and each day's
+ * lineup edit are kept here too, for the boards the demo's writes answer with. One store, so the Week
+ * desk and the terminal (on any desk, through the server's sample routes) change the same week. Kept
+ * until the page reloads.
  */
 interface DemoWeekState {
   /** Oldest first. Its server names a pickup or a lane by its place here, from 1. */
@@ -170,59 +155,4 @@ export function useDemoWrites(): { lineup: LineupWrites; roster: RosterWrites } 
     lineup,
     roster: { transact, transacting, transactError: null, clearTransactError: noop, schedulePickup, scheduling, scheduleError, clearScheduleError },
   };
-}
-
-/**
- * The demo week as a team's core: what the terminal reads of the demo team.
- */
-export function useDemoCore(): { core: TeamCore } {
-  const roster = useDemoWeek((s) => s.roster);
-  const version = useDemoWeek((s) => s.version);
-  const pickups = useDemoWeek((s) => s.pickups);
-  const lanes = useDemoWeek((s) => s.lanes);
-  const protectedIds = useDemoWeek((s) => s.protectedIds);
-  const writes = useDemoWrites();
-
-  // Built from the store, whose every write bumps the version
-  const boards = useMemo(
-    () => DEMO_DAYS.map((d) => (d.index >= DEMO_TODAY ? boardFor(d.index, version) : undefined)),
-    [version]
-  );
-  const source = useMemo(() => demoSource(roster), [roster]);
-  const makeSource = useCallback(() => source, [source]);
-
-  const todayBoard = boards[DEMO_TODAY];
-  const lineup = useMemo<DayLineups>(
-    () => ({
-      boards,
-      todayDay: DEMO_TODAY,
-      boardDate: DEMO_DAYS[DEMO_TODAY]?.date ?? null,
-      periodOf: (day) => demoPeriod(day),
-      loading: false,
-      planToday: async () => demoPlan(todayBoard!),
-      ...writes.lineup,
-    }),
-    [boards, todayBoard, writes.lineup]
-  );
-
-  const rosterIds = useMemo(() => new Set(roster.map((r) => r.id)), [roster]);
-  const streamers = useMemo(() => DEMO_STREAMERS.filter((s) => !rosterIds.has(s.player_id)), [rosterIds]);
-  const pickupList = useMemo(() => ({ pending: pickups, recent: [] }), [pickups]);
-
-  const core: TeamCore = {
-    demo: true,
-    status: "ready",
-    message: null,
-    teamId: DEMO_TEAM.id,
-    makeSource,
-    lineup,
-    ...writes.roster,
-    pickups: pickupList,
-    lanes,
-    protectedIds,
-    streamers,
-    streamersLoading: false,
-    requestStreamers: noop,
-  };
-  return { core };
 }

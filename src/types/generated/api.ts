@@ -3617,6 +3617,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/week/sample/terminal/macros/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Sample Terminal Macro
+         * @description Who one of the terminal's macros names on the sample week, as
+         *     `GET /terminal/{id}/macros/{name}` answers a real team's.
+         */
+        post: operations["post_sample_terminal_macro_v1_week_sample_terminal_macros__name__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/week/sample/terminal/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Sample Terminal Plan
+         * @description What one of the terminal's writes would do on the sample week, as `POST /terminal/{id}/plans`
+         *     answers a real team's, and the send that makes it (`sent`). Nothing is kept: a `y` adds `sent`
+         *     to what the demo has sent, and the next ask refuses it if the week can't take it.
+         */
+        post: operations["post_sample_terminal_plan_v1_week_sample_terminal_plans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/week/sample/terminal/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Sample Terminal Week
+         * @description The terminal's layout of the sample week, as `GET /terminal/{id}/week` answers a real team's
+         *     (team id 1, the app's demo team).
+         */
+        post: operations["post_sample_terminal_week_v1_week_sample_terminal_week_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -14910,6 +14974,99 @@ export interface components {
              */
             sent?: (components["schemas"]["SentLineup"] | components["schemas"]["SentRoster"] | components["schemas"]["SentPickup"] | components["schemas"]["SentCancel"] | components["schemas"]["SentLane"] | components["schemas"]["SentLaneUpdate"] | components["schemas"]["SentLaneStop"] | components["schemas"]["SentProtect"])[];
         };
+        /** SampleTerminalMacroReq */
+        SampleTerminalMacroReq: {
+            /**
+             * Day
+             * @description The day the prompt is in, by index in the week; default today
+             */
+            day?: number | null;
+            /**
+             * N
+             * @description How many `@fa` names; default 10
+             */
+            n?: number | null;
+            /**
+             * Sent
+             * @description What was sent in the demo so far, oldest first
+             */
+            sent?: (components["schemas"]["SentLineup"] | components["schemas"]["SentRoster"] | components["schemas"]["SentPickup"] | components["schemas"]["SentCancel"] | components["schemas"]["SentLane"] | components["schemas"]["SentLaneUpdate"] | components["schemas"]["SentLaneStop"] | components["schemas"]["SentProtect"])[];
+            /**
+             * Tz
+             * @description IANA time zone for tip times (America/Chicago); default ET
+             */
+            tz?: string | null;
+        };
+        /** SampleTerminalPlanData */
+        SampleTerminalPlanData: {
+            /**
+             * Plan
+             * @description What the write does, as the shell prints it (`Plan`), without an id: the sample keeps no plans
+             */
+            plan: {
+                [key: string]: unknown;
+            };
+            /**
+             * Sent
+             * @description What a `y` adds to `sent`: a lineup, roster or pickup send
+             */
+            sent: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * SampleTerminalPlanReq
+         * @description A write the terminal asks to plan on the sample.
+         */
+        SampleTerminalPlanReq: {
+            /**
+             * Day
+             * @description The day the prompt is in, by index in the week; default today
+             */
+            day?: number | null;
+            /** Op */
+            op: components["schemas"]["OpSwap"] | components["schemas"]["OpOne"] | components["schemas"]["OpAdd"];
+            /**
+             * Sent
+             * @description What was sent in the demo so far, oldest first
+             */
+            sent?: (components["schemas"]["SentLineup"] | components["schemas"]["SentRoster"] | components["schemas"]["SentPickup"] | components["schemas"]["SentCancel"] | components["schemas"]["SentLane"] | components["schemas"]["SentLaneUpdate"] | components["schemas"]["SentLaneStop"] | components["schemas"]["SentProtect"])[];
+            /**
+             * Tz
+             * @description IANA time zone for tip times (America/Chicago); default ET
+             */
+            tz?: string | null;
+        };
+        /** SampleTerminalPlanResp */
+        SampleTerminalPlanResp: {
+            data: components["schemas"]["SampleTerminalPlanData"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /** SampleTerminalWeekReq */
+        SampleTerminalWeekReq: {
+            /**
+             * Market
+             * @description Also name the sample's free agents
+             * @default false
+             */
+            market?: boolean;
+            /**
+             * Sent
+             * @description What was sent in the demo so far, oldest first
+             */
+            sent?: (components["schemas"]["SentLineup"] | components["schemas"]["SentRoster"] | components["schemas"]["SentPickup"] | components["schemas"]["SentCancel"] | components["schemas"]["SentLane"] | components["schemas"]["SentLaneUpdate"] | components["schemas"]["SentLaneStop"] | components["schemas"]["SentProtect"])[];
+            /**
+             * Tz
+             * @description IANA time zone for tip times (America/Chicago); default ET
+             */
+            tz?: string | null;
+        };
         /**
          * SampleWeekData
          * @description What never changes about the sample.
@@ -24021,6 +24178,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StreamLanePlanResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_sample_terminal_macro_v1_week_sample_terminal_macros__name__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The macro: fa, worst, out, idle, bench or opp */
+                name: "fa" | "worst" | "out" | "idle" | "bench" | "opp";
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SampleTerminalMacroReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalMacroResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_sample_terminal_plan_v1_week_sample_terminal_plans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SampleTerminalPlanReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleTerminalPlanResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_sample_terminal_week_v1_week_sample_terminal_week_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SampleTerminalWeekReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalWeekResp"];
                 };
             };
             /** @description Validation Error */

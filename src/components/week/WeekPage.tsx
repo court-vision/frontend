@@ -39,9 +39,8 @@ import type { WeekDeskData } from "@/types/week-desk";
 import { useBreakoutStreamersQuery } from "@/hooks/useBreakoutStreamers";
 import { useLatestCallback } from "@/hooks/useLatestCallback";
 import { currentWeek } from "@/lib/past-week";
-import type { DeskIo } from "@/lib/week-desk-link";
+import { NO_PROTECTED, type DeskIo } from "@/lib/week-desk-link";
 import { useLineupWrites, useRosterWrites, type LineupWrites, type RosterWrites } from "./useTeamWrites";
-import { NO_PROTECTED, type TerminalStatus } from "./useWeekCore";
 import { DEMO_TEAM, demoSend, useDemoWeek, useDemoWrites } from "./useDemoWeek";
 import { useWeekDesk, type WeekDesk } from "./useWeekDesk";
 import { WeekTerminal } from "./WeekTerminal";
@@ -49,8 +48,8 @@ import type { WeekView } from "./Chrome";
 import type { WeekPickerModel } from "./WeekPicker";
 import type { MarketMode } from "./Market";
 
-export type { TerminalStatus } from "./useWeekCore";
-export type { TransactOutcome } from "./useTeamWrites";
+/** Where the desk's team stands: its week read, being read, or why it can't be. */
+export type TerminalStatus = "ready" | "loading" | "signed-out" | "no-team" | "error" | "empty";
 
 export type TeamOption = DeskTeam;
 

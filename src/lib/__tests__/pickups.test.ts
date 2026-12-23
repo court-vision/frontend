@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ApiError } from "../api-error";
-import { cancelRefusal, pickupNote, pickupTiming, pickupViews } from "../pickups";
-import { DEMO_DAYS, DEMO_STREAMERS, DEMO_TODAY, demoScheduledPickup, demoSource } from "../week-demo";
+import { cancelRefusal, pickupNote, pickupViews } from "../pickups";
+import { DEMO_DAYS, DEMO_STREAMERS, demoScheduledPickup } from "../week-demo";
 import type { ScheduledPickup } from "@/types/scheduled-pickup";
 
 const camara = DEMO_STREAMERS.find((s) => s.name === "Toumani Camara")!;
@@ -80,30 +80,6 @@ describe("pickupNote", () => {
     expect(pickupNote({ status: "skipped", reason: "dime_paused", seated_slot: null, detail: null })).toBe("Skipped: Dime is paused on this team");
     expect(pickupNote({ status: "skipped", reason: "dime_reserve", seated_slot: null, detail: null })).toBe(
       "Skipped: it would have used the add Dime keeps for you"
-    );
-  });
-});
-
-describe("pickupTiming", () => {
-  const source = demoSource();
-  const mine = (name: string) => source.mine.find((p) => p.name === name)!;
-
-  test("waits for the night into the day when the player dropped plays the day before", () => {
-    // Barnes plays Fri (day 4): a Saturday pickup waits for the rollover.
-    expect(pickupTiming(DEMO_DAYS, 5, mine("Scottie Barnes"), DEMO_TODAY, null)).toBe(
-      "Made overnight into Sat, after Barnes plays Fri"
-    );
-  });
-
-  test("otherwise goes at the day before's first tip-off", () => {
-    // Murray has no game Fri (day 4).
-    expect(pickupTiming(DEMO_DAYS, 5, mine("Keegan Murray"), DEMO_TODAY, null)).toBe("Made at Fri's first tip-off");
-    expect(pickupTiming(DEMO_DAYS, 5, null, DEMO_TODAY, null)).toBe("Made at Fri's first tip-off");
-  });
-
-  test("goes right away for tomorrow once today's games have started", () => {
-    expect(pickupTiming(DEMO_DAYS, DEMO_TODAY + 1, null, DEMO_TODAY, DEMO_TODAY + 1)).toBe(
-      "Made right away: today's games have started"
     );
   });
 });

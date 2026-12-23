@@ -136,14 +136,8 @@ export interface MacroPick {
   note: string;
 }
 
-/** A macro the shell asks the page to work out: `@fa:5` is `{name: "fa", n: 5, word: "@fa:5"}`. */
-export interface MacroAsk {
-  name: string;
-  n: number | null;
-  word: string;
-}
-
-export type MacroAnswer = { picks: MacroPick[]; about: string } | { error: string } | { loading: string };
+/** What a macro names, or why it names nobody (`@out` with nobody out). */
+export type MacroAnswer = { picks: MacroPick[]; about: string } | { error: string };
 
 /** A player in a write's plan. */
 export interface PlanPlayer {
@@ -170,7 +164,7 @@ export interface PlanMove {
 
 /** What a write will do, as the shell prints it above `Send to ESPN? [y/N]`. */
 export interface Plan {
-  /** Set by the host: the send names it. */
+  /** The server's name for it (the demo's is the host's): the send names it. */
   id: number;
   kind: "lineup" | "add" | "drop";
   team: string;
@@ -207,5 +201,3 @@ export type PlanOp =
   | { kind: "add"; fa: number; drop: number | null }
   | { kind: "drop"; p: number };
 
-/** A planned write: what it does, and the send that makes it (or why it can't, or that it waits on a read). */
-export type PlanAnswer = { plan: Omit<Plan, "id">; send: () => Promise<Sent> } | { error: string } | { loading: string };

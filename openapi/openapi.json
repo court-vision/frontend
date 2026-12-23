@@ -30761,6 +30761,357 @@
         "title": "SampleMarketReq",
         "type": "object"
       },
+      "SampleTerminalMacroReq": {
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 14.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day the prompt is in, by index in the week; default today",
+            "title": "Day"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "maximum": 25.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many `@fa` names; default 10",
+            "title": "N"
+          },
+          "sent": {
+            "description": "What was sent in the demo so far, oldest first",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "cancel_pickup": "#/components/schemas/SentCancel",
+                  "lane": "#/components/schemas/SentLane",
+                  "lineup": "#/components/schemas/SentLineup",
+                  "pickup": "#/components/schemas/SentPickup",
+                  "protect": "#/components/schemas/SentProtect",
+                  "roster": "#/components/schemas/SentRoster",
+                  "stop_lane": "#/components/schemas/SentLaneStop",
+                  "unprotect": "#/components/schemas/SentProtect",
+                  "update_lane": "#/components/schemas/SentLaneUpdate"
+                },
+                "propertyName": "do"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SentLineup"
+                },
+                {
+                  "$ref": "#/components/schemas/SentRoster"
+                },
+                {
+                  "$ref": "#/components/schemas/SentPickup"
+                },
+                {
+                  "$ref": "#/components/schemas/SentCancel"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLane"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLaneUpdate"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLaneStop"
+                },
+                {
+                  "$ref": "#/components/schemas/SentProtect"
+                }
+              ]
+            },
+            "maxItems": 200,
+            "title": "Sent",
+            "type": "array"
+          },
+          "tz": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "IANA time zone for tip times (America/Chicago); default ET",
+            "title": "Tz"
+          }
+        },
+        "title": "SampleTerminalMacroReq",
+        "type": "object"
+      },
+      "SampleTerminalPlanData": {
+        "properties": {
+          "plan": {
+            "additionalProperties": true,
+            "description": "What the write does, as the shell prints it (`Plan`), without an id: the sample keeps no plans",
+            "title": "Plan",
+            "type": "object"
+          },
+          "sent": {
+            "additionalProperties": true,
+            "description": "What a `y` adds to `sent`: a lineup, roster or pickup send",
+            "title": "Sent",
+            "type": "object"
+          }
+        },
+        "required": [
+          "plan",
+          "sent"
+        ],
+        "title": "SampleTerminalPlanData",
+        "type": "object"
+      },
+      "SampleTerminalPlanReq": {
+        "description": "A write the terminal asks to plan on the sample.",
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 14.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day the prompt is in, by index in the week; default today",
+            "title": "Day"
+          },
+          "op": {
+            "discriminator": {
+              "mapping": {
+                "add": "#/components/schemas/OpAdd",
+                "bench": "#/components/schemas/OpOne",
+                "drop": "#/components/schemas/OpOne",
+                "start": "#/components/schemas/OpOne",
+                "swap": "#/components/schemas/OpSwap"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OpSwap"
+              },
+              {
+                "$ref": "#/components/schemas/OpOne"
+              },
+              {
+                "$ref": "#/components/schemas/OpAdd"
+              }
+            ],
+            "title": "Op"
+          },
+          "sent": {
+            "description": "What was sent in the demo so far, oldest first",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "cancel_pickup": "#/components/schemas/SentCancel",
+                  "lane": "#/components/schemas/SentLane",
+                  "lineup": "#/components/schemas/SentLineup",
+                  "pickup": "#/components/schemas/SentPickup",
+                  "protect": "#/components/schemas/SentProtect",
+                  "roster": "#/components/schemas/SentRoster",
+                  "stop_lane": "#/components/schemas/SentLaneStop",
+                  "unprotect": "#/components/schemas/SentProtect",
+                  "update_lane": "#/components/schemas/SentLaneUpdate"
+                },
+                "propertyName": "do"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SentLineup"
+                },
+                {
+                  "$ref": "#/components/schemas/SentRoster"
+                },
+                {
+                  "$ref": "#/components/schemas/SentPickup"
+                },
+                {
+                  "$ref": "#/components/schemas/SentCancel"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLane"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLaneUpdate"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLaneStop"
+                },
+                {
+                  "$ref": "#/components/schemas/SentProtect"
+                }
+              ]
+            },
+            "maxItems": 200,
+            "title": "Sent",
+            "type": "array"
+          },
+          "tz": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "IANA time zone for tip times (America/Chicago); default ET",
+            "title": "Tz"
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "title": "SampleTerminalPlanReq",
+        "type": "object"
+      },
+      "SampleTerminalPlanResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SampleTerminalPlanData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "SampleTerminalPlanResp",
+        "type": "object"
+      },
+      "SampleTerminalWeekReq": {
+        "properties": {
+          "market": {
+            "default": false,
+            "description": "Also name the sample's free agents",
+            "title": "Market",
+            "type": "boolean"
+          },
+          "sent": {
+            "description": "What was sent in the demo so far, oldest first",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "cancel_pickup": "#/components/schemas/SentCancel",
+                  "lane": "#/components/schemas/SentLane",
+                  "lineup": "#/components/schemas/SentLineup",
+                  "pickup": "#/components/schemas/SentPickup",
+                  "protect": "#/components/schemas/SentProtect",
+                  "roster": "#/components/schemas/SentRoster",
+                  "stop_lane": "#/components/schemas/SentLaneStop",
+                  "unprotect": "#/components/schemas/SentProtect",
+                  "update_lane": "#/components/schemas/SentLaneUpdate"
+                },
+                "propertyName": "do"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SentLineup"
+                },
+                {
+                  "$ref": "#/components/schemas/SentRoster"
+                },
+                {
+                  "$ref": "#/components/schemas/SentPickup"
+                },
+                {
+                  "$ref": "#/components/schemas/SentCancel"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLane"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLaneUpdate"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLaneStop"
+                },
+                {
+                  "$ref": "#/components/schemas/SentProtect"
+                }
+              ]
+            },
+            "maxItems": 200,
+            "title": "Sent",
+            "type": "array"
+          },
+          "tz": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "IANA time zone for tip times (America/Chicago); default ET",
+            "title": "Tz"
+          }
+        },
+        "title": "SampleTerminalWeekReq",
+        "type": "object"
+      },
       "SampleWeekData": {
         "description": "What never changes about the sample.",
         "properties": {
@@ -47642,6 +47993,151 @@
           }
         },
         "summary": "Post Sample Lane Plan",
+        "tags": [
+          "week"
+        ]
+      }
+    },
+    "/v1/week/sample/terminal/macros/{name}": {
+      "post": {
+        "description": "Who one of the terminal's macros names on the sample week, as\n`GET /terminal/{id}/macros/{name}` answers a real team's.",
+        "operationId": "post_sample_terminal_macro_v1_week_sample_terminal_macros__name__post",
+        "parameters": [
+          {
+            "description": "The macro: fa, worst, out, idle, bench or opp",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "description": "The macro: fa, worst, out, idle, bench or opp",
+              "enum": [
+                "fa",
+                "worst",
+                "out",
+                "idle",
+                "bench",
+                "opp"
+              ],
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleTerminalMacroReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalMacroResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Sample Terminal Macro",
+        "tags": [
+          "week"
+        ]
+      }
+    },
+    "/v1/week/sample/terminal/plans": {
+      "post": {
+        "description": "What one of the terminal's writes would do on the sample week, as `POST /terminal/{id}/plans`\nanswers a real team's, and the send that makes it (`sent`). Nothing is kept: a `y` adds `sent`\nto what the demo has sent, and the next ask refuses it if the week can't take it.",
+        "operationId": "post_sample_terminal_plan_v1_week_sample_terminal_plans_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleTerminalPlanReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SampleTerminalPlanResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Sample Terminal Plan",
+        "tags": [
+          "week"
+        ]
+      }
+    },
+    "/v1/week/sample/terminal/week": {
+      "post": {
+        "description": "The terminal's layout of the sample week, as `GET /terminal/{id}/week` answers a real team's\n(team id 1, the app's demo team).",
+        "operationId": "post_sample_terminal_week_v1_week_sample_terminal_week_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleTerminalWeekReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalWeekResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Sample Terminal Week",
         "tags": [
           "week"
         ]

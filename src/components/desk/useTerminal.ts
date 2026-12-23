@@ -3,27 +3,6 @@
 import { useEffect, useId, useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { MacroAnswer, MacroAsk, PlanAnswer, PlanOp, TeamWeek } from "@/lib/terminal-data";
-import { readingWith } from "@/lib/terminal";
-
-/**
- * One of your teams as the terminal's shell reads it, from the page: its week as data, the players a
- * macro names, and a write's plan. The shell (Rust, in Wasm) asks for a team by id and the pane reads
- * it through the Week desk's own queries (`TerminalTeam`), whatever page is open. The same answers
- * are what the API will serve the `cv` command line.
- */
-export interface TerminalContext {
-  teamId: number;
-  /** Why this team's week can't be read (signed out, an error, no week yet); nothing else is set then. */
-  failed?: string;
-  week?: TeamWeek;
-  /** The players a macro names, for a day of the week (null: the week as a whole). */
-  macro?: (m: MacroAsk, day: number | null) => MacroAnswer;
-  /** What a write would do, and the send that makes it. `day` is the prompt's day; null means today. */
-  plan?: (op: PlanOp, day: number | null) => PlanAnswer;
-  /** The free agents: whether they have been read, and a way to read them (adds and `@fa` need them). */
-  market?: { ready: boolean; load: () => void };
-}
 
 /**
  * What the page on screen tells the terminal. The page never moves the prompt; `nav` moves the
@@ -111,8 +90,6 @@ export function useTerminalSide(): boolean {
 
 /** Where the pane sits: under the desk, hanging from the status line, or down the window's right edge. */
 export type TerminalDock = "bottom" | "right";
-/** Teams the pane keeps reading at once: the prompt's, and the last others a command named. */
-const READING_MAX = 3;
 
 interface TerminalStore {
   open: boolean;
@@ -142,12 +119,10 @@ interface TerminalStore {
   dimeLast: Record<string, number>;
   /** The team the prompt is in, as the shell last said. */
   promptTeam: number | null;
-  /** The teams whose weeks the pane reads for the shell, the prompt's first. */
-  reading: number[];
+  /** Each team's week as the server last laid it out for the shell, by its label ("Paint Beasts · week 4"). */
+  weekLabels: Record<number, string>;
   /** A day `nav` asked for on a week that wasn't on screen yet: its desk turns to it when it opens. */
   pendingDay: { teamId: number; key: string } | null;
-  /** The teams read, by the loaders in the pane. */
-  contexts: Array<{ key: string; ctx: TerminalContext }>;
   /** What the page on screen registered. */
   pages: Array<{ key: string; page: PageContext }>;
   /** The full-pane view open in the shell (`view wemby`): what it shows. Null at the prompt. */
@@ -163,13 +138,11 @@ interface TerminalStore {
   setWidth: (width: number) => void;
   /** What the shell keeps for its next start. */
   keep: (kept: { history: string[]; cwd: string[] | null; dimeLast: Record<string, number> }) => void;
-  /** The prompt moved: its team (if any) is read first from now on. */
+  /** The prompt moved, to a team's folder or out of them. */
   setPrompt: (cwd: string[] | null, teamId: number | null) => void;
-  /** A command named a team: read it beside the prompt's. */
-  read: (teamId: number) => void;
+  /** A team's week was read: the pane's head names it while the prompt is there. */
+  setWeekLabel: (teamId: number, label: string) => void;
   setPendingDay: (pending: { teamId: number; key: string } | null) => void;
-  register: (key: string, ctx: TerminalContext) => void;
-  unregister: (key: string) => void;
   registerPage: (key: string, page: PageContext) => void;
   unregisterPage: (key: string) => void;
   setViewTitle: (title: string | null) => void;
@@ -177,7 +150,7 @@ interface TerminalStore {
 
 /**
  * The terminal pane as the app holds it: open or not, its size, what the shell keeps between visits,
- * the teams it reads and what the page on screen registered. The scrollback and the line being typed
+ * where the prompt is and what the page on screen registered. The scrollback and the line being typed
  * are the shell's and the emulator's (terminal-screen.ts). A store, like the palette's, so the key,
  * the status line, the pane and the desks reach it without a provider between them.
  */
@@ -196,9 +169,8 @@ export const useTerminal = create<TerminalStore>()(
       history: [],
       dimeLast: {},
       promptTeam: null,
-      reading: [],
+      weekLabels: {},
       pendingDay: null,
-      contexts: [],
       pages: [],
       viewTitle: null,
       setOpen: (open) => set((s) => (open ? { open, focusTick: s.focusTick + 1, focusNext: true } : { open, focused: false })),
@@ -211,21 +183,10 @@ export const useTerminal = create<TerminalStore>()(
       setDock: (dock) => set({ dock }),
       setWidth: (width) => set({ width: Math.max(TERMINAL_MIN_W, Math.round(width)) }),
       keep: ({ history, cwd, dimeLast }) => set({ history, cwd, dimeLast }),
-      setPrompt: (cwd, teamId) =>
-        set((s) => ({
-          cwd,
-          promptTeam: teamId,
-          reading: teamId == null ? s.reading : [teamId, ...s.reading.filter((id) => id !== teamId)].slice(0, READING_MAX),
-        })),
-      read: (teamId) =>
-        set((s) => {
-          if (s.reading.includes(teamId)) return s;
-          // The prompt's team stays first; the oldest other one gives way.
-          return { reading: readingWith(s.reading, s.promptTeam, teamId, READING_MAX) };
-        }),
+      setPrompt: (cwd, teamId) => set({ cwd, promptTeam: teamId }),
+      setWeekLabel: (teamId, label) =>
+        set((s) => (s.weekLabels[teamId] === label ? s : { weekLabels: { ...s.weekLabels, [teamId]: label } })),
       setPendingDay: (pendingDay) => set({ pendingDay }),
-      register: (key, ctx) => set((s) => ({ contexts: [...s.contexts.filter((c) => c.key !== key), { key, ctx }] })),
-      unregister: (key) => set((s) => ({ contexts: s.contexts.filter((c) => c.key !== key) })),
       registerPage: (key, page) => set((s) => ({ pages: [...s.pages.filter((c) => c.key !== key), { key, page }] })),
       unregisterPage: (key) => set((s) => ({ pages: s.pages.filter((c) => c.key !== key) })),
       setViewTitle: (viewTitle) => set({ viewTitle }),
@@ -249,30 +210,9 @@ export const useTerminal = create<TerminalStore>()(
   )
 );
 
-/** A team's read, if the pane has it. */
-export function contextOf(contexts: TerminalStore["contexts"], teamId: number): TerminalContext | null {
-  for (let i = contexts.length - 1; i >= 0; i--) if (contexts[i].ctx.teamId === teamId) return contexts[i].ctx;
-  return null;
-}
-
 /** The page on screen, if it registered. */
 export function currentPage(pages: TerminalStore["pages"]): PageContext | null {
   return pages.length ? pages[pages.length - 1].page : null;
-}
-
-/**
- * A team the terminal read, while its loader is mounted. Memoize `ctx`: each new object is a new
- * registration. `null` registers nothing.
- */
-export function useTerminalContext(ctx: TerminalContext | null): void {
-  const key = useId();
-  const register = useTerminal((s) => s.register);
-  const unregister = useTerminal((s) => s.unregister);
-  useEffect(() => {
-    if (!ctx) return;
-    register(key, ctx);
-    return () => unregister(key);
-  }, [key, ctx, register, unregister]);
 }
 
 /**
