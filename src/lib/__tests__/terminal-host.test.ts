@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
 import { answer, type HostDeps } from "@/components/desk/terminal-host";
+import * as demoWeek from "@/components/week/useDemoWeek";
 import { onTerminalDrop } from "@/components/desk/useTerminal";
 import { apiClient } from "@/lib/api";
 import { cancelCatchUp, catchUpPending } from "@/lib/catch-up-reads";
@@ -31,11 +32,11 @@ function addPlan(id: number, scheduled: boolean): Plan {
   };
 }
 
-function deps(queryClient: QueryClient): HostDeps {
+function deps(queryClient: QueryClient, demo = false): HostDeps {
   return {
     push: () => {},
     pathname: "/week",
-    demo: false,
+    demo,
     page: { path: ["week"] } as unknown as HostDeps["page"],
     getToken: async () => "t",
     userId: "u",
@@ -79,5 +80,66 @@ describe("a send the terminal made", () => {
     expect((await planAndSend(addPlan(502, true))).ok.ok).toBe(true);
     expect(dropped).toEqual([]);
     expect(catchUpPending(TEAM)).toBe(false);
+  });
+});
+
+describe("a send with no answer, and plans from another world", () => {
+  const spies: Array<{ mockRestore: () => void }> = [];
+  afterEach(() => {
+    spies.splice(0).forEach((s) => s.mockRestore());
+    cancelCatchUp(TEAM);
+  });
+
+  test("a scheduled pickup whose send went unanswered has the pickups read again, and is not sent again", async () => {
+    const plan = addPlan(601, true);
+    spies.push(spyOn(apiClient, "planTerminalWrite").mockResolvedValue({ data: { plan }, message: "" }));
+    const sendSpy = spyOn(apiClient, "sendTerminalPlan").mockRejectedValue(new Error("network down"));
+    spies.push(sendSpy);
+    const queryClient = new QueryClient();
+    const read = spyOn(queryClient, "invalidateQueries");
+    const d = deps(queryClient);
+    await answer("plan", { teamId: TEAM, day: 3, op: { kind: "add", fa: 77, drop: WEMBY } }, d);
+    const sent = JSON.parse(await answer("send", { id: 601, teamId: TEAM }, d));
+    expect(sent.err).toBeDefined();
+    expect(read.mock.calls.map(([f]) => (f as { queryKey: unknown[] }).queryKey)).toContainEqual(["pickups", TEAM]);
+    expect(JSON.parse(await answer("send", { id: 601, teamId: TEAM }, d)).ok.ok).toBe(false);
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+  });
+
+  test("a signed-in team's plan is never sent from the demo", async () => {
+    const plan = addPlan(602, false);
+    spies.push(spyOn(apiClient, "planTerminalWrite").mockResolvedValue({ data: { plan }, message: "" }));
+    const sendSpy = spyOn(apiClient, "sendTerminalPlan").mockResolvedValue({ ok: true, message: "ESPN made it" });
+    spies.push(sendSpy);
+    await answer("plan", { teamId: TEAM, day: null, op: { kind: "add", fa: 77, drop: WEMBY } }, deps(new QueryClient()));
+    const sent = JSON.parse(await answer("send", { id: 602, teamId: TEAM }, deps(new QueryClient(), true)));
+    expect(sent.ok).toEqual({ ok: false, message: "that plan is gone: run it again" });
+    expect(sendSpy).not.toHaveBeenCalled();
+  });
+
+  test("a demo plan is sent only if the sample still plans it the same at its y", async () => {
+    const { id: _, ...printed } = addPlan(0, false);
+    const sentEntry = { do: "roster" as const, add: 77, drop: WEMBY };
+    const plans = [
+      { plan: printed, sent: sentEntry },
+      { plan: printed, sent: sentEntry },
+      { plan: printed, sent: sentEntry },
+      { plan: { ...printed, gain: 1.4 }, sent: sentEntry },
+    ];
+    const planSpy = spyOn(apiClient, "planSampleTerminalWrite").mockImplementation(async () => plans.shift()!);
+    spies.push(planSpy);
+    const made = spyOn(demoWeek, "demoSendPlanned").mockResolvedValue(undefined);
+    spies.push(made);
+    const d = deps(new QueryClient(), true);
+    const op = { kind: "add", fa: 77, drop: WEMBY };
+    const first = JSON.parse(await answer("plan", { teamId: TEAM, day: null, op }, d)).ok.plan.id;
+    expect(JSON.parse(await answer("send", { id: first, teamId: TEAM }, d)).ok.ok).toBe(true);
+    expect(made).toHaveBeenCalledWith(sentEntry);
+    const second = JSON.parse(await answer("plan", { teamId: TEAM, day: null, op }, d)).ok.plan.id;
+    const late = JSON.parse(await answer("send", { id: second, teamId: TEAM }, d)).ok;
+    expect(late.ok).toBe(false);
+    expect(late.message).toBe("the sample changed since this plan: nothing sent, run it again");
+    expect(made).toHaveBeenCalledTimes(1);
+    expect(planSpy).toHaveBeenCalledTimes(4);
   });
 });

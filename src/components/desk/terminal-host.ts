@@ -76,8 +76,11 @@ interface Kept {
   drop: number | null;
   /** A pickup scheduled for a later day: nothing reaches ESPN until then. */
   scheduled: boolean;
-  sample?: SampleSent;
+  /** In the demo: the send that makes it, and what was asked and printed, to plan it again at its y. */
+  sample?: { sent: SampleSent; ask: PlanAsk; printed: string };
 }
+
+type PlanAsk = { day: number | null; op: PlanOp; tz: string };
 
 /** More games than a team plays: the schedule route's most. */
 const WHOLE_SEASON = 200;
@@ -248,11 +251,11 @@ function keep(planId: number, kept: Kept): void {
 /** What a write would do on the prompt's day: the server keeps it for the send, the demo's is kept here. */
 async function plan(a: Record<string, unknown>, deps: HostDeps): Promise<{ plan: Plan }> {
   const teamId = a.teamId as number;
-  const ask = { day: (a.day as number | null) ?? null, op: a.op as PlanOp, tz: viewerZone() };
+  const ask: PlanAsk = { day: (a.day as number | null) ?? null, op: a.op as PlanOp, tz: viewerZone() };
   if (deps.demo) {
     const planned = await apiClient.planSampleTerminalWrite(await demoSent(), ask).catch(refusedAsked);
     const planId = nextDemoPlan++;
-    keep(planId, { ...leaving(teamId, planned.plan), sample: planned.sent });
+    keep(planId, { ...leaving(teamId, planned.plan), sample: { sent: planned.sent, ask, printed: JSON.stringify(planned.plan) } });
     return { plan: { ...planned.plan, id: planId } };
   }
   const planned = whyNot(await apiClient.planTerminalWrite(deps.getToken, teamId, ask).catch(refusedAsked), "this team has no matchup week under way");
@@ -271,13 +274,18 @@ async function send(a: Record<string, unknown>, deps: HostDeps): Promise<Sent> {
   const teamId = a.teamId as number;
   const kept = plans.get(planId);
   plans.delete(planId);
-  if (!kept || kept.teamId !== teamId) return { ok: false, message: "that plan is gone: run it again" };
+  // A plan is sent only in the world it was made in: one from a signed-in team never goes out from the demo.
+  if (!kept || kept.teamId !== teamId || deps.demo !== (kept.sample != null)) return { ok: false, message: "that plan is gone: run it again" };
   const t0 = performance.now();
   const took = () => Math.round(performance.now() - t0);
   if (kept.sample) {
     const { demoSendPlanned } = await import("@/components/week/useDemoWeek");
     try {
-      await demoSendPlanned(kept.sample);
+      // The sample may have moved since (the Week desk's demo): what is sent is what was printed, or nothing.
+      const again = await apiClient.planSampleTerminalWrite(await demoSent(), kept.sample.ask).catch(() => null);
+      if (!again || JSON.stringify(again.plan) !== kept.sample.printed || JSON.stringify(again.sent) !== JSON.stringify(kept.sample.sent))
+        return { ok: false, message: "the sample changed since this plan: nothing sent, run it again", ms: took() };
+      await demoSendPlanned(kept.sample.sent);
     } catch (e) {
       return { ok: false, message: userMessage(e), ms: took() };
     }
@@ -291,10 +299,24 @@ async function send(a: Record<string, unknown>, deps: HostDeps): Promise<Sent> {
     const err = toApiError(e);
     // Refused before anything reached ESPN.
     if (err.status >= 400 && err.status < 500) return { ok: false, message: err.message || userMessage(err), ms: took() };
+    // No answer: the write may have gone out. Nothing is sent again, but what shows it is read again.
+    reconcile(deps.queryClient, teamId, kept);
     throw e;
   }
   if (sent.ok) settle(deps.queryClient, teamId, kept);
   return sent;
+}
+
+/**
+ * After a send with no answer: the team's scheduled pickups (where a pickup that went out shows, with
+ * its cancel) and, for a write made now, its lineup and roster are read again. Nobody is let go of
+ * on a Week desk: the drop isn't known to have happened.
+ */
+function reconcile(queryClient: QueryClient, teamId: number, kept: Kept): void {
+  void queryClient.invalidateQueries({ queryKey: pickupKeys.team(teamId) });
+  if (kept.scheduled) return;
+  invalidateRoster(queryClient, teamId);
+  void queryClient.invalidateQueries({ queryKey: lineupKeys.state(teamId), exact: true });
 }
 
 /**
