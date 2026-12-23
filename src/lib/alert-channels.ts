@@ -97,7 +97,7 @@ export function cleanPicks(picks: AlertChannels | null | undefined): AlertChanne
 }
 
 /** The way a kind goes for the account: its pick, else its delivery, else email. */
-export function accountChannel(prefs: Pick<NotificationPreference, "channels" | "delivery">, kind: AlertKind): AlertChannel {
+export function accountChannel(prefs: Partial<Pick<NotificationPreference, "channels" | "delivery">>, kind: AlertKind): AlertChannel {
   return cleanPicks(prefs.channels)[kind] ?? prefs.delivery ?? "email";
 }
 

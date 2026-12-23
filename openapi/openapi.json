@@ -24020,6 +24020,96 @@
         "title": "NotificationTeamPreferenceSingleResponse",
         "type": "object"
       },
+      "OpAdd": {
+        "description": "Pick up a free agent, into an open spot or in place of one of your players.",
+        "properties": {
+          "drop": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who leaves for him; null: an open spot",
+            "title": "Drop"
+          },
+          "fa": {
+            "description": "The free agent's ESPN player id",
+            "exclusiveMinimum": 0.0,
+            "title": "Fa",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "add",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "fa"
+        ],
+        "title": "OpAdd",
+        "type": "object"
+      },
+      "OpOne": {
+        "description": "Start one of your players, bench him or drop him.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "start",
+              "bench",
+              "drop"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "p": {
+            "description": "ESPN player id",
+            "exclusiveMinimum": 0.0,
+            "title": "P",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "p"
+        ],
+        "title": "OpOne",
+        "type": "object"
+      },
+      "OpSwap": {
+        "description": "Swap two of your players' slots.",
+        "properties": {
+          "a": {
+            "description": "ESPN player id",
+            "exclusiveMinimum": 0.0,
+            "title": "A",
+            "type": "integer"
+          },
+          "b": {
+            "description": "ESPN player id",
+            "exclusiveMinimum": 0.0,
+            "title": "B",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "swap",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "a",
+          "b"
+        ],
+        "title": "OpSwap",
+        "type": "object"
+      },
       "OverviewAutomation": {
         "properties": {
           "autopilot": {
@@ -34490,6 +34580,135 @@
         "title": "TerminalNewsResp",
         "type": "object"
       },
+      "TerminalPlanData": {
+        "properties": {
+          "plan": {
+            "additionalProperties": true,
+            "description": "What the write does, as the shell prints it (`Plan`); its `id` names it to the send",
+            "title": "Plan",
+            "type": "object"
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "title": "TerminalPlanData",
+        "type": "object"
+      },
+      "TerminalPlanReq": {
+        "description": "A write the shell asks to plan.",
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 14.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day the prompt is in, by index in the week; default today",
+            "title": "Day"
+          },
+          "op": {
+            "discriminator": {
+              "mapping": {
+                "add": "#/components/schemas/OpAdd",
+                "bench": "#/components/schemas/OpOne",
+                "drop": "#/components/schemas/OpOne",
+                "start": "#/components/schemas/OpOne",
+                "swap": "#/components/schemas/OpSwap"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OpSwap"
+              },
+              {
+                "$ref": "#/components/schemas/OpOne"
+              },
+              {
+                "$ref": "#/components/schemas/OpAdd"
+              }
+            ],
+            "title": "Op"
+          },
+          "tz": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "IANA time zone for tip times (America/Chicago); default ET",
+            "title": "Tz"
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "title": "TerminalPlanReq",
+        "type": "object"
+      },
+      "TerminalPlanResp": {
+        "description": "`data`: the plan, kept for its send for 15 minutes.",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TerminalPlanData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "TerminalPlanResp",
+        "type": "object"
+      },
       "TerminalReadResp": {
         "description": "`data`: what the command prints, as `fantasy::terminal::read` lays it out.",
         "properties": {
@@ -34543,6 +34762,83 @@
           "timestamp"
         ],
         "title": "TerminalReadResp",
+        "type": "object"
+      },
+      "TerminalSent": {
+        "description": "How a send went: made (`ok`), or not made and why.",
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "ms": {
+            "description": "How long the send took, in milliseconds",
+            "title": "Ms",
+            "type": "integer"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "message",
+          "ms"
+        ],
+        "title": "TerminalSent",
+        "type": "object"
+      },
+      "TerminalSentResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TerminalSent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "TerminalSentResp",
         "type": "object"
       },
       "TerminalToday": {
@@ -45132,6 +45428,186 @@
         ]
       }
     },
+    "/v1/internal/terminal/{team_id}/plans": {
+      "post": {
+        "description": "What one of the terminal's writes would do on the team's week as ESPN holds it, as the shell\nprints it above `Send to ESPN? [y/N]`: `swap` two players' slots, `start` or `bench` one on\nthe day, `drop` one, `add` a free agent (for an open spot or in place of one of yours; on a\nlater day the prompt is in, a pickup scheduled for that day). Nothing is sent: the plan is\nkept for 15 minutes under its `id` for the send. Reads today's lineup from ESPN again; `add`\nreads the market's search too. A write the week can't take is a 400 TERMINAL_PLAN_REFUSED\nwith the reason as the message; a day the week doesn't have a 400 WEEK_BAD_ASK, a time zone\nthat isn't one a 400 TZ_INVALID.",
+        "operationId": "post_terminal_plan_v1_internal_terminal__team_id__plans_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TerminalPlanReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalPlanResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Post Terminal Plan",
+        "tags": [
+          "week"
+        ]
+      }
+    },
+    "/v1/internal/terminal/{team_id}/plans/{plan_id}": {
+      "delete": {
+        "description": "Let go of a plan that won't be sent. The same answer whether it was kept or not.",
+        "operationId": "delete_terminal_plan_v1_internal_terminal__team_id__plans__plan_id__delete",
+        "parameters": [
+          {
+            "description": "The plan's id, from its plan",
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "description": "The plan's id, from its plan",
+              "exclusiveMaximum": 9007199254740992,
+              "exclusiveMinimum": 0,
+              "title": "Plan Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Terminal Plan",
+        "tags": [
+          "week"
+        ]
+      }
+    },
+    "/v1/internal/terminal/{team_id}/plans/{plan_id}/send": {
+      "post": {
+        "description": "Send a plan to ESPN, once. Its write is planned again on the week read now and made only when\nit comes out the same (a lineup that moved since sends nothing), through the Week desk's own\nwrite paths. Whether it was made is `ok`, with the sentence the shell prints: a refusal,\nESPN's or ours, is `ok` false, never an error status. A plan that is gone (expired, sent,\nforgotten, or not yours) is a 404 TERMINAL_PLAN_GONE.",
+        "operationId": "post_terminal_send_v1_internal_terminal__team_id__plans__plan_id__send_post",
+        "parameters": [
+          {
+            "description": "The plan's id, from its plan",
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "description": "The plan's id, from its plan",
+              "exclusiveMaximum": 9007199254740992,
+              "exclusiveMinimum": 0,
+              "title": "Plan Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalSentResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Post Terminal Send",
+        "tags": [
+          "week"
+        ]
+      }
+    },
     "/v1/internal/terminal/{team_id}/roster": {
       "get": {
         "description": "A side's players in lineup order: each day's game, what each is worth a game, his health and\nwhat is up with him (protected, streamed, leaving for a scheduled pickup).",
@@ -45280,7 +45756,7 @@
     },
     "/v1/internal/terminal/{team_id}/week": {
       "get": {
-        "description": "The terminal's layout of the team's week as ESPN holds it (`TeamWeek`): its days, both sides'\ntotals and each player's cells, what `ls` prints in the pane and in `cv`. A time zone that\nisn't one is a 400 TZ_INVALID.",
+        "description": "The terminal's layout of the team's week as ESPN holds it (`TeamWeek`): its days, both sides'\ntotals and each player's cells, what `ls` prints in the pane and in `cv`. With `market`, the\nfree agents the market lists for the week are among its players (`marketReady`), for an `add`\nto name; they are the market's search, kept for five minutes. A time zone that isn't one is a\n400 TZ_INVALID.",
         "operationId": "get_terminal_week_v1_internal_terminal__team_id__week_get",
         "parameters": [
           {
@@ -45309,6 +45785,18 @@
               ],
               "description": "IANA time zone for tip times (America/Chicago); default ET",
               "title": "Tz"
+            }
+          },
+          {
+            "description": "Also name the free agents the market lists for the week",
+            "in": "query",
+            "name": "market",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also name the free agents the market lists for the week",
+              "title": "Market",
+              "type": "boolean"
             }
           }
         ],

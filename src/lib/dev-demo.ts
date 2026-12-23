@@ -265,8 +265,8 @@ function aggregate(type: string, values: unknown[]): unknown {
 /** Run a request against the demo rows. Mirrors the shape of SQLMate's answer, SQL text included. */
 export function runDemoQuery(req: QueryRequest): QueryResponse {
   const parts = req.query_params;
-  if (!parts.length) return { status: { status: "error", message: "No query parameters provided" } };
-  for (const p of parts) if (!DEMO_ROWS[p.table]) return { status: { status: "error", message: `Table is not available: ${p.table}` } };
+  if (!parts.length) return { status: { status: "error", message: "No query parameters provided" }, table: null };
+  for (const p of parts) if (!DEMO_ROWS[p.table]) return { status: { status: "error", message: `Table is not available: ${p.table}` }, table: null };
 
   // Filter each table, then join each next one to whichever earlier table it relates to.
   let rows: Row[] = DEMO_ROWS[parts[0].table]
@@ -284,7 +284,7 @@ export function runDemoQuery(req: QueryRequest): QueryResponse {
         break;
       }
     }
-    if (!via) return { status: { status: "error", message: `No join path between ${joined.join(", ")} and ${p.table}` } };
+    if (!via) return { status: { status: "error", message: `No join path between ${joined.join(", ")} and ${p.table}` }, table: null };
     const out: Row[] = [];
     for (const l of rows) {
       for (const r of right) {

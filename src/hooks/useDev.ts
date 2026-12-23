@@ -5,7 +5,7 @@ import { toApiError } from "@/lib/api-error";
 import type { HealthBody } from "@/lib/health";
 import { fetchJson } from "@/lib/http";
 import type { OpenApiDoc } from "@/lib/openapi";
-import { deleteTables, getSchema, getTableData, getTables, runVisualQuery, saveTable } from "@/lib/sqlmateClient";
+import { deleteTables, getSchema, getTableData, getTables, runVisualQuery, savedTables, saveTable } from "@/lib/sqlmateClient";
 import type { QueryRequest, QueryResponse, SchemaTable } from "@/types/sqlmate";
 
 /**
@@ -78,8 +78,7 @@ export function useSavedTablesQuery(enabled: boolean = true) {
     queryFn: async () => {
       const token = await getToken();
       if (!token) return [];
-      const res = await getTables(token);
-      return res.tables ?? [];
+      return savedTables(await getTables(token));
     },
     enabled: enabled && isSignedIn === true,
     staleTime: 1000 * 60 * 5,

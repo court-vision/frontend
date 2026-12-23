@@ -3,4 +3,4 @@
 export const CV_TERMINAL_WASM = "/wasm/cv_terminal_bg.947a90d48898.wasm";
 // The commit of court-vision/features it was built from: `build-web.sh --check` there says
 // whether this copy is exactly that commit's build.
-export const CV_TERMINAL_SOURCE = "court-vision/features@78ca70291f0f";
+export const CV_TERMINAL_SOURCE = "court-vision/features@892281413b76";
