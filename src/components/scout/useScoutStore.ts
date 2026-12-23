@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import type { PlayKind } from "@/lib/game-plays";
 import type { LiveSort } from "@/lib/live-rankings";
 import { focusKey, sameFocus, type Focus, type Lens, type PoolSort, type PosFilter, type Window } from "@/lib/scout";
 import type { RankingsScope, RankingsWindow } from "@/types/rankings";
@@ -35,6 +36,8 @@ interface ScoutStore {
   window: Window;
   /** How the pool is scored and shown: the rankings board's controls. */
   pool: PoolConfig;
+  /** The kinds of play a game's play-by-play is narrowed to; none is every play. */
+  playKinds: PlayKind[];
   /** Players and teams kept on the bench, oldest first. */
   pinned: Focus[];
   /** What was opened lately, newest first. */
@@ -42,6 +45,7 @@ interface ScoutStore {
   setLens: (lens: Lens) => void;
   setWindow: (window: Window) => void;
   setPool: (patch: Partial<PoolConfig>) => void;
+  setPlayKinds: (kinds: PlayKind[]) => void;
   togglePin: (focus: Focus) => void;
   unpin: (focus: Focus) => void;
   clearPins: () => void;
@@ -63,8 +67,9 @@ export function migrateScout(persisted: unknown, version: number) {
 
 /**
  * What the Scout desk remembers per browser: the list showing, the stat
- * window, the pool's controls, the bench and the recently opened. The focus
- * itself lives in the URL, so a link opens what it names.
+ * window, the pool's controls, the kinds of play picked, the bench and the
+ * recently opened. The focus itself lives in the URL, so a link opens what it
+ * names.
  */
 export const useScoutStore = create<ScoutStore>()(
   persist(
@@ -72,11 +77,13 @@ export const useScoutStore = create<ScoutStore>()(
       lens: "pool",
       window: "season",
       pool: DEFAULT_POOL,
+      playKinds: [],
       pinned: [],
       recent: [],
       setLens: (lens) => set({ lens }),
       setWindow: (window) => set({ window }),
       setPool: (patch) => set((s) => ({ pool: { ...s.pool, ...patch } })),
+      setPlayKinds: (playKinds) => set({ playKinds }),
       togglePin: (focus) =>
         set((s) => {
           if (!pinnable(focus)) return s;
@@ -95,7 +102,7 @@ export const useScoutStore = create<ScoutStore>()(
       name: "cv.scout",
       version: 4,
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ lens: s.lens, window: s.window, pool: s.pool, pinned: s.pinned, recent: s.recent }),
+      partialize: (s) => ({ lens: s.lens, window: s.window, pool: s.pool, playKinds: s.playKinds, pinned: s.pinned, recent: s.recent }),
       // v2 changed the focus shapes (a night became an overview); anything older is dropped.
       // v3 added the pool's scope (the league score option).
       // v4 added the pool's board (the rest-of-season rankings) and its sort.
