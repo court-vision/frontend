@@ -9,13 +9,15 @@ import { gamesKeys, todaySlatePollMs, useGameDetailQuery, useGamesOnDateQuery } 
 import { useNBATeamLiveGameQuery } from "@/hooks/useNBATeam";
 import { apiClient } from "@/lib/api";
 import { userMessage } from "@/lib/api-error";
+import { BY_FPTS, sortLines, type BoxCol, type BoxSort } from "@/lib/box-sort";
 import { addDays, clockText, dayName, dow, favoured, gameFocus, gameState, gameStatusText, monthDay, nearestTime, periodName, teamInfo, tipText, type Focus } from "@/lib/scout";
 import { etInstant, zoneName } from "@/lib/local-time";
 import { useViewerZone } from "@/hooks/useViewerZone";
-import type { GameDetailData, GameInfo, GameLine, GameScoreSnapshot, InjuredPlayer, NBATeamLiveGameData, TopPerformer } from "@/types/games";
+import type { GameDetailData, GameInfo, GameScoreSnapshot, InjuredPlayer, NBATeamLiveGameData } from "@/types/games";
 import type { LivePlayerData } from "@/types/live";
 import type { RankingsPlayer } from "@/types/rankings";
 import { Block, Skeleton } from "./blocks";
+import { BoxHeads } from "./BoxHeads";
 import { Plays } from "./Plays";
 import dk from "@/components/desk/desk.module.css";
 import s from "./scout.module.css";
@@ -106,7 +108,7 @@ export function SlateOverview({ today, open, live }: { today: string; open: (foc
       </Block>
 
       {live.leaders && live.leaders.length > 0 ? (
-        <Block title="On the floor" note="every player with minutes tonight · by fantasy points">
+        <Block title="On the floor" note="every player with minutes tonight">
           <div className={s.tableWrap}>
             <LeadersTable leaders={live.leaders} open={open} poolById={live.poolById} games={games} date={today} />
           </div>
@@ -263,27 +265,22 @@ export function GameCards({ games, date, open, leaders, poolById }: { games: Gam
   );
 }
 
+const NIGHT_COLS: readonly BoxCol[] = ["min", "pts", "reb", "ast", "stl", "blk", "tov", "fg3m", "fg", "ft", "fpts"];
+const GAME_COLS: readonly BoxCol[] = ["name", "min", "pts", "reb", "ast", "stl", "blk", "tov", "fg", "fpts"];
+
+/** The night's lines, by any column; with `limit`, the first of them. */
 export function LeadersTable({ leaders, open, limit, poolById, games, date }: { leaders: LivePlayerData[]; open: (f: Focus) => void; limit?: number; poolById?: Map<number, RankingsPlayer>; games?: GameInfo[]; date?: string }) {
-  const rows = limit ? leaders.slice(0, limit) : leaders;
+  const [sort, setSort] = useState(BY_FPTS);
+  const rows = useMemo(() => sortLines(leaders, sort).slice(0, limit), [leaders, sort, limit]);
   const gameOf = (id: string) => games?.find((g) => g.game_id === id) ?? null;
   return (
     <table className={s.table}>
       <thead>
         <tr>
-          <th>PLAYER</th>
+          <BoxHeads cols={["name"]} sort={sort} onSort={setSort} />
           <th className={s.text}>TEAM</th>
           <th className={s.text}>GAME</th>
-          <th>MIN</th>
-          <th>PTS</th>
-          <th>REB</th>
-          <th>AST</th>
-          <th>STL</th>
-          <th>BLK</th>
-          <th>TO</th>
-          <th>3PM</th>
-          <th>FG</th>
-          <th>FT</th>
-          <th>FPTS</th>
+          <BoxHeads cols={NIGHT_COLS} sort={sort} onSort={setSort} />
         </tr>
       </thead>
       <tbody>
@@ -338,7 +335,6 @@ export function LeadersTable({ leaders, open, limit, poolById, games, date }: { 
 
 /** A box-score line as both sheets have it: tonight's live read, or a finished game's last one. */
 type BoxLine = Pick<LivePlayerData, "player_id" | "player_name" | "min" | "pts" | "reb" | "ast" | "stl" | "blk" | "tov" | "fgm" | "fga" | "fpts">;
-type Performer = Pick<TopPerformer, "player_id" | "name" | "pts" | "reb" | "ast" | "min">;
 
 interface Sides<T> {
   away: T[];
@@ -352,9 +348,8 @@ interface SheetView {
   totals: { away: number | null; home: number | null };
   history: GameScoreSnapshot[];
   lines: Sides<BoxLine> & { other: BoxLine[] };
-  performers: Sides<Performer> | null;
-  /** Null hides the block: a finished game's injury report is today's, not that night's. */
-  injured: InjuredPlayer[] | null;
+  /** Who may miss it, once each side is read. Null hides the block: the report is of games still to tip. */
+  injured: Sides<InjuredPlayer> | null;
 }
 
 function splitByTeam<T>(lines: T[], teamOf: (line: T) => string | null | undefined, game: GameInfo): Sides<T> & { other: T[] } {
@@ -371,17 +366,11 @@ function splitByTeam<T>(lines: T[], teamOf: (line: T) => string | null | undefin
 /** A finished game: every line, the period line and the margin, as the night ended. */
 function frozenView(data: GameDetailData | null, game: GameInfo): SheetView {
   const lines = splitByTeam(data?.lines ?? [], (l) => l.team, game);
-  const top = (list: GameLine[]): Performer[] =>
-    [...list]
-      .sort((a, b) => b.pts - a.pts)
-      .slice(0, 5)
-      .map((l) => ({ player_id: l.player_id, name: l.player_name, pts: l.pts, reb: l.reb, ast: l.ast, min: l.min }));
   return {
     periods: data && (data.home_periods.length || data.away_periods.length) ? { away: data.away_periods, home: data.home_periods } : null,
     totals: { away: game.away_score ?? null, home: game.home_score ?? null },
     history: data?.score_history ?? [],
     lines,
-    performers: data?.lines.length ? { away: top(lines.away), home: top(lines.home) } : null,
     injured: null,
   };
 }
@@ -409,6 +398,10 @@ export function GameSheet({ date, gameId, today, open, live }: { date: string; g
 
   const detail = useNBATeamLiveGameQuery(isToday && !frozen && listed ? listed.home_team : null);
   const d: NBATeamLiveGameData | null = detail.data && listed && detail.data.game_id === listed.game_id ? detail.data : detail.data && listed && detail.data.home_team === listed.home_team && detail.data.away_team === listed.away_team ? detail.data : null;
+  // Before the tip each side's own read says who may miss it.
+  const toTip = listed != null && gameState(listed.status) === "scheduled";
+  const away = useNBATeamLiveGameQuery(isToday && toTip && listed ? listed.away_team : null).data;
+  const other = away && listed && away.home_team === listed.home_team && away.away_team === listed.away_team ? away : null;
   const liveLines = useMemo(() => (isToday && !frozen && listed?.game_id && live.leaders ? live.leaders.filter((p) => p.game_id === listed.game_id) : []), [isToday, frozen, listed, live.leaders]);
   const view = useMemo<SheetView | null>(() => {
     if (!game) return null;
@@ -418,10 +411,9 @@ export function GameSheet({ date, gameId, today, open, live }: { date: string; g
       totals: { away: d?.away_score ?? game.away_score ?? null, home: d?.home_score ?? game.home_score ?? null },
       history: d?.score_history ?? [],
       lines: splitByTeam(liveLines, (p) => live.poolById.get(p.player_id)?.team, game),
-      performers: d ? { away: d.away_top_performers, home: d.home_top_performers } : null,
-      injured: d ? d.injured_players : null,
+      injured: toTip && d && other ? { away: other.injured_players, home: d.injured_players } : null,
     };
-  }, [game, frozen, ended, d, liveLines, live.poolById]);
+  }, [game, frozen, ended, d, other, toTip, liveLines, live.poolById]);
 
   if (games.isLoading) return <Skeleton rows={8} />;
   if (games.error) return <div className={s.sheetError}>{userMessage(games.error, "Couldn't load this night")}</div>;
@@ -528,7 +520,7 @@ export function GameSheet({ date, gameId, today, open, live }: { date: string; g
       {watched ? plays : null}
 
       {frozen && !unplayed ? (
-        <Block title="On the floor" note={lineCount ? `${lineCount} players · as the game ended · by fantasy points` : undefined}>
+        <Block title="On the floor" note={lineCount ? `${lineCount} players · as the game ended` : undefined}>
           {box.isLoading ? (
             <Skeleton rows={5} className={s.ledgerSkel} />
           ) : box.error ? (
@@ -540,7 +532,7 @@ export function GameSheet({ date, gameId, today, open, live }: { date: string; g
           )}
         </Block>
       ) : isToday && !frozen ? (
-        <Block title="On the floor" note={lineCount ? `${lineCount} players · by fantasy points` : state === "scheduled" ? "lines appear once the game tips" : "no lines on record"}>
+        <Block title="On the floor" note={lineCount ? `${lineCount} players` : state === "scheduled" ? "lines appear once the game tips" : "no lines on record"}>
           {live.leadersLoading ? (
             <Skeleton rows={5} className={s.ledgerSkel} />
           ) : lineCount === 0 ? (
@@ -557,74 +549,58 @@ export function GameSheet({ date, gameId, today, open, live }: { date: string; g
 
       {watched ? null : plays}
 
-      {view.performers || view.injured ? (
-        <div className={s.two}>
-          {view.performers ? (
-            <Block title="Top performers" note={frozen ? "by points" : "from the league feed"}>
-              {view.performers.away.length || view.performers.home.length ? (
-                <div className={s.sides}>
-                  {(
-                    [
-                      [game.away_team, view.performers.away],
-                      [game.home_team, view.performers.home],
-                    ] as const
-                  ).map(([team, list]) => (
-                    <div key={team} className={s.side}>
-                      <div className={`${dk.label} ${s.inline}`} style={{ marginBottom: 4 }}>
-                        <TeamLogo abbrev={team} size={14} />
-                        {team}
-                      </div>
-                      <table className={`${s.table} ${s.tableCompact}`}>
-                        <tbody>
-                          {list.slice(0, 5).map((p) => (
-                            <tr key={p.player_id} className={s.click} onClick={() => open({ kind: "player", id: p.player_id })}>
-                              <td className={s.text}>{p.name}</td>
-                              <td className={s.strong}>{p.pts}</td>
-                              <td>{p.reb}r</td>
-                              <td>{p.ast}a</td>
-                              <td className={s.muted}>{p.min}m</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className={s.blockEmpty}>None yet.</div>
-              )}
-            </Block>
-          ) : null}
-          {view.injured ? (
-            <Block title="Out or doubtful" note={`${view.injured.length}`}>
-              {view.injured.length ? (
-                <table className={`${s.table} ${s.injTable}`}>
-                  <tbody>
-                    {view.injured.map((p) => (
-                      <tr key={p.player_id} className={s.click} onClick={() => open({ kind: "player", id: p.player_id })}>
-                        <td className={s.text}>{p.name}</td>
-                        <td className={s.text} style={{ color: "var(--warn)" }}>
-                          {p.status}
-                        </td>
-                        <td className={`${s.text} ${s.muted}`}>{p.injury_type ?? ""}</td>
-                        <td className={`${s.text} ${s.muted}`}>{p.expected_return ? `back ${p.expected_return}` : ""}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <div className={s.blockEmpty}>Nobody listed.</div>
-              )}
-            </Block>
-          ) : null}
-        </div>
+      {view.injured ? (
+        <Block title="Out or doubtful" note={`${view.injured.away.length + view.injured.home.length}`}>
+          <div className={s.sides}>
+            {(
+              [
+                [game.away_team, view.injured.away],
+                [game.home_team, view.injured.home],
+              ] as const
+            ).map(([team, list]) => (
+              <div key={team} className={s.side}>
+                <SideName team={team} />
+                {list.length ? <OutTable list={list} open={open} /> : <div className={s.blockEmpty}>Nobody listed.</div>}
+              </div>
+            ))}
+          </div>
+        </Block>
       ) : null}
     </div>
   );
 }
 
-/** Each side's lines, away then home, and anyone the sheet cannot place on either. */
+function SideName({ team }: { team: string }) {
+  return (
+    <div className={`${dk.label} ${s.inline}`} style={{ marginBottom: 6 }}>
+      <TeamLogo abbrev={team} size={14} />
+      {team}
+    </div>
+  );
+}
+
+function OutTable({ list, open }: { list: InjuredPlayer[]; open: (f: Focus) => void }) {
+  return (
+    <table className={`${s.table} ${s.injTable}`}>
+      <tbody>
+        {list.map((p) => (
+          <tr key={p.player_id} className={s.click} onClick={() => open({ kind: "player", id: p.player_id })}>
+            <td className={s.text}>{p.name}</td>
+            <td className={s.text} style={{ color: "var(--warn)" }}>
+              {p.status}
+            </td>
+            <td className={`${s.text} ${s.muted}`}>{p.injury_type ?? ""}</td>
+            <td className={`${s.text} ${s.muted}`}>{p.expected_return ? `back ${p.expected_return}` : ""}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** Each side's lines, away then home, both in the order the heads are set to, and anyone the sheet cannot place on either. */
 function Floor({ game, lines, open, unplaced }: { game: GameInfo; lines: SheetView["lines"]; open: (f: Focus) => void; unplaced: string }) {
+  const [sort, setSort] = useState(BY_FPTS);
   return (
     <div className={s.sides}>
       {(
@@ -634,11 +610,8 @@ function Floor({ game, lines, open, unplaced }: { game: GameInfo; lines: SheetVi
         ] as const
       ).map(([team, list]) => (
         <div key={team} className={s.side}>
-          <div className={`${dk.label} ${s.inline}`} style={{ marginBottom: 6 }}>
-            <TeamLogo abbrev={team} size={14} />
-            {team}
-          </div>
-          <LineTable rows={list} open={open} />
+          <SideName team={team} />
+          <LineTable rows={list} open={open} sort={sort} onSort={setSort} />
         </div>
       ))}
       {lines.other.length ? (
@@ -646,33 +619,25 @@ function Floor({ game, lines, open, unplaced }: { game: GameInfo; lines: SheetVi
           <div className={dk.label} style={{ marginBottom: 6 }}>
             Unplaced · {unplaced}
           </div>
-          <LineTable rows={lines.other} open={open} />
+          <LineTable rows={lines.other} open={open} sort={sort} onSort={setSort} />
         </div>
       ) : null}
     </div>
   );
 }
 
-function LineTable({ rows, open }: { rows: BoxLine[]; open: (f: Focus) => void }) {
+function LineTable({ rows, open, sort, onSort }: { rows: BoxLine[]; open: (f: Focus) => void; sort: BoxSort; onSort: (sort: BoxSort) => void }) {
+  const sorted = useMemo(() => sortLines(rows, sort), [rows, sort]);
   if (rows.length === 0) return <div className={s.blockEmpty}>No lines.</div>;
   return (
     <table className={s.table}>
       <thead>
         <tr>
-          <th>PLAYER</th>
-          <th>MIN</th>
-          <th>PTS</th>
-          <th>REB</th>
-          <th>AST</th>
-          <th>STL</th>
-          <th>BLK</th>
-          <th>TO</th>
-          <th>FG</th>
-          <th>FPTS</th>
+          <BoxHeads cols={GAME_COLS} sort={sort} onSort={onSort} />
         </tr>
       </thead>
       <tbody>
-        {rows.map((p) => (
+        {sorted.map((p) => (
           <tr key={p.player_id} className={s.click} onClick={() => open({ kind: "player", id: p.player_id })}>
             <td className={s.text}>
               <span className={s.inline}>
