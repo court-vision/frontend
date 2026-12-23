@@ -2,13 +2,16 @@
  * Finding plays by what they say: every word typed has to be in the play, by
  * its line ("step-back three"), the players in it by their whole names, its
  * team and its quarter ("warriors q4").
+ *
+ * The terminal's `/` finds plays by the same rule, in the features repo
+ * (`terminal/src/shell/find.rs`), with the same tests: change both.
  */
 import type { GamePlay } from "@/types/games";
 import { periodTitle } from "./game-plays";
 import { fold, teamInfo } from "./scout";
 
-/** A word, the apostrophe in it included. */
-const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’]*/gu;
+/** A word, the apostrophe in it included, and an accent that is a character of its own. */
+const WORD = /[\p{L}\p{N}][\p{L}\p{N}\u0300-\u036f'’]*/gu;
 
 /** A word as it is matched: without case, accents or apostrophes. */
 const plain = (word: string): string => fold(word).replace(/['’]/g, "");

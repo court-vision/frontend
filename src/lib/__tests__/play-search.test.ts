@@ -66,6 +66,8 @@ describe("finding plays", () => {
     expect(found("nikola jokic")).toEqual(["missedThree", "board"]);
     expect(found("deaaron")).toEqual(["dunk"]);
     expect(found("de'aaron")).toEqual(["dunk"]);
+    // An accent typed as a character of its own is still inside its word.
+    expect(found("vi\u0301ctor")).toEqual(["hook", "dunk", "stepBack"]);
   });
 
   test("not by a player its line doesn't name: who blocked a miss", () => {
