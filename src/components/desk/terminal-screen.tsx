@@ -106,7 +106,17 @@ async function start(el: HTMLElement): Promise<Screen> {
       write: (codes: string) => term.write(codes),
       call: (kind: string, args: string) =>
         deps
-          ? answer(kind, JSON.parse(args) as Record<string, unknown>, { ...deps, event: (stream, e) => shell.event(stream, JSON.stringify(e)) })
+          ? answer(kind, JSON.parse(args) as Record<string, unknown>, {
+              ...deps,
+              event: (stream, e) => shell.event(stream, JSON.stringify(e)),
+              // A screen reader hears what is written: not the cat's every step, which would also
+              // use up what it is told before the answer comes. In its turn among the writes, so the
+              // cat's last step is past and what follows it is heard.
+              moving: (on) =>
+                term.write("", () => {
+                  term.options.screenReaderMode = !on;
+                }),
+            })
           : Promise.resolve(JSON.stringify({ err: { message: "the pane is closed" } })),
     }
   );
@@ -262,6 +272,12 @@ export default function TerminalScreen({
   useEffect(() => {
     if (ready && focusTick !== mountTick.current) ready.term.focus();
   }, [focusTick, ready]);
+  // The cat greets whoever opened the pane: not a reload, nor another desk the open pane shows on.
+  useEffect(() => {
+    if (!ready || !useTerminal.getState().greetNext) return;
+    useTerminal.getState().greeted();
+    ready.shell.greet();
+  }, [ready]);
   // A line a page asked for: on the prompt, not run. Something in front (a command, a view, a y/N)
   // keeps it, so it is said rather than typed later into whatever comes next.
   const toType = useTerminal((s) => s.toType);
