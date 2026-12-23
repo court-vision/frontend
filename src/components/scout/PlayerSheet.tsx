@@ -12,6 +12,7 @@ import { useEspnMarketLineQuery, useLivePlayerRankQuery, usePlayerProfileQuery, 
 import { useTeamScheduleQuery } from "@/hooks/useTeamSchedule";
 import { formatCategoryValue } from "@/lib/category-format";
 import { userMessage } from "@/lib/api-error";
+import { ordinal } from "@/lib/draft-recap";
 import {
   LINE_COLS,
   ageOn,
@@ -104,12 +105,6 @@ function heightText(h: string | null | undefined): string | null {
   if (!h) return null;
   const m = /^(\d+)-(\d+)$/.exec(h);
   return m ? `${m[1]}′${m[2]}″` : h;
-}
-
-function ordinal(n: number): string {
-  const s = ["th", "st", "nd", "rd"];
-  const v = n % 100;
-  return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
 }
 
 export function PlayerSheet(props: PlayerSheetProps) {

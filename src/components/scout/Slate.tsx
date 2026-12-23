@@ -16,7 +16,7 @@ import { useViewerZone } from "@/hooks/useViewerZone";
 import type { GameDetailData, GameInfo, GameScoreSnapshot, InjuredPlayer, NBATeamLiveGameData } from "@/types/games";
 import type { LivePlayerData } from "@/types/live";
 import type { RankingsPlayer } from "@/types/rankings";
-import { Block, Skeleton } from "./blocks";
+import { Block, Skeleton, Tape } from "./blocks";
 import { BoxHeads } from "./BoxHeads";
 import { Plays } from "./Plays";
 import dk from "@/components/desk/desk.module.css";
@@ -26,20 +26,6 @@ export interface LiveCtx {
   leaders: LivePlayerData[] | undefined;
   leadersLoading: boolean;
   poolById: Map<number, RankingsPlayer>;
-}
-
-function Tape({ ticks }: { ticks: Array<{ label: string; value: React.ReactNode; sub?: React.ReactNode }> }) {
-  return (
-    <div className={s.tape}>
-      {ticks.map((t, i) => (
-        <div key={i} className={s.tick}>
-          <span className={dk.label}>{t.label}</span>
-          <span className={s.tickValue}>{t.value}</span>
-          {t.sub ? <span className={s.tickSub}>{t.sub}</span> : null}
-        </div>
-      ))}
-    </div>
-  );
 }
 
 // ---------------------------------------------------------------------------

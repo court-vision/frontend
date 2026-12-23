@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
 
@@ -80,16 +79,6 @@ export function Facts({ items }: { items: Array<[string, React.ReactNode]> }) {
       ))}
     </div>
   );
-}
-
-/** The clock, ticking every few seconds, for "checked 3 min ago" lines. */
-export function useNow(intervalMs = 15000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(t);
-  }, [intervalMs]);
-  return now;
 }
 
 export function ago(iso: string | null | undefined, now: number): string {

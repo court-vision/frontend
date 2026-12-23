@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
+import { useNow } from "@/hooks/useNow";
 import { toApiError, userMessage } from "@/lib/api-error";
 import {
   YAHOO_ENABLED,
@@ -22,7 +23,6 @@ import type { YahooLeague } from "@/types/yahoo";
 import { AccountTeamList, Rows } from "./AccountTeams";
 import { EspnConnectForm } from "./EspnConnectForm";
 import type { AddTeamModel, AddedTeam } from "./model";
-import { useNow } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
 

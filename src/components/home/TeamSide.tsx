@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, MessagesSquare } from "lucide-react";
 import dk from "@/components/desk/desk.module.css";
 import { pts, shortName, signed, tip } from "@/components/week/format";
+import { ordinal } from "@/lib/draft-recap";
 import { COVER_WORD, STATE_WORD, benchPlaying, nextWord, stageable, untilText, type CountPart, type Duel, type DuelCell, type LastCheckin } from "@/lib/home";
 import { ACTIVITY_DAYS_OPEN, activityDays, linesIn } from "@/lib/home-activity";
 import { diffWords, moveDiff, type MoveGame } from "@/lib/home-moves";
@@ -424,10 +425,4 @@ export function TeamSide({ team, duel, duelLoading, activity, last, now, tz, gam
       {activity ? <Activity team={team} activity={activity} now={now} tz={tz} doors={doors} from={self} /> : null}
     </aside>
   );
-}
-
-export function ordinal(n: number): string {
-  const v = n % 100;
-  if (v >= 11 && v <= 13) return `${n}th`;
-  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 }

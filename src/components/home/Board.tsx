@@ -32,11 +32,12 @@ import {
   type Tier,
   type TierCount,
 } from "@/lib/home";
+import { ordinal } from "@/lib/draft-recap";
 import { diffWords, moveDiff, type MoveDiff, type MoveGame } from "@/lib/home-moves";
 import { localClock, localizeEtClocks, localizeProseClocks, localWeekdayTime } from "@/lib/local-time";
 import type { TeamOverview, TeamsOverviewData } from "@/types/team-overview";
 import { MoveRows } from "./MoveRows";
-import { DoorMarks, Parts, ordinal, stageHint, type Doors } from "./TeamSide";
+import { DoorMarks, Parts, stageHint, type Doors } from "./TeamSide";
 import s from "./home.module.css";
 
 const HOUR = 3_600_000;

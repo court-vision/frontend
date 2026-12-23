@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { useNow } from "@/hooks/useNow";
 import { userMessage } from "@/lib/api-error";
 import { terminalSub } from "@/lib/cv";
 import type { AccountModel } from "./model";
-import { Block, useNow } from "./blocks";
+import { Block } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
 

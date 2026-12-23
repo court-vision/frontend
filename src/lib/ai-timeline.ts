@@ -9,6 +9,7 @@
 import { anyAtAi, pauseLine } from "@/lib/ai-autonomy";
 import { KIND_LABEL, reasonWords, STATE_LABEL } from "@/lib/ai-checkins";
 import { windowOf, windowResult, type Tone } from "@/lib/dime";
+import { addDays } from "@/lib/scout";
 import type {
   AiAsk,
   AiAutopilotTeam,
@@ -46,12 +47,6 @@ export function timelineRows(
   return rows.sort((a, b) => a.at - b.at || RANK[a.kind] - RANK[b.kind]);
 }
 
-/** A YYYY-MM-DD day `n` days on. */
-export function shiftDay(day: string, n: number): string {
-  const [y, m, d] = day.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
-}
-
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** "Fri 11/20" for a YYYY-MM-DD day. */
@@ -62,7 +57,7 @@ export function shortDay(day: string): string {
 
 /** The day switcher's label: "Today · Fri 11/20", "Yesterday · Thu 11/19", or just "Wed 11/18". */
 export function dayLabel(day: string, today: string): string {
-  const near = day === today ? "Today" : day === shiftDay(today, -1) ? "Yesterday" : day === shiftDay(today, 1) ? "Tomorrow" : null;
+  const near = day === today ? "Today" : day === addDays(today, -1) ? "Yesterday" : day === addDays(today, 1) ? "Tomorrow" : null;
   return near ? `${near} · ${shortDay(day)}` : shortDay(day);
 }
 

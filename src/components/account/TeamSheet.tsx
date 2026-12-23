@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Check, Loader2, Minus, RefreshCw, Trash2 } from "lucide-react";
 import { DeskDialog } from "@/components/desk/DeskDialog";
+import { useNow } from "@/hooks/useNow";
 import { polarityGlyph, statLabel, winModeLabel } from "@/lib/category-format";
 import { userMessage } from "@/lib/api-error";
 import {
@@ -25,7 +26,7 @@ import {
 import type { NotificationPreference } from "@/types/notifications";
 import type { LeagueDetail, ScoringPreview, TeamResponseData } from "@/types/team";
 import type { AccountModel } from "./model";
-import { Block, Facts, Skeleton, ago, useNow } from "./blocks";
+import { Block, Facts, Skeleton, ago } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
 

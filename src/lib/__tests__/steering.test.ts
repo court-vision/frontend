@@ -11,9 +11,9 @@ import {
   pinTitle,
   pinsByDay,
   rowHolds,
-  shortDay,
   steerHow,
 } from "../steering";
+import { shortDay } from "../ai-timeline";
 import type { AiHoldChange, AiLaneAction, AiProposalChip, AiSteerAction } from "@/types/ai";
 import type { TeamHold } from "@/types/team-hold";
 

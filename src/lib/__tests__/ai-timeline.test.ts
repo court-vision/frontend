@@ -9,7 +9,6 @@ import {
   didChip,
   pausedLine,
   planNote,
-  shiftDay,
   showsTimeline,
   stateLine,
   timelineRows,
@@ -167,9 +166,7 @@ describe("the user's asks", () => {
 });
 
 describe("days", () => {
-  test("shift across months and name the near ones", () => {
-    expect(shiftDay("2026-11-30", 1)).toBe("2026-12-01");
-    expect(shiftDay("2026-03-01", -1)).toBe("2026-02-28");
+  test("name the near ones", () => {
     expect(dayLabel("2026-11-20", "2026-11-20")).toBe("Today · Fri 11/20");
     expect(dayLabel("2026-11-19", "2026-11-20")).toBe("Yesterday · Thu 11/19");
     expect(dayLabel("2026-11-21", "2026-11-20")).toBe("Tomorrow · Sat 11/21");

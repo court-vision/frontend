@@ -7,17 +7,13 @@ import type { DeskTeam } from "@/components/desk/TeamSwitch";
 import { aiMessage, useAiNotesQuery, useCreateAiNote, useDeleteAiNote, useEditAiNote } from "@/hooks/useAi";
 import { groupNotes, isDue, kindLabel, NOTE_KINDS, NOTE_MAX, retiredLabel } from "@/lib/dime";
 import type { AiNote, AiNoteKind } from "@/types/ai";
-import { DimeView, ViewLoading } from "./DimeView";
+import { DimeView, ViewLoading, shortDate } from "./DimeView";
 import dk from "@/components/desk/desk.module.css";
 import s from "./ai.module.css";
 
 /** Today in ET as YYYY-MM-DD, the day a recheck falls due on. */
 function todayEt(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-}
-
-function shortDate(iso: string): string {
-  return new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 /**

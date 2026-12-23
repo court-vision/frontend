@@ -30,8 +30,8 @@ import type {
   MoveOutcomeList,
 } from "@/types/ai";
 import type { DeskTeam } from "@/components/desk/TeamSwitch";
-import { shiftDay } from "./ai-timeline";
 import { etInstant } from "./local-time";
+import { addDays } from "./scout";
 
 export const AI_DEMO_DATE = "2026-11-19";
 const YESTERDAY = "2026-11-18";
@@ -249,7 +249,7 @@ function quietDay(teamId: number, date: string): AiTimeline {
     team_id: teamId,
     date,
     starts_at: at("03:00", date),
-    ends_at: at("03:00", shiftDay(date, 1)),
+    ends_at: at("03:00", addDays(date, 1)),
     first_tip: tomorrow ? at("19:00", date) : null,
     checkins_on: teamId === AI_DEMO_TEAM,
     checkins: [],

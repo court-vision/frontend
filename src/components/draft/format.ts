@@ -26,12 +26,6 @@ export function seatName(seat: number | null | undefined, mySlot: number | null 
   return seat === mySlot ? "You" : `Seat ${seat}`;
 }
 
-export function ordinal(n: number): string {
-  const s = ["th", "st", "nd", "rd"];
-  const v = n % 100;
-  return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
-}
-
 /** A category value as the board shows it: percentages as .xxx, counts to one place. */
 export function catValue(v: number | null | undefined, isRate: boolean): string {
   if (v == null) return "—";

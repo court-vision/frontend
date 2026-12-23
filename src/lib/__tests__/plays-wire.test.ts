@@ -3,37 +3,11 @@ import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import type { PlaysChange } from "typestry/data-platform";
 import type { GamePlaysData } from "@/types/games";
 import { PlaysWire } from "../plays-wire";
-import { WIRE_GRACE, WIRE_RETRY, type WireSource } from "../wire-stream";
+import { WIRE_GRACE, WIRE_RETRY } from "../wire-stream";
+import { FakeSource } from "../../__fixtures__/fakeSource";
 
 const SPURS = "0022600400";
 const KEY = ["games", "plays", "2026-12-22", SPURS];
-
-class FakeSource implements WireSource {
-  readyState = 0;
-  onopen: ((ev: Event) => unknown) | null = null;
-  onerror: ((ev: Event) => unknown) | null = null;
-  closed = false;
-  private listeners = new Map<string, (ev: MessageEvent) => void>();
-  constructor(readonly url: string) {}
-  addEventListener(type: string, listener: (ev: MessageEvent) => void) {
-    this.listeners.set(type, listener);
-  }
-  close() {
-    this.closed = true;
-    this.readyState = 2;
-  }
-  open() {
-    this.readyState = 1;
-    this.onopen?.(new Event("open"));
-  }
-  emit(type: string, data: unknown) {
-    this.listeners.get(type)?.({ data: typeof data === "string" ? data : JSON.stringify(data) } as MessageEvent);
-  }
-  drop(fatal = false) {
-    this.readyState = fatal ? 2 : 0;
-    this.onerror?.(new Event("error"));
-  }
-}
 
 const plays = (rev: number): GamePlaysData => ({ game_id: SPURS, rev, final: false, plays: [] });
 const change = (rev: number, over: Partial<PlaysChange> = {}): PlaysChange => ({ game_id: SPURS as PlaysChange["game_id"], game_date: "2026-12-22", rev, final: false, plays: [], gone: [], ...over });

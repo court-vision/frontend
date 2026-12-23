@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, Loader2, Terminal, X } from "lucide-react";
 import { ACCOUNT_DESK } from "@/components/desk/routes";
-import { useNow } from "@/components/account/blocks";
+import { useNow } from "@/hooks/useNow";
 import { cvCode, cvPagePath } from "@/lib/cv";
 import { formatRelativeTime } from "@/lib/relative-time";
 import type { CvLogin } from "@/types/cv";

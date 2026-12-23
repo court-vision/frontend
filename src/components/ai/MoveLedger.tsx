@@ -20,7 +20,7 @@ import {
 } from "@/lib/dime";
 import { focusToSearch } from "@/lib/scout";
 import type { MoveOutcome, MoveOutcomePlayer, MoveScope, MoveWindowName } from "@/types/ai";
-import { DimeView, ViewLoading } from "./DimeView";
+import { DimeView, ViewLoading, shortDate } from "./DimeView";
 import dk from "@/components/desk/desk.module.css";
 import s from "./ai.module.css";
 
@@ -29,10 +29,6 @@ const SCOPES: Array<{ id: MoveScope; label: string }> = [
   { id: "league", label: "Whole league" },
 ];
 const WINDOWS: MoveWindowName[] = ["day", "matchup", "two_weeks"];
-
-function shortDate(iso: string): string {
-  return new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
 
 /**
  * Move results ("how moves went"), in the AI desk's main area: the move ledger

@@ -4,10 +4,11 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight, Loader2, Maximize2, MessageSquare, Minimize2, Play, X } from "lucide-react";
 import { toast } from "sonner";
-import { useNow } from "@/components/account/blocks";
 import { SegRail } from "@/components/desk/SegRail";
 import type { DeskTeam } from "@/components/desk/TeamSwitch";
+import { monthDay } from "@/components/week/format";
 import { aiMessage, useAiDecisionVerdict, useAiNotesQuery, useAiTimelineQuery, useRunAiCheckin } from "@/hooks/useAi";
+import { useNow } from "@/hooks/useNow";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import { actionLine } from "@/lib/ai-autonomy";
 import { AREA_LABEL, eventsShown, KIND_LABEL } from "@/lib/ai-checkins";
@@ -20,7 +21,6 @@ import {
   didChip,
   KIND_LETTER,
   planNote,
-  shiftDay,
   SLOT_NOTE,
   stateLine,
   timelineRows,
@@ -28,6 +28,7 @@ import {
 } from "@/lib/ai-timeline";
 import { WINDOW_LABELS, kindLabel } from "@/lib/dime";
 import { localClock, localizeProseClocks } from "@/lib/local-time";
+import { addDays } from "@/lib/scout";
 import type { AiAsk, AiCheckinKind, AiCheckinSlot, AiNote, AiTimelineCall, AiTimelineCheckin, AiVerdict } from "@/types/ai";
 import { ASK_SPEND, AskActions, AskStateChip } from "./Asks";
 import { DimeMemory } from "./DimeNotes";
@@ -174,7 +175,7 @@ function DayView({
     if (!shown || !today || (n > 0 && !canNext)) return;
     // The step names its day: a past day isn't read again, so its `today` can be a day behind after
     // the 3 AM turn, and null (the server's today) would skip a day. Today follows the server
-    onDay(shiftDay(shown, n));
+    onDay(addDays(shown, n));
   };
 
   // [ and ] go a day back and on; up and down walk the check-ins, Enter opens one in the chat
@@ -349,19 +350,14 @@ function DayView({
   );
 }
 
-function shortDate(iso: string): string {
-  const [, m, d] = iso.split("-").map(Number);
-  return `${m}/${d}`;
-}
-
 /** Dime's plan for the team, its newest plan note, on top of the day (memory option 1). */
 function PlanStrip({ note, onNotebook }: { note: AiNote; onNotebook: () => void }) {
   return (
     <div className={s.plan} aria-label="Dime's plan">
       <div className={s.planHead}>
         <span className={dk.label}>{note.author === "user" ? "Your plan" : "Dime's plan"}</span>
-        <span className={dk.sub}>since {shortDate(note.written_on)}</span>
-        {note.recheck_on ? <span className={dk.sub}>· recheck {shortDate(note.recheck_on)}</span> : null}
+        <span className={dk.sub}>since {monthDay(note.written_on)}</span>
+        {note.recheck_on ? <span className={dk.sub}>· recheck {monthDay(note.recheck_on)}</span> : null}
         <span className={dk.spacer} />
         <button type="button" className={dk.ghost} onClick={onNotebook}>
           Notebook

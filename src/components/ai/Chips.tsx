@@ -2,7 +2,8 @@
 
 import { Check, X } from "lucide-react";
 import { changeLabel, chipState, patchChip, type ChipPatch } from "@/lib/ai-proposals";
-import { applyLabel, daySpan, doneLabel, holdTag, holdVerb, isSteering, shortDay, steerHow } from "@/lib/steering";
+import { shortDay } from "@/lib/ai-timeline";
+import { applyLabel, daySpan, doneLabel, holdTag, holdVerb, isSteering, steerHow } from "@/lib/steering";
 import { monthDay, weekdayTime } from "@/components/week/format";
 import { localizeEtClocks } from "@/lib/local-time";
 import { useViewerZone } from "@/hooks/useViewerZone";

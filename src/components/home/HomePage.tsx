@@ -10,6 +10,7 @@ import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { useAiCheckinsQuery, useAiUsageQuery } from "@/hooks/useAi";
 import { useGamesOnDateQuery } from "@/hooks/useGames";
 import { useLiveMatchupQuery } from "@/hooks/useMatchup";
+import { useNow } from "@/hooks/useNow";
 import { useTeamActivityQuery } from "@/hooks/useTeamActivity";
 import { useTeamsOverviewQuery } from "@/hooks/useTeamsOverview";
 import { useViewerZone } from "@/hooks/useViewerZone";
@@ -97,15 +98,6 @@ interface HomeModel {
   useActivity: (team: TeamOverview | null) => ActivityRead | null;
   /** The night's games by NBA team, for a free agent a move picks up; null until the slate is read. */
   useGames: (date: string) => Map<string, MoveGame> | null;
-}
-
-function useNow(everyMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), everyMs);
-    return () => window.clearInterval(id);
-  }, [everyMs]);
-  return now;
 }
 
 /** The picked team's opponent comes from the Week desk's live matchup read, the tips from the day's slate. */

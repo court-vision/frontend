@@ -249,6 +249,7 @@ describe("calendar", () => {
 
   test("day arithmetic crosses months and years", () => {
     expect(addDays("2026-12-30", 3)).toBe("2027-01-02");
+    expect(addDays("2026-11-30", 1)).toBe("2026-12-01");
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
     expect(slateDates("2026-10-20", 1, 2)).toEqual(["2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22"]);
   });

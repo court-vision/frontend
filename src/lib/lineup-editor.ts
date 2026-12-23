@@ -10,6 +10,7 @@
  */
 import { toApiError } from "./api-error";
 import type { LineupMove, LineupState } from "@/types/lineup-editor";
+import type { MoveRole, Staged } from "@/types/week-desk";
 
 // ---------------------------------------------------------------------------
 // Slots
@@ -44,17 +45,8 @@ export function isActiveSlot(id: number): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Staging model
-// ---------------------------------------------------------------------------
-
-/** player_id → slot_id, only for players whose slot differs from the server board. */
-export type Staged = Record<number, number>;
-
-// ---------------------------------------------------------------------------
 // Moves
 // ---------------------------------------------------------------------------
-
-export type MoveRole = "start" | "bench" | "shift";
 
 /** start: bench → active; bench: anything → bench; shift: the rest (active ↔ active, IR moves). */
 export function moveRole(move: Pick<LineupMove, "from_slot_id" | "to_slot_id">): MoveRole {

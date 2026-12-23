@@ -40,3 +40,8 @@ export function ViewLoading() {
     </div>
   );
 }
+
+/** "2026-11-06" as "Nov 6", in the browser's own language. */
+export function shortDate(iso: string): string {
+  return new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}

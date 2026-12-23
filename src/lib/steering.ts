@@ -17,6 +17,7 @@
  * lane routes, the pickup's cancel), which checks the chip and marks it sent.
  * The pure pieces the chip, the hook and the Week desk's hold rows share.
  */
+import { shortDay } from "@/lib/ai-timeline";
 import type { AiProposalChip, AiProposalKind } from "@/types/ai";
 import type { TeamHold, TeamHoldKind, TeamHolds } from "@/types/team-hold";
 
@@ -25,13 +26,6 @@ export const STEERING_KINDS: ReadonlySet<AiProposalKind> = new Set<AiProposalKin
 /** A chip that steers an automation (applied with a button) rather than a move sent from the tray. */
 export function isSteering(chip: Pick<AiProposalChip, "kind">): boolean {
   return STEERING_KINDS.has(chip.kind);
-}
-
-/** "2026-11-06" → "Fri 11/6" (the date alone, no time zone). */
-export function shortDay(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  const dow = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
-  return `${dow} ${m}/${d}`;
 }
 
 /** "Fri 11/6", or "Fri 11/6 to Sun 11/8". */

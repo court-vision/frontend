@@ -1,5 +1,7 @@
 import { localDateTime, localTip, localWeekdayTime, type ClockOpts } from "@/lib/local-time";
 
+export { shortName } from "@/lib/scout";
+
 /** 1795 → "1,795.0"; null → "—". */
 export function pts(n: number | null | undefined): string {
   if (n == null || Number.isNaN(n)) return "—";
@@ -46,16 +48,6 @@ export function periodRange(first: string, last: string): string {
   const month = (d: Date) => d.toLocaleDateString("en-US", { month: "short" });
   const tail = month(f) === month(l) ? `${l.getDate()}` : `${month(l)} ${l.getDate()}`;
   return `${month(f)} ${f.getDate()} – ${tail}`;
-}
-
-const SUFFIXES = new Set(["JR", "JR.", "SR", "SR.", "II", "III", "IV", "V"]);
-
-/** "Jalen Williams" → "J. Williams"; "Jaren Jackson Jr." → "J. Jackson" (suffixes dropped). */
-export function shortName(name: string): string {
-  const parts = name.split(" ").filter(Boolean);
-  while (parts.length > 2 && SUFFIXES.has(parts[parts.length - 1].toUpperCase())) parts.pop();
-  if (parts.length < 2) return name;
-  return `${parts[0][0]}. ${parts.slice(1).join(" ")}`;
 }
 
 /** An instant in the viewer's time: "Wed 7:00 PM" (with `label`, "Wed 7:00 PM CST"). */

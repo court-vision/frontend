@@ -6,7 +6,7 @@
  * with a game, a DTD starter, two bench players with games, and an IR player.
  */
 import type { LineupPlayer, LineupState } from "@/types/lineup-editor";
-import { SLOT_NAMES } from "@/lib/lineup-editor";
+import { SLOT_NAMES, slotName } from "@/lib/lineup-editor";
 
 const PG = 0, SG = 1, SF = 2, PF = 3, C = 4, G = 5, F = 6, UT = 11, BE = 12, IR = 13;
 
@@ -138,3 +138,36 @@ export const MOCK_LINEUP_STATE: LineupState = {
   fetched_at: "2026-10-20T22:30:00Z",
   acquisitions: null,
 };
+
+/** One healthy player with a game tonight, for a board a test builds itself. */
+export function lineupPlayer(
+  overrides: Partial<LineupPlayer> & {
+    player_id: number;
+    lineup_slot_id: number;
+    eligible_slot_ids: number[];
+  }
+): LineupPlayer {
+  return {
+    nba_player_id: null,
+    name: `P${overrides.player_id}`,
+    team: "DEN",
+    lineup_slot: slotName(overrides.lineup_slot_id),
+    eligible_slots: overrides.eligible_slot_ids.map(slotName),
+    injured: false,
+    injury_status: null,
+    default_position_id: null,
+    lineup_locked: false,
+    has_game_today: true,
+    opponent: "vs LAL",
+    game_time_et: "19:30",
+    game_started: false,
+    locked: false,
+    playable: true,
+    avg_points: 30,
+    value_kind: "fpts",
+    value_source: null,
+    live_season: null,
+    live_night: null,
+    ...overrides,
+  };
+}

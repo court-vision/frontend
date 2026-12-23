@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronsDownUp, ChevronsUpDown, PanelBottom, PanelRight, X } from "lucide-react";
+import { PHONE_QUERY } from "@/hooks/usePhone";
 import { useTeamsQuery } from "@/hooks/useTeams";
 import { useDeskAuth } from "@/lib/demo-auth";
 import { DEMO_TEAM } from "@/lib/demo-team";
@@ -45,8 +46,6 @@ export function terminalKeys(keys: Array<[string, string]>, side: boolean): Arra
 /** The terminal's key, beside the palette's, while it is closed or the desk has the keyboard. */
 export const TERMINAL_KEY: [string, string] = ["`", "terminal"];
 
-const PHONE = "(max-width: 767.98px)";
-
 /**
  * The backtick, on every desk: opens the terminal, puts the keyboard in it, and closes it from
  * inside. A field elsewhere keeps its backtick. Phones have no terminal. Mounted once, beside ⌘K.
@@ -58,7 +57,7 @@ export function TerminalKeys() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "`" || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-      if (window.matchMedia(PHONE).matches) return;
+      if (window.matchMedia(PHONE_QUERY).matches) return;
       const el = e.target as HTMLElement | null;
       const inTerminal = !!el?.closest?.("[data-terminal]");
       const typing = !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
@@ -233,7 +232,7 @@ function Pane() {
   useLayoutEffect(() => {
     const root = pane.current?.closest<HTMLElement>("[data-desk-root]");
     if (!root || !side) return;
-    const phone = window.matchMedia(PHONE);
+    const phone = window.matchMedia(PHONE_QUERY);
     const clear = () => {
       delete root.dataset.terminalSide;
       root.style.removeProperty("--terminal-side");
