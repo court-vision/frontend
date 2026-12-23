@@ -52,7 +52,7 @@ import { DailyGrid, type SeatDragApi } from "./DailyGrid";
 import { PhoneDays } from "./PhoneDays";
 import type { TerminalData } from "./WeekPage";
 import { monthDay, shortName, signed, whenTime } from "./format";
-import { shellDays, WEEK_DIR } from "@/lib/terminal";
+import { shellDays } from "@/lib/terminal";
 import { onTerminalDrop, useTerminal, useTerminalPage, type PageContext } from "@/components/desk/useTerminal";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
@@ -477,10 +477,10 @@ export function WeekTerminal({
   const terminalPage = useMemo<PageContext | null>(() => {
     if (hidden) return null;
     if (!pageTeam || !source)
-      return { label: "Week", path: [WEEK_DIR], demo: data.demo, dime: "the Week desk, with no team's week on it", pending: data.status === "loading" };
+      return { label: "Week", path: ["week"], demo: data.demo, dime: "the Week desk, with no team's week on it", pending: data.status === "loading" };
     return {
       label: `${past ? `Week ${source.period} (over)` : "Week"} · ${pageTeam.name} · ${pageDay ? pageDay.label : `week ${source.period}`}`,
-      path: [WEEK_DIR],
+      path: ["week"],
       // The shell names the team's folder; the day the desk is turned to (a finished week's aren't folders).
       team: pageTeam.id,
       day: pageDay && !past ? pageDay.key : undefined,

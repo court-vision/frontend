@@ -9,9 +9,9 @@ import { useTeamsQuery } from "@/hooks/useTeams";
 import { useDeskAuth } from "@/lib/demo-auth";
 import { DEMO_TEAM } from "@/lib/demo-team";
 import { teamName, teamTag } from "@/lib/account";
-import { DESK_DIRS, WEEK_DIR } from "@/lib/terminal";
+import { DESK_DIRS } from "@/lib/terminal";
 import { useUIStore } from "@/stores/useUIStore";
-import { ALL_DESKS, isDeskDemo, WEEK_DESK } from "./routes";
+import { ALL_DESKS, isDeskDemo } from "./routes";
 import type { PageDeps } from "./terminal-host";
 import { currentPage, TERMINAL_MIN_H, TERMINAL_MIN_W, TERMINAL_SIDE_ROOM, useSideFits, useTerminal, useTerminalSide, type PageContext } from "./useTerminal";
 import t from "./terminal.module.css";
@@ -78,7 +78,6 @@ export function TerminalKeys() {
 
 /** A page that told the terminal nothing (Scout, Draft, Team, AI, Account, Developer), by its address. */
 function pageOf(pathname: string): PageContext {
-  if (pathname === WEEK_DESK || pathname.startsWith(`${WEEK_DESK}/`)) return { label: "Week", path: [WEEK_DIR] };
   const desk = DESK_DIRS.find((d) => pathname === d.href || pathname.startsWith(`${d.href}/`));
   const named = ALL_DESKS.find((d) => pathname === d.href || pathname.startsWith(`${d.href}/`));
   return { label: named?.label ?? "this page", path: desk ? [desk.name] : [] };

@@ -3,21 +3,114 @@
  * terminal pane gives it (terminal-screen's themeOf).
  */
 
-/* ---------------------------------------------------------------- ledger */
+/* ---------------------------------------------------------------- the tree */
 
-.row {
-  grid-template-columns: 74px minmax(0, 1fr);
-  min-height: 27px;
+.tree {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 10px 20px 8px;
 }
 
-.rowName {
-  font-family: var(--desk-mono), ui-monospace, monospace;
-  font-size: 11.5px;
-  font-weight: 500;
+.tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.rowAbout {
+.node {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 26px;
+  border-radius: calc(6px * var(--round, 1));
+  color: var(--text-2);
+}
+
+.node:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.nodeOn,
+.nodeOn:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+/* The page that is open has a bar beside it, on the folder's own line. */
+.nodeOn::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: calc(2px * var(--round, 1));
+  background: var(--accent);
+}
+
+.chevron {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 20px;
+  align-self: stretch;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+span.chevron {
+  width: 6px;
+  cursor: default;
+}
+
+.chevron svg {
+  transition: transform 0.12s ease;
+}
+
+.chevron svg[data-open] {
+  transform: rotate(90deg);
+}
+
+.nodeName {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
   min-width: 0;
+  align-self: stretch;
+  padding: 0 8px 0 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.icon {
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+
+.nodeOn .icon {
+  color: var(--accent);
+}
+
+.name {
+  flex-shrink: 0;
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 12px;
+}
+
+.about {
+  min-width: 0;
+  margin-left: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -25,7 +118,148 @@
   color: var(--text-3);
 }
 
+.count {
+  margin-left: auto;
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 10.5px;
+  color: var(--text-3);
+}
+
+/* What is in a folder hangs from its line. */
+.tree .inside {
+  margin-left: 9px;
+  padding-left: 12px;
+  border-left: 1px dashed var(--line-2);
+}
+
+.groupName {
+  padding: 9px 0 3px 6px;
+  font-size: 10.5px;
+  color: var(--text-3);
+}
+
+.foot {
+  margin: 0;
+  padding: 9px 14px 10px;
+  border-top: 1px solid var(--line);
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 11px;
+}
+
+.foot > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 22px;
+}
+
+.foot dt {
+  color: var(--text-3);
+}
+
+.foot dd {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.footLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.footLink:hover {
+  text-decoration: underline;
+}
+
+/* ---------------------------------------------------------------- the path */
+
+.crumbs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  padding: 7px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.path {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: min(100%, 520px);
+  height: 26px;
+  margin: 0;
+  padding: 0 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border: 1px solid var(--line);
+  border-radius: calc(6px * var(--round, 1));
+  background: var(--surface-2);
+  list-style: none;
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.path li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.path button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.path button:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.path [aria-current] {
+  color: var(--text);
+}
+
+.sep {
+  color: var(--text-3);
+}
+
 /* ---------------------------------------------------------------- sheet */
+
+.page {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.eyebrow::before {
+  content: "";
+  width: 18px;
+  height: 1px;
+  background: currentColor;
+}
 
 .usage {
   margin: 0;
@@ -34,7 +268,9 @@
 }
 
 .usage b {
+  font-size: 20px;
   font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .usage em {
@@ -55,6 +291,57 @@
 
 .stands + div {
   margin-top: 12px;
+}
+
+.alsoIn {
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.alsoIn code {
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.commands {
+  display: grid;
+  gap: 18px;
+}
+
+.commands h2 {
+  margin: 0 0 4px;
+}
+
+.commands dl {
+  margin: 0;
+}
+
+.commands dl > div {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 12.5px;
+}
+
+.commands dt button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.commands dt button:hover {
+  text-decoration: underline;
+}
+
+.commands dd {
+  margin: 0;
+  color: var(--text-2);
 }
 
 .guide > * + * {
@@ -243,6 +530,7 @@
 
 /* A phone has no terminal to type in. */
 @media (max-width: 767.98px) {
+  .foot,
   .tryIt {
     display: none;
   }

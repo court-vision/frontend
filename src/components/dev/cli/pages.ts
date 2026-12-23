@@ -3,8 +3,8 @@ import type { Example } from "./examples";
 /**
  * What the CLI docs say about each command beyond its line in the terminal's own table
  * (reference.ts): how it is used, examples, and what goes with it. A command added to the terminal
- * needs a page here and a place in GROUPS; `cli-docs.test.ts` fails until it has both. After a
- * change to an example, `bun scripts/cli-examples.ts <command>` records what it prints.
+ * needs a page here: `cli-docs.test.ts` fails until it has one. After a change to an example,
+ * `bun scripts/cli-examples.ts <command>` records what it prints.
  */
 export interface CommandPage {
   /** The command's name. */
@@ -14,60 +14,61 @@ export interface CommandPage {
   /** What can follow it, where the table's usage line doesn't say enough. */
   takes?: Array<[string, string]>;
   examples?: Example[];
-  /** Commands and guides (`guide:pipes`) that go with it. */
+  /** Pages that go with it: a command, `guide:<id>` or `place:<path>`. */
   see?: string[];
   /** It reads or changes the team the prompt is in: it needs a team's folder. */
   team?: true;
 }
 
-export const GROUPS: ReadonlyArray<{ title: string; commands: string[] }> = [
-  { title: "Look around", commands: ["cd", "ls", "cat", "pwd", "nav"] },
-  { title: "Your team", commands: ["today", "matchup", "roster", "fa", "pickups"] },
-  { title: "Players and games", commands: ["stats", "news", "open", "view", "games", "plays"] },
-  { title: "Change your team", commands: ["auto", "swap", "start", "bench", "ir", "add", "drop", "cancel", "protect", "unprotect"] },
-  { title: "Dime", commands: ["dime"] },
-  { title: "As on any Unix", commands: ["top", "watch", "tail", "who", "mv", "rm", "chmod", "at", "atq", "atrm", "diff", "df", "git", "whereis", "less", "man"] },
-  { title: "The shell", commands: ["help", "macros", "history", "clear", "exit"] },
-  { title: "Only in cv", commands: ["login", "logout", "whoami"] },
-];
-
 export const PAGES: CommandPage[] = [
   // ---- Look around
   {
     id: "cd",
-    body: `Your teams are folders, and so are the days of their week. \`cd\` moves the prompt between them and leaves the page behind it alone; \`nav\` is the one that moves the page.
+    body: `Moves the prompt from folder to folder and leaves the page behind it alone; \`nav\` is the one that moves the page.
 
-The team commands read the folder you are in. In a team's folder they mean the week, or today for a lineup. In a day's folder they mean that day, and so do the moves you make there.`,
+A command is about the folder you are in. In a team's folder it means that team, today. In a day's folder it means that day, and so do the moves you make there.`,
     takes: [
-      ["cd paint-beasts", "a team, from ~"],
-      ["cd thu", "a day of the team's week"],
+      ["cd paint-beasts", "a team, from the top"],
+      ["cd thu", "a day of its week, from the team's folder"],
       ["cd ../sat", "from one day to another"],
+      ["cd ~/paint-beasts/week/thu", "any folder, from anywhere"],
       ["cd ..", "up one"],
-      ["cd", "your teams, the same as cd ~"],
-      ["cd /scout", "a desk, from the top"],
+      ["cd", "the top, the same as cd ~"],
       ["cd -", "where you were before"],
     ],
     examples: [{ line: "cd thu", team: true, says: "Work on Thursday: what you add now is scheduled for it.", out: false }],
-    see: ["ls", "nav", "guide:places"],
+    see: ["ls", "nav", "place:~"],
   },
   {
     id: "ls",
-    body: `In a team's folder \`ls\` lists the week, a day to a row: games left to play, your points and theirs. In a day's folder it lists that day's lineup. \`ls ~\` lists your teams and \`ls /\` the desks.
+    body: `What is in the folder you are in: its files, a line on each, and the folders inside it. A path lists another one without going there. A team's \`week\` is a table, a day to a row.
 
 It lists the players a macro names too, before you use one in a move.`,
     examples: [
-      { line: "ls", team: true, says: "The week." },
-      { line: "ls thu", team: true, says: "One day of it." },
+      { line: "ls", team: true, says: "A team's folder." },
+      { line: "ls week", team: true, says: "Its week." },
+      { line: "ls ~", says: "The top." },
       { line: "ls @fa:5", says: "The five free agents worth the most to your week." },
-      { line: "ls /", says: "The top: your teams, and the desks beside them.", at: [] },
     ],
-    see: ["cat", "cd", "macros"],
+    see: ["cat", "cd", "macros", "place:~"],
   },
   {
     id: "cat",
-    body: `Prints a lineup spot by spot: who is in it, his game, and his points so far or projected. \`cat .\` is wherever the prompt is, \`cat thu\` a day, and \`cat ~/paint-beasts\` a team without going there.`,
-    examples: [{ line: "cat .", team: true, says: "Today's lineup, from a team's folder." }],
-    see: ["ls", "matchup", "diff"],
+    body: `Prints a file. Its name alone does the same, so \`cat\` is mostly for reading another folder's from where you are. What comes after the name goes to the command that prints it: \`cat fa C 5\` is \`fa C 5\`.
+
+Given a folder it prints the lineup: \`cat thu\` a day's, \`cat ~/paint-beasts\` a team's, and \`cat .\` that of wherever you are.`,
+    takes: [
+      ["cat roster", "a file here"],
+      ["cat thu/fa", "one of a day's"],
+      ["cat ~/paint-beasts/matchup", "one of a team's, from anywhere"],
+      ["cat thu", "a day's lineup"],
+      ["cat /bin/swap", "what a command takes, as help swap"],
+    ],
+    examples: [
+      { line: "cat thu", team: true, says: "Thursday's lineup, from the team's folder." },
+      { line: "cat roster | head -5", team: true, says: "It goes through a pipe as anything else does." },
+    ],
+    see: ["ls", "place:paint-beasts/lineup", "guide:pipes"],
   },
   {
     id: "pwd",
@@ -76,7 +77,7 @@ It lists the players a macro names too, before you use one in a move.`,
   },
   {
     id: "nav",
-    body: `\`cd\` moves the prompt, \`nav\` moves the page. On its own it opens where the prompt is: a team's day opens the Week desk on that day. In \`cv\` it opens your browser and prints the address; over SSH it only prints it.
+    body: `\`cd\` moves the prompt, \`nav\` moves the page. On its own it opens where the prompt is: a team's day opens the Week desk on that day, and the top opens Home. In \`cv\` it opens your browser and prints the address; over SSH it only prints it.
 
 From inside a team's folder a desk needs its slash (\`nav /scout\`), as any path from the top does.`,
     examples: [
@@ -325,7 +326,7 @@ When Dime proposes a move, the terminal prints its plan after the answer and ask
   },
   {
     id: "watch",
-    body: `Runs a command again each time the scores change, and prints it in place until ⌃C. It takes the ones the scores change: \`matchup\`, \`games\`, \`who\`, \`roster\`, \`cat\`, \`ls\` and \`today\`. Quote the command when it has a pipe in it.`,
+    body: `Runs a command again each time the scores change, and prints it in place until ⌃C. It takes the ones the scores change: \`matchup\`, \`games\`, \`who\`, \`roster\`, \`lineup\`, \`cat\`, \`ls\` and \`today\`. Quote the command when it has a pipe in it.`,
     examples: [
       { line: 'watch "roster | sort -r fpts | head -3"', team: true, says: "Your three best, kept current." },
       { line: "watch games", out: false },
@@ -410,12 +411,12 @@ A comma or quotes keep a long name whole: \`diff wemby, "shai gilgeous-alexander
   {
     id: "git",
     team: true,
-    body: `\`git log\` is the history of your team: every move made on it, when, and by what (you, your league's app, Dime, a scheduled pickup). \`git log -5\` is the last five. \`git status\` is \`today\`.`,
+    body: `\`git log\` is the team's \`log\`: every move made on it, when, and by what (you, your league's app, Dime, a scheduled pickup). \`git log -5\` is the last five. \`git status\` is \`today\`.`,
     examples: [
       { line: "git log -5", out: false },
       { line: "git status", out: false },
     ],
-    see: ["today", "pickups"],
+    see: ["place:paint-beasts/log", "today", "pickups"],
   },
   {
     id: "whereis",
@@ -430,9 +431,12 @@ A comma or quotes keep a long name whole: \`diff wemby, "shai gilgeous-alexander
   // ---- The shell
   {
     id: "help",
-    body: `Every command with its line, or one command with what it takes. It is the same list as this page's, read from the same table.`,
-    examples: [{ line: "help matchup" }],
-    see: ["macros", "guide:keys"],
+    body: `On its own it is about the folder you are in: the files there and the commands that work on them. \`help --all\` is every command with its line, the Unix names among them, and \`help fa\` is one, with what it takes.`,
+    examples: [
+      { line: "help", team: true, says: "In a team's folder." },
+      { line: "help matchup" },
+    ],
+    see: ["ls", "macros", "guide:keys", "place:bin"],
   },
   {
     id: "macros",

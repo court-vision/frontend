@@ -15,13 +15,14 @@ export function needsTeam({ line, team }: Example): boolean {
   return command != null && [command.name, ...command.stands].some((name) => commandPage(name).team);
 }
 
-/** A `see` entry as what it opens: `guide:pipes`, or a command's name. */
+/** A `see` entry as what it opens: `guide:pipes`, `place:paint-beasts/lineup`, or a command's name. */
 export function linked(to: string): CliSelection {
-  return to.startsWith("guide:") ? { kind: "guide", id: to.slice("guide:".length) } : { kind: "command", id: to };
+  const [, kind, id] = /^(guide|place):(.+)$/.exec(to) ?? [];
+  return kind ? { kind: kind as "guide" | "place", id } : { kind: "command", id: to };
 }
 
 /** Whether every word of the filter is somewhere in the text. */
-function has(text: string, q: string): boolean {
+export function has(text: string, q: string): boolean {
   return q
     .toLowerCase()
     .split(/\s+/)

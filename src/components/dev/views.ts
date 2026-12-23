@@ -18,9 +18,9 @@ export function nextView(view: DevView, step: 1 | -1): DevView {
   return VIEWS[(i + step + VIEWS.length) % VIEWS.length].id;
 }
 
-/** What is open in the CLI docs: a command's page or a guide. */
+/** What is open in the CLI docs: a command's page, a guide, or a place in the terminal's folders by its path (`paint-beasts/week`). */
 export interface CliSelection {
-  kind: "command" | "guide";
+  kind: "command" | "guide" | "place";
   id: string;
 }
 
@@ -28,9 +28,9 @@ export interface CliSelection {
 export const CLI_START: CliSelection = { kind: "guide", id: "start" };
 
 /** Its part of the URL, as `devInitial` reads it back; none for where the docs open. A command and a guide may share a name (`start`). */
-export function cliParam({ kind, id }: CliSelection): [name: "c" | "g", value: string] | null {
+export function cliParam({ kind, id }: CliSelection): [name: "c" | "g" | "p", value: string] | null {
   if (kind === CLI_START.kind && id === CLI_START.id) return null;
-  return [kind === "guide" ? "g" : "c", id];
+  return [kind === "guide" ? "g" : kind === "place" ? "p" : "c", id];
 }
 
 export interface DevInitial {
@@ -40,14 +40,15 @@ export interface DevInitial {
   cli: CliSelection | null;
 }
 
-/** What the URL asks the desk to open: `?view=`, `?op=<method:path>`, `?g=<guide>`; in the CLI docs `?c=<command>` or `?g=<guide>`. */
+/** What the URL asks the desk to open: `?view=`, `?op=<method:path>`, `?g=<guide>`; in the CLI docs `?c=<command>`, `?g=<guide>` or `?p=<path>`. */
 export function devInitial(params: Record<string, string | string[] | undefined>): DevInitial {
   const view = isView(params.view) ? params.view : "overview";
   const said = (v: string | string[] | undefined) => (typeof v === "string" && v ? v : null);
   const guide = said(params.g);
   if (view === "cli") {
     const command = said(params.c);
-    return { view, op: null, guide: null, cli: command ? { kind: "command", id: command } : guide ? { kind: "guide", id: guide } : null };
+    const place = said(params.p);
+    return { view, op: null, guide: null, cli: command ? { kind: "command", id: command } : guide ? { kind: "guide", id: guide } : place ? { kind: "place", id: place } : null };
   }
   return { view, op: said(params.op), guide, cli: null };
 }

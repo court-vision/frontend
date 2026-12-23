@@ -10,8 +10,6 @@ export interface Example {
   before?: string[];
   /** Keys pressed after it (an answer to its question, a view's own keys): the recording keeps the question. */
   keys?: string[];
-  /** Where the prompt is; the demo's team when it isn't said. */
-  at?: string[];
   /** It needs a team's folder though its command doesn't always (`view matchup`): see `needsTeam`. */
   team?: true;
   /** It takes the whole screen (`view`): the recording is that screen. */
@@ -36,12 +34,11 @@ export interface Recorded {
   screen: Line[];
 }
 
-/** An example's name in `examples.json`: its line, with where it ran and what came around it. */
+/** An example's name in `examples.json`: its line, with what came around it. */
 export function exampleKey(ex: Example): string {
-  const at = ex.at ? `/${ex.at.join("/")} ` : "";
   const before = ex.before?.length ? `${ex.before.join(" ; ")} ; ` : "";
   const keys = ex.keys?.length ? ` ${JSON.stringify(ex.keys)}` : "";
-  return `${at}${before}${ex.line}${keys}`;
+  return `${before}${ex.line}${keys}`;
 }
 
 const SCREENS = (recorded as { screens: Record<string, Recorded> }).screens;

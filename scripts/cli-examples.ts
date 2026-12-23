@@ -5,7 +5,7 @@
  * command prints, not what someone remembers it printing.
  *
  *   bun scripts/cli-examples.ts                  every example, on the public API
- *   bun scripts/cli-examples.ts fa matchup       only those pages' (the rest stay as they are)
+ *   bun scripts/cli-examples.ts fa paint-beasts  only those pages' (the rest stay as they are)
  *   bun scripts/cli-examples.ts --print "ls ~"   one line, printed here; nothing is written
  *
  * Run it again when a command's words or layout change (after features/terminal/build-web.sh) and
@@ -20,6 +20,8 @@ import { answer, type HostDeps } from "@/components/desk/terminal-host";
 import { exampleKey, type Example, type Line, type Recorded, type Span } from "@/components/dev/cli/examples";
 import { GUIDES, guideExamples } from "@/components/dev/cli/guides";
 import { PAGES } from "@/components/dev/cli/pages";
+import { PLACES, placeExamples } from "@/components/dev/cli/places";
+import { TEAM } from "@/components/dev/cli/tree";
 import { useDemoWeek } from "@/components/week/useDemoWeek";
 import { initSync, WebShell } from "@/lib/cv-terminal/cv_terminal";
 import { CV_TERMINAL_WASM } from "@/lib/cv-terminal/wasm";
@@ -27,8 +29,6 @@ import { DEMO_TEAM } from "@/lib/demo-team";
 
 const ROOT = join(import.meta.dir, "..");
 const OUT = join(ROOT, "src/components/dev/cli/examples.json");
-/** The team's folder, where an example starts unless it says otherwise. */
-const TEAM_DIR = ["week", "paint-beasts"];
 const COLS = 84;
 const ROWS = 80;
 /** A view draws the screen it is given: this many rows of it. */
@@ -75,7 +75,7 @@ async function record(ex: Example): Promise<Recorded> {
   let changed = Date.now();
   const touch = () => (changed = Date.now());
   const shell: WebShell = new WebShell(
-    JSON.stringify({ cols, rows, origin: "https://www.courtvision.dev", history: [], cwd: ex.at ?? TEAM_DIR, dimeLast: {}, home: "pane", tzOffset: -new Date().getTimezoneOffset(), tzName: "Central" }),
+    JSON.stringify({ cols, rows, origin: "https://www.courtvision.dev", history: [], cwd: [TEAM], dimeLast: {}, home: "pane", tzOffset: -new Date().getTimezoneOffset(), tzName: "Central" }),
     {
       write: (codes: string) => {
         touch();
@@ -175,8 +175,12 @@ async function main() {
     }
     return;
   }
-  const asked = (p: { id: string }) => args.length === 0 || args.includes(p.id);
-  const all = [...PAGES.filter(asked).flatMap((p) => p.examples ?? []), ...GUIDES.filter(asked).flatMap(guideExamples)];
+  const asked = (id: string) => args.length === 0 || args.includes(id);
+  const all = [
+    ...PAGES.filter((p) => asked(p.id)).flatMap((p) => p.examples ?? []),
+    ...PLACES.filter((p) => asked(p.path)).flatMap(placeExamples),
+    ...GUIDES.filter((g) => asked(g.id)).flatMap(guideExamples),
+  ];
   const wanted = all.filter((e) => e.out !== false);
   const kept = args.length ? (JSON.parse(readFileSync(OUT, "utf8")) as { screens: Record<string, Recorded> }).screens : {};
   const screens: Record<string, Recorded> = { ...kept };

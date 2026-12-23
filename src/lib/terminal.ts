@@ -3,19 +3,16 @@
  * line, Tab, every command) is Rust in features/terminal, compiled to Wasm; the app only says where
  * its pages are as paths, and names a week's days as the folders the shell reads.
  *
- * The paths read like the app's addresses (James, 2026-12-21): `/week` is your teams, a team's
- * folder under it its week (`/week/lvl-3-goblins`), a day under that one day of the week, and the
- * other desks are folders beside `/week` (`/scout`, `/home`).
+ * Your teams are at the top (James, 2026-12-23): `/paint-beasts`, with the days of its week in it
+ * (`/paint-beasts/week/thu`). The desks are beside them (`/week`, `/scout`).
  */
 
 export type { ShellPlayer } from "./terminal-data";
 
-/** The folder of your teams. */
-export const WEEK_DIR = "week";
-
-/** The desks that are folders beside `/week`, as the shell lists them (features/terminal paths.rs). */
+/** The desks as the shell's top lists them (features/terminal paths.rs). */
 export const DESK_DIRS: ReadonlyArray<{ name: string; href: string }> = [
   { name: "home", href: "/home" },
+  { name: "week", href: "/week" },
   { name: "scout", href: "/scout" },
   { name: "draft", href: "/draft" },
   { name: "team", href: "/team" },
@@ -43,9 +40,4 @@ export function shellDays(days: ReadonlyArray<{ dow: string; date: string; kind?
     const key = (counts.get(dow) ?? 0) > 1 ? `${dow}-${m}-${day}` : dow;
     return { key, label: `${d.dow} ${m}/${day}`, index, today: d.kind === "today" };
   });
-}
-
-/** A path as the prompt writes it: `/`, `/week/paint-beasts/tue`. */
-export function pathText(segs: readonly string[]): string {
-  return `/${segs.join("/")}`;
 }
