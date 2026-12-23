@@ -13,9 +13,11 @@ import { apiClient } from "@/lib/api";
 import { toApiError } from "@/lib/api-error";
 import { StreamCut, streamTurn } from "@/lib/ai-stream";
 import type { GetTokenFn } from "@/lib/http";
+import { viewerZone } from "@/lib/local-time";
 import { getTodayDate } from "@/lib/nba-date";
 import type { MacroAnswer, PlanAnswer, PlanOp, Sent } from "@/lib/terminal-data";
 import { followPlays } from "@/lib/terminal-plays";
+import { terminalAsk } from "@/lib/terminal-reads";
 import { LIVE_WIRE_URL, browserStream, canStream, followVisibility } from "@/lib/wire-stream";
 import { WEEK_DESK } from "./routes";
 import { contextOf, currentPage, useTerminal, type PageContext, type TerminalContext } from "./useTerminal";
@@ -143,6 +145,8 @@ async function call(kind: string, a: Record<string, unknown>, deps: HostDeps): P
     case "forget":
       plans.delete(a.id as number);
       return null;
+    case "terminal":
+      return terminalRead(a, deps);
     case "overview":
       return (await apiClient.getTeamsOverview(deps.getToken)).teams;
     case "stats":
@@ -248,6 +252,18 @@ async function settled<T extends object>(teamId: number, ask: (ctx: TerminalCont
     "still reading: try it again"
   ).catch((e: unknown) => refuse(loading ? `still ${loading}: try it again` : e instanceof Error ? e.message : String(e)));
   return found as Exclude<T, { loading: string }>;
+}
+
+/** What the server answers one of the team commands with (`matchup`, `fa`…), its times in the viewer's zone. */
+async function terminalRead(a: Record<string, unknown>, deps: HostDeps): Promise<unknown> {
+  const ask = terminalAsk(a, viewerZone(), deps.demo);
+  if ("refused" in ask) return refuse(ask.refused);
+  if (ask.from === "sample") {
+    // Lazy: only the demo carries its week.
+    const { useDemoWeek } = await import("@/components/week/useDemoWeek");
+    return apiClient.getSampleTerminalRead(useDemoWeek.getState().sent, ask.what, ask.query);
+  }
+  return apiClient.getTerminalRead(deps.getToken, ask.teamId, ask.what, new URLSearchParams(ask.query));
 }
 
 /** Dime's answer, read as it streams: each event goes to the shell as it comes. */
