@@ -226,9 +226,9 @@ export const DEMO_PREFS: NotificationPreference = {
 };
 
 export const DEMO_TEAM_PREFS: NotificationTeamPreference[] = [
-  { team_id: 1, has_override: false, lineup_alerts_enabled: null, alert_minutes_before: null, auto_lineup_enabled: null, late_scratch_level: null, daily_actions_level: null, email: null },
+  { team_id: 1, has_override: false, lineup_alerts_enabled: null, alert_minutes_before: null, auto_lineup_enabled: null, late_scratch_level: null, daily_actions_level: null, email: null, channels: null },
   { team_id: 2, has_override: true, lineup_alerts_enabled: true, alert_minutes_before: 45, auto_lineup_enabled: true, late_scratch_level: "act", daily_actions_level: null, email: null, channels: { stream_lane: "off" } },
-  { team_id: 3, has_override: false, lineup_alerts_enabled: null, alert_minutes_before: null, auto_lineup_enabled: null, late_scratch_level: null, daily_actions_level: null, email: null },
+  { team_id: 3, has_override: false, lineup_alerts_enabled: null, alert_minutes_before: null, auto_lineup_enabled: null, late_scratch_level: null, daily_actions_level: null, email: null, channels: null },
 ];
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();

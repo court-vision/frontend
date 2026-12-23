@@ -357,6 +357,8 @@ const PREFS: NotificationPreference = {
   late_scratch_level: "off",
   daily_actions_level: "off",
   email: null,
+  delivery: "email",
+  channels: {},
 };
 
 function own(over: Partial<NotificationTeamPreference> = {}): NotificationTeamPreference {
@@ -366,7 +368,10 @@ function own(over: Partial<NotificationTeamPreference> = {}): NotificationTeamPr
     lineup_alerts_enabled: null,
     alert_minutes_before: null,
     auto_lineup_enabled: null,
+    late_scratch_level: null,
+    daily_actions_level: null,
     email: null,
+    channels: null,
     ...over,
   };
 }
@@ -375,7 +380,8 @@ describe("settings: notifications, and AI and automation", () => {
   test("every stored field belongs to one sheet", () => {
     const all: string[] = [...NOTIFICATION_FIELDS, ...AUTOMATION_FIELDS];
     expect(all.filter((f, i) => all.indexOf(f) !== i)).toEqual([]);
-    expect([...new Set(all)].sort()).toEqual(Object.keys({ ...PREFS, channels: {} }).sort());
+    // All but `delivery`, which is the account's alone (the table's Every alert row)
+    expect([...new Set(all)].sort()).toEqual(Object.keys(PREFS).filter((f) => f !== "delivery").sort());
   });
 
   test("a team's own values win field by field, and its channels kind by kind", () => {

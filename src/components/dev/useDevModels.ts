@@ -111,10 +111,14 @@ export interface QueryModel {
   running: boolean;
   saved: UserTable[];
   savedLoading: boolean;
+  /** Why the saved tables could not be read, when they could not. */
+  savedError: string | null;
   openSaved: (name: string | null) => void;
   savedOpen: string | null;
   savedData: QueryResponse | null;
   savedDataLoading: boolean;
+  /** Why the open saved table has no rows to show: SQLMate's reason ("No data found" for an empty one). */
+  savedDataError: string | null;
   save: (name: string, query: string) => Promise<void>;
   saving: boolean;
   remove: (names: string[]) => Promise<void>;
@@ -144,14 +148,16 @@ export function useLiveQuery(): QueryModel {
     running: run.isPending,
     saved: saved.data ?? [],
     savedLoading: saved.isLoading,
+    savedError: saved.error ? saved.error.message || "Your saved tables could not be read" : null,
     openSaved: setSavedOpen,
     savedOpen,
     savedData: savedData.data ?? null,
     savedDataLoading: savedData.isLoading,
+    savedDataError: savedData.error ? savedData.error.message || "The table could not be read" : null,
     save: useCallback(
       async (name: string, query: string) => {
         const res = await saveAsync({ table_name: name, query });
-        const st = res.status ?? res.details;
+        const st = res.details;
         if (st && st.status !== "success") throw new Error(st.message || "The table was not saved");
       },
       [saveAsync]
@@ -189,10 +195,12 @@ export function useDemoQuery(): QueryModel {
     running,
     saved: saved.map(({ table_name, created_at }) => ({ table_name, created_at })),
     savedLoading: false,
+    savedError: null,
     openSaved: setSavedOpen,
     savedOpen,
     savedData: savedOpen ? (saved.find((t) => t.table_name === savedOpen)?.data ?? null) : null,
     savedDataLoading: false,
+    savedDataError: null,
     save: useCallback(
       async (name: string) => {
         await wait(200);

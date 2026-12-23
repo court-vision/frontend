@@ -1,40 +1,18 @@
 /**
- * Yahoo Fantasy API types
+ * Yahoo Fantasy API types — generated from the backend's OpenAPI schema.
+ *
+ * Shim over `src/types/generated/api.ts`; regenerate with `bun run
+ * generate:api`.
  */
+import type { components } from "./generated/api";
 
-export interface YahooLeague {
-  league_key: string;
-  league_id: string;
-  name: string;
-  season: string;
-  num_teams: number;
-  scoring_type: string;
-}
+type S = components["schemas"];
 
-export interface YahooTeam {
-  team_key: string;
-  team_id: string;
-  name: string;
-  is_owned_by_current_login: boolean;
-}
-
-export interface YahooAuthUrlResponse {
-  status: "success" | "error";
-  message: string;
-  auth_url: string | null;
-}
-
-export interface YahooLeaguesResponse {
-  status: "success" | "error";
-  message: string;
-  leagues: YahooLeague[] | null;
-}
-
-export interface YahooTeamsResponse {
-  status: "success" | "error";
-  message: string;
-  teams: YahooTeam[] | null;
-}
+export type YahooLeague = S["YahooLeagueResponse"];
+export type YahooTeam = S["YahooTeamResponse"];
+export type YahooAuthUrlResponse = S["YahooAuthUrlResponse"];
+export type YahooLeaguesResponse = S["YahooLeaguesResponse"];
+export type YahooTeamsResponse = S["YahooTeamsResponse"];
 
 // Temporary OAuth state stored in component during flow
 export interface YahooOAuthState {

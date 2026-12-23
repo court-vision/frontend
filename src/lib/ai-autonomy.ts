@@ -90,7 +90,8 @@ export const SERVER_OFF = "Nothing runs: autopilot is switched off on the server
 // ---------------------------------------------------------------------------
 
 type LineupPrefs = Pick<NotificationPreference, "lineup_alerts_enabled" | "auto_lineup_enabled">;
-type RowPrefs = LineupPrefs & Pick<NotificationPreference, "late_scratch_level" | "daily_actions_level">;
+/** The two levels left out (an API that predates them) read as off. */
+type RowPrefs = LineupPrefs & Partial<Pick<NotificationPreference, "late_scratch_level" | "daily_actions_level">>;
 
 /** Lineup's level from the preferences in force: off, notify (the email) or act (the email and the fill). */
 export function lineupLevel(p: LineupPrefs): "off" | "notify" | "act" {

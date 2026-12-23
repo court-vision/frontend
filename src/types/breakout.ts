@@ -1,48 +1,17 @@
-// Mirrors backend schemas/breakout.py
+/**
+ * Breakout pickup types — generated from the backend's OpenAPI schema.
+ *
+ * Shim over `src/types/generated/api.ts`; regenerate with `bun run
+ * generate:api`.
+ */
+import type { components } from "./generated/api";
 
-export interface BreakoutBeneficiary {
-  player_id: number;
-  nba_player_id?: number | null;  // NBA (nba_api) player ID for terminal navigation
-  name: string;
-  team: string;
-  position: string;
-  depth_rank: number;
-  avg_min: number;
-  avg_fpts: number;
-  games_remaining: number;
-  has_b2b: boolean;
-}
+type S = components["schemas"];
 
-export interface BreakoutInjuredPlayer {
-  player_id: number;
-  name: string;
-  avg_min: number;
-  status: string;
-  expected_return: string | null;
-}
-
-export interface BreakoutSignals {
-  depth_rank: number;
-  projected_min_boost: number;
-  opp_min_avg: number | null;
-  opp_fpts_avg: number | null;
-  opp_game_count: number;
-  breakout_score: number;
-}
-
-export interface BreakoutCandidateResp {
-  beneficiary: BreakoutBeneficiary;
-  injured_player: BreakoutInjuredPlayer;
-  signals: BreakoutSignals;
-}
-
-export interface BreakoutData {
-  as_of_date: string;
-  candidates: BreakoutCandidateResp[];
-}
-
-export interface BreakoutResponse {
-  status: string;
-  message: string;
-  data?: BreakoutData;
-}
+/** `player_id` is his ESPN id; Scout needs `nba_player_id` (null when he isn't matched). */
+export type BreakoutBeneficiary = S["BreakoutBeneficiary"];
+export type BreakoutInjuredPlayer = S["BreakoutInjuredPlayer"];
+export type BreakoutSignals = S["BreakoutSignals"];
+export type BreakoutCandidateResp = S["BreakoutCandidateResp"];
+export type BreakoutData = S["BreakoutData"];
+export type BreakoutResponse = S["BreakoutResp"];

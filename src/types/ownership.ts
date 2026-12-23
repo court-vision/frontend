@@ -1,30 +1,15 @@
-import type { BaseApiResponse } from "./auth";
+/**
+ * Ownership trend types — generated from the backend's OpenAPI schema.
+ *
+ * Shim over `src/types/generated/api.ts`; regenerate with `bun run
+ * generate:api`.
+ */
+import type { components, paths } from "./generated/api";
 
-export interface TrendingPlayer {
-  player_id: number;
-  player_name: string;
-  team: string | null;
-  current_ownership: number;
-  previous_ownership: number;
-  change: number;
-  velocity: number;
-}
+type S = components["schemas"];
 
-export interface OwnershipTrendingData {
-  days: number;
-  min_ownership: number;
-  sort_by: "velocity" | "change";
-  trending_up: TrendingPlayer[];
-  trending_down: TrendingPlayer[];
-}
+export type TrendingPlayer = S["TrendingPlayer"];
+export type OwnershipTrendingData = S["OwnershipTrendingData"];
 
-export type OwnershipTrendingResponse = BaseApiResponse<OwnershipTrendingData>;
-
-export interface OwnershipTrendingParams {
-  days?: number;
-  min_change?: number;
-  min_ownership?: number;
-  sort_by?: "velocity" | "change";
-  direction?: "up" | "down" | "both";
-  limit?: number;
-}
+/** What `GET /ownership/trending` can be asked for. */
+export type OwnershipTrendingParams = NonNullable<paths["/v1/ownership/trending"]["get"]["parameters"]["query"]>;

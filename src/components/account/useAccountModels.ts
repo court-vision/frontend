@@ -272,7 +272,7 @@ export function useLiveAccount(): AccountModel {
       const { delivery: _read, ...rest } = current;
       void _read;
       const change = patch(current);
-      const saved = await apiClient.updateNotificationPreferences(getToken, { ...rest, ...change } as NotificationPreference);
+      const saved = await apiClient.updateNotificationPreferences(getToken, { ...rest, ...change });
       // A read still on its way began before this save: drop it, so it can't land over what was saved
       await queryClient.cancelQueries({ queryKey: notificationKeys.preferences(), exact: true });
       queryClient.setQueryData(notificationKeys.preferences(), saved);
@@ -447,6 +447,7 @@ function upsertTeamPrefs(list: NotificationTeamPreference[], teamId: number, pat
     late_scratch_level: null,
     daily_actions_level: null,
     email: null,
+    channels: null,
   };
   // As the server stores them: no picks left is none (null), every alert by the account's again
   const write = "channels" in patch ? { ...patch, channels: patch.channels && Object.keys(patch.channels).length ? patch.channels : null } : patch;
@@ -522,7 +523,7 @@ export function useDemoAddTeam(): AddTeamModel {
       selectedTeamId: team.team_id,
       connections: s.connections.map((c) => (c.id === connectionId ? { ...c, teams: [...c.teams, row] } : c)),
       accountTeams: connectionId === 1 ? trackOnAccount(s.accountTeams, body.league_id, body.team_name, team.team_id) : s.accountTeams,
-      teamPrefs: [...s.teamPrefs, { team_id: team.team_id, has_override: false, lineup_alerts_enabled: null, alert_minutes_before: null, auto_lineup_enabled: null, late_scratch_level: null, daily_actions_level: null, email: null }],
+      teamPrefs: [...s.teamPrefs, { team_id: team.team_id, has_override: false, lineup_alerts_enabled: null, alert_minutes_before: null, auto_lineup_enabled: null, late_scratch_level: null, daily_actions_level: null, email: null, channels: null }],
     });
     toast.success(`${body.team_name} added (demo)`);
     return { teamId: team.team_id, alreadyExists: false, team };
@@ -674,7 +675,7 @@ export function useDemoAccount(): AccountModel {
       set((s) => ({
         teamPrefs: s.teamPrefs.map((p) =>
           p.team_id === teamId
-            ? { team_id: teamId, has_override: false, lineup_alerts_enabled: null, alert_minutes_before: null, auto_lineup_enabled: null, late_scratch_level: null, daily_actions_level: null, email: null }
+            ? { team_id: teamId, has_override: false, lineup_alerts_enabled: null, alert_minutes_before: null, auto_lineup_enabled: null, late_scratch_level: null, daily_actions_level: null, email: null, channels: null }
             : p
         ),
       }));

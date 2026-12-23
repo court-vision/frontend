@@ -11,7 +11,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
  * the report's own date, so an old report still never reads as today's.
  */
 export function formatReportAge(
-  report: Pick<PlayerStatusData, "report_date" | "report_age_days">
+  report: Pick<PlayerStatusData, "report_date"> & { report_age_days?: PlayerStatusData["report_age_days"] | null }
 ): string | null {
   const age = report.report_age_days;
   if (age != null) {
