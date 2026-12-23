@@ -170,6 +170,7 @@ import type {
   CreateApiKeyResponse,
 } from "@/types/api-keys";
 import type { BreakoutData, BreakoutResponse } from "@/types/breakout";
+import type { MacroAnswer, Plan, PlanOp, Sent, TeamWeek } from "@/lib/terminal-data";
 import type { LivePlayersData, LivePlayersResponse } from "@/types/live";
 import type {
   NotificationPreference,
@@ -254,6 +255,35 @@ const LINEUP_WRITE_TIMEOUT_MS = 45_000;
 const ESPN_CHECK_TIMEOUT_MS = 30_000;
 /** The Team desk's league reads: each reads the whole league from ESPN, and the line solves a plan per matchup. */
 const LEAGUE_READ_TIMEOUT_MS = 40_000;
+/**
+ * A terminal send plans its write again on a fresh read of the team, then makes it through the
+ * desk's own write paths (which wait up to LINEUP_WRITE_TIMEOUT_MS for ESPN and its read-back).
+ */
+const TERMINAL_SEND_TIMEOUT_MS = LINEUP_WRITE_TIMEOUT_MS + 15_000;
+
+/** An answer and the server's sentence: `data` is null when there is nothing to answer, and `message` says why. */
+export interface Said<T> {
+  data: T | null;
+  message: string;
+}
+
+function said<T>(env: BaseApiResponse<T>): Said<T> {
+  return { data: env.data ?? null, message: env.message ?? "" };
+}
+
+/** A terminal macro's day (the prompt's; null: today), how many `@fa` names, and the zone tip times are in. */
+interface TerminalMacroAsk {
+  day: number | null;
+  n: number | null;
+  tz: string;
+}
+
+/** A write the terminal asks to plan, on the prompt's day (null: today). */
+interface TerminalPlanAsk {
+  day: number | null;
+  op: PlanOp;
+  tz: string;
+}
 
 /**
  * Every method is one of three shapes:
@@ -789,6 +819,61 @@ class ApiClient {
       timeoutMs: LEAGUE_READ_TIMEOUT_MS,
     });
     return env.data ?? null;
+  }
+
+  // ---- the terminal's week, macros and writes (the shell's own types: lib/terminal-data.ts) ----
+
+  /**
+   * A team's week as the terminal lays it out, as ESPN holds it; with `market`, the free agents the
+   * market lists are among its players. Null when the team has no matchup now: `message` says why.
+   */
+  async getTerminalWeek(getToken: GetTokenFn, teamId: number, ask: { tz: string; market: boolean }, opts?: RequestOptions): Promise<Said<TeamWeek>> {
+    const q = new URLSearchParams({ tz: ask.tz, ...(ask.market ? { market: "true" } : {}) });
+    return said(await fetchJson<BaseApiResponse<TeamWeek>>(`${TERMINAL_INTERNAL_API}/${teamId}/week?${q}`, { ...opts, getToken, timeoutMs: LEAGUE_READ_TIMEOUT_MS }));
+  }
+
+  /** Who one of the terminal's macros names on the team's week (`fa`, `worst`, …), or why nobody. */
+  async getTerminalMacro(getToken: GetTokenFn, teamId: number, name: string, ask: TerminalMacroAsk, opts?: RequestOptions): Promise<Said<MacroAnswer>> {
+    const q = new URLSearchParams({ tz: ask.tz });
+    if (ask.day != null) q.set("day", String(ask.day));
+    if (ask.n != null) q.set("n", String(ask.n));
+    const at = `${TERMINAL_INTERNAL_API}/${teamId}/macros/${encodeURIComponent(name)}?${q}`;
+    return said(await fetchJson<BaseApiResponse<MacroAnswer>>(at, { ...opts, getToken, timeoutMs: LEAGUE_READ_TIMEOUT_MS }));
+  }
+
+  /** What one of the terminal's writes would do, kept by the server for its send under the plan's id. */
+  async planTerminalWrite(getToken: GetTokenFn, teamId: number, body: TerminalPlanAsk, opts?: RequestOptions): Promise<Said<{ plan: Plan }>> {
+    return said(await fetchJson<BaseApiResponse<{ plan: Plan }>>(`${TERMINAL_INTERNAL_API}/${teamId}/plans`, { ...opts, method: "POST", body, getToken, timeoutMs: LEAGUE_READ_TIMEOUT_MS }));
+  }
+
+  /** Sends a kept plan to ESPN, once: whether it was made, in the shell's words. */
+  async sendTerminalPlan(getToken: GetTokenFn, teamId: number, planId: number, opts?: RequestOptions): Promise<Sent> {
+    return unwrap(await fetchJson<BaseApiResponse<Sent>>(`${TERMINAL_INTERNAL_API}/${teamId}/plans/${planId}/send`, { ...opts, method: "POST", getToken, timeoutMs: TERMINAL_SEND_TIMEOUT_MS }));
+  }
+
+  /** Lets go of a plan that won't be sent. */
+  async forgetTerminalPlan(getToken: GetTokenFn, teamId: number, planId: number, opts?: RequestOptions): Promise<void> {
+    await fetchJson<BaseApiResponse<null>>(`${TERMINAL_INTERNAL_API}/${teamId}/plans/${planId}`, { ...opts, method: "DELETE", getToken });
+  }
+
+  /** The demo team's week, as the terminal lays it out, after `sent`. */
+  async getSampleTerminalWeek(sent: SampleSent[], ask: { tz: string; market: boolean }, opts?: RequestOptions): Promise<TeamWeek> {
+    return unwrap(await fetchJson<BaseApiResponse<TeamWeek>>(`${SAMPLE_WEEK_API}/terminal/week`, { ...opts, method: "POST", body: { ...ask, sent } }));
+  }
+
+  async getSampleTerminalMacro(sent: SampleSent[], name: string, ask: TerminalMacroAsk, opts?: RequestOptions): Promise<MacroAnswer> {
+    const at = `${SAMPLE_WEEK_API}/terminal/macros/${encodeURIComponent(name)}`;
+    return unwrap(await fetchJson<BaseApiResponse<MacroAnswer>>(at, { ...opts, method: "POST", body: { ...ask, sent } }));
+  }
+
+  /** What a write would do on the demo team's week after `sent`, and the send that makes it (the demo keeps no plans). */
+  async planSampleTerminalWrite(sent: SampleSent[], body: TerminalPlanAsk, opts?: RequestOptions): Promise<{ plan: Omit<Plan, "id">; sent: SampleSent }> {
+    const env = await fetchJson<BaseApiResponse<{ plan: Omit<Plan, "id">; sent: SampleSent }>>(`${SAMPLE_WEEK_API}/terminal/plans`, {
+      ...opts,
+      method: "POST",
+      body: { ...body, sent },
+    });
+    return unwrap(env);
   }
 
   /** What the demo's Week desk is about: its team, its finished weeks, the breakouts, who plays whom. */

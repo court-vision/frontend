@@ -2,25 +2,35 @@
  * The shell's host in the web app: what the terminal's shell (Rust, in Wasm) reaches outside itself,
  * answered by name. The shell asks; this answers with data, never drawn rows (the shell words and lays
  * out everything it prints). In the `cv` command line the same calls are answered by the API and your
- * own terminal, so nothing here may be something only a page could answer, except what moves the
- * page itself (`nav`, `open`) and the team's week, which the page answers for now under the names
- * the API will serve. The calls and their answers: features/terminal/src/shell/mod.rs (`Host`).
+ * own terminal (features/terminal/src/cli/calls.rs), so nothing here may be something only a page could
+ * answer, except what moves the page itself (`nav`, `open`). A team's week, its macros and its writes
+ * are the server's (`/v1/internal/terminal/{team}/...`; the demo's `/v1/week/sample/terminal/...`).
+ * The calls and their answers: features/terminal/src/shell/mod.rs (`Host`).
  */
 
 import type { QueryClient } from "@tanstack/react-query";
 import { aiKeys, aiMessage } from "@/hooks/useAi";
-import { apiClient } from "@/lib/api";
-import { toApiError } from "@/lib/api-error";
+import { lineupKeys } from "@/hooks/useLineupEditor";
+import { matchupKeys } from "@/hooks/useMatchup";
+import { invalidateRoster, pickupKeys } from "@/hooks/useScheduledPickups";
+import { streamersKeys } from "@/hooks/useStreamers";
+import { teamDeskKeys } from "@/hooks/useTeamDesk";
+import { teamsKeys } from "@/hooks/useTeams";
+import { overviewKeys } from "@/hooks/useTeamsOverview";
+import { apiClient, type Said } from "@/lib/api";
+import { toApiError, userMessage } from "@/lib/api-error";
 import { StreamCut, streamTurn } from "@/lib/ai-stream";
+import { catchUp, catchUpDelays } from "@/lib/catch-up-reads";
 import type { GetTokenFn } from "@/lib/http";
 import { viewerZone } from "@/lib/local-time";
 import { getTodayDate } from "@/lib/nba-date";
-import type { MacroAnswer, PlanAnswer, PlanOp, Sent } from "@/lib/terminal-data";
+import type { MacroAnswer, Plan, PlanOp, Sent, TeamWeek } from "@/lib/terminal-data";
 import { followPlays } from "@/lib/terminal-plays";
 import { terminalAsk } from "@/lib/terminal-reads";
 import { LIVE_WIRE_URL, browserStream, canStream, followVisibility } from "@/lib/wire-stream";
+import type { SampleSent } from "@/types/week-desk";
 import { WEEK_DESK } from "./routes";
-import { contextOf, currentPage, useTerminal, type PageContext, type TerminalContext } from "./useTerminal";
+import { currentPage, terminalDropped, useTerminal, type PageContext } from "./useTerminal";
 
 /** What the host reads from the page it is on: set by the pane on each render. */
 export interface PageDeps {
@@ -59,15 +69,29 @@ const refuse = (message: string, more: Omit<Failure, "message"> = {}): never => 
   throw new Refused({ message, ...more });
 };
 
-/** How long a call waits for a team's week to be read before it gives up. */
-const READ_WAIT_MS = 30_000;
+/** A plan printed and not yet answered: its team, who it drops, and in the demo the send that makes it. */
+interface Kept {
+  teamId: number;
+  /** Who leaves the roster when it is sent: a pickup scheduled for a later day drops nobody now. */
+  drop: number | null;
+  /** A pickup scheduled for a later day: nothing reaches ESPN until then. */
+  scheduled: boolean;
+  /** In the demo: the send that makes it, and what was asked and printed, to plan it again at its y. */
+  sample?: { sent: SampleSent; ask: PlanAsk; printed: string };
+}
+
+type PlanAsk = { day: number | null; op: PlanOp; tz: string };
 
 /** More games than a team plays: the schedule route's most. */
 const WHOLE_SEASON = 200;
 
-/** Plans printed and not yet answered, by id: a `y` sends the one it names. */
-const plans = new Map<number, { teamId: number; send: () => Promise<Sent> }>();
-let nextPlan = 1;
+/** Plans printed and not yet answered, by id (the server's; the demo's are numbered here). */
+const plans = new Map<number, Kept>();
+/** A prompt answers its plans one at a time; more than this unanswered are long forgotten. */
+const PLANS_KEPT = 64;
+let nextDemoPlan = 1;
+/** Each team's week as last read, by id: `nav` finds a day's place in it. */
+const weeks = new Map<number, TeamWeek>();
 /** The streams being read (Dime's answers, plays), by the shell's stream number: ⌃C aborts them. */
 const streams = new Map<number, AbortController>();
 
@@ -99,52 +123,23 @@ async function call(kind: string, a: Record<string, unknown>, deps: HostDeps): P
     case "cwd":
       s.setPrompt((a.path as string[] | null) ?? null, (a.teamId as number | null) ?? null);
       return null;
-    case "week": {
-      const ctx = await readTeam(a.teamId as number);
-      return ctx.failed ? { teamId: ctx.teamId, failed: ctx.failed } : ctx.week;
-    }
-    case "market": {
-      const id = a.teamId as number;
-      const ctx = await readTeam(id);
-      if (ctx.failed) return { teamId: id, failed: ctx.failed };
-      if (ctx.week?.marketReady) return ctx.week;
-      ctx.market?.load();
-      const ready = await until(() => {
-        const c = contextOf(useTerminal.getState().contexts, id);
-        return c?.failed ? c : c?.week?.marketReady ? c : null;
-      }, "the free agents couldn't be read");
-      return ready.failed ? { teamId: id, failed: ready.failed } : ready.week;
-    }
-    case "macro": {
-      const id = a.teamId as number;
-      const m = { name: a.name as string, n: (a.n as number | null) ?? null, word: a.word as string };
-      const day = (a.day as number | null) ?? null;
-      const picks = await settled<MacroAnswer>(id, (ctx) => ctx.macro?.(m, day) ?? { error: `${m.word} needs a team's week` });
-      if ("error" in picks) return refuse(picks.error);
-      return picks;
-    }
-    case "plan": {
-      const id = a.teamId as number;
-      const op = a.op as PlanOp;
-      const day = (a.day as number | null) ?? null;
-      const planned = await settled<PlanAnswer>(id, (ctx) => ctx.plan?.(op, day) ?? { error: "the team's week isn't read yet" });
-      if ("error" in planned) return refuse(planned.error);
-      const planId = nextPlan++;
-      plans.set(planId, { teamId: id, send: planned.send });
-      return { plan: { ...planned.plan, id: planId } };
-    }
-    case "send": {
+    case "week":
+      return readWeek(a.teamId as number, false, deps);
+    case "market":
+      return readWeek(a.teamId as number, true, deps);
+    case "macro":
+      return macro(a, deps);
+    case "plan":
+      return plan(a, deps);
+    case "send":
+      return send(a, deps);
+    case "forget": {
       const planId = a.id as number;
-      const plan = plans.get(planId);
+      const kept = plans.get(planId);
       plans.delete(planId);
-      if (!plan || plan.teamId !== a.teamId) return { ok: false, message: "that plan is gone: run it again" } satisfies Sent;
-      const t0 = performance.now();
-      const sent = await plan.send();
-      return { ...sent, ms: Math.round(performance.now() - t0) } satisfies Sent;
-    }
-    case "forget":
-      plans.delete(a.id as number);
+      if (kept && !kept.sample) void apiClient.forgetTerminalPlan(deps.getToken, kept.teamId, planId).catch(() => {});
       return null;
+    }
     case "terminal":
       return terminalRead(a, deps);
     case "overview":
@@ -200,58 +195,158 @@ async function call(kind: string, a: Record<string, unknown>, deps: HostDeps): P
   return refuse(`the page doesn't answer ${kind}`, { code: "UNKNOWN_CALL" });
 }
 
-/** Resolves once `pick` finds what it waits for in the store, or refuses after a while. */
-function until<T>(pick: () => T | null, why: string, ms = READ_WAIT_MS): Promise<T> {
-  const now = pick();
-  if (now != null) return Promise.resolve(now);
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      stop();
-      reject(new Refused({ message: why }));
-    }, ms);
-    const stop = useTerminal.subscribe(() => {
-      const found = pick();
-      if (found == null) return;
-      clearTimeout(timer);
-      stop();
-      resolve(found);
-    });
-  });
+/** The demo's sends so far: its server works the sample week out after them. Lazy: only the demo carries its week. */
+async function demoSent(): Promise<SampleSent[]> {
+  const { useDemoWeek } = await import("@/components/week/useDemoWeek");
+  return useDemoWeek.getState().sent;
 }
 
-/** A team's read: the pane reads it (beside the prompt's), and the call waits until it is in. */
-function readTeam(teamId: number): Promise<TerminalContext> {
-  useTerminal.getState().read(teamId);
-  return until(() => {
-    const ctx = contextOf(useTerminal.getState().contexts, teamId);
-    return ctx && (ctx.failed || ctx.week) ? ctx : null;
-  }, "the team's week couldn't be read");
+/** What a read with nothing in it says: the server's sentence (a team with no matchup now). */
+function whyNot<T>(answer: Said<T>, fallback: string): T {
+  if (answer.data == null) return refuse(answer.message || fallback);
+  return answer.data;
+}
+
+/** A refusal the server words for the person (a write the week can't take, a day it doesn't have). */
+function refusedAsked(e: unknown): never {
+  const err = toApiError(e);
+  if (err.status === 400 && err.message) refuse(err.message, { code: err.code ?? "REFUSED" });
+  throw e;
+}
+
+/** A team's week as ESPN holds it, laid out for the shell; with `market`, the market's free agents named. */
+async function readWeek(teamId: number, market: boolean, deps: HostDeps): Promise<TeamWeek | { teamId: number; failed: string }> {
+  const ask = { tz: viewerZone(), market };
+  let found: TeamWeek;
+  if (deps.demo) found = await apiClient.getSampleTerminalWeek(await demoSent(), ask);
+  else {
+    const answer = await apiClient.getTerminalWeek(deps.getToken, teamId, ask).catch(refusedAsked);
+    if (answer.data == null) return { teamId, failed: answer.message || "this team has no matchup week under way" };
+    found = answer.data;
+  }
+  if (market && !found.marketReady) return refuse("the free agents couldn't be read");
+  weeks.set(teamId, found);
+  useTerminal.getState().setWeekLabel(teamId, found.label);
+  return found;
+}
+
+/** Who a macro names on the prompt's day, or why it names nobody. */
+async function macro(a: Record<string, unknown>, deps: HostDeps): Promise<MacroAnswer> {
+  const teamId = a.teamId as number;
+  const name = a.name as string;
+  const ask = { day: (a.day as number | null) ?? null, n: (a.n as number | null) ?? null, tz: viewerZone() };
+  const picks = deps.demo
+    ? await apiClient.getSampleTerminalMacro(await demoSent(), name, ask).catch(refusedAsked)
+    : whyNot(await apiClient.getTerminalMacro(deps.getToken, teamId, name, ask).catch(refusedAsked), `${a.word as string} needs a team's week`);
+  if ("error" in picks) return refuse(picks.error);
+  return picks;
+}
+
+/** Keeps a printed plan until its y or N. */
+function keep(planId: number, kept: Kept): void {
+  plans.set(planId, kept);
+  while (plans.size > PLANS_KEPT) plans.delete(plans.keys().next().value as number);
+}
+
+/** What a write would do on the prompt's day: the server keeps it for the send, the demo's is kept here. */
+async function plan(a: Record<string, unknown>, deps: HostDeps): Promise<{ plan: Plan }> {
+  const teamId = a.teamId as number;
+  const ask: PlanAsk = { day: (a.day as number | null) ?? null, op: a.op as PlanOp, tz: viewerZone() };
+  if (deps.demo) {
+    const planned = await apiClient.planSampleTerminalWrite(await demoSent(), ask).catch(refusedAsked);
+    const planId = nextDemoPlan++;
+    keep(planId, { ...leaving(teamId, planned.plan), sample: { sent: planned.sent, ask, printed: JSON.stringify(planned.plan) } });
+    return { plan: { ...planned.plan, id: planId } };
+  }
+  const planned = whyNot(await apiClient.planTerminalWrite(deps.getToken, teamId, ask).catch(refusedAsked), "this team has no matchup week under way");
+  keep(planned.plan.id, leaving(teamId, planned.plan));
+  return planned;
+}
+
+/** What the host keeps of a plan for after its send. */
+function leaving(teamId: number, plan: Omit<Plan, "id">): Kept {
+  return { teamId, drop: plan.scheduled ? null : plan.drop?.who.espnId ?? null, scheduled: plan.scheduled };
+}
+
+/** Sends a plan, once. A refusal (ours or ESPN's) is `ok` false; a send with no answer is an error, and nobody knows. */
+async function send(a: Record<string, unknown>, deps: HostDeps): Promise<Sent> {
+  const planId = a.id as number;
+  const teamId = a.teamId as number;
+  const kept = plans.get(planId);
+  plans.delete(planId);
+  // A plan is sent only in the world it was made in: one from a signed-in team never goes out from the demo.
+  if (!kept || kept.teamId !== teamId || deps.demo !== (kept.sample != null)) return { ok: false, message: "that plan is gone: run it again" };
+  const t0 = performance.now();
+  const took = () => Math.round(performance.now() - t0);
+  if (kept.sample) {
+    const { demoSendPlanned } = await import("@/components/week/useDemoWeek");
+    try {
+      // The sample may have moved since (the Week desk's demo): what is sent is what was printed, or nothing.
+      const again = await apiClient.planSampleTerminalWrite(await demoSent(), kept.sample.ask).catch(() => null);
+      if (!again || JSON.stringify(again.plan) !== kept.sample.printed || JSON.stringify(again.sent) !== JSON.stringify(kept.sample.sent))
+        return { ok: false, message: "the sample changed since this plan: nothing sent, run it again", ms: took() };
+      await demoSendPlanned(kept.sample.sent);
+    } catch (e) {
+      return { ok: false, message: userMessage(e), ms: took() };
+    }
+    if (kept.drop != null) terminalDropped(teamId, kept.drop);
+    return { ok: true, message: "the demo has it", ms: took() };
+  }
+  let sent: Sent;
+  try {
+    sent = await apiClient.sendTerminalPlan(deps.getToken, teamId, planId);
+  } catch (e) {
+    const err = toApiError(e);
+    // Refused before anything reached ESPN.
+    if (err.status >= 400 && err.status < 500) return { ok: false, message: err.message || userMessage(err), ms: took() };
+    // No answer: the write may have gone out. Nothing is sent again, but what shows it is read again.
+    reconcile(deps.queryClient, teamId, kept);
+    throw e;
+  }
+  if (sent.ok) settle(deps.queryClient, teamId, kept);
+  return sent;
 }
 
 /**
- * An answer worked out from a team's read, asked again each time the read changes while it says it
- * is still loading (a day's lineup, the free agents, which it starts reading).
+ * After a send with no answer: the team's scheduled pickups (where a pickup that went out shows, with
+ * its cancel) and, for a write made now, its lineup and roster are read again. Nobody is let go of
+ * on a Week desk: the drop isn't known to have happened.
  */
-async function settled<T extends object>(teamId: number, ask: (ctx: TerminalContext) => T | { loading: string }): Promise<Exclude<T, { loading: string }>> {
-  const first = await readTeam(teamId);
-  if (first.failed) return refuse(first.failed);
-  let loading = "";
-  const found = await until(
-    () => {
-      const ctx = contextOf(useTerminal.getState().contexts, teamId);
-      if (!ctx) return null;
-      if (ctx.failed) return { error: ctx.failed } as unknown as T;
-      const a = ask(ctx);
-      if ("loading" in a) {
-        loading = a.loading;
-        if (ctx.market && !ctx.market.ready && /free agents/.test(a.loading)) ctx.market.load();
-        return null;
-      }
-      return a;
-    },
-    "still reading: try it again"
-  ).catch((e: unknown) => refuse(loading ? `still ${loading}: try it again` : e instanceof Error ? e.message : String(e)));
-  return found as Exclude<T, { loading: string }>;
+function reconcile(queryClient: QueryClient, teamId: number, kept: Kept): void {
+  void queryClient.invalidateQueries({ queryKey: pickupKeys.team(teamId) });
+  if (kept.scheduled) return;
+  invalidateRoster(queryClient, teamId);
+  void queryClient.invalidateQueries({ queryKey: lineupKeys.state(teamId), exact: true });
+}
+
+/**
+ * After a write the terminal made: what shows the team reads it again, and a Week desk on it lets go
+ * of a player dropped. ESPN's reads can trail its writes, so a write that reached ESPN has the team's
+ * boards, matchup and market read again a few seconds on, twice (`catchUp`), as the desk's own sends do;
+ * the send's answer doesn't say whether ESPN showed it yet.
+ */
+function settle(queryClient: QueryClient, teamId: number, kept: Kept): void {
+  void queryClient.invalidateQueries({ queryKey: pickupKeys.team(teamId) });
+  void queryClient.invalidateQueries({ queryKey: overviewKeys.all() });
+  if (kept.scheduled) return;
+  invalidateRoster(queryClient, teamId);
+  void queryClient.invalidateQueries({ queryKey: lineupKeys.actions(teamId) });
+  catchUp(
+    queryClient,
+    teamId,
+    [
+      { queryKey: lineupKeys.state(teamId), exact: true },
+      { queryKey: lineupKeys.days(teamId) },
+      { queryKey: lineupKeys.actions(teamId) },
+      { queryKey: streamersKeys.team(teamId) },
+      { queryKey: teamsKeys.roster(teamId) },
+      { queryKey: matchupKeys.live(teamId) },
+      { queryKey: matchupKeys.week(teamId) },
+      { queryKey: teamDeskKeys.team(teamId) },
+    ],
+    catchUpDelays.unconfirmed
+  );
+  if (kept.drop != null) terminalDropped(teamId, kept.drop);
 }
 
 /** What the server answers one of the team commands with (`matchup`, `fa`…), its times in the viewer's zone. */
@@ -344,8 +439,7 @@ function nav(a: Record<string, unknown>, deps: HostDeps): null {
   }
   if (!deps.demo) deps.setSelectedTeam(teamId);
   if (week?.teamId === teamId && !week.back) {
-    const ctx = contextOf(s.contexts, teamId);
-    const index = ctx?.week?.days.find((d) => d.key === day)?.index;
+    const index = weeks.get(teamId)?.days.find((d) => d.key === day)?.index;
     if (index != null) {
       week.setDay(index);
       go(WEEK_DESK);

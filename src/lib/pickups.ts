@@ -1,6 +1,6 @@
 /**
  * Scheduled pickups as the week desk lays them out: which day of the week each
- * lands on, what became of it in words, and when the server makes one.
+ * lands on, and what became of it in words.
  *
  * The server's timing rule (backend `attempt_window`): a pickup for ESPN day D
  * is first tried at D-1's first tip-off, after which an acquisition counts for
@@ -9,7 +9,7 @@
  */
 import type { ScheduledPickup, ScheduledPickupList } from "@/types/scheduled-pickup";
 import { SCHEDULED_PICKUP_NOT_PENDING, dataString, toApiError, userMessage } from "./api-error";
-import type { SourcePlayer, WeekDay } from "./week-grid";
+import type { WeekDay } from "./week-grid";
 
 export interface PickupView {
   id: number;
@@ -112,31 +112,6 @@ export function pickupNote(p: Pick<ScheduledPickup, "status" | "reason" | "seate
       return "Cancelled";
   }
 }
-
-/**
- * When a pickup for `day` would be made, in words. `drop` is the player it
- * drops (his games say whether he plays the day before); `addFrom` is the
- * first day an add made now counts (set once today's first tip has passed).
- */
-export function pickupTiming(
-  days: ReadonlyArray<WeekDay>,
-  day: number,
-  drop: Pick<SourcePlayer, "name" | "games"> | null,
-  todayIndex: number | null,
-  addFrom: number | null
-): string {
-  const d = days[day];
-  const prev = days[day - 1];
-  if (!d) return "";
-  if (!prev) return `Made before ${d.dow}'s first game`;
-  if (drop && drop.games[prev.index] != null) {
-    return `Made overnight into ${d.dow}, after ${lastName(drop.name)} plays ${prev.dow}`;
-  }
-  if (prev.index === todayIndex && addFrom === day) return `Made right away: today's games have started`;
-  return `Made at ${prev.dow}'s first tip-off`;
-}
-
-const lastName = (name: string) => name.split(" ").slice(1).join(" ") || name;
 
 /**
  * What a refused cancel tells the user. The pickup is never taken off the list

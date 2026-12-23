@@ -11,9 +11,9 @@
  * with games on ESPN's own schedule, and unknown (null) until that schedule
  * can be read. Pickups still waiting to be made, and an add staged in the
  * tray, take adds the counter doesn't show yet, so they are counted beside it.
+ * The server counts them (`fantasy::desk` in features); the desk's tick words
+ * the count here.
  */
-import type { AcquisitionState } from "@/types/lineup-editor";
-
 export interface MatchupAdds {
   /** ESPN's count of the team's adds this matchup. */
   used: number;
@@ -41,51 +41,6 @@ export interface MatchupAdds {
   seasonLeft: number | null;
   seasonUsed: number;
   seasonLimit: number | null;
-}
-
-const inside = (day: string, start: string | null, end: string | null) =>
-  start != null && end != null && start <= day && day <= end;
-
-/**
- * The matchup's adds, from today's board. `pending` are the days (ISO) of the
- * team's pickups still to be made, whoever scheduled them; `staged` the days
- * the tray's adds count from (null: a later matchup's, e.g. one made after the
- * last day's first tip). Null when the league sends no acquisition settings.
- */
-export function matchupAdds(
-  acq: AcquisitionState | null | undefined,
-  pending: ReadonlyArray<string>,
-  staged: ReadonlyArray<string | null> = []
-): MatchupAdds | null {
-  if (!acq) return null;
-  const start = acq.matchup_start ?? null;
-  const end = acq.matchup_end ?? null;
-  const dated = start != null && end != null;
-  const kind: MatchupAdds["kind"] =
-    acq.limit != null ? "total" : acq.per === "game_day" && acq.per_game_day != null ? "uncounted" : "none";
-  const scheduled = dated ? pending.filter((d) => inside(d, start, end)).length : null;
-  // Without the matchup's dates a staged add can't be placed in it: one made now still counts in it.
-  const stagedHere = staged.filter((d) => d != null && (!dated || inside(d, start, end))).length;
-  const left = acq.limit != null ? Math.max(0, acq.limit - acq.matchup_used - (scheduled ?? 0) - stagedHere) : null;
-  const seasonLeft =
-    acq.season_limit != null
-      ? Math.max(0, acq.season_limit - acq.season_used - pending.length - staged.length)
-      : null;
-  return {
-    used: acq.matchup_used,
-    kind,
-    total: acq.limit ?? null,
-    perGameDay: acq.per === "game_day" ? acq.per_game_day ?? null : null,
-    gameDays: acq.per === "game_day" ? acq.game_days ?? null : null,
-    start,
-    end,
-    scheduled,
-    staged: stagedHere,
-    left,
-    seasonLeft,
-    seasonUsed: acq.season_used,
-    seasonLimit: acq.season_limit ?? null,
-  };
 }
 
 /**
