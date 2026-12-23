@@ -110,6 +110,15 @@ export function demoSendPlanned(what: SampleSent): Promise<void> {
       const moves = what.moves.map(([player_id, to_slot_id]) => ({ player_id, from_slot_id: from.get(player_id) ?? to_slot_id, to_slot_id }));
       return demoWrites.lineup(what.day, board, moves);
     }
+    case "lineups":
+      // Each day's moves are laid over the days before it, as its server does.
+      return demoSend(what, (s) => {
+        const edits = { ...s.edits };
+        for (const { day, lineup } of what.days) {
+          edits[day] = { ...demoAssignment(demoRosterOn(s.roster, day), edits, day), ...Object.fromEntries(lineup) };
+        }
+        return { edits, version: s.version + 1 };
+      });
     case "roster":
       return demoWrites.roster(what.add ?? null, what.drop ?? null);
     default:

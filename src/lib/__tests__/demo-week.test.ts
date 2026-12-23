@@ -58,6 +58,24 @@ describe("sending in the demo", () => {
     expect(after.sent.map((x) => x.do)).toEqual(["lineup", "roster"]);
   });
 
+  test("lineups for several days keep each day's board in step, each over the days before it", async () => {
+    api = server({ refused: -1 });
+    const before = demoAssignment(DEMO_ROSTER, {}, DEMO_TODAY);
+    const [first, second] = Object.keys(before).map(Number).filter((id) => before[id] !== 12);
+    await demoSendPlanned({
+      do: "lineups",
+      days: [
+        { day: DEMO_TODAY, lineup: [[first, 12]] },
+        { day: DEMO_TODAY + 1, lineup: [[second, 12]] },
+      ],
+    });
+    const { edits, version, sent } = useDemoWeek.getState();
+    expect([edits[DEMO_TODAY][first], edits[DEMO_TODAY][second]]).toEqual([12, before[second]]);
+    expect([edits[DEMO_TODAY + 1][first], edits[DEMO_TODAY + 1][second]]).toEqual([12, 12]);
+    expect(version).toBe(START.version + 1);
+    expect(sent).toHaveLength(1);
+  });
+
   test("a pickup for a later day changes no board now", async () => {
     api = server({ refused: -1 });
     const fa = DEMO_STREAMERS[0].player_id;

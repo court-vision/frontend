@@ -166,11 +166,14 @@ export interface PlanMove {
 export interface Plan {
   /** The server's name for it (the demo's is the host's): the send names it. */
   id: number;
-  kind: "lineup" | "add" | "drop";
+  /** `lineup` is one day's or, with `days`, several's (`auto week`); `cancel` calls a scheduled pickup off. */
+  kind: "lineup" | "add" | "drop" | "cancel";
   team: string;
   /** The lineup's day, or the day a pickup is scheduled for: "Tue 12/22". */
   day: string | null;
   moves: PlanMove[];
+  /** The lineups of a plan for several days, soonest first. */
+  days?: { day: string; moves: PlanMove[] }[];
   /** The days after it that ESPN carries a lineup into ("Wed–Sun"). */
   carries: string | null;
   add: PlanPlayer | null;
@@ -197,7 +200,10 @@ export interface Sent {
 /** A write the shell asks to plan: players by ESPN id. */
 export type PlanOp =
   | { kind: "swap"; a: number; b: number }
-  | { kind: "start" | "bench"; p: number }
+  | { kind: "start" | "bench" | "ir"; p: number }
+  | { kind: "move"; p: number; slot: string }
+  | { kind: "auto"; week: boolean }
+  | { kind: "cancel"; pickup: number }
   | { kind: "add"; fa: number; drop: number | null }
   | { kind: "drop"; p: number };
 

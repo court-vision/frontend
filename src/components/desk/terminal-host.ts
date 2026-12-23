@@ -276,7 +276,9 @@ async function plan(a: Record<string, unknown>, deps: HostDeps): Promise<{ plan:
 
 /** What the host keeps of a plan for after its send. */
 function leaving(teamId: number, plan: Omit<Plan, "id">): Kept {
-  return { teamId, drop: plan.scheduled ? null : plan.drop?.who.espnId ?? null, scheduled: plan.scheduled };
+  // A pickup called off changes the scheduled pickups alone: its drop is the player who stays.
+  const scheduled = plan.scheduled || plan.kind === "cancel";
+  return { teamId, drop: scheduled ? null : plan.drop?.who.espnId ?? null, scheduled };
 }
 
 /** Sends a plan, once. A refusal (ours or ESPN's) is `ok` false; a send with no answer is an error, and nobody knows. */

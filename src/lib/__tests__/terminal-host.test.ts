@@ -81,6 +81,12 @@ describe("a send the terminal made", () => {
     expect(dropped).toEqual([]);
     expect(catchUpPending(TEAM)).toBe(false);
   });
+
+  test("a pickup called off drops nobody: the player it would have dropped stays", async () => {
+    expect((await planAndSend({ ...addPlan(503, false), kind: "cancel", day: "Thu 12/24" })).ok.ok).toBe(true);
+    expect(dropped).toEqual([]);
+    expect(catchUpPending(TEAM)).toBe(false);
+  });
 });
 
 describe("a send with no answer, and plans from another world", () => {
