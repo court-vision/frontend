@@ -42,7 +42,7 @@ import {
   type Operator,
   type Sort,
 } from "@/lib/sqlmate-query";
-import type { QueryResponse, SchemaTable, Table } from "@/types/sqlmate";
+import type { QueryRequest, QueryResponse, SchemaTable, Table } from "@/types/sqlmate";
 import { Block, Code, Skeleton, stamp } from "./blocks";
 import type { QueryModel } from "./useDevModels";
 import { useDevStore } from "./useDevStore";
@@ -177,7 +177,7 @@ export function QueryLedger({ model, canvas, add }: { model: QueryModel; canvas:
 
 export function QuerySheet({ model, canvas, setCanvas }: { model: QueryModel; canvas: Canvas; setCanvas: (c: Canvas) => void }) {
   const [result, setResult] = useState<QueryResponse | null>(null);
-  const [ran, setRan] = useState<{ ms: number; at: number } | null>(null);
+  const [ran, setRan] = useState<{ ms: number; at: number; request: QueryRequest } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveName, setSaveName] = useState("");
@@ -212,10 +212,11 @@ export function QuerySheet({ model, canvas, setCanvas }: { model: QueryModel; ca
     setError(null);
     model.openSaved(null);
     const t0 = performance.now();
+    const request = toRequest(canvas);
     try {
-      const res = await model.run(toRequest(canvas));
+      const res = await model.run(request);
       setResult(res);
-      setRan({ ms: Math.round(performance.now() - t0), at: Date.now() });
+      setRan({ ms: Math.round(performance.now() - t0), at: Date.now(), request });
       if (res.status.status !== "success") setError(res.status.message ?? "The query failed");
     } catch (e) {
       setResult(null);
@@ -227,6 +228,7 @@ export function QuerySheet({ model, canvas, setCanvas }: { model: QueryModel; ca
 
   const table = result && isResultTable(result.table) ? result.table : null;
   const save = async () => {
+    if (!ran) return;
     setSaveError(null);
     const name = saveName.trim().replace(/[^A-Za-z0-9_]/g, "_");
     if (!name) {
@@ -234,7 +236,7 @@ export function QuerySheet({ model, canvas, setCanvas }: { model: QueryModel; ca
       return;
     }
     try {
-      await model.save(name, table?.query ?? "");
+      await model.save(name, ran.request);
       setSaveOpen(false);
       setSaveName("");
       setSavedFlash(name);
@@ -367,7 +369,7 @@ export function QuerySheet({ model, canvas, setCanvas }: { model: QueryModel; ca
               <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={() => downloadCsv(tableToCsv(table), `${model.savedOpen ?? "query"}.csv`)}>
                 <Download size={12} /> CSV
               </button>
-              {model.signedIn && !model.savedOpen ? (
+              {model.signedIn && ran && !model.savedOpen ? (
                 <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={() => setSaveOpen(true)} disabled={model.saving}>
                   <Save size={12} /> {savedFlash ? `Saved ${savedFlash}` : "Save as table"}
                 </button>

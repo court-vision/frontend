@@ -6,7 +6,7 @@ import type { HealthBody } from "@/lib/health";
 import { fetchJson } from "@/lib/http";
 import type { OpenApiDoc } from "@/lib/openapi";
 import { deleteTables, getSchema, getTableData, getTables, runVisualQuery, savedTables, saveTable } from "@/lib/sqlmateClient";
-import type { QueryRequest, QueryResponse, SchemaTable } from "@/types/sqlmate";
+import type { QueryRequest, QueryResponse, SaveTableRequest, SchemaTable } from "@/types/sqlmate";
 
 /**
  * The developer desk's queries: the live OpenAPI document, the raw health
@@ -101,7 +101,7 @@ export function useSaveTableMutation() {
   const { getToken } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { table_name: string; query: string }) => saveTable((await getToken()) ?? "", body),
+    mutationFn: async (body: SaveTableRequest) => saveTable((await getToken()) ?? "", body),
     onSuccess: () => void qc.invalidateQueries({ queryKey: devKeys.tables }),
     meta: { toast: false },
   });

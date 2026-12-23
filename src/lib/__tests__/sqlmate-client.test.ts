@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { getSchema, getTables, runVisualQuery, savedTables } from "../sqlmateClient";
+import { getSchema, getTables, runVisualQuery, savedTables, saveTable } from "../sqlmateClient";
 import { SQLMATE_API, SQLMATE_INTERNAL_API } from "@/endpoints";
 import type { QueryRequest } from "@/types/sqlmate";
 
@@ -39,6 +39,17 @@ describe("SQLMate API routing", () => {
     expect((calls[0].init.headers as Record<string, string>).Authorization).toBe(
       "Bearer clerk-token"
     );
+  });
+
+  test("a result is saved by the query that made it", async () => {
+    const query: QueryRequest = {
+      query_params: [{ table: "nba.players", attributes: [{ attribute: "name", alias: "" }] }],
+      options: { limit: 5 },
+    };
+    await saveTable("clerk-token", { table_name: "wemby", ...query });
+
+    expect(calls[0].url).toBe(`${SQLMATE_INTERNAL_API}/users/save_table`);
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({ table_name: "wemby", ...query });
   });
 });
 

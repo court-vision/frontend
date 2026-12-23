@@ -23,11 +23,6 @@ export interface QueryResponse {
   table: Table | null;
 }
 
-export interface SaveTableRequest {
-  table_name: string;
-  query: string;
-}
-
 export interface SaveTableResponse {
   details: StatusResponse;
 }
@@ -101,6 +96,11 @@ export interface QueryRequest {
       sort: string;
     }>;
   };
+}
+
+/** A name, and the query to save under it: SQLMate runs it again to save its result. */
+export interface SaveTableRequest extends QueryRequest {
+  table_name: string;
 }
 
 export interface SchemaColumn {
