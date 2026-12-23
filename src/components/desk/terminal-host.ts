@@ -13,7 +13,10 @@ import { apiClient } from "@/lib/api";
 import { toApiError } from "@/lib/api-error";
 import { StreamCut, streamTurn } from "@/lib/ai-stream";
 import type { GetTokenFn } from "@/lib/http";
+import { getTodayDate } from "@/lib/nba-date";
 import type { MacroAnswer, PlanAnswer, PlanOp, Sent } from "@/lib/terminal-data";
+import { followPlays } from "@/lib/terminal-plays";
+import { LIVE_WIRE_URL, browserStream, canStream, followVisibility } from "@/lib/wire-stream";
 import { WEEK_DESK } from "./routes";
 import { contextOf, currentPage, useTerminal, type PageContext, type TerminalContext } from "./useTerminal";
 
@@ -32,7 +35,7 @@ export interface PageDeps {
   blur: () => void;
 }
 
-/** The page's side, and the shell's: one event of a stream it is reading (Dime's answer). */
+/** The page's side, and the shell's: one event of a stream it is reading (Dime's answer, plays). */
 export interface HostDeps extends PageDeps {
   event: (stream: number, event: unknown) => void;
 }
@@ -57,10 +60,13 @@ const refuse = (message: string, more: Omit<Failure, "message"> = {}): never => 
 /** How long a call waits for a team's week to be read before it gives up. */
 const READ_WAIT_MS = 30_000;
 
+/** More games than a team plays: the schedule route's most. */
+const WHOLE_SEASON = 200;
+
 /** Plans printed and not yet answered, by id: a `y` sends the one it names. */
 const plans = new Map<number, { teamId: number; send: () => Promise<Sent> }>();
 let nextPlan = 1;
-/** The streams of Dime's answers being read, by the shell's stream number: ⌃C aborts them. */
+/** The streams being read (Dime's answers, plays), by the shell's stream number: ⌃C aborts them. */
 const streams = new Map<number, AbortController>();
 
 /**
@@ -159,6 +165,17 @@ async function call(kind: string, a: Record<string, unknown>, deps: HostDeps): P
       void queryClient.invalidateQueries({ queryKey: aiKeys.usage(userId) });
       return null;
     }
+    case "games":
+      return apiClient.getGamesOnDate((a.date as string | null) ?? getTodayDate());
+    case "team_games":
+      return apiClient.getTeamSchedule(a.team as string, false, WHOLE_SEASON);
+    case "game_plays":
+      return apiClient.getGamePlays(a.date as string, a.gameId as string);
+    case "plays":
+      return plays(a, deps);
+    case "plays_stop":
+      streams.get(a.stream as number)?.abort();
+      return null;
     case "nav":
       return nav(a, deps);
     case "open":
@@ -251,6 +268,25 @@ async function dimeTurn(a: Record<string, unknown>, deps: HostDeps): Promise<nul
     if (controller.signal.aborted) return null;
     const err = toApiError(e);
     return refuse(aiMessage(err), { code: err.code ?? "ERROR", cut: e instanceof StreamCut });
+  } finally {
+    streams.delete(stream);
+  }
+}
+
+/** Some games' plays off the live wire, until the shell stops them. */
+async function plays(a: Record<string, unknown>, deps: HostDeps): Promise<null> {
+  if (!canStream()) return refuse("plays aren't pushed here", { code: "NO_STREAM" });
+  const stream = a.stream as number;
+  const controller = new AbortController();
+  streams.set(stream, controller);
+  try {
+    await followPlays(
+      { ...browserStream(), url: LIVE_WIRE_URL, follow: followVisibility },
+      a.games as string[],
+      (event) => deps.event(stream, event),
+      controller.signal
+    );
+    return null;
   } finally {
     streams.delete(stream);
   }
