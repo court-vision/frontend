@@ -373,7 +373,10 @@ function macroOf(x: WeekShellInput, m: MacroAsk, day: number | null): MacroAnswe
     }
     case "out": {
       if (d == null) return { error: "@out needs a day: cd into one" };
+      // Whom the day's roster carries, as ESPN holds it (none read: today's roster stands for it).
+      const carried = x.source.onRoster?.[d] ?? null;
       const picks = mine.flatMap((p): MacroPick[] => {
+        if (carried && !carried.has(p.id)) return [];
         const g = p.games[d];
         const sp = shellOf(x, p.id, "roster");
         if (!sp || !g?.out) return [];
@@ -409,6 +412,8 @@ function macroOf(x: WeekShellInput, m: MacroAsk, day: number | null): MacroAnswe
     case "fa": {
       if (!x.marketReady) return { loading: "reading free agents" };
       const from = day != null && x.schedulable(day) ? day : null;
+      // The day he would count from, as his gain counts him: after today's first tip, tomorrow.
+      const lands = from ?? x.addFrom;
       const ranked = x.streamers
         .slice(0, FA_POOL)
         .map((f) => ({ f, gain: x.faGain(f, NO_DROP, from) }))
@@ -417,7 +422,7 @@ function macroOf(x: WeekShellInput, m: MacroAsk, day: number | null): MacroAnswe
       const picks = ranked.flatMap(({ f, gain }): MacroPick[] => {
         const sp = shellOf(x, f.player_id, "fa");
         if (!sp) return [];
-        const games = from == null ? f.games_remaining : f.game_days.filter((g) => g >= from).length;
+        const games = lands == null ? f.games_remaining : f.game_days.filter((g) => g >= lands).length;
         const waivers = f.acquisition_status === "waivers" ? " · waivers" : "";
         return [{ player: sp, note: `${signed(gain)} · ${games} game${games === 1 ? "" : "s"} · ${f.team}${waivers}` }];
       });
