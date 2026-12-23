@@ -27,6 +27,12 @@ export interface CliSelection {
 /** Where the CLI docs open. */
 export const CLI_START: CliSelection = { kind: "guide", id: "start" };
 
+/** Its part of the URL, as `devInitial` reads it back; none for where the docs open. A command and a guide may share a name (`start`). */
+export function cliParam({ kind, id }: CliSelection): [name: "c" | "g", value: string] | null {
+  if (kind === CLI_START.kind && id === CLI_START.id) return null;
+  return [kind === "guide" ? "g" : "c", id];
+}
+
 export interface DevInitial {
   view: DevView;
   op: string | null;

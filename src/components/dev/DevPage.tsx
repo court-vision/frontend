@@ -22,7 +22,7 @@ import { GuideSheet, OpFinder, OpSheet, ReferenceLedger, type RefSelection } fro
 import { Skeleton } from "./blocks";
 import { useDemoKeys, useDemoQuery, useLiveKeys, useLiveQuery, type KeysModel, type QueryModel } from "./useDevModels";
 import { useDevStore, useSessionKey, type HistoryEntry } from "./useDevStore";
-import { CLI_START, VIEWS, devInitial, nextView, type CliSelection, type DevInitial, type DevView } from "./views";
+import { CLI_START, cliParam, VIEWS, devInitial, nextView, type CliSelection, type DevInitial, type DevView } from "./views";
 import dk from "@/components/desk/desk.module.css";
 import s from "./dev.module.css";
 
@@ -93,7 +93,8 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
       if (next.view !== "overview") q.set("view", next.view);
       if (next.op && (next.view === "reference" || next.view === "playground")) q.set("op", next.op);
       if (next.guide && next.view === "reference") q.set("g", next.guide);
-      if (next.view === "cli" && next.cli.id !== CLI_START.id) q.set(next.cli.kind === "guide" ? "g" : "c", next.cli.id);
+      const page = next.view === "cli" ? cliParam(next.cli) : null;
+      if (page) q.set(...page);
       if (demo) q.set("demo", "");
       const qs = q.toString().replace(/=(&|$)/g, "$1");
       const url = `${pathname}${qs ? `?${qs}` : ""}`;

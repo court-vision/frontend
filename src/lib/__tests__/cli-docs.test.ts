@@ -5,7 +5,7 @@ import recordings from "@/components/dev/cli/examples.json";
 import { GUIDES, guideExamples } from "@/components/dev/cli/guides";
 import { GROUPS, PAGES } from "@/components/dev/cli/pages";
 import { CLI, commandNamed, otherNames } from "@/components/dev/cli/reference";
-import { devInitial } from "@/components/dev/views";
+import { CLI_START, cliParam, devInitial, type CliSelection } from "@/components/dev/views";
 
 /**
  * The commands come from the terminal (`reference.json`, written by its build) and the words around
@@ -74,6 +74,14 @@ describe("the CLI docs", () => {
     expect(devInitial({ view: "cli", c: "fa" })).toEqual({ view: "cli", op: null, guide: null, cli: { kind: "command", id: "fa" } });
     expect(devInitial({ view: "cli", g: "pipes" }).cli).toEqual({ kind: "guide", id: "pipes" });
     expect(devInitial({ view: "cli" }).cli).toBeNull();
+  });
+
+  test("every page and guide has an address of its own", () => {
+    const all: CliSelection[] = [...names.map((id) => ({ kind: "command" as const, id })), ...GUIDES.map((g) => ({ kind: "guide" as const, id: g.id }))];
+    for (const sel of all) {
+      const param = cliParam(sel);
+      expect(devInitial({ view: "cli", ...(param ? { [param[0]]: param[1] } : {}) }).cli ?? CLI_START).toEqual(sel);
+    }
   });
 });
 
