@@ -35,7 +35,7 @@ export function DeskFrame({ className, children }: { className?: string; childre
       {themeLeaves(theme) ? <LeafFall key={theme} /> : null}
       {/* Not keyed: the snow keeps falling when T swaps Peppermint for Evergreen. */}
       {themeChristmas(theme) ? <Snowfall /> : null}
-      <Tooltip />
+      <Tooltip className={dk.tip} />
       <Toaster
         theme={scheme}
         position="bottom-right"

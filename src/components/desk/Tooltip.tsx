@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { anchorOf, placeTip, type Box } from "@/lib/tooltip";
-import dk from "./desk.module.css";
+// Relative, and no stylesheet of its own: the ops dashboard and Backboard build with this file and lib/tooltip.ts as they are here.
+import { anchorOf, placeTip, type Box } from "../../lib/tooltip";
 
 /** How long the pointer rests on something before its tooltip shows. */
 const REST_MS = 400;
@@ -43,8 +43,11 @@ function roleOfTitle(el: Element): Held["lent"] {
  *
  * Only a pointer that can rest on something gets one: a touch never shows a tooltip, as before. The box is for the
  * eye alone (`aria-hidden`).
+ *
+ * `className` draws the box (the desks' is `.tip` in desk.module.css): fixed at the window's top left, and out of the
+ * pointer's way (`pointer-events: none`).
  */
-export function Tooltip() {
+export function Tooltip({ className }: { className: string }) {
   const [tip, setTip] = useState<Tip | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
@@ -189,7 +192,7 @@ export function Tooltip() {
   }, [tip]);
 
   return tip ? (
-    <div ref={box} aria-hidden className={dk.tip}>
+    <div ref={box} aria-hidden className={className}>
       {tip.text}
     </div>
   ) : null;
