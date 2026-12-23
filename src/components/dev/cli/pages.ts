@@ -80,7 +80,7 @@ It lists the players a macro names too, before you use one in a move.`,
 
 From inside a team's folder a desk needs its slash (\`nav /scout\`), as any path from the top does.`,
     examples: [
-      { line: "nav", says: "Open this team's week.", out: false },
+      { line: "nav", team: true, says: "Open this team's week.", out: false },
       { line: "nav /scout", says: "Open the Scout desk.", out: false },
     ],
     see: ["cd", "open"],

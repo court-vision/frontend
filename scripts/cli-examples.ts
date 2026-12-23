@@ -201,10 +201,15 @@ async function main() {
     useDemoWeek.setState(fresh, true);
     await run([one]);
   }
+  // The docs keep the last whole recording rather than a part of this one.
+  if (failed) {
+    console.error(`Nothing written: ${failed} of ${each.length} failed.`);
+    process.exitCode = 1;
+    return;
+  }
   const sorted = Object.fromEntries(Object.entries(screens).sort(([a], [b]) => (a < b ? -1 : 1)));
   const rows = Object.entries(sorted).map(([key, r]) => `    ${JSON.stringify(key)}: ${JSON.stringify(r)}`);
   writeFileSync(OUT, `{\n  "screens": {\n${rows.join(",\n")}\n  }\n}\n`);
-  if (failed) process.exitCode = 1;
 }
 
 await main();

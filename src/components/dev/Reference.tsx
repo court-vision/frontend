@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Command } from "cmdk";
 import { BookOpen, Play } from "lucide-react";
@@ -317,6 +318,7 @@ function inline(text: string, door?: Door): React.ReactNode[] {
 }
 
 function GuideLink({ text, href, open }: { text: string; href: string; open: (() => void) | null }) {
+  const demo = useSearchParams().has("demo");
   if (/^https?:/.test(href))
     return (
       <a href={href} target="_blank" rel="noreferrer">
@@ -329,8 +331,10 @@ function GuideLink({ text, href, open }: { text: string; href: string; open: (()
     e.preventDefault();
     open();
   };
+  // From the demo, the demo's page.
+  const to = demo && !/[?&]demo\b/.test(href) ? `${href}${href.includes("?") ? "&" : "?"}demo` : href;
   return (
-    <Link href={href} onClick={follow} prefetch={false}>
+    <Link href={to} onClick={follow} prefetch={false}>
       {text}
     </Link>
   );
