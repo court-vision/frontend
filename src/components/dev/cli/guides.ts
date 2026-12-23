@@ -118,6 +118,32 @@ Set \`NO_COLOR\` to turn the colors off.`,
 
 \`cd\` takes \`..\`, \`~\` and \`-\` as you would expect. \`cd ../sat\` goes from one day to another, and \`at thu\` before a command runs just that one on Thursday.`,
       { example: { line: "ls", team: true, says: "A team's folder: its week." } },
+      `## What reads the folder
+The commands marked "in a team's folder" need one, and so does an \`@\` word. These work anywhere, and are about your team inside one:`,
+      {
+        head: ["Command", "In a team's folder"],
+        rows: [
+          ["plays", "your matchup's plays; elsewhere, every game's scoring"],
+          ["news", "your roster's; elsewhere, the league's"],
+          ["games", "adds who plays for you and for your opponent"],
+          ["view spurs", "both teams' players stand out"],
+          ["dime", "Dime is told which team and day you are in"],
+        ],
+      },
+      `In a day's folder these are about that day. Outside one, they are about today or the week:`,
+      {
+        head: ["Command", "In a day's folder"],
+        rows: [
+          ["auto, swap, start, bench, ir, mv", "change that day's lineup"],
+          ["add", "schedules the pickup, if the day is still to come"],
+          ["matchup", "that day, spot against spot; view matchup too"],
+          ["fa", "who plays that day, by what they add to it"],
+          ["games", "that night's games"],
+          ["ls, cat .", "that day's lineup"],
+          ["@bench, @out, @fa", "who fits on that day"],
+        ],
+      },
+      `\`today\`, \`who\` and \`drop\` are about now, whichever day you are in.`,
       `## The prompt and the page
 \`cd\` moves the prompt and leaves the page where it is, so you can work on a team while you look at something else. \`nav\` opens a place in the app, and \`nav\` alone opens the one the prompt is in.
 
