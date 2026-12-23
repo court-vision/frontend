@@ -119,7 +119,8 @@ export interface QueryModel {
   savedDataLoading: boolean;
   /** Why the open saved table has no rows to show: SQLMate's reason ("No data found" for an empty one). */
   savedDataError: string | null;
-  save: (name: string, query: string) => Promise<void>;
+  /** Save the result of a query that ran, by the request it ran as. */
+  save: (name: string, req: QueryRequest) => Promise<void>;
   saving: boolean;
   remove: (names: string[]) => Promise<void>;
 }
@@ -155,8 +156,8 @@ export function useLiveQuery(): QueryModel {
     savedDataLoading: savedData.isLoading,
     savedDataError: savedData.error ? savedData.error.message || "The table could not be read" : null,
     save: useCallback(
-      async (name: string, query: string) => {
-        const res = await saveAsync({ table_name: name, query });
+      async (name: string, req: QueryRequest) => {
+        const res = await saveAsync({ table_name: name, ...req });
         const st = res.details;
         if (st && st.status !== "success") throw new Error(st.message || "The table was not saved");
       },
