@@ -207,9 +207,7 @@ export function WeekChart({ bars, window: win }: { bars: WeekBar[]; window: { fi
 
         {/* each matchup's numbers, on hover */}
         {bars.map((b, i) => (
-          <rect key={`h-${b.matchup}`} x={x(i)} y={TOP - 12} width={cw} height={PLOT + 52} className={s.hit}>
-            <title>{columnTitle(b)}</title>
-          </rect>
+          <rect key={`h-${b.matchup}`} x={x(i)} y={TOP - 12} width={cw} height={PLOT + 52} className={s.hit} data-tip={columnTitle(b)} />
         ))}
       </svg>
     </div>
