@@ -2794,6 +2794,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/terminal/{team_id}/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Terminal Plan
+         * @description What one of the terminal's writes would do on the team's week as ESPN holds it, as the shell
+         *     prints it above `Send to ESPN? [y/N]`: `swap` two players' slots, `start` or `bench` one on
+         *     the day, `drop` one, `add` a free agent (for an open spot or in place of one of yours; on a
+         *     later day the prompt is in, a pickup scheduled for that day). Nothing is sent: the plan is
+         *     kept for 15 minutes under its `id` for the send. Reads today's lineup from ESPN again; `add`
+         *     reads the market's search too. A write the week can't take is a 400 TERMINAL_PLAN_REFUSED
+         *     with the reason as the message; a day the week doesn't have a 400 WEEK_BAD_ASK, a time zone
+         *     that isn't one a 400 TZ_INVALID.
+         */
+        post: operations["post_terminal_plan_v1_internal_terminal__team_id__plans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/terminal/{team_id}/plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Terminal Plan
+         * @description Let go of a plan that won't be sent. The same answer whether it was kept or not.
+         */
+        delete: operations["delete_terminal_plan_v1_internal_terminal__team_id__plans__plan_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/terminal/{team_id}/plans/{plan_id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Terminal Send
+         * @description Send a plan to ESPN, once. Its write is planned again on the week read now and made only when
+         *     it comes out the same (a lineup that moved since sends nothing), through the Week desk's own
+         *     write paths. Whether it was made is `ok`, with the sentence the shell prints: a refusal,
+         *     ESPN's or ours, is `ok` false, never an error status. A plan that is gone (expired, sent,
+         *     forgotten, or not yours) is a 404 TERMINAL_PLAN_GONE.
+         */
+        post: operations["post_terminal_send_v1_internal_terminal__team_id__plans__plan_id__send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/internal/terminal/{team_id}/week": {
         parameters: {
             query?: never;
@@ -2804,8 +2875,10 @@ export interface paths {
         /**
          * Get Terminal Week
          * @description The terminal's layout of the team's week as ESPN holds it (`TeamWeek`): its days, both sides'
-         *     totals and each player's cells, what `ls` prints in the pane and in `cv`. A time zone that
-         *     isn't one is a 400 TZ_INVALID.
+         *     totals and each player's cells, what `ls` prints in the pane and in `cv`. With `market`, the
+         *     free agents the market lists for the week are among its players (`marketReady`), for an `add`
+         *     to name; they are the market's search, kept for five minutes. A time zone that isn't one is a
+         *     400 TZ_INVALID.
          */
         get: operations["get_terminal_week_v1_internal_terminal__team_id__week_get"];
         put?: never;
@@ -12589,6 +12662,64 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
+        /**
+         * OpAdd
+         * @description Pick up a free agent, into an open spot or in place of one of your players.
+         */
+        OpAdd: {
+            /**
+             * Drop
+             * @description Who leaves for him; null: an open spot
+             */
+            drop?: number | null;
+            /**
+             * Fa
+             * @description The free agent's ESPN player id
+             */
+            fa: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "add";
+        };
+        /**
+         * OpOne
+         * @description Start one of your players, bench him or drop him.
+         */
+        OpOne: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "bench" | "drop" | "start";
+            /**
+             * P
+             * @description ESPN player id
+             */
+            p: number;
+        };
+        /**
+         * OpSwap
+         * @description Swap two of your players' slots.
+         */
+        OpSwap: {
+            /**
+             * A
+             * @description ESPN player id
+             */
+            a: number;
+            /**
+             * B
+             * @description ESPN player id
+             */
+            b: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "swap";
+        };
         /** OverviewAutomation */
         OverviewAutomation: {
             /**
@@ -16093,6 +16224,74 @@ export interface components {
             data: {
                 [key: string]: unknown;
             } | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /** TerminalPlanData */
+        TerminalPlanData: {
+            /**
+             * Plan
+             * @description What the write does, as the shell prints it (`Plan`); its `id` names it to the send
+             */
+            plan: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * TerminalPlanReq
+         * @description A write the shell asks to plan.
+         */
+        TerminalPlanReq: {
+            /**
+             * Day
+             * @description The day the prompt is in, by index in the week; default today
+             */
+            day?: number | null;
+            /** Op */
+            op: components["schemas"]["OpSwap"] | components["schemas"]["OpOne"] | components["schemas"]["OpAdd"];
+            /**
+             * Tz
+             * @description IANA time zone for tip times (America/Chicago); default ET
+             */
+            tz?: string | null;
+        };
+        /**
+         * TerminalPlanResp
+         * @description `data`: the plan, kept for its send for 15 minutes.
+         */
+        TerminalPlanResp: {
+            data: components["schemas"]["TerminalPlanData"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /**
+         * TerminalSent
+         * @description How a send went: made (`ok`), or not made and why.
+         */
+        TerminalSent: {
+            /** Message */
+            message: string;
+            /**
+             * Ms
+             * @description How long the send took, in milliseconds
+             */
+            ms: number;
+            /** Ok */
+            ok: boolean;
+        };
+        /** TerminalSentResp */
+        TerminalSentResp: {
+            data: components["schemas"]["TerminalSent"] | null;
             /** Error Code */
             error_code: string | null;
             /** Message */
@@ -22290,11 +22489,114 @@ export interface operations {
             };
         };
     };
+    post_terminal_plan_v1_internal_terminal__team_id__plans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminalPlanReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalPlanResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_terminal_plan_v1_internal_terminal__team_id__plans__plan_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The plan's id, from its plan */
+                plan_id: number;
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_terminal_send_v1_internal_terminal__team_id__plans__plan_id__send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The plan's id, from its plan */
+                plan_id: number;
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalSentResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_terminal_week_v1_internal_terminal__team_id__week_get: {
         parameters: {
             query?: {
                 /** @description IANA time zone for tip times (America/Chicago); default ET */
                 tz?: string | null;
+                /** @description Also name the free agents the market lists for the week */
+                market?: boolean;
             };
             header?: never;
             path: {
