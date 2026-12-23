@@ -25,7 +25,7 @@ import type { GetTokenFn } from "@/lib/http";
 import { viewerZone } from "@/lib/local-time";
 import { getTodayDate } from "@/lib/nba-date";
 import type { MacroAnswer, Plan, PlanOp, Sent, TeamWeek } from "@/lib/terminal-data";
-import { followPlays, followScores, type FollowDeps } from "@/lib/terminal-plays";
+import { followPlays, type Followed } from "@/lib/terminal-plays";
 import { terminalAsk } from "@/lib/terminal-reads";
 import { LIVE_WIRE_URL, browserStream, canStream, followVisibility } from "@/lib/wire-stream";
 import type { SampleSent } from "@/types/week-desk";
@@ -47,7 +47,7 @@ export interface PageDeps {
   blur: () => void;
 }
 
-/** The page's side, and the shell's: one event of a stream it is reading (Dime's answer, plays, scores). */
+/** The page's side, and the shell's: one event of a stream it is reading (Dime's answer, plays). */
 export interface HostDeps extends PageDeps {
   event: (stream: number, event: unknown) => void;
 }
@@ -92,7 +92,7 @@ const PLANS_KEPT = 64;
 let nextDemoPlan = 1;
 /** Each team's week as last read, by id: `nav` finds a day's place in it. */
 const weeks = new Map<number, TeamWeek>();
-/** The streams being read (Dime's answers, plays, scores), by the shell's stream number: ⌃C aborts them. */
+/** The streams being read (Dime's answers, plays), by the shell's stream number: ⌃C aborts them. */
 const streams = new Map<number, AbortController>();
 
 /**
@@ -168,12 +168,16 @@ async function call(kind: string, a: Record<string, unknown>, deps: HostDeps): P
       return apiClient.getGamesOnDate((a.date as string | null) ?? getTodayDate());
     case "team_games":
       return apiClient.getTeamSchedule(a.team as string, false, WHOLE_SEASON);
+    case "game_detail":
+      return apiClient.getGameDetail(a.date as string, a.gameId as string);
+    case "team_live":
+      return apiClient.getNBATeamLiveGame(a.team as string);
     case "game_plays":
       return apiClient.getGamePlays(a.date as string, a.gameId as string);
     case "plays":
-      return wired(a, deps, "plays aren't pushed here", (wire, tell, stop) => followPlays(wire, a.games as string[], tell, stop));
+      return pushed(a, deps, { games: a.games as string[], sheet: a.sheet === true }, "plays aren't pushed here");
     case "live":
-      return wired(a, deps, "live scores aren't pushed here", followScores);
+      return pushed(a, deps, { games: [], sheet: true }, "live scores aren't pushed here");
     case "plays_stop":
       streams.get(a.stream as number)?.abort();
       return null;
@@ -386,20 +390,19 @@ async function dimeTurn(a: Record<string, unknown>, deps: HostDeps): Promise<nul
   }
 }
 
-/** One stream off the live wire (some games' plays, the night's box scores), until the shell stops it. */
-async function wired(
-  a: Record<string, unknown>,
-  deps: HostDeps,
-  none: string,
-  follow: (wire: FollowDeps, tell: (event: unknown) => void, stop: AbortSignal) => Promise<void>
-): Promise<null> {
+/** Some games' plays off the live wire, and the night's sheet when asked, until the shell stops them. */
+async function pushed(a: Record<string, unknown>, deps: HostDeps, followed: Followed, none: string): Promise<null> {
   if (!canStream()) return refuse(none, { code: "NO_STREAM" });
   const stream = a.stream as number;
   const controller = new AbortController();
   streams.set(stream, controller);
   try {
-    const wire = { ...browserStream(), url: LIVE_WIRE_URL, follow: followVisibility };
-    await follow(wire, (event) => deps.event(stream, event), controller.signal);
+    await followPlays(
+      { ...browserStream(), url: LIVE_WIRE_URL, follow: followVisibility },
+      followed,
+      (event) => deps.event(stream, event),
+      controller.signal
+    );
     return null;
   } finally {
     streams.delete(stream);

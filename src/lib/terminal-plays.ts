@@ -1,21 +1,24 @@
 /**
- * The terminal's streams off the live wire, handed to the shell as they come: the games' plays (its
- * `plays` command) and the night's box scores (`matchup --watch`). Nothing is worked out here: the
- * shell lays each change over the plays it holds, and reads from the API when a stream comes up, when a
- * change was missed or when one of its players scored (features/terminal/src/shell/plays.rs and
- * watch.rs). A stream reconnects itself (wire-stream.ts).
+ * The terminal's stream of the live wire (its `plays` command and its game view): the plays of the
+ * games asked for, and with the sheet the night's scores and lines, handed to the shell as they come.
+ * Nothing is worked out here: the shell lays each change over what it holds, and reads a game from
+ * the API when the stream comes up or a change was missed (features/terminal/src/shell/plays.rs and
+ * game_view.rs). The stream reconnects itself (wire-stream.ts).
  */
-import type { PlaysChange } from "typestry/data-platform";
+import type { LiveSheet, PlaysChange } from "typestry/data-platform";
 import { WireStream, type StreamDeps } from "@/lib/wire-stream";
 
-/** The stream itself: it is up (again), it dropped. */
-type StreamEvent = { event: "_up" } | { event: "_lost" };
+/** The sheet's events: the whole of it, what changed of it, and a game that went final. */
+const SHEET_EVENTS = ["snapshot", "lines", "final"] as const;
 
-/** What the shell is told of the plays: a game's changed. */
-export type PlaysEvent = StreamEvent | { event: "plays"; data: PlaysChange };
+/** What the shell is told of the stream: it is up (again), it dropped, a game's plays or the sheet changed. */
+export type PlaysEvent = { event: "_up" } | { event: "_lost" } | { event: "plays"; data: PlaysChange } | { event: (typeof SHEET_EVENTS)[number]; data: LiveSheet };
 
-/** What the shell is told of the box scores: players' lines changed, a game ended. */
-export type ScoresEvent = StreamEvent | { event: "lines" | "final"; data: unknown };
+/** What is followed: some games' plays, and the night's sheet too when the view on screen shows it. */
+export interface Followed {
+  games: readonly string[];
+  sheet: boolean;
+}
 
 export interface FollowDeps extends StreamDeps {
   /** The live wire's origin. */
@@ -24,39 +27,21 @@ export interface FollowDeps extends StreamDeps {
   follow: (stream: WireStream) => () => void;
 }
 
-/** Holds one stream on these games' plays until `signal` stops it. */
-export function followPlays(deps: FollowDeps, games: readonly string[], tell: (event: PlaysEvent) => void, signal: AbortSignal): Promise<void> {
-  const topics = games.map((id) => `plays:${encodeURIComponent(id)}`).join(",");
-  return followWire(deps, `?topics=${topics}`, ["plays"], (event, data) => tell({ event, data: data as PlaysChange }), tell, signal);
-}
-
-/** Holds one stream on the night's box scores until `signal` stops it. The whole sheet each stream
- *  opens with is left out: the shell has just read what it shows, and reads it again on `_up`. */
-export function followScores(deps: FollowDeps, tell: (event: ScoresEvent) => void, signal: AbortSignal): Promise<void> {
-  return followWire(deps, "", ["lines", "final"], (event, data) => tell({ event, data }), tell, signal);
-}
-
-/** Holds one stream until `signal` stops it, each of `kinds` read as JSON and handed on. */
-function followWire<K extends string>(
-  deps: FollowDeps,
-  query: string,
-  kinds: readonly K[],
-  pushed: (event: K, data: unknown) => void,
-  tell: (event: StreamEvent) => void,
-  signal: AbortSignal
-): Promise<void> {
+/** Holds one stream until `signal` stops it. */
+export function followPlays(deps: FollowDeps, { games, sheet }: Followed, tell: (event: PlaysEvent) => void, signal: AbortSignal): Promise<void> {
   if (signal.aborted) return Promise.resolve();
-  const read = (kind: K) => (text: string) => {
-    let data: unknown;
+  const topics = [...(sheet ? ["sheet"] : []), ...games.map((id) => `plays:${encodeURIComponent(id)}`)].join(",");
+  const hand = (event: Exclude<PlaysEvent["event"], "_up" | "_lost">) => (data: string) => {
+    let read: unknown;
     try {
-      data = JSON.parse(text);
+      read = JSON.parse(data);
     } catch {
       return;
     }
-    pushed(kind, data);
+    tell({ event, data: read } as PlaysEvent);
   };
-  const stream = new WireStream(deps, `${deps.url}/v1/live/stream${query}`, {
-    events: Object.fromEntries(kinds.map((kind) => [kind, read(kind)])),
+  const stream = new WireStream(deps, `${deps.url}/v1/live/stream?topics=${topics}`, {
+    events: Object.fromEntries((sheet ? ["plays" as const, ...SHEET_EVENTS] : ["plays" as const]).map((event) => [event, hand(event)])),
     opened: () => tell({ event: "_up" }),
     lost: () => tell({ event: "_lost" }),
   });

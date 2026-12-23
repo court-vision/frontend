@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { PlaysChange } from "typestry/data-platform";
-import { followPlays, followScores, type FollowDeps, type PlaysEvent, type ScoresEvent } from "../terminal-plays";
+import { followPlays, type PlaysEvent } from "../terminal-plays";
 import { WIRE_GRACE, WIRE_RETRY, type WireSource } from "../wire-stream";
 
 const SPURS = "0022600400";
@@ -31,20 +31,16 @@ class FakeSource implements WireSource {
   }
 }
 
-type Told = PlaysEvent | ScoresEvent;
-
-const spursAndHeat = (deps: FollowDeps, tell: (event: Told) => void, stop: AbortSignal) => followPlays(deps, [SPURS, HEAT], tell, stop);
-
-function harness(follow = spursAndHeat) {
+function harness(sheet = false) {
   const h = {
     sources: [] as FakeSource[],
     timers: [] as { fn: () => void; ms: number; cleared: boolean }[],
-    told: [] as Told[],
+    told: [] as PlaysEvent[],
     stop: new AbortController(),
     followed: 0,
     ended: false,
   };
-  const done = follow(
+  const done = followPlays(
     {
       url: "https://wire.test",
       open: (url) => {
@@ -62,6 +58,7 @@ function harness(follow = spursAndHeat) {
         return () => h.followed--;
       },
     },
+    { games: [SPURS, HEAT], sheet },
     (e) => h.told.push(e),
     h.stop.signal
   ).then(() => {
@@ -79,9 +76,20 @@ describe("the terminal's stream of plays", () => {
     h.sources[0].open();
     h.sources[0].emit("plays", JSON.stringify(change(41)));
     h.sources[0].emit("plays", "not json");
-    // A wire that knows no topics sends the night's sheet: nothing for the shell.
+    // A wire that knows no topics sends the night's sheet: nothing for a command that didn't ask.
     h.sources[0].emit("snapshot", "{}");
     expect(h.told).toEqual([{ event: "_up" }, { event: "plays", data: change(41) }]);
+  });
+
+  test("with the sheet, the night's scores and lines come on the same stream", () => {
+    const { h } = harness(true);
+    expect(h.sources.map((s) => s.url)).toEqual([`https://wire.test/v1/live/stream?topics=sheet,plays:${SPURS},plays:${HEAT}`]);
+    h.sources[0].open();
+    const sheet = { game_date: "2026-12-22", written_at: null, games: [], lines: [] };
+    for (const event of ["snapshot", "lines", "final"]) h.sources[0].emit(event, JSON.stringify(sheet));
+    h.sources[0].emit("plays", JSON.stringify(change(41)));
+    expect(h.told.map((e) => e.event)).toEqual(["_up", "snapshot", "lines", "final", "plays"]);
+    expect(h.told[2]).toEqual({ event: "lines", data: sheet } as PlaysEvent);
   });
 
   test("a dropped stream says so once it has been away a while, and says when it is back", () => {
@@ -113,15 +121,4 @@ describe("the terminal's stream of plays", () => {
     expect(h.sources[0].readyState).toBe(2);
     expect(h.followed).toBe(0);
   });
-});
-
-test("the night's box scores: what changed and each game's end, without the sheet a stream opens with", () => {
-  const { h } = harness(followScores);
-  expect(h.sources.map((s) => s.url)).toEqual(["https://wire.test/v1/live/stream"]);
-  h.sources[0].open();
-  h.sources[0].emit("snapshot", "{}");
-  const lines = { games: [], lines: [{ player_id: 1641705, fpts: 41.5 }] };
-  h.sources[0].emit("lines", JSON.stringify(lines));
-  h.sources[0].emit("final", JSON.stringify({ games: [] }));
-  expect(h.told).toEqual([{ event: "_up" }, { event: "lines", data: lines }, { event: "final", data: { games: [] } }]);
 });

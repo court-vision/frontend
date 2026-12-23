@@ -139,7 +139,10 @@
   align-items: center;
   gap: 0;
   color: var(--text-2);
-  min-width: 0;
+  /* What is read and shown (.ctx) gives way first, so the path is never written over. */
+  flex-shrink: 0;
+  max-width: 60%;
+  overflow: hidden;
 }
 
 .crumb {
@@ -174,9 +177,7 @@
 }
 
 .ctx {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  align-self: center;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -192,6 +193,7 @@
 }
 
 .icons {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 2px;
