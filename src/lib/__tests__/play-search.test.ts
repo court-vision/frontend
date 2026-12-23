@@ -68,6 +68,12 @@ describe("finding plays", () => {
     expect(found("de'aaron")).toEqual(["dunk"]);
   });
 
+  test("not by a player its line doesn't name: who blocked a miss", () => {
+    const blocked = play({ words: "misses dunk", team: "DEN", player_id: JOKIC, player: "N. Jokić", players: [JOKIC, WEMBY] });
+    expect(finds(blocked, searchWords("jokic dunk"), NAMES)).toBe(true);
+    expect(finds(blocked, searchWords("wembanyama dunk"), NAMES)).toBe(false);
+  });
+
   test("by team and by quarter", () => {
     expect(found("spurs q4")).toEqual(["stepBack"]);
     expect(found("den")).toEqual(["missedThree", "board"]);
