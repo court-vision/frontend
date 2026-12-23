@@ -21,6 +21,8 @@ import {
   OWNERSHIP_API,
   SCHEDULE_API,
   SAMPLE_WEEK_API,
+  TERMINAL_API,
+  TERMINAL_INTERNAL_API,
   NOTIFICATIONS_API,
   API_KEYS_API,
   DRAFTS_API,
@@ -801,6 +803,27 @@ class ApiClient {
       ...opts,
       method: "POST",
       body: { player_id: playerId, sent },
+    });
+    return unwrap(env);
+  }
+
+  /**
+   * One read of the terminal's, laid out by the server for the shell (its types are the shell's own,
+   * features/terminal/src/shell/data.rs): `what` names it (`matchup`, `fa`), for a team of yours, or
+   * with no team for anyone (`games`, `news`).
+   */
+  async getTerminalRead(getToken: GetTokenFn, teamId: number | null, what: string, query: URLSearchParams, opts?: RequestOptions): Promise<unknown> {
+    const at = teamId == null ? TERMINAL_API : `${TERMINAL_INTERNAL_API}/${teamId}`;
+    const env = await fetchJson<BaseApiResponse<unknown>>(`${at}/${what}?${query}`, teamId == null ? opts : { ...opts, getToken });
+    return unwrap(env);
+  }
+
+  /** The same of the demo's team, after `sent`. */
+  async getSampleTerminalRead(sent: SampleSent[], what: string, query: Record<string, unknown>, opts?: RequestOptions): Promise<unknown> {
+    const env = await fetchJson<BaseApiResponse<unknown>>(`${SAMPLE_WEEK_API}/terminal/${what}`, {
+      ...opts,
+      method: "POST",
+      body: { ...query, sent },
     });
     return unwrap(env);
   }
