@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api";
@@ -19,6 +19,18 @@ import { teamsKeys } from "@/hooks/useTeams";
 import { overviewKeys } from "@/hooks/useTeamsOverview";
 import type { LineupState } from "@/types/lineup-editor";
 import type { RosterTransactionData, RosterTransactionRequest } from "@/types/roster-transaction";
+
+/**
+ * After a refused add: a player who isn't a free agent any more means the Week
+ * desk's market is out of date. The market is read again when the week has been
+ * (`matchupKeys.deskMarket`), so it is the week that is marked.
+ */
+export function rereadMarketAfterRefusal(queryClient: QueryClient, teamId: number, error: unknown): void {
+  const reason = transactionError(error)?.reason;
+  if (reason && STALE_POOL_REASONS.has(reason)) {
+    void queryClient.invalidateQueries({ queryKey: matchupKeys.week(teamId) });
+  }
+}
 
 /**
  * Add and/or drop one player on ESPN. Mirrors `useApplyLineupMovesMutation`
@@ -93,12 +105,8 @@ export function useRosterTransactionMutation(teamId: number) {
         return;
       }
       if (err.code === ROSTER_TRANSACTION_INVALID) {
-        // Rendered inline by the dialog. A player who is no longer a free
-        // agent means the streamer list is out of date too.
-        const reason = transactionError(err)?.reason;
-        if (reason && STALE_POOL_REASONS.has(reason)) {
-          queryClient.invalidateQueries({ queryKey: streamersKeys.team(teamId) });
-        }
+        // Rendered inline by the dialog.
+        rereadMarketAfterRefusal(queryClient, teamId, err);
         return;
       }
       if (err.code === ROSTER_WRITE_REJECTED) return; // ESPN's sentence, rendered inline

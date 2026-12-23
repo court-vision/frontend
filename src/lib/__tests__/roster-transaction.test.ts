@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { matchupKeys } from "@/hooks/useMatchup";
+import { rereadMarketAfterRefusal } from "@/hooks/useRosterTransaction";
 import {
   STALE_POOL_REASONS,
   dropBlockedReason,
@@ -91,6 +94,37 @@ describe("transactionError", () => {
   test("the pool-is-stale reasons are the three about the added player's availability", () => {
     expect([...STALE_POOL_REASONS].sort()).toEqual(["add_not_available", "add_not_found", "add_on_waivers"]);
     expect(STALE_POOL_REASONS.has("drop_locked")).toBe(false);
+  });
+});
+
+describe("rereadMarketAfterRefusal", () => {
+  /** The desks of teams 23 and 24 on screen; the market's key carries `read_at`, so a week read again asks it again. */
+  async function refuse(error: unknown) {
+    const client = new QueryClient();
+    const reads = new Map([[23, 0], [24, 0]]);
+    const stops = [...reads.keys()].map((team) =>
+      new QueryObserver(client, {
+        queryKey: matchupKeys.desk(team),
+        queryFn: async () => ({ read_at: reads.set(team, reads.get(team)! + 1).get(team) }),
+        staleTime: Infinity,
+      }).subscribe(() => {})
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    expect([...reads.values()]).toEqual([1, 1]);
+    rereadMarketAfterRefusal(client, 23, error);
+    await new Promise((r) => setTimeout(r, 0));
+    stops.forEach((stop) => stop());
+    client.clear();
+    return [...reads.values()];
+  }
+
+  test("a player who can't be had any more has that team's week read again, and its market with it", async () => {
+    for (const reason of STALE_POOL_REASONS) expect(await refuse(invalid(reason, "He is not available"))).toEqual([2, 1]);
+  });
+
+  test("any other refusal says nothing about the market", async () => {
+    expect(await refuse(invalid("drop_locked", "Malik Monk is locked"))).toEqual([1, 1]);
+    expect(await refuse(new Error("boom"))).toEqual([1, 1]);
   });
 });
 
