@@ -415,6 +415,8 @@ export function GameSheet({ date, gameId, today, open, live }: { date: string; g
     };
   }, [game, frozen, ended, d, other, toTip, liveLines, live.poolById]);
 
+  const people = useMemo(() => (view ? [...view.lines.away, ...view.lines.home, ...view.lines.other] : []), [view]);
+
   if (games.isLoading) return <Skeleton rows={8} />;
   if (games.error) return <div className={s.sheetError}>{userMessage(games.error, "Couldn't load this night")}</div>;
   if (!game || !view) {
@@ -434,7 +436,7 @@ export function GameSheet({ date, gameId, today, open, live }: { date: string; g
   const lineCount = view.lines.away.length + view.lines.home.length + view.lines.other.length;
   // A past game still listed as not played (postponed, or its night never recorded) has nothing to freeze.
   const unplayed = frozen && state === "scheduled" && !box.isLoading && !box.error && lineCount === 0;
-  const plays = state === "scheduled" ? null : <Plays date={date} gameId={game.game_id ?? gameId} away={game.away_team} home={game.home_team} tonight={isToday} open={open} />;
+  const plays = state === "scheduled" ? null : <Plays date={date} gameId={game.game_id ?? gameId} away={game.away_team} home={game.home_team} people={people} tonight={isToday} open={open} />;
 
   return (
     <div className={s.sheetInner}>
