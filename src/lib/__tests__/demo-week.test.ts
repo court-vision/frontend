@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { demoSend, useDemoWeek } from "@/components/week/useDemoWeek";
+import { demoSend, demoSendPlanned, useDemoWeek } from "@/components/week/useDemoWeek";
 import { apiClient } from "@/lib/api";
-import { DEMO_ROSTER, DEMO_STREAMERS, DEMO_TODAY, demoSource, demoTransact } from "@/lib/week-demo";
+import { DEMO_ROSTER, DEMO_STREAMERS, DEMO_TODAY, demoAssignment, demoSource, demoTransact } from "@/lib/week-demo";
 import type { SampleDeskData, SampleSent } from "@/types/week-desk";
 
 const START = useDemoWeek.getState();
@@ -39,6 +39,33 @@ describe("sending in the demo", () => {
     await demoSend(protect(POELTL));
     expect(await refused).toBe("He isn't on the roster");
     expect(useDemoWeek.getState().sent).toEqual([protect(POELTL)]);
+  });
+
+  test("a terminal write keeps the boards the desk's demo writes answer with in step", async () => {
+    api = server({ refused: -1 });
+    const before = demoAssignment(DEMO_ROSTER, {}, DEMO_TODAY);
+    const benched = Number(Object.keys(before).find((id) => before[Number(id)] !== 12));
+    await demoSendPlanned({ do: "lineup", day: DEMO_TODAY, moves: [[benched, 12]] });
+    const s = useDemoWeek.getState();
+    expect(s.edits[DEMO_TODAY][benched]).toBe(12);
+    expect(s.version).toBe(START.version + 1);
+
+    const fa = DEMO_STREAMERS[0].player_id;
+    await demoSendPlanned({ do: "roster", add: fa, drop: benched });
+    const after = useDemoWeek.getState();
+    expect(after.roster).toEqual(demoTransact(DEMO_ROSTER, fa, benched));
+    expect(after.addsMade).toBe(1);
+    expect(after.sent.map((x) => x.do)).toEqual(["lineup", "roster"]);
+  });
+
+  test("a pickup for a later day changes no board now", async () => {
+    api = server({ refused: -1 });
+    const fa = DEMO_STREAMERS[0].player_id;
+    await demoSendPlanned({ do: "pickup", add: fa, drop: null, day: DEMO_TODAY + 1 });
+    const s = useDemoWeek.getState();
+    expect(s.roster).toBe(START.roster);
+    expect(s.version).toBe(START.version);
+    expect(s.sent).toHaveLength(1);
   });
 });
 

@@ -97,6 +97,26 @@ const demoWrites = {
     })),
 };
 
+/**
+ * A write the terminal planned on the sample week, sent as the Week desk's demo sends its own: a
+ * lineup or roster write keeps the boards the demo's writes answer with in step, so a later send from
+ * the desk reads the week the terminal left.
+ */
+export function demoSendPlanned(what: SampleSent): Promise<void> {
+  switch (what.do) {
+    case "lineup": {
+      const board = boardFor(what.day, useDemoWeek.getState().version);
+      const from = new Map(board.players.map((p) => [p.player_id, p.lineup_slot_id]));
+      const moves = what.moves.map(([player_id, to_slot_id]) => ({ player_id, from_slot_id: from.get(player_id) ?? to_slot_id, to_slot_id }));
+      return demoWrites.lineup(what.day, board, moves);
+    }
+    case "roster":
+      return demoWrites.roster(what.add ?? null, what.drop ?? null);
+    default:
+      return demoSend(what);
+  }
+}
+
 /** The demo's writes, as a team's: the Week desk's demo and the terminal send with the same ones. */
 export function useDemoWrites(): { lineup: LineupWrites; roster: RosterWrites } {
   const [applying, setApplying] = useState(false);

@@ -11,11 +11,16 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { aiKeys, aiMessage } from "@/hooks/useAi";
 import { lineupKeys } from "@/hooks/useLineupEditor";
+import { matchupKeys } from "@/hooks/useMatchup";
 import { invalidateRoster, pickupKeys } from "@/hooks/useScheduledPickups";
+import { streamersKeys } from "@/hooks/useStreamers";
+import { teamDeskKeys } from "@/hooks/useTeamDesk";
+import { teamsKeys } from "@/hooks/useTeams";
 import { overviewKeys } from "@/hooks/useTeamsOverview";
 import { apiClient, type Said } from "@/lib/api";
 import { toApiError, userMessage } from "@/lib/api-error";
 import { StreamCut, streamTurn } from "@/lib/ai-stream";
+import { catchUp, catchUpDelays } from "@/lib/catch-up-reads";
 import type { GetTokenFn } from "@/lib/http";
 import { viewerZone } from "@/lib/local-time";
 import type { MacroAnswer, Plan, PlanOp, Sent, TeamWeek } from "@/lib/terminal-data";
@@ -63,7 +68,10 @@ const refuse = (message: string, more: Omit<Failure, "message"> = {}): never => 
 /** A plan printed and not yet answered: its team, who it drops, and in the demo the send that makes it. */
 interface Kept {
   teamId: number;
+  /** Who leaves the roster when it is sent: a pickup scheduled for a later day drops nobody now. */
   drop: number | null;
+  /** A pickup scheduled for a later day: nothing reaches ESPN until then. */
+  scheduled: boolean;
   sample?: SampleSent;
 }
 
@@ -224,12 +232,17 @@ async function plan(a: Record<string, unknown>, deps: HostDeps): Promise<{ plan:
   if (deps.demo) {
     const planned = await apiClient.planSampleTerminalWrite(await demoSent(), ask).catch(refusedAsked);
     const planId = nextDemoPlan++;
-    keep(planId, { teamId, drop: planned.plan.drop?.who.espnId ?? null, sample: planned.sent });
+    keep(planId, { ...leaving(teamId, planned.plan), sample: planned.sent });
     return { plan: { ...planned.plan, id: planId } };
   }
   const planned = whyNot(await apiClient.planTerminalWrite(deps.getToken, teamId, ask).catch(refusedAsked), "this team has no matchup week under way");
-  keep(planned.plan.id, { teamId, drop: planned.plan.drop?.who.espnId ?? null });
+  keep(planned.plan.id, leaving(teamId, planned.plan));
   return planned;
+}
+
+/** What the host keeps of a plan for after its send. */
+function leaving(teamId: number, plan: Omit<Plan, "id">): Kept {
+  return { teamId, drop: plan.scheduled ? null : plan.drop?.who.espnId ?? null, scheduled: plan.scheduled };
 }
 
 /** Sends a plan, once. A refusal (ours or ESPN's) is `ok` false; a send with no answer is an error, and nobody knows. */
@@ -242,9 +255,9 @@ async function send(a: Record<string, unknown>, deps: HostDeps): Promise<Sent> {
   const t0 = performance.now();
   const took = () => Math.round(performance.now() - t0);
   if (kept.sample) {
-    const { demoSend } = await import("@/components/week/useDemoWeek");
+    const { demoSendPlanned } = await import("@/components/week/useDemoWeek");
     try {
-      await demoSend(kept.sample);
+      await demoSendPlanned(kept.sample);
     } catch (e) {
       return { ok: false, message: userMessage(e), ms: took() };
     }
@@ -260,17 +273,38 @@ async function send(a: Record<string, unknown>, deps: HostDeps): Promise<Sent> {
     if (err.status >= 400 && err.status < 500) return { ok: false, message: err.message || userMessage(err), ms: took() };
     throw e;
   }
-  if (sent.ok) settle(deps.queryClient, teamId, kept.drop);
+  if (sent.ok) settle(deps.queryClient, teamId, kept);
   return sent;
 }
 
-/** After a write the terminal made: what shows the team reads it again, and a Week desk on it lets go of a player dropped. */
-function settle(queryClient: QueryClient, teamId: number, drop: number | null): void {
-  invalidateRoster(queryClient, teamId);
+/**
+ * After a write the terminal made: what shows the team reads it again, and a Week desk on it lets go
+ * of a player dropped. ESPN's reads can trail its writes, so a write that reached ESPN has the team's
+ * boards, matchup and market read again a few seconds on, twice (`catchUp`), as the desk's own sends do;
+ * the send's answer doesn't say whether ESPN showed it yet.
+ */
+function settle(queryClient: QueryClient, teamId: number, kept: Kept): void {
   void queryClient.invalidateQueries({ queryKey: pickupKeys.team(teamId) });
-  void queryClient.invalidateQueries({ queryKey: lineupKeys.actions(teamId) });
   void queryClient.invalidateQueries({ queryKey: overviewKeys.all() });
-  if (drop != null) terminalDropped(teamId, drop);
+  if (kept.scheduled) return;
+  invalidateRoster(queryClient, teamId);
+  void queryClient.invalidateQueries({ queryKey: lineupKeys.actions(teamId) });
+  catchUp(
+    queryClient,
+    teamId,
+    [
+      { queryKey: lineupKeys.state(teamId), exact: true },
+      { queryKey: lineupKeys.days(teamId) },
+      { queryKey: lineupKeys.actions(teamId) },
+      { queryKey: streamersKeys.team(teamId) },
+      { queryKey: teamsKeys.roster(teamId) },
+      { queryKey: matchupKeys.live(teamId) },
+      { queryKey: matchupKeys.week(teamId) },
+      { queryKey: teamDeskKeys.team(teamId) },
+    ],
+    catchUpDelays.unconfirmed
+  );
+  if (kept.drop != null) terminalDropped(teamId, kept.drop);
 }
 
 /** Dime's answer, read as it streams: each event goes to the shell as it comes. */

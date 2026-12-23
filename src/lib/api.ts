@@ -253,6 +253,11 @@ const LINEUP_WRITE_TIMEOUT_MS = 45_000;
 const ESPN_CHECK_TIMEOUT_MS = 30_000;
 /** The Team desk's league reads: each reads the whole league from ESPN, and the line solves a plan per matchup. */
 const LEAGUE_READ_TIMEOUT_MS = 40_000;
+/**
+ * A terminal send plans its write again on a fresh read of the team, then makes it through the
+ * desk's own write paths (which wait up to LINEUP_WRITE_TIMEOUT_MS for ESPN and its read-back).
+ */
+const TERMINAL_SEND_TIMEOUT_MS = LINEUP_WRITE_TIMEOUT_MS + 15_000;
 
 /** An answer and the server's sentence: `data` is null when there is nothing to answer, and `message` says why. */
 export interface Said<T> {
@@ -810,7 +815,7 @@ class ApiClient {
    */
   async getTerminalWeek(getToken: GetTokenFn, teamId: number, ask: { tz: string; market: boolean }, opts?: RequestOptions): Promise<Said<TeamWeek>> {
     const q = new URLSearchParams({ tz: ask.tz, ...(ask.market ? { market: "true" } : {}) });
-    return said(await fetchJson<BaseApiResponse<TeamWeek>>(`${TERMINAL_INTERNAL_API}/${teamId}/week?${q}`, { ...opts, getToken }));
+    return said(await fetchJson<BaseApiResponse<TeamWeek>>(`${TERMINAL_INTERNAL_API}/${teamId}/week?${q}`, { ...opts, getToken, timeoutMs: LEAGUE_READ_TIMEOUT_MS }));
   }
 
   /** Who one of the terminal's macros names on the team's week (`fa`, `worst`, …), or why nobody. */
@@ -819,17 +824,17 @@ class ApiClient {
     if (ask.day != null) q.set("day", String(ask.day));
     if (ask.n != null) q.set("n", String(ask.n));
     const at = `${TERMINAL_INTERNAL_API}/${teamId}/macros/${encodeURIComponent(name)}?${q}`;
-    return said(await fetchJson<BaseApiResponse<MacroAnswer>>(at, { ...opts, getToken }));
+    return said(await fetchJson<BaseApiResponse<MacroAnswer>>(at, { ...opts, getToken, timeoutMs: LEAGUE_READ_TIMEOUT_MS }));
   }
 
   /** What one of the terminal's writes would do, kept by the server for its send under the plan's id. */
   async planTerminalWrite(getToken: GetTokenFn, teamId: number, body: TerminalPlanAsk, opts?: RequestOptions): Promise<Said<{ plan: Plan }>> {
-    return said(await fetchJson<BaseApiResponse<{ plan: Plan }>>(`${TERMINAL_INTERNAL_API}/${teamId}/plans`, { ...opts, method: "POST", body, getToken }));
+    return said(await fetchJson<BaseApiResponse<{ plan: Plan }>>(`${TERMINAL_INTERNAL_API}/${teamId}/plans`, { ...opts, method: "POST", body, getToken, timeoutMs: LEAGUE_READ_TIMEOUT_MS }));
   }
 
   /** Sends a kept plan to ESPN, once: whether it was made, in the shell's words. */
   async sendTerminalPlan(getToken: GetTokenFn, teamId: number, planId: number, opts?: RequestOptions): Promise<Sent> {
-    return unwrap(await fetchJson<BaseApiResponse<Sent>>(`${TERMINAL_INTERNAL_API}/${teamId}/plans/${planId}/send`, { ...opts, method: "POST", getToken }));
+    return unwrap(await fetchJson<BaseApiResponse<Sent>>(`${TERMINAL_INTERNAL_API}/${teamId}/plans/${planId}/send`, { ...opts, method: "POST", getToken, timeoutMs: TERMINAL_SEND_TIMEOUT_MS }));
   }
 
   /** Lets go of a plan that won't be sent. */
