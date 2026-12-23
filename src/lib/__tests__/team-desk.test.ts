@@ -3,19 +3,14 @@ import {
   chartRange,
   clearsLine,
   dayRange,
-  groupShares,
   lineWindow,
   noTradesText,
   pct,
   pts,
   rankTone,
-  rosterSums,
   signedPts,
-  spread,
-  startersOf,
-  teamTracks,
-  tierEdge,
   tierRows,
+  trackRows,
   trackPos,
   tradeMoves,
   tradePartners,
@@ -95,24 +90,7 @@ describe("numbers", () => {
   });
 });
 
-describe("spread", () => {
-  test("median, playoff line, best, worst and rank among every team", () => {
-    const sp = spread(30, [10, 20, 30, 40, 50, 60], 4);
-    expect(sp).toEqual({ you: 30, median: 35, line: 30, best: 60, worst: 10, rank: 4, teams: 6 });
-  });
-
-  test("fewer is better runs the other way", () => {
-    const sp = spread(20, [10, 20, 30], 2, false);
-    expect(sp.best).toBe(10);
-    expect(sp.worst).toBe(30);
-    expect(sp.line).toBe(20);
-    expect(sp.rank).toBe(2);
-  });
-
-  test("a tie shares the better rank", () => {
-    expect(spread(20, [20, 20, 10], 2).rank).toBe(1);
-  });
-
+describe("a number among the league's", () => {
   test("a rank's tone: top and bottom quarter", () => {
     expect(rankTone(2, 8)).toBe("up");
     expect(rankTone(3, 8)).toBe("flat");
@@ -128,39 +106,16 @@ describe("spread", () => {
 });
 
 describe("where your points come from", () => {
-  test("a player eligible at two groups counts half to each", () => {
-    expect(groupShares(["PG", "SG"])).toEqual({ G: 1 });
-    expect(groupShares(["PF", "C"])).toEqual({ F: 0.5, C: 0.5 });
-    expect(groupShares(["UT"])).toEqual({});
+  const track = { id: "depth", higher: true, you: 50, median: 40, line: 45, best: 60, worst: 20, rank: 2, teams: 8 };
+
+  test("the server's tracks with their words, the depth named past the league's starters", () => {
+    const rows = trackRows({ starters: 9, tracks: [track] } as unknown as LeagueValuesData)!;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ ...track, label: "Depth, 10th–12th", note: "What your 10th to 12th best players are worth over the window" });
   });
 
-  test("a roster's sums: lineup, groups, bench, depth past the starters, games missed", () => {
-    const sums = rosterSums(
-      [
-        player({ name: "a", league_team_id: 1, positions: ["PG"], value: 100, started: 100 }),
-        player({ name: "b", league_team_id: 1, positions: ["PF", "C"], value: 80, started: 60 }),
-        player({ name: "c", league_team_id: 1, positions: ["C"], value: 50, started: 0, per_game: 25, team_games: 4, games: 2 }),
-        player({ name: "fa", league_team_id: null, value: 999, started: null }),
-      ],
-      2
-    ).get(1)!;
-    expect(sums.lineup).toBe(160);
-    expect(sums.guards).toBe(100);
-    expect(sums.forwards).toBe(30);
-    expect(sums.centers).toBe(30);
-    expect(sums.bench).toBe(70);
-    expect(sums.depth).toBe(50);
-    expect(sums.missed).toBe(50);
-  });
-
-  test("the lineup's seats leave out the bench and IR", () => {
-    expect(startersOf({ PG: 1, SG: 1, SF: 1, PF: 1, C: 1, G: 1, F: 1, UT: 3, BE: 3, IR: 1 })).toBe(10);
-    expect(startersOf(null)).toBe(10);
-  });
-
-  test("no tracks until your roster is in the read", () => {
-    const values = { players: [player({ name: "x", league_team_id: 2 })] } as unknown as LeagueValuesData;
-    expect(teamTracks(values, { starters: 10, playoffTeams: 4 })).toBeNull();
+  test("no tracks when your team isn't known in the league", () => {
+    expect(trackRows({ starters: 10, tracks: [] } as unknown as LeagueValuesData)).toBeNull();
   });
 });
 
@@ -170,22 +125,19 @@ describe("your roster by tier", () => {
       players: [
         player({ name: "low", league_team_id: 1, mine: true, value: 50, window_rank: 9 }),
         player({ name: "high", league_team_id: 1, mine: true, value: 90, window_rank: 2 }),
+        player({ name: "theirs", league_team_id: 2, value: 95, window_rank: 1 }),
       ],
       tiers: [
-        { tier: 2, you: 50, rank: 3, average: 60, median: 60, best: 70, worst: 50, teams: 3 },
-        { tier: 1, you: 90, rank: 1, average: 80, median: 80, best: 90, worst: 70, teams: 3 },
+        { tier: 1, you: 90, rank: 1, average: 80, vs_average: 10, median: 80, best: 90, worst: 70, teams: 3 },
+        { tier: 2, you: 50, rank: 3, average: 60, vs_average: -10, median: 60, best: 70, worst: 50, teams: 3 },
+        { tier: 3, you: null, rank: null, average: 40, vs_average: null, median: 40, best: 45, worst: 35, teams: 2 },
       ],
     } as unknown as LeagueValuesData;
-    const rows = tierRows(values);
-    expect(rows.map((r) => [r.tier, r.player?.name, r.diff])).toEqual([
+    expect(tierRows(values).map((r) => [r.tier, r.player?.name ?? null, r.vs_average])).toEqual([
       [1, "high", 10],
       [2, "low", -10],
+      [3, null, null],
     ]);
-    const edge = tierEdge(rows, 2);
-    expect(edge.total).toBe(0);
-    expect(edge.ahead).toBe(1);
-    expect(edge.best?.tier).toBe(1);
-    expect(edge.worst?.tier).toBe(2);
   });
 });
 
@@ -217,14 +169,14 @@ describe("the demo", () => {
   });
 
   test("the tracks: your lineup over the next four is about what the projections add up to", () => {
-    const tracks = teamTracks(TEAM_DEMO.values("next_4"), { starters: 10, playoffTeams: 6 })!;
+    const tracks = trackRows(TEAM_DEMO.values("next_4"))!;
     const lineup = tracks.find((t) => t.id === "lineup")!;
     expect(lineup.teams).toBe(8);
     expect(Math.round(lineup.you)).toBe(3456);
     const g = tracks.find((t) => t.id === "guards")!.you;
     const f = tracks.find((t) => t.id === "forwards")!.you;
     const c = tracks.find((t) => t.id === "centers")!.you;
-    expect(g + f + c).toBeCloseTo(lineup.you, 6);
+    expect(g + f + c).toBeCloseTo(lineup.you, 1);
   });
 
   test("the streaming line it carries", () => {

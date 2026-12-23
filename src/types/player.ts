@@ -84,6 +84,9 @@ export interface PercentileData {
   avg_ft_pct: number;
 }
 
+/** Fantasy points per stat, by a game log's field names. */
+export type PointWeights = Record<string, number>;
+
 export interface PlayerStats {
   id: number;
   name: string;
@@ -94,6 +97,8 @@ export interface PlayerStats {
   avg_stats: AvgStats;
   advanced_stats: AdvancedStatsData | null;
   game_logs: GameLog[];
+  /** What one of each stat is worth in a game log's `fpts`, by the log's own field names. */
+  point_weights: PointWeights;
 }
 
 export interface PlayerStatusData {

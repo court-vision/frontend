@@ -12,6 +12,7 @@ import rawTrades from "@/__fixtures__/team-desk-demo-trades.json";
 import type {
   FoundTrade,
   LeagueProjectionData,
+  LeagueTrack,
   LeagueTradesData,
   LeagueValuesData,
   MatchupBenchmark,
@@ -19,7 +20,6 @@ import type {
   PlayerWindowValue,
   StreamingLineData,
   TeamProjection,
-  TierBenchmark,
   TradeWindow,
   ValueWindow,
   ValueWindowKey,
@@ -47,8 +47,19 @@ interface Fixture {
   };
   // name, NBA team, positions, team id, slot, injury, per game, NBA id
   players: Array<[string, string, string, number, string, string | null, number, number]>;
-  // per window: its range, notes, and each player's [team games, games, value, started, window rank]
-  windows: Array<{ w: ValueWindow; notes: string[]; p: Array<[number, number, number, number, number]> }>;
+  // per window: its range, notes, each player's [team games, games, value, started, window rank], and
+  // your team against the league's as the values route answers it
+  windows: Array<{
+    w: ValueWindow;
+    notes: string[];
+    p: Array<[number, number, number, number, number]>;
+    // tier by tier: you, rank, average, against the average, median, best, worst, teams
+    t: Array<[number, number, number, number, number, number, number, number]>;
+    // track by track, in TRACKS' order: you, median, playoff line, best, worst, rank, teams
+    k: Array<[number, number, number, number, number, number, number]>;
+    // over the starters' tiers: total, ahead at, tiers, best tier, worst tier
+    e: [number, number, number, Num, Num];
+  }>;
   lines: Record<
     string,
     {
@@ -99,6 +110,17 @@ const F = raw as unknown as Fixture;
 const T = rawTrades as unknown as TradesFixture;
 const MINE = 1;
 const LEAGUE = "The Sunday Run";
+const STARTERS = 10;
+// The values route's tracks, and whether more is better on each
+const TRACKS: ReadonlyArray<[LeagueTrack["id"], boolean]> = [
+  ["lineup", true],
+  ["guards", true],
+  ["forwards", true],
+  ["centers", true],
+  ["bench", false],
+  ["depth", true],
+  ["missed", false],
+];
 
 export const TEAM_DEMO_TEAM = { id: 1, name: F.teams[MINE - 1], tag: "ESPN · PTS" };
 
@@ -179,33 +201,6 @@ function projections(): LeagueProjectionData {
   };
 }
 
-/** Each roster's Nth best over the window against the league's (what the backend's tiers are). */
-function tiers(players: PlayerWindowValue[]): TierBenchmark[] {
-  const byTeam = new Map<number, number[]>();
-  for (const p of players) {
-    if (p.league_team_id == null) continue;
-    byTeam.set(p.league_team_id, [...(byTeam.get(p.league_team_id) ?? []), p.value]);
-  }
-  for (const v of byTeam.values()) v.sort((a, b) => b - a);
-  const mine = byTeam.get(MINE) ?? [];
-  const r1 = (v: number) => Math.round(v * 10) / 10;
-  return mine.map((you, i) => {
-    const all = [...byTeam.values()].map((v) => v[i]).filter((v): v is number => v != null);
-    const sorted = [...all].sort((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
-    return {
-      tier: i + 1,
-      you,
-      rank: 1 + all.filter((v) => v > you).length,
-      average: r1(all.reduce((s, v) => s + v, 0) / all.length),
-      median: r1(sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2),
-      best: sorted[sorted.length - 1],
-      worst: sorted[0],
-      teams: all.length,
-    };
-  });
-}
-
 function values(key: ValueWindowKey): LeagueValuesData {
   const win = F.windows.find((w) => w.w.key === key) ?? F.windows[F.windows.length - 1];
   const players: PlayerWindowValue[] = F.players.map(([name, nbaTeam, positions, teamId, slot, injury, perGame, nbaId], i) => {
@@ -234,6 +229,7 @@ function values(key: ValueWindowKey): LeagueValuesData {
       projected: true,
     };
   });
+  const [total, ahead, tiers, best, worst] = win.e;
   return {
     league_name: LEAGUE,
     format: "points",
@@ -247,7 +243,10 @@ function values(key: ValueWindowKey): LeagueValuesData {
     players: [...players].sort((a, b) => a.window_rank - b.window_rank),
     free_agents_read: 150,
     ranked_players: 260,
-    tiers: tiers(players),
+    starters: STARTERS,
+    tiers: win.t.map(([you, rank, average, vs_average, median, best, worst, teams], i) => ({ tier: i + 1, you, rank, average, vs_average, median, best, worst, teams })),
+    edge: { total, ahead, tiers, best, worst },
+    tracks: win.k.map(([you, median, line, best, worst, rank, teams], i) => ({ id: TRACKS[i][0], higher: TRACKS[i][1], you, median, line, best, worst, rank, teams })),
     notes: win.notes,
   };
 }
