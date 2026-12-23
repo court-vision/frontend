@@ -26,13 +26,18 @@ function covers(word: string, typed: string): number {
   return word.length > 2 && typed === `${word}s` ? word.length : 0;
 }
 
-/** All a play can be found by; `names` has its players' whole names, where the box score knows them. */
+/**
+ * All a play can be found by. `names` has its players' whole names, where the
+ * box score knows them: those of the ones its line names, so nothing is found
+ * by a player the reader can't see in it (who blocked a missed shot).
+ */
 function saidBy(p: GamePlay, names: ReadonlyMap<number, string>): string[] {
+  const line = wordsOf([p.player, p.words, p.note].filter(Boolean).join(" "));
+  const whole = p.players.map((id) => wordsOf(names.get(id) ?? "")).filter((name) => name.some((word) => word.length > 2 && line.includes(word)));
   const overtime = p.period > 4 ? `ot${p.period > 5 ? p.period - 4 : ""}` : "";
   const shot = p.made == null ? "" : p.made ? "made" : "missed";
-  return wordsOf(
-    [p.player, p.words, p.note, ...p.players.map((id) => names.get(id)), p.team, teamInfo(p.team)?.name, `q${p.period}`, periodTitle(p.period), overtime, p.kind, shot].filter(Boolean).join(" ")
-  );
+  const about = wordsOf([p.team, teamInfo(p.team)?.name, `q${p.period}`, periodTitle(p.period), overtime, p.kind, shot].filter(Boolean).join(" "));
+  return [...line, ...whole.flat(), ...about];
 }
 
 /** Whether a play has every one of the words. */
