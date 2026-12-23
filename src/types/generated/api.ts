@@ -7569,6 +7569,8 @@ export interface components {
             in_season: components["schemas"]["DraftInSeasonResp"] | null;
             /** League Size */
             league_size: number | null;
+            /** @description The caller's drafted players in the league's lineup, and its caps. Set on every board. */
+            lineup: components["schemas"]["DraftLineupResp"] | null;
             /** @description In season: the stored daily boards behind every row's `move_1d`, `move_7d` and ESPN rank. None before opening night, and while nothing near enough is stored. */
             live_ranks: components["schemas"]["DraftLiveRanksResp"] | null;
             /** Market As Of */
@@ -7917,6 +7919,18 @@ export interface components {
              * @enum {string}
              */
             value_source: "projection" | "baseline" | "season" | "live" | "market";
+        };
+        /**
+         * DraftCapResp
+         * @description The caller's players at one capped primary position.
+         */
+        DraftCapResp: {
+            /** Count */
+            count: number;
+            /** Limit */
+            limit: number;
+            /** Position */
+            position: string;
         };
         /**
          * DraftCongestionResp
@@ -8277,6 +8291,33 @@ export interface components {
             team_name: string;
         };
         /**
+         * DraftLineupResp
+         * @description The caller's drafted players in the league's lineup, best first at the most specific slot
+         *     each can play. A slot is open only when no arrangement of them fills it.
+         */
+        DraftLineupResp: {
+            /**
+             * Caps
+             * @description Every position the league caps, in position order
+             */
+            caps: components["schemas"]["DraftCapResp"][];
+            /**
+             * Open
+             * @description Starting slots still empty, the bench left out
+             */
+            open: components["schemas"]["DraftOpenSlotResp"][];
+            /**
+             * Overflow
+             * @description Players no slot is left for
+             */
+            overflow: components["schemas"]["DraftedPlayer"][];
+            /**
+             * Seats
+             * @description Every slot but IR, the bench last; empty when the league's lineup is unknown
+             */
+            seats: components["schemas"]["DraftSeatResp"][];
+        };
+        /**
          * DraftLiveRanksResp
          * @description The stored daily boards an in-season board's moves and ESPN ranks were read from.
          */
@@ -8307,6 +8348,13 @@ export interface components {
              * @description The earlier board `move_7d` is measured from; null when none is near enough
              */
             week: string | null;
+        };
+        /** DraftOpenSlotResp */
+        DraftOpenSlotResp: {
+            /** Count */
+            count: number;
+            /** Slot */
+            slot: string;
         };
         /**
          * DraftPickCreate
@@ -8594,6 +8642,16 @@ export interface components {
              * @enum {string}
              */
             value_source: "projection" | "baseline" | "season" | "live" | "market";
+        };
+        /**
+         * DraftSeatResp
+         * @description One lineup slot and who fills it.
+         */
+        DraftSeatResp: {
+            /** @description None: the slot is open */
+            holder: components["schemas"]["DraftedPlayer"] | null;
+            /** Slot */
+            slot: string;
         };
         /**
          * DraftSessionCreate
@@ -8886,6 +8944,20 @@ export interface components {
              * @enum {string}
              */
             reason: "pick_number_taken" | "player_already_drafted";
+        };
+        /**
+         * DraftedPlayer
+         * @description One of the caller's drafted players: his id, or the pick that took him when he isn't in
+         *     `nba.players` yet.
+         */
+        DraftedPlayer: {
+            /**
+             * Pick
+             * @description The overall pick; set only without a `player_id`
+             */
+            pick: number | null;
+            /** Player Id */
+            player_id: number | null;
         };
         /** ESPNMarketData */
         ESPNMarketData: {
@@ -10068,6 +10140,33 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
+        /**
+         * LeagueTrack
+         * @description Where points come from over the window: your roster's number among every roster's.
+         */
+        LeagueTrack: {
+            /** Best */
+            best: number;
+            /** Higher */
+            higher: boolean;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "lineup" | "guards" | "forwards" | "centers" | "bench" | "depth" | "missed";
+            /** Line */
+            line: number;
+            /** Median */
+            median: number;
+            /** Rank */
+            rank: number;
+            /** Teams */
+            teams: number;
+            /** Worst */
+            worst: number;
+            /** You */
+            you: number;
+        };
         /** LeagueTradesData */
         LeagueTradesData: {
             /** Both Gain */
@@ -10134,6 +10233,7 @@ export interface components {
         LeagueValuesData: {
             /** Current Matchup */
             current_matchup: number;
+            edge: components["schemas"]["TierEdge"] | null;
             /** Final Matchup */
             final_matchup: number;
             /** Format */
@@ -10157,10 +10257,17 @@ export interface components {
             regular_season_matchups: number;
             /** Season End */
             season_end: string | null;
+            /** Starters */
+            starters: number;
             /** Tiers */
             tiers: components["schemas"]["TierBenchmark"][];
             /** Today */
             today: string;
+            /**
+             * Tracks
+             * @default []
+             */
+            tracks: components["schemas"]["LeagueTrack"][];
             window: components["schemas"]["ValueWindow"];
         };
         /** LeagueValuesResp */
@@ -12955,6 +13062,10 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /** Point Weights */
+            point_weights: {
+                [key: string]: number;
+            };
             /** Team */
             team: string;
             /** Window */
@@ -15561,10 +15672,28 @@ export interface components {
             teams: number;
             /** Tier */
             tier: number;
+            /** Vs Average */
+            vs_average: number | null;
             /** Worst */
             worst: number | null;
             /** You */
             you: number | null;
+        };
+        /**
+         * TierEdge
+         * @description Your starters' tiers against the league's average, added up.
+         */
+        TierEdge: {
+            /** Ahead */
+            ahead: number;
+            /** Best */
+            best: number | null;
+            /** Tiers */
+            tiers: number;
+            /** Total */
+            total: number;
+            /** Worst */
+            worst: number | null;
         };
         /**
          * TopPerformer

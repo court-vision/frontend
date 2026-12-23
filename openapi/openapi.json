@@ -10812,6 +10812,17 @@
             ],
             "title": "League Size"
           },
+          "lineup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftLineupResp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The caller's drafted players in the league's lineup, and its caps. Set on every board."
+          },
           "live_ranks": {
             "anyOf": [
               {
@@ -11086,6 +11097,7 @@
           "seats_drafted",
           "settings_synced",
           "unsupported",
+          "lineup",
           "congestion",
           "playoffs",
           "in_season",
@@ -11697,6 +11709,30 @@
           "score"
         ],
         "title": "DraftBoardRow",
+        "type": "object"
+      },
+      "DraftCapResp": {
+        "description": "The caller's players at one capped primary position.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "position": {
+            "title": "Position",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position",
+          "count",
+          "limit"
+        ],
+        "title": "DraftCapResp",
         "type": "object"
       },
       "DraftCongestionResp": {
@@ -12380,6 +12416,51 @@
         "title": "DraftLeagueAdoption",
         "type": "object"
       },
+      "DraftLineupResp": {
+        "description": "The caller's drafted players in the league's lineup, best first at the most specific slot\neach can play. A slot is open only when no arrangement of them fills it.",
+        "properties": {
+          "caps": {
+            "description": "Every position the league caps, in position order",
+            "items": {
+              "$ref": "#/components/schemas/DraftCapResp"
+            },
+            "title": "Caps",
+            "type": "array"
+          },
+          "open": {
+            "description": "Starting slots still empty, the bench left out",
+            "items": {
+              "$ref": "#/components/schemas/DraftOpenSlotResp"
+            },
+            "title": "Open",
+            "type": "array"
+          },
+          "overflow": {
+            "description": "Players no slot is left for",
+            "items": {
+              "$ref": "#/components/schemas/DraftedPlayer"
+            },
+            "title": "Overflow",
+            "type": "array"
+          },
+          "seats": {
+            "description": "Every slot but IR, the bench last; empty when the league's lineup is unknown",
+            "items": {
+              "$ref": "#/components/schemas/DraftSeatResp"
+            },
+            "title": "Seats",
+            "type": "array"
+          }
+        },
+        "required": [
+          "seats",
+          "overflow",
+          "open",
+          "caps"
+        ],
+        "title": "DraftLineupResp",
+        "type": "object"
+      },
       "DraftLiveRanksResp": {
         "description": "The stored daily boards an in-season board's moves and ESPN ranks were read from.",
         "properties": {
@@ -12453,6 +12534,24 @@
           "espn_as_of"
         ],
         "title": "DraftLiveRanksResp",
+        "type": "object"
+      },
+      "DraftOpenSlotResp": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot",
+          "count"
+        ],
+        "title": "DraftOpenSlotResp",
         "type": "object"
       },
       "DraftPickCreate": {
@@ -13155,6 +13254,32 @@
           "injury_status"
         ],
         "title": "DraftRosterEntry",
+        "type": "object"
+      },
+      "DraftSeatResp": {
+        "description": "One lineup slot and who fills it.",
+        "properties": {
+          "holder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftedPlayer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: the slot is open"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot",
+          "holder"
+        ],
+        "title": "DraftSeatResp",
         "type": "object"
       },
       "DraftSessionCreate": {
@@ -13969,6 +14094,40 @@
           "message"
         ],
         "title": "DraftSyncConflict",
+        "type": "object"
+      },
+      "DraftedPlayer": {
+        "description": "One of the caller's drafted players: his id, or the pick that took him when he isn't in\n`nba.players` yet.",
+        "properties": {
+          "pick": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The overall pick; set only without a `player_id`",
+            "title": "Pick"
+          },
+          "player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Id"
+          }
+        },
+        "required": [
+          "player_id",
+          "pick"
+        ],
+        "title": "DraftedPlayer",
         "type": "object"
       },
       "ESPNMarketData": {
@@ -17052,6 +17211,69 @@
         "title": "LeagueSyncResp",
         "type": "object"
       },
+      "LeagueTrack": {
+        "description": "Where points come from over the window: your roster's number among every roster's.",
+        "properties": {
+          "best": {
+            "title": "Best",
+            "type": "number"
+          },
+          "higher": {
+            "title": "Higher",
+            "type": "boolean"
+          },
+          "id": {
+            "enum": [
+              "lineup",
+              "guards",
+              "forwards",
+              "centers",
+              "bench",
+              "depth",
+              "missed"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "number"
+          },
+          "median": {
+            "title": "Median",
+            "type": "number"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "teams": {
+            "title": "Teams",
+            "type": "integer"
+          },
+          "worst": {
+            "title": "Worst",
+            "type": "number"
+          },
+          "you": {
+            "title": "You",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "higher",
+          "you",
+          "median",
+          "line",
+          "best",
+          "worst",
+          "rank",
+          "teams"
+        ],
+        "title": "LeagueTrack",
+        "type": "object"
+      },
       "LeagueTradesData": {
         "properties": {
           "both_gain": {
@@ -17236,6 +17458,16 @@
             "title": "Current Matchup",
             "type": "integer"
           },
+          "edge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TierEdge"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "final_matchup": {
             "title": "Final Matchup",
             "type": "integer"
@@ -17311,6 +17543,10 @@
             ],
             "title": "Season End"
           },
+          "starters": {
+            "title": "Starters",
+            "type": "integer"
+          },
           "tiers": {
             "items": {
               "$ref": "#/components/schemas/TierBenchmark"
@@ -17321,6 +17557,14 @@
           "today": {
             "title": "Today",
             "type": "string"
+          },
+          "tracks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LeagueTrack"
+            },
+            "title": "Tracks",
+            "type": "array"
           },
           "window": {
             "$ref": "#/components/schemas/ValueWindow"
@@ -17339,7 +17583,10 @@
           "players",
           "free_agents_read",
           "ranked_players",
+          "starters",
           "tiers",
+          "edge",
+          "tracks",
           "notes"
         ],
         "title": "LeagueValuesData",
@@ -25954,6 +26201,13 @@
             "title": "Name",
             "type": "string"
           },
+          "point_weights": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Point Weights",
+            "type": "object"
+          },
           "team": {
             "title": "Team",
             "type": "string"
@@ -25976,7 +26230,8 @@
           "window_games",
           "avg_stats",
           "advanced_stats",
-          "game_logs"
+          "game_logs",
+          "point_weights"
         ],
         "title": "PlayerStats",
         "type": "object"
@@ -33932,6 +34187,17 @@
             "title": "Tier",
             "type": "integer"
           },
+          "vs_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vs Average"
+          },
           "worst": {
             "anyOf": [
               {
@@ -33960,12 +34226,61 @@
           "you",
           "rank",
           "average",
+          "vs_average",
           "median",
           "best",
           "worst",
           "teams"
         ],
         "title": "TierBenchmark",
+        "type": "object"
+      },
+      "TierEdge": {
+        "description": "Your starters' tiers against the league's average, added up.",
+        "properties": {
+          "ahead": {
+            "title": "Ahead",
+            "type": "integer"
+          },
+          "best": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best"
+          },
+          "tiers": {
+            "title": "Tiers",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number"
+          },
+          "worst": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worst"
+          }
+        },
+        "required": [
+          "total",
+          "ahead",
+          "tiers",
+          "best",
+          "worst"
+        ],
+        "title": "TierEdge",
         "type": "object"
       },
       "TopPerformer": {

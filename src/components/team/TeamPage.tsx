@@ -19,9 +19,8 @@ import {
   lineWindow,
   matchupSpan,
   ordinal,
-  startersOf,
-  teamTracks,
   tierRows,
+  trackRows,
   tradePartners,
   weekBars,
   windowDef,
@@ -257,11 +256,9 @@ function TeamDesk({ model, window, onWindow, onPick }: { model: TeamModel } & De
   const v = values.data;
   const def = windowDef(window);
 
-  const starters = startersOf(p?.lineup_slots);
-  const playoffTeams = p?.playoff_teams ?? Math.ceil((p?.teams_count ?? 8) / 2);
   const bars = useMemo(() => (p ? weekBars(p) : []), [p]);
   const tiers = useMemo(() => (v ? tierRows(v) : null), [v]);
-  const tracks = useMemo(() => (v ? teamTracks(v, { starters, playoffTeams }) : null), [v, starters, playoffTeams]);
+  const tracks = useMemo(() => (v ? trackRows(v) : null), [v]);
   const winRange = v ? { first: v.window.first_matchup, last: v.window.last_matchup } : null;
   const windowLabel = v ? `${matchupSpan(v.window.first_matchup, v.window.last_matchup)} · ${dayRange(v.window.start, v.window.end)}` : def.label;
   const partners = useMemo(() => tradePartners(p), [p]);
@@ -321,7 +318,7 @@ function TeamDesk({ model, window, onWindow, onPick }: { model: TeamModel } & De
   } else if (model.status === "loading") {
     body = (
       <div className={s.main} aria-busy>
-        <Tape p={undefined} tiers={null} starters={starters} windowLabel={def.label} />
+        <Tape p={undefined} v={undefined} windowLabel={def.label} />
         <div className={s.chartPane}>
           <PaneSkeleton rows={4} />
         </div>
@@ -346,7 +343,7 @@ function TeamDesk({ model, window, onWindow, onPick }: { model: TeamModel } & De
             <PaneError message={userMessage(projections.error, "The league's projections could not be read.")} onRetry={projections.refetch} />
           </div>
         ) : (
-          <Tape p={p} tiers={tiers} starters={starters} windowLabel={def.label.toLowerCase()} />
+          <Tape p={p} v={v} windowLabel={def.label.toLowerCase()} />
         )}
 
         <section className={s.chartPane} aria-label="Your week against the league's">
@@ -390,6 +387,8 @@ function TeamDesk({ model, window, onWindow, onPick }: { model: TeamModel } & De
               <div className={values.fetching ? s.stale : undefined}>
                 <Tracks tracks={tracks} />
               </div>
+            ) : v ? (
+              <PaneError message="Court Vision could not tell which team in this league is yours." />
             ) : values.error ? (
               <PaneError message={userMessage(values.error, "The league's players could not be priced.")} onRetry={values.refetch} />
             ) : (
@@ -398,9 +397,9 @@ function TeamDesk({ model, window, onWindow, onPick }: { model: TeamModel } & De
           </Pane>
 
           <Pane title="Your roster by tier" sub={`vs the league's average Nth best · ${def.label.toLowerCase()}`} className={s.paneTiers}>
-            {tiers ? (
+            {v && tiers ? (
               <div className={values.fetching ? s.stale : undefined}>
-                <Tiers rows={tiers} starters={starters} />
+                <Tiers rows={tiers} starters={v.starters} edge={v.edge ?? null} />
               </div>
             ) : values.error ? (
               <PaneError message={userMessage(values.error, "The league's players could not be priced.")} onRetry={values.refetch} />
