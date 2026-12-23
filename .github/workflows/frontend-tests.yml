@@ -78,7 +78,21 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Say which messages the app uses
-        uses: court-vision/typestry/uses@db803b07b5f3bd01cb5a5f28a7ccf762dd2f9530
+        uses: court-vision/typestry/uses@c29e69b903bec3814b0284cab2bd31bd2b9eae83
+        with:
+          reader: frontend
+
+  # The registry's key is in a job of its own: whatever the other one installed could take it from there.
+  # So this one checks nothing out and installs nothing, and is handed what it sends (typestry refuses
+  # the key beside a checkout).
+  registry:
+    needs: messages
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Tell the type registry
+        uses: court-vision/typestry/tell@c29e69b903bec3814b0284cab2bd31bd2b9eae83
         with:
           reader: frontend
           key: ${{ secrets.TYPESTRY_DEPLOY_KEY }}
