@@ -52,7 +52,7 @@ export interface PageDeps {
 export interface HostDeps extends PageDeps {
   /** One event of a stream the shell is reading (Dime's answer, plays). */
   event: (stream: number, event: unknown) => void;
-  /** The cat that plays while a command waits came out (true), or went. */
+  /** The cat that plays while a command waits, or as the pane opens, came out (true), or went. */
   moving?: (on: boolean) => void;
 }
 

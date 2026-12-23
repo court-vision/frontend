@@ -111,6 +111,8 @@ interface TerminalStore {
    * tab) leaves the keyboard with the desk.
    */
   focusNext: boolean;
+  /** The pane was just opened: the shell's cat greets you, once the shell is up. */
+  greetNext: boolean;
   /** Where the prompt is, from the top, as the shell last said (kept between visits). */
   cwd: string[] | null;
   /** Lines run, oldest first, as the shell keeps them (kept between visits). */
@@ -133,6 +135,8 @@ interface TerminalStore {
   focus: () => void;
   setFocused: (focused: boolean) => void;
   setFocusNext: (focusNext: boolean) => void;
+  /** The shell has greeted whoever opened the pane. */
+  greeted: () => void;
   setHeight: (height: number) => void;
   /** Full height, under the desk; nothing beside it (the side pane is full height already). */
   toggleFull: () => void;
@@ -174,6 +178,7 @@ export const useTerminal = create<TerminalStore>()(
       focused: false,
       focusTick: 0,
       focusNext: false,
+      greetNext: false,
       cwd: null,
       history: [],
       dimeLast: {},
@@ -183,10 +188,11 @@ export const useTerminal = create<TerminalStore>()(
       pages: [],
       viewTitle: null,
       toType: null,
-      setOpen: (open) => set((s) => (open ? { open, focusTick: s.focusTick + 1, focusNext: true } : { open, focused: false, toType: null })),
+      setOpen: (open) => set((s) => (open ? { open, focusTick: s.focusTick + 1, focusNext: true, greetNext: !s.open } : { open, focused: false, toType: null, greetNext: false })),
       focus: () => set((s) => ({ focusTick: s.focusTick + 1 })),
       setFocused: (focused) => set({ focused }),
       setFocusNext: (focusNext) => set({ focusNext }),
+      greeted: () => set({ greetNext: false }),
       setHeight: (height) => set({ height: Math.max(TERMINAL_MIN_H, Math.round(height)), full: false }),
       // Full height is for the pane under the desk; beside it the pane is full height already.
       toggleFull: () => set((s) => (s.dock === "bottom" || !sideFits() ? { full: !s.full } : {})),

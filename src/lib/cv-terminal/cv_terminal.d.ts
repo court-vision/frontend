@@ -13,6 +13,10 @@ export class WebShell {
      */
     event(stream: number, event: string): void;
     /**
+     * The pane was opened: the cat greets whoever did, until they type.
+     */
+    greet(): void;
+    /**
      * What was typed or pasted (xterm's `onData`).
      */
     input(data: string): void;
@@ -50,6 +54,7 @@ export interface InitOutput {
     readonly __wbg_webshell_free: (a: number, b: number) => void;
     readonly webshell_beforeResize: (a: number) => [number, number];
     readonly webshell_event: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly webshell_greet: (a: number) => void;
     readonly webshell_input: (a: number, b: number, c: number) => void;
     readonly webshell_new: (a: number, b: number, c: any) => [number, number, number];
     readonly webshell_pick: (a: number, b: number) => void;
