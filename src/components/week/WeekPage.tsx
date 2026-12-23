@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { keepPreviousData, useQuery, type QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -28,6 +28,7 @@ import { connectionForTeam, connectionTitle, providerLabel, returnPath, teamName
 import { yahooConnectErrorMessage } from "@/lib/yahoo-connect";
 import { AddTeamTray, type AddStart } from "@/components/account/AddTeamTray";
 import { ACCOUNT_DESK } from "@/components/desk/routes";
+import { useTerminal } from "@/components/desk/useTerminal";
 import { useDemoAutopilot, useLiveAddTeam } from "@/components/account/useAccountModels";
 import type { DeskTeam } from "@/components/desk/TeamSwitch";
 import type { BreakoutCandidateResp } from "@/types/breakout";
@@ -39,6 +40,7 @@ import type { WeekDeskData } from "@/types/week-desk";
 import { useBreakoutStreamersQuery } from "@/hooks/useBreakoutStreamers";
 import { useLatestCallback } from "@/hooks/useLatestCallback";
 import { currentWeek } from "@/lib/past-week";
+import { weekAddress, withoutWeekAddress } from "@/lib/week-address";
 import { NO_PROTECTED, type DeskIo } from "@/lib/week-desk-link";
 import { useLineupWrites, useRosterWrites, type LineupWrites, type RosterWrites } from "./useTeamWrites";
 import { DEMO_TEAM, demoSend, useDemoWeek, useDemoWrites } from "./useDemoWeek";
@@ -444,6 +446,12 @@ const teamIo = (getToken: ReturnType<typeof useAuth>["getToken"], teamId: number
 // Stable stand-ins for lists not loaded yet: a fresh [] each render would re-rank the market.
 const NO_BREAKOUTS: BreakoutCandidateResp[] = [];
 
+/** This page's address with another query, bare flags (`?market`) kept bare. Nothing is loaded. */
+function replaceSearch(search: URLSearchParams) {
+  const qs = search.toString().replace(/=(&|$)/g, "$1");
+  window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+}
+
 function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const pathname = usePathname();
@@ -461,6 +469,28 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     if (teamId == null || !selected.teams.some((t) => t.team_id === teamId)) setSelectedTeam(selected.teams[0].team_id);
   }, [teamsLoaded, selected.teams, teamId, setSelectedTeam]);
 
+  // An address that names a team (`cv nav`): the desk opens on it, turned to the day it names. It is
+  // used up, so a reload or another team picked here isn't pulled back to it.
+  const query = useSearchParams().toString();
+  useEffect(() => {
+    if (!teamsLoaded) return;
+    const search = new URLSearchParams(window.location.search);
+    const address = weekAddress(search, selected.teams.map((t) => t.team_id));
+    if (!address) return;
+    replaceSearch(withoutWeekAddress(search));
+    if (address === "unknown") {
+      toast.error("That link's team isn't on this account");
+      return;
+    }
+    setSelectedTeam(address.teamId);
+    useTerminal.getState().setPendingDay(address.day ? { teamId: address.teamId, key: address.day } : null);
+  }, [query, teamsLoaded, selected.teams, setSelectedTeam]);
+  // A day asked for on a team that gave way to another before its week arrived: not turned to later.
+  useEffect(() => {
+    const { pendingDay, setPendingDay } = useTerminal.getState();
+    if (pendingDay && pendingDay.teamId !== useUIStore.getState().selectedTeam) setPendingDay(null);
+  }, [teamId]);
+
   // Back from Yahoo's sign-in: the callback appended its verdict to this URL.
   const [arrival, setArrival] = useState<YahooReturn | null | undefined>(undefined);
   useEffect(() => {
@@ -469,8 +499,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     const back = yahooReturn(search);
     setArrival(back);
     if (!back) return;
-    const qs = withoutYahooReturn(search).toString().replace(/=(&|$)/g, "$1");
-    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+    replaceSearch(withoutYahooReturn(search));
     if (back.kind === "connected") {
       toast.success("Yahoo account connected. Pick the league and the team.");
       setAdd({ step: "yahoo-league", connectionId: back.connectionId });
