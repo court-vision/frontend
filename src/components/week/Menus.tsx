@@ -5,12 +5,12 @@ import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import { BarChart3, ChevronLeft, PinOff, Radio, Repeat2, Shield, ShieldOff, Undo2, UserMinus, X } from "lucide-react";
 import { slotName } from "@/lib/lineup-editor";
-import { faValue } from "@/lib/live-prices";
-import type { SourcePlayer, WeekDay } from "@/lib/week-grid";
+import type { MarketRow, SourcePlayer, WeekDay } from "@/types/week-desk";
 import type { StreamerPlayer } from "@/types/streamer";
 import { Headshot } from "@/components/desk/Headshot";
 import { monthDay, pts, shortName, signed } from "./format";
 import dk from "@/components/desk/desk.module.css";
+import type { MarketFailed } from "./useWeekDesk";
 import s from "./week.module.css";
 
 interface Anchored {
@@ -330,6 +330,8 @@ export interface ReplaceOption {
   fa: StreamerPlayer;
   /** Change to the projected week total if he replaced the player. */
   gain: number;
+  /** Points a game over the games this pickup reaches: expected (`live`), or his recent average. */
+  worth: MarketRow["worth"];
 }
 
 interface ReplaceMenuProps extends Anchored {
@@ -337,6 +339,7 @@ interface ReplaceMenuProps extends Anchored {
   days: WeekDay[];
   options: ReplaceOption[];
   loading: boolean;
+  failed: MarketFailed | null;
   highlighted: number | null;
   onHighlight: (id: number | null) => void;
   onPick: (fa: StreamerPlayer) => void;
@@ -353,6 +356,7 @@ export function ReplaceMenu({
   days,
   options,
   loading,
+  failed,
   highlighted,
   onHighlight,
   onPick,
@@ -366,8 +370,7 @@ export function ReplaceMenu({
   const day = from != null ? days[from] : null;
   // The first day the pickup counts: his games before it are not his to play for you.
   const start = from ?? addFrom;
-  const worths = new Map(options.map(({ fa }) => [fa.player_id, faValue(fa, null, start)]));
-  const live = options.filter(({ fa }) => worths.get(fa.player_id)?.live).length;
+  const live = options.filter(({ worth }) => worth.live).length;
   return (
     <Shell {...shell} wide>
       <Command
@@ -416,11 +419,18 @@ export function ReplaceMenu({
         <Command.Input autoFocus={!inline} className={dk.menuInput} placeholder="Search free agents" />
         <Command.List className={inline ? `${dk.menuList} ${s.drawerList}` : dk.menuList}>
           {loading ? <div className={dk.menuEmpty}>Loading free agents…</div> : null}
-          <Command.Empty className={dk.menuEmpty}>No free agent matches.</Command.Empty>
-          {options.map(({ fa, gain }) => {
+          {failed ? (
+            <div className={dk.menuEmpty} role="alert">
+              {failed.why}{" "}
+              <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={failed.again} style={{ marginLeft: 6 }}>
+                Try again
+              </button>
+            </div>
+          ) : null}
+          {loading || failed ? null : <Command.Empty className={dk.menuEmpty}>No free agent matches.</Command.Empty>}
+          {options.map(({ fa, gain, worth }) => {
             const playing = new Set(fa.game_days);
             const waivers = fa.acquisition_status === "waivers";
-            const worth = worths.get(fa.player_id) ?? faValue(fa, null, start);
             return (
               <Command.Item
                 key={fa.player_id}

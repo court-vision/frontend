@@ -20,7 +20,12 @@ export const matchupKeys = {
   daily: (teamId: number, date: string) =>
     [...matchupKeys.all, "daily", teamId, date] as const,
   week: (teamId: number) => [...matchupKeys.all, "week", teamId] as const,
+  /** The Week desk: everything it draws, from the server. Under the week's key, so what makes the week out of date does it too. */
+  desk: (teamId: number) => [...matchupKeys.week(teamId), "desk"] as const,
+  /** Its market: the free agents weighed against that week. Read again when the week has been, not beside it. */
+  deskMarket: (teamId: number) => [...matchupKeys.all, "desk-market", teamId] as const,
   pastWeek: (teamId: number, matchupPeriod: number) => [...matchupKeys.all, "past-week", teamId, matchupPeriod] as const,
+  pastDesk: (teamId: number, matchupPeriod: number) => [...matchupKeys.pastWeek(teamId, matchupPeriod), "desk"] as const,
   pastWeeks: (teamId: number, currentPeriod: number | null) =>
     [...matchupKeys.all, "past-weeks", teamId, currentPeriod] as const,
   seasonSummary: (teamId: number) => [...matchupKeys.all, "season-summary", teamId] as const,
@@ -113,21 +118,6 @@ export function useWeeklyMatchupQuery(teamId: number | null) {
 }
 
 /**
- * A finished week, read from the stored lineups: every day past, with its final.
- * Nothing in it changes once the week is over, so it is read once per session.
- */
-export function usePastWeekQuery(teamId: number | null, matchupPeriod: number | null) {
-  const { getToken, isSignedIn } = useAuth();
-  return useQuery({
-    queryKey: matchupKeys.pastWeek(teamId!, matchupPeriod!),
-    queryFn: ({ signal }) => apiClient.getWeeklyMatchup(getToken, teamId!, matchupPeriod, { signal }),
-    enabled: !!teamId && matchupPeriod != null && isSignedIn === true,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-  });
-}
-
-/**
  * The team's finished weeks, for the Week desk's week picker: read when the picker
  * first opens (`enabled`), and again whenever the week under way (`currentPeriod`)
  * moves on, since that is when a week finishes. The last list stands in meanwhile.
@@ -142,23 +132,6 @@ export function usePastWeeksQuery(teamId: number | null, currentPeriod: number |
     refetchOnWindowFocus: false,
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[2] === teamId ? previous : undefined,
-    meta: { toast: false },
-  });
-}
-
-/**
- * Both teams' running totals at each night's snapshot of one matchup period
- * (the Week desk's Edge race). A snapshot lands once a night after ESPN's
- * scores settle, so this is slow-moving; null before the period's first one.
- */
-export function useMatchupScoreHistoryQuery(teamId: number | null, matchupPeriod: number | null) {
-  const { getToken, isSignedIn } = useAuth();
-  return useQuery({
-    queryKey: matchupKeys.historyDetail(teamId!, matchupPeriod ?? undefined),
-    queryFn: ({ signal }) => apiClient.getMatchupScoreHistory(getToken, teamId!, matchupPeriod!, { signal }),
-    enabled: !!teamId && matchupPeriod != null && isSignedIn === true,
-    staleTime: 1000 * 60 * 30,
-    refetchOnWindowFocus: true,
     meta: { toast: false },
   });
 }

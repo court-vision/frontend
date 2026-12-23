@@ -6,7 +6,6 @@ import { lineupKeys } from "@/hooks/useLineupEditor";
 import { matchupKeys } from "@/hooks/useMatchup";
 import { ApiError } from "@/lib/api-error";
 import { shareActions, shareLineup } from "@/lib/lineup-sharing";
-import { DEMO_STREAMERS, demoDailyActions } from "@/lib/week-demo";
 import { currentFallback } from "@/lib/week-source";
 import type { DailyActionsData } from "@/types/daily-actions";
 import type { LineupState } from "@/types/lineup-editor";
@@ -112,7 +111,10 @@ describe("a poll that reads the same answer, stamped anew", () => {
   });
 
   test("today's moves keep the cached answer though their board was read again", async () => {
-    const answer = (): DailyActionsData => demoDailyActions(stamped(F.espnBoard()), DEMO_STREAMERS.slice(0, 5));
+    const answer = () => {
+      const lineup = stamped(F.espnBoard());
+      return { lineup, actions: [], roster_version: lineup.roster_version, nba_date: lineup.nba_date } as unknown as DailyActionsData;
+    };
     const q = await polled(lineupKeys.actions(3), answer, shareActions);
     const first = q.observer.getCurrentResult().data;
     const before = q.renders();

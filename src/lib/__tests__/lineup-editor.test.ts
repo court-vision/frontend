@@ -1,33 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  BENCH_SLOT_ID,
-  EDITABLE_SLOT_IDS,
-  IR_SLOT_ID,
-  assignment,
-  diff,
-  eligibleTargets,
-  formatNbaDate,
-  formatTipTime,
-  gameLabel,
-  isActiveSlot,
-  isStale,
-  lockLabel,
-  moveLabel,
-  moveRole,
-  planToStaged,
-  slotName,
-  slotRows,
-  stage,
-  swapPartner,
-  stageMoves,
-  staleLineup,
-  unstage,
-  unstageMoves,
-  validateStaged,
-  type Staged,
-} from "../lineup-editor";
-import { ApiError } from "../api-error";
-import { MOCK_LINEUP_PLAN, MOCK_LINEUP_STATE } from "../../__fixtures__/lineupState";
+import { assignment, diff, eligibleTargets, formatNbaDate, formatTipTime, gameLabel, moveRole, slotName, slotRows, stage, swapPartner, unstage, validateStaged, type Staged } from "../lineup-editor";
 import type { LineupPlayer, LineupState } from "../../types/lineup-editor";
 
 const PG = 0, SG = 1, SF = 2, G = 5, UT = 11, BE = 12, IR = 13;
@@ -119,16 +91,6 @@ const STATE = board([pg, sgLocked, g, ut1, ut2, bench, ir]);
 
 const rowsBySlot = (rows: ReturnType<typeof slotRows>, slot: number) =>
   rows.filter((r) => r.slot_id === slot).map((r) => r.player?.player_id ?? null);
-
-describe("slots", () => {
-  test("editable slots are 0..13, never ESPN's 14/15", () => {
-    expect(EDITABLE_SLOT_IDS).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
-    expect(isActiveSlot(11)).toBe(true);
-    expect(isActiveSlot(BENCH_SLOT_ID)).toBe(false);
-    expect(slotName(9)).toBe("PF/C");
-    expect(slotName(15)).toBe("Slot 15");
-  });
-});
 
 describe("slotRows", () => {
   test("one row per slot instance, empties last in their group", () => {
@@ -357,45 +319,6 @@ describe("validateStaged", () => {
   });
 });
 
-describe("planToStaged", () => {
-  test("round-trips through diff for the fixture plan", () => {
-    const staged = planToStaged(MOCK_LINEUP_STATE, MOCK_LINEUP_PLAN);
-    const moves = diff(MOCK_LINEUP_STATE, staged);
-    const key = (m: { player_id: number; from_slot_id: number; to_slot_id: number }) =>
-      `${m.player_id}:${m.from_slot_id}>${m.to_slot_id}`;
-    expect(moves.map(key).sort()).toEqual(MOCK_LINEUP_PLAN.moves.map(key).sort());
-    expect(validateStaged(MOCK_LINEUP_STATE, staged)).toEqual([]);
-    // Swap pairs stay adjacent: Green in for Williams, Monk in for Leonard.
-    expect(moves.map((m) => m.player_id)).toEqual([4432639, 4395628, 4066261, 6450]);
-  });
-
-  test("ignores moves for players not on the board", () => {
-    const staged = planToStaged(STATE, {
-      ...MOCK_LINEUP_PLAN,
-      moves: [{ ...MOCK_LINEUP_PLAN.moves[0], player_id: 999 }],
-    });
-    expect(staged).toEqual({});
-  });
-});
-
-describe("stale boards", () => {
-  const fresh = { ...STATE, roster_version: "v2" };
-  const stale = new ApiError({
-    message: "Roster changed",
-    status: 409,
-    code: "ROSTER_STALE",
-    apiStatus: "conflict",
-    data: { lineup: fresh },
-  });
-
-  test("isStale recognises ROSTER_STALE and a differing roster_version", () => {
-    expect(isStale(STATE, stale)).toBe(true);
-    expect(staleLineup(stale)?.roster_version).toBe("v2");
-    expect(isStale(STATE, new Error("boom"))).toBe(false);
-    expect(staleLineup({ data: {} })).toBeNull();
-  });
-});
-
 describe("labels", () => {
   test("tip times and dates", () => {
     expect(formatTipTime("19:30")).toBe("7:30 PM");
@@ -406,16 +329,6 @@ describe("labels", () => {
     expect(formatNbaDate("2026-10-20")).toBe("Tue, Oct 20");
     expect(formatNbaDate(null)).toBe("");
   });
-
-  test("game, lock and move labels", () => {
-    expect(gameLabel(pg)).toBe("vs LAL · 7:30 PM");
-    expect(gameLabel(ut1)).toBe("No game");
-    expect(lockLabel(pg)).toBeNull();
-    expect(lockLabel(sgLocked, { date: "2026-10-20" })).toBe("Locked — game started 7:30 PM EDT");
-    expect(lockLabel(sgLocked, { date: "2026-10-20", tz: "America/Chicago" })).toBe("Locked — game started 6:30 PM CDT");
-    expect(lockLabel({ ...pg, locked: true, lineup_locked: true })).toBe("Locked by ESPN");
-    expect(moveLabel(STATE, { player_id: 6, from_slot_id: BE, to_slot_id: UT })).toBe("P6: BE → UT");
-  });
 });
 
 describe("gameLabel compact", () => {
@@ -423,43 +336,5 @@ describe("gameLabel compact", () => {
     expect(gameLabel(pg, { compact: true })).toBe("vs LAL 7:30P");
     expect(gameLabel(pg, { compact: true, date: "2026-11-05", tz: "America/Chicago" })).toBe("vs LAL 6:30P");
     expect(gameLabel({ has_game_today: true, opponent: "@ BOS", game_time_et: "00:30" }, { compact: true })).toBe("@ BOS 12:30A");
-  });
-});
-
-describe("stageMoves / unstageMoves (Daily Actions rows)", () => {
-  const state = MOCK_LINEUP_STATE;
-  const plan = MOCK_LINEUP_PLAN;
-
-  test("a whole plan staged as moves equals planToStaged", () => {
-    expect(stageMoves(state, {}, plan.moves)).toEqual(planToStaged(state, plan));
-  });
-
-  test("composes with what is already staged and returns the same reference when nothing changes", () => {
-    const first = plan.moves.slice(0, 1);
-    const once = stageMoves(state, {}, first);
-    expect(Object.keys(once)).toHaveLength(1);
-    const again = stageMoves(state, once, first);
-    expect(again).toBe(once);
-    const all = stageMoves(state, once, plan.moves);
-    expect(all).toEqual(planToStaged(state, plan));
-  });
-
-  test("a move to the player's own slot and an unknown player are dropped", () => {
-    const p = state.players[0]!;
-    const empty: Staged = {};
-    expect(stageMoves(state, empty, [{ player_id: p.player_id, to_slot_id: p.lineup_slot_id }])).toBe(empty);
-    expect(stageMoves(state, empty, [{ player_id: 999_999_999, to_slot_id: BE }])).toBe(empty);
-  });
-
-  test("unstageMoves undoes every player in the row, swap partners included", () => {
-    const staged = stageMoves(state, {}, plan.moves);
-    expect(unstageMoves(state, staged, plan.moves)).toEqual({});
-    const subject = plan.moves[0]!;
-    const rest = unstageMoves(state, staged, [subject]);
-    expect(rest[subject.player_id]).toBeUndefined();
-  });
-
-  test("a staged plan validates clean", () => {
-    expect(validateStaged(state, stageMoves(state, {}, plan.moves))).toEqual([]);
   });
 });

@@ -129,6 +129,263 @@
         "title": "AcquisitionState",
         "type": "object"
       },
+      "ActAdd": {
+        "description": "Keep an add in the tray; null lets the one there go.",
+        "properties": {
+          "do": {
+            "const": "add",
+            "title": "Do",
+            "type": "string"
+          },
+          "pick": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekAdd"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "do"
+        ],
+        "title": "ActAdd",
+        "type": "object"
+      },
+      "ActAutoslot": {
+        "description": "Plan these days' best lineups. Today's is the server's own fill, which knows ESPN's locks.",
+        "properties": {
+          "days": {
+            "items": {
+              "exclusiveMaximum": 14.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 14,
+            "title": "Days",
+            "type": "array"
+          },
+          "do": {
+            "const": "autoslot",
+            "title": "Do",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "days"
+        ],
+        "title": "ActAutoslot",
+        "type": "object"
+      },
+      "ActClear": {
+        "description": "Everything staged on a day let go.",
+        "properties": {
+          "day": {
+            "exclusiveMaximum": 14.0,
+            "minimum": 0.0,
+            "title": "Day",
+            "type": "integer"
+          },
+          "do": {
+            "const": "clear",
+            "title": "Do",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "day"
+        ],
+        "title": "ActClear",
+        "type": "object"
+      },
+      "ActDrop": {
+        "description": "A player staged to drop, or taken back.",
+        "properties": {
+          "do": {
+            "enum": [
+              "drop",
+              "undrop"
+            ],
+            "title": "Do",
+            "type": "string"
+          },
+          "player": {
+            "title": "Player",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "do",
+          "player"
+        ],
+        "title": "ActDrop",
+        "type": "object"
+      },
+      "ActMove": {
+        "description": "Lineup moves on a day: a drag, the move menu.",
+        "properties": {
+          "day": {
+            "exclusiveMaximum": 14.0,
+            "minimum": 0.0,
+            "title": "Day",
+            "type": "integer"
+          },
+          "do": {
+            "const": "move",
+            "title": "Do",
+            "type": "string"
+          },
+          "moves": {
+            "description": "[player id, slot id] pairs",
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "maxItems": 40,
+            "title": "Moves",
+            "type": "array"
+          }
+        },
+        "required": [
+          "do",
+          "day",
+          "moves"
+        ],
+        "title": "ActMove",
+        "type": "object"
+      },
+      "ActReset": {
+        "description": "Let go of everything.",
+        "properties": {
+          "do": {
+            "const": "reset",
+            "title": "Do",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do"
+        ],
+        "title": "ActReset",
+        "type": "object"
+      },
+      "ActRow": {
+        "description": "One of today's moves staged, or taken back.",
+        "properties": {
+          "do": {
+            "enum": [
+              "row",
+              "unrow"
+            ],
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 80,
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do",
+          "id"
+        ],
+        "title": "ActRow",
+        "type": "object"
+      },
+      "ActRows": {
+        "description": "Every one of today's moves that fits staged together.",
+        "properties": {
+          "do": {
+            "const": "rows",
+            "title": "Do",
+            "type": "string"
+          }
+        },
+        "required": [
+          "do"
+        ],
+        "title": "ActRows",
+        "type": "object"
+      },
+      "ActSent": {
+        "description": "What a send made: those days' moves, those drops (the one an add rode on among them), the add.",
+        "properties": {
+          "add": {
+            "default": false,
+            "title": "Add",
+            "type": "boolean"
+          },
+          "days": {
+            "items": {
+              "exclusiveMaximum": 14.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 14,
+            "title": "Days",
+            "type": "array"
+          },
+          "do": {
+            "const": "sent",
+            "title": "Do",
+            "type": "string"
+          },
+          "drops": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "title": "Drops",
+            "type": "array"
+          }
+        },
+        "required": [
+          "do"
+        ],
+        "title": "ActSent",
+        "type": "object"
+      },
+      "ActUnmove": {
+        "description": "One player's move taken back.",
+        "properties": {
+          "day": {
+            "exclusiveMaximum": 14.0,
+            "minimum": 0.0,
+            "title": "Day",
+            "type": "integer"
+          },
+          "do": {
+            "const": "unmove",
+            "title": "Do",
+            "type": "string"
+          },
+          "player": {
+            "title": "Player",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "do",
+          "day",
+          "player"
+        ],
+        "title": "ActUnmove",
+        "type": "object"
+      },
       "ActivityCheckin": {
         "properties": {
           "changes": {
@@ -28866,6 +29123,711 @@
         "title": "RosterTransactionResp",
         "type": "object"
       },
+      "SampleBase": {
+        "properties": {
+          "sent": {
+            "description": "What was sent in the demo so far, oldest first",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "cancel_pickup": "#/components/schemas/SentCancel",
+                  "lane": "#/components/schemas/SentLane",
+                  "lineup": "#/components/schemas/SentLineup",
+                  "pickup": "#/components/schemas/SentPickup",
+                  "protect": "#/components/schemas/SentProtect",
+                  "roster": "#/components/schemas/SentRoster",
+                  "stop_lane": "#/components/schemas/SentLaneStop",
+                  "unprotect": "#/components/schemas/SentProtect",
+                  "update_lane": "#/components/schemas/SentLaneUpdate"
+                },
+                "propertyName": "do"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SentLineup"
+                },
+                {
+                  "$ref": "#/components/schemas/SentRoster"
+                },
+                {
+                  "$ref": "#/components/schemas/SentPickup"
+                },
+                {
+                  "$ref": "#/components/schemas/SentCancel"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLane"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLaneUpdate"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLaneStop"
+                },
+                {
+                  "$ref": "#/components/schemas/SentProtect"
+                }
+              ]
+            },
+            "maxItems": 200,
+            "title": "Sent",
+            "type": "array"
+          }
+        },
+        "title": "SampleBase",
+        "type": "object"
+      },
+      "SampleDeskData": {
+        "description": "A real desk reads these from their own routes.",
+        "properties": {
+          "boards": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Each day's lineup as ESPN holds it (`LineupState`), for the writes; null when they are the ones the browser said it holds",
+            "title": "Boards"
+          },
+          "boards_id": {
+            "title": "Boards Id",
+            "type": "string"
+          },
+          "desk": {
+            "additionalProperties": true,
+            "description": "Everything the desk draws, with the choices the press leaves",
+            "title": "Desk",
+            "type": "object"
+          },
+          "lanes": {
+            "$ref": "#/components/schemas/StreamLaneListData"
+          },
+          "live_age_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How old tonight's box scores were when read",
+            "title": "Live Age Ms"
+          },
+          "period": {
+            "title": "Period",
+            "type": "integer"
+          },
+          "periods": {
+            "description": "ESPN's day number for each day",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "pickups": {
+            "$ref": "#/components/schemas/ScheduledPickupListData"
+          },
+          "plan_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why autoslot left today alone, if it couldn't be planned",
+            "title": "Plan Error"
+          },
+          "playing": {
+            "default": false,
+            "description": "A game of either roster is on",
+            "title": "Playing",
+            "type": "boolean"
+          },
+          "protected": {
+            "description": "The protected players",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Protected",
+            "type": "array"
+          },
+          "read_at": {
+            "description": "When the week's scores were last read, epoch ms (each board has its own `fetched_at`)",
+            "title": "Read At",
+            "type": "integer"
+          },
+          "today_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The index of ESPN's today in the week",
+            "title": "Today Day"
+          }
+        },
+        "required": [
+          "desk",
+          "period",
+          "boards_id",
+          "boards",
+          "today_day",
+          "periods",
+          "read_at",
+          "live_age_ms",
+          "playing",
+          "plan_error",
+          "pickups",
+          "lanes",
+          "protected"
+        ],
+        "title": "SampleDeskData",
+        "type": "object"
+      },
+      "SampleDeskReq": {
+        "description": "One ask of the sample desk. `read` changes nothing: the sample never moves on its own.",
+        "properties": {
+          "act": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "add": "#/components/schemas/ActAdd",
+                    "autoslot": "#/components/schemas/ActAutoslot",
+                    "clear": "#/components/schemas/ActClear",
+                    "drop": "#/components/schemas/ActDrop",
+                    "move": "#/components/schemas/ActMove",
+                    "reset": "#/components/schemas/ActReset",
+                    "row": "#/components/schemas/ActRow",
+                    "rows": "#/components/schemas/ActRows",
+                    "sent": "#/components/schemas/ActSent",
+                    "undrop": "#/components/schemas/ActDrop",
+                    "unmove": "#/components/schemas/ActUnmove",
+                    "unrow": "#/components/schemas/ActRow"
+                  },
+                  "propertyName": "do"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ActMove"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActUnmove"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActClear"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActRow"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActRows"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActAutoslot"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActDrop"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActAdd"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActSent"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActReset"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Act"
+          },
+          "boards": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `boards_id` the browser holds: the same boards aren't sent again",
+            "title": "Boards"
+          },
+          "choices": {
+            "$ref": "#/components/schemas/WeekChoices"
+          },
+          "free_agents": {
+            "description": "The free agents the choices, the look and the open lanes name, as the searches gave them",
+            "items": {
+              "$ref": "#/components/schemas/WeekFreeAgent"
+            },
+            "maxItems": 60,
+            "title": "Free Agents",
+            "type": "array"
+          },
+          "look": {
+            "$ref": "#/components/schemas/WeekLook"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A finished matchup period, read-only",
+            "title": "Period"
+          },
+          "read": {
+            "default": "kept",
+            "description": "How much of the week to read again: nothing (a press), tonight's box scores (live), today's lineup too, or everything",
+            "enum": [
+              "kept",
+              "live",
+              "lineup",
+              "all"
+            ],
+            "title": "Read",
+            "type": "string"
+          },
+          "rows": {
+            "description": "Today's moves on screen",
+            "items": {
+              "$ref": "#/components/schemas/WeekRow"
+            },
+            "maxItems": 60,
+            "title": "Rows",
+            "type": "array"
+          },
+          "sent": {
+            "description": "What was sent in the demo so far, oldest first",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "cancel_pickup": "#/components/schemas/SentCancel",
+                  "lane": "#/components/schemas/SentLane",
+                  "lineup": "#/components/schemas/SentLineup",
+                  "pickup": "#/components/schemas/SentPickup",
+                  "protect": "#/components/schemas/SentProtect",
+                  "roster": "#/components/schemas/SentRoster",
+                  "stop_lane": "#/components/schemas/SentLaneStop",
+                  "unprotect": "#/components/schemas/SentProtect",
+                  "update_lane": "#/components/schemas/SentLaneUpdate"
+                },
+                "propertyName": "do"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SentLineup"
+                },
+                {
+                  "$ref": "#/components/schemas/SentRoster"
+                },
+                {
+                  "$ref": "#/components/schemas/SentPickup"
+                },
+                {
+                  "$ref": "#/components/schemas/SentCancel"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLane"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLaneUpdate"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLaneStop"
+                },
+                {
+                  "$ref": "#/components/schemas/SentProtect"
+                }
+              ]
+            },
+            "maxItems": 200,
+            "title": "Sent",
+            "type": "array"
+          }
+        },
+        "title": "SampleDeskReq",
+        "type": "object"
+      },
+      "SampleDeskResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SampleDeskData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "SampleDeskResp",
+        "type": "object"
+      },
+      "SampleLaneReq": {
+        "properties": {
+          "player_id": {
+            "description": "The player whose spot to stream",
+            "exclusiveMinimum": 0.0,
+            "title": "Player Id",
+            "type": "integer"
+          },
+          "sent": {
+            "description": "What was sent in the demo so far, oldest first",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "cancel_pickup": "#/components/schemas/SentCancel",
+                  "lane": "#/components/schemas/SentLane",
+                  "lineup": "#/components/schemas/SentLineup",
+                  "pickup": "#/components/schemas/SentPickup",
+                  "protect": "#/components/schemas/SentProtect",
+                  "roster": "#/components/schemas/SentRoster",
+                  "stop_lane": "#/components/schemas/SentLaneStop",
+                  "unprotect": "#/components/schemas/SentProtect",
+                  "update_lane": "#/components/schemas/SentLaneUpdate"
+                },
+                "propertyName": "do"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SentLineup"
+                },
+                {
+                  "$ref": "#/components/schemas/SentRoster"
+                },
+                {
+                  "$ref": "#/components/schemas/SentPickup"
+                },
+                {
+                  "$ref": "#/components/schemas/SentCancel"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLane"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLaneUpdate"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLaneStop"
+                },
+                {
+                  "$ref": "#/components/schemas/SentProtect"
+                }
+              ]
+            },
+            "maxItems": 200,
+            "title": "Sent",
+            "type": "array"
+          }
+        },
+        "required": [
+          "player_id"
+        ],
+        "title": "SampleLaneReq",
+        "type": "object"
+      },
+      "SampleMarketReq": {
+        "description": "The sample's free agents weighed against the week on the desk.",
+        "properties": {
+          "ask": {
+            "default": "week",
+            "description": "Everyone by what he adds to the week, or to `day`; one `player` against everyone he could replace; or everyone who could take a roster `player`'s place",
+            "enum": [
+              "week",
+              "day",
+              "drops",
+              "replace"
+            ],
+            "title": "Ask",
+            "type": "string"
+          },
+          "choices": {
+            "$ref": "#/components/schemas/WeekChoices"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 14.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one-day search's day",
+            "title": "Day"
+          },
+          "free_agents": {
+            "description": "The free agents the choices, the look and the open lanes name, as the searches gave them",
+            "items": {
+              "$ref": "#/components/schemas/WeekFreeAgent"
+            },
+            "maxItems": 60,
+            "title": "Free Agents",
+            "type": "array"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 14.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day the add is scheduled for",
+            "title": "From"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player"
+          },
+          "pool": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `pool_id` the browser holds: the same free agents aren't sent again",
+            "title": "Pool"
+          },
+          "sent": {
+            "description": "What was sent in the demo so far, oldest first",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "cancel_pickup": "#/components/schemas/SentCancel",
+                  "lane": "#/components/schemas/SentLane",
+                  "lineup": "#/components/schemas/SentLineup",
+                  "pickup": "#/components/schemas/SentPickup",
+                  "protect": "#/components/schemas/SentProtect",
+                  "roster": "#/components/schemas/SentRoster",
+                  "stop_lane": "#/components/schemas/SentLaneStop",
+                  "unprotect": "#/components/schemas/SentProtect",
+                  "update_lane": "#/components/schemas/SentLaneUpdate"
+                },
+                "propertyName": "do"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SentLineup"
+                },
+                {
+                  "$ref": "#/components/schemas/SentRoster"
+                },
+                {
+                  "$ref": "#/components/schemas/SentPickup"
+                },
+                {
+                  "$ref": "#/components/schemas/SentCancel"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLane"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLaneUpdate"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLaneStop"
+                },
+                {
+                  "$ref": "#/components/schemas/SentProtect"
+                }
+              ]
+            },
+            "maxItems": 200,
+            "title": "Sent",
+            "type": "array"
+          }
+        },
+        "title": "SampleMarketReq",
+        "type": "object"
+      },
+      "SampleWeekData": {
+        "description": "What never changes about the sample.",
+        "properties": {
+          "breakouts": {
+            "items": {
+              "$ref": "#/components/schemas/BreakoutCandidateResp"
+            },
+            "title": "Breakouts",
+            "type": "array"
+          },
+          "past_weeks": {
+            "items": {
+              "$ref": "#/components/schemas/PastWeek"
+            },
+            "title": "Past Weeks",
+            "type": "array"
+          },
+          "schedules": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/ScheduleGame"
+              },
+              "type": "array"
+            },
+            "description": "Each NBA team's games that week",
+            "title": "Schedules",
+            "type": "object"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_name",
+          "breakouts",
+          "schedules",
+          "past_weeks"
+        ],
+        "title": "SampleWeekData",
+        "type": "object"
+      },
+      "SampleWeekResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SampleWeekData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "SampleWeekResp",
+        "type": "object"
+      },
       "ScheduleGame": {
         "description": "Individual game in a team's schedule.",
         "properties": {
@@ -29797,6 +30759,269 @@
           "timestamp"
         ],
         "title": "SeasonSummaryResp",
+        "type": "object"
+      },
+      "SentCancel": {
+        "properties": {
+          "do": {
+            "const": "cancel_pickup",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "do",
+          "id"
+        ],
+        "title": "SentCancel",
+        "type": "object"
+      },
+      "SentLane": {
+        "description": "A stream lane started on the plan shown for it. Its id is its place in the list, from 1.",
+        "properties": {
+          "do": {
+            "const": "lane",
+            "title": "Do",
+            "type": "string"
+          },
+          "notify": {
+            "default": "email",
+            "enum": [
+              "email",
+              "desk"
+            ],
+            "title": "Notify",
+            "type": "string"
+          },
+          "plan": {
+            "additionalProperties": true,
+            "description": "The plan as `POST /week/sample/lane-plan` gave it",
+            "title": "Plan",
+            "type": "object"
+          },
+          "player": {
+            "title": "Player",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "do",
+          "player",
+          "plan"
+        ],
+        "title": "SentLane",
+        "type": "object"
+      },
+      "SentLaneStop": {
+        "properties": {
+          "do": {
+            "const": "stop_lane",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "do",
+          "id"
+        ],
+        "title": "SentLaneStop",
+        "type": "object"
+      },
+      "SentLaneUpdate": {
+        "properties": {
+          "do": {
+            "const": "update_lane",
+            "title": "Do",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "notify": {
+            "anyOf": [
+              {
+                "enum": [
+                  "email",
+                  "desk"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "active",
+                  "paused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "do",
+          "id"
+        ],
+        "title": "SentLaneUpdate",
+        "type": "object"
+      },
+      "SentLineup": {
+        "description": "A day's lineup moves, [player id, slot id] each. They hold for the later days too, up to one\nwith moves of its own.",
+        "properties": {
+          "day": {
+            "exclusiveMaximum": 7.0,
+            "minimum": 0.0,
+            "title": "Day",
+            "type": "integer"
+          },
+          "do": {
+            "const": "lineup",
+            "title": "Do",
+            "type": "string"
+          },
+          "moves": {
+            "description": "[player id, slot id] pairs",
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "maxItems": 40,
+            "title": "Moves",
+            "type": "array"
+          }
+        },
+        "required": [
+          "do",
+          "day",
+          "moves"
+        ],
+        "title": "SentLineup",
+        "type": "object"
+      },
+      "SentPickup": {
+        "description": "A pickup scheduled for a later day. Its id is its place in the list, from 1.",
+        "properties": {
+          "add": {
+            "title": "Add",
+            "type": "integer"
+          },
+          "day": {
+            "exclusiveMaximum": 7.0,
+            "minimum": 0.0,
+            "title": "Day",
+            "type": "integer"
+          },
+          "do": {
+            "const": "pickup",
+            "title": "Do",
+            "type": "string"
+          },
+          "drop": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drop"
+          }
+        },
+        "required": [
+          "do",
+          "add",
+          "day"
+        ],
+        "title": "SentPickup",
+        "type": "object"
+      },
+      "SentProtect": {
+        "description": "The roster lock on a player, set or lifted.",
+        "properties": {
+          "do": {
+            "enum": [
+              "protect",
+              "unprotect"
+            ],
+            "title": "Do",
+            "type": "string"
+          },
+          "player": {
+            "title": "Player",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "do",
+          "player"
+        ],
+        "title": "SentProtect",
+        "type": "object"
+      },
+      "SentRoster": {
+        "description": "An add, a drop or both.",
+        "properties": {
+          "add": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Add"
+          },
+          "do": {
+            "const": "roster",
+            "title": "Do",
+            "type": "string"
+          },
+          "drop": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drop"
+          }
+        },
+        "required": [
+          "do"
+        ],
+        "title": "SentRoster",
         "type": "object"
       },
       "SideChange": {
@@ -32380,6 +33605,61 @@
         "title": "TeamUpdateResp",
         "type": "object"
       },
+      "TeamWeekResp": {
+        "description": "`data`: the week's players and games (`source`) and every day's lineup, cells and totals (`grid`).",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "TeamWeekResp",
+        "type": "object"
+      },
       "TeamsOverviewData": {
         "properties": {
           "as_of": {
@@ -32484,6 +33764,61 @@
           "timestamp"
         ],
         "title": "TeamsOverviewResp",
+        "type": "object"
+      },
+      "TerminalWeekResp": {
+        "description": "`data`: the terminal's layout of the week (`TeamWeek`: its days, both sides' totals, each\nplayer's cells), what `ls` prints.",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "TerminalWeekResp",
         "type": "object"
       },
       "TierBenchmark": {
@@ -33052,6 +34387,668 @@
         "title": "Verdict",
         "type": "object"
       },
+      "WeekAdd": {
+        "description": "A free agent picked up: kept in the tray, or previewed under the pointer.",
+        "properties": {
+          "drop": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who leaves for him; null: into an open spot",
+            "title": "Drop"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 14.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day it is scheduled for; null: made now",
+            "title": "From"
+          },
+          "player": {
+            "title": "Player",
+            "type": "integer"
+          },
+          "took": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The staged drop it took over, given back when it is let go",
+            "title": "Took"
+          }
+        },
+        "required": [
+          "player"
+        ],
+        "title": "WeekAdd",
+        "type": "object"
+      },
+      "WeekAsk": {
+        "description": "The desk's what-ifs. All empty: the week as ESPN holds it.",
+        "properties": {
+          "dropping": {
+            "items": {
+              "$ref": "#/components/schemas/WeekLeave"
+            },
+            "maxItems": 20,
+            "title": "Dropping",
+            "type": "array"
+          },
+          "held": {
+            "description": "Days autoslot planned whole",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 14,
+            "title": "Held",
+            "type": "array"
+          },
+          "incoming": {
+            "items": {
+              "$ref": "#/components/schemas/WeekIncoming"
+            },
+            "maxItems": 14,
+            "title": "Incoming",
+            "type": "array"
+          },
+          "mode": {
+            "default": "espn",
+            "description": "Days ahead as set on ESPN, or the best fit",
+            "enum": [
+              "espn",
+              "best"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "staged": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "description": "Per day index: player id -> slot id, staged on that day",
+            "title": "Staged",
+            "type": "object"
+          },
+          "view_day": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 14.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day the roster column describes; default today",
+            "title": "View Day"
+          }
+        },
+        "title": "WeekAsk",
+        "type": "object"
+      },
+      "WeekChoices": {
+        "description": "Everything staged on the desk, none of it on ESPN yet.",
+        "properties": {
+          "add": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekAdd"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The add kept in the tray"
+          },
+          "drops": {
+            "description": "Players staged to drop now",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "title": "Drops",
+            "type": "array"
+          },
+          "held": {
+            "description": "Days autoslot planned whole",
+            "items": {
+              "exclusiveMaximum": 14.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 14,
+            "title": "Held",
+            "type": "array"
+          },
+          "mode": {
+            "default": "espn",
+            "description": "Lineups as set on ESPN, or each day's best",
+            "enum": [
+              "espn",
+              "best"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "staged": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "description": "Player id -> slot id",
+              "maxProperties": 40,
+              "type": "object"
+            },
+            "description": "Per day index, that day's staged moves",
+            "title": "Staged",
+            "type": "object"
+          },
+          "view_day": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 14.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The player view's day; null: the desk's own",
+            "title": "View Day"
+          }
+        },
+        "title": "WeekChoices",
+        "type": "object"
+      },
+      "WeekDeskData": {
+        "properties": {
+          "boards": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Each day's lineup as ESPN holds it (`LineupState`), for the writes; null when they are the ones the browser said it holds",
+            "title": "Boards"
+          },
+          "boards_id": {
+            "title": "Boards Id",
+            "type": "string"
+          },
+          "desk": {
+            "additionalProperties": true,
+            "description": "Everything the desk draws, with the choices the press leaves",
+            "title": "Desk",
+            "type": "object"
+          },
+          "live_age_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How old tonight's box scores were when read",
+            "title": "Live Age Ms"
+          },
+          "period": {
+            "title": "Period",
+            "type": "integer"
+          },
+          "periods": {
+            "description": "ESPN's day number for each day",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "plan_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why autoslot left today alone, if it couldn't be planned",
+            "title": "Plan Error"
+          },
+          "playing": {
+            "default": false,
+            "description": "A game of either roster is on",
+            "title": "Playing",
+            "type": "boolean"
+          },
+          "read_at": {
+            "description": "When the week's scores were last read, epoch ms (each board has its own `fetched_at`)",
+            "title": "Read At",
+            "type": "integer"
+          },
+          "today_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The index of ESPN's today in the week",
+            "title": "Today Day"
+          }
+        },
+        "required": [
+          "desk",
+          "period",
+          "boards_id",
+          "boards",
+          "today_day",
+          "periods",
+          "read_at",
+          "live_age_ms",
+          "playing",
+          "plan_error"
+        ],
+        "title": "WeekDeskData",
+        "type": "object"
+      },
+      "WeekDeskMarketData": {
+        "properties": {
+          "market": {
+            "additionalProperties": true,
+            "description": "The free agents ranked: what each adds, and for whom",
+            "title": "Market",
+            "type": "object"
+          },
+          "pool": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StreamerPlayerResp"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The free agents; null when they are the ones the browser said it holds",
+            "title": "Pool"
+          },
+          "pool_id": {
+            "title": "Pool Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "market",
+          "pool_id",
+          "pool"
+        ],
+        "title": "WeekDeskMarketData",
+        "type": "object"
+      },
+      "WeekDeskMarketReq": {
+        "description": "The free agents weighed against the week on the desk.",
+        "properties": {
+          "ask": {
+            "default": "week",
+            "description": "Everyone by what he adds to the week, or to `day`; one `player` against everyone he could replace; or everyone who could take a roster `player`'s place",
+            "enum": [
+              "week",
+              "day",
+              "drops",
+              "replace"
+            ],
+            "title": "Ask",
+            "type": "string"
+          },
+          "choices": {
+            "$ref": "#/components/schemas/WeekChoices"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 14.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one-day search's day",
+            "title": "Day"
+          },
+          "free_agents": {
+            "description": "The free agents the choices, the look and the open lanes name, as the searches gave them",
+            "items": {
+              "$ref": "#/components/schemas/WeekFreeAgent"
+            },
+            "maxItems": 60,
+            "title": "Free Agents",
+            "type": "array"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 14.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day the add is scheduled for",
+            "title": "From"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player"
+          },
+          "pool": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `pool_id` the browser holds: the same free agents aren't sent again",
+            "title": "Pool"
+          }
+        },
+        "title": "WeekDeskMarketReq",
+        "type": "object"
+      },
+      "WeekDeskMarketResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekDeskMarketData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "WeekDeskMarketResp",
+        "type": "object"
+      },
+      "WeekDeskReq": {
+        "description": "One ask of the desk. All empty: the week as ESPN holds it.",
+        "properties": {
+          "act": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "add": "#/components/schemas/ActAdd",
+                    "autoslot": "#/components/schemas/ActAutoslot",
+                    "clear": "#/components/schemas/ActClear",
+                    "drop": "#/components/schemas/ActDrop",
+                    "move": "#/components/schemas/ActMove",
+                    "reset": "#/components/schemas/ActReset",
+                    "row": "#/components/schemas/ActRow",
+                    "rows": "#/components/schemas/ActRows",
+                    "sent": "#/components/schemas/ActSent",
+                    "undrop": "#/components/schemas/ActDrop",
+                    "unmove": "#/components/schemas/ActUnmove",
+                    "unrow": "#/components/schemas/ActRow"
+                  },
+                  "propertyName": "do"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ActMove"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActUnmove"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActClear"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActRow"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActRows"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActAutoslot"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActDrop"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActAdd"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActSent"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ActReset"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Act"
+          },
+          "boards": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `boards_id` the browser holds: the same boards aren't sent again",
+            "title": "Boards"
+          },
+          "choices": {
+            "$ref": "#/components/schemas/WeekChoices"
+          },
+          "free_agents": {
+            "description": "The free agents the choices, the look and the open lanes name, as the searches gave them",
+            "items": {
+              "$ref": "#/components/schemas/WeekFreeAgent"
+            },
+            "maxItems": 60,
+            "title": "Free Agents",
+            "type": "array"
+          },
+          "look": {
+            "$ref": "#/components/schemas/WeekLook"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A finished matchup period, read-only",
+            "title": "Period"
+          },
+          "read": {
+            "default": "kept",
+            "description": "How much of the week to read again: nothing (a press), tonight's box scores (live), today's lineup too, or everything",
+            "enum": [
+              "kept",
+              "live",
+              "lineup",
+              "all"
+            ],
+            "title": "Read",
+            "type": "string"
+          },
+          "rows": {
+            "description": "Today's moves on screen",
+            "items": {
+              "$ref": "#/components/schemas/WeekRow"
+            },
+            "maxItems": 60,
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "title": "WeekDeskReq",
+        "type": "object"
+      },
+      "WeekDeskResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekDeskData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "WeekDeskResp",
+        "type": "object"
+      },
       "WeekFinal": {
         "description": "How a finished week ended (a past week read by number; never the current week).\n\nPoints leagues: each side's points. Category leagues: categories won and\nlost (`your_score` / `opponent_score`), with the comparison behind them.\n`score_source` says whose numbers: \"provider\" is ESPN's own day totals\nsummed (every day of both sides on record), \"box_scores\" our box scores\nscored with the league's settings.",
         "properties": {
@@ -33122,6 +35119,238 @@
         "title": "WeekFinal",
         "type": "object"
       },
+      "WeekFreeAgent": {
+        "description": "A free agent as a search gave him (`StreamerPlayerResp`), the fields the week's math reads.",
+        "properties": {
+          "acquisition_status": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acquisition Status"
+          },
+          "avg_points_last_n": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Points Last N"
+          },
+          "avg_points_season": {
+            "default": 0.0,
+            "title": "Avg Points Season",
+            "type": "number"
+          },
+          "game_days": {
+            "items": {
+              "exclusiveMaximum": 14.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 14,
+            "title": "Game Days",
+            "type": "array"
+          },
+          "games_remaining": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Games Remaining",
+            "type": "integer"
+          },
+          "injury_status": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Injury Status"
+          },
+          "live_values": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 14,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Values"
+          },
+          "name": {
+            "maxLength": 80,
+            "title": "Name",
+            "type": "string"
+          },
+          "nba_player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nba Player Id"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "integer"
+          },
+          "team": {
+            "maxLength": 8,
+            "title": "Team",
+            "type": "string"
+          },
+          "valid_positions": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 12,
+            "title": "Valid Positions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "player_id",
+          "name",
+          "team"
+        ],
+        "title": "WeekFreeAgent",
+        "type": "object"
+      },
+      "WeekIncoming": {
+        "description": "A free agent previewed in place of a rostered player: one stretch of a stream lane's chain,\nor an add (`from` the day a scheduled pickup lands, `until` the day the stretch ends, exclusive).",
+        "properties": {
+          "from": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 14.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "player": {
+            "additionalProperties": true,
+            "description": "The previewed player, as the week's source lists one (camelCase: id, name, team, nbaId, avg, eligible, games, ...)",
+            "title": "Player",
+            "type": "object"
+          },
+          "replaces": {
+            "title": "Replaces",
+            "type": "integer"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "maximum": 14.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "player",
+          "replaces"
+        ],
+        "title": "WeekIncoming",
+        "type": "object"
+      },
+      "WeekLeave": {
+        "description": "A player staged to drop, gone from day `from` (an index into the week's days) on.",
+        "properties": {
+          "from": {
+            "exclusiveMaximum": 14.0,
+            "minimum": 0.0,
+            "title": "From",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "from"
+        ],
+        "title": "WeekLeave",
+        "type": "object"
+      },
+      "WeekLook": {
+        "description": "What the user is looking at: it changes what is previewed, never what is staged.",
+        "properties": {
+          "add": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekAdd"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The free agent under the pointer"
+          },
+          "lane": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stream lane whose plan is previewed",
+            "title": "Lane"
+          },
+          "matchup": {
+            "default": false,
+            "description": "The matchup view is open",
+            "title": "Matchup",
+            "type": "boolean"
+          },
+          "stats": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The free agent whose stats are open",
+            "title": "Stats"
+          }
+        },
+        "title": "WeekLook",
+        "type": "object"
+      },
       "WeekResult": {
         "properties": {
           "categories_lost": {
@@ -33189,6 +35418,111 @@
           "categories_tied"
         ],
         "title": "WeekResult",
+        "type": "object"
+      },
+      "WeekRow": {
+        "description": "One of today's moves as `GET /teams/{id}/actions` gave it, the fields staging reads.",
+        "properties": {
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          },
+          "id": {
+            "maxLength": 80,
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "maxLength": 20,
+            "title": "Kind",
+            "type": "string"
+          },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/WeekRowMove"
+            },
+            "maxItems": 40,
+            "title": "Moves",
+            "type": "array"
+          },
+          "transaction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekRowAdd"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "title": "WeekRow",
+        "type": "object"
+      },
+      "WeekRowAdd": {
+        "properties": {
+          "drop_player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drop Player Id"
+          },
+          "pickup": {
+            "$ref": "#/components/schemas/WeekRowPickup"
+          }
+        },
+        "required": [
+          "pickup"
+        ],
+        "title": "WeekRowAdd",
+        "type": "object"
+      },
+      "WeekRowMove": {
+        "properties": {
+          "player_id": {
+            "title": "Player Id",
+            "type": "integer"
+          },
+          "to_slot_id": {
+            "title": "To Slot Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "player_id",
+          "to_slot_id"
+        ],
+        "title": "WeekRowMove",
+        "type": "object"
+      },
+      "WeekRowPickup": {
+        "properties": {
+          "player_id": {
+            "title": "Player Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "player_id"
+        ],
+        "title": "WeekRowPickup",
         "type": "object"
       },
       "WeeklyMatchupData": {
@@ -38724,6 +41058,120 @@
         ]
       }
     },
+    "/v1/internal/teams/{team_id}/desk": {
+      "post": {
+        "description": "The Week desk after a press. The browser sends what the user has chosen (`choices`), the press\n(`act`) and what is on screen (`look`); the answer (`desk`) is the choices the press leaves and\neverything to draw: the week's grid and totals, every move still open and what it does, the\ntray, the stream lanes, the race. Nothing is sent to ESPN.\n\n`read` says how much of the week to read again: `kept` works on the week last read (a press),\n`live` reads tonight's box scores, `lineup` today's board too, `all` everything. A week not read\nin the last quarter hour, or before a move was sent, is read whole whatever `read` says.\n`period` is a finished week, read-only. An ask that names a day the week doesn't have is a\n400 WEEK_BAD_ASK; a team with no matchup now answers with no data.",
+        "operationId": "post_week_desk_v1_internal_teams__team_id__desk_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeekDeskReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekDeskResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Post Week Desk",
+        "tags": [
+          "week"
+        ]
+      }
+    },
+    "/v1/internal/teams/{team_id}/desk/market": {
+      "post": {
+        "description": "The free agents weighed against the week as the user has it staged: everyone by what he adds to\nthe week or to a day (`ask`: `week`, `day`), one free agent against everyone he could replace\n(`drops`), or everyone who could take a roster player's place (`replace`). The search behind the\nlist is kept for five minutes, or until a move is sent.",
+        "operationId": "post_week_desk_market_v1_internal_teams__team_id__desk_market_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeekDeskMarketReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekDeskMarketResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Post Week Desk Market",
+        "tags": [
+          "week"
+        ]
+      }
+    },
     "/v1/internal/teams/{team_id}/holds": {
       "get": {
         "description": "The team's live holds (today's or later, not cleared), by first day, each with what it\ndoes and Dime's reason.",
@@ -40685,6 +43133,130 @@
         "summary": "Find Team Streamers",
         "tags": [
           "Streamers"
+        ]
+      }
+    },
+    "/v1/internal/teams/{team_id}/week": {
+      "post": {
+        "description": "The team's matchup week with the desk's what-ifs (staged moves and drops, a previewed add or\nlane chain, the lineup mode, the day on view, days autoslot planned): the week's players and\ngames (`source`) and every day's lineup, cells and totals (`grid`).\n\nReads the provider's matchup once (its days and tonight's box scores), ESPN's board for each\nday it will answer for and our verdicts, and has the features service work the week out. An\nempty body is the week as ESPN holds it. An ask that names a day the week doesn't have is a\n400 WEEK_BAD_ASK; a team with no matchup now answers with no data.",
+        "operationId": "post_team_week_v1_internal_teams__team_id__week_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeekAsk"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamWeekResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Post Team Week",
+        "tags": [
+          "week"
+        ]
+      }
+    },
+    "/v1/internal/terminal/{team_id}/week": {
+      "get": {
+        "description": "The terminal's layout of the team's week as ESPN holds it (`TeamWeek`): its days, both sides'\ntotals and each player's cells, what `ls` prints in the pane and in `cv`. A time zone that\nisn't one is a 400 TZ_INVALID.",
+        "operationId": "get_terminal_week_v1_internal_terminal__team_id__week_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "IANA time zone for tip times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for tip times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalWeekResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Terminal Week",
+        "tags": [
+          "week"
         ]
       }
     },
@@ -42778,6 +45350,193 @@
         "summary": "Get team season stats",
         "tags": [
           "Teams"
+        ]
+      }
+    },
+    "/v1/week/sample": {
+      "get": {
+        "description": "What never changes about the sample: its breakouts, each team's games and the finished weeks.",
+        "operationId": "get_sample_week_v1_week_sample_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SampleWeekResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Sample Week",
+        "tags": [
+          "week"
+        ]
+      }
+    },
+    "/v1/week/sample/actions": {
+      "post": {
+        "description": "The sample team's moves for today.",
+        "operationId": "post_sample_actions_v1_week_sample_actions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleBase"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyActionsResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Sample Actions",
+        "tags": [
+          "week"
+        ]
+      }
+    },
+    "/v1/week/sample/desk": {
+      "post": {
+        "description": "The sample desk after a press, as `POST /teams/{id}/desk` answers a real team's. `sent` is what\nwas sent in the demo so far, oldest first: the week is worked out after it, and the send that\ncan't be made is refused as a real one is.",
+        "operationId": "post_sample_desk_v1_week_sample_desk_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleDeskReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SampleDeskResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Sample Desk",
+        "tags": [
+          "week"
+        ]
+      }
+    },
+    "/v1/week/sample/desk/market": {
+      "post": {
+        "description": "The sample's free agents weighed against the week on the desk.",
+        "operationId": "post_sample_market_v1_week_sample_desk_market_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleMarketReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekDeskMarketResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Sample Market",
+        "tags": [
+          "week"
+        ]
+      }
+    },
+    "/v1/week/sample/lane-plan": {
+      "post": {
+        "description": "What a stream lane on a player's spot would do.",
+        "operationId": "post_sample_lane_plan_v1_week_sample_lane_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleLaneReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamLanePlanResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Sample Lane Plan",
+        "tags": [
+          "week"
         ]
       }
     }

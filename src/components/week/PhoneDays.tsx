@@ -51,7 +51,7 @@ interface PhoneDaysProps {
   grid: Grid;
   todayIndex: number | null;
   /** Each day's ESPN lineup (locks are per day). */
-  boards: ReadonlyArray<LineupState | undefined>;
+  boards: ReadonlyArray<LineupState | null>;
   /** The day on screen. */
   day: number;
   /** A swipe, or a tap on a day, brought this day on screen. */

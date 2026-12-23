@@ -1,14 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { motion } from "motion/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
 import dk from "@/components/desk/desk.module.css";
-import { buildMatchupDay, dayBars, weekBars, type DuelRow, type DuelSide, type MatchupDay, type StatBar } from "@/lib/matchup-day";
-import { weekSummary, type WeekScorer, type WeekSide, type WeekSummary } from "@/lib/matchup-week";
-import { healthOf, type StatLine, type WeekGrid, type WeekSource } from "@/lib/week-grid";
+import { healthOf } from "@/lib/week-grid";
+import type { DeskSource, DuelDay, DuelRow, DuelView, Fighter, StatBar, StatLine, WeekScorer, WeekSide, WeekSummary } from "@/types/week-desk";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import { monthDay, oppShort, periodRange, pts, tip } from "./format";
 import s from "./week.module.css";
@@ -40,10 +39,9 @@ const TABLE_VARS = { ["--mu-cols" as string]: TEMPLATE, ["--mu-min" as string]: 
 export type MatchupScope = "day" | "week";
 
 interface MatchupViewProps {
-  grid: WeekGrid;
-  /** The week as ESPN holds it (no staged moves, no previewed add): what the week's summary counts. */
-  heldGrid?: WeekGrid | null;
-  source: WeekSource;
+  /** Every day spot against spot, staging and preview in it; and the week as ESPN holds it. */
+  view: DuelView;
+  source: DeskSource;
   day: number;
   todayIndex: number | null;
   onDay: (day: number) => void;
@@ -55,19 +53,14 @@ interface MatchupViewProps {
   playerDoor?: PlayerDoor;
 }
 
-export function MatchupView({ grid, heldGrid, source, day, todayIndex, onDay, scope = "day", onScope, onPlayer, playerDoor }: MatchupViewProps) {
-  const days = useMemo(() => source.days.map((d) => buildMatchupDay(source, grid, d.index)), [source, grid]);
+export function MatchupView({ view, source, day, todayIndex, onDay, scope = "day", onScope, onPlayer, playerDoor }: MatchupViewProps) {
+  const { days } = view;
   const md = days[day] ?? days[0];
   const [barScope, setBarScope] = useState<"day" | "week">("day");
-  const bars = useMemo(() => (barScope === "day" ? dayBars(md, source) : weekBars(days, source, grid)), [barScope, md, days, source, grid]);
-  // The week's summary, its scoreboard included, reads what ESPN holds: the days built above carry
-  // any staging or preview.
-  const held = heldGrid ?? grid;
-  const summary = useMemo(
-    () => (scope === "week" ? weekSummary(source, held, held !== grid ? undefined : days) : null),
-    [scope, source, held, grid, days]
-  );
   if (!md) return null;
+  const bars = barScope === "day" ? md.bars : view.bars;
+  // The week's summary, its scoreboard included, reads what ESPN holds: the days carry any staging or preview.
+  const summary = scope === "week" ? view.week : null;
   const d = source.days[md.day];
   // A spot neither side fills (an empty IR) is not worth a row.
   const filled = md.rows.filter((r) => r.you || r.opp);
@@ -83,7 +76,7 @@ export function MatchupView({ grid, heldGrid, source, day, todayIndex, onDay, sc
     <div className={s.mu}>
       <div className={s.muScore}>
         {summary ? (
-          <WeekScoreSide name={source.you.name} now={held.now.you} projected={over ? null : held.projected.you} live={liveCount(summary.you)} />
+          <WeekScoreSide name={source.you.name} now={view.now.you} projected={over ? null : view.projected.you} live={liveCount(summary.you)} />
         ) : (
           <ScoreSide name={source.you.name} side={md.you} kind={md.kind} />
         )}
@@ -115,14 +108,14 @@ export function MatchupView({ grid, heldGrid, source, day, todayIndex, onDay, sc
           )}
         </div>
         {summary ? (
-          <WeekScoreSide name={source.opp.name} now={held.now.opp} projected={over ? null : held.projected.opp} live={liveCount(summary.opp)} mirror />
+          <WeekScoreSide name={source.opp.name} now={view.now.opp} projected={over ? null : view.projected.opp} live={liveCount(summary.opp)} mirror />
         ) : (
           <ScoreSide name={source.opp.name} side={md.opp} kind={md.kind} mirror />
         )}
       </div>
 
       {summary ? (
-        <WeekBoard summary={summary} source={source} now={held.now} playerDoor={playerDoor} />
+        <WeekBoard summary={summary} source={source} now={view.now} playerDoor={playerDoor} />
       ) : (
         <>
           <div className={s.muTable} style={TABLE_VARS}>
@@ -260,7 +253,7 @@ function WeekBoard({
   playerDoor,
 }: {
   summary: WeekSummary;
-  source: WeekSource;
+  source: DeskSource;
   now: { you: number; opp: number };
   playerDoor?: PlayerDoor;
 }) {
@@ -369,7 +362,7 @@ function WeekRow({ p, rank, top, playerDoor }: { p: WeekScorer; rank: number; to
   );
 }
 
-function ScoreSide({ name, side, kind, mirror = false }: { name: string; side: MatchupDay["you"]; kind: MatchupDay["kind"]; mirror?: boolean }) {
+function ScoreSide({ name, side, kind, mirror = false }: { name: string; side: DuelDay["you"]; kind: DuelDay["kind"]; mirror?: boolean }) {
   const main = kind === "future" ? side.projected : side.actual;
   const parts = [
     kind === "today" && side.projected != null ? `proj ${pts(side.projected)}` : null,
@@ -424,7 +417,7 @@ function Side({
   blank: quiet = false,
   onPlayer,
 }: {
-  side: DuelSide | null;
+  side: Fighter | null;
   edge: boolean;
   past: boolean;
   /** The day's NBA date, which a tip is on. */
@@ -526,9 +519,9 @@ function Side({
   return <>{mirror ? cells.reverse() : cells}</>;
 }
 
-function TotalRow({ md }: { md: MatchupDay }) {
+function TotalRow({ md }: { md: DuelDay }) {
   const future = md.kind === "future";
-  const side = (x: MatchupDay["you"], mirror: boolean) => {
+  const side = (x: DuelDay["you"], mirror: boolean) => {
     const cells = [
       <span key="name" className={`${s.muName} ${s.muTotalName}`} data-mirror={mirror}>
         <span className={dk.label}>{future ? "Projected" : "Counted"}</span>
@@ -573,7 +566,7 @@ function Bar({ bar }: { bar: StatBar }) {
   // Lower is better (turnovers): the bar shows the share of the *other* side's count.
   const youShare = total <= 0 ? 0.5 : bar.lowerIsBetter ? bar.opp / total : bar.you / total;
   return (
-    <div className={s.muBar} data-headline={bar.headline ?? false}>
+    <div className={s.muBar} data-headline={bar.headline}>
       <span className={s.muBarLabel}>
         {bar.label}
         {bar.lowerIsBetter ? <span className={dk.sub}> ↓</span> : null}

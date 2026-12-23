@@ -9,13 +9,10 @@
  */
 import type { LineupPlanData, LineupPlayer, LineupState } from "@/types/lineup-editor";
 import type { StreamerPlayer } from "@/types/streamer";
-import type { BreakoutCandidateResp } from "@/types/breakout";
 import type { ScheduleGame } from "@/types/games";
 import type { ScheduledPickup } from "@/types/scheduled-pickup";
-import type { DailyAction, DailyActionPlayer, DailyActionsData } from "@/types/daily-actions";
-import type { DailyScorePoint } from "@/types/matchup";
 import type { DayGame, Ruling, SourceOpponent, SourcePlayer, StatLine, WeekDay, WeekSource } from "./week-grid";
-import { SLOT_NAMES, assignment, type Staged } from "./lineup-editor";
+import { SLOT_NAMES } from "./lineup-editor";
 
 const PG = 0, SG = 1, SF = 2, PF = 3, C = 4, G = 5, F = 6, UT = 11, BE = 12, IR = 13;
 
@@ -270,115 +267,6 @@ export function demoPlan(board: LineupState): LineupPlanData {
 }
 
 /**
- * The nightly score snapshots the demo week would have: one per morning, the
- * running totals through the day before (day 0's is the 0-0 start).
- */
-export function demoScoreHistory(source: WeekSource): DailyScorePoint[] {
-  const out: DailyScorePoint[] = [{ date: DATES[0], day_of_matchup: 0, your_score: 0, opponent_score: 0, your_categories: null, opponent_categories: null }];
-  let you = 0;
-  let opp = 0;
-  for (let i = 0; i < TODAY; i++) {
-    you += source.pastTotals.you[i] ?? 0;
-    opp += source.pastTotals.opp[i] ?? 0;
-    out.push({ date: DATES[i + 1], day_of_matchup: i + 1, your_score: you, opponent_score: opp, your_categories: null, opponent_categories: null });
-  }
-  return out;
-}
-
-/** A demo player as a moves row names him. */
-function actionPlayer(p: LineupPlayer | StreamerPlayer): DailyActionPlayer {
-  const roster = "lineup_slot_id" in p;
-  return {
-    player_id: p.player_id,
-    nba_player_id: p.nba_player_id ?? null,
-    name: p.name,
-    team: p.team,
-    injury_status: p.injury_status ?? null,
-    lineup_slot_id: roster ? p.lineup_slot_id : null,
-    lineup_slot: roster ? p.lineup_slot : null,
-    avg_points: roster ? p.avg_points : p.avg_points_last_n ?? null,
-  };
-}
-
-/**
- * What the server's today's-moves read answers for the demo board, worked out
- * the same way: an OUT starter to an open IR seat, the planner's start, and
- * the day's streamer swap (the best free agent playing today for the weakest
- * idle player). Rows leave as the board changes.
- */
-export function demoDailyActions(board: LineupState, pool: StreamerPlayer[]): DailyActionsData {
-  const actions: DailyAction[] = [];
-  const irOpen = !board.players.some((p) => p.lineup_slot_id === IR);
-  const out = board.players.find((p) => p.injury_status === "OUT" && p.lineup_slot_id !== IR && p.lineup_slot_id !== BE);
-  if (out && irOpen) {
-    actions.push({
-      id: `ir_in:${out.player_id}`,
-      kind: "ir_in",
-      title: `Move ${out.name} to IR`,
-      detail: `Ruled out · frees ${out.lineup_slot}`,
-      player: actionPlayer(out),
-      counterpart: null,
-      moves: [{ player_id: out.player_id, name: out.name, from_slot_id: out.lineup_slot_id, from_slot: out.lineup_slot, to_slot_id: IR, to_slot: "IR", role: "shift", note: "Ruled out" }],
-      transaction: null,
-      blocked_reason: null,
-      game_time_et: out.game_time_et,
-    });
-  }
-  const plan = demoPlan(board);
-  const start = plan.moves.find((m) => m.role === "start");
-  const benched = plan.moves.find((m) => m.role === "bench");
-  const filler = start ? board.players.find((p) => p.player_id === start.player_id) : undefined;
-  const evicted = benched ? board.players.find((p) => p.player_id === benched.player_id) : undefined;
-  if (start && filler) {
-    actions.push({
-      id: `start:${filler.player_id}`,
-      kind: "start",
-      title: `Start ${filler.name}`,
-      detail: `${start.note} · ${start.to_slot}${evicted && benched ? ` over ${evicted.name} (${benched.note})` : ""}`,
-      player: actionPlayer(filler),
-      counterpart: evicted ? actionPlayer(evicted) : null,
-      moves: plan.moves,
-      transaction: null,
-      blocked_reason: null,
-      game_time_et: filler.game_time_et,
-    });
-  }
-  const rostered = new Set(board.players.map((p) => p.player_id));
-  const pick = pool.find((f) => !rostered.has(f.player_id) && f.game_days.includes(TODAY) && f.acquisition_status !== "waivers" && !f.injured);
-  const idle = board.players
-    .filter((p) => !p.has_game_today && p.lineup_slot_id !== IR && !p.injured)
-    .sort((a, b) => a.avg_points - b.avg_points)[0];
-  if (pick && idle && (pick.avg_points_last_n ?? 0) >= 0.85 * idle.avg_points) {
-    const game = gameOn(pick.team, TODAY);
-    actions.push({
-      id: `add_drop:${pick.player_id}:${idle.player_id}`,
-      kind: "add_drop",
-      title: `Drop ${idle.name}, pick up ${pick.name}`,
-      detail: `${idle.name} has no game today · ${pick.name} plays tonight${game ? ` ${game.opp}` : ""} · ${idle.avg_points.toFixed(1)} vs ${(pick.avg_points_last_n ?? 0).toFixed(1)}`,
-      player: actionPlayer(pick),
-      counterpart: actionPlayer(idle),
-      moves: [],
-      transaction: { pickup: pick, drop_player_id: idle.player_id },
-      blocked_reason: null,
-      game_time_et: game?.time ?? null,
-    });
-  }
-  return {
-    actions,
-    adds_blocked: null,
-    can_write: true,
-    lineup: board,
-    nba_date: board.nba_date,
-    roster_version: board.roster_version,
-    scoring_period_id: board.scoring_period_id,
-    streamers_error: null,
-    unfilled: [],
-    value_kind: "fpts",
-    write_blocked_reason: null,
-  };
-}
-
-/**
  * Where everyone sits on `day`, ESPN's way: the latest day at or before it
  * that has its own edit wins; with none, the roster spec's slots.
  */
@@ -396,20 +284,6 @@ export function demoAssignment(
 }
 
 export { TODAY as DEMO_TODAY };
-
-/** The board as the server would re-read it after the staged moves. */
-export function demoApply(state: LineupState, staged: Staged): LineupState {
-  const assign = assignment(state, staged);
-  const n = Number(state.roster_version.split("-").pop()) || 1;
-  return {
-    ...state,
-    roster_version: `demo-${n + 1}`,
-    players: state.players.map((p) => {
-      const slot = assign.get(p.player_id) ?? p.lineup_slot_id;
-      return { ...p, lineup_slot_id: slot, lineup_slot: SLOT_NAMES[slot] };
-    }),
-  };
-}
 
 function sourcePlayer(s: MineSpec): SourcePlayer {
   return {
@@ -455,15 +329,15 @@ const SLOT_IDS = Object.fromEntries(Object.entries(SLOT_NAMES).map(([id, name]) 
 const OPP_MONDAY: ReadonlyMap<number, number> = new Map(OPP.map((s) => [s.id, SLOT_IDS[s.slot] ?? BE]));
 
 export function demoSource(roster: MineSpec[] = MINE): WeekSource {
-  const onRoster = new Set(roster.map((s) => s.id));
-  const gone = [...MINE, CUT].filter((s) => MONDAY.has(s.id) && !onRoster.has(s.id));
+  const tonight = new Set(MINE.map((s) => s.id));
+  const gone = [...MINE, CUT].filter((s) => MONDAY.has(s.id) && !tonight.has(s.id));
   // Like the API's, a player dropped since has Monday's game and no other.
   const goneMine = gone.map((s) => {
     const p = sourcePlayer(s);
     return { ...p, games: p.games.map((g, i) => (DEMO_DAYS[i]?.kind === "past" ? g : null)) };
   });
   const opponents = OPP.map(sourceOpponent);
-  const youToday = sum(roster.filter((s) => s.slot !== BE && s.slot !== IR).map((s) => s.line?.tue?.fpts ?? 0));
+  const youToday = sum(MINE.filter((s) => s.slot !== BE && s.slot !== IR).map((s) => s.line?.tue?.fpts ?? 0));
   const oppToday = sum(OPP.filter((s) => !INACTIVE.has(s.slot)).map((s) => s.line?.tue?.fpts ?? 0));
   const counted = (slot: number | undefined) => slot != null && slot !== BE && slot !== IR;
   const youMon = sum([...MINE, CUT].filter((s) => counted(MONDAY.get(s.id))).map((s) => s.line?.mon ?? 0));
@@ -475,7 +349,12 @@ export function demoSource(roster: MineSpec[] = MINE): WeekSource {
     todayIndex: TODAY,
     you: { name: "Paint Beasts", current: sum([youMon, youToday]) },
     opp: { name: "Splash Dept.", current: sum([oppMon, oppToday]) },
-    mine: roster.map(sourcePlayer),
+    mine: MINE.map(sourcePlayer),
+    arriving: roster.filter((s) => !tonight.has(s.id)).map((s) => {
+      const p = sourcePlayer(s);
+      return { ...p, games: p.games.map((g, i) => (i > TODAY ? g : null)) };
+    }),
+    onRoster: DEMO_DAYS.map((d) => (d.kind === "past" ? null : new Set(demoRosterOn(roster, d.index).map((s) => s.id)))),
     opponents,
     pastTotals: { you: [youMon, null, null, null, null, null, null], opp: [oppMon, null, null, null, null, null, null] },
     pastLineups: { you: none.map((x, i) => (i === 0 ? MONDAY : x)), opp: none.map((x, i) => (i === 0 ? OPP_MONDAY : x)) },
@@ -565,39 +444,6 @@ export const DEMO_STREAMERS: StreamerPlayer[] = FREE_AGENTS.map((f) => {
   };
 });
 
-/** The single-day search: free agents with a game on `day`, best for the day first. */
-export function demoDailyStreamers(day: number): StreamerPlayer[] {
-  return DEMO_STREAMERS.filter((f) => f.game_days.includes(day))
-    .map((f) => ({ ...f, live_day: f.live_values?.[f.game_days.indexOf(day)] ?? null }))
-    .sort((a, b) => (b.avg_points_last_n ?? 0) - (a.avg_points_last_n ?? 0));
-}
-
-const byName = (name: string) => FREE_AGENTS.find((f) => f.name === name)!;
-
-/** Breakout candidates: a starter out, the player whose minutes grow. One is not a free agent in the demo league. */
-export const DEMO_BREAKOUTS: BreakoutCandidateResp[] = [
-  {
-    injured_player: { player_id: 4277905, name: "Trae Young", avg_min: 35.1, status: "OUT", expected_return: "2026-11-20" },
-    beneficiary: { player_id: byName("Dyson Daniels").id, nba_player_id: byName("Dyson Daniels").nbaId, name: "Dyson Daniels", team: "ATL", position: "PG", depth_rank: 2, avg_min: 31.2, avg_fpts: 33.0, games_remaining: 3, has_b2b: false },
-    signals: { depth_rank: 2, projected_min_boost: 8.5, opp_min_avg: 36.4, opp_fpts_avg: 39.1, opp_game_count: 7, breakout_score: 82 },
-  },
-  {
-    injured_player: { player_id: 4279888, name: "Ja Morant", avg_min: 30.4, status: "OUT", expected_return: null },
-    beneficiary: { player_id: byName("Scotty Pippen Jr.").id, nba_player_id: byName("Scotty Pippen Jr.").nbaId, name: "Scotty Pippen Jr.", team: "MEM", position: "PG", depth_rank: 2, avg_min: 24.8, avg_fpts: 27.5, games_remaining: 3, has_b2b: false },
-    signals: { depth_rank: 2, projected_min_boost: 10.9, opp_min_avg: 33.0, opp_fpts_avg: 34.1, opp_game_count: 5, breakout_score: 78 },
-  },
-  {
-    injured_player: { player_id: 4701232, name: "Mark Williams", avg_min: 27.0, status: "OUT", expected_return: "2026-11-16" },
-    beneficiary: { player_id: byName("Moussa Diabaté").id, nba_player_id: byName("Moussa Diabaté").nbaId, name: "Moussa Diabaté", team: "CHA", position: "C", depth_rank: 2, avg_min: 19.5, avg_fpts: 24.0, games_remaining: 2, has_b2b: true },
-    signals: { depth_rank: 2, projected_min_boost: 12.1, opp_min_avg: 30.2, opp_fpts_avg: 29.8, opp_game_count: 4, breakout_score: 71 },
-  },
-  {
-    injured_player: { player_id: 3059318, name: "Joel Embiid", avg_min: 32.8, status: "OUT", expected_return: null },
-    beneficiary: { player_id: 3133603, nba_player_id: 1626162, name: "Kelly Oubre Jr.", team: "PHI", position: "SF", depth_rank: 1, avg_min: 30.1, avg_fpts: 30.5, games_remaining: 3, has_b2b: false },
-    signals: { depth_rank: 1, projected_min_boost: 4.2, opp_min_avg: 33.5, opp_fpts_avg: 34.0, opp_game_count: 9, breakout_score: 64 },
-  },
-];
-
 /** A team's demo schedule, shaped like `GET /teams/{abbrev}/schedule`. */
 export function demoSchedule(team: string): ScheduleGame[] {
   return DEMO_DAYS.flatMap((d) => {
@@ -615,6 +461,14 @@ export function demoSchedule(team: string): ScheduleGame[] {
       opponent_def_rating: null,
     }];
   });
+}
+
+/**
+ * Who is on the team on `day`, after the adds and drops made in the demo. Tonight's first game has
+ * tipped, so each counts from tomorrow: tonight's roster is the one the demo opens with.
+ */
+export function demoRosterOn(roster: MineSpec[], day: number): MineSpec[] {
+  return day <= TODAY ? MINE : roster;
 }
 
 /** The roster after a demo add/drop: the added player lands on the bench. */

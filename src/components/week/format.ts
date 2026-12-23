@@ -13,6 +13,12 @@ export function signed(n: number): string {
   return `${n > 0 ? "+" : "−"}${abs}`;
 }
 
+/** A lead in the race: "+12.5", "−3.0", "even". */
+export function marginText(margin: number, digits: number = 1): string {
+  if (Math.abs(margin) < 0.05) return "even";
+  return `${margin > 0 ? "+" : "−"}${Math.abs(margin).toFixed(digits)}`;
+}
+
 /**
  * An ET tip ("19:30") as the viewer's clock, tight: "6:30P" in Central, "1:30A+1"
  * where it falls on the viewer's next day. `date` is the game's NBA date.

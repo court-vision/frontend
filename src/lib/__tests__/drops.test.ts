@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { addDropBlockedReason, dropBlockedReason, unstageEverywhere, withoutDropped } from "../drops";
+import { addDropBlockedReason, dropBlockedReason, withoutDropped } from "../drops";
 import { buildWeekGrid } from "../week-grid";
-import { sourceFromStreamer } from "../week-source";
-import { DEMO_DAYS, DEMO_STREAMERS, demoBoard, demoSchedule, demoSource } from "../week-demo";
+import { demoBoard, demoSource } from "../week-demo";
 import type { LineupState } from "@/types/lineup-editor";
 
 const F = 6, BE = 12;
@@ -32,36 +31,6 @@ describe("withoutDropped", () => {
     expect(withoutDropped(boards, [])).toBe(boards);
     const out = withoutDropped(boards, [{ id: murray, from: today + 1 }]);
     expect(out[today]).toBe(board);
-  });
-});
-
-describe("unstageEverywhere", () => {
-  test("takes his moves back on every day, with the swap each made", () => {
-    const later = demoBoard(undefined, "demo-1", today + 1);
-    const boards = [undefined, board, later];
-    const staged = {
-      [today]: { [johnson]: BE, [white]: F },
-      [today + 1]: { [johnson]: BE },
-      [today + 2]: { [white]: F },
-    };
-    const out = unstageEverywhere(boards, staged, johnson);
-    expect(out[today]).toEqual({});
-    expect(out[today + 1]).toEqual({});
-    // A day with no board to read the swap from is left alone.
-    expect(out[today + 2]).toEqual({ [white]: F });
-  });
-
-  test("from the day he leaves on only: dropped after today's first tip, today's moves stay", () => {
-    const later = demoBoard(undefined, "demo-1", today + 1);
-    const staged = { [today]: { [johnson]: BE, [white]: F }, [today + 1]: { [johnson]: BE } };
-    const out = unstageEverywhere([undefined, board, later], staged, johnson, today + 1);
-    expect(out[today]).toBe(staged[today]);
-    expect(out[today + 1]).toEqual({});
-  });
-
-  test("hands back the same staging when he had nothing staged", () => {
-    const staged = { [today]: { [white]: F } };
-    expect(unstageEverywhere([undefined, board], staged, murray)).toBe(staged);
   });
 });
 
@@ -160,23 +129,6 @@ describe("buildWeekGrid with a staged drop", () => {
     expect(filled.projected.you).toBeGreaterThan(dropped.projected.you);
     const row = filled.rows.find((r) => r.player?.id === white)!;
     expect(row.slot).toBe("F");
-  });
-
-  test("a previewed add into the open spot sits beside the drop, each in his own drop row", () => {
-    const fa = DEMO_STREAMERS.find((s) => s.name === "Toumani Camara")!;
-    const player = sourceFromStreamer(fa, DEMO_DAYS, demoSchedule(fa.team));
-    const grid = buildWeekGrid({
-      source,
-      board: withoutDropped([undefined, board], [...leaves, { id: murray, from: today }])[today]!,
-      staged: {},
-      incoming: { player, replaces: -1 },
-      dropping: [...leaves, { id: murray, from: today }],
-      viewDay: today,
-    });
-    const drops = grid.lineups.slots.filter((s) => s.group === "drop");
-    expect(drops.map((s) => s.key)).toEqual(["drop-0", "drop-1"]);
-    expect(grid.rows.slice(-2).map((r) => r.player?.id)).toEqual([johnson, murray]);
-    expect(grid.rows.some((r) => r.kind === "incoming" && r.player?.id === fa.player_id)).toBe(true);
   });
 
   test("a drop that waits for a later day leaves him on the roster until then", () => {

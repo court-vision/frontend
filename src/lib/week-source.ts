@@ -159,18 +159,6 @@ export function currentFallback(live: { isError: boolean; data: unknown; error: 
 }
 
 /**
- * The matchup period whose nightly score snapshots the edge's race can use, or
- * null while there can be none. A snapshot is written the night after a day's
- * games and the race reads one only for a finished day, so a period with no day
- * played yet (the whole preseason) has nothing to ask for: the history route
- * answers 404 there.
- */
-export function racePeriod(week: WeeklyMatchupData | null | undefined): number | null {
-  if (!week || !week.days.some((d) => d.day_type === "past")) return null;
-  return week.matchup_period;
-}
-
-/**
  * The week was read before ESPN's day reached the one the board is on: ESPN
  * rolled at 3 AM ET since, or a new matchup period started. The day the week
  * calls today (the day after its last played one, when none) is before the

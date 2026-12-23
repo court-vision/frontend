@@ -3,8 +3,8 @@
 import { Fragment } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Bell, History, MonitorSmartphone, Pause, Play, Square } from "lucide-react";
-import type { LaneCell } from "@/lib/lanes";
-import type { WeekDay } from "@/lib/week-grid";
+import { laneNote } from "@/lib/week-desk";
+import type { LaneCell, WeekDay } from "@/types/week-desk";
 import type { StreamLane } from "@/types/stream-lane";
 import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
@@ -150,11 +150,12 @@ export function LaneRow({
       {days.map((d, i) => {
         if (only != null && i !== only) return null;
         const cell = cells[i];
+        const note = cell ? laneNote(cell) : null;
         const focused = i === focusDay;
         const wide = focused && !narrow;
         const today = d.index === todayIndex;
         const title = cell
-          ? [cell.player.name, cell.state === "projected" ? "projected" : TAG[cell.state].toLowerCase(), cell.note].filter(Boolean).join(" · ")
+          ? [cell.player.name, cell.state === "projected" ? "projected" : TAG[cell.state].toLowerCase(), note].filter(Boolean).join(" · ")
           : undefined;
         return (
           <Fragment key={d.date}>
@@ -181,7 +182,7 @@ export function LaneRow({
                   <span className={s.laneValue}>{cell.value != null && cell.value > 0 ? `+${pts(cell.value)}` : ""}</span>
                 ) : (
                   <span className={s.laneTag} data-state={cell.state}>
-                    {wide && cell.note ? cell.note : TAG[cell.state]}
+                    {wide && note ? note : TAG[cell.state]}
                   </span>
                 )
               ) : null}

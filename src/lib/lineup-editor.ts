@@ -45,7 +45,7 @@ export const IR_SLOT_ID = 13;
 
 /** Render order; also every slot the editor may touch (ESPN's 14/15 never are). */
 export const SLOT_ORDER: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
-export const EDITABLE_SLOT_IDS: readonly number[] = SLOT_ORDER;
+
 export const UNTOUCHABLE_SLOT_IDS: readonly number[] = [14, 15];
 
 export function slotName(id: number): string {
@@ -448,50 +448,6 @@ export function validateStaged(state: LineupState, staged: Staged): MoveError[] 
   return errors;
 }
 
-/** The server's plan as staging: every planned move lands on its `to_slot_id`. */
-export function planToStaged(state: LineupState, plan: LineupPlanData): Staged {
-  const byId = playerIndex(state);
-  const out: Staged = {};
-  for (const m of plan.moves) {
-    const p = byId.get(m.player_id);
-    if (p && m.to_slot_id !== p.lineup_slot_id) out[m.player_id] = m.to_slot_id;
-  }
-  return out;
-}
-
-/**
- * Stage an explicit set of moves (a Daily Actions row): every listed player
- * lands on its `to_slot_id`, a later entry wins over an earlier one for the
- * same player, and anything that no longer differs from the board is dropped.
- * Returns `staged` itself when nothing changes.
- */
-export function stageMoves(
-  state: LineupState,
-  staged: Staged,
-  moves: ReadonlyArray<Pick<LineupMove, "player_id" | "to_slot_id">>
-): Staged {
-  const next: Staged = { ...staged };
-  for (const m of moves) next[m.player_id] = m.to_slot_id;
-  const out = normalize(state, next);
-  return sameStaged(out, staged) ? staged : out;
-}
-
-/** Undo a row: every listed player's staged move, swap partners included (see `unstage`). */
-export function unstageMoves(
-  state: LineupState,
-  staged: Staged,
-  moves: ReadonlyArray<Pick<LineupMove, "player_id">>
-): Staged {
-  let out = staged;
-  for (const m of moves) out = unstage(state, out, m.player_id);
-  return out;
-}
-
-function sameStaged(a: Staged, b: Staged): boolean {
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((k) => a[Number(k)] === b[Number(k)]);
-}
-
 // ---------------------------------------------------------------------------
 // Stale boards
 // ---------------------------------------------------------------------------
@@ -503,13 +459,6 @@ export function staleLineup(error: unknown): LineupState | null {
   const lineup = (data as { lineup?: unknown }).lineup;
   if (typeof lineup !== "object" || lineup === null) return null;
   return typeof (lineup as LineupState).roster_version === "string" ? (lineup as LineupState) : null;
-}
-
-/** True when the write was refused because the board moved on ESPN. */
-export function isStale(state: LineupState | null | undefined, error: unknown): boolean {
-  if (toApiError(error).code === ROSTER_STALE) return true;
-  const fresh = staleLineup(error);
-  return !!fresh && !!state && fresh.roster_version !== state.roster_version;
 }
 
 // ---------------------------------------------------------------------------
@@ -546,23 +495,4 @@ export function gameLabel(
   const time = formatTipTime(player.game_time_et, opts.date, { tz: opts.tz, compact: opts.compact });
   const parts = [player.opponent, time].filter(Boolean);
   return parts.length ? parts.join(opts.compact ? " " : " · ") : "Game today";
-}
-
-/** Tooltip for the lock icon ("Locked — game started 6:30 PM CST"); null when the player is free to move. */
-export function lockLabel(
-  player: Pick<LineupPlayer, "locked" | "lineup_locked" | "game_started" | "game_time_et">,
-  opts: { date?: string | null; tz?: string } = {}
-): string | null {
-  if (!player.locked) return null;
-  if (player.game_started) {
-    const time = formatTipTime(player.game_time_et, opts.date, { tz: opts.tz, label: true });
-    return time ? `Locked — game started ${time}` : "Locked — game started";
-  }
-  return player.lineup_locked ? "Locked by ESPN" : "Locked";
-}
-
-/** "Jalen Green: BE → UT". */
-export function moveLabel(state: LineupState, move: LineupMove): string {
-  const name = playerIndex(state).get(move.player_id)?.name ?? `Player ${move.player_id}`;
-  return `${name}: ${slotName(move.from_slot_id)} → ${slotName(move.to_slot_id)}`;
 }

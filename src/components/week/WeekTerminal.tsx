@@ -4,84 +4,46 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ROSTER_MOVE_INVALID, toApiError, userMessage } from "@/lib/api-error";
-import {
-  BENCH_SLOT_ID,
-  IR_SLOT_ID,
-  assignment as boardAssignment,
-  diff,
-  eligibleTargets,
-  isActiveSlot,
-  isInjured,
-  moveRole,
-  normalize,
-  planToStaged,
-  slotCapacity,
-  stage as stagePure,
-  stageMoves as stageMovesPure,
-  swapPartner,
-  unstage as unstagePure,
-  validateStaged,
-  type Staged,
-} from "@/lib/lineup-editor";
-import type { LineupPlanData, LineupPlayer, LineupState, MoveError } from "@/types/lineup-editor";
+import { userMessage } from "@/lib/api-error";
+import { etInstant } from "@/lib/local-time";
+import { writeBlockedCopy, type LineupState } from "@/types/lineup-editor";
 import type { StreamerPlayer } from "@/types/streamer";
-import { writeBlockedCopy } from "@/types/lineup-editor";
-import {
-  buildWeekGrid,
-  isOutStatus,
-  defaultViewDay,
-  viewableDays,
-  weekRoster,
-  type DayBoard,
-  type GridInput,
-  type Incoming,
-  type IncomingPreview,
-  type LineupMode,
-  type WeekDay,
-  type SourceOpponent,
-  type SourcePlayer,
-  type WeekSource,
-} from "@/lib/week-grid";
-import { sourceFromStreamer } from "@/lib/week-source";
-import { bestDayStaging, fillOpenSpots, heldMoves, lineupsBeforeSend, planDays, unstageHeld, wholeLineup } from "@/lib/week-autoslot";
-import { pickupTiming, pickupViews } from "@/lib/pickups";
-import { matchupAdds } from "@/lib/matchup-adds";
-import { eventLine, laneCells, laneReason, laneRoomRefusal, laneStretches, passedDates, projectedSource } from "@/lib/lanes";
-import type { LaneNotify, LanePlayer } from "@/types/stream-lane";
+import type {
+  LineupMode,
+  MoveTarget as Target,
+  SourceOpponent,
+  SourcePlayer,
+  Staged,
+  WeekAct,
+  WeekDay,
+  WeekDeskData,
+  WeekMarketAsk,
+} from "@/types/week-desk";
+import { addCopy, addOf, madeNow, moveOnto, movesBySlot, movesOf, openGrid, rowOf, spotsOf, weekRoster, withTrade, type Pick } from "@/lib/week-desk";
+import { nothingStaged, type DeskView } from "@/lib/week-desk-link";
+import { oneDayTarget } from "@/lib/market";
+import { pickupViews } from "@/lib/pickups";
+import { eventLine, laneReason } from "@/lib/lanes";
+import type { LaneNotify } from "@/types/stream-lane";
 import { LaneSheet } from "./LaneSheet";
 import type { LaneRowModel } from "./LaneRow";
-import {
-  boardMismatch,
-  isAddStaged,
-  isRowStaged,
-  isTransactionAction,
-  rowButton,
-  sortActions,
-  stageAllFold,
-  stageRow,
-  streamersHint,
-  unstageRow,
-  unstagedLineupActions,
-} from "@/lib/daily-actions";
+import { boardMismatch, rowButton, sortActions, streamersHint } from "@/lib/daily-actions";
 import { Bar, EmptyState, LoadingGrid, PastTape, StatusLine, Tape, Toolbar, type WeekView } from "./Chrome";
 import { MatchupView, type MatchupScope } from "./MatchupView";
-import { MarketPane, marketSummary, type MarketMode, type MarketPick } from "./Market";
-import { NO_DROP, addsCountFrom, dropCandidates, firstTipAt, gainOf, oneDayTarget, openSpots, rosterRoom } from "@/lib/market";
-import { addDropBlockedReason, dropBlockedReason, unstageEverywhere, withoutDropped, type DropLeave } from "@/lib/drops";
+import { MarketPane, marketSummary, type MarketMode } from "./Market";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { Tray, type PendingDay, type SwapTiming, type TrayDay, type TraySwap } from "./Tray";
+import { Tray, type TrayDay } from "./Tray";
 import { TodayStrip, type TodayRow } from "./TodayStrip";
 import { HOME_DESK } from "@/components/desk/routes";
 import { afterSend, arrivalOf, leavesTrip, type BroughtMove } from "@/lib/week-trip";
 import { useWeekStage } from "@/stores/useWeekStage";
-import { sendLineupDays } from "./lineup-send";
+import { NOW_DAY, sendTray, type Made } from "./tray-send";
+import { useWeekMarket } from "./useWeekDesk";
 import { EdgeTick } from "./EdgeTick";
 import { PlayerStats } from "./PlayerStats";
 import { opponentAsPlayer, type StatsKind } from "@/lib/player-stats";
 import { tickOf, type TapeBox } from "./TickBox";
 import { keyStaysIn } from "./tape-box";
-import { buildRace, categoryFinalRace, categoryRace, categoryRacePoints } from "@/lib/matchup-race";
 import { MoveMenu, ReplaceMenu, type MoveTarget, type ReplaceOption } from "./Menus";
 import { WeekGrid, type Cursor, type DragApi, type DropTarget } from "./WeekGrid";
 import { DailyGrid, type SeatDragApi } from "./DailyGrid";
@@ -97,11 +59,11 @@ import { useLatestCallback } from "@/hooks/useLatestCallback";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import { usePhone } from "@/hooks/usePhone";
 
-const NO_STAGING: Staged = {};
-const NO_DAYS: ReadonlySet<number> = new Set();
-const MAX_REPLACE_OPTIONS = 80;
-/** The tray column an add / drop made now sits in when today is not on the board. */
-const NOW_DAY = -1;
+const NO_BOARDS: Array<LineupState | null> = [];
+const NO_AGENTS: StreamerPlayer[] = [];
+/** The parts of the tray made in a send, while the week on screen still has them staged. */
+const NOTHING_MADE: ReadonlySet<string> = new Set();
+const madeKey = (m: Made) => ("day" in m ? `day:${m.day}` : "drop" in m ? `drop:${m.drop}` : "add");
 
 /**
  * `day` is the day the menu acts on (a column in the daily view, the selected
@@ -110,14 +72,10 @@ const NOW_DAY = -1;
  */
 type Menu = { type: "move" | "replace"; rowKey: string; anchor: HTMLElement; day: number; from: number | null };
 type View = WeekView;
-/**
- * A free agent in the preview: who he replaces, and the day it's scheduled for
- * (null: made now). `pickup` is the scheduled pickup a hover came from. `held`:
- * the staged drop this add took over by dropping the same player, given back
- * to the tray when the add is let go.
- */
-type PreviewRef = { faId: number; replaces: number; from: number | null; pickup?: number; held?: number };
-type Planned = DropTarget & { moves: Array<{ player_id: number; to_slot_id: number }> };
+/** A free agent under the pointer. `pickup` is the scheduled pickup the hover came from. */
+type Hover = Pick & { pickup?: number };
+/** A move shown in the lineup before the server has it. `on`: what was staged that day when it was shown. */
+type Trade = { day: number; from: string; to: string; on: string };
 /** Whose stats are open, by ESPN id; a free agent opened from the market brings his row along. */
 type StatsRef = { id: number; fa?: StreamerPlayer };
 /** A finished week's keys that would change something: none of them do anything there. */
@@ -134,6 +92,8 @@ function dimeDetail(o: { teamId: number; team: string; period: number; past: boo
   const lineups = o.mode === "best" ? "lineups shown at their best" : "lineups as set on ESPN";
   return `the Week desk: team ${o.teamId} (${o.team}), week ${o.period}${o.past ? " (over)" : ""}, ${day}, ${VIEW_WORDS[o.view]} view, ${lineups}`;
 }
+
+const samePlace = (staged: Staged | undefined) => JSON.stringify(staged ?? {});
 
 export function WeekTerminal({
   data,
@@ -157,68 +117,57 @@ export function WeekTerminal({
   const tz = useViewerZone();
   // A finished week: read-only, every day as its lineups stood.
   const past = data.past;
-  const lineup = data.lineup;
-  const rawBoards = lineup.boards;
-  const todayDay = lineup.todayDay;
-  // Today's lineup as ESPN holds it: what an add / drop is pinned to.
-  const rawToday = todayDay != null ? rawBoards[todayDay] ?? null : null;
-  const rawBoard: LineupState | null = rawToday ?? rawBoards.find((b) => !!b) ?? null;
+  const { desk, lineup } = data;
+  const { link, choices, mode, agents } = desk;
+  const answer = desk.data?.desk ?? null;
+  // Each day's lineup as ESPN holds it, and today's: what the writes are pinned to.
+  const boards = desk.data?.boards ?? NO_BOARDS;
+  const periods = desk.data?.periods;
+  const todayDay = desk.data?.today_day ?? null;
+  const todayBoard = todayDay != null ? boards[todayDay] ?? null : null;
+  const board = todayBoard ?? boards.find((b) => !!b) ?? null;
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
 
-  // ---- the week ----
-  const { makeSource } = data;
-  // The week reads the roster as ESPN holds it: a player staged to drop is still on it, leaving.
-  // Each day's board says who is on it that day (an add after a first tip joins the next day).
-  const source = useMemo(() => makeSource(rawBoard, rawBoards), [makeSource, rawBoard, rawBoards]);
+  // ---- the week, worked out on the server with everything staged here ----
+  const source = answer?.source ?? null;
   // Today's roster and anyone joining it on a later day: the players a move or a later day's lineup can name.
   const roster = useMemo(() => (source ? weekRoster(source) : []), [source]);
+  const rosterMoves = useMemo(() => new Map((answer?.roster ?? []).map((m) => [m.id, m])), [answer]);
   // After today's first tip an add made now counts from tomorrow: ESPN puts it (and the drop it
-  // rides with) on tomorrow's roster, so the player dropped plays out today. Previews, the market
-  // and the tray all start it there.
-  // The slate's first tip turns that over even when nothing on the page has changed: the clock
-  // is read again right after it (the page opened later reads it as passed already).
-  const tipAt = useMemo(() => (source ? firstTipAt(source, rawBoard) : null), [source, rawBoard]);
-  const [clock, setClock] = useState(() => Date.now());
+  // rides with) on tomorrow's roster, so the player dropped plays out today.
+  const addFrom = answer?.addsFrom ?? null;
+  // The slate's first tip turns that over even when nothing on the page has changed: drawn again right after it.
+  const firstTip = answer?.firstTip ?? null;
   useEffect(() => {
-    if (tipAt == null) return;
-    const wait = tipAt - Date.now();
+    const at = firstTip ? etInstant(firstTip.slice(0, 10), firstTip.slice(11, 16)) : null;
+    const wait = at != null ? at - Date.now() : -1;
     if (wait < 0 || wait > 2 ** 31 - 1) return;
-    const t = setTimeout(() => setClock(Date.now()), wait + 1000);
+    const t = setTimeout(() => link.redraw(), wait + 1000);
     return () => clearTimeout(t);
-  }, [tipAt]);
-  const addFrom = useMemo(() => (source ? addsCountFrom(source, rawBoard, Math.max(clock, Date.now())) : null), [source, rawBoard, clock]);
+  }, [firstTip, link]);
 
-  // ---- drops made now: players staged to leave the roster, and the boards as they'll stand after ----
-  const [drops, setDrops] = useState<number[]>([]);
-  // The free agent kept in the preview (and the tray): an add / drop, made now or scheduled.
-  const [pinned, setPinned] = useState<PreviewRef | null>(null);
-  // An add into an open spot on a full roster rides on a staged drop: made now they go to ESPN as
-  // one add / drop, scheduled the drop becomes the pickup's, so neither happens without the other.
-  // A player on IR frees no spot.
-  const paired = useMemo(() => {
-    if (!pinned || pinned.replaces !== NO_DROP || !rawToday || rosterRoom(rawToday) > 0) return null;
-    const onBoard = (id: number) => rawToday.players.find((p) => p.player_id === id);
-    return drops.find((id) => !!onBoard(id) && onBoard(id)!.lineup_slot_id !== IR_SLOT_ID) ?? null;
-  }, [pinned, rawToday, drops]);
-  // Drops made now leave from today, or from tomorrow once today's first tip has passed (he
-  // plays out today); one an add carries leaves when the add lands, on the pickup's day.
-  const pairedFrom = paired != null ? pinned?.from ?? addFrom : null;
-  const dropFrom = addFrom ?? todayDay;
-  const leaves = useMemo<DropLeave[]>(
-    () => (dropFrom == null ? [] : drops.map((id) => ({ id, from: id === paired && pairedFrom != null ? pairedFrom : dropFrom }))),
-    [drops, paired, pairedFrom, dropFrom]
+  /** A press: the server stages it and answers with the desk after it. One it couldn't make says so. */
+  const press = useCallback(
+    async (act: WeekAct): Promise<WeekDeskData | null> => {
+      try {
+        return await link.press(act);
+      } catch (err) {
+        toast.error(userMessage(err, "Couldn't reach the server"));
+        return null;
+      }
+    },
+    [link]
   );
-  // Lineup moves are staged on these: each day's lineup without the players gone by then.
-  const boards = useMemo(() => withoutDropped(rawBoards, leaves), [rawBoards, leaves]);
-  // Today's lineup anchors eligibility, slots and the add/drop; any day's will do before it loads.
-  const board: LineupState | null = (todayDay != null ? boards[todayDay] : undefined) ?? boards.find((b) => !!b) ?? null;
 
   // ---- view switches ----
   const toggleTheme = useDeskTheme((st) => st.toggle);
   const [heat, setHeat] = useState(false);
   // "espn": each day as set on ESPN; "best": the best fit for each day's games.
-  const [mode, setMode] = useState<LineupMode>("espn");
-  const toggleMode = useCallback(() => setMode((m) => (m === "espn" ? "best" : "espn")), []);
+  const show = useCallback(
+    (look: Partial<DeskView>) => void link.show(look).catch((err) => toast.error(userMessage(err, "Couldn't reach the server"))),
+    [link]
+  );
+  const toggleMode = useCallback(() => show({ mode: mode === "espn" ? "best" : "espn" }), [show, mode]);
   // "daily": every day's lineup side by side; "players": one row per player across the week;
   // "matchup": one day, your lineup against the opponent's, box scores live.
   const [view, setView] = useState<View>(initialView);
@@ -231,46 +180,20 @@ export function WeekTerminal({
   const phone = usePhone();
   const phoneDaily = phone && view === "daily";
 
-  // ---- staging: moves per day, kept only while they still differ from that day's lineup ----
-  const [stagedByDay, setStagedByDay] = useState<Record<number, Staged>>({});
-  // Days autoslot planned whole (`week-autoslot.ts`): each keeps its plan, whatever an earlier
-  // day's edit carries into it, and its staging holds every player's slot.
-  const [heldPick, setHeld] = useState<ReadonlySet<number>>(NO_DAYS);
-  const played = useCallback((day: number) => !source || source.days[day]?.kind === "past", [source]);
-  const held = useMemo(() => {
-    const live = [...heldPick].filter((d) => !!boards[d] && !played(d));
-    return live.length === heldPick.size ? heldPick : new Set(live);
-  }, [heldPick, boards, played]);
-  // What ESPN will hold for each day when the send reaches it, once the days before it are written.
-  const beforeSend = useMemo(
-    () => (held.size ? lineupsBeforeSend({ boards, stagedByDay, held, played, leaves }) : null),
-    [held, boards, stagedByDay, played, leaves]
-  );
-  const staging = useMemo(
-    () => boards.map((b, i) => (b ? normalize(b, stagedByDay[i] ?? NO_STAGING) : NO_STAGING)),
-    [boards, stagedByDay]
-  );
-  const dayBoards = useMemo<Array<DayBoard | null>>(
-    () => boards.map((b, i) => (b ? { board: b, staged: staging[i] } : null)),
-    [boards, staging]
-  );
-  const unstagedBoards = useMemo<Array<DayBoard | null>>(
-    () => rawBoards.map((b) => (b ? { board: b, staged: NO_STAGING } : null)),
-    [rawBoards]
-  );
-  const staged = todayDay != null ? staging[todayDay] : NO_STAGING;
-  const anyStaging = staging.some((st) => Object.keys(st).length > 0) || drops.length > 0;
-
-  const viewableList = useMemo(() => (source ? viewableDays(source) : []), [source]);
-  const viewable = useMemo(() => new Set(viewableList), [viewableList]);
-  const [viewDayPick, setViewDay] = useState<number | null>(null);
-  // The player view's day: today until another is picked; a day already played is read-only.
-  const viewDay = viewDayPick != null && viewable.has(viewDayPick) ? viewDayPick : source ? defaultViewDay(source) : 0;
+  // ---- days ----
+  const grid0 = useMemo(() => (answer ? openGrid(answer) : null), [answer]);
   const todayIndex = source?.todayIndex ?? null;
+  const dayCount = source?.days.length ?? 0;
+  const viewableList = useMemo(() => Array.from({ length: dayCount }, (_, i) => i), [dayCount]);
+  const viewable = useMemo(() => new Set(viewableList), [viewableList]);
+  // The player view's day: today until another is picked; a day already played is read-only.
+  // `gridDay` is the one its rows are drawn for, the last picked a round trip ago.
+  const gridDay = grid0?.viewDay ?? 0;
+  const viewDay = desk.viewDay != null && desk.viewDay < dayCount ? desk.viewDay : gridDay;
+  const setViewDay = useCallback((day: number | null) => show({ view_day: day }), [show]);
   // The daily view's expanded day: any day, past ones included; today (or ESPN's day) by
   // default. "none" collapses every day (clicking the focused day again).
   const [focusPick, setFocusPick] = useState<number | "none" | null>(null);
-  const dayCount = source?.days.length ?? 0;
   const defaultFocus = todayIndex ?? todayDay ?? viewDay;
   const focusDay: number | null =
     focusPick === "none" ? null : focusPick != null && focusPick < dayCount ? focusPick : defaultFocus;
@@ -280,55 +203,23 @@ export function WeekTerminal({
   );
 
   // ---- free-agent preview: a highlighted one (in the menu) wins over a kept one ----
-  const [hover, setHover] = useState<PreviewRef | null>(null);
-  /**
-   * Keep an add / drop in the tray, or let it go (null). One that drops a
-   * player staged to drop takes that drop over, and a let-go one gives back the
-   * drop it took (his moves taken back again, as staging a drop does).
-   */
-  const pin = useCallback(
-    (next: PreviewRef | null) => {
-      let list = drops;
-      const back = pinned?.held;
-      if (back != null && !list.includes(back)) {
-        list = [...list, back];
-        setStagedByDay((prev) => unstageEverywhere(boards, prev, back, dropFrom ?? 0));
-      }
-      let ref: PreviewRef | null = next ? { ...next, held: undefined } : null;
-      if (ref && ref.replaces !== NO_DROP && list.includes(ref.replaces)) {
-        const id = ref.replaces;
-        list = list.filter((x) => x !== id);
-        ref = { ...ref, held: id };
-      }
-      if (list !== drops) setDrops(list);
-      setPinned(ref);
-    },
-    [drops, pinned, boards, dropFrom]
-  );
+  const [hover, setHover] = useState<Hover | null>(null);
+  // The free agent kept in the preview (and the tray): an add / drop, made now or scheduled.
+  const pinned = choices.add;
+  /** Keep an add / drop in the tray, or let it go (null), which gives back a staged drop it took over. */
+  const pin = useCallback((next: Pick | null) => press({ do: "add", pick: next ? addOf(next) : null }), [press]);
+  const { pickups } = data;
+  const pendingPickups = pickups.pending;
   // A hovered pickup that was cancelled (or ran) under the pointer previews nothing.
-  const hoverLive =
-    hover && (hover.pickup == null || data.pickups.pending.some((p) => p.id === hover.pickup)) ? hover : null;
-  const preview = hoverLive ?? pinned;
-  // Free agents the desk has loaded: today's moves' pickups, the one-day search, and
-  // the rest-of-week pool (later wins: the pool knows his whole week).
+  const hoverLive = hover && (hover.pickup == null || pendingPickups.some((p) => p.id === hover.pickup)) ? hover : null;
   const actionsData = data.actions?.data ?? null;
-  const actionPickups = useMemo(
-    () => (actionsData?.actions ?? []).flatMap((a) => (a.transaction ? [a.transaction.pickup as StreamerPlayer] : [])),
-    [actionsData]
-  );
-  const faById = useMemo(
-    () => new Map([...actionPickups, ...data.daily, ...data.streamers].map((f) => [f.player_id, f])),
-    [actionPickups, data.daily, data.streamers]
-  );
-  const previewFa = preview ? faById.get(preview.faId) ?? null : null;
 
   // ---- a player's stats: yours, the opponent's or a free agent's, in a pane beside the grid ----
   const [stats, setStats] = useState<StatsRef | null>(null);
   const toggleStats = useCallback((id: number) => setStats((cur) => (cur?.id === id ? null : { id })), []);
   // Whose stats: yours (on the roster now), else, unless they were opened from the
-  // market, one who left your roster or the opponent's; else a free agent (the live
-  // record first, so a refetch reaches the open pane).
-  const statsWho = useMemo<{ mine: SourcePlayer } | { opp: SourceOpponent } | { fa: StreamerPlayer } | null>(() => {
+  // market, one who left your roster or the opponent's; else a free agent, over the week's days.
+  const statsWho = useMemo<{ mine: SourcePlayer } | { opp: SourceOpponent } | { fa: number } | null>(() => {
     if (!stats || !source) return null;
     const onRoster = roster.find((p) => p.id === stats.id);
     if (onRoster) return { mine: onRoster };
@@ -338,151 +229,72 @@ export function WeekTerminal({
       const opp = [...source.opponents, ...(source.gone?.opp ?? [])].find((p) => p.id === stats.id);
       if (opp) return { opp };
     }
-    const fa = faById.get(stats.id) ?? stats.fa;
-    return fa ? { fa } : null;
-  }, [stats, source, roster, faById]);
+    return agents.has(stats.id) ? { fa: stats.id } : null;
+  }, [stats, source, roster, agents]);
   const statsFa = statsWho && "fa" in statsWho ? statsWho.fa : null;
-
-  // Opponents for the previewed free agent's games, else for the one whose stats are open.
-  const { setScheduleTeam } = data;
-  const scheduleTeam = previewFa?.team ?? statsFa?.team ?? null;
-  useEffect(() => setScheduleTeam(scheduleTeam), [scheduleTeam, setScheduleTeam]);
   const statsView = useMemo<{ player: SourcePlayer; kind: StatsKind } | null>(() => {
-    if (!statsWho || !source) return null;
+    if (!statsWho) return null;
     if ("mine" in statsWho) return { player: statsWho.mine, kind: "mine" };
     if ("opp" in statsWho) return { player: opponentAsPlayer(statsWho.opp), kind: "opp" };
-    const fa = statsWho.fa;
-    // Only his team's schedule: the loaded one can be another team's (a preview's, or the last one's for a render).
-    const schedule = data.scheduleOf === fa.team ? data.schedule : null;
-    return { player: sourceFromStreamer(fa, source.days, schedule, addFrom), kind: "fa" };
-  }, [statsWho, source, data.scheduleOf, data.schedule, addFrom]);
+    const fa = answer?.stats ?? null;
+    return fa?.id === statsWho.fa ? { player: fa, kind: "fa" } : null;
+  }, [statsWho, answer]);
 
   // ---- the stream lanes: up to four open, one per spot; hovering a lane's row previews its projection ----
   const openLanes = data.lanes.open;
   // The roster lock: the players the user protected are never dropped, or offered as a drop.
   const protectedIds = data.protectedIds;
   const [laneHover, setLaneHover] = useState<number | null>(null);
-  const hoveredLane = laneHover != null ? openLanes.find((l) => l.id === laneHover) ?? null : null;
-  const laneCellsById = useMemo(
-    () => new Map(source ? openLanes.map((l) => [l.id, laneCells(l, source.days)] as const) : []),
-    [openLanes, source]
-  );
-  const laneIncoming: Incoming[] | null = useMemo(() => {
-    const lane = hoveredLane;
-    const cells = lane ? laneCellsById.get(lane.id) : undefined;
-    if (!source || !lane || !cells || lane.status !== "active" || !lane.projection) return null;
-    // The lane replaces its holder, who must be on the roster the grid knows.
-    if (!source.mine.some((p) => p.id === lane.holder.player_id)) return null;
-    const projection = lane.projection;
-    const sourceOf = (player: LanePlayer, from: number) => {
-      const fa = faById.get(player.player_id);
-      return fa ? sourceFromStreamer(fa, source.days, null, from) : projectedSource(player, projection, source.days);
-    };
-    // A day it already passed on (a pickup that failed, say) keeps him, whatever the projection said.
-    const passed = passedDates(cells, source.days);
-    const stretches = laneStretches(projection, lane.holder.player_id, source.days, sourceOf, passed);
-    return stretches.length ? stretches : null;
-  }, [source, hoveredLane, laneCellsById, faById]);
+  const laneLook = laneHover != null && openLanes.some((l) => l.id === laneHover) ? laneHover : null;
 
-  const incoming: IncomingPreview | null = useMemo(
-    () =>
-      source && preview && previewFa
-        ? incomingFor(sourceFromStreamer(previewFa, source.days, data.schedule, preview.from ?? addFrom), preview.replaces, preview.from ?? addFrom)
-        : laneIncoming,
-    [source, preview, previewFa, data.schedule, addFrom, laneIncoming]
-  );
+  // ---- what goes with every ask: what is looked at, today's moves, and the free agents they name ----
+  const wantsMatchup = view === "matchup";
+  useEffect(() => {
+    link.setLook({ add: hoverLive ? addOf(hoverLive) : null, lane: laneLook, matchup: wantsMatchup, stats: statsFa });
+  }, [link, hoverLive, laneLook, wantsMatchup, statsFa]);
+  const { marks } = data;
+  useEffect(() => {
+    const actions = actionsData?.actions ?? [];
+    const coming = actions.flatMap((a) => (a.transaction ? [a.transaction.pickup as StreamerPlayer] : []));
+    const planned = openLanes.flatMap((l) => (l.projection?.days ?? []).map((d) => d.player.player_id));
+    if (coming.length) link.learn("moves", coming);
+    link.setKnown(actions.map(rowOf), [...coming.map((f) => f.player_id), ...planned], marks);
+  }, [link, actionsData, openLanes, marks]);
 
-  // The week without any preview. Nothing built from it depends on the hovered
-  // free agent, so a highlight in the replace menu (or the market) rebuilds only
-  // the grid on screen, not every option's gain.
-  const build = useCallback(
-    (src: WeekSource, over: Partial<GridInput> = {}) =>
-      buildWeekGrid({ source: src, board, staged, dayBoards, incoming: null, dropping: leaves, viewDay, mode, held, ...over }),
-    [board, staged, dayBoards, leaves, viewDay, mode, held]
-  );
-  const gridNoPreview = useMemo(() => (source ? build(source) : null), [source, build]);
-  // The week with a hovered (or kept) free agent in it, but no drag preview: what a drag plans from.
-  const gridBase = useMemo(
-    () => (source && incoming ? build(source, { incoming }) : gridNoPreview),
-    [source, incoming, build, gridNoPreview]
-  );
-  // A drag on a phone's lineup previews the move under the finger in the lineup itself, as a
-  // hovered free agent previews his pickup: the day's staging with that move made.
-  const [dragPreview, setDragPreview] = useState<{ day: number; next: Staged } | null>(null);
-  const grid = useMemo(() => {
-    const b = dragPreview ? boards[dragPreview.day] : null;
-    if (!source || !dragPreview || !b) return gridBase;
-    const { day, next } = dragPreview;
-    const over = dayBoards.map((db, i) => (i === day ? { board: b, staged: next } : db));
-    return build(source, { incoming, dayBoards: over, staged: day === todayDay ? next : staged });
-  }, [source, dragPreview, boards, gridBase, dayBoards, build, incoming, todayDay, staged]);
-  // The week as ESPN holds it: no moves, no drops.
-  const gridUnstaged = useMemo(
-    () =>
-      source && anyStaging
-        ? build(source, { board: rawBoard, staged: NO_STAGING, dayBoards: unstagedBoards, dropping: [], held: NO_DAYS })
-        : gridNoPreview,
-    [source, anyStaging, build, rawBoard, unstagedBoards, gridNoPreview]
-  );
-  /**
-   * The projected week with these drops and this staging, each day's moves
-   * staged on its lineup as it stands after the drops: what a drop (or taking
-   * one back) does to the week.
-   */
-  const weekFor = useCallback(
-    (leavesX: readonly DropLeave[], stagedX: Readonly<Record<number, Staged>>, incomingX: Incoming | null = null) => {
-      if (!source) return 0;
-      const bs = withoutDropped(rawBoards, leavesX);
-      const dbs = bs.map((b, i) => (b ? { board: b, staged: normalize(b, stagedX[i] ?? NO_STAGING) } : null));
-      const b0 = (todayDay != null ? bs[todayDay] : undefined) ?? bs.find((b) => !!b) ?? null;
-      const st0 = todayDay != null ? dbs[todayDay]?.staged ?? NO_STAGING : NO_STAGING;
-      return build(source, { board: b0, staged: st0, dayBoards: dbs, dropping: leavesX, incoming: incomingX }).projected.you;
+  // ---- the lineups on screen: the server's, with a move not answered yet standing where it was made ----
+  const [trade, setTrade] = useState<Trade | null>(null);
+  // The same, under a phone's finger. Letting go takes this one away as it makes the move.
+  const [carried, setCarried] = useState<Trade | null>(null);
+  // Once the day's staging has changed, the answer has the move in it.
+  const trading = [trade, carried].find((t) => t && t.on === samePlace(choices.staged[t.day])) ?? null;
+  const grid = useMemo(() => (grid0 && trading ? withTrade(grid0, trading.day, trading.from, trading.to) : grid0), [grid0, trading]);
+  /** Make a move, shown in the lineup at once. */
+  const makeMove = useCallback(
+    async (day: number, player: number, target: Target) => {
+      const spots = grid0 ? spotsOf(grid0, day, player, target) : null;
+      const shown = spots ? { day, ...spots, on: samePlace(choices.staged[day]) } : null;
+      setTrade(shown);
+      await press({ do: "move", day, moves: target.moves });
+      // Another made in the meantime is still waiting for its own answer.
+      setTrade((t) => (t === shown ? null : t));
     },
-    [source, rawBoards, todayDay, build]
+    [grid0, choices, press]
   );
-  const stagedDelta = gridNoPreview && gridUnstaged ? gridNoPreview.projected.you - gridUnstaged.projected.you : 0;
-
-  const gridBest = useMemo(() => (source ? build(source, { mode: "best" }) : null), [source, build]);
-  const bestGain = gridBest && gridNoPreview && mode === "espn" ? gridBest.projected.you - gridNoPreview.projected.you : 0;
-  // What an add does to the week on screen: the lineup view in force (as set,
-  // or the best each day) with him seated where he helps most. The market, the
-  // replace menu, the preview and the tray all read this one number.
-  const faGain = useCallback(
-    (fa: StreamerPlayer, replaces: number, from: number | null = null) => {
-      if (!source || !gridNoPreview) return 0;
-      const g = build(source, {
-        incoming: incomingFor(sourceFromStreamer(fa, source.days, null, from ?? addFrom), replaces, from ?? addFrom),
-      });
-      return g.projected.you - gridNoPreview.projected.you;
-    },
-    [source, gridNoPreview, build, addFrom]
-  );
-  const previewDelta =
-    preview && previewFa
-      ? faGain(previewFa, preview.replaces, preview.from)
-      : laneIncoming && grid && gridNoPreview
-        ? grid.projected.you - gridNoPreview.projected.you
-        : null;
 
   // ---- scheduling: a pickup made for you before a later day's games ----
-  const { periodOf } = lineup;
-  /** A day a pickup can be scheduled for: after today, and one ESPN has a day number for. */
-  const canSchedule = useCallback(
-    (day: number) => !!source && source.days[day]?.kind === "future" && periodOf(day) != null,
-    [source, periodOf]
-  );
   /**
-   * A day a pickup is scheduled for, rather than made now: after today, and not the day an
-   * add made now already lands on (tomorrow, once today's first tip has passed: made now,
-   * ESPN puts it there at once).
+   * A day a pickup is scheduled for, rather than made now: after today, one ESPN has a number for,
+   * and not the day an add made now already lands on (tomorrow, once today's first tip has passed).
    */
-  const schedulable = useCallback((day: number) => canSchedule(day) && day !== addFrom, [canSchedule, addFrom]);
+  const schedulable = useCallback(
+    (day: number) => source?.days[day]?.kind === "future" && periods?.[day] != null && day !== addFrom,
+    [source, periods, addFrom]
+  );
   /** The day a replace from `day`'s spot is scheduled for: that day in the daily view when it can be, else now. */
   const replaceFrom = useCallback(
     (day: number | null | undefined) => (view === "daily" && day != null && schedulable(day) ? day : null),
     [view, schedulable]
   );
-  const pendingPickups = data.pickups.pending;
   const pickupDay = useCallback(
     (date: string) => source?.days.find((d) => d.date === date) ?? null,
     [source]
@@ -501,8 +313,8 @@ export function WeekTerminal({
   // The open lanes' pickups show in their own rows, not here (with a source, their rows are drawn).
   const shownLanes = useMemo(() => openLanes.map((l) => l.id), [openLanes]);
   const pickupRows = useMemo(
-    () => (source ? pickupViews(data.pickups, source.days, shownLanes) : []),
-    [data.pickups, source, shownLanes]
+    () => (source ? pickupViews(pickups, source.days, shownLanes) : []),
+    [pickups, source, shownLanes]
   );
 
   // ---- the market: free agents ranked by what they add to this week ----
@@ -517,62 +329,43 @@ export function WeekTerminal({
     else setMarketOpen(true);
   }, [marketOpen, closeMarket]);
   const [marketMode, setMarketMode] = useState<MarketMode>(initialMarket ?? "week");
-  // The same measure as `faGain`, but built without any preview in the grid, so
-  // hovering a row never re-ranks the list.
-  const gainBuild = useCallback(
-    (src: WeekSource, over: Partial<GridInput> = {}) =>
-      buildWeekGrid({ source: src, board, staged, dayBoards, incoming: null, dropping: leaves, viewDay: todayIndex ?? 0, mode, held, ...over }),
-    [board, staged, dayBoards, leaves, todayIndex, mode, held]
+  // The one-day search follows the expanded day, but never one an add made now no longer reaches.
+  const searchDay = useMemo(() => (source ? oneDayTarget(source.days, focusDay ?? defaultFocus, addFrom) : null), [source, focusDay, defaultFocus, addFrom]);
+  // A scheduled pickup or a lane hovered needs its free agents known, market open or not.
+  const [poolWanted, setPoolWanted] = useState(false);
+  const wantPool = useCallback(() => setPoolWanted(true), []);
+  const weekAsk = useMemo<WeekMarketAsk | null>(
+    () => ((marketOpen && marketMode !== "day") || (poolWanted && !link.pool) ? { ask: "week" } : null),
+    // `agents` moves on when the pool is in
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [marketOpen, marketMode, poolWanted, link, agents]
   );
-  const marketBase = useMemo(() => (source && marketOpen ? gainBuild(source) : null), [source, marketOpen, gainBuild]);
-  const evaluate = useCallback(
-    (fa: StreamerPlayer, dropIds: number[], from: number | null = null) => {
-      if (!source || !marketBase) return [];
-      const player = sourceFromStreamer(fa, source.days, null, from ?? addFrom);
-      return dropIds.map((id) => gainOf(marketBase, gainBuild(source, { incoming: incomingFor(player, id, from ?? addFrom) }), id));
-    },
-    [source, marketBase, gainBuild, addFrom]
+  const dayAsk = useMemo<WeekMarketAsk | null>(
+    () => (marketOpen && marketMode === "day" && searchDay != null ? { ask: "day", day: searchDay } : null),
+    [marketOpen, marketMode, searchDay]
   );
-  const marketOpenSpots = useMemo(() => (marketBase ? openSpots(marketBase) : []), [marketBase]);
-  const firstOpenDay = addFrom ?? source?.days.find((d) => d.kind !== "past")?.index ?? 0;
-  // The one-day search follows the expanded day, never a day already played; none once the
-  // last day's games have started (an add made now counts from next week).
-  const marketDay = oneDayTarget(source?.days ?? [], focusDay ?? defaultFocus, addFrom);
-  // Players staged to drop are already leaving: the market offers the spot they free instead.
-  const keptSource = useMemo(
-    () => (source && drops.length ? { ...source, mine: source.mine.filter((p) => !drops.includes(p.id)) } : source),
-    [source, drops]
+  const { marketKey } = data;
+  const weekMarket = useWeekMarket(desk, marketKey, weekAsk, marks);
+  const dayMarket = useWeekMarket(desk, marketKey, dayAsk, marks);
+  const market = marketMode === "day" ? dayMarket : weekMarket;
+  const marketDay = marketMode === "day" ? searchDay : null;
+  // The picked free agent's row opens on everyone he could replace.
+  const pickedPlayer = marketOpen ? pinned?.player ?? null : null;
+  const pickedFrom = pinned?.from ?? null;
+  const offersAsk = useMemo<WeekMarketAsk | null>(
+    () => (pickedPlayer != null && agents.has(pickedPlayer) ? { ask: "drops", player: pickedPlayer, day: marketDay, from: pickedFrom } : null),
+    [pickedPlayer, pickedFrom, marketDay, agents]
   );
-  const marketDrops = useMemo(
-    () => (keptSource ? dropCandidates(keptSource, board, 5, protectedIds) : []),
-    [keptSource, board, protectedIds]
-  );
-  // The detail offers a few more, never the stars: a week's gain can't see what a player is worth
-  // the rest of the season (an injured star projects nothing this week, and is still no drop).
-  const marketAllDrops = useMemo(
-    () => (keptSource ? dropCandidates(keptSource, board, 7, protectedIds) : []),
-    [keptSource, board, protectedIds]
-  );
+  const offers = useWeekMarket(desk, marketKey, offersAsk, marks);
   const avgOf = useCallback((id: number) => roster.find((p) => p.id === id)?.avg ?? null, [roster]);
   const seasonOf = useCallback((id: number) => roster.find((p) => p.id === id)?.season ?? null, [roster]);
-  // Open spots once every staged drop is made (one an add rides on included, whenever it lands).
-  const marketRoom = useMemo(() => {
-    const b = rawToday ?? board;
-    return rosterRoom(b && drops.length ? { ...b, players: b.players.filter((p) => !drops.includes(p.player_id)) } : b);
-  }, [rawToday, board, drops]);
   const nameOf = useCallback((id: number) => roster.find((p) => p.id === id)?.name ?? `#${id}`, [roster]);
-  const { setDailyDay, requestBreakouts, requestStreamers: requestPool } = data;
-  useEffect(() => {
-    if (marketOpen) requestPool();
-  }, [marketOpen, requestPool]);
-  useEffect(() => {
-    setDailyDay(marketOpen && marketMode === "day" && marketDay != null ? marketDay : null);
-  }, [marketOpen, marketMode, marketDay, setDailyDay]);
+  const { requestBreakouts } = data;
   useEffect(() => {
     if (marketOpen && marketMode === "breakouts") requestBreakouts();
   }, [marketOpen, marketMode, requestBreakouts]);
 
-  const boardById = useMemo(() => new Map((rawBoard?.players ?? []).map((p) => [p.player_id, p])), [rawBoard]);
+  const boardById = useMemo(() => new Map((board?.players ?? []).map((p) => [p.player_id, p])), [board]);
   const dayLabel = useCallback(
     (day: number) => {
       const d = source?.days[day];
@@ -582,60 +375,22 @@ export function WeekTerminal({
   );
   const editableOn = useCallback((day: number) => !!grid?.lineups.editable[day], [grid]);
 
-  // ---- staging operations ----
-  // A held day keeps its whole lineup: a move staged on it changes the plan.
-  const setDay = useCallback(
-    (day: number, next: Staged) => {
-      const b = boards[day];
-      setStagedByDay((prev) => ({ ...prev, [day]: held.has(day) && b ? wholeLineup(b, next) : next }));
-    },
-    [boards, held]
-  );
-  const stageMovesOn = useCallback(
-    (day: number, moves: ReadonlyArray<{ player_id: number; to_slot_id: number }>) => {
-      const b = boards[day];
-      if (b) setDay(day, stageMovesPure(b, staging[day], moves));
-    },
-    [boards, staging, setDay]
-  );
-  const stageOneOn = useCallback(
-    (day: number, playerId: number, slot: number) => {
-      const b = boards[day];
-      if (b) setDay(day, stagePure(b, staging[day], playerId, slot));
-    },
-    [boards, staging, setDay]
-  );
-
-  // Pending moves per day, in day order, and what's wrong with them before ESPN is asked. A held
-  // day's are made on the lineup carried into it, so it can have moves with nothing staged.
-  const pending: PendingDay[] = useMemo(
-    () =>
-      boards.flatMap((b, day) => {
-        if (!b) return [];
-        const moves = held.has(day) ? heldMoves(b, beforeSend?.[day], staging[day]) : diff(b, staging[day]);
-        if (moves.length === 0) return [];
-        return [{ day, label: dayLabel(day), moves, problems: validateStaged(b, staging[day]) }];
-      }),
-    [boards, staging, dayLabel, held, beforeSend]
-  );
-  const moveCount = pending.reduce((n, p) => n + p.moves.length, 0);
-  const blockedBoard = pending.map((p) => boards[p.day]).find((b) => b && !b.can_write) ?? null;
-  const movesBlocked = !data.demo && blockedBoard ? writeBlockedCopy(blockedBoard.write_blocked_reason) : null;
+  const { drops } = choices;
+  const moveCount = (answer?.tray ?? []).reduce((n, c) => n + c.moves.length, 0);
+  const movesBlocked = answer?.blocked != null ? writeBlockedCopy(answer.blocked) : null;
 
   // ---- today's moves: the strip in the tape, staged from there ----
   // One box open in the tape at a time: today's moves (D) or the edge's race (E).
   const [tapeBox, setTapeBox] = useState<TapeBox>(null);
   const movesTick = tickOf(tapeBox, "moves", setTapeBox);
   const edgeTick = tickOf(tapeBox, "edge", setTapeBox);
-  const todayBoardNow = todayDay != null ? boards[todayDay] ?? null : null;
-  const todayStaging = todayDay != null ? staging[todayDay] : NO_STAGING;
   // Rows worked out against an older board (a send, another day) are read again, once per pair of boards.
-  const actionsStale = !!actionsData && boardMismatch(actionsData, todayBoardNow);
+  const actionsStale = !!actionsData && boardMismatch(actionsData, todayBoard);
   const refetchActions = data.actions?.refetch;
   const askedFor = useRef<string | null>(null);
   const staleKey =
-    actionsStale && actionsData && todayBoardNow
-      ? `${actionsData.roster_version}:${actionsData.scoring_period_id}>${todayBoardNow.roster_version}:${todayBoardNow.scoring_period_id}`
+    actionsStale && actionsData && todayBoard
+      ? `${actionsData.roster_version}:${actionsData.scoring_period_id}>${todayBoard.roster_version}:${todayBoard.scoring_period_id}`
       : null;
   // The pair of boards whose second read failed: the rows stay as they were until the next poll.
   const [rereadFailed, setRereadFailed] = useState<string | null>(null);
@@ -647,39 +402,26 @@ export function WeekTerminal({
       if (!ok) setRereadFailed(staleKey);
     });
   }, [staleKey, refetchActions]);
+  const stagedRows = answer?.rows.staged;
   const todayRows = useMemo<TodayRow[]>(() => {
-    const cannot = !todayBoardNow
+    const cannot = !todayBoard
       ? "Today isn't on this week's grid"
       : actionsStale
         ? "Your lineup changed since these were worked out: reading them again"
         : null;
     return sortActions(actionsData?.actions ?? []).map((a) => {
-      const staged = isTransactionAction(a) ? isAddStaged(a, pinned, NO_DROP) : isRowStaged(todayStaging, a);
       const drop = a.transaction?.drop_player_id ?? null;
       const gone = drop != null && !source?.mine.some((p) => p.id === drop) ? "The player to drop is no longer on your roster" : null;
-      return { action: a, button: rowButton(a, { staged, cannot: cannot ?? gone }) };
+      return { action: a, button: rowButton(a, { staged: !!stagedRows?.includes(a.id), cannot: cannot ?? gone }) };
     });
-  }, [actionsData, todayBoardNow, actionsStale, pinned, todayStaging, source]);
+  }, [actionsData, todayBoard, actionsStale, stagedRows, source]);
   const onTodayButton = useCallback(
-    (row: TodayRow) => {
-      const a = row.action;
-      if (row.button.intent === "none" || todayDay == null) return;
-      if (a.transaction) {
-        // An add is staged in the tray: it previews in the grid and is sent from there with the day.
-        if (row.button.intent === "unstage") pin(null);
-        else {
-          setHover(null);
-          pin({ faId: a.transaction.pickup.player_id, replaces: a.transaction.drop_player_id ?? NO_DROP, from: null });
-        }
-        return;
-      }
-      const b = boards[todayDay];
-      if (!b) return;
-      // One player can be named by two rows (a start benches him, the IR row sends him to IR): a press on one keeps the other.
-      if (row.button.intent === "unstage") setDay(todayDay, unstageRow(b, staging[todayDay], a, actionsData?.actions ?? []));
-      else setDay(todayDay, stageRow(b, staging[todayDay], a));
+    async (row: TodayRow): Promise<boolean> => {
+      if (row.button.intent === "none") return false;
+      setHover(null);
+      return (await press({ do: row.button.intent === "stage" ? "row" : "unrow", id: row.action.id })) != null;
     },
-    [todayDay, boards, staging, setDay, actionsData, pin]
+    [press]
   );
   // ---- a move brought from the Home desk: staged once today's moves are read. Sent with nothing
   // else done here, the desk goes back to Home (the user came to send it, and has other teams to
@@ -692,13 +434,13 @@ export function WeekTerminal({
     (id: number): (() => void) | null => {
       const known =
         roster.some((p) => p.id === id) ||
-        faById.has(id) ||
+        agents.has(id) ||
         !!source?.gone?.mine.some((p) => p.id === id) ||
         !!source?.opponents.some((p) => p.id === id) ||
         !!source?.gone?.opp.some((p) => p.id === id);
       return known ? () => toggleStats(id) : null;
     },
-    [roster, faById, source, toggleStats]
+    [roster, agents, source, toggleStats]
   );
 
   // ---- the terminal: this desk's place (the team, the day turned to), for `nav` and `dime`. The
@@ -712,12 +454,12 @@ export function WeekTerminal({
       // The matchup view shows a day only in its day scope.
       if (index != null) setMatchupScope("day");
     },
-    [viewable]
+    [viewable, setViewDay]
   );
   // The day the desk has turned to: the player view's picked day there, none while the matchup view
   // shows the whole week, the daily view's open one otherwise.
   const pickedDay =
-    view === "players" ? viewDayPick : view === "matchup" && matchupScope === "week" ? null : typeof focusPick === "number" ? focusPick : null;
+    view === "players" ? desk.viewDay : view === "matchup" && matchupScope === "week" ? null : typeof focusPick === "number" ? focusPick : null;
   const pageDay = pickedDay != null ? pageDays[pickedDay] ?? null : null;
   // The day on screen, for `dime`: the one shown before any pick too (the cwd keeps to days picked),
   // none while the matchup view shows the whole week or every daily day is folded.
@@ -744,15 +486,17 @@ export function WeekTerminal({
   useTerminalPage(terminalPage);
   // A drop the terminal made on this team: the tray lets go of what it had staged on him (a staged
   // drop, its error, a pinned swap that drops him), on screen or hidden behind a finished week.
+  const dropMade = useLatestCallback((id: number) => {
+    setDropErrors((prev) => (id in prev ? (({ [id]: _gone, ...rest }) => rest)(prev) : prev));
+    if (pinned?.drop === id) void press({ do: "add", pick: null });
+    if (pinned?.took === id || drops.includes(id)) void press({ do: "sent", days: [], drops: [id], add: false });
+  });
   useEffect(() => {
     if (past || pageTeamId == null) return;
     return onTerminalDrop((teamId, id) => {
-      if (teamId !== pageTeamId) return;
-      setDrops((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev));
-      setDropErrors((prev) => (id in prev ? (({ [id]: _gone, ...rest }) => rest)(prev) : prev));
-      setPinned((p) => (p?.replaces === id ? null : p));
+      if (teamId === pageTeamId) dropMade(id);
     });
-  }, [past, pageTeamId]);
+  }, [past, pageTeamId, dropMade]);
   // A day `nav` asked for before this week was on screen: turn to it once the week is here.
   const pendingDay = useTerminal((st) => st.pendingDay);
   useEffect(() => {
@@ -779,7 +523,6 @@ export function WeekTerminal({
   const arriving = trip && !trip.staged ? trip.move : null;
   const actionsError = data.actions?.error ?? null;
   const hasActions = data.actions != null;
-  const boardsLoading = lineup.loading;
   useEffect(() => {
     if (!arriving) return;
     const tell = (description: string, list: boolean) => {
@@ -788,14 +531,14 @@ export function WeekTerminal({
       // What can be staged now is in the box of today's moves
       if (list) setTapeBox({ tick: "moves", how: "pinned" });
     };
+    // The week is still being read
+    if (!source) return;
     if (!hasActions) return tell("This team's moves can't be staged here.", false);
     if (!actionsData) {
       if (actionsError) tell(actionsError, false);
       return;
     }
-    // Today's lineup is still being read
-    if (!todayBoardNow && boardsLoading) return;
-    if (todayBoardNow && actionsStale) {
+    if (todayBoard && actionsStale) {
       // The moves are being read again against it. When that read fails they stay as worked out
       // against the older lineup, and none of them is staged from here, now or at a later poll.
       if (rereadFailed === staleKey) tell("Your lineup changed, and today's moves couldn't be read again.", false);
@@ -809,9 +552,15 @@ export function WeekTerminal({
       );
       return;
     }
-    if (arrival.do === "stage") onTodayButton(arrival.row);
     setTrip((t) => (t ? { ...t, staged: true } : t));
-  }, [arriving, hasActions, actionsData, actionsError, todayBoardNow, boardsLoading, actionsStale, rereadFailed, staleKey, todayRows, data.demo, onTodayButton]);
+    if (arrival.do !== "stage") return;
+    void onTodayButton(arrival.row).then((staged) => {
+      if (staged) return;
+      // The press said why. The move is in the box of today's moves, to stage from there.
+      setTrip(null);
+      setTapeBox({ tick: "moves", how: "pinned" });
+    });
+  }, [arriving, source, hasActions, actionsData, actionsError, todayBoard, actionsStale, rereadFailed, staleKey, todayRows, data.demo, onTodayButton]);
   const tripAlone = trip?.alone ?? false;
   useEffect(() => {
     if (!tripAlone) return;
@@ -827,36 +576,11 @@ export function WeekTerminal({
   }, [tripAlone]);
 
   // Stage all takes the rows that fit together; one that would overfill a slot keeps its own button.
-  const stageAll = useMemo(
-    () =>
-      todayBoardNow && !actionsStale
-        ? stageAllFold(todayBoardNow, todayStaging, unstagedLineupActions(actionsData?.actions ?? [], todayStaging))
-        : null,
-    [todayBoardNow, actionsStale, actionsData, todayStaging]
-  );
-  const stageAllCount = stageAll?.rows.length ?? 0;
+  const stageAllCount = todayBoard && !actionsStale ? answer?.rows.together.length ?? 0 : 0;
+  const stageAllToday = useCallback(() => void press({ do: "rows" }), [press]);
 
   // ---- the edge's race: the margin across the week ----
-  const historyPoints = data.history?.points ?? null;
-  const raceColumns = useMemo(
-    () =>
-      grid && source?.format === "categories" && source.categories?.length
-        ? past
-          ? categoryFinalRace(source.categories, grid.days, source.weekCategories)
-          : categoryRace(source.categories, grid.days, historyPoints, source.weekCategories)
-        : [],
-    [grid, source, historyPoints, past]
-  );
-  const race = useMemo(() => {
-    if (!grid || !source) return null;
-    if (source.format === "categories" && source.categories?.length) return categoryRacePoints(raceColumns);
-    return buildRace({ days: grid.days, you: grid.you, opp: grid.opp, now: grid.now, history: historyPoints });
-  }, [grid, source, raceColumns, historyPoints]);
-
-  const stageAllToday = useCallback(() => {
-    if (todayDay == null || !stageAll) return;
-    setDay(todayDay, stageAll.staged);
-  }, [todayDay, stageAll, setDay]);
+  const race = answer?.race ?? null;
 
   // ---- cursor and menus ----
   const [cursor, setCursor] = useState<Cursor | null>(null);
@@ -893,9 +617,9 @@ export function WeekTerminal({
         toggleStats(row.player.id);
         return;
       }
-      setMenu({ type: "move", rowKey: key, anchor, day: day ?? viewDay, from: null });
+      setMenu({ type: "move", rowKey: key, anchor, day: day ?? gridDay, from: null });
     },
-    [rowByKey, anchorFor, viewDay, past, toggleStats]
+    [rowByKey, anchorFor, gridDay, past, toggleStats]
   );
   const openSeat = useCallback(
     (playerId: number, day: number, el: HTMLElement) => {
@@ -909,7 +633,6 @@ export function WeekTerminal({
     },
     [openMove, phoneDaily, menu]
   );
-  const { requestStreamers } = data;
   // In the daily view a later day's column schedules the pickup for that day.
   const openReplace = useCallback(
     (key: string, el?: HTMLElement | null, day?: number) => {
@@ -920,11 +643,10 @@ export function WeekTerminal({
         toast(`${row.player.name} is protected: unprotect him to replace him.`);
         return;
       }
-      requestStreamers();
       if (view === "players") setCursor({ key, col: 0 });
-      setMenu({ type: "replace", rowKey: key, anchor, day: day ?? viewDay, from: replaceFrom(day) });
+      setMenu({ type: "replace", rowKey: key, anchor, day: day ?? gridDay, from: replaceFrom(day) });
     },
-    [rowByKey, anchorFor, requestStreamers, view, viewDay, replaceFrom, protectedIds, past]
+    [rowByKey, anchorFor, view, gridDay, replaceFrom, protectedIds, past]
   );
   const closeMenu = useCallback(() => {
     setMenu(null);
@@ -943,236 +665,151 @@ export function WeekTerminal({
   const menuRow = menu ? rowByKey(menu.rowKey) : null;
   const menuPlayer = menuRow?.player ?? null;
 
-  /** The projected week if `day` had `next` staged instead (`unhold`: and autoslot didn't hold it). */
-  const weekWith = useCallback(
-    (day: number, next: Staged, unhold = false) => {
-      if (!source || !boards[day]) return 0;
-      const over = dayBoards.map((db, i) => (i === day ? { board: boards[day]!, staged: next } : db));
-      const heldX = unhold && held.has(day) ? new Set([...held].filter((d) => d !== day)) : held;
-      return build(source, { dayBoards: over, staged: day === todayDay ? next : staged, held: heldX }).projected.you;
-    },
-    [source, boards, dayBoards, build, todayDay, staged, held]
-  );
-
   // Move targets for the player in the menu on its day, each with its effect on the week.
   const moveInfo = useMemo(() => {
-    if (!menu || menu.type !== "move" || !menuPlayer || !grid || !gridNoPreview) return null;
-    const day = menu.day;
+    if (!menu || menu.type !== "move" || !menuPlayer || !grid || !answer) return null;
+    const { day } = menu;
+    const moves = movesBySlot(movesOf(answer, day, menuPlayer.id));
+    let blocked: string | null = null;
     // Staged to drop, he has no spot to move from once he's gone: the menu offers the drop back
     // instead. Dropped after today's first tip, he still plays today, so today's moves stay open.
-    const leave = leaves.find((x) => x.id === menuPlayer.id);
-    if (leave && day >= leave.from) return { blocked: null, targets: [], day };
-    const b = boards[day];
-    const onDay = b?.players.find((p) => p.player_id === menuPlayer.id);
-    let blocked: string | null = null;
-    if (!board) blocked = "Lineup changes from here need an ESPN team.";
-    else if (!editableOn(day)) {
-      blocked =
-        source?.days[day]?.kind === "past"
-          ? "That day has been played."
-          : mode === "best"
-            ? "This day shows its best lineup. Switch to “As set on ESPN” to move players."
-            : "This day's ESPN lineup hasn't loaded yet.";
-    } else if (onDay?.locked) blocked = "Locked: his game has started.";
-    let targets: MoveTarget[] = [];
-    if (!blocked && b) {
-      const base = gridNoPreview.projected.you;
-      targets = eligibleTargets(b, staging[day], menuPlayer.id).map((slot) => ({
-        slotId: slot,
-        partner: swapPartner(b, staging[day], menuPlayer.id, slot)?.name ?? null,
-        delta: weekWith(day, stagePure(b, staging[day], menuPlayer.id, slot)) - base,
-      }));
+    const leaving = drops.includes(menuPlayer.id) && !moves.length;
+    if (!leaving) {
+      if (!board) blocked = "Lineup changes from here need an ESPN team.";
+      else if (!editableOn(day)) {
+        blocked =
+          source?.days[day]?.kind === "past"
+            ? "That day has been played."
+            : mode === "best"
+              ? "This day shows its best lineup. Switch to “As set on ESPN” to move players."
+              : "This day's ESPN lineup hasn't loaded yet.";
+      } else if (boards[day]?.players.find((p) => p.player_id === menuPlayer.id)?.locked) blocked = "Locked: his game has started.";
     }
-    return { blocked, targets, day };
-  }, [menu, menuPlayer, grid, gridNoPreview, leaves, boards, board, editableOn, source, mode, staging, weekWith]);
+    const names = new Map((boards[day]?.players ?? []).map((p) => [p.player_id, p.name]));
+    const targets: MoveTarget[] = blocked
+      ? []
+      : moves.map((m) => ({ slotId: m.slot, partner: m.with != null ? names.get(m.with) ?? null : null, delta: m.gain }));
+    return { blocked, targets, moves, day };
+  }, [menu, menuPlayer, grid, answer, drops, boards, board, editableOn, source, mode]);
 
   // Free agents for the replace menu, best change to the week first.
-  const replaceOptions = useMemo<ReplaceOption[]>(() => {
-    if (!menu || menu.type !== "replace" || !menuPlayer) return [];
-    return data.streamers
-      .slice(0, MAX_REPLACE_OPTIONS)
-      .map((fa) => ({ fa, gain: faGain(fa, menuPlayer.id, menu.from) }))
-      .sort((a, b) => b.gain - a.gain);
-  }, [menu, menuPlayer, data.streamers, faGain]);
+  const replacing = menu?.type === "replace" ? menuPlayer?.id ?? null : null;
+  const replacingFrom = menu?.type === "replace" ? menu.from : null;
+  const replaceAsk = useMemo<WeekMarketAsk | null>(
+    () => (replacing != null ? { ask: "replace", player: replacing, from: replacingFrom } : null),
+    [replacing, replacingFrom]
+  );
+  const replaceMarket = useWeekMarket(desk, marketKey, replaceAsk, marks);
+  const replaceRows = replaceMarket.data?.market.rows;
+  const replaceOptions = useMemo<ReplaceOption[]>(
+    () =>
+      (replaceRows ?? []).flatMap((r) => {
+        const fa = agents.get(r.player);
+        return fa ? [{ fa, gain: r.best?.week ?? 0, worth: r.worth }] : [];
+      }),
+    [replaceRows, agents]
+  );
 
-  // ---- dragging: a move on one day's lineup ----
-  /**
-   * Moving `mover` into `slot` on `day`, dropped on `other` (who sits there, if
-   * anyone): into spare room it's one move, onto a player it's a swap with him.
-   * Null when ESPN wouldn't take it.
-   */
-  const planMove = useCallback(
-    (day: number, moverId: number, slot: number, otherId: number | undefined): Planned | null => {
-      const b = boards[day];
-      if (!b || !gridNoPreview) return null;
-      const mover = b.players.find((p) => p.player_id === moverId);
-      const other = otherId != null ? b.players.find((p) => p.player_id === otherId) : undefined;
-      if (!mover || mover.locked) return null;
-      const assign = boardAssignment(b, staging[day]);
-      const current = assign.get(mover.player_id) ?? mover.lineup_slot_id;
-      if (slot === current || !canSit(mover, slot)) return null;
-      const holders = b.players.filter((p) => assign.get(p.player_id) === slot).length;
-      const spare = holders < slotCapacity(b, slot);
-      let moves: Planned["moves"];
-      if (!other || spare) moves = [{ player_id: mover.player_id, to_slot_id: slot }];
-      else if (!other.locked && canSit(other, current)) {
-        moves = [
-          { player_id: mover.player_id, to_slot_id: slot },
-          { player_id: other.player_id, to_slot_id: current },
-        ];
-      } else return null;
-      return {
-        slotId: slot,
-        swapWith: moves.length > 1 && other ? other.name : null,
-        delta: weekWith(day, stageMovesPure(b, staging[day], moves)) - gridNoPreview.projected.you,
-        moves,
-      };
+  // ---- dragging: a move on one day's lineup, among those the answer lists ----
+  const dropTargets = useCallback(
+    (day: number, player: number, spots: Iterable<{ key: string; slotId: number | null; holder: number | undefined }>) => {
+      const names = new Map((boards[day]?.players ?? []).map((p) => [p.player_id, p.name]));
+      const moves = answer ? movesOf(answer, day, player) : [];
+      const out = new Map<string, DropTarget>();
+      for (const { key, slotId, holder } of spots) {
+        const m = slotId != null ? moveOnto(moves, slotId, holder) : undefined;
+        if (m) out.set(key, { slotId: m.slot, swapWith: m.with != null ? names.get(m.with) ?? null : null, delta: m.gain });
+      }
+      return out;
     },
-    [boards, gridNoPreview, staging, weekWith]
+    [answer, boards]
   );
 
   const drag = useMemo<DragApi | null>(() => {
-    if (view !== "players" || !grid || !editableOn(viewDay)) return null;
-    let last: { key: string; targets: Map<string, Planned> } | null = null;
-    const targetsFor = (fromKey: string): Map<string, Planned> | null => {
-      const from = grid.rows.find((r) => r.key === fromKey);
-      if (!from?.player || from.kind !== "player") return null;
-      const out = new Map<string, Planned>();
-      for (const row of grid.rows) {
-        if (row.key === fromKey || row.slotId == null || row.kind === "incoming") continue;
-        const plan = planMove(viewDay, from.player.id, row.slotId, row.player?.id);
-        if (plan) out.set(row.key, plan);
-      }
-      last = { key: fromKey, targets: out };
-      return out;
-    };
+    if (view !== "players" || !grid || !editableOn(gridDay)) return null;
+    const playerIn = (key: string) => grid.rows.find((r) => r.key === key && r.kind === "player")?.player ?? null;
     return {
-      targetsFor,
+      targetsFor: (fromKey) => {
+        const from = playerIn(fromKey);
+        if (!from) return null;
+        const rows = grid.rows.filter((r) => r.key !== fromKey && r.kind !== "incoming");
+        return dropTargets(gridDay, from.id, rows.map((r) => ({ key: r.key, slotId: r.slotId, holder: r.player?.id })));
+      },
       onDrop: (fromKey, toKey) => {
-        const plan = last?.key === fromKey ? last.targets.get(toKey) : targetsFor(fromKey)?.get(toKey);
-        if (plan) stageMovesOn(viewDay, plan.moves);
+        const from = playerIn(fromKey);
+        const to = grid.rows.find((r) => r.key === toKey);
+        const m = from && answer && to?.slotId != null ? moveOnto(movesOf(answer, gridDay, from.id), to.slotId, to.player?.id) : undefined;
+        if (from && m) void makeMove(gridDay, from.id, m);
       },
     };
-  }, [view, grid, editableOn, viewDay, planMove, stageMovesOn]);
+  }, [view, grid, editableOn, gridDay, dropTargets, answer, makeMove]);
 
   const seatDrag = useMemo<SeatDragApi | null>(() => {
-    // Planned on the lineup without the drag's own preview, which moves players about under the finger.
-    if (view !== "daily" || !gridBase) return null;
-    const { slots, seats, editable } = gridBase.lineups;
+    // Read off the lineup without the drag's own preview, which moves players about under the finger.
+    if (view !== "daily" || !grid0 || !answer) return null;
+    const { slots, seats, editable } = grid0.lineups;
     if (!editable.some(Boolean)) return null;
-    let last: { day: number; key: string; targets: Map<string, Planned> } | null = null;
-    const targetsFor = (day: number, fromKey: string): Map<string, Planned> | null => {
-      const seat = seats[day]?.[slots.findIndex((d) => d.key === fromKey)];
-      if (!seat || seat.incoming || !editable[day]) return null;
-      const out = new Map<string, Planned>();
-      slots.forEach((def, j) => {
-        if (def.key === fromKey) return;
-        const occupant = seats[day][j];
-        if (occupant?.incoming) return;
-        const plan = planMove(day, seat.player.id, def.slotId, occupant?.player.id);
-        if (plan) out.set(def.key, plan);
-      });
-      last = { day, key: fromKey, targets: out };
-      return out;
+    const seatIn = (day: number, key: string) => seats[day]?.[slots.findIndex((d) => d.key === key)] ?? null;
+    const moveFor = (day: number, fromKey: string, toKey: string) => {
+      const seat = seatIn(day, fromKey);
+      const to = slots.find((d) => d.key === toKey);
+      return seat && to ? { player: seat.player.id, move: moveOnto(movesOf(answer, day, seat.player.id), to.slotId, seatIn(day, toKey)?.player.id) } : null;
     };
-    const planFor = (day: number, fromKey: string, toKey: string) =>
-      last?.day === day && last.key === fromKey ? last.targets.get(toKey) : targetsFor(day, fromKey)?.get(toKey);
     return {
       editable,
-      targetsFor,
+      targetsFor: (day, fromKey) => {
+        const seat = seatIn(day, fromKey);
+        if (!seat || seat.incoming || !editable[day]) return null;
+        const spots = slots.flatMap((def, i) =>
+          def.key === fromKey || seats[day][i]?.incoming ? [] : [{ key: def.key, slotId: def.slotId, holder: seats[day][i]?.player.id }]
+        );
+        return dropTargets(day, seat.player.id, spots);
+      },
       onDrop: (day, fromKey, toKey) => {
-        const plan = planFor(day, fromKey, toKey);
-        setDragPreview(null);
-        if (plan) stageMovesOn(day, plan.moves);
+        const m = moveFor(day, fromKey, toKey);
+        if (m?.move) void makeMove(day, m.player, m.move);
       },
       preview: (day, fromKey, toKey) => {
-        const plan = toKey != null ? planFor(day, fromKey, toKey) : undefined;
-        const b = boards[day];
-        if (!plan || !b) {
-          setDragPreview(null);
-          return;
-        }
-        // Staged the way a drop stages it: a held day keeps its whole lineup.
-        const moved = stageMovesPure(b, staging[day], plan.moves);
-        setDragPreview({ day, next: normalize(b, held.has(day) ? wholeLineup(b, moved) : moved) });
+        const m = toKey != null ? moveFor(day, fromKey, toKey) : null;
+        const spots = m?.move ? spotsOf(grid0, day, m.player, m.move) : null;
+        setCarried(spots ? { day, ...spots, on: samePlace(choices.staged[day]) } : null);
       },
     };
-  }, [view, gridBase, planMove, stageMovesOn, boards, staging, held]);
+  }, [view, grid0, answer, dropTargets, makeMove, choices]);
 
   // ---- autoslot: one day, or every day left in the week ----
   const [autoslotting, setAutoslotting] = useState<"day" | "week" | null>(null);
-  const autoslotDay = view === "players" ? viewDay : focusDay ?? defaultFocus;
+  const autoslotDay = view === "players" ? gridDay : focusDay ?? defaultFocus;
   // The week's autoslot fills every day still to play whose lineup ESPN has answered for.
   const autoslotWeekDays = useMemo(
     () => (source ? source.days.filter((d) => d.kind !== "past" && !!boards[d.index]).map((d) => d.index) : []),
     [source, boards]
   );
-  /**
-   * Stage the plan for `days` on the staging as it stands once today's plan is
-   * back (a move staged meanwhile counts), changing only those days: anything
-   * staged or discarded on another day in the meantime stays as it is.
-   */
-  const stagePlan = useLatestCallback((days: number[], which: "day" | "week", todayPlan: LineupPlanData | null) => {
-    if (!source) return;
-    const result = planDays({ boards, stagedByDay, held, played, leaves }, days, (day, b) =>
-      day === todayDay ? (todayPlan ? fillOpenSpots(b, planToStaged(b, todayPlan), idleToday) : null) : bestDayStaging(b, source, day)
-    );
-    if (result.changed.length === 0) {
-      toast("Nothing to change", {
-        description:
-          which === "day"
-            ? `${dayLabel(days[0])}'s lineup already starts everyone who plays.`
-            : "Every day left this week already starts everyone who plays.",
-      });
-    }
-    setStagedByDay((prev) => {
-      const out = { ...prev };
-      for (const d of days) {
-        if (result.stagedByDay[d]) out[d] = result.stagedByDay[d];
-        else delete out[d];
-      }
-      return out;
-    });
-    setHeld((prev) => {
-      const next = new Set(prev);
-      for (const d of days) {
-        if (result.held.has(d)) next.add(d);
-        else next.delete(d);
-      }
-      return next;
-    });
-    // The best view shows no day's staging: the lineups as they'll be set do.
-    if (which === "week" && mode === "best") setMode("espn");
-  });
-  /**
-   * Plan `days` and stage each one's best lineup, in day order, each on the
-   * lineup the days before it carry in (`planDays`), and hold them. Today's is
-   * the server's fill-only plan, which knows locks and ESPN's rules; a later
-   * day's is the best lineup for its games. Either way the spots left open take
-   * bench players who don't play that day (`fillOpenSpots`). IR is never touched.
-   */
+  /** Plan `days` and stage each one's best lineup; the server holds them, so an earlier day's edit doesn't carry over a plan. */
   const autoslotDays = useCallback(
     async (days: number[], which: "day" | "week") => {
-      if (!source || days.length === 0) return;
-      let todayPlan: LineupPlanData | null = null;
-      if (todayDay != null && days.includes(todayDay) && boards[todayDay]) {
-        setAutoslotting(which);
-        todayPlan = await lineup.planToday();
-        setAutoslotting(null);
-        // A day on its own stops there; the week goes on with the days after it.
-        if (!todayPlan && which === "day") return;
+      setAutoslotting(which);
+      const after = await press({ do: "autoslot", days });
+      setAutoslotting(null);
+      if (after?.plan_error) toast.error(after.plan_error);
+      else if (after && after.desk.changed.length === 0) {
+        toast("Nothing to change", {
+          description:
+            which === "day"
+              ? `${dayLabel(days[0])}'s lineup already starts everyone who plays.`
+              : "Every day left this week already starts everyone who plays.",
+        });
       }
-      stagePlan(days, which, todayPlan);
     },
-    [source, todayDay, boards, lineup, stagePlan]
+    [press, dayLabel]
   );
   const autoslot = useCallback(() => {
-    if (editableOn(autoslotDay)) void autoslotDays([autoslotDay], "day");
-  }, [editableOn, autoslotDay, autoslotDays]);
-  const canAutoslotWeek = autoslotWeekDays.length > 0 && !lineup.loading;
+    if (editableOn(autoslotDay) && !autoslotting) void autoslotDays([autoslotDay], "day");
+  }, [editableOn, autoslotDay, autoslotDays, autoslotting]);
+  const canAutoslotWeek = autoslotWeekDays.length > 0;
   const autoslotWeek = useCallback(() => {
-    if (canAutoslotWeek) void autoslotDays(autoslotWeekDays, "week");
-  }, [canAutoslotWeek, autoslotWeekDays, autoslotDays]);
+    if (canAutoslotWeek && !autoslotting) void autoslotDays(autoslotWeekDays, "week");
+  }, [canAutoslotWeek, autoslotWeekDays, autoslotDays, autoslotting]);
   const autoslotWeekLabel = useMemo(() => {
     const first = autoslotWeekDays[0];
     const last = autoslotWeekDays[autoslotWeekDays.length - 1];
@@ -1180,203 +817,50 @@ export function WeekTerminal({
     return first === last ? source.days[first].dow : `${source.days[first].dow} to ${source.days[last].dow}`;
   }, [autoslotWeekDays, source]);
 
-  // ---- add / drop, now or scheduled ----
-  const swapOut = pinned && pinned.replaces !== NO_DROP ? roster.find((p) => p.id === pinned.replaces) ?? null : null;
-  const swapFa = pinned ? faById.get(pinned.faId) ?? null : null;
-  const swapFrom = pinned?.from ?? null;
-  /**
-   * What the add / drop does to the week, made at `from` (null: now). One riding
-   * on a staged drop counts that drop with it, leaving when it does: the add
-   * fills the spot he frees.
-   */
-  const swapGain = useCallback(
-    (fa: StreamerPlayer, replaces: number, from: number | null) => {
-      if (paired == null || !source || todayDay == null) return faGain(fa, replaces, from);
-      const base = weekFor(leaves.filter((x) => x.id !== paired), stagedByDay);
-      const moved = leaves.map((x) => (x.id === paired ? { id: x.id, from: from ?? addFrom ?? todayDay } : x));
-      const player = sourceFromStreamer(fa, source.days, null, from ?? addFrom);
-      return weekFor(moved, stagedByDay, incomingFor(player, replaces, from ?? addFrom)) - base;
-    },
-    [paired, source, todayDay, faGain, weekFor, leaves, stagedByDay, addFrom]
-  );
-  const pinnedDelta = pinned && swapFa ? swapGain(swapFa, pinned.replaces, swapFrom) : 0;
-  // When to make it: now, or before any later day he plays (the day picked stays on offer).
-  // After today's first tip, Now is tomorrow's add already, so tomorrow isn't offered as well.
-  const timings = useMemo<SwapTiming[]>(() => {
-    if (!pinned || !swapFa || !source) return [];
-    const days = source.days.filter((d) => schedulable(d.index) && swapFa.game_days.includes(d.index)).map((d) => d.index);
-    if (pinned.from != null && !days.includes(pinned.from)) days.push(pinned.from);
-    days.sort((a, b) => a - b);
-    return [
-      { day: null, label: "Now", delta: swapGain(swapFa, pinned.replaces, null) },
-      ...days.map((d) => ({ day: d, label: source.days[d].dow, delta: swapGain(swapFa, pinned.replaces, d) })),
-    ];
-  }, [pinned, swapFa, source, schedulable, swapGain]);
-
   // ---- drops: staged on their own, made now ----
-  const laneHolders = useMemo(
-    () => new Set(openLanes.filter((l) => l.status === "active").map((l) => l.holder.player_id)),
-    [openLanes]
-  );
-  // Players a drop of would be refused now: the market's rows never assume one of them.
-  const heldDrops = useMemo(() => {
-    const ids = new Set(laneHolders);
-    for (const p of pendingPickups) if (p.drop) ids.add(p.drop.player_id);
-    return ids;
-  }, [laneHolders, pendingPickups]);
-  /** Why this player can't be dropped now, or null when he can. */
-  const dropReason = useCallback(
-    (id: number) => {
-      const pickup = pendingPickups.find((p) => p.drop?.player_id === id);
-      return dropBlockedReason({
-        player: { id, name: nameOf(id) },
-        board: rawToday,
-        laneHolders,
-        protectedIds,
-        scheduled: pickup ? { add: pickup.add.name, day: pickupDayLabel(pickup.nba_date) } : null,
-        pinnedDrops: pinned?.replaces === id,
-        demo: data.demo,
-        afterTip: addFrom != null,
-        tomorrow: addFrom != null ? rawBoards[addFrom] ?? null : null,
-      });
-    },
-    [pendingPickups, nameOf, rawToday, laneHolders, protectedIds, pickupDayLabel, pinned, data.demo, addFrom, rawBoards]
-  );
   // Why a staged drop's last send failed, by player.
   const [dropErrors, setDropErrors] = useState<Record<number, string>>({});
-  /** Stage a drop: his staged moves from the day he leaves on are taken back, swaps and all. */
-  const stageDrop = useCallback(
+  const undrop = useCallback(
     (id: number) => {
-      setStagedByDay((prev) => unstageEverywhere(boards, prev, id, dropFrom ?? 0));
-      setDrops((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      setDropErrors(({ [id]: _sent, ...rest }) => rest);
+      return press({ do: "undrop", player: id });
     },
-    [boards, dropFrom]
+    [press]
   );
-  const undrop = useCallback((id: number) => {
-    setDrops((prev) => prev.filter((x) => x !== id));
-    setDropErrors(({ [id]: _sent, ...rest }) => rest);
-  }, []);
   /** The X key: stage his drop, or take it back; a drop that can't be made says why. */
   const toggleDrop = useCallback(
     (id: number) => {
-      if (drops.includes(id)) return undrop(id);
-      const why = dropReason(id);
+      if (drops.includes(id)) return void undrop(id);
+      const why = rosterMoves.get(id)?.dropRefusal;
       if (why) toast(why);
-      else stageDrop(id);
+      else void press({ do: "drop", player: id });
     },
-    [drops, undrop, dropReason, stageDrop]
+    [drops, undrop, rosterMoves, press]
   );
   // Protecting is offered where it can be set: an ESPN team (the server checks him on its roster).
-  const canProtect = data.demo || !!rawToday;
+  const canProtect = data.demo || !!todayBoard;
   const { setProtected } = data;
   /** The K key: protect him, or unprotect him. Protected, a drop staged for him is taken back. */
   const toggleProtect = useCallback(
     (id: number) => {
       if (!canProtect || data.protecting != null) return;
       const on = !protectedIds.has(id);
-      if (on && drops.includes(id)) undrop(id);
+      if (on && drops.includes(id)) void undrop(id);
       setProtected(id, on);
     },
     [canProtect, data.protecting, protectedIds, drops, undrop, setProtected]
   );
-  // The drops that go to ESPN on their own (the one an add rides on goes with the add), and
-  // what they do to the week: the week now, less the week without them.
-  const loneDrops = useMemo(() => (paired == null ? drops : drops.filter((id) => id !== paired)), [drops, paired]);
-  const weekNow = gridNoPreview?.projected.you ?? 0;
-  const loneDropsDelta = useMemo(
-    () => (loneDrops.length ? weekNow - weekFor(leaves.filter((x) => !loneDrops.includes(x.id)), stagedByDay) : 0),
-    [loneDrops, weekNow, weekFor, leaves, stagedByDay]
-  );
   // The move menu's Drop item: what dropping him now does to the week, or why he can't be dropped.
   const dropInfo = useMemo(() => {
     if (!menu || menu.type !== "move" || !menuPlayer) return null;
-    const id = menuPlayer.id;
-    if (drops.includes(id)) return { dropped: true, note: null, delta: 0 };
-    const note = dropReason(id);
-    if (note || dropFrom == null) return { dropped: false, note, delta: 0 };
-    const delta = weekFor([...leaves, { id, from: dropFrom }], unstageEverywhere(boards, stagedByDay, id, dropFrom)) - weekNow;
-    return { dropped: false, note: null, delta };
-  }, [menu, menuPlayer, drops, dropReason, dropFrom, weekFor, leaves, boards, stagedByDay, weekNow]);
+    const move = rosterMoves.get(menuPlayer.id);
+    return { dropped: drops.includes(menuPlayer.id), note: move?.dropRefusal ?? null, delta: move?.dropGain ?? 0 };
+  }, [menu, menuPlayer, drops, rosterMoves]);
 
-  /** The staged add / drop as the tray shows it: in the column of the day it is made. */
-  const swap = useMemo<(TraySwap & { blocked: string | null; delta: number; day: number }) | null>(() => {
-    if (!pinned || !swapFa || !source || !(swapOut || pinned.replaces === NO_DROP)) return null;
-    // Who leaves: the player it replaces, or the staged drop it rides on.
-    const rides = paired != null ? { id: paired, name: nameOf(paired) } : null;
-    const out = swapOut ? { id: swapOut.id, name: swapOut.name } : rides;
-    const blocked = addDropBlockedReason({
-      today: rawToday,
-      from: swapFrom,
-      afterTip: addFrom != null,
-      add: { id: swapFa.player_id, name: swapFa.name, waivers: swapFa.acquisition_status === "waivers" },
-      out,
-      protectedIds,
-      laneHolders,
-      pending: pendingPickups,
-      dayLabel: pickupDayLabel,
-      room: rosterRoom(rawToday),
-      demo: data.demo,
-    });
-    // The day it lands on: the day it's scheduled for, or (made now after today's first tip) tomorrow.
-    const lands = swapFrom ?? addFrom;
-    const landsDow = lands != null ? source.days[lands]?.dow ?? null : null;
-    const leaving = swapOut ?? (rides ? roster.find((p) => p.id === rides.id) ?? null : null);
-    return {
-      add: {
-        id: swapFa.player_id,
-        name: swapFa.name,
-        team: swapFa.team,
-        games:
-          lands == null
-            ? `${swapFa.games_remaining} games left`
-            : landsDow
-              ? `${swapFa.game_days.filter((d) => d >= lands).length} games from ${landsDow}`
-              : "no games left this week",
-      },
-      drop: out ? { ...out, staged: rides != null || undefined } : null,
-      from: swapFrom,
-      timings,
-      timing:
-        swapFrom != null
-          ? pickupTiming(source.days, swapFrom, leaving, todayIndex, addFrom)
-          : addFrom != null
-            ? `Made now, counts from ${landsDow ?? "next week"}: today's games have started`
-            : null,
-      blocked,
-      delta: pinnedDelta,
-      // Made now, it sits in today's column (or one of its own when today isn't on the board).
-      day: swapFrom ?? todayDay ?? NOW_DAY,
-    };
-  }, [pinned, swapFa, source, roster, swapOut, paired, nameOf, swapFrom, pendingPickups, rawToday, laneHolders, protectedIds, data.demo, pickupDayLabel, timings, todayIndex, addFrom, pinnedDelta, todayDay]);
-
+  // ---- the tray: everything staged, by day, confirmed and sent from there ----
   const [swapError, setSwapError] = useState<string | null>(null);
-  /**
-   * Make (or schedule) the add / drop, pinned to `today` (today's board as ESPN
-   * holds it now), with the staged drop it rides on, if any. "ok" takes it off
-   * the tray; "stale" (the board moved on ESPN, so the preview no longer
-   * applies) lets it go, giving back a drop it took over.
-   */
-  const sendSwap = useCallback(
-    async (today: LineupState | null): Promise<"ok" | "stale" | "refused"> => {
-      if (!pinned || !today) return "refused";
-      const drop = pinned.replaces !== NO_DROP ? pinned.replaces : paired;
-      let outcome: "ok" | "stale" | "refused";
-      if (pinned.from != null) outcome = swapFa ? await data.schedulePickup(swapFa, drop, pinned.from) : "refused";
-      else {
-        const r = await data.transact(pinned.faId, drop, today);
-        outcome = r.status;
-        setSwapError(r.status === "refused" ? r.message : null);
-      }
-      if (outcome === "ok") {
-        setPinned(null);
-        if (paired != null) setDrops((prev) => prev.filter((x) => x !== paired));
-      } else if (outcome === "stale") pin(null);
-      return outcome;
-    },
-    [pinned, paired, data, swapFa, pin]
-  );
   // A different add / drop starts without the last one's error.
-  const swapKey = pinned ? `${pinned.faId}:${pinned.replaces}:${pinned.from}` : null;
+  const swapKey = pinned ? `${pinned.player}:${pinned.drop}:${pinned.from}` : null;
   const { clearTransactError, clearScheduleError } = data;
   useEffect(() => {
     clearTransactError();
@@ -1384,254 +868,105 @@ export function WeekTerminal({
     setSwapError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [swapKey]);
-
-  // ---- the tray: everything staged, by day, confirmed and sent from there ----
   const [sendingDay, setSendingDay] = useState<number | null>(null);
-  // A held day is done once ESPN has its lineup and no day before it waits to be sent.
-  const firstPendingDay = pending[0]?.day ?? Infinity;
+  const [made, setMade] = useState(NOTHING_MADE);
+  // They stay out of the tray after it, until the week on screen has let go of them.
   useEffect(() => {
-    if (sendingDay != null || held.size === 0) return;
-    const done = [...held].filter((d) => d < firstPendingDay && Object.keys(staging[d] ?? NO_STAGING).length === 0);
-    if (done.length === 0) return;
-    setHeld((prev) => new Set([...prev].filter((d) => !done.includes(d))));
-    setStagedByDay((prev) => {
-      const out = { ...prev };
-      for (const d of done) delete out[d];
-      return out;
-    });
-  }, [sendingDay, held, firstPendingDay, staging]);
-  // Sends that have run to their end, each leaving the tray as it now stands, and whether the
-  // last one made every write it set out to make.
-  const [sent, setSent] = useState({ n: 0, clean: false });
+    if (sendingDay == null && !link.owes) setMade(NOTHING_MADE);
+  }, [desk.data, sendingDay, link]);
+  // Sends that have run to their end: whether each made every write it set out to, and left the tray empty.
+  const [sent, setSent] = useState({ n: 0, clean: false, empty: false });
   const [trayHeight, setTrayHeight] = useState(0);
   const [dayErrors, setDayErrors] = useState<Record<number, string>>({});
-  // The column drops made now sit in: today's, or one of their own when today isn't on the board.
+  // The column drops made now sit in: today's, or one of their own when today isn't on the week.
   const nowColumn = todayDay ?? NOW_DAY;
-  const dropDay = useCallback((day: number) => {
-    setStagedByDay((prev) => {
-      const out = { ...prev };
-      delete out[day];
-      return out;
-    });
-    setHeld((prev) => (prev.has(day) ? new Set([...prev].filter((d) => d !== day)) : prev));
-  }, []);
-  /**
-   * Write the chosen days' lineups, earliest first; stop at the first one ESPN refuses
-   * (`sendLineupDays`). After a roster change made now the boards on screen are behind
-   * the roster: every day is read again before its write. While drops are still staged
-   * (`waiting`), a day whose moves don't fit the roster with them on it waits for them.
-   * Resolves with whether every chosen day was written: none refused, none left waiting.
-   */
-  const sendDays = useCallback(
-    async (chosen: number[], rosterChanged: boolean, waiting: readonly number[]): Promise<boolean> => {
-      const order = pending.filter((p) => chosen.includes(p.day));
-      if (order.length === 0) return true;
-      setDayErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([d]) => !chosen.includes(Number(d)))));
-      const snapshot = { ...stagedByDay };
-      const fresh = new Map<number, LineupState | null>();
-      if (rosterChanged) {
-        await Promise.all(order.map(async (p) => fresh.set(p.day, await lineup.refresh(p.day).catch(() => null))));
-      }
-      // Each write is pinned to the lineup ESPN holds: read again, or as read before any drop.
-      const boardOf = (day: number) => fresh.get(day) ?? rawBoards[day];
-      const onHold = waiting.length
-        ? order.filter((p) => {
-            const b = boardOf(p.day);
-            return !!b && validateStaged(b, normalize(b, snapshot[p.day] ?? NO_STAGING)).length > 0;
-          })
-        : [];
-      if (onHold.length) {
-        const who = waiting.map((id) => shortName(nameOf(id)));
-        const note = who.length === 1 ? `Waits on ${who[0]}'s drop` : `Waits on the drops of ${who.join(" and ")}`;
-        setDayErrors((prev) => ({ ...prev, ...Object.fromEntries(onHold.map((p) => [p.day, note])) }));
-      }
-      const go = order.filter((p) => !onHold.includes(p));
-      if (go.length === 0) return false;
-      const wrote = new Set<number>();
-      const { done, failed } = await sendLineupDays(go, {
-        board: boardOf,
-        moves: (day, b) => diff(b, normalize(b, snapshot[day] ?? NO_STAGING)),
-        apply: async (day, b, moves) => {
-          const sent = await lineup.apply(day, b, moves);
-          wrote.add(day);
-          return sent;
-        },
-        refresh: lineup.refresh,
-        settle: lineup.settle,
-        onSending: setSendingDay,
-        // A held day ESPN already had as planned keeps its plan: a day before it still to be sent
-        // would carry over it. It lets go once nothing before it waits (the effect above).
-        onDone: (day) => {
-          if (held.has(day) && !wrote.has(day)) return;
-          dropDay(day);
-        },
-      });
-      const sent = done.map((p) => p.label);
-      if (failed) {
-        const e = toApiError(failed.error);
-        const reasons = e.code === ROSTER_MOVE_INVALID ? ((e.data as { errors?: MoveError[] } | null)?.errors ?? []) : [];
-        setDayErrors((prev) => ({ ...prev, [failed.step.day]: reasons[0]?.message ?? userMessage(failed.error) }));
-        if (sent.length) toast.success(`Lineup updated for ${sent.join(", ")}; ${failed.step.label} was refused`);
-        return false;
-      }
-      if (sent.length === 0) return onHold.length === 0;
-      if (data.demo) toast.success(`Lineup updated (demo): ${sent.join(", ")}`);
-      else toast.success(`Lineup updated on ESPN for ${sent.join(", ")}`);
-      return onHold.length === 0;
-    },
-    [pending, stagedByDay, rawBoards, lineup, data.demo, dropDay, nameOf, held]
-  );
-  /**
-   * Send the confirmed days. Today's drops go first, one ESPN call each, then the
-   * add / drop (with the drop it rides on), then the lineups in day order. Each
-   * call after a roster change is pinned to today's board read again: a drop
-   * moves the roster version the next request must match. A refused drop holds
-   * back only what needs it: the add riding on it (sent together, they fail
-   * together) and a day whose moves need his spot. A refused add / drop stops
-   * the send, as a refused day does: the lineups confirmed with it stay in the
-   * tray, with its error, for a retry. The tray stays locked from the first
-   * write to the last, so nothing is sent twice or discarded under a send.
-   */
+  /** Send the confirmed columns (`sendTray`), then let go of what was made, on the week as ESPN has it then. */
   const sendAll = useCallback(
     async (chosen: number[]) => {
-      const dropsFirst = chosen.includes(nowColumn) ? loneDrops : [];
-      const first = swap && !swap.blocked && chosen.includes(swap.day) ? swap : null;
-      setSendingDay(dropsFirst.length ? nowColumn : first ? first.day : chosen[0] ?? null);
-      // Whether every write this send set out to make was made (what follows a send reads it).
+      setSendingDay(chosen[0] ?? nowColumn);
+      setDayErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([d]) => !chosen.includes(Number(d)))));
       let clean = false;
+      let empty = false;
       try {
-        let made = true;
-        let today = rawToday;
-        let moved = false;
-        const readToday = async () => {
-          if (moved && todayDay != null) today = (await lineup.refresh(todayDay).catch(() => null)) ?? today;
-          moved = false;
-        };
-        let rosterChanged = false;
-        let waiting = drops;
-        if (dropsFirst.length) {
-          const dropped: number[] = [];
-          const errors: Record<number, string> = {};
-          for (const id of dropsFirst) {
-            await readToday();
-            if (!today) break;
-            const r = await data.transact(null, id, today);
-            if (r.status === "ok") dropped.push(id);
-            else errors[id] = r.status === "stale" ? "Your roster changed on ESPN: check it, then send again." : r.message;
-            moved = r.status !== "refused";
-          }
-          rosterChanged = dropped.length > 0;
-          waiting = waiting.filter((id) => !dropped.includes(id));
-          setDrops((prev) => prev.filter((id) => !dropped.includes(id)));
-          setDropErrors(errors);
-          if (dropped.length < dropsFirst.length) made = false;
+        const week = await link.settled();
+        if (!week) return;
+        setMade(NOTHING_MADE);
+        link.hold();
+        const out = await sendTray(week, chosen, {
+          lineup,
+          roster: data,
+          freeAgent: (id) => agents.get(id),
+          onSending: setSendingDay,
+          onMade: (m) => setMade((prev) => new Set([...prev, madeKey(m)])),
+        });
+        ({ clean } = out);
+        setDayErrors((prev) => ({ ...prev, ...out.dayErrors }));
+        setDropErrors(out.dropErrors);
+        setSwapError(out.addError);
+        const days = out.lineups.join(", ");
+        if (days) {
+          if (out.refused) toast.success(`Lineup updated for ${days}; ${out.refused} was refused`);
+          else toast.success(data.demo ? `Lineup updated (demo): ${days}` : `Lineup updated on ESPN for ${days}`);
         }
-        if (first) {
-          setSendingDay(first.day);
-          await readToday();
-          const outcome = await sendSwap(today);
-          if (outcome === "refused") return;
-          // Stale: the pickup is out of the tray and nothing was made
-          if (outcome !== "ok") made = false;
-          if (first.from == null) rosterChanged = true;
-          // Only an add / drop that counts today frees the spot today. Scheduled (or made after
-          // today's first tip) the drop lands with the add on its day, and he stays on today's
-          // roster until then, so a day whose moves need his spot before then still waits.
-          if (outcome === "ok" && first.from == null && addFrom == null && paired != null) {
-            waiting = waiting.filter((id) => id !== paired);
-          }
-        }
-        const days = await sendDays(chosen, rosterChanged, waiting);
-        clean = made && days;
+        let after = await link.sent(out, week.desk.choices);
+        if (out.staleAdd) after = await link.press({ do: "add", pick: null });
+        empty = !after || nothingStaged(after.desk.choices);
+      } catch (err) {
+        // Only the week couldn't be read: what was sent, now or the time before, is on ESPN. It is read
+        // again, and lets go of that.
+        toast.error(userMessage(err, "Couldn't read the week again"));
+        link.release();
+        desk.refetch();
       } finally {
+        link.release();
         setSendingDay(null);
-        const ended = clean;
-        setSent((s) => ({ n: s.n + 1, clean: ended }));
+        setSent((prev) => ({ n: prev.n + 1, clean, empty }));
       }
     },
-    [rawToday, todayDay, lineup, drops, nowColumn, loneDrops, data, swap, sendSwap, paired, addFrom, sendDays]
+    [desk, link, nowColumn, lineup, data, agents]
   );
   // The move brought from Home is sent and nothing waits in the tray: back to Home, unless more
   // was done here. A send that left something behind (a refused day) keeps the desk for the retry,
   // and one that emptied the tray without making the move (a pickup whose roster had moved on
   // ESPN) keeps it too: the user is told to check the board, and it is here.
-  const trayEmpty = !anyStaging && !pinned;
+  const trayEmpty = nothingStaged(choices);
   const sendsSeen = useRef(0);
   useEffect(() => {
     if (sent.n === sendsSeen.current) return;
     sendsSeen.current = sent.n;
-    const next = afterSend(trip, sent, trayEmpty);
+    const next = afterSend(trip, sent, sent.empty);
     if (next === "wait") return;
     setTrip(null);
     if (next === "home") router.push(data.demo ? `${HOME_DESK}?demo` : HOME_DESK);
-  }, [sent, trip, trayEmpty, router, data.demo]);
+  }, [sent, trip, router, data.demo]);
   const trayDays = useMemo<TrayDay[]>(() => {
-    const columns = new Map<number, TrayDay>();
-    const column = (day: number): TrayDay => {
-      const d = source?.days[day];
-      return (
-        columns.get(day) ?? {
+    if (!answer || !source) return [];
+    return answer.tray.flatMap((c) => {
+      const day = c.day ?? NOW_DAY;
+      const d = source.days[day];
+      // What a send has made is out of the tray.
+      const add = c.add && !made.has("add") ? c.add : null;
+      const moves = made.has(`day:${day}`) ? [] : c.moves;
+      const dropping = c.drops.filter((x) => !made.has(`drop:${x.id}`));
+      if (!add && !moves.length && !dropping.length) return [];
+      const failed = dropping.map((x) => dropErrors[x.id]).find(Boolean) ?? null;
+      return [
+        {
           day,
           dow: d?.dow ?? "Now",
           date: d ? monthDay(d.date) : "",
-          moves: [],
-          drops: [],
-          swap: null,
-          delta: 0,
-          problems: [],
-          error: null,
-        }
-      );
-    };
-    for (const p of pending) {
-      const d = source?.days[p.day];
-      const names = new Map((boards[p.day]?.players ?? []).map((x) => [x.player_id, x.name]));
-      columns.set(p.day, {
-        day: p.day,
-        dow: d?.dow ?? p.label,
-        date: d ? monthDay(d.date) : "",
-        moves: p.moves.map((m) => ({
-          playerId: m.player_id,
-          name: names.get(m.player_id) ?? `#${m.player_id}`,
-          from: m.from_slot_id,
-          to: m.to_slot_id,
-          role: moveRole(m),
-        })),
-        drops: [],
-        swap: null,
-        // What this day's own moves add: the week with them, less the week without.
-        delta: gridNoPreview ? gridNoPreview.projected.you - weekWith(p.day, NO_STAGING, true) : 0,
-        problems: p.problems.map((e) => e.message),
-        error: dayErrors[p.day] ?? null,
-      });
-    }
-    if (loneDrops.length) {
-      const col = column(nowColumn);
-      const failed = loneDrops.map((id) => dropErrors[id]).find(Boolean) ?? null;
-      columns.set(nowColumn, {
-        ...col,
-        drops: loneDrops.map((id) => ({ id, name: nameOf(id) })),
-        dropsTiming: addFrom != null ? `Made now, counts from ${source?.days[addFrom]?.dow ?? "next week"}: today's games have started` : null,
-        delta: col.delta + loneDropsDelta,
-        // A drop that can't be made now (his game started since, a lane took his spot) keeps the column back.
-        problems: [...col.problems, ...loneDrops.map(dropReason).filter((r): r is string => r != null)],
-        // Why a drop failed says more than the days waiting on it.
-        error: failed ?? col.error,
-      });
-    }
-    if (swap) {
-      const col = column(swap.day);
-      const { blocked, delta, day: _day, ...rest } = swap;
-      columns.set(swap.day, {
-        ...col,
-        swap: rest,
-        delta: col.delta + delta,
-        problems: blocked ? [...col.problems, blocked] : col.problems,
-        error: col.error ?? (swap.from != null ? data.scheduleError : swapError),
-      });
-    }
-    return [...columns.values()].sort((a, b) => a.day - b.day);
-  }, [pending, source, boards, gridNoPreview, weekWith, dayErrors, loneDrops, nowColumn, dropErrors, nameOf, loneDropsDelta, dropReason, addFrom, swap, data.scheduleError, swapError]);
+          moves: moves.map((m) => ({ playerId: m.player.id, name: m.player.name, from: m.from, to: m.to, role: m.role })),
+          drops: dropping,
+          dropsTiming: dropping.length ? madeNow(source.days, addFrom) : null,
+          swap: add ? addCopy(add, source.days, addFrom, agents.get(add.player.id)) : null,
+          delta: c.gain,
+          problems: c.problems,
+          // Why a drop failed says more than the days waiting on it.
+          error: failed ?? dayErrors[day] ?? (add ? (add.from != null ? data.scheduleError : swapError) : null),
+        },
+      ];
+    });
+  }, [answer, source, made, dropErrors, dayErrors, addFrom, agents, data.scheduleError, swapError]);
 
   // Hovering a pending pickup previews it (the pool has to know him first).
   const previewPickup = useCallback(
@@ -1642,34 +977,23 @@ export function WeekTerminal({
         setHover(null);
         return;
       }
-      requestPool();
-      if (!faById.has(p.add.player_id)) return;
-      setHover({ faId: p.add.player_id, replaces: p.drop?.player_id ?? NO_DROP, from: day.index, pickup: p.id });
+      wantPool();
+      setHover({ player: p.add.player_id, drop: p.drop?.player_id ?? null, from: day.index, pickup: p.id });
     },
-    [pendingPickups, pickupDay, requestPool, faById]
+    [pendingPickups, pickupDay, wantPool]
   );
 
   // ---- stream lanes: set one up on a spot, run each open one from its row ----
   const lastDow = source ? source.days[source.days.length - 1]?.dow ?? null : null;
   /** Why this player's spot can't be streamed, or null when it can. */
-  const streamable = useCallback(
-    (playerId: number): string | null => {
-      if (!data.demo && !rawToday) return "Stream lanes need an ESPN team.";
-      if (drops.includes(playerId)) return "He's staged to drop.";
-      if (protectedIds.has(playerId)) return "He's protected, and a lane would drop him: unprotect him to stream his spot.";
-      const room = laneRoomRefusal(openLanes, playerId);
-      if (room) return room;
-      if (boardById.get(playerId)?.lineup_slot_id === IR_SLOT_ID) return "A player on IR holds no spot to stream.";
-      return null;
-    },
-    [data.demo, rawToday, drops, protectedIds, openLanes, boardById]
-  );
+  const streamable = useCallback((id: number): string | null => rosterMoves.get(id)?.streamRefusal ?? null, [rosterMoves]);
+  const lanesDrawn = answer?.lanes;
   const { updateLane, clearLaneError } = data;
   const laneModels: LaneRowModel[] = useMemo(() => {
     if (!source) return [];
     const label = (date: string) => source.days.find((d) => d.date === date)?.dow ?? monthDay(date);
     return openLanes.flatMap((lane) => {
-      const cells = laneCellsById.get(lane.id);
+      const cells = lanesDrawn?.find((l) => l.id === lane.id)?.cells;
       if (!cells) return [];
       const proj = lane.projection;
       let summary: string;
@@ -1692,7 +1016,7 @@ export function WeekTerminal({
           busy: data.laneBusy,
           container: root,
           onPreview: (on: boolean) => {
-            if (on) requestPool();
+            if (on) wantPool();
             setLaneHover((cur) => (on ? lane.id : cur === lane.id ? null : cur));
           },
           onPause: () => updateLane(lane.id, { status: "paused" }),
@@ -1703,7 +1027,7 @@ export function WeekTerminal({
         },
       ];
     });
-  }, [openLanes, source, laneCellsById, data.laneBusy, root, requestPool, updateLane, tz, playerDoor]);
+  }, [openLanes, source, lanesDrawn, data.laneBusy, root, wantPool, updateLane, tz, playerDoor]);
   const stoppingLane = confirm ? openLanes.find((l) => l.id === confirm.stopLane) ?? null : null;
   // A poll can end the lane under its dialog, which closes without onOpenChange: let go of the
   // confirmation so the desk keys work again.
@@ -1965,7 +1289,7 @@ export function WeekTerminal({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [grid, menu, phoneDaily, closeMenu, confirm, cursor, viewable, viewableList, viewDay, view, matchupScope, focusDay, defaultFocus, root, openMove, openReplace, autoslot, autoslotWeek, toggleTheme, toggleMode, toggleView, toggleMarket, streamable, toggleDrop, toggleProtect, toggleStats, stats, laneFor, tapeBox, data.actions, hidden, past]);
+  }, [grid, menu, phoneDaily, closeMenu, confirm, cursor, viewable, viewableList, viewDay, setViewDay, view, matchupScope, focusDay, defaultFocus, root, openMove, openReplace, autoslot, autoslotWeek, toggleTheme, toggleMode, toggleView, toggleMarket, streamable, toggleDrop, toggleProtect, toggleStats, stats, laneFor, tapeBox, data.actions, hidden, past]);
 
   // ---- render ----
   const liveMine = grid && todayIndex != null ? grid.rows.filter((r) => r.player && r.cells[todayIndex]?.state === "live").length : 0;
@@ -1980,16 +1304,6 @@ export function WeekTerminal({
       date: grid.days[todayIndex]?.date ?? null,
     };
   }, [grid, todayIndex]);
-  // The matchup's adds, as Dime reads them: ESPN's count off the board, the pickups waiting, and
-  // the tray's add on the day it counts from (made after the last day's first tip: the next matchup's).
-  const adds = useMemo(() => {
-    const acq = rawBoard?.acquisitions;
-    if (!acq) return null;
-    const lands = swapFrom ?? addFrom;
-    const stagedOn = !swap ? [] : [lands != null ? source?.days[lands]?.date ?? null : rawToday?.nba_date ?? null];
-    return matchupAdds(acq, pendingPickups.map((p) => p.nba_date), stagedOn);
-  }, [rawBoard, rawToday, swap, swapFrom, addFrom, source, pendingPickups]);
-
   const toolbarNote = past
     ? view === "matchup"
       ? matchupScope === "week"
@@ -2086,7 +1400,8 @@ export function WeekTerminal({
             : null
         }
         onPick={(slot) => {
-          stageOneOn(moveInfo.day, menuPlayer.id, slot);
+          const target = moveInfo.moves.find((m) => m.slot === slot);
+          if (target) void makeMove(moveInfo.day, menuPlayer.id, target);
           closeMenu();
         }}
         onStats={() => {
@@ -2118,13 +1433,14 @@ export function WeekTerminal({
         player={menuPlayer}
         days={source.days}
         options={replaceOptions}
-        loading={data.streamersLoading}
-        highlighted={hover?.faId ?? null}
+        loading={replaceMarket.loading}
+        failed={replaceMarket.failed}
+        highlighted={hover?.player ?? null}
         from={menu.from}
         addFrom={addFrom}
-        onHighlight={(id) => setHover(id != null ? { faId: id, replaces: menuPlayer.id, from: menu.from } : null)}
+        onHighlight={(id) => setHover(id != null ? { player: id, drop: menuPlayer.id, from: menu.from } : null)}
         onPick={(fa) => {
-          pin({ faId: fa.player_id, replaces: menuPlayer.id, from: menu.from });
+          void pin({ player: fa.player_id, drop: menuPlayer.id, from: menu.from });
           closeMenu();
         }}
       />
@@ -2137,7 +1453,10 @@ export function WeekTerminal({
         inline={phoneDaily}
         days={grid.days}
         todayIndex={todayIndex}
-        open={marketOpenSpots}
+        answer={market.data?.market ?? null}
+        pool={market.data?.pool ?? NO_AGENTS}
+        loading={market.loading}
+        failed={market.failed}
         addFrom={addFrom}
         lineupMode={mode}
         mode={marketMode}
@@ -2145,28 +1464,21 @@ export function WeekTerminal({
         day={marketDay}
         // A phone's pager moves with it, so a drawer left on the old day closes (showDay).
         onDay={phoneDaily ? showDay : (d) => setFocusPick(d)}
-        pool={data.streamers}
-        poolLoading={data.streamersLoading}
-        daily={data.daily}
-        dailyLoading={data.dailyLoading}
         breakouts={data.breakouts}
         breakoutsLoading={data.breakoutsLoading}
-        evaluate={evaluate}
-        drops={marketDrops}
-        allDrops={marketAllDrops}
-        heldDrops={heldDrops}
-        room={marketRoom}
+        offers={offers.data?.market ?? null}
+        offersFailed={offers.failed}
         nameOf={nameOf}
         avgOf={avgOf}
         seasonOf={seasonOf}
         pinned={pinned}
-        pinnedBlocked={swap?.blocked ?? null}
+        pinnedBlocked={answer?.tray.find((c) => c.add)?.add?.refusal ?? null}
         scheduled={scheduledFa}
         // A pick keeps its day while it stays on the same free agent; a new one is made now.
-        onHover={(pick: MarketPick | null) => setHover(pick ? { ...pick, from: pinned?.faId === pick.faId ? pinned.from : null } : null)}
-        onPin={(pick: MarketPick | null) => {
+        onHover={(pick) => setHover(pick ? { ...pick, from: pinned?.player === pick.player ? pinned.from : null } : null)}
+        onPin={(pick) => {
           setHover(null);
-          pin(pick ? { ...pick, from: pinned?.faId === pick.faId ? pinned.from : null } : null);
+          void pin(pick ? { ...pick, from: pinned?.player === pick.player ? pinned.from : null } : null);
         }}
         onClose={closeMarket}
         statsId={stats?.id ?? null}
@@ -2225,7 +1537,7 @@ export function WeekTerminal({
         race={race}
         format={source.format === "categories" && source.categories?.length ? "categories" : "points"}
         categories={source.categories ?? []}
-        columns={raceColumns}
+        columns={race.columns}
         days={grid.days}
         youName={source.you.name}
         oppName={source.opp.name}
@@ -2240,12 +1552,12 @@ export function WeekTerminal({
     ) : (
       <Tape
         grid={grid}
-        stagedDelta={stagedDelta}
+        stagedDelta={answer?.gains.staged ?? 0}
         stagedCount={moveCount}
         dropCount={drops.length}
-        previewDelta={previewDelta}
+        previewDelta={answer?.gains.preview ?? null}
         tonight={tonight}
-        adds={adds}
+        adds={answer?.adds ?? null}
         edge={edge}
         today={
           data.actions ? (
@@ -2297,7 +1609,7 @@ export function WeekTerminal({
         onAutoslotWeek={autoslotWeek}
         mode={mode}
         onMode={toggleMode}
-        bestGain={bestGain}
+        bestGain={mode === "espn" ? answer?.gains.best ?? 0 : 0}
         autoslotting={autoslotting}
         onAutoslot={autoslot}
         heat={heat}
@@ -2313,8 +1625,8 @@ export function WeekTerminal({
           phoneDaily && !past
             ? {
                 summary:
-                  marketOpen || data.streamers.length
-                    ? marketSummary({ mode: marketMode, pool: data.streamers, daily: data.daily, breakouts: data.breakouts, room: marketRoom })
+                  marketOpen && market.data
+                    ? marketSummary({ mode: marketMode, found: market.data.pool.length, breakouts: data.breakouts, room: market.data.market.room })
                     : "free agents, ranked by what they add to your week",
               }
             : null
@@ -2335,18 +1647,19 @@ export function WeekTerminal({
           style={trayDays.length ? { ["--tray-h" as string]: `${trayHeight}px` } : undefined}
         >
         {view === "matchup" ? (
-          <MatchupView
-            grid={grid}
-            heldGrid={gridUnstaged}
-            source={source}
-            day={focusDay ?? defaultFocus}
-            todayIndex={todayIndex}
-            onDay={(d) => setFocusPick(d)}
-            scope={matchupScope}
-            onScope={setMatchupScope}
-            onPlayer={toggleStats}
-            playerDoor={playerDoor}
-          />
+          answer?.matchup ? (
+            <MatchupView
+              view={answer.matchup}
+              source={source}
+              day={focusDay ?? defaultFocus}
+              todayIndex={todayIndex}
+              onDay={(d) => setFocusPick(d)}
+              scope={matchupScope}
+              onScope={setMatchupScope}
+              onPlayer={toggleStats}
+              playerDoor={playerDoor}
+            />
+          ) : null
         ) : phoneDaily ? (
           <PhoneDays
             head={
@@ -2438,35 +1751,25 @@ export function WeekTerminal({
             days={trayDays}
             blocked={movesBlocked}
             sendingDay={sendingDay}
-            onUnstage={(day, playerId) => {
-              const b = boards[day];
-              if (!b) return;
-              // A held day's moves start from the lineup carried into it: one taken back leaves him there.
-              if (held.has(day)) setStagedByDay((prev) => ({ ...prev, [day]: unstageHeld(b, beforeSend?.[day], staging[day], playerId) }));
-              else setDay(day, unstagePure(b, staging[day], playerId));
-            }}
-            onUndrop={undrop}
+            onUnstage={(day, player) => void press({ do: "unmove", day, player })}
+            onUndrop={(id) => void undrop(id)}
             onDiscardDay={(day) => {
-              dropDay(day);
-              // Today's column holds the drops: they go with it (and the add riding on one stays, short a spot).
+              const adding = (pinned?.from ?? nowColumn) === day && pinned != null;
               if (day === nowColumn) {
-                setDrops([]);
+                // Today's column holds the drops: they go with it, and so does an add made now.
                 setDropErrors({});
+                void press({ do: "sent", days: day === NOW_DAY ? [] : [day], drops, add: adding });
+                return;
               }
-              if (swap?.day === day) {
-                if (day === nowColumn) setPinned(null);
-                else pin(null);
-              }
+              if (adding) void pin(null);
+              void press({ do: "clear", day });
             }}
             onDiscardAll={() => {
-              setStagedByDay({});
-              setHeld(NO_DAYS);
-              setPinned(null);
-              setDrops([]);
               setDropErrors({});
+              void press({ do: "reset" });
             }}
-            onTiming={(day) => pinned && pin({ ...pinned, from: day })}
-            onCancelSwap={() => pin(null)}
+            onTiming={(day) => pinned && void pin({ player: pinned.player, drop: pinned.drop ?? pinned.took, from: day })}
+            onCancelSwap={() => void pin(null)}
             onSend={sendAll}
             onHeight={setTrayHeight}
             playerDoor={playerDoor}
@@ -2541,7 +1844,7 @@ export function WeekTerminal({
         container={root}
         demo={data.demo}
         onClose={closeLaneSheet}
-        load={() => data.planLane(laneFor!.id, firstOpenDay)}
+        load={() => data.planLane(laneFor!.id)}
         onStart={(notify, plan) => data.startLane(laneFor!.id, notify, plan)}
         starting={data.startingLane}
         error={data.laneError}
@@ -2571,24 +1874,4 @@ export function WeekTerminal({
       />
     </div>
   );
-}
-
-/**
- * ESPN's seat rule, as the lineup editor applies it: the bench takes anyone,
- * any other slot must be in the player's list, and IR needs an injured player.
- */
-function canSit(player: LineupPlayer, slot: number): boolean {
-  if (slot === BENCH_SLOT_ID) return true;
-  if (!player.eligible_slot_ids.includes(slot)) return false;
-  return slot !== IR_SLOT_ID || isInjured(player);
-}
-
-/** Today's fill may start a bench player who can't score today: no game, or out. */
-function idleToday(p: LineupPlayer): boolean {
-  return !p.has_game_today || isOutStatus(p.injury_status);
-}
-
-/** A previewed add: made now, or scheduled for `from` (the roster stands until then). */
-function incomingFor(player: Incoming["player"], replaces: number, from: number | null | undefined): Incoming {
-  return from != null ? { player, replaces, from } : { player, replaces };
 }

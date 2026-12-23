@@ -2,8 +2,8 @@
 
 import { useId, useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { marginText, type CategoryColumn, type Race, type RacePoint } from "@/lib/matchup-race";
-import type { MatchupCategory, WeekDay } from "@/lib/week-grid";
+import type { CategoryColumn, MatchupCategory, Race, RacePoint, WeekDay } from "@/types/week-desk";
+import { marginText } from "./format";
 import { TickBox, useReducedMotion, useTickHover, type TickOpen } from "./TickBox";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";

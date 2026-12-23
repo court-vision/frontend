@@ -1,0 +1,107 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { userMessage } from "@/lib/api-error";
+import { LIVE_TICK, pipelineWriting } from "@/lib/live-beat";
+import { NO_CHOICES, WeekDeskLink, type DeskIo, type MarketAnswer } from "@/lib/week-desk-link";
+import { useLiveWire } from "@/hooks/useLiveWire";
+import type { WeekDeskData, WeekMarketAsk } from "@/types/week-desk";
+
+/** Coming back to the tab after this long reads the whole week again, ESPN's lineups included. */
+const AWAY_MS = 60_000;
+
+const NOWHERE: DeskIo = { key: ["matchups", "week", null, "desk"], desk: async () => null, market: async () => null };
+
+/**
+ * The Week desk's line to the server (`WeekDeskLink`): what it last answered, and the presses that
+ * change it. `io` null: signed out, or no team.
+ */
+export function useWeekDesk(io: DeskIo | null) {
+  const client = useQueryClient();
+  const to = io ?? NOWHERE;
+  const link = useMemo(() => new WeekDeskLink(client, to), [client, to]);
+  const query = useQuery<WeekDeskData | null>({
+    queryKey: to.key,
+    queryFn: ({ signal }) => link.read(signal),
+    enabled: io != null,
+    staleTime: to.still ? Infinity : LIVE_TICK,
+    refetchInterval: () => link.nextMs(),
+    refetchOnWindowFocus: () => (to.still ? false : link.wantsAfter(AWAY_MS) ? "always" : true),
+    // The status line says how old the week is; a first read that fails has the desk to itself.
+    meta: { toast: false },
+  });
+  const data = query.data ?? null;
+  // While box scores are written, a pushed line of one of its players reads it (src/lib/live-wire.ts).
+  useLiveWire(query.isEnabled && !to.still && pipelineWriting(data?.live_age_ms, query.dataUpdatedAt));
+  useEffect(() => {
+    link.enter();
+    return () => link.leave();
+  }, [link]);
+  const switched = useSyncExternalStore(link.watch, () => link.switched, () => link.switched);
+  const agents = useSyncExternalStore(link.watch, () => link.agents, () => link.agents);
+  const choices = data?.desk.choices ?? NO_CHOICES;
+  const refetch = useCallback(() => {
+    link.wants("all");
+    void query.refetch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [link, query.refetch]);
+  return {
+    link,
+    data,
+    choices,
+    /** The view as last switched, before the answer that shows it is here. */
+    mode: switched.mode ?? choices.mode,
+    viewDay: switched.view_day !== undefined ? switched.view_day : choices.view_day,
+    /** Every free agent the desk has loaded, by ESPN id. */
+    agents,
+    /** There is no answer yet, good or bad. */
+    loading: io != null && query.isPending,
+    error: query.data === undefined ? query.error : null,
+    refetch,
+  };
+}
+
+export type WeekDesk = ReturnType<typeof useWeekDesk>;
+
+/** An ask of the market that failed, and how to make it again. */
+export interface MarketFailed {
+  why: string;
+  again: () => void;
+}
+
+export interface MarketRead {
+  data: MarketAnswer | null;
+  loading: boolean;
+  failed: MarketFailed | null;
+}
+
+/**
+ * One of the market's questions about the desk's week, asked again whenever the week (or what is
+ * staged on it) changes. The last answer stands until the next one is in. `ask` null: nothing to ask.
+ */
+export function useWeekMarket(desk: WeekDesk, key: QueryKey, ask: WeekMarketAsk | null, marks: string): MarketRead {
+  const { link, data } = desk;
+  // How the week is looked at changes nothing here, but for the lineups it is measured in.
+  const { view_day: _view, ...choices } = desk.choices;
+  const query = useQuery({
+    queryKey: [...key, ask, { ...choices, mode: desk.mode }, data?.read_at, data?.boards_id, marks],
+    queryFn: ({ signal }) => link.market(ask!, signal),
+    enabled: ask != null && data != null,
+    staleTime: Infinity,
+    gcTime: 60_000,
+    // Standing in only for the same question: another player's answer, or another day's, is not his.
+    placeholderData: (last, from) => (JSON.stringify(from?.queryKey[key.length]) === JSON.stringify(ask) ? last : undefined),
+    // Where the free agents would be, the desk says why there are none.
+    meta: { toast: false },
+  });
+  const { refetch, data: answer } = query;
+  // Kept from the desk's last visit, or this one's own: either way its free agents are known.
+  useEffect(() => {
+    if (answer) link.recall(answer);
+  }, [link, answer]);
+  const again = useCallback(() => void refetch(), [refetch]);
+  const why = query.isError && !query.data ? userMessage(query.error, "Couldn't weigh the free agents") : null;
+  const failed = useMemo(() => (why ? { why, again } : null), [why, again]);
+  return { data: query.data ?? null, loading: ask != null && query.isPending, failed };
+}

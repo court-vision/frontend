@@ -107,7 +107,7 @@ export function LaneSheet({ player, container, demo, onClose, load, onStart, sta
                   <span className={`${dk.chip} ${proj.gain > 0.05 ? dk.up : dk.flat}`}>{signed(proj.gain)}</span>
                   <span className={dk.sub}>
                     over keeping {short} · {addsLine} · first decision {whenTime(plan!.first_decision_at, undefined, { tz, label: true })}
-                    {demo ? " · demo: planned in the browser, cruder than the real one" : ""}
+                    {demo ? " · demo: planned on a sample week" : ""}
                   </span>
                 </div>
                 {others.length ? (
