@@ -23,7 +23,11 @@ import { StreamCut, streamTurn } from "@/lib/ai-stream";
 import { catchUp, catchUpDelays } from "@/lib/catch-up-reads";
 import type { GetTokenFn } from "@/lib/http";
 import { viewerZone } from "@/lib/local-time";
+import { getTodayDate } from "@/lib/nba-date";
 import type { MacroAnswer, Plan, PlanOp, Sent, TeamWeek } from "@/lib/terminal-data";
+import { followPlays } from "@/lib/terminal-plays";
+import { terminalAsk } from "@/lib/terminal-reads";
+import { LIVE_WIRE_URL, browserStream, canStream, followVisibility } from "@/lib/wire-stream";
 import type { SampleSent } from "@/types/week-desk";
 import { WEEK_DESK } from "./routes";
 import { currentPage, terminalDropped, useTerminal, type PageContext } from "./useTerminal";
@@ -43,7 +47,7 @@ export interface PageDeps {
   blur: () => void;
 }
 
-/** The page's side, and the shell's: one event of a stream it is reading (Dime's answer). */
+/** The page's side, and the shell's: one event of a stream it is reading (Dime's answer, plays). */
 export interface HostDeps extends PageDeps {
   event: (stream: number, event: unknown) => void;
 }
@@ -75,6 +79,9 @@ interface Kept {
   sample?: SampleSent;
 }
 
+/** More games than a team plays: the schedule route's most. */
+const WHOLE_SEASON = 200;
+
 /** Plans printed and not yet answered, by id (the server's; the demo's are numbered here). */
 const plans = new Map<number, Kept>();
 /** A prompt answers its plans one at a time; more than this unanswered are long forgotten. */
@@ -82,7 +89,7 @@ const PLANS_KEPT = 64;
 let nextDemoPlan = 1;
 /** Each team's week as last read, by id: `nav` finds a day's place in it. */
 const weeks = new Map<number, TeamWeek>();
-/** The streams of Dime's answers being read, by the shell's stream number: ⌃C aborts them. */
+/** The streams being read (Dime's answers, plays), by the shell's stream number: ⌃C aborts them. */
 const streams = new Map<number, AbortController>();
 
 /**
@@ -130,6 +137,8 @@ async function call(kind: string, a: Record<string, unknown>, deps: HostDeps): P
       if (kept && !kept.sample) void apiClient.forgetTerminalPlan(deps.getToken, kept.teamId, planId).catch(() => {});
       return null;
     }
+    case "terminal":
+      return terminalRead(a, deps);
     case "overview":
       return (await apiClient.getTeamsOverview(deps.getToken)).teams;
     case "stats":
@@ -152,6 +161,17 @@ async function call(kind: string, a: Record<string, unknown>, deps: HostDeps): P
       void queryClient.invalidateQueries({ queryKey: aiKeys.usage(userId) });
       return null;
     }
+    case "games":
+      return apiClient.getGamesOnDate((a.date as string | null) ?? getTodayDate());
+    case "team_games":
+      return apiClient.getTeamSchedule(a.team as string, false, WHOLE_SEASON);
+    case "game_plays":
+      return apiClient.getGamePlays(a.date as string, a.gameId as string);
+    case "plays":
+      return plays(a, deps);
+    case "plays_stop":
+      streams.get(a.stream as number)?.abort();
+      return null;
     case "nav":
       return nav(a, deps);
     case "open":
@@ -307,6 +327,18 @@ function settle(queryClient: QueryClient, teamId: number, kept: Kept): void {
   if (kept.drop != null) terminalDropped(teamId, kept.drop);
 }
 
+/** What the server answers one of the team commands with (`matchup`, `fa`…), its times in the viewer's zone. */
+async function terminalRead(a: Record<string, unknown>, deps: HostDeps): Promise<unknown> {
+  const ask = terminalAsk(a, viewerZone(), deps.demo);
+  if ("refused" in ask) return refuse(ask.refused);
+  if (ask.from === "sample") {
+    // Lazy: only the demo carries its week.
+    const { useDemoWeek } = await import("@/components/week/useDemoWeek");
+    return apiClient.getSampleTerminalRead(useDemoWeek.getState().sent, ask.what, ask.query);
+  }
+  return apiClient.getTerminalRead(deps.getToken, ask.teamId, ask.what, new URLSearchParams(ask.query));
+}
+
 /** Dime's answer, read as it streams: each event goes to the shell as it comes. */
 async function dimeTurn(a: Record<string, unknown>, deps: HostDeps): Promise<null> {
   const stream = a.stream as number;
@@ -325,6 +357,25 @@ async function dimeTurn(a: Record<string, unknown>, deps: HostDeps): Promise<nul
     if (controller.signal.aborted) return null;
     const err = toApiError(e);
     return refuse(aiMessage(err), { code: err.code ?? "ERROR", cut: e instanceof StreamCut });
+  } finally {
+    streams.delete(stream);
+  }
+}
+
+/** Some games' plays off the live wire, until the shell stops them. */
+async function plays(a: Record<string, unknown>, deps: HostDeps): Promise<null> {
+  if (!canStream()) return refuse("plays aren't pushed here", { code: "NO_STREAM" });
+  const stream = a.stream as number;
+  const controller = new AbortController();
+  streams.set(stream, controller);
+  try {
+    await followPlays(
+      { ...browserStream(), url: LIVE_WIRE_URL, follow: followVisibility },
+      a.games as string[],
+      (event) => deps.event(stream, event),
+      controller.signal
+    );
+    return null;
   } finally {
     streams.delete(stream);
   }

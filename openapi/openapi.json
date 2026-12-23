@@ -7784,129 +7784,6 @@
         "title": "ApplyLineupMovesResp",
         "type": "object"
       },
-      "AskRunData": {
-        "properties": {
-          "closed": {
-            "title": "Closed",
-            "type": "integer"
-          },
-          "events": {
-            "default": 0,
-            "title": "Events",
-            "type": "integer"
-          },
-          "off": {
-            "title": "Off",
-            "type": "boolean"
-          },
-          "requeued": {
-            "default": 0,
-            "title": "Requeued",
-            "type": "integer"
-          },
-          "stale": {
-            "title": "Stale",
-            "type": "integer"
-          },
-          "started": {
-            "items": {
-              "$ref": "#/components/schemas/AskStarted"
-            },
-            "title": "Started",
-            "type": "array"
-          },
-          "waiting": {
-            "title": "Waiting",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "off",
-          "started",
-          "waiting",
-          "closed",
-          "stale",
-          "requeued",
-          "events"
-        ],
-        "title": "AskRunData",
-        "type": "object"
-      },
-      "AskRunResp": {
-        "properties": {
-          "data": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AskRunData"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "error_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error Code"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/ApiStatus"
-          },
-          "timestamp": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Timestamp"
-          }
-        },
-        "required": [
-          "status",
-          "message",
-          "data",
-          "error_code",
-          "timestamp"
-        ],
-        "title": "AskRunResp",
-        "type": "object"
-      },
-      "AskStarted": {
-        "properties": {
-          "ask_id": {
-            "title": "Ask Id",
-            "type": "integer"
-          },
-          "checkin_id": {
-            "title": "Checkin Id",
-            "type": "integer"
-          },
-          "team_id": {
-            "title": "Team Id",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "ask_id",
-          "team_id",
-          "checkin_id"
-        ],
-        "title": "AskStarted",
-        "type": "object"
-      },
       "AvgStats": {
         "properties": {
           "avg_assists": {
@@ -16465,106 +16342,6 @@
           "expected_return"
         ],
         "title": "InjuredPlayer",
-        "type": "object"
-      },
-      "LaneNotice": {
-        "description": "A stream lane decision the user hears about (unless the lane is desk-only): it paused\n(`reason`: holder_gone, auth_expired, ...), or a day passed without a decision (blocked, missed).",
-        "properties": {
-          "action": {
-            "enum": [
-              "paused",
-              "blocked"
-            ],
-            "title": "Action",
-            "type": "string"
-          },
-          "detail": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Detail"
-          },
-          "ended": {
-            "default": false,
-            "title": "Ended",
-            "type": "boolean"
-          },
-          "holder": {
-            "$ref": "#/components/schemas/ScheduledPickupPlayer"
-          },
-          "lane_id": {
-            "title": "Lane Id",
-            "type": "integer"
-          },
-          "nba_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Nba Date"
-          },
-          "notify": {
-            "enum": [
-              "email",
-              "desk"
-            ],
-            "title": "Notify",
-            "type": "string"
-          },
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          },
-          "scoring_period_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scoring Period Id"
-          },
-          "team_id": {
-            "title": "Team Id",
-            "type": "integer"
-          },
-          "team_name": {
-            "default": "",
-            "title": "Team Name",
-            "type": "string"
-          },
-          "user_id": {
-            "title": "User Id",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "lane_id",
-          "team_id",
-          "user_id",
-          "team_name",
-          "notify",
-          "action",
-          "reason",
-          "detail",
-          "holder",
-          "scoring_period_id",
-          "nba_date",
-          "ended"
-        ],
-        "title": "LaneNotice",
         "type": "object"
       },
       "LanePlayer": {
@@ -25366,480 +25143,6 @@
         "title": "PercentileData",
         "type": "object"
       },
-      "PickupExecuteData": {
-        "properties": {
-          "due": {
-            "title": "Due",
-            "type": "integer"
-          },
-          "lanes": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/LaneNotice"
-            },
-            "title": "Lanes",
-            "type": "array"
-          },
-          "requeued": {
-            "default": 0,
-            "title": "Requeued",
-            "type": "integer"
-          },
-          "results": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/PickupResult"
-            },
-            "title": "Results",
-            "type": "array"
-          }
-        },
-        "required": [
-          "due",
-          "results",
-          "lanes",
-          "requeued"
-        ],
-        "title": "PickupExecuteData",
-        "type": "object"
-      },
-      "PickupExecuteReq": {
-        "description": "Without ids, the run takes every due row and lane decision, up to `limit` of each. With ids\n(gofer's due events, migration 0069), it takes the rows and lanes named and nothing else:\neach that is due is made, and one that is not due yet is put back on the bus at its own time.",
-        "properties": {
-          "lane_ids": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "integer"
-                },
-                "maxItems": 200,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lane Ids"
-          },
-          "limit": {
-            "default": 4,
-            "maximum": 50.0,
-            "minimum": 1.0,
-            "title": "Limit",
-            "type": "integer"
-          },
-          "now": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Now"
-          },
-          "pickup_ids": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "integer"
-                },
-                "maxItems": 200,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pickup Ids"
-          }
-        },
-        "title": "PickupExecuteReq",
-        "type": "object"
-      },
-      "PickupExecuteResp": {
-        "properties": {
-          "data": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PickupExecuteData"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "error_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error Code"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/ApiStatus"
-          },
-          "timestamp": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Timestamp"
-          }
-        },
-        "required": [
-          "status",
-          "message",
-          "data",
-          "error_code",
-          "timestamp"
-        ],
-        "title": "PickupExecuteResp",
-        "type": "object"
-      },
-      "PickupLane": {
-        "description": "A stream lane's pickup, for its email: the lane, whether it emails at all, and how the\nmove compares with the projection shown before it.",
-        "properties": {
-          "lane_id": {
-            "title": "Lane Id",
-            "type": "integer"
-          },
-          "last_day": {
-            "default": false,
-            "title": "Last Day",
-            "type": "boolean"
-          },
-          "notify": {
-            "enum": [
-              "email",
-              "desk"
-            ],
-            "title": "Notify",
-            "type": "string"
-          },
-          "projected": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ScheduledPickupPlayer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "why": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Why"
-          }
-        },
-        "required": [
-          "lane_id",
-          "notify",
-          "projected",
-          "why",
-          "last_day"
-        ],
-        "title": "PickupLane",
-        "type": "object"
-      },
-      "PickupResult": {
-        "properties": {
-          "add": {
-            "$ref": "#/components/schemas/ScheduledPickupPlayer"
-          },
-          "audit_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Audit Id"
-          },
-          "detail": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Detail"
-          },
-          "drop": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ScheduledPickupPlayer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "lane": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PickupLane"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "lane_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lane Id"
-          },
-          "nba_date": {
-            "format": "date",
-            "title": "Nba Date",
-            "type": "string"
-          },
-          "next_attempt_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Attempt At"
-          },
-          "outcome": {
-            "enum": [
-              "executed",
-              "skipped",
-              "failed",
-              "expired",
-              "deferred"
-            ],
-            "title": "Outcome",
-            "type": "string"
-          },
-          "pickup_id": {
-            "title": "Pickup Id",
-            "type": "integer"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
-          "scoring_period_id": {
-            "title": "Scoring Period Id",
-            "type": "integer"
-          },
-          "seated_slot": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Seated Slot"
-          },
-          "team_id": {
-            "title": "Team Id",
-            "type": "integer"
-          },
-          "team_name": {
-            "default": "",
-            "title": "Team Name",
-            "type": "string"
-          },
-          "user_id": {
-            "title": "User Id",
-            "type": "integer"
-          },
-          "verified": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Verified"
-          }
-        },
-        "required": [
-          "pickup_id",
-          "team_id",
-          "user_id",
-          "team_name",
-          "outcome",
-          "reason",
-          "detail",
-          "add",
-          "drop",
-          "nba_date",
-          "scoring_period_id",
-          "seated_slot",
-          "verified",
-          "audit_id",
-          "next_attempt_at",
-          "lane_id",
-          "lane"
-        ],
-        "title": "PickupResult",
-        "type": "object"
-      },
-      "PickupRunData": {
-        "description": "gofer's scheduled-pickups run (POST /jobs/pickups/run): whether anything was due, and if\nso the run's results and lane notices, as /pickups/execute answers them, and the emails sent.",
-        "properties": {
-          "due": {
-            "default": 0,
-            "title": "Due",
-            "type": "integer"
-          },
-          "email_failed": {
-            "default": 0,
-            "title": "Email Failed",
-            "type": "integer"
-          },
-          "emailed": {
-            "default": 0,
-            "title": "Emailed",
-            "type": "integer"
-          },
-          "events": {
-            "default": 0,
-            "title": "Events",
-            "type": "integer"
-          },
-          "lanes": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/LaneNotice"
-            },
-            "title": "Lanes",
-            "type": "array"
-          },
-          "ran": {
-            "title": "Ran",
-            "type": "boolean"
-          },
-          "requeued": {
-            "default": 0,
-            "title": "Requeued",
-            "type": "integer"
-          },
-          "results": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/PickupResult"
-            },
-            "title": "Results",
-            "type": "array"
-          }
-        },
-        "required": [
-          "ran",
-          "events",
-          "due",
-          "results",
-          "lanes",
-          "requeued",
-          "emailed",
-          "email_failed"
-        ],
-        "title": "PickupRunData",
-        "type": "object"
-      },
-      "PickupRunResp": {
-        "properties": {
-          "data": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PickupRunData"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "error_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error Code"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/ApiStatus"
-          },
-          "timestamp": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Timestamp"
-          }
-        },
-        "required": [
-          "status",
-          "message",
-          "data",
-          "error_code",
-          "timestamp"
-        ],
-        "title": "PickupRunResp",
-        "type": "object"
-      },
       "PlayerGamesData": {
         "description": "Response data for a player's game log.",
         "properties": {
@@ -30761,6 +30064,143 @@
         "title": "SampleMarketReq",
         "type": "object"
       },
+      "SampleReadReq": {
+        "description": "One read of the sample team, with what each command takes.",
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 14.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "maximum": 50.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N"
+          },
+          "pos": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pos"
+          },
+          "sent": {
+            "description": "What was sent in the demo so far, oldest first",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "cancel_pickup": "#/components/schemas/SentCancel",
+                  "lane": "#/components/schemas/SentLane",
+                  "lineup": "#/components/schemas/SentLineup",
+                  "pickup": "#/components/schemas/SentPickup",
+                  "protect": "#/components/schemas/SentProtect",
+                  "roster": "#/components/schemas/SentRoster",
+                  "stop_lane": "#/components/schemas/SentLaneStop",
+                  "unprotect": "#/components/schemas/SentProtect",
+                  "update_lane": "#/components/schemas/SentLaneUpdate"
+                },
+                "propertyName": "do"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SentLineup"
+                },
+                {
+                  "$ref": "#/components/schemas/SentRoster"
+                },
+                {
+                  "$ref": "#/components/schemas/SentPickup"
+                },
+                {
+                  "$ref": "#/components/schemas/SentCancel"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLane"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLaneUpdate"
+                },
+                {
+                  "$ref": "#/components/schemas/SentLaneStop"
+                },
+                {
+                  "$ref": "#/components/schemas/SentProtect"
+                }
+              ]
+            },
+            "maxItems": 200,
+            "title": "Sent",
+            "type": "array"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "waivers",
+                  "free"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "them": {
+            "default": false,
+            "title": "Them",
+            "type": "boolean"
+          },
+          "tz": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tz"
+          },
+          "when": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When"
+          }
+        },
+        "title": "SampleReadReq",
+        "type": "object"
+      },
       "SampleTerminalMacroReq": {
         "properties": {
           "day": {
@@ -35199,6 +34639,298 @@
         "title": "TerminalMacroResp",
         "type": "object"
       },
+      "TerminalMove": {
+        "description": "One of today's moves, as the app words it, and the write that makes it.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why, its times on the reader's clock",
+            "title": "Detail"
+          },
+          "kind": {
+            "enum": [
+              "start",
+              "scratch",
+              "ir_in",
+              "ir_out",
+              "add",
+              "add_drop"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "other": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TerminalMovePlayer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who he trades spots with (`swap`), or who is dropped for him (`add`)"
+          },
+          "player": {
+            "$ref": "#/components/schemas/TerminalMovePlayer"
+          },
+          "title": {
+            "description": "Start Victor Wembanyama",
+            "title": "Title",
+            "type": "string"
+          },
+          "write": {
+            "anyOf": [
+              {
+                "enum": [
+                  "start",
+                  "swap",
+                  "add"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The terminal's command for it; none when no one command makes it",
+            "title": "Write"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "detail",
+          "write",
+          "player",
+          "other"
+        ],
+        "title": "TerminalMove",
+        "type": "object"
+      },
+      "TerminalMovePlayer": {
+        "properties": {
+          "espn_id": {
+            "title": "Espn Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nba_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nba Id"
+          }
+        },
+        "required": [
+          "name",
+          "nba_id",
+          "espn_id"
+        ],
+        "title": "TerminalMovePlayer",
+        "type": "object"
+      },
+      "TerminalNews": {
+        "properties": {
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TerminalNewsItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TerminalNewsPlayer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose news; none for a roster's or the league's"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TerminalVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "player",
+          "verdict",
+          "items"
+        ],
+        "title": "TerminalNews",
+        "type": "object"
+      },
+      "TerminalNewsItem": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was published, on the reader's clock",
+            "title": "At"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One player's news only",
+            "title": "Body"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "players": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TerminalNewsPlayer"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "at",
+          "source",
+          "kind",
+          "headline",
+          "body",
+          "url",
+          "players"
+        ],
+        "title": "TerminalNewsItem",
+        "type": "object"
+      },
+      "TerminalNewsPlayer": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nba_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nba Id"
+          }
+        },
+        "required": [
+          "name",
+          "nba_id"
+        ],
+        "title": "TerminalNewsPlayer",
+        "type": "object"
+      },
+      "TerminalNewsResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TerminalNews"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "TerminalNewsResp",
+        "type": "object"
+      },
       "TerminalPlanData": {
         "properties": {
           "plan": {
@@ -35328,6 +35060,61 @@
         "title": "TerminalPlanResp",
         "type": "object"
       },
+      "TerminalReadResp": {
+        "description": "`data`: what the command prints, as `fantasy::terminal::read` lays it out.",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "TerminalReadResp",
+        "type": "object"
+      },
       "TerminalSent": {
         "description": "How a send went: made (`ok`), or not made and why.",
         "properties": {
@@ -35403,6 +35190,197 @@
           "timestamp"
         ],
         "title": "TerminalSentResp",
+        "type": "object"
+      },
+      "TerminalToday": {
+        "properties": {
+          "adds_blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why no pickup is offered, when it is the league's adds",
+            "title": "Adds Blocked"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Wed 12/23",
+            "title": "Day"
+          },
+          "idle": {
+            "default": [],
+            "description": "Bench players with a game today and no spot to play it in",
+            "items": {
+              "type": "string"
+            },
+            "title": "Idle",
+            "type": "array"
+          },
+          "moves": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TerminalMove"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
+          "no_pool": {
+            "default": false,
+            "description": "The free agents couldn't be read, so no pickup was looked for",
+            "title": "No Pool",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "day",
+          "moves",
+          "idle",
+          "adds_blocked",
+          "no_pool"
+        ],
+        "title": "TerminalToday",
+        "type": "object"
+      },
+      "TerminalTodayResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TerminalToday"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "TerminalTodayResp",
+        "type": "object"
+      },
+      "TerminalVerdict": {
+        "description": "Whether a player plays his next game.",
+        "properties": {
+          "back": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When he is expected back: 12/28",
+            "title": "Back"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The game it is about: Wed 12/23",
+            "title": "Day"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it last changed, on the reader's clock",
+            "title": "Since"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who decided it: the NBA injury report",
+            "title": "Source"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          },
+          "word": {
+            "description": "out, doubtful, questionable, day to day, probable or available",
+            "title": "Word",
+            "type": "string"
+          }
+        },
+        "required": [
+          "word",
+          "day",
+          "why",
+          "source",
+          "back",
+          "since"
+        ],
+        "title": "TerminalVerdict",
         "type": "object"
       },
       "TerminalWeekResp": {
@@ -41309,60 +41287,6 @@
         ]
       }
     },
-    "/v1/internal/jobs/asks/run": {
-      "post": {
-        "description": "The asks that fell due: start each one's check-in (services/ai/asks.py).\n\ngofer's dime-asks job calls it at an ask's time with its due event (ask.due {asks},\nmigration 0070); one not due yet goes back on the bus. One per team a call: a team with a check-in\nrunning keeps its ask waiting until that check-in ends (which puts it back on the bus), and one an\nhour past its time is missed. A hand call with no body takes every due ask, after failing the\ncheck-ins left running by a dead process. The check-ins run on here after the response, so this\nanswers in a second or two. (Until the trigger runner's step 4 the job asked every minute, and\nuntil step 3 through the data platform.)",
-        "operationId": "run_asks_v1_internal_jobs_asks_run_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/EventsReq"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Req"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AskRunResp"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Run Asks",
-        "tags": [
-          "internal jobs"
-        ]
-      }
-    },
     "/v1/internal/jobs/checkins/run": {
       "post": {
         "description": "Dime's check-in schedule (services/ai/checkins.py): start what is due on the teams named.\n\ngofer's dime-checkins job calls it with due events (migration 0070): checkin.due {teams}\nwhen a switched-on team's next look comes (a check-in opening, or one due once the team's running\ncheck-in is through), checkin.stale {checkins} when a running check-in outlives its turn (its\nprocess died: it is failed, which frees its team), and schedule.changed, which looks at every\nteam. Each team looked at gets at most one check-in, one at a time; a window that closed before\nits check-in could run is recorded as missed, and its next look is written. A hand call with no\nbody looks at every switched-on team. The check-ins run on here after the response, as detached\nturns, so this answers in a second or two. (Until the trigger runner's step 4 the job ticked every\nquarter hour, and until step 3 through the data platform.)",
@@ -41610,123 +41534,6 @@
           }
         ],
         "summary": "Evaluate Lineup",
-        "tags": [
-          "internal jobs"
-        ]
-      }
-    },
-    "/v1/internal/jobs/pickups/execute": {
-      "post": {
-        "description": "Attempt every scheduled pickup that is due, up to `limit` rows (or only the rows and lanes\nnamed in `pickup_ids` / `lane_ids`), and email no one.\n\nUntil the trigger runner's step 3 the data platform's scheduled-pickups pipeline\ncalled this every minute and emailed the outcomes. Hand calls should use /pickups/run, which\nis what gofer calls and emails the outcomes too; this route stays for a run that\nmust email no one. Each row's outcome is reported in\n`data.results`, never raised: executed, skipped (the player is gone \u2014 the\nno-op), failed, expired, or deferred (a lock, a waiver period or a writer\noutage; the row waits for `next_attempt_at`). A write is sent at most once:\none that got no answer is settled by the next attempt from the board alone\n(executed, or failed `interrupted`). With roster writes switched off nothing\nis attempted and due rows are pushed back ten minutes.",
-        "operationId": "execute_pickups_v1_internal_jobs_pickups_execute_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PickupExecuteReq"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PickupExecuteResp"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Execute Pickups",
-        "tags": [
-          "internal jobs"
-        ]
-      }
-    },
-    "/v1/internal/jobs/pickups/run": {
-      "post": {
-        "description": "The scheduled-pickups executor (services/clock_jobs.py). gofer calls it when a pickup or a\nstream lane decision falls due, with the due events (pickup.due {pickups}, lane.due {lanes},\nmigration 0069) in the body: the lane decisions and rows named are made (as /pickups/execute\ndoes), and one not due yet is put back on the bus at its time. A hand call with no body takes\nevery due one, up to `limit` (one query when none is). Each owner is emailed what became of\ntheirs: a settled pickup, a lane that paused or missed a day (a desk-only lane emails nothing; a\ndeferred row waits silently, its new time its next event).",
-        "operationId": "run_pickups_v1_internal_jobs_pickups_run_post",
-        "parameters": [
-          {
-            "description": "Due rows a hand call takes; each is several ESPN calls",
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 4,
-              "description": "Due rows a hand call takes; each is several ESPN calls",
-              "maximum": 50,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/EventsReq"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Req"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PickupRunResp"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Run Pickups",
         "tags": [
           "internal jobs"
         ]
@@ -45333,6 +45140,240 @@
         ]
       }
     },
+    "/v1/internal/terminal/{team_id}/fa": {
+      "get": {
+        "description": "The free agents by what each adds to the projected week, with the cheapest player to lose given\nup when the roster is full. With `day`, only those who play it, by what each adds to it.",
+        "operationId": "get_free_agents_v1_internal_terminal__team_id__fa_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A day of the week, by index",
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMaximum": 14,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A day of the week, by index",
+              "title": "Day"
+            }
+          },
+          {
+            "description": "C, G, PG/SF: any of the positions named",
+            "in": "query",
+            "name": "pos",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "C, G, PG/SF: any of the positions named",
+              "title": "Pos"
+            }
+          },
+          {
+            "description": "How many; default 15",
+            "in": "query",
+            "name": "n",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 50,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many; default 15",
+              "title": "N"
+            }
+          },
+          {
+            "description": "Only those on waivers, or only those free to add",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "waivers",
+                    "free"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only those on waivers, or only those free to add",
+              "title": "Status"
+            }
+          },
+          {
+            "description": "IANA time zone for times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalReadResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Free Agents",
+        "tags": [
+          "terminal"
+        ]
+      }
+    },
+    "/v1/internal/terminal/{team_id}/games": {
+      "get": {
+        "description": "A night's games, each with who of the team's matchup plays in it when the night is one of the\nweek's. A night it can't read is a 400 NIGHT_INVALID.",
+        "operationId": "get_games_v1_internal_terminal__team_id__games_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "today, tomorrow, yesterday, a weekday, 12/25 or 2026-12-25",
+            "in": "query",
+            "name": "when",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "today, tomorrow, yesterday, a weekday, 12/25 or 2026-12-25",
+              "title": "When"
+            }
+          },
+          {
+            "description": "IANA time zone for times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalReadResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Games",
+        "tags": [
+          "terminal"
+        ]
+      }
+    },
     "/v1/internal/terminal/{team_id}/macros/{name}": {
       "get": {
         "description": "Who one of the terminal's macros names on the team's week as ESPN holds it, each with a note:\nthe best free agents by what each adds to the week (`fa`, from `day` when a pickup can be\nscheduled for it), the cheapest player who can be dropped now (`worst`), your players ruled out\n(`out`), starters with no game (`idle`) and bench players with one (`bench`) on the day, and the\nopponent's roster (`opp`). A macro that names nobody says why (`error`). Reads today's lineup\nfrom ESPN again; `fa` reads the market's search, kept for five minutes. A day the week doesn't\nhave is a 400 WEEK_BAD_ASK, a time zone that isn't one a 400 TZ_INVALID.",
@@ -45456,6 +45497,285 @@
         "summary": "Get Terminal Macro",
         "tags": [
           "week"
+        ]
+      }
+    },
+    "/v1/internal/terminal/{team_id}/matchup": {
+      "get": {
+        "description": "The score and the projected finish, a category league's categories and record, the chance to win\n(`chance`, null when it can't be told) and one day spot against spot (`day`; today without one).\n`age` is how many seconds ago the scores were read.",
+        "operationId": "get_matchup_v1_internal_terminal__team_id__matchup_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A day of the week, by index",
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMaximum": 14,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A day of the week, by index",
+              "title": "Day"
+            }
+          },
+          {
+            "description": "IANA time zone for times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalReadResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Matchup",
+        "tags": [
+          "terminal"
+        ]
+      }
+    },
+    "/v1/internal/terminal/{team_id}/news": {
+      "get": {
+        "description": "One player's verdict and latest news items, or without one the latest on the roster.",
+        "operationId": "get_news_v1_internal_terminal__team_id__news_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "NBA player id",
+            "in": "query",
+            "name": "player",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "NBA player id",
+              "title": "Player"
+            }
+          },
+          {
+            "description": "ESPN player id, without an NBA one",
+            "in": "query",
+            "name": "espn_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ESPN player id, without an NBA one",
+              "title": "Espn Id"
+            }
+          },
+          {
+            "description": "How many items; default 10",
+            "in": "query",
+            "name": "n",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 30,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many items; default 10",
+              "title": "N"
+            }
+          },
+          {
+            "description": "IANA time zone for times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalNewsResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get News",
+        "tags": [
+          "terminal"
+        ]
+      }
+    },
+    "/v1/internal/terminal/{team_id}/pickups": {
+      "get": {
+        "description": "The pickups scheduled for later days, what became of the last week's, and the adds left.",
+        "operationId": "get_pickups_v1_internal_terminal__team_id__pickups_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "IANA time zone for times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalReadResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Pickups",
+        "tags": [
+          "terminal"
         ]
       }
     },
@@ -45636,6 +45956,152 @@
         "summary": "Post Terminal Send",
         "tags": [
           "week"
+        ]
+      }
+    },
+    "/v1/internal/terminal/{team_id}/roster": {
+      "get": {
+        "description": "A side's players in lineup order: each day's game, what each is worth a game, his health and\nwhat is up with him (protected, streamed, leaving for a scheduled pickup).",
+        "operationId": "get_roster_v1_internal_terminal__team_id__roster_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The opponent's",
+            "in": "query",
+            "name": "them",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The opponent's",
+              "title": "Them",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "IANA time zone for times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalReadResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Roster",
+        "tags": [
+          "terminal"
+        ]
+      }
+    },
+    "/v1/internal/terminal/{team_id}/today": {
+      "get": {
+        "description": "Today's moves, as the Week desk lists them (`GET /teams/{team_id}/actions`), each with the\nterminal command that makes it.",
+        "operationId": "get_today_v1_internal_terminal__team_id__today_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "IANA time zone for times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalTodayResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Today",
+        "tags": [
+          "terminal"
         ]
       }
     },
@@ -47811,6 +48277,189 @@
         ]
       }
     },
+    "/v1/terminal/games": {
+      "get": {
+        "description": "A night's games, tips in the reader's zone. A night it can't read is a 400 NIGHT_INVALID.",
+        "operationId": "get_games_v1_terminal_games_get",
+        "parameters": [
+          {
+            "description": "today, tomorrow, yesterday, a weekday, 12/25 or 2026-12-25",
+            "in": "query",
+            "name": "when",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "today, tomorrow, yesterday, a weekday, 12/25 or 2026-12-25",
+              "title": "When"
+            }
+          },
+          {
+            "description": "IANA time zone for times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalReadResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Games",
+        "tags": [
+          "terminal"
+        ]
+      }
+    },
+    "/v1/terminal/news": {
+      "get": {
+        "description": "One player's verdict and latest news items, or without one the league's latest.",
+        "operationId": "get_news_v1_terminal_news_get",
+        "parameters": [
+          {
+            "description": "NBA player id",
+            "in": "query",
+            "name": "player",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "NBA player id",
+              "title": "Player"
+            }
+          },
+          {
+            "description": "ESPN player id, without an NBA one",
+            "in": "query",
+            "name": "espn_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ESPN player id, without an NBA one",
+              "title": "Espn Id"
+            }
+          },
+          {
+            "description": "How many items; default 10",
+            "in": "query",
+            "name": "n",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 30,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many items; default 10",
+              "title": "N"
+            }
+          },
+          {
+            "description": "IANA time zone for times (America/Chicago); default ET",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for times (America/Chicago); default ET",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalNewsResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get News",
+        "tags": [
+          "terminal"
+        ]
+      }
+    },
     "/v1/week/sample": {
       "get": {
         "description": "What never changes about the sample: its breakouts, each team's games and the finished weeks.",
@@ -48138,6 +48787,66 @@
           }
         },
         "summary": "Post Sample Terminal Week",
+        "tags": [
+          "week"
+        ]
+      }
+    },
+    "/v1/week/sample/terminal/{what}": {
+      "post": {
+        "description": "What the terminal's `today`, `matchup`, `fa`, `roster`, `games` and `pickups` read of the sample\nteam, as `GET /terminal/{team_id}/{what}` answers a real team's.",
+        "operationId": "post_sample_terminal_read_v1_week_sample_terminal__what__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "what",
+            "required": true,
+            "schema": {
+              "enum": [
+                "today",
+                "matchup",
+                "fa",
+                "roster",
+                "games",
+                "pickups"
+              ],
+              "title": "What",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleReadReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalReadResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Sample Terminal Read",
         "tags": [
           "week"
         ]

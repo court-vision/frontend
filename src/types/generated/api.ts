@@ -1324,34 +1324,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/internal/jobs/asks/run": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Run Asks
-         * @description The asks that fell due: start each one's check-in (services/ai/asks.py).
-         *
-         *     gofer's dime-asks job calls it at an ask's time with its due event (ask.due {asks},
-         *     migration 0070); one not due yet goes back on the bus. One per team a call: a team with a check-in
-         *     running keeps its ask waiting until that check-in ends (which puts it back on the bus), and one an
-         *     hour past its time is missed. A hand call with no body takes every due ask, after failing the
-         *     check-ins left running by a dead process. The check-ins run on here after the response, so this
-         *     answers in a second or two. (Until the trigger runner's step 4 the job asked every minute, and
-         *     until step 3 through the data platform.)
-         */
-        post: operations["run_asks_v1_internal_jobs_asks_run_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/internal/jobs/checkins/run": {
         parameters: {
             query?: never;
@@ -1469,64 +1441,6 @@ export interface paths {
          *     Business outcomes are reported in `data.outcome`, never raised.
          */
         post: operations["evaluate_lineup_v1_internal_jobs_lineup_evaluate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/jobs/pickups/execute": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Execute Pickups
-         * @description Attempt every scheduled pickup that is due, up to `limit` rows (or only the rows and lanes
-         *     named in `pickup_ids` / `lane_ids`), and email no one.
-         *
-         *     Until the trigger runner's step 3 the data platform's scheduled-pickups pipeline
-         *     called this every minute and emailed the outcomes. Hand calls should use /pickups/run, which
-         *     is what gofer calls and emails the outcomes too; this route stays for a run that
-         *     must email no one. Each row's outcome is reported in
-         *     `data.results`, never raised: executed, skipped (the player is gone — the
-         *     no-op), failed, expired, or deferred (a lock, a waiver period or a writer
-         *     outage; the row waits for `next_attempt_at`). A write is sent at most once:
-         *     one that got no answer is settled by the next attempt from the board alone
-         *     (executed, or failed `interrupted`). With roster writes switched off nothing
-         *     is attempted and due rows are pushed back ten minutes.
-         */
-        post: operations["execute_pickups_v1_internal_jobs_pickups_execute_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/internal/jobs/pickups/run": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Run Pickups
-         * @description The scheduled-pickups executor (services/clock_jobs.py). gofer calls it when a pickup or a
-         *     stream lane decision falls due, with the due events (pickup.due {pickups}, lane.due {lanes},
-         *     migration 0069) in the body: the lane decisions and rows named are made (as /pickups/execute
-         *     does), and one not due yet is put back on the bus at its time. A hand call with no body takes
-         *     every due one, up to `limit` (one query when none is). Each owner is emailed what became of
-         *     theirs: a settled pickup, a lane that paused or missed a day (a desk-only lane emails nothing; a
-         *     deferred row waits silently, its new time its next event).
-         */
-        post: operations["run_pickups_v1_internal_jobs_pickups_run_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2768,6 +2682,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/terminal/{team_id}/fa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Free Agents
+         * @description The free agents by what each adds to the projected week, with the cheapest player to lose given
+         *     up when the roster is full. With `day`, only those who play it, by what each adds to it.
+         */
+        get: operations["get_free_agents_v1_internal_terminal__team_id__fa_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/terminal/{team_id}/games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Games
+         * @description A night's games, each with who of the team's matchup plays in it when the night is one of the
+         *     week's. A night it can't read is a 400 NIGHT_INVALID.
+         */
+        get: operations["get_games_v1_internal_terminal__team_id__games_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/internal/terminal/{team_id}/macros/{name}": {
         parameters: {
             query?: never;
@@ -2786,6 +2742,68 @@ export interface paths {
          *     have is a 400 WEEK_BAD_ASK, a time zone that isn't one a 400 TZ_INVALID.
          */
         get: operations["get_terminal_macro_v1_internal_terminal__team_id__macros__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/terminal/{team_id}/matchup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Matchup
+         * @description The score and the projected finish, a category league's categories and record, the chance to win
+         *     (`chance`, null when it can't be told) and one day spot against spot (`day`; today without one).
+         *     `age` is how many seconds ago the scores were read.
+         */
+        get: operations["get_matchup_v1_internal_terminal__team_id__matchup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/terminal/{team_id}/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get News
+         * @description One player's verdict and latest news items, or without one the latest on the roster.
+         */
+        get: operations["get_news_v1_internal_terminal__team_id__news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/terminal/{team_id}/pickups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pickups
+         * @description The pickups scheduled for later days, what became of the last week's, and the adds left.
+         */
+        get: operations["get_pickups_v1_internal_terminal__team_id__pickups_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2859,6 +2877,48 @@ export interface paths {
          *     forgotten, or not yours) is a 404 TERMINAL_PLAN_GONE.
          */
         post: operations["post_terminal_send_v1_internal_terminal__team_id__plans__plan_id__send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/terminal/{team_id}/roster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Roster
+         * @description A side's players in lineup order: each day's game, what each is worth a game, his health and
+         *     what is up with him (protected, streamed, leaving for a scheduled pickup).
+         */
+        get: operations["get_roster_v1_internal_terminal__team_id__roster_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/terminal/{team_id}/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Today
+         * @description Today's moves, as the Week desk lists them (`GET /teams/{team_id}/actions`), each with the
+         *     terminal command that makes it.
+         */
+        get: operations["get_today_v1_internal_terminal__team_id__today_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3515,6 +3575,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/terminal/games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Games
+         * @description A night's games, tips in the reader's zone. A night it can't read is a 400 NIGHT_INVALID.
+         */
+        get: operations["get_games_v1_terminal_games_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/terminal/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get News
+         * @description One player's verdict and latest news items, or without one the league's latest.
+         */
+        get: operations["get_news_v1_terminal_news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/week/sample": {
         parameters: {
             query?: never;
@@ -3675,6 +3775,27 @@ export interface paths {
          *     (team id 1, the app's demo team).
          */
         post: operations["post_sample_terminal_week_v1_week_sample_terminal_week_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/week/sample/terminal/{what}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Sample Terminal Read
+         * @description What the terminal's `today`, `matchup`, `fa`, `roster`, `games` and `pickups` read of the sample
+         *     team, as `GET /terminal/{team_id}/{what}` answers a real team's.
+         */
+        post: operations["post_sample_terminal_read_v1_week_sample_terminal__what__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6826,49 +6947,6 @@ export interface components {
             status: components["schemas"]["ApiStatus"];
             /** Timestamp */
             timestamp: string | null;
-        };
-        /** AskRunData */
-        AskRunData: {
-            /** Closed */
-            closed: number;
-            /**
-             * Events
-             * @default 0
-             */
-            events: number;
-            /** Off */
-            off: boolean;
-            /**
-             * Requeued
-             * @default 0
-             */
-            requeued: number;
-            /** Stale */
-            stale: number;
-            /** Started */
-            started: components["schemas"]["AskStarted"][];
-            /** Waiting */
-            waiting: number;
-        };
-        /** AskRunResp */
-        AskRunResp: {
-            data: components["schemas"]["AskRunData"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
-        /** AskStarted */
-        AskStarted: {
-            /** Ask Id */
-            ask_id: number;
-            /** Checkin Id */
-            checkin_id: number;
-            /** Team Id */
-            team_id: number;
         };
         /** AvgStats */
         AvgStats: {
@@ -10216,48 +10294,6 @@ export interface components {
             /** Status */
             status: string;
         };
-        /**
-         * LaneNotice
-         * @description A stream lane decision the user hears about (unless the lane is desk-only): it paused
-         *     (`reason`: holder_gone, auth_expired, ...), or a day passed without a decision (blocked, missed).
-         */
-        LaneNotice: {
-            /**
-             * Action
-             * @enum {string}
-             */
-            action: "paused" | "blocked";
-            /** Detail */
-            detail: string | null;
-            /**
-             * Ended
-             * @default false
-             */
-            ended: boolean;
-            holder: components["schemas"]["ScheduledPickupPlayer"];
-            /** Lane Id */
-            lane_id: number;
-            /** Nba Date */
-            nba_date: string | null;
-            /**
-             * Notify
-             * @enum {string}
-             */
-            notify: "email" | "desk";
-            /** Reason */
-            reason: string;
-            /** Scoring Period Id */
-            scoring_period_id: number | null;
-            /** Team Id */
-            team_id: number;
-            /**
-             * Team Name
-             * @default
-             */
-            team_name: string;
-            /** User Id */
-            user_id: number;
-        };
         /** LanePlayer */
         LanePlayer: {
             /** Name */
@@ -13145,176 +13181,6 @@ export interface components {
             /** Avg Turnovers */
             avg_turnovers: number;
         };
-        /** PickupExecuteData */
-        PickupExecuteData: {
-            /** Due */
-            due: number;
-            /**
-             * Lanes
-             * @default []
-             */
-            lanes: components["schemas"]["LaneNotice"][];
-            /**
-             * Requeued
-             * @default 0
-             */
-            requeued: number;
-            /**
-             * Results
-             * @default []
-             */
-            results: components["schemas"]["PickupResult"][];
-        };
-        /**
-         * PickupExecuteReq
-         * @description Without ids, the run takes every due row and lane decision, up to `limit` of each. With ids
-         *     (gofer's due events, migration 0069), it takes the rows and lanes named and nothing else:
-         *     each that is due is made, and one that is not due yet is put back on the bus at its own time.
-         */
-        PickupExecuteReq: {
-            /** Lane Ids */
-            lane_ids?: number[] | null;
-            /**
-             * Limit
-             * @default 4
-             */
-            limit?: number;
-            /** Now */
-            now?: string | null;
-            /** Pickup Ids */
-            pickup_ids?: number[] | null;
-        };
-        /** PickupExecuteResp */
-        PickupExecuteResp: {
-            data: components["schemas"]["PickupExecuteData"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
-        /**
-         * PickupLane
-         * @description A stream lane's pickup, for its email: the lane, whether it emails at all, and how the
-         *     move compares with the projection shown before it.
-         */
-        PickupLane: {
-            /** Lane Id */
-            lane_id: number;
-            /**
-             * Last Day
-             * @default false
-             */
-            last_day: boolean;
-            /**
-             * Notify
-             * @enum {string}
-             */
-            notify: "email" | "desk";
-            projected: components["schemas"]["ScheduledPickupPlayer"] | null;
-            /** Why */
-            why: string | null;
-        };
-        /** PickupResult */
-        PickupResult: {
-            add: components["schemas"]["ScheduledPickupPlayer"];
-            /** Audit Id */
-            audit_id: number | null;
-            /** Detail */
-            detail: string | null;
-            drop: components["schemas"]["ScheduledPickupPlayer"] | null;
-            lane: components["schemas"]["PickupLane"] | null;
-            /** Lane Id */
-            lane_id: number | null;
-            /**
-             * Nba Date
-             * Format: date
-             */
-            nba_date: string;
-            /** Next Attempt At */
-            next_attempt_at: string | null;
-            /**
-             * Outcome
-             * @enum {string}
-             */
-            outcome: "executed" | "skipped" | "failed" | "expired" | "deferred";
-            /** Pickup Id */
-            pickup_id: number;
-            /** Reason */
-            reason: string | null;
-            /** Scoring Period Id */
-            scoring_period_id: number;
-            /** Seated Slot */
-            seated_slot: string | null;
-            /** Team Id */
-            team_id: number;
-            /**
-             * Team Name
-             * @default
-             */
-            team_name: string;
-            /** User Id */
-            user_id: number;
-            /** Verified */
-            verified: boolean | null;
-        };
-        /**
-         * PickupRunData
-         * @description gofer's scheduled-pickups run (POST /jobs/pickups/run): whether anything was due, and if
-         *     so the run's results and lane notices, as /pickups/execute answers them, and the emails sent.
-         */
-        PickupRunData: {
-            /**
-             * Due
-             * @default 0
-             */
-            due: number;
-            /**
-             * Email Failed
-             * @default 0
-             */
-            email_failed: number;
-            /**
-             * Emailed
-             * @default 0
-             */
-            emailed: number;
-            /**
-             * Events
-             * @default 0
-             */
-            events: number;
-            /**
-             * Lanes
-             * @default []
-             */
-            lanes: components["schemas"]["LaneNotice"][];
-            /** Ran */
-            ran: boolean;
-            /**
-             * Requeued
-             * @default 0
-             */
-            requeued: number;
-            /**
-             * Results
-             * @default []
-             */
-            results: components["schemas"]["PickupResult"][];
-        };
-        /** PickupRunResp */
-        PickupRunResp: {
-            data: components["schemas"]["PickupRunData"] | null;
-            /** Error Code */
-            error_code: string | null;
-            /** Message */
-            message: string;
-            status: components["schemas"]["ApiStatus"];
-            /** Timestamp */
-            timestamp: string | null;
-        };
         /**
          * PlayerGamesData
          * @description Response data for a player's game log.
@@ -14974,6 +14840,34 @@ export interface components {
              */
             sent?: (components["schemas"]["SentLineup"] | components["schemas"]["SentRoster"] | components["schemas"]["SentPickup"] | components["schemas"]["SentCancel"] | components["schemas"]["SentLane"] | components["schemas"]["SentLaneUpdate"] | components["schemas"]["SentLaneStop"] | components["schemas"]["SentProtect"])[];
         };
+        /**
+         * SampleReadReq
+         * @description One read of the sample team, with what each command takes.
+         */
+        SampleReadReq: {
+            /** Day */
+            day?: number | null;
+            /** N */
+            n?: number | null;
+            /** Pos */
+            pos?: string | null;
+            /**
+             * Sent
+             * @description What was sent in the demo so far, oldest first
+             */
+            sent?: (components["schemas"]["SentLineup"] | components["schemas"]["SentRoster"] | components["schemas"]["SentPickup"] | components["schemas"]["SentCancel"] | components["schemas"]["SentLane"] | components["schemas"]["SentLaneUpdate"] | components["schemas"]["SentLaneStop"] | components["schemas"]["SentProtect"])[];
+            /** Status */
+            status?: ("waivers" | "free") | null;
+            /**
+             * Them
+             * @default false
+             */
+            them?: boolean;
+            /** Tz */
+            tz?: string | null;
+            /** When */
+            when?: string | null;
+        };
         /** SampleTerminalMacroReq */
         SampleTerminalMacroReq: {
             /**
@@ -16389,6 +16283,99 @@ export interface components {
             /** Timestamp */
             timestamp: string | null;
         };
+        /**
+         * TerminalMove
+         * @description One of today's moves, as the app words it, and the write that makes it.
+         */
+        TerminalMove: {
+            /**
+             * Detail
+             * @description Why, its times on the reader's clock
+             */
+            detail: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "start" | "scratch" | "ir_in" | "ir_out" | "add" | "add_drop";
+            /** @description Who he trades spots with (`swap`), or who is dropped for him (`add`) */
+            other: components["schemas"]["TerminalMovePlayer"] | null;
+            player: components["schemas"]["TerminalMovePlayer"];
+            /**
+             * Title
+             * @description Start Victor Wembanyama
+             */
+            title: string;
+            /**
+             * Write
+             * @description The terminal's command for it; none when no one command makes it
+             */
+            write: ("start" | "swap" | "add") | null;
+        };
+        /** TerminalMovePlayer */
+        TerminalMovePlayer: {
+            /** Espn Id */
+            espn_id: number;
+            /** Name */
+            name: string;
+            /** Nba Id */
+            nba_id: number | null;
+        };
+        /** TerminalNews */
+        TerminalNews: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["TerminalNewsItem"][];
+            /** @description Whose news; none for a roster's or the league's */
+            player: components["schemas"]["TerminalNewsPlayer"] | null;
+            verdict: components["schemas"]["TerminalVerdict"] | null;
+        };
+        /** TerminalNewsItem */
+        TerminalNewsItem: {
+            /**
+             * At
+             * @description When it was published, on the reader's clock
+             */
+            at: string | null;
+            /**
+             * Body
+             * @description One player's news only
+             */
+            body: string | null;
+            /** Headline */
+            headline: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Players
+             * @default []
+             */
+            players: components["schemas"]["TerminalNewsPlayer"][];
+            /** Source */
+            source: string;
+            /** Url */
+            url: string | null;
+        };
+        /** TerminalNewsPlayer */
+        TerminalNewsPlayer: {
+            /** Name */
+            name: string;
+            /** Nba Id */
+            nba_id: number | null;
+        };
+        /** TerminalNewsResp */
+        TerminalNewsResp: {
+            data: components["schemas"]["TerminalNews"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
         /** TerminalPlanData */
         TerminalPlanData: {
             /**
@@ -16432,6 +16419,23 @@ export interface components {
             timestamp: string | null;
         };
         /**
+         * TerminalReadResp
+         * @description `data`: what the command prints, as `fantasy::terminal::read` lays it out.
+         */
+        TerminalReadResp: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            } | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /**
          * TerminalSent
          * @description How a send went: made (`ok`), or not made and why.
          */
@@ -16456,6 +16460,80 @@ export interface components {
             status: components["schemas"]["ApiStatus"];
             /** Timestamp */
             timestamp: string | null;
+        };
+        /** TerminalToday */
+        TerminalToday: {
+            /**
+             * Adds Blocked
+             * @description Why no pickup is offered, when it is the league's adds
+             */
+            adds_blocked: string | null;
+            /**
+             * Day
+             * @description Wed 12/23
+             */
+            day: string | null;
+            /**
+             * Idle
+             * @description Bench players with a game today and no spot to play it in
+             * @default []
+             */
+            idle: string[];
+            /**
+             * Moves
+             * @default []
+             */
+            moves: components["schemas"]["TerminalMove"][];
+            /**
+             * No Pool
+             * @description The free agents couldn't be read, so no pickup was looked for
+             * @default false
+             */
+            no_pool: boolean;
+        };
+        /** TerminalTodayResp */
+        TerminalTodayResp: {
+            data: components["schemas"]["TerminalToday"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /**
+         * TerminalVerdict
+         * @description Whether a player plays his next game.
+         */
+        TerminalVerdict: {
+            /**
+             * Back
+             * @description When he is expected back: 12/28
+             */
+            back: string | null;
+            /**
+             * Day
+             * @description The game it is about: Wed 12/23
+             */
+            day: string | null;
+            /**
+             * Since
+             * @description When it last changed, on the reader's clock
+             */
+            since: string | null;
+            /**
+             * Source
+             * @description Who decided it: the NBA injury report
+             */
+            source: string | null;
+            /** Why */
+            why: string | null;
+            /**
+             * Word
+             * @description out, doubtful, questionable, day to day, probable or available
+             */
+            word: string;
         };
         /**
          * TerminalWeekResp
@@ -20322,39 +20400,6 @@ export interface operations {
             };
         };
     };
-    run_asks_v1_internal_jobs_asks_run_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["EventsReq"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AskRunResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     run_checkins_v1_internal_jobs_checkins_run_post: {
         parameters: {
             query?: never;
@@ -20516,75 +20561,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LineupEvaluationResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    execute_pickups_v1_internal_jobs_pickups_execute_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PickupExecuteReq"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PickupExecuteResp"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    run_pickups_v1_internal_jobs_pickups_run_post: {
-        parameters: {
-            query?: {
-                /** @description Due rows a hand call takes; each is several ESPN calls */
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["EventsReq"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PickupRunResp"];
                 };
             };
             /** @description Validation Error */
@@ -22606,6 +22582,84 @@ export interface operations {
             };
         };
     };
+    get_free_agents_v1_internal_terminal__team_id__fa_get: {
+        parameters: {
+            query?: {
+                /** @description A day of the week, by index */
+                day?: number | null;
+                /** @description C, G, PG/SF: any of the positions named */
+                pos?: string | null;
+                /** @description How many; default 15 */
+                n?: number | null;
+                /** @description Only those on waivers, or only those free to add */
+                status?: ("waivers" | "free") | null;
+                /** @description IANA time zone for times (America/Chicago); default ET */
+                tz?: string | null;
+            };
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalReadResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_games_v1_internal_terminal__team_id__games_get: {
+        parameters: {
+            query?: {
+                /** @description today, tomorrow, yesterday, a weekday, 12/25 or 2026-12-25 */
+                when?: string | null;
+                /** @description IANA time zone for times (America/Chicago); default ET */
+                tz?: string | null;
+            };
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalReadResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_terminal_macro_v1_internal_terminal__team_id__macros__name__get: {
         parameters: {
             query?: {
@@ -22633,6 +22687,116 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TerminalMacroResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_matchup_v1_internal_terminal__team_id__matchup_get: {
+        parameters: {
+            query?: {
+                /** @description A day of the week, by index */
+                day?: number | null;
+                /** @description IANA time zone for times (America/Chicago); default ET */
+                tz?: string | null;
+            };
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalReadResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_news_v1_internal_terminal__team_id__news_get: {
+        parameters: {
+            query?: {
+                /** @description NBA player id */
+                player?: number | null;
+                /** @description ESPN player id, without an NBA one */
+                espn_id?: number | null;
+                /** @description How many items; default 10 */
+                n?: number | null;
+                /** @description IANA time zone for times (America/Chicago); default ET */
+                tz?: string | null;
+            };
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalNewsResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_pickups_v1_internal_terminal__team_id__pickups_get: {
+        parameters: {
+            query?: {
+                /** @description IANA time zone for times (America/Chicago); default ET */
+                tz?: string | null;
+            };
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalReadResp"];
                 };
             };
             /** @description Validation Error */
@@ -22734,6 +22898,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TerminalSentResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_roster_v1_internal_terminal__team_id__roster_get: {
+        parameters: {
+            query?: {
+                /** @description The opponent's */
+                them?: boolean;
+                /** @description IANA time zone for times (America/Chicago); default ET */
+                tz?: string | null;
+            };
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalReadResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_today_v1_internal_terminal__team_id__today_get: {
+        parameters: {
+            query?: {
+                /** @description IANA time zone for times (America/Chicago); default ET */
+                tz?: string | null;
+            };
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalTodayResp"];
                 };
             };
             /** @description Validation Error */
@@ -24039,6 +24273,78 @@ export interface operations {
             };
         };
     };
+    get_games_v1_terminal_games_get: {
+        parameters: {
+            query?: {
+                /** @description today, tomorrow, yesterday, a weekday, 12/25 or 2026-12-25 */
+                when?: string | null;
+                /** @description IANA time zone for times (America/Chicago); default ET */
+                tz?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalReadResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_news_v1_terminal_news_get: {
+        parameters: {
+            query?: {
+                /** @description NBA player id */
+                player?: number | null;
+                /** @description ESPN player id, without an NBA one */
+                espn_id?: number | null;
+                /** @description How many items; default 10 */
+                n?: number | null;
+                /** @description IANA time zone for times (America/Chicago); default ET */
+                tz?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalNewsResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_sample_week_v1_week_sample_get: {
         parameters: {
             query?: never;
@@ -24280,6 +24586,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TerminalWeekResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_sample_terminal_read_v1_week_sample_terminal__what__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                what: "today" | "matchup" | "fa" | "roster" | "games" | "pickups";
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SampleReadReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalReadResp"];
                 };
             };
             /** @description Validation Error */

@@ -46,6 +46,7 @@ export const DRAFT_TAP_STORE_URL = DRAFT_TAP_EXTENSION_IDS[0]
 
 // API v1 Public endpoints
 export const SAMPLE_WEEK_API = `${API_BASE}/v1/week/sample`;
+export const TERMINAL_API = `${API_BASE}/v1/terminal`;
 export const LIVE_API = `${API_BASE}/v1/live`;
 export const RANKINGS_API = `${API_BASE}/v1/rankings`;
 export const PLAYERS_API = `${API_BASE}/v1/players`;
