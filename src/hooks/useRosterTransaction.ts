@@ -20,8 +20,9 @@ import type { RosterTransactionData, RosterTransactionRequest } from "@/types/ro
 
 /**
  * After a refused add: a player who isn't a free agent any more means the Week
- * desk's market is out of date. The market is read again when the week has been
- * (`matchupKeys.deskMarket`), so it is the week that is marked.
+ * desk's market is out of date. The Week desk reads it again itself after a send;
+ * this covers an add sent from another desk (AI's tray). The market is read again
+ * when the week has been (`matchupKeys.deskMarket`), so it is the week that is marked.
  */
 export function rereadMarketAfterRefusal(queryClient: QueryClient, teamId: number, error: unknown): void {
   const reason = transactionError(error)?.reason;
