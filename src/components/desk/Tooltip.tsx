@@ -21,8 +21,15 @@ interface Tip {
 /** An element whose `title` is held back from the browser. */
 interface Held {
   title: string | null;
-  /** The label lent to an element whose title was its only name (a button that is just an icon). */
-  lent: string | null;
+  /** Where a screen reader finds the title meanwhile: null when the element's own ARIA already said more than it. */
+  lent: "aria-label" | "aria-description" | null;
+}
+
+/** What the title was to a screen reader: the element's name when it has no other (just an icon), else its description. */
+function roleOfTitle(el: Element): Held["lent"] {
+  const named = el.hasAttribute("aria-label") || el.hasAttribute("aria-labelledby") || Boolean(el.textContent?.trim());
+  if (!named) return "aria-label";
+  return el.hasAttribute("aria-describedby") || el.hasAttribute("aria-description") ? null : "aria-description";
 }
 
 /**
@@ -31,10 +38,11 @@ interface Held {
  *
  * While the pointer is on an element, its title and those of the elements around it are blanked, which is what keeps
  * the browser's tooltip away (Safari looks past an empty title to the next one out, so one is not enough); each is
- * put back when the pointer leaves. A title that React changes under the pointer (a live score) is read again.
+ * put back when the pointer leaves. A title that React changes under the pointer (a live score) is read again, and a
+ * screen reader finds it in the element's ARIA meanwhile.
  *
  * Only a pointer that can rest on something gets one: a touch never shows a tooltip, as before. The box is for the
- * eye alone (`aria-hidden`): a screen reader has the title itself.
+ * eye alone (`aria-hidden`).
  */
 export function Tooltip() {
   const [tip, setTip] = useState<Tip | null>(null);
@@ -50,11 +58,11 @@ export function Tooltip() {
     let timer = 0;
 
     const titles = new MutationObserver((changes) => {
-      for (const el of new Set(changes.map((c) => c.target as Element))) {
+      for (const el of new Set(changes.filter((c) => c.attributeName === "title").map((c) => c.target as Element))) {
         const was = held.get(el);
         if (!was) continue;
-        was.title = el.getAttribute("title");
-        if (was.title) el.setAttribute("title", "");
+        giveBack(el, was);
+        hold(el);
       }
       titles.takeRecords(); // our own blanks
       if (shown) show();
@@ -78,17 +86,22 @@ export function Tooltip() {
 
     const hold = (el: Element) => {
       const title = el.getAttribute("title");
-      const nameless = !el.hasAttribute("aria-label") && !el.hasAttribute("aria-labelledby") && !el.textContent?.trim();
-      const lent = title && nameless ? title : null;
+      const lent = title ? roleOfTitle(el) : null;
       held.set(el, { title, lent });
-      if (lent) el.setAttribute("aria-label", lent);
-      if (title) el.setAttribute("title", "");
+      if (!title) return;
+      if (lent) el.setAttribute(lent, title);
+      el.setAttribute("title", "");
     };
 
-    const release = (el: Element, { title, lent }: Held) => {
+    /** Takes back what was lent, unless React has set its own there since. */
+    const giveBack = (el: Element, { title, lent }: Held) => {
+      if (lent && el.getAttribute(lent) === title) el.removeAttribute(lent);
+    };
+
+    const release = (el: Element, was: Held) => {
       held.delete(el);
-      if (title && el.getAttribute("title") === "") el.setAttribute("title", title);
-      if (lent && el.getAttribute("aria-label") === lent) el.removeAttribute("aria-label");
+      giveBack(el, was);
+      if (was.title && el.getAttribute("title") === "") el.setAttribute("title", was.title);
     };
 
     /** The pointer is on `target` now: hold every title around it, let go of the rest, and time the nearest one's tooltip. */
@@ -103,7 +116,7 @@ export function Tooltip() {
       for (const [el, was] of held) if (!chain.has(el)) release(el, was);
       for (const el of chain) {
         if (!held.has(el)) hold(el);
-        titles.observe(el, { attributeFilter: ["title"] });
+        titles.observe(el, { attributeFilter: ["title", "data-tip"] });
       }
 
       if (nearest === over) return;
