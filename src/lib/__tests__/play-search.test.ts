@@ -17,7 +17,7 @@ function play(over: Partial<GamePlay>): GamePlay {
   return {
     play_id: next, position: next * 10, period: 1, clock: "PT10M00.00S", kind: "2pt", team: "SAS", player_id: WEMBY,
     player: "V. Wembanyama", words: "misses 10-ft hook shot", note: null, made: false, points: 0, home_score: 0, away_score: 0,
-    players: [WEMBY], ...over,
+    players: [WEMBY], happened_at: null, ...over,
   };
 }
 

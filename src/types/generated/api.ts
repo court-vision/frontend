@@ -272,6 +272,8 @@ export interface GamePlay {
   away_score: number;
   /** Time left in the period (ISO 8601 duration) */
   clock: string;
+  /** When it happened, by the league's clock: puts several games' plays in one order (RFC 3339) */
+  happened_at: string | null;
   /** Home score after it */
   home_score: number;
   /**
@@ -5867,6 +5869,60 @@ export interface TerminalReadResp {
   timestamp: string | null;
 }
 
+export interface TerminalLogResp {
+  data: TerminalLog | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+export interface TerminalLog {
+  /** Newest first */
+  entries: TerminalLogEntry[];
+  /** false: ESPN's own list couldn't be read, so a move made in its app may be missing */
+  espn_read: boolean;
+  /** There are older ones since then */
+  more: boolean;
+  /** How far back it goes: 12/9 */
+  since: string;
+}
+
+/** One change made to the roster or a lineup, or tried. */
+export interface TerminalLogEntry {
+  /** When, on the reader's clock: Tue 5:12P */
+  at: string | null;
+  /**
+   * you, auto-lineup, late scratch, daily actions, scheduled pickup, stream lane, Dime or ESPN (its
+   * own app)
+   */
+  by: string;
+  /** The day it is for, when it wasn't made that day: Thu 12/24 */
+  day: string | null;
+  /** The same on every read: w812, p44, or ESPN's own for a move made there */
+  id: string;
+  moves: TerminalLogMove[];
+  /** It was made: ESPN took it; false: it was refused, failed or never ran */
+  ok: boolean;
+  /**
+   * Why it wasn't made, or what fell short: ESPN hadn't shown it yet, nobody was dropped, he was left
+   * on the bench
+   */
+  why: string | null;
+}
+
+/** One player of a change: who starts or sits, or who came and went. */
+export interface TerminalLogMove {
+  action: "start" | "bench" | "shift" | "add" | "drop";
+  /** A lineup move's: BE, UT, IR */
+  from_slot: string | null;
+  name: string;
+  nba_id: number | null;
+  to_slot: string | null;
+  /** The planner's reason: no game today */
+  why: string | null;
+}
+
 /**
  * `data`: who the macro names, as the shell reads it: `{"picks": [{"player": ..., "note": ...}],
  * "about": ...}`, each player as the shell names him (`name`, `team`, `pos`, `nbaId`, `espnId`,
@@ -5930,9 +5986,9 @@ export interface TerminalVerdict {
 
 /** A write the shell asks to plan. */
 export interface TerminalPlanReq {
-  /** The day the prompt is in, by index in the week; default today */
+  /** The day the prompt is in, by index in the week; default today. A chip is planned on its own day */
   day?: number | null;
-  op: OpAdd | OpAuto | OpOne | OpCancel | OpSwap;
+  op: OpAdd | OpAuto | OpOne | OpCancel | OpChip | OpMove | OpProtect | OpSwap;
   /** IANA time zone for tip times (America/Chicago); default ET */
   tz?: string | null;
 }
@@ -5965,6 +6021,35 @@ export interface OpCancel {
   kind: "cancel";
   /** The scheduled pickup's id */
   pickup: number;
+}
+
+/**
+ * Send a move Dime proposed: an AI desk chip that moves players on ESPN (an add / drop, a pickup for a
+ * later day, a day's lineup), planned on the chip's own day as the terminal's other writes are.
+ */
+export interface OpChip {
+  kind: "chip";
+  /** The chip's proposal_id */
+  proposal: number;
+}
+
+/** Put one of your players in the open spot named, where `start` takes the first he can play. */
+export interface OpMove {
+  kind: "move";
+  /** ESPN player id */
+  p: number;
+  /** The spot, as the roster shows it */
+  slot: "PG" | "SG" | "SF" | "PF" | "C" | "G" | "F" | "SG/SF" | "G/F" | "PF/C" | "F/C" | "UT" | "BE" | "IR";
+}
+
+/**
+ * The roster lock on one of your players: nothing drops him until it is lifted. ESPN has no part in
+ * it.
+ */
+export interface OpProtect {
+  kind: "protect" | "unprotect";
+  /** ESPN player id */
+  p: number;
 }
 
 /** Swap two of your players' slots. */
@@ -6036,8 +6121,11 @@ export interface TerminalMove {
   player: TerminalMovePlayer;
   /** Start Victor Wembanyama */
   title: string;
-  /** The terminal's command for it; none when no one command makes it */
-  write: "start" | "swap" | "add" | null;
+  /**
+   * The terminal's command for it (`auto`: with today's other lineup moves); none when nothing can
+   * make it yet
+   */
+  write: "start" | "bench" | "swap" | "add" | "ir" | "auto" | null;
 }
 
 export interface TerminalMovePlayer {
@@ -6056,6 +6144,25 @@ export interface TerminalWeekResp {
   message: string;
   status: ApiStatus;
   timestamp: string | null;
+}
+
+export interface TerminalWhereResp {
+  data: TerminalWhere | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+/** Who in the league has a player. */
+export interface TerminalWhere {
+  /** The fantasy team that has him */
+  holder: string | null;
+  nba_team: string | null;
+  place: "yours" | "taken" | "waivers" | "free";
+  player: TerminalMovePlayer;
+  /** On waivers: the day the claims are settled, Thu 12/24 */
+  until: string | null;
 }
 
 /** Response containing Yahoo OAuth authorization URL. */
@@ -7294,11 +7401,11 @@ export interface SampleTerminalMacroReq {
   tz?: string | null;
 }
 
-/** A write the terminal asks to plan on the sample. */
+/** A write the terminal asks to plan on the sample. The sample has no chips: Dime doesn't answer there. */
 export interface SampleTerminalPlanReq {
-  /** The day the prompt is in, by index in the week; default today */
+  /** The day the prompt is in, by index in the week; default today. A chip is planned on its own day */
   day?: number | null;
-  op: OpAdd | OpAuto | OpOne | OpCancel | OpSwap;
+  op: OpAdd | OpAuto | OpOne | OpCancel | OpMove | OpProtect | OpSwap;
   /** What was sent in the demo so far, oldest first */
   sent?: (SentCancel | SentLane | SentLineup | SentLineups | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
   /** IANA time zone for tip times (America/Chicago); default ET */
@@ -7316,7 +7423,10 @@ export interface SampleTerminalPlanResp {
 export interface SampleTerminalPlanData {
   /** What the write does, as the shell prints it (`Plan`), without an id: the sample keeps no plans */
   plan: { [key: string]: unknown };
-  /** What a `y` adds to `sent`: a lineup, lineups, roster, pickup or cancel_pickup send */
+  /**
+   * What a `y` adds to `sent`: a lineup, lineups, roster, pickup, cancel_pickup, protect or unprotect
+   * send
+   */
   sent: { [key: string]: unknown };
 }
 
@@ -7787,6 +7897,10 @@ export interface components {
     "WeekIncoming": WeekIncoming;
     "TeamWeekResp": TeamWeekResp;
     "TerminalReadResp": TerminalReadResp;
+    "TerminalLogResp": TerminalLogResp;
+    "TerminalLog": TerminalLog;
+    "TerminalLogEntry": TerminalLogEntry;
+    "TerminalLogMove": TerminalLogMove;
     "TerminalMacroResp": TerminalMacroResp;
     "TerminalNewsResp": TerminalNewsResp;
     "TerminalNews": TerminalNews;
@@ -7798,6 +7912,9 @@ export interface components {
     "OpAuto": OpAuto;
     "OpOne": OpOne;
     "OpCancel": OpCancel;
+    "OpChip": OpChip;
+    "OpMove": OpMove;
+    "OpProtect": OpProtect;
     "OpSwap": OpSwap;
     "TerminalPlanResp": TerminalPlanResp;
     "TerminalPlanData": TerminalPlanData;
@@ -7808,6 +7925,8 @@ export interface components {
     "TerminalMove": TerminalMove;
     "TerminalMovePlayer": TerminalMovePlayer;
     "TerminalWeekResp": TerminalWeekResp;
+    "TerminalWhereResp": TerminalWhereResp;
+    "TerminalWhere": TerminalWhere;
     "YahooAuthUrlResponse": YahooAuthUrlResponse;
     "YahooLeaguesResponse": YahooLeaguesResponse;
     "YahooLeagueResponse": YahooLeagueResponse;
@@ -9434,6 +9553,20 @@ export interface routes {
     answers: TerminalReadResp;
   };
   /**
+   * The changes made to the roster and the lineups in the last two weeks, newest first: by you, by an
+   * automation, by Dime, or on ESPN itself. `ok` is false for one ESPN refused or that never ran.
+   */
+  "GET /v1/internal/terminal/{team_id}/log": {
+    query: {
+      /** How many changes; default 12 */
+      n?: number;
+      /** IANA time zone for times (America/Chicago); default ET */
+      tz?: string;
+    };
+    takes: undefined;
+    answers: TerminalLogResp;
+  };
+  /**
    * Who one of the terminal's macros names on the team's week as ESPN holds it, each with a note: the
    * best free agents by what each adds to the week (`fa`, from `day` when a pickup can be scheduled
    * for it), the cheapest player who can be dropped now (`worst`), your players ruled out (`out`),
@@ -9569,6 +9702,20 @@ export interface routes {
     };
     takes: undefined;
     answers: TerminalWeekResp;
+  };
+  /**
+   * Who in the team's league has a player: the team, or nobody (free to add, or on waivers). ESPN
+   * leagues only.
+   */
+  "GET /v1/internal/terminal/{team_id}/whereis": {
+    query: {
+      /** NBA player id */
+      player?: number;
+      /** ESPN player id */
+      espn_id?: number;
+    };
+    takes: undefined;
+    answers: TerminalWhereResp;
   };
   /**
    * Initiate Yahoo OAuth flow. Returns the Yahoo authorization URL that the frontend should redirect
