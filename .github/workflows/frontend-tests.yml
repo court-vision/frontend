@@ -58,6 +58,20 @@ jobs:
           bun run generate:api --published
           bun run typecheck
 
+  # Who reads which message is found in the readers' code, for the ops dashboard's Messages page.
+  messages:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Say which messages the app uses
+        uses: court-vision/typestry/uses@ba7effcf59a3688f639ba2e7232d5081cee059cf
+        with:
+          reader: frontend
+          key: ${{ secrets.TYPESTRY_DEPLOY_KEY }}
+
   # A full production build on every PR: `tsc --noEmit` misses Next-specific
   # failures (RSC boundary violations, route typing), and Vercel only builds
   # after merge — this is the pre-merge gate.

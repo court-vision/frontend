@@ -5827,6 +5827,15 @@ export interface TeamWeekResp {
   timestamp: string | null;
 }
 
+/** `data`: what the command prints, as `typestry.features.TerminalRead` has it. */
+export interface TerminalReadResp {
+  data: { [key: string]: unknown } | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
 /**
  * `data`: who the macro names, as the shell reads it: `{"picks": [{"player": ..., "note": ...}],
  * "about": ...}`, each player as the shell names him (`name`, `team`, `pos`, `nbaId`, `espnId`,
@@ -5839,6 +5848,157 @@ export interface TerminalMacroResp {
   message: string;
   status: ApiStatus;
   timestamp: string | null;
+}
+
+export interface TerminalNewsResp {
+  data: TerminalNews | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+export interface TerminalNews {
+  items: TerminalNewsItem[];
+  /** Whose news; none for a roster's or the league's */
+  player: TerminalNewsPlayer | null;
+  verdict: TerminalVerdict | null;
+}
+
+export interface TerminalNewsItem {
+  /** When it was published, on the reader's clock */
+  at: string | null;
+  /** One player's news only */
+  body: string | null;
+  headline: string;
+  kind: string;
+  players: TerminalNewsPlayer[];
+  source: string;
+  url: string | null;
+}
+
+export interface TerminalNewsPlayer {
+  name: string;
+  nba_id: number | null;
+}
+
+/** Whether a player plays his next game. */
+export interface TerminalVerdict {
+  /** When he is expected back: 12/28 */
+  back: string | null;
+  /** The game it is about: Wed 12/23 */
+  day: string | null;
+  /** When it last changed, on the reader's clock */
+  since: string | null;
+  /** Who decided it: the NBA injury report */
+  source: string | null;
+  why: string | null;
+  /** out, doubtful, questionable, day to day, probable or available */
+  word: string;
+}
+
+/** A write the shell asks to plan. */
+export interface TerminalPlanReq {
+  /** The day the prompt is in, by index in the week; default today */
+  day?: number | null;
+  op: OpAdd | OpOne | OpSwap;
+  /** IANA time zone for tip times (America/Chicago); default ET */
+  tz?: string | null;
+}
+
+/** Pick up a free agent, into an open spot or in place of one of your players. */
+export interface OpAdd {
+  /** Who leaves for him; null: an open spot */
+  drop?: number | null;
+  /** The free agent's ESPN player id */
+  fa: number;
+  kind: "add";
+}
+
+/** Start one of your players, bench him or drop him. */
+export interface OpOne {
+  kind: "start" | "bench" | "drop";
+  /** ESPN player id */
+  p: number;
+}
+
+/** Swap two of your players' slots. */
+export interface OpSwap {
+  /** ESPN player id */
+  a: number;
+  /** ESPN player id */
+  b: number;
+  kind: "swap";
+}
+
+/** `data`: the plan, kept for its send for 15 minutes. */
+export interface TerminalPlanResp {
+  data: TerminalPlanData | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+export interface TerminalPlanData {
+  /** What the write does, as the shell prints it (`Plan`); its `id` names it to the send */
+  plan: { [key: string]: unknown };
+}
+
+export interface TerminalSentResp {
+  data: TerminalSent | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+/** How a send went: made (`ok`), or not made and why. */
+export interface TerminalSent {
+  message: string;
+  /** How long the send took, in milliseconds */
+  ms: number;
+  ok: boolean;
+}
+
+export interface TerminalTodayResp {
+  data: TerminalToday | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+export interface TerminalToday {
+  /** Why no pickup is offered, when it is the league's adds */
+  adds_blocked: string | null;
+  /** Wed 12/23 */
+  day: string | null;
+  /** Bench players with a game today and no spot to play it in */
+  idle: string[];
+  moves: TerminalMove[];
+  /** The free agents couldn't be read, so no pickup was looked for */
+  no_pool: boolean;
+}
+
+/** One of today's moves, as the app words it, and the write that makes it. */
+export interface TerminalMove {
+  /** Why, its times on the reader's clock */
+  detail: string | null;
+  kind: "start" | "scratch" | "ir_in" | "ir_out" | "add" | "add_drop";
+  /** Who he trades spots with (`swap`), or who is dropped for him (`add`) */
+  other: TerminalMovePlayer | null;
+  player: TerminalMovePlayer;
+  /** Start Victor Wembanyama */
+  title: string;
+  /** The terminal's command for it; none when no one command makes it */
+  write: "start" | "swap" | "add" | null;
+}
+
+export interface TerminalMovePlayer {
+  espn_id: number;
+  name: string;
+  nba_id: number | null;
 }
 
 /**
@@ -7062,6 +7222,19 @@ export interface SampleLaneReq {
   sent?: (SentCancel | SentLane | SentLineup | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
 }
 
+/** One read of the sample team, with what each command takes. */
+export interface SampleReadReq {
+  day?: number | null;
+  n?: number | null;
+  pos?: string | null;
+  /** What was sent in the demo so far, oldest first */
+  sent?: (SentCancel | SentLane | SentLineup | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
+  status?: "waivers" | "free" | null;
+  them?: boolean;
+  tz?: string | null;
+  when?: string | null;
+}
+
 /** Every type by the name the API gives it. */
 export interface components {
   schemas: {
@@ -7503,7 +7676,25 @@ export interface components {
     "WeekLeave": WeekLeave;
     "WeekIncoming": WeekIncoming;
     "TeamWeekResp": TeamWeekResp;
+    "TerminalReadResp": TerminalReadResp;
     "TerminalMacroResp": TerminalMacroResp;
+    "TerminalNewsResp": TerminalNewsResp;
+    "TerminalNews": TerminalNews;
+    "TerminalNewsItem": TerminalNewsItem;
+    "TerminalNewsPlayer": TerminalNewsPlayer;
+    "TerminalVerdict": TerminalVerdict;
+    "TerminalPlanReq": TerminalPlanReq;
+    "OpAdd": OpAdd;
+    "OpOne": OpOne;
+    "OpSwap": OpSwap;
+    "TerminalPlanResp": TerminalPlanResp;
+    "TerminalPlanData": TerminalPlanData;
+    "TerminalSentResp": TerminalSentResp;
+    "TerminalSent": TerminalSent;
+    "TerminalTodayResp": TerminalTodayResp;
+    "TerminalToday": TerminalToday;
+    "TerminalMove": TerminalMove;
+    "TerminalMovePlayer": TerminalMovePlayer;
     "TerminalWeekResp": TerminalWeekResp;
     "YahooAuthUrlResponse": YahooAuthUrlResponse;
     "YahooLeaguesResponse": YahooLeaguesResponse;
@@ -7602,6 +7793,7 @@ export interface components {
     "SampleDeskData": SampleDeskData;
     "SampleMarketReq": SampleMarketReq;
     "SampleLaneReq": SampleLaneReq;
+    "SampleReadReq": SampleReadReq;
   };
 }
 
@@ -9073,6 +9265,40 @@ export interface routes {
     answers: TeamWeekResp;
   };
   /**
+   * The free agents by what each adds to the projected week, with the cheapest player to lose given up
+   * when the roster is full. With `day`, only those who play it, by what each adds to it.
+   */
+  "GET /v1/internal/terminal/{team_id}/fa": {
+    query: {
+      /** A day of the week, by index */
+      day?: number;
+      /** C, G, PG/SF: any of the positions named */
+      pos?: string;
+      /** How many; default 15 */
+      n?: number;
+      /** Only those on waivers, or only those free to add */
+      status?: "waivers" | "free";
+      /** IANA time zone for times (America/Chicago); default ET */
+      tz?: string;
+    };
+    takes: undefined;
+    answers: TerminalReadResp;
+  };
+  /**
+   * A night's games, each with who of the team's matchup plays in it when the night is one of the
+   * week's. A night it can't read is a 400 NIGHT_INVALID.
+   */
+  "GET /v1/internal/terminal/{team_id}/games": {
+    query: {
+      /** today, tomorrow, yesterday, a weekday, 12/25 or 2026-12-25 */
+      when?: string;
+      /** IANA time zone for times (America/Chicago); default ET */
+      tz?: string;
+    };
+    takes: undefined;
+    answers: TerminalReadResp;
+  };
+  /**
    * Who one of the terminal's macros names on the team's week as ESPN holds it, each with a note: the
    * best free agents by what each adds to the week (`fa`, from `day` when a pickup can be scheduled
    * for it), the cheapest player who can be dropped now (`worst`), your players ruled out (`out`),
@@ -9094,14 +9320,116 @@ export interface routes {
     answers: TerminalMacroResp;
   };
   /**
+   * The score and the projected finish, a category league's categories and record, the chance to win
+   * (`chance`, null when it can't be told) and one day spot against spot (`day`; today without one).
+   * `age` is how many seconds ago the scores were read.
+   */
+  "GET /v1/internal/terminal/{team_id}/matchup": {
+    query: {
+      /** A day of the week, by index */
+      day?: number;
+      /** IANA time zone for times (America/Chicago); default ET */
+      tz?: string;
+    };
+    takes: undefined;
+    answers: TerminalReadResp;
+  };
+  /** One player's verdict and latest news items, or without one the latest on the roster. */
+  "GET /v1/internal/terminal/{team_id}/news": {
+    query: {
+      /** NBA player id */
+      player?: number;
+      /** ESPN player id, without an NBA one */
+      espn_id?: number;
+      /** How many items; default 10 */
+      n?: number;
+      /** IANA time zone for times (America/Chicago); default ET */
+      tz?: string;
+    };
+    takes: undefined;
+    answers: TerminalNewsResp;
+  };
+  /** The pickups scheduled for later days, what became of the last week's, and the adds left. */
+  "GET /v1/internal/terminal/{team_id}/pickups": {
+    query: {
+      /** IANA time zone for times (America/Chicago); default ET */
+      tz?: string;
+    };
+    takes: undefined;
+    answers: TerminalReadResp;
+  };
+  /**
+   * What one of the terminal's writes would do on the team's week as ESPN holds it, as the shell
+   * prints it above `Send to ESPN? [y/N]`: `swap` two players' slots, `start` or `bench` one on the
+   * day, `drop` one, `add` a free agent (for an open spot or in place of one of yours; on a later day
+   * the prompt is in, a pickup scheduled for that day). Nothing is sent: the plan is kept for 15
+   * minutes under its `id` for the send. Reads today's lineup from ESPN again; `add` reads the
+   * market's search too. A write the week can't take is a 400 TERMINAL_PLAN_REFUSED with the reason as
+   * the message; a day the week doesn't have a 400 WEEK_BAD_ASK, a time zone that isn't one a 400
+   * TZ_INVALID.
+   */
+  "POST /v1/internal/terminal/{team_id}/plans": {
+    query: undefined;
+    takes: TerminalPlanReq;
+    answers: TerminalPlanResp;
+  };
+  /** Let go of a plan that won't be sent. The same answer whether it was kept or not. */
+  "DELETE /v1/internal/terminal/{team_id}/plans/{plan_id}": {
+    query: undefined;
+    takes: undefined;
+    answers: BaseResponse;
+  };
+  /**
+   * Send a plan to ESPN, once. Its write is planned again on the week read now and made only when it
+   * comes out the same (a lineup that moved since sends nothing), through the Week desk's own write
+   * paths. Whether it was made is `ok`, with the sentence the shell prints: a refusal, ESPN's or ours,
+   * is `ok` false, never an error status. A plan that is gone (expired, sent, forgotten, or not yours)
+   * is a 404 TERMINAL_PLAN_GONE.
+   */
+  "POST /v1/internal/terminal/{team_id}/plans/{plan_id}/send": {
+    query: undefined;
+    takes: undefined;
+    answers: TerminalSentResp;
+  };
+  /**
+   * A side's players in lineup order: each day's game, what each is worth a game, his health and what
+   * is up with him (protected, streamed, leaving for a scheduled pickup).
+   */
+  "GET /v1/internal/terminal/{team_id}/roster": {
+    query: {
+      /** The opponent's */
+      them?: boolean;
+      /** IANA time zone for times (America/Chicago); default ET */
+      tz?: string;
+    };
+    takes: undefined;
+    answers: TerminalReadResp;
+  };
+  /**
+   * Today's moves, as the Week desk lists them (`GET /teams/{team_id}/actions`), each with the
+   * terminal command that makes it.
+   */
+  "GET /v1/internal/terminal/{team_id}/today": {
+    query: {
+      /** IANA time zone for times (America/Chicago); default ET */
+      tz?: string;
+    };
+    takes: undefined;
+    answers: TerminalTodayResp;
+  };
+  /**
    * The terminal's layout of the team's week as ESPN holds it (`TeamWeek`): its days, both sides'
-   * totals and each player's cells, what `ls` prints in the pane and in `cv`. A time zone that isn't
-   * one is a 400 TZ_INVALID.
+   * totals and each player's cells, what `ls` prints in the pane and in `cv`. With `market`, the free
+   * agents the market lists for the week are among its players (`marketReady`), for an `add` to name;
+   * they are the market's search, kept for five minutes. A time zone that isn't one is a 400
+   * TZ_INVALID.
    */
   "GET /v1/internal/terminal/{team_id}/week": {
     query: {
       /** IANA time zone for tip times (America/Chicago); default ET */
       tz?: string;
+      /** Also name the free agents the market lists for the week */
+      market?: boolean;
     };
     takes: undefined;
     answers: TerminalWeekResp;
@@ -9515,6 +9843,32 @@ export interface routes {
     takes: undefined;
     answers: NBATeamStatsResp;
   };
+  /** A night's games, tips in the reader's zone. A night it can't read is a 400 NIGHT_INVALID. */
+  "GET /v1/terminal/games": {
+    query: {
+      /** today, tomorrow, yesterday, a weekday, 12/25 or 2026-12-25 */
+      when?: string;
+      /** IANA time zone for times (America/Chicago); default ET */
+      tz?: string;
+    };
+    takes: undefined;
+    answers: TerminalReadResp;
+  };
+  /** One player's verdict and latest news items, or without one the league's latest. */
+  "GET /v1/terminal/news": {
+    query: {
+      /** NBA player id */
+      player?: number;
+      /** ESPN player id, without an NBA one */
+      espn_id?: number;
+      /** How many items; default 10 */
+      n?: number;
+      /** IANA time zone for times (America/Chicago); default ET */
+      tz?: string;
+    };
+    takes: undefined;
+    answers: TerminalNewsResp;
+  };
   /** What never changes about the sample: its breakouts, each team's games and the finished weeks. */
   "GET /v1/week/sample": {
     query: undefined;
@@ -9548,5 +9902,14 @@ export interface routes {
     query: undefined;
     takes: SampleLaneReq;
     answers: StreamLanePlanResp;
+  };
+  /**
+   * What the terminal's `today`, `matchup`, `fa`, `roster`, `games` and `pickups` read of the sample
+   * team, as `GET /terminal/{team_id}/{what}` answers a real team's.
+   */
+  "POST /v1/week/sample/terminal/{what}": {
+    query: undefined;
+    takes?: SampleReadReq | null;
+    answers: TerminalReadResp;
   };
 }
