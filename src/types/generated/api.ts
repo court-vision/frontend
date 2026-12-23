@@ -3486,7 +3486,7 @@ export interface components {
         };
         /**
          * ActSent
-         * @description What a send made: those days' moves, those drops, the add with the drop it rode on.
+         * @description What a send made: those days' moves, those drops (the one an add rode on among them), the add.
          */
         ActSent: {
             /**
@@ -14170,7 +14170,7 @@ export interface components {
             protected: number[];
             /**
              * Read At
-             * @description When the week was last read from the provider, epoch ms
+             * @description When the week's scores were last read, epoch ms (each board has its own `fetched_at`)
              */
             read_at: number;
             /**
@@ -15977,7 +15977,7 @@ export interface components {
             playing: boolean;
             /**
              * Read At
-             * @description When the week was last read from the provider, epoch ms
+             * @description When the week's scores were last read, epoch ms (each board has its own `fetched_at`)
              */
             read_at: number;
             /**

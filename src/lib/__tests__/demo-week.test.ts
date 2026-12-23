@@ -1,0 +1,59 @@
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { demoSend, useDemoWeek } from "@/components/week/useDemoWeek";
+import { apiClient } from "@/lib/api";
+import { DEMO_ROSTER, DEMO_STREAMERS, DEMO_TODAY, demoSource, demoTransact } from "@/lib/week-demo";
+import type { SampleDeskData, SampleSent } from "@/types/week-desk";
+
+const START = useDemoWeek.getState();
+const WEMBY = 1, DANIELS = 2, POELTL = 3;
+const protect = (player: number): SampleSent => ({ do: "protect", player });
+
+/** The demo's server: protects everyone sent, `slow` ones last, and refuses `refused`. */
+function server({ slow, refused }: { slow?: number; refused?: number } = {}) {
+  return spyOn(apiClient, "getSampleDesk").mockImplementation(async ({ sent }) => {
+    const players = sent.flatMap((s) => (s.do === "protect" ? [s.player] : []));
+    const last = players.at(-1);
+    await new Promise((r) => setTimeout(r, last === slow ? 20 : 0));
+    if (last === refused) throw new Error("He isn't on the roster");
+    return { pickups: { pending: [], recent: [] }, lanes: { open: [], recent: [] }, protected: players } as unknown as SampleDeskData;
+  });
+}
+
+afterEach(() => useDemoWeek.setState(START, true));
+
+describe("sending in the demo", () => {
+  let api: ReturnType<typeof server>;
+  afterEach(() => api.mockRestore());
+
+  test("two at once are both kept, in the order they were sent, however long the first takes", async () => {
+    api = server({ slow: WEMBY });
+    await Promise.all([demoSend(protect(WEMBY)), demoSend(protect(DANIELS))]);
+    expect(useDemoWeek.getState().sent).toEqual([protect(WEMBY), protect(DANIELS)]);
+    expect([...useDemoWeek.getState().protectedIds]).toEqual([WEMBY, DANIELS]);
+    expect(api.mock.calls.map(([body]) => body.sent.length)).toEqual([1, 2]);
+  });
+
+  test("one the server refuses isn't kept, and the next goes without it", async () => {
+    api = server({ refused: DANIELS });
+    const refused = demoSend(protect(DANIELS)).catch((e: Error) => e.message);
+    await demoSend(protect(POELTL));
+    expect(await refused).toBe("He isn't on the roster");
+    expect(useDemoWeek.getState().sent).toEqual([protect(POELTL)]);
+  });
+});
+
+describe("the demo's roster", () => {
+  test("a move counts from tomorrow: tonight he plays on, and his points stay", () => {
+    const id = (name: string) => [...DEMO_ROSTER, ...DEMO_STREAMERS.map((f) => ({ id: f.player_id, name: f.name }))].find((p) => p.name === name)!.id;
+    const [jokic, camara] = [id("Nikola Jokić"), id("Toumani Camara")];
+    const roster = demoTransact(demoTransact(DEMO_ROSTER, null, jokic), camara, null);
+    const [before, after] = [demoSource(), demoSource(roster)];
+    expect(after.you.current).toBe(before.you.current);
+    expect(after.mine.some((p) => p.id === jokic)).toBe(true);
+    expect(after.onRoster!.map((day) => day && [day.has(jokic), day.has(camara)]).slice(0, 3)).toEqual([null, [true, false], [false, true]]);
+    const [arriving] = after.arriving!;
+    expect(arriving.id).toBe(camara);
+    expect(arriving.games.slice(0, DEMO_TODAY + 1)).toEqual([null, null]);
+    expect(arriving.games.some(Boolean)).toBe(true);
+  });
+});

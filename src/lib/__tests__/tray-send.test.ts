@@ -72,7 +72,7 @@ function espn(tray: DeskTrayDay[], over: { choices?: Partial<WeekChoices>; addsF
         log.push(`lineup ${day} on ${against.roster_version}: ${moves.map((m) => `${m.player_id}>${m.to_slot_id}`).join(" ")}`);
         const blocker = over.needs?.[day];
         if (over.fail === day || (blocker != null && !gone.has(blocker)))
-          throw new ApiError({ status: 422, code: ROSTER_MOVE_INVALID, message: "Can't", data: { errors: [{ message: "No open spot" }] } });
+          throw new ApiError({ status: 422, code: ROSTER_MOVE_INVALID, message: "Can't", data: { errors: [over.fail === day ? { code: "LOCKED", message: "His game has started" } : { code: "CAPACITY", message: "No open spot" }] } });
         moves.forEach((m) => slots.set(m.player_id, m.to_slot_id));
         version++;
         return { lineup: board(day), verified: true } as SentDay;
@@ -137,7 +137,12 @@ describe("a refusal", () => {
 
   test("a refused day stops the send with ESPN's reason, and names the day", async () => {
     const s = espn([column(0, { moves: swap(WEMBY, DANIELS) }), column(1, { moves: [{ player: named(HUFF), from: BE, to: UT, role: "start" }] })], { fail: 0 });
-    expect(await s.send()).toMatchObject({ days: [], dayErrors: { 0: "No open spot" }, refused: "Mon 11/9", clean: false });
+    expect(await s.send()).toMatchObject({ days: [], dayErrors: { 0: "His game has started" }, refused: "Mon 11/9", clean: false });
+  });
+
+  test("so does one a refused drop has nothing to do with", async () => {
+    const s = espn([column(0, { drops: [named(POELTL)], moves: swap(WEMBY, DANIELS) }), column(1, { moves: swap(WEMBY, DANIELS) })], { refuse: [POELTL], fail: 0 });
+    expect(await s.send()).toMatchObject({ days: [], dayErrors: { 0: "His game has started" }, refused: "Mon 11/9" });
   });
 
   test("an add the tray says can't be made isn't sent", async () => {
@@ -148,6 +153,14 @@ describe("a refusal", () => {
 });
 
 describe("what the desk lets go of", () => {
+  test("an add names the drop it rode on, not another that was refused", async () => {
+    const riding = () => adding({ drop: named(HUFF), rides: true });
+    const s = espn([column(0, { drops: [named(POELTL)], add: riding() })], { refuse: [POELTL] });
+    expect(await s.send()).toMatchObject({ drops: [HUFF], add: true, dropErrors: { [POELTL]: "ESPN refused it" }, clean: false });
+    const refused = espn([column(0, { add: riding() })], { refuse: [CAMARA] });
+    expect(await refused.send()).toMatchObject({ drops: [], add: false });
+  });
+
   test("a held day ESPN already had as planned keeps its plan", async () => {
     const asIs: DeskTrayDay["moves"] = [{ player: named(DANIELS), from: BE, to: C, role: "start" }];
     const held = espn([column(1, { moves: asIs })], { choices: { held: [1] } });

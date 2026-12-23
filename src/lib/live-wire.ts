@@ -6,11 +6,14 @@
  * cmd/live-wire), which streams what changed to every open tab as server-sent
  * events. One stream per tab, opened while a screen that shows live stats is
  * up and the pipeline is writing (the same moments the 15 s beat would run:
- * `liveReadMs`), closed when the tab is hidden:
+ * `liveReadMs`), closed when the tab is hidden. Every event carries a sheet:
  *
- *   snapshot  on connect, and on a new night: the whole sheet;
+ *   snapshot  on connect, and on a new night: the whole of it;
  *   lines     after a run that changed something: only what changed, whole;
  *   final     a game that went final on that run.
+ *
+ * The sheet's types are generated from the data-platform's own models, which
+ * write it (typestry). To change one, change it there and pin the new commit.
  *
  * What a push does:
  *
@@ -31,6 +34,7 @@
  * and nothing here changes how anything reads.
  */
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import type { LiveSheet, LiveSheetGame, LiveSheetLine } from "typestry/data-platform";
 import { getTodayDate } from "@/lib/nba-date";
 import type { GamesOnDateData } from "@/types/games";
 import type { LivePlayerData } from "@/types/live";
@@ -44,27 +48,6 @@ export const LIVE_WIRE_URL = (process.env.NEXT_PUBLIC_LIVE_WIRE_URL ?? "").trim(
 export const WIRE_GRACE = 5_000;
 /** A stream the wire refused (the browser does not retry those) is asked for again after this. */
 export const WIRE_RETRY = 30_000;
-
-/** One game as the live run left it (its newest score snapshot). */
-export interface WireGame {
-  game_id: string;
-  home_team: string;
-  away_team: string;
-  home_score: number;
-  away_score: number;
-  period: number | null;
-  game_clock: string | null;
-  game_status: number; // 1 scheduled, 2 in progress, 3 final
-  captured_at: string | null;
-}
-
-/** The night as a live run left it; on a `lines` event, only what changed. */
-export interface WireSheet {
-  game_date: string;
-  written_at: string | null;
-  games: WireGame[];
-  lines: LivePlayerData[];
-}
 
 // The caches the pushes write. They are the hooks' own keys (useScout's live
 // leaders, useGames' gamesKeys.onDate, useMatchup's matchupKeys.live), spelled
@@ -83,10 +66,10 @@ export interface LeadersData {
   liveAgeMs: number | null;
 }
 
-const lineKey = (l: LivePlayerData) => `${l.game_id}|${l.player_id}`;
+const lineKey = (l: LiveSheetLine) => `${l.game_id}|${l.player_id}`;
 
 /** A sheet with a `lines` event's games and lines put over it (null without a sheet to put them on). */
-export function mergeSheet(held: WireSheet | null, change: WireSheet): WireSheet | null {
+export function mergeSheet(held: LiveSheet | null, change: LiveSheet): LiveSheet | null {
   if (!held || held.game_date !== change.game_date) return null;
   const games = new Map(held.games.map((g) => [g.game_id, g]));
   for (const g of change.games) games.set(g.game_id, g);
@@ -96,15 +79,15 @@ export function mergeSheet(held: WireSheet | null, change: WireSheet): WireSheet
 }
 
 /** Every stamp moves on every run: two lines are the same when all else is. */
-function sameLine(a: LivePlayerData, b: LivePlayerData): boolean {
-  for (const k of Object.keys(a) as (keyof LivePlayerData)[]) {
+function sameLine(a: LiveSheetLine, b: LiveSheetLine): boolean {
+  for (const k of Object.keys(a) as (keyof LiveSheetLine)[]) {
     if (k !== "last_updated" && a[k] !== b[k]) return false;
   }
   return true;
 }
 
 /** The lines of `next` that are new or differ from `prev` (a snapshot after a gap). */
-export function changedLines(prev: WireSheet | null, next: WireSheet): LivePlayerData[] {
+export function changedLines(prev: LiveSheet | null, next: LiveSheet): LiveSheetLine[] {
   if (!prev || prev.game_date !== next.game_date) return [];
   const before = new Map(prev.lines.map((l) => [lineKey(l), l]));
   return next.lines.filter((l) => {
@@ -114,7 +97,7 @@ export function changedLines(prev: WireSheet | null, next: WireSheet): LivePlaye
 }
 
 /** Scout's live leaders from the sheet: every line, most points first. */
-export function leadersFrom(sheet: WireSheet): LeadersData {
+export function leadersFrom(sheet: LiveSheet): LeadersData {
   return { gameDate: sheet.game_date, players: [...sheet.lines].sort((a, b) => b.fpts - a.fpts), liveAgeMs: 0 };
 }
 
@@ -130,7 +113,7 @@ const matchKey = (away: string, home: string) => `${away}@${home}`;
  * A listed game without an NBA id is found by its teams (as GameSheet finds
  * one) and takes the pushed game's id. The same object when nothing on it changed.
  */
-export function patchSlate(slate: GamesOnDateData, games: WireGame[]): GamesOnDateData {
+export function patchSlate(slate: GamesOnDateData, games: LiveSheetGame[]): GamesOnDateData {
   const pushed = new Map(games.map((g) => [g.game_id, g]));
   const byTeams = new Map(games.map((g) => [matchKey(g.away_team, g.home_team), g]));
   let changed = false;
@@ -154,7 +137,7 @@ export function patchSlate(slate: GamesOnDateData, games: WireGame[]): GamesOnDa
 }
 
 /** Whether a pushed line is one of this matchup's players (either side). */
-export function matchupTouched(live: LiveMatchupData | undefined, lines: LivePlayerData[]): boolean {
+export function matchupTouched(live: LiveMatchupData | undefined, lines: LiveSheetLine[]): boolean {
   if (!live || lines.length === 0) return false;
   const nba = new Set(lines.map((l) => l.player_id));
   const espn = new Set(lines.flatMap((l) => (l.espn_id == null ? [] : [l.espn_id])));
@@ -198,11 +181,11 @@ const CLOSED = 2; // EventSource.CLOSED: the browser gave up on it
 export class LiveWire {
   private demand = 0;
   private source: WireSource | null = null;
-  private sheet: WireSheet | null = null;
+  private sheet: LiveSheet | null = null;
   // The sheet a closed stream left (the tab was hidden): what the next stream's
   // first snapshot is compared with, so the lines that moved meanwhile still
   // refresh their matchups. Not a sheet to be live on.
-  private baseline: WireSheet | null = null;
+  private baseline: LiveSheet | null = null;
   private grace: unknown = null;
 
   constructor(private readonly deps: WireDeps) {}
@@ -284,9 +267,9 @@ export class LiveWire {
     void client.refetchQueries({ queryKey: WEEKS_KEY, type: "active", predicate: (q) => isDesk(q.queryKey) });
   }
 
-  private parse(data: string): WireSheet | null {
+  private parse(data: string): LiveSheet | null {
     try {
-      const s = JSON.parse(data) as WireSheet;
+      const s = JSON.parse(data) as LiveSheet;
       return s && typeof s.game_date === "string" ? { ...s, games: s.games ?? [], lines: s.lines ?? [] } : null;
     } catch {
       return null;
@@ -322,7 +305,7 @@ export class LiveWire {
   // Each updater returns undefined when it has nothing to write: any write,
   // even of the same data, restarts that query's polling timer, and a query
   // the push can't fill must keep polling.
-  private write(sheet: WireSheet, games: WireGame[], lines: LivePlayerData[]): void {
+  private write(sheet: LiveSheet, games: LiveSheetGame[], lines: LiveSheetLine[]): void {
     const { client } = this.deps;
     client.setQueryData<LeadersData>(LEADERS_KEY, (old) =>
       old && old.gameDate === sheet.game_date ? leadersFrom(sheet) : undefined
@@ -342,8 +325,19 @@ export class LiveWire {
       }
     }
     for (const [queryKey, desk] of client.getQueriesData<WeekDeskData | null>({ queryKey: WEEKS_KEY, predicate: (q) => isDesk(q.queryKey) })) {
-      if (deskTouched(desk, sheet.game_date, lines)) void client.refetchQueries({ queryKey, exact: true, type: "active" });
+      if (deskTouched(desk, sheet.game_date, lines)) this.readDesk(queryKey);
     }
+  }
+
+  /**
+   * A desk's read can be of its whole week, longer than pushes are apart. One already out is let
+   * finish, not started over, and followed by another: it may have left before the pushed lines.
+   */
+  private readDesk(queryKey: QueryKey): void {
+    const { client } = this.deps;
+    const read = () => client.refetchQueries({ queryKey, exact: true, type: "active" }, { cancelRefetch: false });
+    const out = client.isFetching({ queryKey, exact: true }) > 0;
+    void read().then(() => (out ? read() : undefined));
   }
 }
 

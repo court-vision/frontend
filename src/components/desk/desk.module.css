@@ -18,6 +18,13 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* The terminal docked beside the desk takes the window's right edge: the frame makes room for it (never on a phone, Terminal.tsx). */
+@media (min-width: 768px) {
+  .root[data-terminal-side] {
+    padding-right: var(--terminal-side, 0px);
+  }
+}
+
 /*
  * Themes. Every desk color is a token, and a theme is one block of them keyed
  * by `data-theme` on an element carrying `.tokens`: the frame, and each swatch

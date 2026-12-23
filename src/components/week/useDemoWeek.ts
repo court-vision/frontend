@@ -11,6 +11,7 @@ import {
   demoBoard,
   demoPeriod,
   demoPlan,
+  demoRosterOn,
   demoSource,
   demoTransact,
 } from "@/lib/week-demo";
@@ -71,21 +72,29 @@ const noop = () => {};
 /** A day's board from the store as it stands now. */
 function boardFor(day: number, version: number | string): LineupState {
   const s = useDemoWeek.getState();
-  return demoBoard(s.roster, `demo-${version}-${day}`, day, demoAssignment(s.roster, s.edits, day), s.addsMade);
+  const roster = demoRosterOn(s.roster, day);
+  return demoBoard(roster, `demo-${version}-${day}`, day, demoAssignment(roster, s.edits, day), s.addsMade);
 }
+
+/** What is being sent in the demo: the next goes once it is in, on the week it left. */
+let demoLine: Promise<unknown> = Promise.resolve();
 
 /**
  * Send something in the demo: its server works the week out with it, and what it can't take (a day
  * played, a player already on the roster) rejects with the API's error and isn't kept.
  */
-export async function demoSend(what: SampleSent, then: (s: DemoWeekState) => Partial<DemoWeekState> = () => ({})): Promise<void> {
-  const sent = [...useDemoWeek.getState().sent, what];
-  const week = await apiClient.getSampleDesk({ choices: NO_CHOICES, sent });
-  useDemoWeek.setState((s) => ({
-    ...then(s),
-    sent,
-    ...(week ? { pickups: week.pickups.pending, lanes: week.lanes, protectedIds: new Set(week.protected) } : {}),
-  }));
+export function demoSend(what: SampleSent, then: (s: DemoWeekState) => Partial<DemoWeekState> = () => ({})): Promise<void> {
+  const run = demoLine.then(async () => {
+    const sent = [...useDemoWeek.getState().sent, what];
+    const week = await apiClient.getSampleDesk({ choices: NO_CHOICES, sent });
+    useDemoWeek.setState((s) => ({
+      ...then(s),
+      sent,
+      ...(week ? { pickups: week.pickups.pending, lanes: week.lanes, protectedIds: new Set(week.protected) } : {}),
+    }));
+  });
+  demoLine = run.catch(() => {});
+  return run;
 }
 
 const demoWrites = {

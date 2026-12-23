@@ -322,7 +322,7 @@
         "type": "object"
       },
       "ActSent": {
-        "description": "What a send made: those days' moves, those drops, the add with the drop it rode on.",
+        "description": "What a send made: those days' moves, those drops (the one an add rode on among them), the add.",
         "properties": {
           "add": {
             "default": false,
@@ -29532,7 +29532,7 @@
             "type": "array"
           },
           "read_at": {
-            "description": "When the week was last read from the provider, epoch ms",
+            "description": "When the week's scores were last read, epoch ms (each board has its own `fetched_at`)",
             "title": "Read At",
             "type": "integer"
           },
@@ -31143,7 +31143,7 @@
         "description": "A day's lineup moves, [player id, slot id] each. They hold for the later days too, up to one\nwith moves of its own.",
         "properties": {
           "day": {
-            "exclusiveMaximum": 14.0,
+            "exclusiveMaximum": 7.0,
             "minimum": 0.0,
             "title": "Day",
             "type": "integer"
@@ -31189,7 +31189,7 @@
             "type": "integer"
           },
           "day": {
-            "exclusiveMaximum": 14.0,
+            "exclusiveMaximum": 7.0,
             "minimum": 0.0,
             "title": "Day",
             "type": "integer"
@@ -34981,7 +34981,7 @@
             "type": "boolean"
           },
           "read_at": {
-            "description": "When the week was last read from the provider, epoch ms",
+            "description": "When the week's scores were last read, epoch ms (each board has its own `fetched_at`)",
             "title": "Read At",
             "type": "integer"
           },

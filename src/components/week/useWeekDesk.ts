@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { userMessage } from "@/lib/api-error";
 import { LIVE_TICK, pipelineWriting } from "@/lib/live-beat";
-import { NO_CHOICES, WeekDeskLink, type DeskIo } from "@/lib/week-desk-link";
+import { NO_CHOICES, WeekDeskLink, type DeskIo, type MarketAnswer } from "@/lib/week-desk-link";
 import { useLiveWire } from "@/hooks/useLiveWire";
 import type { WeekDeskData, WeekMarketAsk } from "@/types/week-desk";
 
@@ -34,7 +34,10 @@ export function useWeekDesk(io: DeskIo | null) {
   const data = query.data ?? null;
   // While box scores are written, a pushed line of one of its players reads it (src/lib/live-wire.ts).
   useLiveWire(query.isEnabled && !to.still && pipelineWriting(data?.live_age_ms, query.dataUpdatedAt));
-  useEffect(() => () => link.leave(), [link]);
+  useEffect(() => {
+    link.enter();
+    return () => link.leave();
+  }, [link]);
   const switched = useSyncExternalStore(link.watch, () => link.switched, () => link.switched);
   const agents = useSyncExternalStore(link.watch, () => link.agents, () => link.agents);
   const choices = data?.desk.choices ?? NO_CHOICES;
@@ -68,7 +71,7 @@ export interface MarketFailed {
 }
 
 export interface MarketRead {
-  data: Awaited<ReturnType<WeekDeskLink["market"]>>;
+  data: MarketAnswer | null;
   loading: boolean;
   failed: MarketFailed | null;
 }
@@ -92,7 +95,11 @@ export function useWeekMarket(desk: WeekDesk, key: QueryKey, ask: WeekMarketAsk 
     // Where the free agents would be, the desk says why there are none.
     meta: { toast: false },
   });
-  const { refetch } = query;
+  const { refetch, data: answer } = query;
+  // Kept from the desk's last visit, or this one's own: either way its free agents are known.
+  useEffect(() => {
+    if (answer) link.recall(answer);
+  }, [link, answer]);
   const again = useCallback(() => void refetch(), [refetch]);
   const why = query.isError && !query.data ? userMessage(query.error, "Couldn't weigh the free agents") : null;
   const failed = useMemo(() => (why ? { why, again } : null), [why, again]);

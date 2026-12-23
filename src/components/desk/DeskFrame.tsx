@@ -28,7 +28,7 @@ export function DeskFrame({ className, children }: { className?: string; childre
     void useDeskTheme.persist.rehydrate();
   }, []);
   return (
-    <div ref={setEl} className={`${dk.root} ${dk.tokens} ${className ?? ""}`} data-theme={theme}>
+    <div ref={setEl} className={`${dk.root} ${dk.tokens} ${className ?? ""}`} data-theme={theme} data-desk-root="">
       <PortalContext.Provider value={el}>{children}</PortalContext.Provider>
       {/* Keyed by theme, so switching to a theme with leaves plays its fall again. */}
       {themeLeaves(theme) ? <LeafFall key={theme} /> : null}
@@ -38,7 +38,8 @@ export function DeskFrame({ className, children }: { className?: string; childre
         theme={scheme}
         position="bottom-right"
         // A phone's frame ends in the desk tabs: the toasts stand above them (desk.module.css sets the room).
-        offset={{ top: 40, right: 40, bottom: "var(--desk-toast-bottom, 40px)", left: 40 }}
+        // The terminal beside the desk keeps its width clear of them (`--terminal-side`, Terminal.tsx).
+        offset={{ top: 40, right: "calc(40px + var(--terminal-side, 0px))", bottom: "var(--desk-toast-bottom, 40px)", left: 40 }}
         mobileOffset={{ top: 16, right: 16, bottom: "var(--desk-toast-bottom, 16px)", left: 16 }}
         gap={8}
         icons={{

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId } from "react";
+import { useEffect, useId, useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { MacroAnswer, MacroAsk, PlanAnswer, PlanOp, TeamWeek } from "@/lib/terminal-data";
@@ -79,6 +79,38 @@ export function terminalDropped(teamId: number, espnId: number) {
 
 export const TERMINAL_MIN_H = 120;
 export const TERMINAL_DEFAULT_H = 320;
+/** The side pane's least width: room for the widest table (stats, 56 columns) in its 12px cells. */
+export const TERMINAL_MIN_W = 420;
+/** Its width before any drag: about 80 columns. */
+export const TERMINAL_DEFAULT_W = 620;
+/** What the side pane leaves of the window beside it at least: a narrow desk. */
+export const TERMINAL_SIDE_ROOM = 480;
+/** A window narrower than both can't hold the pane beside the desk: it hangs under the desk instead. */
+const SIDE_FITS = `(min-width: ${TERMINAL_MIN_W + TERMINAL_SIDE_ROOM}px)`;
+
+function sideFits(): boolean {
+  return typeof window === "undefined" || window.matchMedia(SIDE_FITS).matches;
+}
+
+function onSideFits(change: () => void): () => void {
+  const query = window.matchMedia(SIDE_FITS);
+  query.addEventListener("change", change);
+  return () => query.removeEventListener("change", change);
+}
+
+/** Whether the window has room for the pane beside the desk (its least width and a narrow desk). */
+export function useSideFits(): boolean {
+  return useSyncExternalStore(onSideFits, sideFits, () => true);
+}
+
+/** Whether the pane shows beside the desk: docked there, and the window has room for it. */
+export function useTerminalSide(): boolean {
+  const right = useTerminal((s) => s.dock === "right");
+  return useSideFits() && right;
+}
+
+/** Where the pane sits: under the desk, hanging from the status line, or down the window's right edge. */
+export type TerminalDock = "bottom" | "right";
 /** Teams the pane keeps reading at once: the prompt's, and the last others a command named. */
 const READING_MAX = 3;
 
@@ -86,8 +118,12 @@ interface TerminalStore {
   open: boolean;
   /** The pane's height in px, as dragged. */
   height: number;
-  /** Full height: the pane takes the desk below the bar. */
+  /** Full height: the pane takes the desk below the bar (under the desk only). */
   full: boolean;
+  /** Under the desk, or down the right edge (the desk gets narrower). */
+  dock: TerminalDock;
+  /** The side pane's width in px, as dragged. */
+  width: number;
   /** The shell has the keyboard (the status line shows the terminal's keys). */
   focused: boolean;
   /** Bumped to put the keyboard in the shell. */
@@ -121,7 +157,10 @@ interface TerminalStore {
   setFocused: (focused: boolean) => void;
   setFocusNext: (focusNext: boolean) => void;
   setHeight: (height: number) => void;
+  /** Full height, under the desk; nothing beside it (the side pane is full height already). */
   toggleFull: () => void;
+  setDock: (dock: TerminalDock) => void;
+  setWidth: (width: number) => void;
   /** What the shell keeps for its next start. */
   keep: (kept: { history: string[]; cwd: string[] | null; dimeLast: Record<string, number> }) => void;
   /** The prompt moved: its team (if any) is read first from now on. */
@@ -148,6 +187,8 @@ export const useTerminal = create<TerminalStore>()(
       open: false,
       height: TERMINAL_DEFAULT_H,
       full: false,
+      dock: "bottom",
+      width: TERMINAL_DEFAULT_W,
       focused: false,
       focusTick: 0,
       focusNext: false,
@@ -165,7 +206,10 @@ export const useTerminal = create<TerminalStore>()(
       setFocused: (focused) => set({ focused }),
       setFocusNext: (focusNext) => set({ focusNext }),
       setHeight: (height) => set({ height: Math.max(TERMINAL_MIN_H, Math.round(height)), full: false }),
-      toggleFull: () => set((s) => ({ full: !s.full })),
+      // Full height is for the pane under the desk; beside it the pane is full height already.
+      toggleFull: () => set((s) => (s.dock === "bottom" || !sideFits() ? { full: !s.full } : {})),
+      setDock: (dock) => set({ dock }),
+      setWidth: (width) => set({ width: Math.max(TERMINAL_MIN_W, Math.round(width)) }),
       keep: ({ history, cwd, dimeLast }) => set({ history, cwd, dimeLast }),
       setPrompt: (cwd, teamId) =>
         set((s) => ({
@@ -200,7 +244,7 @@ export const useTerminal = create<TerminalStore>()(
       })),
       // Read after the first render (TerminalKeys), so the server's page and the first client one agree.
       skipHydration: true,
-      partialize: (s) => ({ open: s.open, height: s.height, full: s.full, history: s.history, dimeLast: s.dimeLast, cwd: s.cwd }),
+      partialize: (s) => ({ open: s.open, height: s.height, full: s.full, dock: s.dock, width: s.width, history: s.history, dimeLast: s.dimeLast, cwd: s.cwd }),
     }
   )
 );

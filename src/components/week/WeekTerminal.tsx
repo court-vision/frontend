@@ -20,7 +20,7 @@ import type {
   WeekMarketAsk,
 } from "@/types/week-desk";
 import { addCopy, addOf, madeNow, moveOnto, movesBySlot, movesOf, openGrid, rowOf, spotsOf, weekRoster, withTrade, type Pick } from "@/lib/week-desk";
-import { nothingStaged } from "@/lib/week-desk-link";
+import { nothingStaged, type DeskView } from "@/lib/week-desk-link";
 import { oneDayTarget } from "@/lib/market";
 import { pickupViews } from "@/lib/pickups";
 import { eventLine, laneReason } from "@/lib/lanes";
@@ -61,7 +61,7 @@ import { usePhone } from "@/hooks/usePhone";
 
 const NO_BOARDS: Array<LineupState | null> = [];
 const NO_AGENTS: StreamerPlayer[] = [];
-/** The parts of the tray made so far in a send still going. */
+/** The parts of the tray made in a send, while the week on screen still has them staged. */
 const NOTHING_MADE: ReadonlySet<string> = new Set();
 const madeKey = (m: Made) => ("day" in m ? `day:${m.day}` : "drop" in m ? `drop:${m.drop}` : "add");
 
@@ -163,7 +163,11 @@ export function WeekTerminal({
   const toggleTheme = useDeskTheme((st) => st.toggle);
   const [heat, setHeat] = useState(false);
   // "espn": each day as set on ESPN; "best": the best fit for each day's games.
-  const toggleMode = useCallback(() => link.show({ mode: mode === "espn" ? "best" : "espn" }), [link, mode]);
+  const show = useCallback(
+    (look: Partial<DeskView>) => void link.show(look).catch((err) => toast.error(userMessage(err, "Couldn't reach the server"))),
+    [link]
+  );
+  const toggleMode = useCallback(() => show({ mode: mode === "espn" ? "best" : "espn" }), [show, mode]);
   // "daily": every day's lineup side by side; "players": one row per player across the week;
   // "matchup": one day, your lineup against the opponent's, box scores live.
   const [view, setView] = useState<View>(initialView);
@@ -186,7 +190,7 @@ export function WeekTerminal({
   // `gridDay` is the one its rows are drawn for, the last picked a round trip ago.
   const gridDay = grid0?.viewDay ?? 0;
   const viewDay = desk.viewDay != null && desk.viewDay < dayCount ? desk.viewDay : gridDay;
-  const setViewDay = useCallback((day: number | null) => link.show({ view_day: day }), [link]);
+  const setViewDay = useCallback((day: number | null) => show({ view_day: day }), [show]);
   // The daily view's expanded day: any day, past ones included; today (or ESPN's day) by
   // default. "none" collapses every day (clicking the focused day again).
   const [focusPick, setFocusPick] = useState<number | "none" | null>(null);
@@ -412,10 +416,10 @@ export function WeekTerminal({
     });
   }, [actionsData, todayBoard, actionsStale, stagedRows, source]);
   const onTodayButton = useCallback(
-    (row: TodayRow) => {
-      if (row.button.intent === "none") return;
+    async (row: TodayRow): Promise<boolean> => {
+      if (row.button.intent === "none") return false;
       setHover(null);
-      void press({ do: row.button.intent === "stage" ? "row" : "unrow", id: row.action.id });
+      return (await press({ do: row.button.intent === "stage" ? "row" : "unrow", id: row.action.id })) != null;
     },
     [press]
   );
@@ -548,8 +552,14 @@ export function WeekTerminal({
       );
       return;
     }
-    if (arrival.do === "stage") onTodayButton(arrival.row);
     setTrip((t) => (t ? { ...t, staged: true } : t));
+    if (arrival.do !== "stage") return;
+    void onTodayButton(arrival.row).then((staged) => {
+      if (staged) return;
+      // The press said why. The move is in the box of today's moves, to stage from there.
+      setTrip(null);
+      setTapeBox({ tick: "moves", how: "pinned" });
+    });
   }, [arriving, source, hasActions, actionsData, actionsError, todayBoard, actionsStale, rereadFailed, staleKey, todayRows, data.demo, onTodayButton]);
   const tripAlone = trip?.alone ?? false;
   useEffect(() => {
@@ -759,8 +769,11 @@ export function WeekTerminal({
         const m = moveFor(day, fromKey, toKey);
         if (m?.move) void makeMove(day, m.player, m.move);
       },
-      preview: (day, fromKey, toKey) =>
-        setCarried(toKey != null && moveFor(day, fromKey, toKey)?.move ? { day, from: fromKey, to: toKey, on: samePlace(choices.staged[day]) } : null),
+      preview: (day, fromKey, toKey) => {
+        const m = toKey != null ? moveFor(day, fromKey, toKey) : null;
+        const spots = m?.move ? spotsOf(grid0, day, m.player, m.move) : null;
+        setCarried(spots ? { day, ...spots, on: samePlace(choices.staged[day]) } : null);
+      },
     };
   }, [view, grid0, answer, dropTargets, makeMove, choices]);
 
@@ -857,6 +870,10 @@ export function WeekTerminal({
   }, [swapKey]);
   const [sendingDay, setSendingDay] = useState<number | null>(null);
   const [made, setMade] = useState(NOTHING_MADE);
+  // They stay out of the tray after it, until the week on screen has let go of them.
+  useEffect(() => {
+    if (sendingDay == null && !link.owes) setMade(NOTHING_MADE);
+  }, [desk.data, sendingDay, link]);
   // Sends that have run to their end: whether each made every write it set out to, and left the tray empty.
   const [sent, setSent] = useState({ n: 0, clean: false, empty: false });
   const [trayHeight, setTrayHeight] = useState(0);
@@ -866,14 +883,16 @@ export function WeekTerminal({
   /** Send the confirmed columns (`sendTray`), then let go of what was made, on the week as ESPN has it then. */
   const sendAll = useCallback(
     async (chosen: number[]) => {
-      if (!desk.data) return;
       setSendingDay(chosen[0] ?? nowColumn);
       setDayErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([d]) => !chosen.includes(Number(d)))));
       let clean = false;
       let empty = false;
-      link.hold();
       try {
-        const out = await sendTray(desk.data, chosen, {
+        const week = await link.settled();
+        if (!week) return;
+        setMade(NOTHING_MADE);
+        link.hold();
+        const out = await sendTray(week, chosen, {
           lineup,
           roster: data,
           freeAgent: (id) => agents.get(id),
@@ -889,19 +908,18 @@ export function WeekTerminal({
           if (out.refused) toast.success(`Lineup updated for ${days}; ${out.refused} was refused`);
           else toast.success(data.demo ? `Lineup updated (demo): ${days}` : `Lineup updated on ESPN for ${days}`);
         }
-        let after = await link.sent({ days: out.days, drops: out.drops, add: out.add });
+        let after = await link.sent(out, week.desk.choices);
         if (out.staleAdd) after = await link.press({ do: "add", pick: null });
         empty = !after || nothingStaged(after.desk.choices);
       } catch (err) {
-        // What was sent is on ESPN: only the week after it couldn't be read. It is read again now, and
-        // the tray lets go of what was sent with it.
+        // Only the week couldn't be read: what was sent, now or the time before, is on ESPN. It is read
+        // again, and lets go of that.
         toast.error(userMessage(err, "Couldn't read the week again"));
         link.release();
         desk.refetch();
       } finally {
         link.release();
         setSendingDay(null);
-        setMade(NOTHING_MADE);
         setSent((prev) => ({ n: prev.n + 1, clean, empty }));
       }
     },
@@ -926,7 +944,7 @@ export function WeekTerminal({
     return answer.tray.flatMap((c) => {
       const day = c.day ?? NOW_DAY;
       const d = source.days[day];
-      // What a send still going has made is out of the tray.
+      // What a send has made is out of the tray.
       const add = c.add && !made.has("add") ? c.add : null;
       const moves = made.has(`day:${day}`) ? [] : c.moves;
       const dropping = c.drops.filter((x) => !made.has(`drop:${x.id}`));

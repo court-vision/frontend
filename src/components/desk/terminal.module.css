@@ -31,6 +31,26 @@
   z-index: 20;
 }
 
+/*
+ * Beside the desk: down the window's right edge, top to bottom, and the frame gives up its width
+ * (desk.module.css), so the bar, the desk and the status line all end at its seam. Its head is the
+ * bar's height, so the two read as one line across the top.
+ */
+.pane[data-side] {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  min-height: 0;
+  border-top: 0;
+  border-left: 1px solid var(--line-2);
+}
+
+.pane[data-side] .head {
+  height: 46px;
+}
+
 /* The seam is the handle: drag it to resize. A short notch marks it. */
 .grip {
   position: absolute;
@@ -53,6 +73,23 @@
   border-radius: 2px;
   background: var(--line-2);
   transition: background 0.12s;
+}
+
+.pane[data-side] .grip {
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  right: auto;
+  width: 8px;
+  height: auto;
+  cursor: col-resize;
+}
+
+.pane[data-side] .grip::after {
+  top: calc(50% - 18px);
+  left: 2px;
+  width: 3px;
+  height: 36px;
 }
 
 .grip:hover::after,
@@ -175,9 +212,15 @@
   cursor: pointer;
 }
 
-.icon:hover {
+.icon:hover:not(:disabled) {
   background: var(--surface-2);
   color: var(--text);
+}
+
+/* Beside the desk in a window too narrow for it: the button stays, faint, and says why on hover. */
+.icon:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .icon:focus-visible {
