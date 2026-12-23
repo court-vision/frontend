@@ -10,7 +10,6 @@ import type { LineupState } from "@/types/lineup-editor";
 export const lineupKeys = {
   all: ["lineup"] as const,
   state: (teamId: number) => [...lineupKeys.all, "state", teamId] as const,
-  plan: (teamId: number) => [...lineupKeys.all, "plan", teamId] as const,
   /** A later day's lineup (ESPN scoring period); today's stays under `state`. */
   days: (teamId: number) => [...lineupKeys.all, "day", teamId] as const,
   day: (teamId: number, period: number) => [...lineupKeys.all, "day", teamId, period] as const,

@@ -14,13 +14,6 @@ import type { LeagueInfoRequest } from "@/types/team";
 export const teamsKeys = {
   all: ["teams"] as const,
   lists: () => [...teamsKeys.all, "list"] as const,
-  list: (filters: Record<string, unknown>) =>
-    [...teamsKeys.lists(), { filters }] as const,
-  details: () => [...teamsKeys.all, "detail"] as const,
-  detail: (id: number) => [...teamsKeys.details(), id] as const,
-  rosters: () => [...teamsKeys.all, "roster"] as const,
-  roster: (teamId: number) => [...teamsKeys.rosters(), teamId] as const,
-  insights: (teamId: number) => [...teamsKeys.all, "insights", teamId] as const,
   league: (teamId: number) => [...teamsKeys.all, "league", teamId] as const,
 };
 
@@ -88,7 +81,7 @@ export function useAddTeamMutation(opts: { silent?: boolean } = {}) {
         // The team joins a connection's team list (and leaves the "to add" picker)
         queryClient.invalidateQueries({ queryKey: connectionKeys.all });
         // A team that moved season keeps its id, so everything cached under it
-        // (matchup, insights, lineups, lanes, league rankings) is last season's
+        // (matchup, lineups, lanes, league rankings) is last season's
         if (response.moved_from_season != null) queryClient.invalidateQueries();
       } else if (!opts.silent) {
         toast.error(response.message || "Failed to add team.");
@@ -116,8 +109,6 @@ export function useUpdateTeamMutation() {
       if (response.status === "success") {
         toast.success("Team updated successfully!");
         queryClient.invalidateQueries({ queryKey: teamsKeys.lists() });
-        queryClient.invalidateQueries({ queryKey: teamsKeys.detail(teamId) });
-        queryClient.invalidateQueries({ queryKey: teamsKeys.roster(teamId) });
         queryClient.invalidateQueries({ queryKey: teamsKeys.league(teamId) });
         // New cookies pasted on a team land in (or create) its account's connection
         queryClient.invalidateQueries({ queryKey: connectionKeys.all });
@@ -145,8 +136,6 @@ export function useDeleteTeamMutation() {
         }
         queryClient.invalidateQueries({ queryKey: teamsKeys.lists() });
         queryClient.invalidateQueries({ queryKey: connectionKeys.all });
-        queryClient.removeQueries({ queryKey: teamsKeys.detail(teamId) });
-        queryClient.removeQueries({ queryKey: teamsKeys.roster(teamId) });
         queryClient.removeQueries({ queryKey: teamsKeys.league(teamId) });
       } else {
         toast.error(response.message || "Failed to remove team.");
@@ -173,7 +162,6 @@ export function useSyncTeamLeagueMutation() {
       }
       queryClient.invalidateQueries({ queryKey: teamsKeys.lists() });
       queryClient.invalidateQueries({ queryKey: teamsKeys.league(teamId) });
-      queryClient.invalidateQueries({ queryKey: teamsKeys.insights(teamId) });
       queryClient.invalidateQueries({ queryKey: matchupKeys.all });
       // A re-sync changes the weights and categories league-scored rankings are
       // computed from, so the cached ones are now wrong rather than merely stale.

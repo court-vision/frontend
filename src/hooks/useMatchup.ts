@@ -4,20 +4,12 @@ import { apiClient } from "@/lib/api";
 import { LIVE_TICK, pipelineWriting } from "@/lib/live-beat";
 import { useLiveWire } from "@/hooks/useLiveWire";
 import { livePollMs, readLiveMatchup, type Span } from "@/lib/week-polling";
-import type { AvgWindow, LiveMatchupData } from "@/types/matchup";
+import type { LiveMatchupData } from "@/types/matchup";
 
 // Query keys
 export const matchupKeys = {
   all: ["matchups"] as const,
-  details: () => [...matchupKeys.all, "detail"] as const,
-  detail: (teamId: number, avgWindow: AvgWindow) =>
-    [...matchupKeys.details(), teamId, avgWindow] as const,
-  history: () => [...matchupKeys.all, "history"] as const,
-  historyDetail: (teamId: number, matchupPeriod?: number) =>
-    [...matchupKeys.history(), teamId, matchupPeriod] as const,
   live: (teamId: number) => [...matchupKeys.all, "live", teamId] as const,
-  daily: (teamId: number, date: string) =>
-    [...matchupKeys.all, "daily", teamId, date] as const,
   week: (teamId: number) => [...matchupKeys.all, "week", teamId] as const,
   /** The Week desk: everything it draws, from the server. Under the week's key, so what makes the week out of date does it too. */
   desk: (teamId: number) => [...matchupKeys.week(teamId), "desk"] as const,
@@ -29,7 +21,6 @@ export const matchupKeys = {
   pastDesk: (teamId: number, matchupPeriod: number) => [...matchupKeys.pastWeek(teamId, matchupPeriod), "desk"] as const,
   pastWeeks: (teamId: number, currentPeriod: number | null) =>
     [...matchupKeys.all, "past-weeks", teamId, currentPeriod] as const,
-  seasonSummary: (teamId: number) => [...matchupKeys.all, "season-summary", teamId] as const,
 };
 
 // Hooks

@@ -70,8 +70,8 @@ export function transactionError(error: unknown): TransactionError | null {
 }
 
 /**
- * Refusals that mean the streamer list is out of date — the player is no
- * longer a free agent, or never was one — so the list should refresh.
+ * Refusals that mean the free agents on screen are out of date (the player is
+ * no longer one, or never was), so they should be read again.
  */
 export const STALE_POOL_REASONS: ReadonlySet<TransactionInvalidReason> = new Set<TransactionInvalidReason>([
   "add_on_waivers",

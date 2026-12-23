@@ -13,9 +13,7 @@ import { staleLineup } from "@/lib/lineup-editor";
 import { STALE_POOL_REASONS, transactionError, transactionOutcomeCopy } from "@/lib/roster-transaction";
 import { lineupKeys } from "@/hooks/useLineupEditor";
 import { matchupKeys } from "@/hooks/useMatchup";
-import { streamersKeys } from "@/hooks/useStreamers";
 import { teamDeskKeys } from "@/hooks/useTeamDesk";
-import { teamsKeys } from "@/hooks/useTeams";
 import { overviewKeys } from "@/hooks/useTeamsOverview";
 import type { LineupState } from "@/types/lineup-editor";
 import type { RosterTransactionData, RosterTransactionRequest } from "@/types/roster-transaction";
@@ -33,18 +31,17 @@ export function rereadMarketAfterRefusal(queryClient: QueryClient, teamId: numbe
 }
 
 /**
- * Add and/or drop one player on ESPN. Mirrors `useApplyLineupMovesMutation`
- * and reports its own outcome (`meta.toast: false`): success and "sent but
- * not confirmed" as toasts; a stale board (409 ROSTER_STALE) replaces the
+ * Add and/or drop one player on ESPN. Reports its own outcome
+ * (`meta.toast: false`): success and "sent but not confirmed" as toasts; a stale board (409 ROSTER_STALE) replaces the
  * cached board with the fresh one the server hands back; a refusal the
  * dialog can explain (422 ROSTER_TRANSACTION_INVALID, 409
  * ROSTER_WRITE_REJECTED) stays on the mutation error for it to render
  * inline; anything else is a toast.
  *
  * On success the re-read board replaces the cached one, and everything that
- * lists the roster — insights, roster, matchups, the streamer pool this
- * player just left, the Team desk — is invalidated. ESPN's reads can trail its writes, so the
- * roster's other reads (the later days, the matchup, the week, the pool) go
+ * lists the roster (today's moves, the matchup, the week and its market, the
+ * overview, the Team desk) is invalidated. ESPN's reads can trail its writes,
+ * so the roster's other reads (the later days, the matchup, the week) go
  * again a few seconds on, and today's board with them, twice, when the
  * transaction came back not confirmed (`catchUp`).
  */
@@ -63,16 +60,10 @@ export function useRosterTransactionMutation(teamId: number) {
       // off, as `writeLineupDay` does; the reads after the transaction go out fresh.
       await queryClient.cancelQueries({ queryKey: lineupKeys.state(teamId), exact: true });
       queryClient.setQueryData<LineupState | null>(lineupKeys.state(teamId), data.lineup);
-      queryClient.removeQueries({ queryKey: lineupKeys.plan(teamId) });
       queryClient.invalidateQueries({ queryKey: lineupKeys.actions(teamId) });
-      queryClient.invalidateQueries({ queryKey: streamersKeys.team(teamId) });
       // Everything that renders the roster is now out of date.
-      queryClient.invalidateQueries({ queryKey: teamsKeys.insights(teamId) });
-      queryClient.invalidateQueries({ queryKey: teamsKeys.roster(teamId) });
-      queryClient.invalidateQueries({ queryKey: [...matchupKeys.details(), teamId] });
       queryClient.invalidateQueries({ queryKey: matchupKeys.live(teamId) });
       queryClient.invalidateQueries({ queryKey: matchupKeys.week(teamId) });
-      queryClient.invalidateQueries({ queryKey: [...matchupKeys.all, "daily", teamId] });
       // What the Home desk says of this team (a move that needed making) is out of date too.
       queryClient.invalidateQueries({ queryKey: overviewKeys.all() });
       queryClient.invalidateQueries({ queryKey: teamDeskKeys.team(teamId) });
@@ -83,8 +74,6 @@ export function useRosterTransactionMutation(teamId: number) {
           { queryKey: lineupKeys.days(teamId) },
           ...(data.verified ? [] : [{ queryKey: lineupKeys.state(teamId), exact: true }]),
           { queryKey: lineupKeys.actions(teamId) },
-          { queryKey: streamersKeys.team(teamId) },
-          { queryKey: teamsKeys.roster(teamId) },
           { queryKey: matchupKeys.live(teamId) },
           { queryKey: matchupKeys.week(teamId) },
           { queryKey: teamDeskKeys.team(teamId) },

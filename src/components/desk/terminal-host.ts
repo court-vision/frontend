@@ -14,9 +14,7 @@ import { lineupKeys } from "@/hooks/useLineupEditor";
 import { matchupKeys } from "@/hooks/useMatchup";
 import { invalidateProtected, protectionKeys } from "@/hooks/useRosterProtections";
 import { invalidateRoster, pickupKeys } from "@/hooks/useScheduledPickups";
-import { streamersKeys } from "@/hooks/useStreamers";
 import { teamDeskKeys } from "@/hooks/useTeamDesk";
-import { teamsKeys } from "@/hooks/useTeams";
 import { overviewKeys } from "@/hooks/useTeamsOverview";
 import { apiClient, type Said } from "@/lib/api";
 import { toApiError, userMessage } from "@/lib/api-error";
@@ -370,8 +368,6 @@ function settle(queryClient: QueryClient, teamId: number, kept: Kept): void {
       { queryKey: lineupKeys.state(teamId), exact: true },
       { queryKey: lineupKeys.days(teamId) },
       { queryKey: lineupKeys.actions(teamId) },
-      { queryKey: streamersKeys.team(teamId) },
-      { queryKey: teamsKeys.roster(teamId) },
       { queryKey: matchupKeys.live(teamId) },
       { queryKey: matchupKeys.week(teamId) },
       { queryKey: teamDeskKeys.team(teamId) },

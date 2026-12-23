@@ -2,8 +2,7 @@
  * Matchup types — generated from the backend's OpenAPI schema.
  *
  * Shim over `src/types/generated/api.ts`; regenerate with `bun run
- * generate:api`. `AvgWindow` is client-side vocabulary (it selects a query
- * param) and stays hand-written.
+ * generate:api`.
  */
 import type { components } from "./generated/api";
 
@@ -16,9 +15,6 @@ export type { CategoryComparison } from "./scoring";
 
 // Complete matchup data structure
 export type MatchupData = S["MatchupData"];
-
-// Averaging window options
-export type AvgWindow = "season" | "last_7" | "last_14" | "last_30";
 
 // ---- Live matchup types ----
 

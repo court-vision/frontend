@@ -254,8 +254,8 @@ export function useLiveAccount(): AccountModel {
     // its name or the account's SWID, and syncs that season's settings.
     rollOver: async (team, year) => {
       await updateTeam(team, { year });
-      // The team keeps its id, so every cache keyed by it (matchup, insights,
-      // lineups, lanes, league rankings) holds last season's answer
+      // The team keeps its id, so every cache keyed by it (matchup, lineups,
+      // lanes, league rankings) holds last season's answer
       void queryClient.invalidateQueries();
     },
     removeTeam: async (teamId) => {
