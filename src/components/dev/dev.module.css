@@ -640,12 +640,6 @@
   color: var(--text-3);
 }
 
-.tabs {
-  display: inline-flex;
-  gap: 2px;
-  margin-bottom: 8px;
-}
-
 /* ---------------------------------------------------------------- tables */
 
 .table {
@@ -1322,13 +1316,6 @@
   flex-direction: column;
   gap: 16px;
   padding: 24px 20px;
-}
-
-.sheetError {
-  padding: 24px 20px;
-  color: var(--down);
-  font-size: 12.5px;
-  line-height: 1.5;
 }
 
 .inline {

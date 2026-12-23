@@ -699,19 +699,6 @@
   font-weight: 500;
 }
 
-.tagBench {
-  color: var(--warn);
-}
-
-.tagSits,
-.tagIr {
-  color: var(--text-3);
-}
-
-.tagDrop {
-  color: var(--preview);
-}
-
 .clock {
   display: inline-flex;
   align-items: center;

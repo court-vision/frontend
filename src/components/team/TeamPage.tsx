@@ -380,7 +380,7 @@ function TeamDesk({ model, window, onWindow, onPick }: { model: TeamModel } & De
         </section>
 
         <div className={s.grid}>
-          <Pane title="Where your points come from" sub={v ? `${def.label.toLowerCase()} · ${v.window.days} days` : def.label.toLowerCase()} className={s.paneTracks}>
+          <Pane title="Where your points come from" sub={v ? `${def.label.toLowerCase()} · ${v.window.days} days` : def.label.toLowerCase()}>
             {tracks ? (
               <div className={values.fetching ? s.stale : undefined}>
                 <Tracks tracks={tracks} />

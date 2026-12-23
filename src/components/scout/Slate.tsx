@@ -82,7 +82,7 @@ export function SlateOverview({ today, open, live }: { today: string; open: (foc
               {dayName(today, today)} · {dow(today)} {monthDay(today)}
             </span>
           </div>
-          <span className={s.headSub}>Tonight as it runs: every game, who is on the floor, and the box line of each. Last night and the nights ahead in a line each; a matchup in the sidebar has the whole thing.</span>
+          <span>Tonight as it runs: every game, who is on the floor, and the box line of each. Last night and the nights ahead in a line each; a matchup in the sidebar has the whole thing.</span>
         </div>
       </header>
       <Tape
@@ -422,7 +422,7 @@ export function GameSheet({ date, gameId, today, open, live }: { date: string; g
   if (!game || !view) {
     return (
       <div className={s.sheetInner}>
-        <div className={s.hero}>
+        <div>
           <span className={s.boardTitle}>No such game</span>
           <span className={s.boardSub}>Nothing on {dayName(date, today).toLowerCase()} matches this id. The night&apos;s matchups are in the sidebar.</span>
         </div>

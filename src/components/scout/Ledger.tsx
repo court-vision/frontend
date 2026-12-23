@@ -363,7 +363,7 @@ function MarketLedger({ focus, open, cursor, setCursor, onRows, lens }: LedgerPr
             role="option"
             aria-selected={on}
             data-cursor={idx === cursor}
-            className={`${s.row} ${s.rowPlain} ${on ? s.rowOn : ""} ${idx === cursor ? s.rowCursor : ""}`}
+            className={`${s.row} ${on ? s.rowOn : ""} ${idx === cursor ? s.rowCursor : ""}`}
             onClick={() => {
               setCursor(idx);
               open(f);

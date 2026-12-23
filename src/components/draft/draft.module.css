@@ -169,13 +169,6 @@
   color: var(--text);
 }
 
-.cellPos {
-  color: var(--text-3);
-  font-family: var(--desk-mono), ui-monospace, monospace;
-  font-size: 10px;
-  margin-left: 5px;
-}
-
 .cell[data-state="next"] .cellName {
   color: var(--text-3);
 }

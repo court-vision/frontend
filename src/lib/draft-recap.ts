@@ -113,8 +113,6 @@ export interface PickColumn {
   label: string;
   title?: string;
   align: "left" | "right" | "center";
-  /** Tailwind width, applied to the header and the body cells alike. */
-  className: string;
 }
 
 /** "points" or "categories": which of ESPN's two boards the recap's ESPN numbers read. */
@@ -125,26 +123,26 @@ function espnBoard(meta: RecapMeta | null): string {
 function basePickColumns(meta: RecapMeta | null): PickColumn[] {
   const board = espnBoard(meta);
   return [
-    { key: "overall_pick", label: "#", align: "right", className: "w-10", title: "Overall pick" },
-    { key: "round", label: "Rd", align: "right", className: "w-10", title: "Round" },
-    { key: "slot", label: "Seat", align: "left", className: "w-16", title: "The seat that made the pick" },
-    { key: "player_name", label: "Player", align: "left", className: "min-w-[160px]" },
-    { key: "team", label: "Team", align: "left", className: "w-12", title: "NBA team" },
-    { key: "value", label: "Value", align: "right", className: "w-16",
+    { key: "overall_pick", label: "#", align: "right", title: "Overall pick" },
+    { key: "round", label: "Rd", align: "right", title: "Round" },
+    { key: "slot", label: "Seat", align: "left", title: "The seat that made the pick" },
+    { key: "player_name", label: "Player", align: "left" },
+    { key: "team", label: "Team", align: "left", title: "NBA team" },
+    { key: "value", label: "Value", align: "right",
       title: "Per-game value under this league's scoring" },
-    { key: "cv_rank", label: "CV", align: "right", className: "w-12",
+    { key: "cv_rank", label: "CV", align: "right",
       title: "CV rank over the full pool, before the draft" },
-    { key: "surplus_cv", label: "±CV", align: "right", className: "w-14",
+    { key: "surplus_cv", label: "±CV", align: "right",
       title: "CV rank − pick number; positive means he went later than his rank" },
-    { key: "market_rank", label: "ESPN", align: "right", className: "w-12",
+    { key: "market_rank", label: "ESPN", align: "right",
       title: `ESPN's published ${board}-board rank, before the draft` },
-    { key: "surplus_espn", label: "±ESPN", align: "right", className: "w-14",
+    { key: "surplus_espn", label: "±ESPN", align: "right",
       title: "ESPN rank − pick number; positive means he went later than ESPN ranks him" },
-    { key: "adp", label: "ADP", align: "right", className: "w-14",
+    { key: "adp", label: "ADP", align: "right",
       title: "Average draft position across real ESPN drafts" },
-    { key: "surplus_market", label: "±ADP", align: "right", className: "w-14",
+    { key: "surplus_market", label: "±ADP", align: "right",
       title: "ADP − pick number; positive means he went later than ESPN's crowd took him" },
-    { key: "market_value", label: "$ESPN", align: "right", className: "w-14",
+    { key: "market_value", label: "$ESPN", align: "right",
       title: `ESPN's ${board}-board auction value` },
   ];
 }
@@ -153,15 +151,15 @@ function tailColumns(meta: RecapMeta | null): PickColumn[] {
   const board = espnBoard(meta);
   if (meta?.draft_type === "auction") {
     return [
-      { key: "bid", label: "Bid", align: "right", className: "w-14", title: "What the seat paid" },
-      { key: "market_value_over_bid", label: "$−Bid", align: "right", className: "w-16",
+      { key: "bid", label: "Bid", align: "right", title: "What the seat paid" },
+      { key: "market_value_over_bid", label: "$−Bid", align: "right",
         title: `ESPN's ${board}-board auction value minus what the seat paid` },
     ];
   }
   return [
-    { key: "value_over_slot", label: "VOS", align: "right", className: "w-16",
+    { key: "value_over_slot", label: "VOS", align: "right",
       title: "Value over slot: his value minus the value of the player CV ranked at this pick number" },
-    { key: "market_value_over_slot", label: "VOS$", align: "right", className: "w-16",
+    { key: "market_value_over_slot", label: "VOS$", align: "right",
       title: `ESPN value over slot: his ESPN ${board}-board auction value minus that of the player ESPN ranked at this pick number` },
   ];
 }

@@ -378,7 +378,7 @@ function TeamRow({ team, demo, picked, last, now, tz, games, doors, onPick }: Ro
         </div>
       </div>
 
-      <div className={`${s.col} ${s.colWeek}`}>
+      <div className={s.col}>
         <div className={s.ln}>
           <Score team={team} />
           {m && !cats ? (

@@ -41,7 +41,7 @@ const LEGEND: Record<Level, string> = {
 export function Jobs() {
   return (
     <section className={s.jobs} aria-labelledby="jobs-title">
-      <div className={s.desksHead}>
+      <div>
         <h2 id="jobs-title" className={s.h2}>
           Set it once.
         </h2>

@@ -377,7 +377,7 @@ function NotesDue({ notes }: { notes: AiNote[] }) {
     <div className={s.tlDue} aria-label="Notes due this day">
       <span className={dk.label}>Due to recheck</span>
       {notes.map((n) => (
-        <span key={n.note_id} className={s.tlDueRow}>
+        <span key={n.note_id}>
           <span className={s.tlLabel}>{kindLabel(n.kind)}</span> {n.text}
         </span>
       ))}
