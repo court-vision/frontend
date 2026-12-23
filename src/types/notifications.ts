@@ -25,7 +25,7 @@ export type Delivery = S["NotificationPreferenceResp"]["delivery"];
 
 /**
  * The kinds of alert, in the Notifications table's order (cv_core.alert_channels.KINDS). Written out here:
- * the schema names them as the keys of `channels`, and openapi-typescript reads any key there as a string.
+ * the schema names them as the keys of `channels`, and the generated types take any key there as a string.
  */
 export type AlertKind = "lineup_alert" | "auto_lineup" | "daily_actions" | "scheduled_pickup" | "stream_lane" | "late_scratch" | "dime_paused";
 

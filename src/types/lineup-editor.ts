@@ -37,7 +37,7 @@ export type LineupUnfilled = S["LineupUnfilled"];
 
 /**
  * One reason a set of moves cannot be sent (backend `MoveErrorResp`). It only
- * ever travels inside a 422's `data.errors`, so the OpenAPI snapshot has no
+ * ever travels inside a 422's `data.errors`, so the API's document has no
  * schema for it; the shape mirrors `backend/schemas/lineup_editor.py`.
  * `player_id` is null for slot-level errors (CAPACITY).
  */
