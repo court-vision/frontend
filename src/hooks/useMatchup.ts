@@ -23,6 +23,8 @@ export const matchupKeys = {
   desk: (teamId: number) => [...matchupKeys.week(teamId), "desk"] as const,
   /** Its market: the free agents weighed against that week. Read again when the week has been, not beside it. */
   deskMarket: (teamId: number) => [...matchupKeys.all, "desk-market", teamId] as const,
+  /** Players' averages over a stat window, under this team's league's scoring. */
+  playerLines: (teamId: number) => [...matchupKeys.all, "player-lines", teamId] as const,
   pastWeek: (teamId: number, matchupPeriod: number) => [...matchupKeys.all, "past-week", teamId, matchupPeriod] as const,
   pastDesk: (teamId: number, matchupPeriod: number) => [...matchupKeys.pastWeek(teamId, matchupPeriod), "desk"] as const,
   pastWeeks: (teamId: number, currentPeriod: number | null) =>

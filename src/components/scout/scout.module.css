@@ -784,6 +784,29 @@
   color: var(--text);
 }
 
+/* A box score's head: the whole of its cell is the button, and its mark stands
+   in the gap before the word, so no column moves when it is sorted. */
+.boxSort {
+  position: relative;
+  height: 100%;
+  min-height: 27px;
+}
+
+.sortMark {
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  transform: translateY(-50%);
+  font-size: 9px;
+  line-height: 1;
+}
+
+.table th:first-child .sortMark {
+  right: auto;
+  left: 100%;
+  margin-left: 3px;
+}
+
 .tableWrap {
   overflow-x: auto;
 }
@@ -1972,7 +1995,7 @@
   color: var(--text-2);
 }
 
-/* A game's two sides, a table each (On the floor, Top performers): side by
+/* A game's two sides, a table each (On the floor, Out or doubtful): side by
    side while both tables fit whole, stacked when they do not, and a side
    narrower than its table (a phone) scrolls it. They were equal grid columns
    that never shrank below 340px: in a 1180-1280px window each team's line
@@ -1992,17 +2015,6 @@
 
 .sideWide {
   flex-basis: 100%;
-}
-
-/* A short table that keeps its columns together rather than spreading them
-   across a wide side (a finished game's Top performers span the sheet). */
-.tableCompact {
-  width: auto;
-  min-width: min(100%, 300px);
-}
-
-.tableCompact td:first-child {
-  padding-right: 20px;
 }
 
 /* the nights ahead */

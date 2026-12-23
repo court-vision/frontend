@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { lastGames, windowGames, windowLabel } from "../statWindow";
+import { lastGames, typedWindow, windowGames, windowLabel } from "../statWindow";
 
 describe("windowGames", () => {
   test("any last-N window the :window command accepts", () => {
@@ -39,5 +39,18 @@ describe("lastGames", () => {
     const all = lastGames(logs, "season");
     expect(all).toEqual(logs);
     expect(all).not.toBe(logs);
+  });
+});
+
+describe("typedWindow", () => {
+  test("any number of games up to a season's", () => {
+    expect(typedWindow("7")).toBe("l7");
+    expect(typedWindow("07")).toBe("l7");
+    expect(typedWindow("L12")).toBe("l12");
+    expect(typedWindow("99")).toBe("l82");
+  });
+
+  test("nothing, and zero, are no window", () => {
+    for (const text of ["", "0", "x"]) expect(typedWindow(text)).toBeNull();
   });
 });

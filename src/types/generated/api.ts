@@ -5551,6 +5551,37 @@ export interface ScheduledPickupResp {
   timestamp: string | null;
 }
 
+export interface PlayerLinesResp {
+  data: PlayerLinesData | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+export interface PlayerLinesData {
+  lines: PlayerLine[];
+  season: string;
+  window: string;
+}
+
+/** One player's averages a game over the window. */
+export interface PlayerLine {
+  ast: number;
+  blk: number;
+  fg3m: number;
+  fg_pct: number | null;
+  fpts: number | null;
+  ft_pct: number | null;
+  gp: number;
+  min: number;
+  nba_player_id: number;
+  pts: number;
+  reb: number;
+  stl: number;
+  tov: number;
+}
+
 export interface RosterProtectionsResp {
   data: RosterProtectionsData | null;
   error_code: string | null;
@@ -5901,7 +5932,7 @@ export interface TerminalVerdict {
 export interface TerminalPlanReq {
   /** The day the prompt is in, by index in the week; default today */
   day?: number | null;
-  op: OpAdd | OpOne | OpSwap;
+  op: OpAdd | OpAuto | OpOne | OpCancel | OpSwap;
   /** IANA time zone for tip times (America/Chicago); default ET */
   tz?: string | null;
 }
@@ -5915,11 +5946,25 @@ export interface OpAdd {
   kind: "add";
 }
 
-/** Start one of your players, bench him or drop him. */
+/** The best lineup, as the Week desk's autoslot plans it. */
+export interface OpAuto {
+  kind: "auto";
+  /** Every day left in the week; false: the day alone */
+  week?: boolean;
+}
+
+/** Start one of your players, bench him, drop him or put him on IR. */
 export interface OpOne {
-  kind: "start" | "bench" | "drop";
+  kind: "start" | "bench" | "drop" | "ir";
   /** ESPN player id */
   p: number;
+}
+
+/** Call off a pickup scheduled for a later day. */
+export interface OpCancel {
+  kind: "cancel";
+  /** The scheduled pickup's id */
+  pickup: number;
 }
 
 /** Swap two of your players' slots. */
@@ -7073,7 +7118,7 @@ export interface SampleWeekData {
 
 export interface SampleBase {
   /** What was sent in the demo so far, oldest first */
-  sent?: (SentCancel | SentLane | SentLineup | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
+  sent?: (SentCancel | SentLane | SentLineup | SentLineups | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
 }
 
 export interface SentCancel {
@@ -7100,6 +7145,22 @@ export interface SentLineup {
   do: "lineup";
   /** [player id, slot id] pairs */
   moves: [number, number][];
+}
+
+/**
+ * Several days' lineups, made in turn, soonest first: each as the moves that make it once those before
+ * it are carried into its day.
+ */
+export interface SentLineups {
+  days: SentDay[];
+  do: "lineups";
+}
+
+/** A day's whole lineup, [player id, slot id] each. */
+export interface SentDay {
+  day: number;
+  /** [player id, slot id] pairs */
+  lineup: [number, number][];
 }
 
 /** A pickup scheduled for a later day. Its id is its place in the list, from 1. */
@@ -7154,7 +7215,7 @@ export interface SampleDeskReq {
   /** Today's moves on screen */
   rows?: WeekRow[];
   /** What was sent in the demo so far, oldest first */
-  sent?: (SentCancel | SentLane | SentLineup | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
+  sent?: (SentCancel | SentLane | SentLineup | SentLineups | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
 }
 
 export interface SampleDeskResp {
@@ -7212,14 +7273,14 @@ export interface SampleMarketReq {
   /** The `pool_id` the browser holds: the same free agents aren't sent again */
   pool?: string | null;
   /** What was sent in the demo so far, oldest first */
-  sent?: (SentCancel | SentLane | SentLineup | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
+  sent?: (SentCancel | SentLane | SentLineup | SentLineups | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
 }
 
 export interface SampleLaneReq {
   /** The player whose spot to stream */
   player_id: number;
   /** What was sent in the demo so far, oldest first */
-  sent?: (SentCancel | SentLane | SentLineup | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
+  sent?: (SentCancel | SentLane | SentLineup | SentLineups | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
 }
 
 export interface SampleTerminalMacroReq {
@@ -7228,7 +7289,7 @@ export interface SampleTerminalMacroReq {
   /** How many `@fa` names; default 10 */
   n?: number | null;
   /** What was sent in the demo so far, oldest first */
-  sent?: (SentCancel | SentLane | SentLineup | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
+  sent?: (SentCancel | SentLane | SentLineup | SentLineups | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
   /** IANA time zone for tip times (America/Chicago); default ET */
   tz?: string | null;
 }
@@ -7237,9 +7298,9 @@ export interface SampleTerminalMacroReq {
 export interface SampleTerminalPlanReq {
   /** The day the prompt is in, by index in the week; default today */
   day?: number | null;
-  op: OpAdd | OpOne | OpSwap;
+  op: OpAdd | OpAuto | OpOne | OpCancel | OpSwap;
   /** What was sent in the demo so far, oldest first */
-  sent?: (SentCancel | SentLane | SentLineup | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
+  sent?: (SentCancel | SentLane | SentLineup | SentLineups | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
   /** IANA time zone for tip times (America/Chicago); default ET */
   tz?: string | null;
 }
@@ -7255,7 +7316,7 @@ export interface SampleTerminalPlanResp {
 export interface SampleTerminalPlanData {
   /** What the write does, as the shell prints it (`Plan`), without an id: the sample keeps no plans */
   plan: { [key: string]: unknown };
-  /** What a `y` adds to `sent`: a lineup, roster or pickup send */
+  /** What a `y` adds to `sent`: a lineup, lineups, roster, pickup or cancel_pickup send */
   sent: { [key: string]: unknown };
 }
 
@@ -7263,7 +7324,7 @@ export interface SampleTerminalWeekReq {
   /** Also name the sample's free agents */
   market?: boolean;
   /** What was sent in the demo so far, oldest first */
-  sent?: (SentCancel | SentLane | SentLineup | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
+  sent?: (SentCancel | SentLane | SentLineup | SentLineups | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
   /** IANA time zone for tip times (America/Chicago); default ET */
   tz?: string | null;
 }
@@ -7274,7 +7335,7 @@ export interface SampleReadReq {
   n?: number | null;
   pos?: string | null;
   /** What was sent in the demo so far, oldest first */
-  sent?: (SentCancel | SentLane | SentLineup | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
+  sent?: (SentCancel | SentLane | SentLineup | SentLineups | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
   status?: "waivers" | "free" | null;
   them?: boolean;
   tz?: string | null;
@@ -7694,6 +7755,9 @@ export interface components {
     "ScheduledPickupListData": ScheduledPickupListData;
     "SchedulePickupReq": SchedulePickupReq;
     "ScheduledPickupResp": ScheduledPickupResp;
+    "PlayerLinesResp": PlayerLinesResp;
+    "PlayerLinesData": PlayerLinesData;
+    "PlayerLine": PlayerLine;
     "RosterProtectionsResp": RosterProtectionsResp;
     "RosterProtectionsData": RosterProtectionsData;
     "ProtectionCancelled": ProtectionCancelled;
@@ -7731,7 +7795,9 @@ export interface components {
     "TerminalVerdict": TerminalVerdict;
     "TerminalPlanReq": TerminalPlanReq;
     "OpAdd": OpAdd;
+    "OpAuto": OpAuto;
     "OpOne": OpOne;
+    "OpCancel": OpCancel;
     "OpSwap": OpSwap;
     "TerminalPlanResp": TerminalPlanResp;
     "TerminalPlanData": TerminalPlanData;
@@ -7829,6 +7895,8 @@ export interface components {
     "SentCancel": SentCancel;
     "SentLane": SentLane;
     "SentLineup": SentLineup;
+    "SentLineups": SentLineups;
+    "SentDay": SentDay;
     "SentPickup": SentPickup;
     "SentProtect": SentProtect;
     "SentRoster": SentRoster;
@@ -9188,6 +9256,22 @@ export interface routes {
     takes: undefined;
     answers: ScheduledPickupResp;
   };
+  /**
+   * These players' averages a game over the season or their last N games, with fantasy points under
+   * the team's league (null in a category league): the stats the Week desk's market shows beside its
+   * free agents. A window counts games, not days. A player with no game this season has no line;
+   * before the season's first game every line is last season's (`season`). Never reads ESPN.
+   */
+  "GET /v1/internal/teams/{team_id}/player-lines": {
+    query: {
+      /** 'season', or 'lN' for each player's last N games (l1 to l99). Left out, it reads as "season". */
+      window?: string;
+      /** NBA player ids (at most 200). Left out, it reads as []. */
+      nba_ids?: number[];
+    };
+    takes: undefined;
+    answers: PlayerLinesResp;
+  };
   /** The team's protected players, by name. No ESPN call. */
   "GET /v1/internal/teams/{team_id}/protections": {
     query: undefined;
@@ -9413,11 +9497,12 @@ export interface routes {
    * What one of the terminal's writes would do on the team's week as ESPN holds it, as the shell
    * prints it above `Send to ESPN? [y/N]`: `swap` two players' slots, `start` or `bench` one on the
    * day, `drop` one, `add` a free agent (for an open spot or in place of one of yours; on a later day
-   * the prompt is in, a pickup scheduled for that day). Nothing is sent: the plan is kept for 15
-   * minutes under its `id` for the send. Reads today's lineup from ESPN again; `add` reads the
-   * market's search too. A write the week can't take is a 400 TERMINAL_PLAN_REFUSED with the reason as
-   * the message; a day the week doesn't have a 400 WEEK_BAD_ASK, a time zone that isn't one a 400
-   * TZ_INVALID.
+   * the prompt is in, a pickup scheduled for that day), `ir` an injured player to an IR spot, `auto`
+   * the best lineup for the day or for every day left in the week, `cancel` a pickup still to be made.
+   * Nothing is sent: the plan is kept for 15 minutes under its `id` for the send. Reads today's lineup
+   * from ESPN again; `add` reads the market's search too. A write the week can't take is a 400
+   * TERMINAL_PLAN_REFUSED with the reason as the message; a day the week doesn't have a 400
+   * WEEK_BAD_ASK, a time zone that isn't one a 400 TZ_INVALID.
    */
   "POST /v1/internal/terminal/{team_id}/plans": {
     query: undefined;
@@ -9953,6 +10038,18 @@ export interface routes {
     query: undefined;
     takes: SampleLaneReq;
     answers: StreamLanePlanResp;
+  };
+  /**
+   * The sample's players' averages over the season or their last N games, as `GET
+   * /teams/{id}/player-lines` gives a real team's: their own real games, on the standard scoring.
+   */
+  "GET /v1/week/sample/player-lines": {
+    query: {
+      /** 'season', or 'lN' for each player's last N games (l1 to l99). Left out, it reads as "season". */
+      window?: string;
+    };
+    takes: undefined;
+    answers: PlayerLinesResp;
   };
   /**
    * Who one of the terminal's macros names on the sample week, as `GET /terminal/{id}/macros/{name}`

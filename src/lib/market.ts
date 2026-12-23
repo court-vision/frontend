@@ -4,6 +4,7 @@
  * from the server (`fantasy::desk::pool` in the features repo).
  */
 import type { BreakoutCandidateResp } from "@/types/breakout";
+import type { PlayerLine } from "@/types/player-lines";
 import type { StreamerPlayer } from "@/types/streamer";
 import type { WeekDay } from "./week-grid";
 
@@ -71,4 +72,54 @@ export function joinBreakouts(candidates: BreakoutCandidateResp[], pool: Streame
     const fa = byEspn.get(b.player_id) ?? (b.nba_player_id != null ? byNba.get(b.nba_player_id) : undefined) ?? null;
     return { candidate, fa };
   });
+}
+
+type LineKey = Exclude<keyof PlayerLine, "nba_player_id">;
+
+export interface MarketCol {
+  key: LineKey;
+  label: string;
+  /** What it is, in words: its heading's title. */
+  name: string;
+  digits: number;
+  better: "high" | "low";
+}
+
+/** The stats beside each free agent, a game over the window picked, in this order. */
+const MARKET_COLS: readonly MarketCol[] = [
+  { key: "gp", label: "GP", name: "games in the window", digits: 0, better: "high" },
+  { key: "fpts", label: "FPTS", name: "fantasy points", digits: 1, better: "high" },
+  { key: "min", label: "MIN", name: "minutes", digits: 0, better: "high" },
+  { key: "pts", label: "PTS", name: "points", digits: 1, better: "high" },
+  { key: "reb", label: "REB", name: "rebounds", digits: 1, better: "high" },
+  { key: "ast", label: "AST", name: "assists", digits: 1, better: "high" },
+  { key: "stl", label: "STL", name: "steals", digits: 1, better: "high" },
+  { key: "blk", label: "BLK", name: "blocks", digits: 1, better: "high" },
+  { key: "tov", label: "TO", name: "turnovers", digits: 1, better: "low" },
+  { key: "fg3m", label: "3PM", name: "threes made", digits: 1, better: "high" },
+  { key: "fg_pct", label: "FG%", name: "field goal percentage", digits: 0, better: "high" },
+  { key: "ft_pct", label: "FT%", name: "free throw percentage", digits: 0, better: "high" },
+];
+
+/** Fantasy points aren't the measure in a category league, and its lines carry none. */
+export function marketCols(categories: boolean): readonly MarketCol[] {
+  return categories ? MARKET_COLS.filter((c) => c.key !== "fpts") : MARKET_COLS;
+}
+
+/** Free agents by one stat over the window, best first; those without it last, each tie in the order it came. */
+export function byStat<T extends { fa: Pick<StreamerPlayer, "nba_player_id"> }>(rows: readonly T[], lines: ReadonlyMap<number, PlayerLine>, col: MarketCol): T[] {
+  const of = (r: T) => (r.fa.nba_player_id != null ? lines.get(r.fa.nba_player_id)?.[col.key] ?? null : null);
+  return [...rows].sort((a, b) => {
+    const x = of(a);
+    const y = of(b);
+    if (x == null || y == null) return Number(x == null) - Number(y == null);
+    return col.better === "high" ? y - x : x - y;
+  });
+}
+
+/** The NBA season a day of it falls in, as the API names it: "2026-27". */
+export function seasonOf(date: string): string {
+  const [year, month] = date.split("-").map(Number);
+  const start = month >= 8 ? year : year - 1;
+  return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
 }

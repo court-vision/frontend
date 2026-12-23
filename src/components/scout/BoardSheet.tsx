@@ -109,7 +109,7 @@ export function BoardSheet({ today, open, setLens, openSearch, leaders, leadersL
       {leaders && leaders.length > 0 ? (
         <Block
           title="On the floor"
-          note="top ten by fantasy points · live"
+          note="top ten · live"
           right={
             <button type="button" className={s.linkBtn} style={{ fontSize: 12 }} onClick={() => open({ kind: "overview", lens: "slate" })}>
               Everyone →

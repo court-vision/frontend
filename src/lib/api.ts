@@ -72,6 +72,7 @@ import type {
   ValueWindowKey,
 } from "@/types/team-desk";
 import type { TeamAvailabilityData, TeamAvailabilityResponse } from "@/types/availability";
+import type { PlayerLinesData, PlayerLinesResponse } from "@/types/player-lines";
 import { normalizeParams, toApiQuery } from "@/lib/rankings-params";
 import type { PlayerStats, PercentileData, PlayerStatusData, PlayerOwnershipData } from "@/types/player";
 import type { NewsListData } from "@/types/news";
@@ -507,6 +508,18 @@ class ApiClient {
     return unwrap(env);
   }
 
+  /** Players' averages over a stat window ("season", or "lN" for each one's last N games), on the team's league's scoring. */
+  async getPlayerLines(
+    getToken: GetTokenFn,
+    teamId: number,
+    ask: { nbaIds: readonly number[]; window: string },
+    opts?: RequestOptions
+  ): Promise<PlayerLinesData> {
+    const q = new URLSearchParams({ window: ask.window });
+    ask.nbaIds.forEach((id) => q.append("nba_ids", String(id)));
+    return unwrap(await fetchJson<PlayerLinesResponse>(`${TEAMS_API}/${teamId}/player-lines?${q.toString()}`, { ...opts, getToken }));
+  }
+
   /**
    * Pick up and/or release one player as a single ESPN transaction. Same
    * contract as `applyLineupMoves` — deliberately NOT `raw`, so the real
@@ -877,6 +890,11 @@ class ApiClient {
   async getSampleMarket(body: WeekMarketRequest & { sent: SampleSent[] }, opts?: RequestOptions): Promise<WeekMarketData | null> {
     const env = await fetchJson<BaseApiResponse<WeekMarketData>>(`${SAMPLE_WEEK_API}/desk/market`, { ...opts, method: "POST", body });
     return env.data ?? null;
+  }
+
+  /** Every player of the demo's, over a stat window: their own real games. */
+  async getSamplePlayerLines(window: string, opts?: RequestOptions): Promise<PlayerLinesData> {
+    return unwrap(await fetchJson<PlayerLinesResponse>(`${SAMPLE_WEEK_API}/player-lines?${new URLSearchParams({ window })}`, opts));
   }
 
   async getSampleActions(sent: SampleSent[], opts?: RequestOptions): Promise<DailyActionsData> {

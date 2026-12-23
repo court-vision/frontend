@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowUpRight, X } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { usePlayerStatsQuery } from "@/hooks/usePlayer";
 import { usePlayerOwnershipQuery } from "@/hooks/usePlayerOwnership";
-import { LINE_COLS, averageLine, dow, fmtPct, fmtStat, lastGamesOf, lineFromAvg, sortLogs, windowLabel, monthDay as isoMonthDay, type Window } from "@/lib/scout";
+import { LINE_COLS, averageLine, dow, fmtPct, fmtStat, lastGamesOf, lineFromAvg, sortLogs, windowLabel, monthDay as isoMonthDay } from "@/lib/scout";
 import { userMessage } from "@/lib/api-error";
 import type { SourcePlayer, WeekDay } from "@/lib/week-grid";
 import { weekSummary, type StatsKind } from "@/lib/player-stats";
@@ -15,12 +15,12 @@ import type { GameLog } from "@/types/player";
 import { Block, Skeleton, StatTile } from "@/components/scout/blocks";
 import { FormChart } from "@/components/scout/PlayerSheet";
 import { oppShort, pts, tip } from "./format";
+import { useStatWindow } from "./useStatWindow";
+import { WindowPicker } from "./WindowPicker";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import dk from "@/components/desk/desk.module.css";
 import sc from "@/components/scout/scout.module.css";
 import s from "./week.module.css";
-
-const WINDOWS: Window[] = ["season", "l5", "l10", "l15"];
 
 export interface PlayerStatsProps {
   player: SourcePlayer;
@@ -46,7 +46,8 @@ const HINT: Record<StatsKind, string> = {
  * pane at the work area's right edge (left of the market when both are open).
  */
 export function PlayerStats({ player, kind, days, todayIndex, categories, besideMarket, onClose }: PlayerStatsProps) {
-  const [window, setWindow] = useState<Window>("season");
+  // The market's window: the two stand side by side, on the same games.
+  const window = useStatWindow((st) => st.window);
   // Every Week desk player carries his ESPN id; most also carry nba.com's, which Scout's endpoints key on.
   const id = player.nbaId ?? player.id;
   const idType = player.nbaId ? "nba" : "espn";
@@ -140,7 +141,7 @@ export function PlayerStats({ player, kind, days, todayIndex, categories, beside
             <Block
               title="Per game"
               note={`${line?.gp ?? 0} games${window !== "season" ? " · vs season" : ""}`}
-              right={<WindowRail window={window} setWindow={setWindow} />}
+              right={<WindowPicker />}
             >
               <div className={s.statsLine}>
                 {cols.map((c) => (
@@ -169,19 +170,6 @@ export function PlayerStats({ player, kind, days, todayIndex, categories, beside
         )}
       </div>
     </motion.aside>
-  );
-}
-
-function WindowRail({ window, setWindow }: { window: Window; setWindow: (w: Window) => void }) {
-  return (
-    <div className={dk.rail} role="radiogroup" aria-label="Stat window" style={{ padding: 1 }}>
-      {WINDOWS.map((w) => (
-        <button key={w} type="button" role="radio" aria-checked={w === window} className={`${dk.seg} ${w === window ? dk.segOn : ""}`} style={{ height: 22, padding: "0 7px", fontSize: 10.5 }} onClick={() => setWindow(w)}>
-          {w === window ? <span className={dk.segPill} /> : null}
-          <span className={dk.segLabel}>{windowLabel(w)}</span>
-        </button>
-      ))}
-    </div>
   );
 }
 
