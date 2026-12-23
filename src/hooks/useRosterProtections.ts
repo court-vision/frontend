@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api";
@@ -35,6 +35,20 @@ export function useRosterProtectionsQuery(teamId: number | null): { data: Roster
   return { data: query.data ?? EMPTY };
 }
 
+/** Reads again what depends on who is protected. `lifted`: a player was only unprotected, which cancels nothing. */
+export function invalidateProtected(queryClient: QueryClient, teamId: number, lifted = false): void {
+  if (!lifted) {
+    // Protecting one cancels the pickups that dropped him and the lanes on his spot.
+    void queryClient.invalidateQueries({ queryKey: pickupKeys.team(teamId) });
+    void queryClient.invalidateQueries({ queryKey: laneKeys.team(teamId) });
+  }
+  void queryClient.invalidateQueries({ queryKey: lineupKeys.actions(teamId) });
+  // The streaming line never streams a protected spot
+  void queryClient.invalidateQueries({ queryKey: teamDeskKeys.lines(teamId) });
+  // nor does the trade finder offer a protected player
+  void queryClient.invalidateQueries({ queryKey: teamDeskKeys.tradeSearches(teamId) });
+}
+
 /**
  * Protect or unprotect a player. The answer is the list then, and a toast says
  * what protecting cancelled (the pickups that dropped him, the lanes on his
@@ -53,15 +67,7 @@ export function useSetProtectionMutation(teamId: number) {
       await queryClient.cancelQueries({ queryKey: protectionKeys.team(teamId) });
       queryClient.setQueryData(protectionKeys.team(teamId), { ...protections, cancelled: [], not_cancelled: [] });
       toast.success(message);
-      if (on) {
-        void queryClient.invalidateQueries({ queryKey: pickupKeys.team(teamId) });
-        void queryClient.invalidateQueries({ queryKey: laneKeys.team(teamId) });
-      }
-      void queryClient.invalidateQueries({ queryKey: lineupKeys.actions(teamId) });
-      // The streaming line never streams a protected spot
-      void queryClient.invalidateQueries({ queryKey: teamDeskKeys.lines(teamId) });
-      // nor does the trade finder offer a protected player
-      void queryClient.invalidateQueries({ queryKey: teamDeskKeys.tradeSearches(teamId) });
+      invalidateProtected(queryClient, teamId, !on);
     },
     onError: (err, { on }) => {
       toast.error(userMessage(err, on ? "Couldn't protect him" : "Couldn't unprotect him"));

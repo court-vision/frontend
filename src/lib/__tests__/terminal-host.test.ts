@@ -89,6 +89,34 @@ describe("a send the terminal made", () => {
   });
 });
 
+describe("the roster lock from the terminal", () => {
+  const spies: Array<{ mockRestore: () => void }> = [];
+  afterEach(() => spies.splice(0).forEach((s) => s.mockRestore()));
+
+  for (const answered of [true, false]) {
+    test(`protecting him ${answered ? "drops nobody" : "with no answer"}: who is protected and what it calls off are read again`, async () => {
+      const dropped: number[] = [];
+      const stop = onTerminalDrop((_, espn) => dropped.push(espn));
+      const plan: Plan = { ...addPlan(701, false), kind: "protect", add: player(WEMBY, "Victor Wembanyama"), drop: null, cancels: ["the pickup of A Free Agent on Thu 12/24"] };
+      spies.push(spyOn(apiClient, "planTerminalWrite").mockResolvedValue({ data: { plan }, message: "" }));
+      const send = spyOn(apiClient, "sendTerminalPlan");
+      spies.push(answered ? send.mockResolvedValue({ ok: true, message: "" }) : send.mockRejectedValue(new Error("network down")));
+      const queryClient = new QueryClient();
+      const read = spyOn(queryClient, "invalidateQueries");
+      const d = deps(queryClient);
+      await answer("plan", { teamId: TEAM, day: null, op: { kind: "protect", p: WEMBY } }, d);
+      await answer("send", { id: 701, teamId: TEAM }, d);
+      stop();
+      const keys = read.mock.calls.map(([f]) => (f as { queryKey: unknown[] }).queryKey);
+      expect(keys).toContainEqual(["rosterProtections", TEAM]);
+      expect(keys).toContainEqual(["pickups", TEAM]);
+      expect(dropped).toEqual([]);
+      // ESPN has no part in it: nothing to wait for.
+      expect(catchUpPending(TEAM)).toBe(false);
+    });
+  }
+});
+
 describe("a send with no answer, and plans from another world", () => {
   const spies: Array<{ mockRestore: () => void }> = [];
   afterEach(() => {
