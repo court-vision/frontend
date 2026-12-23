@@ -25245,6 +25245,180 @@
         "title": "PlayerGamesResp",
         "type": "object"
       },
+      "PlayerLine": {
+        "description": "One player's averages a game over the window.",
+        "properties": {
+          "ast": {
+            "title": "Ast",
+            "type": "number"
+          },
+          "blk": {
+            "title": "Blk",
+            "type": "number"
+          },
+          "fg3m": {
+            "title": "Fg3M",
+            "type": "number"
+          },
+          "fg_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg Pct"
+          },
+          "fpts": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fpts"
+          },
+          "ft_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ft Pct"
+          },
+          "gp": {
+            "title": "Gp",
+            "type": "integer"
+          },
+          "min": {
+            "title": "Min",
+            "type": "number"
+          },
+          "nba_player_id": {
+            "title": "Nba Player Id",
+            "type": "integer"
+          },
+          "pts": {
+            "title": "Pts",
+            "type": "number"
+          },
+          "reb": {
+            "title": "Reb",
+            "type": "number"
+          },
+          "stl": {
+            "title": "Stl",
+            "type": "number"
+          },
+          "tov": {
+            "title": "Tov",
+            "type": "number"
+          }
+        },
+        "required": [
+          "nba_player_id",
+          "gp",
+          "fpts",
+          "min",
+          "pts",
+          "reb",
+          "ast",
+          "stl",
+          "blk",
+          "tov",
+          "fg3m",
+          "fg_pct",
+          "ft_pct"
+        ],
+        "title": "PlayerLine",
+        "type": "object"
+      },
+      "PlayerLinesData": {
+        "properties": {
+          "lines": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PlayerLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "season": {
+            "title": "Season",
+            "type": "string"
+          },
+          "window": {
+            "title": "Window",
+            "type": "string"
+          }
+        },
+        "required": [
+          "window",
+          "season",
+          "lines"
+        ],
+        "title": "PlayerLinesData",
+        "type": "object"
+      },
+      "PlayerLinesResp": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerLinesData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApiStatus"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "data",
+          "error_code",
+          "timestamp"
+        ],
+        "title": "PlayerLinesResp",
+        "type": "object"
+      },
       "PlayerListItem": {
         "description": "Individual player in the players list.",
         "properties": {
@@ -44155,6 +44329,82 @@
         ]
       }
     },
+    "/v1/internal/teams/{team_id}/player-lines": {
+      "get": {
+        "description": "These players' averages a game over the season or their last N games, with fantasy points under\nthe team's league (null in a category league): the stats the Week desk's market shows beside its\nfree agents.\n\nA window counts games, not days. A player with no game this season has no line; before the\nseason's first game every line is last season's (`season`). Never reads ESPN.",
+        "operationId": "get_player_lines_v1_internal_teams__team_id__player_lines_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "'season', or 'lN' for each player's last N games (l1 to l99)",
+            "in": "query",
+            "name": "window",
+            "required": false,
+            "schema": {
+              "default": "season",
+              "description": "'season', or 'lN' for each player's last N games (l1 to l99)",
+              "pattern": "^(season|l[1-9][0-9]?)$",
+              "title": "Window",
+              "type": "string"
+            }
+          },
+          {
+            "description": "NBA player ids (at most 200)",
+            "in": "query",
+            "name": "nba_ids",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "NBA player ids (at most 200)",
+              "items": {
+                "type": "integer"
+              },
+              "title": "Nba Ids",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerLinesResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Player Lines",
+        "tags": [
+          "Streamers"
+        ]
+      }
+    },
     "/v1/internal/teams/{team_id}/protections": {
       "get": {
         "description": "The team's protected players, by name. No ESPN call.",
@@ -48291,6 +48541,53 @@
           }
         },
         "summary": "Post Sample Lane Plan",
+        "tags": [
+          "week"
+        ]
+      }
+    },
+    "/v1/week/sample/player-lines": {
+      "get": {
+        "description": "The sample's players' averages over the season or their last N games, as\n`GET /teams/{id}/player-lines` gives a real team's: their own real games, on the standard scoring.",
+        "operationId": "get_sample_player_lines_v1_week_sample_player_lines_get",
+        "parameters": [
+          {
+            "description": "'season', or 'lN' for each player's last N games (l1 to l99)",
+            "in": "query",
+            "name": "window",
+            "required": false,
+            "schema": {
+              "default": "season",
+              "description": "'season', or 'lN' for each player's last N games (l1 to l99)",
+              "pattern": "^(season|l[1-9][0-9]?)$",
+              "title": "Window",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerLinesResp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Sample Player Lines",
         "tags": [
           "week"
         ]

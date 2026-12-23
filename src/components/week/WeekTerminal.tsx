@@ -39,6 +39,8 @@ import { afterSend, arrivalOf, leavesTrip, type BroughtMove } from "@/lib/week-t
 import { useWeekStage } from "@/stores/useWeekStage";
 import { NOW_DAY, sendTray, type Made } from "./tray-send";
 import { useWeekMarket } from "./useWeekDesk";
+import { usePlayerLines } from "./usePlayerLines";
+import { useStatWindow } from "./useStatWindow";
 import { EdgeTick } from "./EdgeTick";
 import { PlayerStats } from "./PlayerStats";
 import { opponentAsPlayer, type StatsKind } from "@/lib/player-stats";
@@ -348,6 +350,12 @@ export function WeekTerminal({
   const weekMarket = useWeekMarket(desk, marketKey, weekAsk, marks);
   const dayMarket = useWeekMarket(desk, marketKey, dayAsk, marks);
   const market = marketMode === "day" ? dayMarket : weekMarket;
+  // Each one's stats over the window picked, which the stats pane beside the market shares.
+  useEffect(() => {
+    void useStatWindow.persist.rehydrate();
+  }, []);
+  const marketPool = market.data?.pool ?? NO_AGENTS;
+  const marketStats = usePlayerLines(data, marketPool, marketOpen);
   const marketDay = marketMode === "day" ? searchDay : null;
   // The picked free agent's row opens on everyone he could replace.
   const pickedPlayer = marketOpen ? pinned?.player ?? null : null;
@@ -1454,7 +1462,9 @@ export function WeekTerminal({
         days={grid.days}
         todayIndex={todayIndex}
         answer={market.data?.market ?? null}
-        pool={market.data?.pool ?? NO_AGENTS}
+        pool={marketPool}
+        stats={marketStats}
+        categories={source.format === "categories"}
         loading={market.loading}
         failed={market.failed}
         addFrom={addFrom}

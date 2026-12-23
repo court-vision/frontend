@@ -33,8 +33,10 @@ import type { DeskTeam } from "@/components/desk/TeamSwitch";
 import type { BreakoutCandidateResp } from "@/types/breakout";
 import type { DailyActionsData } from "@/types/daily-actions";
 import type { PastWeek, WeekFinal } from "@/types/matchup";
+import type { PlayerLinesData } from "@/types/player-lines";
 import type { ScheduledPickupList } from "@/types/scheduled-pickup";
 import type { LaneNotify, StreamLaneList, StreamLanePlan, StreamLaneUpdateRequest } from "@/types/stream-lane";
+import type { StatWindow } from "@/types/terminal";
 import type { WeekDeskData } from "@/types/week-desk";
 import { useBreakoutStreamersQuery } from "@/hooks/useBreakoutStreamers";
 import { useLatestCallback } from "@/hooks/useLatestCallback";
@@ -80,6 +82,9 @@ export interface TerminalData extends RosterWrites {
   desk: WeekDesk;
   /** Where its market's answers are cached. */
   marketKey: QueryKey;
+  /** Players' averages over a stat window, by nba.com id, and where they are cached. */
+  linesKey: QueryKey;
+  readLines: (nbaIds: readonly number[], window: StatWindow, signal: AbortSignal) => Promise<PlayerLinesData>;
   /** Changes with whatever the server reads of the team beside the week, so the desk draws again. */
   marks: string;
   lineup: LineupWrites;
@@ -240,6 +245,9 @@ export function WeekPage({ demo, view, market }: { demo: boolean; view?: WeekVie
 
 const DEMO_KEY: QueryKey = ["week-demo"];
 const DEMO_MARKET: QueryKey = [...DEMO_KEY, "market"];
+const DEMO_LINES: QueryKey = [...DEMO_KEY, "lines"];
+/** Everyone in the demo comes in one answer, whoever is asked for. */
+const readSampleLines: TerminalData["readLines"] = (_nbaIds, window, signal) => apiClient.getSamplePlayerLines(window, { signal });
 
 /** The demo's desk: the week under way, or a finished one. The tray, the lanes and the terminal all send to it. */
 const demoIo = (period?: number): DeskIo => ({
@@ -366,6 +374,8 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     teamId: DEMO_TEAM.id,
     desk,
     marketKey: DEMO_MARKET,
+    linesKey: DEMO_LINES,
+    readLines: readSampleLines,
     marks: String(sent.length),
     lineup: writes.lineup,
     ...writes.roster,
@@ -635,6 +645,8 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     teamId,
     desk,
     marketKey: matchupKeys.deskMarket(teamId ?? 0),
+    linesKey: matchupKeys.playerLines(teamId ?? 0),
+    readLines: useCallback((nbaIds, window, signal) => apiClient.getPlayerLines(token, teamId ?? 0, { nbaIds, window }, { signal }), [token, teamId]),
     marks,
     lineup,
     ...roster,

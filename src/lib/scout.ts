@@ -10,6 +10,7 @@ import type { RankingsPlayer, RankingsScope, RankingsScoring } from "@/types/ran
 import type { ProjectionStats } from "@/types/scout";
 import type { CategoryDef, ScoringFormat } from "@/types/scoring";
 import type { TeamResponseData } from "@/types/team";
+import type { StatWindow } from "@/types/terminal";
 import { localTip, type ClockOpts } from "@/lib/local-time";
 import { NBA_TEAMS, NBA_TEAM_BY_ABBREV, type NBATeamInfo } from "@/lib/nbaTeams";
 import { lastGames } from "@/lib/statWindow";
@@ -213,7 +214,8 @@ export function nextLens(lens: Lens, step: 1 | -1): Lens {
 export const WINDOWS = ["season", "l5", "l10", "l15", "l30"] as const;
 export type Window = (typeof WINDOWS)[number];
 
-export function windowLabel(window: Window): string {
+/** "SEASON", or "L7" for the last seven games: any window, not only the ones the rails list. */
+export function windowLabel(window: StatWindow): string {
   return window === "season" ? "SEASON" : window.toUpperCase();
 }
 
@@ -339,7 +341,7 @@ export function lineFromAvg(a: AvgStats, gp: number): StatLine {
 }
 
 /** The games a window covers, oldest first; the whole log for the season. */
-export function lastGamesOf(logs: readonly GameLog[], window: Window): GameLog[] {
+export function lastGamesOf(logs: readonly GameLog[], window: StatWindow): GameLog[] {
   return lastGames(sortLogs(logs), window);
 }
 

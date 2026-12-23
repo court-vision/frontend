@@ -3,9 +3,10 @@ import { buildWeekGrid } from "../week-grid";
 import { etInstant } from "../local-time";
 import { sourceFromStreamer } from "../week-source";
 import { DEMO_STREAMERS, DEMO_TODAY, demoBoard, demoSource } from "../week-demo";
-import { DEFAULT_FILTERS, addsCountFrom, firstTipAt, joinBreakouts, matchesFilters, oneDayTarget, rosterRoom } from "../market";
+import { DEFAULT_FILTERS, addsCountFrom, byStat, firstTipAt, joinBreakouts, marketCols, matchesFilters, oneDayTarget, rosterRoom, seasonOf } from "../market";
 import { faValue, nightly } from "../live-prices";
 import type { BreakoutCandidateResp } from "../../types/breakout";
+import type { PlayerLine } from "../../types/player-lines";
 
 const source = demoSource();
 const board = demoBoard();
@@ -137,5 +138,38 @@ describe("the pane's rows", () => {
     const rows = joinBreakouts([breakout(4869342, 1630700, "Dyson Daniels"), breakout(1, 1630541, "Moses Moody"), breakout(4397014, 1631253, "Kelly Oubre Jr.")], DEMO_STREAMERS);
     expect(rows.filter((r) => r.fa).map((r) => r.fa!.name)).toEqual(["Dyson Daniels", "Moses Moody"]);
     expect(rows.find((r) => !r.fa)?.candidate.beneficiary.name).toBe("Kelly Oubre Jr.");
+  });
+});
+
+describe("the stats beside each free agent", () => {
+  const line = (nba_player_id: number, reb: number, tov: number) => ({ nba_player_id, reb, tov }) as unknown as PlayerLine;
+  const rows = [1, 2, 3, null, 4].map((nba_player_id) => ({ fa: { nba_player_id } }));
+  const lines = new Map([line(1, 5, 2), line(2, 9.1, 0.4), line(4, 5, 3.1)].map((l) => [l.nba_player_id, l]));
+  const order = (key: "reb" | "tov") => byStat(rows, lines, marketCols(false).find((c) => c.key === key)!).map((r) => r.fa.nba_player_id);
+
+  test("sorts best first, ties as they came, and anyone without stats last", () => {
+    expect(order("reb")).toEqual([2, 1, 4, 3, null]);
+  });
+
+  test("fewest turnovers are the best", () => {
+    expect(order("tov")).toEqual([2, 1, 4, 3, null]);
+  });
+
+  test("before any stats are in, the list stays as it came", () => {
+    expect(byStat(rows, new Map(), marketCols(false)[0])).toEqual(rows);
+  });
+
+  test("a category league has no fantasy points to show", () => {
+    expect(marketCols(false).map((c) => c.key)).toContain("fpts");
+    expect(marketCols(true).map((c) => c.key)).not.toContain("fpts");
+    expect(marketCols(true)).toHaveLength(marketCols(false).length - 1);
+  });
+});
+
+describe("seasonOf", () => {
+  test("a season runs from one summer to the next", () => {
+    expect(seasonOf("2026-10-20")).toBe("2026-27");
+    expect(seasonOf("2027-04-11")).toBe("2026-27");
+    expect(seasonOf("1999-12-31")).toBe("1999-00");
   });
 });

@@ -46,6 +46,7 @@ import type { GameLog, PercentileData, PlayerStats } from "@/types/player";
 import type { RankingsPlayer } from "@/types/rankings";
 import type { CategoryDef } from "@/types/scoring";
 import type { LivePlayerData } from "@/types/live";
+import type { StatWindow } from "@/types/terminal";
 import { Block, KV, MoveChip, PercentBar, Skeleton, StatTile, StatusChip, ZBar, useSettled, type KVItem } from "./blocks";
 import { RankBlock } from "./LiveRankings";
 import { NewsBlock } from "./NewsBlock";
@@ -627,7 +628,7 @@ function profileItems(prof: NonNullable<import("@/types/scout").PlayerProfileDet
 // Form chart
 // ---------------------------------------------------------------------------
 
-export function FormChart({ logs, window, mean }: { logs: GameLog[]; window: Window; mean: number | null }) {
+export function FormChart({ logs, window, mean }: { logs: GameLog[]; window: StatWindow; mean: number | null }) {
   const [hover, setHover] = useState<number | null>(null);
   const n = logs.length;
   const inWindow = useMemo(() => {

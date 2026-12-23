@@ -2457,6 +2457,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/teams/{team_id}/player-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Player Lines
+         * @description These players' averages a game over the season or their last N games, with fantasy points under
+         *     the team's league (null in a category league): the stats the Week desk's market shows beside its
+         *     free agents.
+         *
+         *     A window counts games, not days. A player with no game this season has no line; before the
+         *     season's first game every line is last season's (`season`). Never reads ESPN.
+         */
+        get: operations["get_player_lines_v1_internal_teams__team_id__player_lines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/internal/teams/{team_id}/protections": {
         parameters: {
             query?: never;
@@ -3711,6 +3736,27 @@ export interface paths {
          * @description What a stream lane on a player's spot would do.
          */
         post: operations["post_sample_lane_plan_v1_week_sample_lane_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/week/sample/player-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sample Player Lines
+         * @description The sample's players' averages over the season or their last N games, as
+         *     `GET /teams/{id}/player-lines` gives a real team's: their own real games, on the standard scoring.
+         */
+        get: operations["get_sample_player_lines_v1_week_sample_player_lines_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -13163,6 +13209,61 @@ export interface components {
             timestamp: string | null;
         };
         /**
+         * PlayerLine
+         * @description One player's averages a game over the window.
+         */
+        PlayerLine: {
+            /** Ast */
+            ast: number;
+            /** Blk */
+            blk: number;
+            /** Fg3M */
+            fg3m: number;
+            /** Fg Pct */
+            fg_pct: number | null;
+            /** Fpts */
+            fpts: number | null;
+            /** Ft Pct */
+            ft_pct: number | null;
+            /** Gp */
+            gp: number;
+            /** Min */
+            min: number;
+            /** Nba Player Id */
+            nba_player_id: number;
+            /** Pts */
+            pts: number;
+            /** Reb */
+            reb: number;
+            /** Stl */
+            stl: number;
+            /** Tov */
+            tov: number;
+        };
+        /** PlayerLinesData */
+        PlayerLinesData: {
+            /**
+             * Lines
+             * @default []
+             */
+            lines: components["schemas"]["PlayerLine"][];
+            /** Season */
+            season: string;
+            /** Window */
+            window: string;
+        };
+        /** PlayerLinesResp */
+        PlayerLinesResp: {
+            data: components["schemas"]["PlayerLinesData"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["ApiStatus"];
+            /** Timestamp */
+            timestamp: string | null;
+        };
+        /**
          * PlayerListItem
          * @description Individual player in the players list.
          */
@@ -22054,6 +22155,42 @@ export interface operations {
             };
         };
     };
+    get_player_lines_v1_internal_teams__team_id__player_lines_get: {
+        parameters: {
+            query?: {
+                /** @description 'season', or 'lN' for each player's last N games (l1 to l99) */
+                window?: string;
+                /** @description NBA player ids (at most 200) */
+                nba_ids?: number[];
+            };
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerLinesResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_protections_v1_internal_teams__team_id__protections_get: {
         parameters: {
             query?: never;
@@ -24327,6 +24464,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StreamLanePlanResp"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sample_player_lines_v1_week_sample_player_lines_get: {
+        parameters: {
+            query?: {
+                /** @description 'season', or 'lN' for each player's last N games (l1 to l99) */
+                window?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerLinesResp"];
                 };
             };
             /** @description Validation Error */

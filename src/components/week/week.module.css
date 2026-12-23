@@ -2418,7 +2418,7 @@ button.dayHead:hover {
 
 .marketSearch {
   position: relative;
-  flex: 1 1 100%;
+  flex: 1 1 140px;
   display: flex;
   align-items: center;
 }
@@ -2460,12 +2460,58 @@ button.dayHead:hover {
   overflow-y: auto;
 }
 
-/* One free agent: face, who, his week as seven cells, the gain. */
+/* The games the stats cover: SEASON, L5, L10, L15 and a box for any other number. */
+.windowRail {
+  flex: none;
+  margin-left: auto;
+  padding: 1px;
+}
+
+.windowRail > button,
+.windowOwn {
+  height: 22px;
+  padding: 0 7px;
+  font-size: 10.5px;
+}
+
+.windowOwn {
+  cursor: text;
+}
+
+.windowOwn > span:last-child {
+  gap: 0;
+}
+
+.windowOwn input {
+  width: 2.4ch;
+  height: 14px;
+  margin-left: 1px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dashed currentColor; /* a blank to fill in */
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  outline: none;
+}
+
+.windowOwn input::placeholder {
+  color: inherit;
+  opacity: 1;
+}
+
+.windowOwn:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* One free agent: face, who, his week as seven cells, the gain; under them his stats, a column each. */
 .marketRow {
   display: grid;
   grid-template-columns: 30px minmax(0, 1fr) 98px 54px;
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
   width: 100%;
   min-height: 54px;
   padding: 8px 14px 8px 16px;
@@ -2494,6 +2540,74 @@ button.marketRow:hover {
   background: var(--surface);
   cursor: default;
   flex-shrink: 0;
+}
+
+.marketLine {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: 20px; /* the games, two digits at most */
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
+  height: 14px;
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--text-2);
+  transition: opacity 0.12s;
+}
+
+.marketLine > :first-child {
+  text-align: left;
+}
+
+.marketLine > [data-on] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The last window's numbers, while the one just picked is read. */
+.marketLine[data-stale] {
+  opacity: 0.45;
+}
+
+.marketLine > .marketNoLine {
+  grid-column: 1 / -1;
+  color: var(--text-3);
+}
+
+.marketColHead > .marketLine {
+  height: 18px;
+}
+
+.marketColHead > .marketLine > * {
+  font-size: 9.5px;
+  letter-spacing: 0;
+}
+
+/* A heading that puts the list in its order. */
+.marketSort {
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: right;
+  cursor: pointer;
+}
+
+.marketSort:hover {
+  color: var(--text);
+}
+
+.marketSort[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.marketSort:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .marketItem[data-selected="true"] > .marketRow {
@@ -4405,7 +4519,7 @@ button.marketRow:hover {
 /* A free agent's stats button: in the row's name column, shown on hover, focus or while open. */
 .marketStats {
   position: absolute;
-  top: 27px;
+  top: 25px;
   right: 188px;
   width: 24px;
   height: 24px;
@@ -4864,6 +4978,14 @@ button.marketRow:hover {
   .trayActions {
     grid-column: 1;
     grid-row: 3;
+  }
+
+  /* Every phone input is 16px, so typing doesn't zoom the page (globals.css); this one is drawn down to its rail's size. */
+  .windowOwn input {
+    height: 22px;
+    margin: -4px -8px -4px 1px;
+    transform: scale(0.656);
+    transform-origin: left center;
   }
 
   /* A player's stats cover the work area rather than sit beside it: there is no beside. */
