@@ -100,6 +100,10 @@ interface Ranked {
 
 const NO_OPEN: number[] = [];
 
+/** The stat line's columns, by how wide each one's numbers run: "10", "34", "39.4", "6.8". */
+const lineColumns = (cols: readonly MarketCol[]) =>
+  cols.map((c) => (c.key === "gp" ? "20px" : `minmax(0, ${c.digits === 0 ? 0.9 : c.key === "fpts" || c.key === "pts" ? 1.2 : 1}fr)`)).join(" ");
+
 /** The window in words, for one player ("his last 10 games") or for all of them. */
 function windowWords(window: StatWindow, whose: "his" | "each player's"): string {
   const n = windowGames(window);
@@ -146,6 +150,7 @@ export function MarketPane(props: MarketProps) {
   return (
     <motion.aside
       className={inline ? `${s.market} ${s.marketInline}` : s.market}
+      style={{ "--line-cols": lineColumns(cols) } as React.CSSProperties}
       data-market
       aria-label="Market"
       // In place it opens with its row's drawer, which moves it already.
@@ -224,11 +229,11 @@ export function MarketPane(props: MarketProps) {
         <WindowPicker />
         {mode !== "breakouts" ? (
           <>
-            <div className={dk.rail} role="radiogroup" aria-label="Position">
+            <div className={`${dk.rail} ${s.marketPos}`} role="radiogroup" aria-label="Position">
               {POSITIONS.map((p) => {
                 const on = filters.position === p;
                 return (
-                  <button key={p} type="button" role="radio" aria-checked={on} className={`${dk.seg} ${on ? dk.segOn : ""}`} style={{ height: 24, padding: "0 7px" }} onClick={() => set({ position: p })}>
+                  <button key={p} type="button" role="radio" aria-checked={on} className={`${dk.seg} ${on ? dk.segOn : ""}`} onClick={() => set({ position: p })}>
                     {on ? <motion.span layoutId="market-pos" className={dk.segPill} transition={{ type: "spring", stiffness: 600, damping: 45 }} /> : null}
                     <span className={dk.segLabel}>{p === "all" ? "ALL" : p}</span>
                   </button>
@@ -252,7 +257,7 @@ export function MarketPane(props: MarketProps) {
 
       {props.addFrom != null ? (
         <div className={s.marketNote}>
-          Today&apos;s games have started: an add made now counts from{" "}
+          Today&apos;s games have started, so an add counts from{" "}
           {days[props.addFrom] ? `${days[props.addFrom].dow} ${monthDay(days[props.addFrom].date)}` : "next week"}.
         </div>
       ) : null}
@@ -379,7 +384,7 @@ export function MarketPane(props: MarketProps) {
 
 function Toggle({ on, onClick, title, children }: { on: boolean; onClick: () => void; title: string; children: React.ReactNode }) {
   return (
-    <button type="button" className={`${dk.btn} ${dk.btnSmall} ${on ? dk.toggleOn : ""}`} style={{ height: 24, padding: "0 7px", fontSize: 11 }} aria-pressed={on} onClick={onClick} title={title}>
+    <button type="button" className={`${dk.btn} ${dk.btnSmall} ${on ? dk.toggleOn : ""}`} aria-pressed={on} onClick={onClick} title={title}>
       {children}
     </button>
   );

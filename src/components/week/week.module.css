@@ -2448,10 +2448,21 @@ button.dayHead:hover {
   pointer-events: none;
 }
 
+.marketPos > button {
+  height: 24px;
+  padding: 0 7px;
+}
+
 .marketToggles {
   display: inline-flex;
   gap: 4px;
   margin-left: auto;
+}
+
+.marketToggles > button {
+  height: 24px;
+  padding: 0 7px;
+  font-size: 11px;
 }
 
 .marketList {
@@ -2545,9 +2556,7 @@ button.marketRow:hover {
 .marketLine {
   grid-column: 1 / -1;
   display: grid;
-  grid-auto-flow: column;
-  grid-template-columns: 20px; /* the games, two digits at most */
-  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: var(--line-cols);
   align-items: center;
   height: 14px;
   font-family: var(--desk-mono), ui-monospace, monospace;
@@ -4604,19 +4613,10 @@ button.marketRow:hover {
   box-shadow: none;
 }
 
-.marketInline .marketBar {
-  padding-top: 12px;
-}
-
 .marketInline .marketList {
   flex: none;
   max-height: min(56dvh, 520px);
   overscroll-behavior: contain;
-}
-
-.marketInline .marketRow {
-  padding-left: 14px;
-  padding-right: 12px;
 }
 
 /* The day's tabs, pinned at the top while the lineup scrolls under them. */
@@ -4943,6 +4943,110 @@ button.marketRow:hover {
 
 .drawerBack {
   margin-left: -8px;
+}
+
+/* ---------------------------------------------------------------- phone: the market */
+
+@media (max-width: 767.98px) {
+  /* Beside the players or the matchup there is no room for it: it covers them, as the stats do. In
+     place (the daily lineups) it takes the width it is given. */
+  .market:not(.marketInline) {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    border-left: 0;
+    box-shadow: none;
+  }
+
+  /* Its controls are three full lines, whatever the screen's width: what each asks for, then its rails take the rest. */
+  .market .marketBar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 8px 12px 0;
+  }
+
+  .market .marketBar > [role="radiogroup"],
+  .market .marketPos,
+  .market .windowRail:only-child {
+    flex: 1 1 auto;
+  }
+
+  .market .marketBar > [role="radiogroup"] > button,
+  .market .marketPos > button,
+  .market .windowRail:only-child > * {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .market .marketBar > [role="radiogroup"] > button {
+    height: 26px;
+    padding: 0 8px;
+  }
+
+  .market .marketDayLabel {
+    min-width: 62px;
+  }
+
+  .market .marketFilters {
+    gap: 7px 6px;
+    padding: 7px 12px 8px;
+  }
+
+  .market .marketSearch {
+    flex-basis: 110px;
+  }
+
+  .market .marketPos > button {
+    padding: 0 4px;
+  }
+
+  .market .marketToggles > button {
+    padding: 0 6px;
+  }
+
+  .market .marketNote {
+    padding: 5px 12px;
+  }
+
+  /* A free agent is his two lines and his stats, close together; the columns give his name the room. */
+  .market .marketRow {
+    grid-template-columns: 30px minmax(0, 1fr) 88px 48px;
+    gap: 3px 8px;
+    min-height: 0;
+    padding: 6px 12px;
+  }
+
+  .market .marketColHead {
+    padding: 4px 12px 2px;
+  }
+
+  .market .marketWho {
+    gap: 1px;
+    padding-right: 0;
+  }
+
+  .market .marketName {
+    padding-right: 24px;
+    line-height: 16px;
+  }
+
+  .market .marketMeta {
+    line-height: 14px;
+  }
+
+  /* On his name's line, so it never covers his price or his tags. */
+  .market .marketStats {
+    top: 14px;
+    right: 164px;
+  }
+
+  .market .breakoutWhy {
+    padding: 6px 12px 0;
+  }
+
+  .market .breakoutSignals {
+    padding: 0 12px 6px 50px;
+  }
 }
 
 /* ---------------------------------------------------------------- phone: the tray and the stats pane */
