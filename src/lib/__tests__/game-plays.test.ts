@@ -116,6 +116,8 @@ describe("playsByPeriod", () => {
         .map((l) => (l.kind === "play" ? l.swing : null))
         .reverse();
     expect(swings([["SAS", 0, 2], ["DAL", 2, 2], ["DAL", 4, 2], ["SAS", 4, 5], ["SAS", 4, 7], ["DAL", 6, 7]])).toEqual([null, "tie", "lead", "lead", null, null]);
+    // The side that was tied goes in front again: it never lost the lead to anyone.
+    expect(swings([["SAS", 0, 2], ["DAL", 2, 2], ["SAS", 2, 4], ["DAL", 5, 4]])).toEqual([null, "tie", null, "lead"]);
   });
 });
 

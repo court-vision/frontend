@@ -36,7 +36,7 @@ export function newerPlays(held: GamePlaysData | null | undefined, read: GamePla
 // Set out for reading
 // ---------------------------------------------------------------------------
 
-/** What a basket did to the game: put its side in front, or drew it level. */
+/** What a basket did to the game: took the lead from the other side, or drew it level. */
 export type Swing = "lead" | "tie";
 
 export interface PlayLine {
@@ -85,6 +85,7 @@ export function playsByPeriod(plays: readonly GamePlay[], scoring: boolean = fal
   const periods: PeriodPlays[] = [];
   let away = 0;
   let home = 0;
+  let leader = 0; // the side last in front, as the sign of away - home: a tie keeps it
   let run: GamePlay[] = [];
   const at = (n: number): PeriodPlays => {
     let last = periods[periods.length - 1];
@@ -103,15 +104,15 @@ export function playsByPeriod(plays: readonly GamePlay[], scoring: boolean = fal
     }
     endRun();
     const group = at(p.period);
-    const before = away - home;
-    const after = p.away_score - p.home_score;
-    const opening = away + home === 0;
+    const ahead = Math.sign(p.away_score - p.home_score);
+    const led = leader;
+    if (ahead !== 0) leader = ahead;
     group.away += p.away_score - away;
     group.home += p.home_score - home;
     away = p.away_score;
     home = p.home_score;
     if (scoring && p.points === 0) continue;
-    const swing = p.points === 0 || opening ? null : after === 0 ? "tie" : Math.sign(after) !== Math.sign(before) ? "lead" : null;
+    const swing = p.points === 0 ? null : ahead === 0 ? "tie" : led !== 0 && ahead !== led ? "lead" : null;
     group.lines.push({ kind: "play", play: p, position: p.position, swing });
   }
   endRun();
