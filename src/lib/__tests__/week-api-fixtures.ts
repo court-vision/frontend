@@ -243,7 +243,7 @@ function dayRow(s: Spec, day: number, past: boolean): DailyMatchupPlayerStats {
   const played = past && tip != null && s.injury !== "OUT";
   return {
       player_id: s.id, nba_player_id: s.nbaId, name: s.name, team: s.team, position: s.position,
-      had_game: tip != null, lineup_slot: null, lineup_slot_id: null, injury_status: s.injury ?? null,
+      had_game: tip != null, opponent: tip != null ? "vs MIA" : null, game_time_et: tip, lineup_slot: null, lineup_slot_id: null, injury_status: s.injury ?? null,
       fpts: played ? Math.round(s.avg * 10) / 10 : null,
       pts: played ? 24 : null, reb: played ? 9 : null, ast: played ? 6 : null, stl: played ? 1 : null, blk: played ? 1 : null,
       tov: played ? 3 : null, min: played ? 34 : null, fgm: played ? 9 : null, fga: played ? 17 : null,

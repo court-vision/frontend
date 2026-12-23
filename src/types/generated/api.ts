@@ -3769,6 +3769,7 @@ export interface DailyMatchupPlayerStats {
   fpts: number | null;
   fta: number | null;
   ftm: number | null;
+  game_time_et: string | null;
   had_game: boolean;
   injury_status: string | null;
   lineup_slot: string | null;
@@ -3776,6 +3777,7 @@ export interface DailyMatchupPlayerStats {
   min: number | null;
   name: string;
   nba_player_id: number | null;
+  opponent: string | null;
   player_id: number;
   position: string;
   pts: number | null;
