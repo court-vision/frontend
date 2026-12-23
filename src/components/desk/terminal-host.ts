@@ -46,10 +46,16 @@ export interface PageDeps {
   blur: () => void;
 }
 
-/** The page's side, and the shell's: one event of a stream it is reading (Dime's answer, plays). */
+/** The page's side, and the shell's. */
 export interface HostDeps extends PageDeps {
+  /** One event of a stream the shell is reading (Dime's answer, plays). */
   event: (stream: number, event: unknown) => void;
+  /** The cat that plays while a command waits, or as the pane opens, came out (true), or went. */
+  moving?: (on: boolean) => void;
 }
+
+/** A reader who asked for less motion gets none; nor does a shell with no window to draw in (the docs' recorder). */
+const keepsStill = () => typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Why a call didn't answer, as the shell reads it. */
 interface Failure {
@@ -197,12 +203,21 @@ async function call(kind: string, a: Record<string, unknown>, deps: HostDeps): P
     case "exit":
       s.setOpen(false);
       return null;
+    case "beat":
+      if (keepsStill()) return refuse("this screen keeps still", { code: "STILL" });
+      await pause(a.ms);
+      return null;
+    case "moving":
+      deps.moving?.(a.on === true);
+      return null;
     case "sleep":
-      await new Promise((done) => setTimeout(done, Math.max(0, Number(a.ms) || 0)));
+      await pause(a.ms);
       return null;
   }
   return refuse(`the page doesn't answer ${kind}`, { code: "UNKNOWN_CALL" });
 }
+
+const pause = (ms: unknown) => new Promise((done) => setTimeout(done, Math.max(0, Number(ms) || 0)));
 
 /** The demo's sends so far: its server works the sample week out after them. Lazy: only the demo carries its week. */
 async function demoSent(): Promise<SampleSent[]> {

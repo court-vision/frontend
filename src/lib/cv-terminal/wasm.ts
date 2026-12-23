@@ -1,6 +1,6 @@
 // Written by features/terminal/build-web.sh: where the Wasm module this build of the bindings
 // goes with is served. Named by its content, so a new build never meets an old module.
-export const CV_TERMINAL_WASM = "/wasm/cv_terminal_bg.5d17e14fa824.wasm";
+export const CV_TERMINAL_WASM = "/wasm/cv_terminal_bg.d98ad5132c4b.wasm";
 // The commit of court-vision/features it was built from: `build-web.sh --check` there says
 // whether this copy is exactly that commit's build.
-export const CV_TERMINAL_SOURCE = "court-vision/features@c189bf87f755";
+export const CV_TERMINAL_SOURCE = "court-vision/features@36f9dcdfde95";
