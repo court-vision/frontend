@@ -25,7 +25,7 @@ import type { GetTokenFn } from "@/lib/http";
 import { viewerZone } from "@/lib/local-time";
 import { getTodayDate } from "@/lib/nba-date";
 import type { MacroAnswer, Plan, PlanOp, Sent, TeamWeek } from "@/lib/terminal-data";
-import { followPlays } from "@/lib/terminal-plays";
+import { followPlays, type Followed } from "@/lib/terminal-plays";
 import { terminalAsk } from "@/lib/terminal-reads";
 import { LIVE_WIRE_URL, browserStream, canStream, followVisibility } from "@/lib/wire-stream";
 import type { SampleSent } from "@/types/week-desk";
@@ -175,7 +175,9 @@ async function call(kind: string, a: Record<string, unknown>, deps: HostDeps): P
     case "game_plays":
       return apiClient.getGamePlays(a.date as string, a.gameId as string);
     case "plays":
-      return plays(a, deps);
+      return pushed(a, deps, { games: a.games as string[], sheet: a.sheet === true }, "plays aren't pushed here");
+    case "live":
+      return pushed(a, deps, { games: [], sheet: true }, "live scores aren't pushed here");
     case "plays_stop":
       streams.get(a.stream as number)?.abort();
       return null;
@@ -389,15 +391,15 @@ async function dimeTurn(a: Record<string, unknown>, deps: HostDeps): Promise<nul
 }
 
 /** Some games' plays off the live wire, and the night's sheet when asked, until the shell stops them. */
-async function plays(a: Record<string, unknown>, deps: HostDeps): Promise<null> {
-  if (!canStream()) return refuse("plays aren't pushed here", { code: "NO_STREAM" });
+async function pushed(a: Record<string, unknown>, deps: HostDeps, followed: Followed, none: string): Promise<null> {
+  if (!canStream()) return refuse(none, { code: "NO_STREAM" });
   const stream = a.stream as number;
   const controller = new AbortController();
   streams.set(stream, controller);
   try {
     await followPlays(
       { ...browserStream(), url: LIVE_WIRE_URL, follow: followVisibility },
-      { games: a.games as string[], sheet: a.sheet === true },
+      followed,
       (event) => deps.event(stream, event),
       controller.signal
     );
