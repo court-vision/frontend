@@ -58,13 +58,19 @@ export interface TraySent {
 
 const STALE_DROP = "Your roster changed on ESPN: check it, then send again.";
 
-const isMoveInvalid = (error: unknown) => toApiError(error).code === ROSTER_MOVE_INVALID;
-
-/** Why ESPN's rules refuse a day: the first move's reason, when the server gives one. */
-function dayError(error: unknown): string {
+/** Why ESPN's rules refuse a day's moves, when that is why they were refused. */
+function refusals(error: unknown): MoveError[] {
   const e = toApiError(error);
-  const reasons = e.code === ROSTER_MOVE_INVALID ? (e.data as { errors?: MoveError[] } | null)?.errors ?? [] : [];
-  return reasons[0]?.message ?? userMessage(error);
+  return e.code === ROSTER_MOVE_INVALID ? (e.data as { errors?: MoveError[] } | null)?.errors ?? [] : [];
+}
+
+/** The first move's reason, when the server gives one. */
+const dayError = (error: unknown): string => refusals(error)[0]?.message ?? userMessage(error);
+
+/** Refused only for want of a place, which a player still to be dropped may be holding. */
+function wantsRoom(error: unknown): boolean {
+  const why = refusals(error);
+  return why.length > 0 && why.every((e) => e.code === "CAPACITY" || e.code === "ROSTER_FULL");
 }
 
 function waitsOn(names: string[]): string {
@@ -164,8 +170,8 @@ export async function sendTray({ desk, boards, today_day: todayDay }: WeekDeskDa
     },
     refresh: io.lineup.refresh,
     settle: io.lineup.settle,
-    // The desk checked the day with every staged drop made: refused now, it is one of those it needs.
-    skip: (_, error) => waiting.size > 0 && isMoveInvalid(error),
+    // The desk checked the day with every staged drop made: short of a place now, it is one of those it needs.
+    skip: (_, error) => waiting.size > 0 && wantsRoom(error),
     onSending: (day) => day != null && io.onSending?.(day),
     onDone: (day) => io.onMade?.({ day }),
   });

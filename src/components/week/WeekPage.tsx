@@ -258,12 +258,13 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const protectedIds = useDemoWeek((s) => s.protectedIds);
   const writes = useDemoWrites();
   const desk = useWeekDesk(DEMO_NOW);
-  const about = useQuery({
+  const aboutRead = useQuery({
     queryKey: [...DEMO_KEY, "about"],
     queryFn: ({ signal }) => apiClient.getSampleWeek({ signal }),
     staleTime: Infinity,
     meta: { toast: false },
-  }).data;
+  });
+  const { data: about, refetch: readAbout } = aboutRead;
   const actions = useQuery({
     queryKey: [...DEMO_KEY, "actions", sent],
     queryFn: ({ signal }) => apiClient.getSampleActions(sent, { signal }),
@@ -334,9 +335,19 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const pastDesk = useWeekDesk(pastIo);
   const current = useCurrentWeek(desk.data);
   const pastWeeks = about?.past_weeks ?? null;
+  const pastWeeksError = aboutRead.error ? userMessage(aboutRead.error, "Couldn't read the finished weeks") : null;
   const weeks = useMemo<WeekPickerModel>(
-    () => ({ current, past: pastWeeks, loading: pastWeeks == null, error: null, picked: pastPick, onOpen: () => {}, onPick: setPastPick, onRetry: () => {} }),
-    [current, pastWeeks, pastPick]
+    () => ({
+      current,
+      past: pastWeeks,
+      loading: pastWeeks == null && !pastWeeksError,
+      error: pastWeeksError,
+      picked: pastPick,
+      onOpen: () => {},
+      onPick: setPastPick,
+      onRetry: () => void readAbout(),
+    }),
+    [current, pastWeeks, pastWeeksError, pastPick, readAbout]
   );
   const lastView = useRef<WeekView>(view ?? "daily");
   const rememberView = useCallback((v: WeekView) => {

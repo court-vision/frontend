@@ -19,13 +19,12 @@ function server({ slow, refused }: { slow?: number; refused?: number } = {}) {
   });
 }
 
-let api: ReturnType<typeof server>;
-afterEach(() => {
-  api.mockRestore();
-  useDemoWeek.setState(START, true);
-});
+afterEach(() => useDemoWeek.setState(START, true));
 
 describe("sending in the demo", () => {
+  let api: ReturnType<typeof server>;
+  afterEach(() => api.mockRestore());
+
   test("two at once are both kept, in the order they were sent, however long the first takes", async () => {
     api = server({ slow: WEMBY });
     await Promise.all([demoSend(protect(WEMBY)), demoSend(protect(DANIELS))]);

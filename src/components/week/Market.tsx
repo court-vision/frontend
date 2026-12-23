@@ -265,6 +265,8 @@ export function MarketPane(props: MarketProps) {
               <span className={dk.skel} />
             </div>
           ))
+        ) : props.failed ? (
+          <Failed {...props.failed} />
         ) : mode === "breakouts" ? (
           breakoutRows.length === 0 ? (
             <Empty text="No breakout candidates right now." />
@@ -273,8 +275,6 @@ export function MarketPane(props: MarketProps) {
               <BreakoutItem key={b.candidate.beneficiary.player_id} breakout={b} row={b.fa ? rowById.get(b.fa.player_id) : undefined} {...props} />
             ))
           )
-        ) : props.failed ? (
-          <Failed {...props.failed} />
         ) : visible.length === 0 ? (
           <Empty
             text={

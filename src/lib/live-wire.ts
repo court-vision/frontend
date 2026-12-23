@@ -342,8 +342,19 @@ export class LiveWire {
       }
     }
     for (const [queryKey, desk] of client.getQueriesData<WeekDeskData | null>({ queryKey: WEEKS_KEY, predicate: (q) => isDesk(q.queryKey) })) {
-      if (deskTouched(desk, sheet.game_date, lines)) void client.refetchQueries({ queryKey, exact: true, type: "active" });
+      if (deskTouched(desk, sheet.game_date, lines)) this.readDesk(queryKey);
     }
+  }
+
+  /**
+   * A desk's read can be of its whole week, longer than pushes are apart. One already out is let
+   * finish, not started over, and followed by another: it may have left before the pushed lines.
+   */
+  private readDesk(queryKey: QueryKey): void {
+    const { client } = this.deps;
+    const read = () => client.refetchQueries({ queryKey, exact: true, type: "active" }, { cancelRefetch: false });
+    const out = client.isFetching({ queryKey, exact: true }) > 0;
+    void read().then(() => (out ? read() : undefined));
   }
 }
 

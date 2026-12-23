@@ -15,7 +15,8 @@
  *   and a redraw shows it with the choices as they are now.
  *
  * While the tray is being sent, reads wait (`hold`): each write would start one, over a week that is
- * half sent. The press that ends the send reads everything once.
+ * half sent. The press that ends the send reads everything once. Until an answer has let go of what
+ * was sent, nothing more is staged or sent (`settled`).
  *
  * Once the desk is left (`leave`), nothing asked before that goes on screen: the next desk on the
  * same week has a link of its own, and what was staged here is gone.
@@ -179,10 +180,19 @@ export class WeekDeskLink {
 
   // ---- what is on screen ----
 
-  /** Switch how the week is looked at: the lineups as set or at their best, the player view's day. */
-  show(view: Partial<DeskView>): void {
-    this.setView({ ...this.view, ...view });
-    this.redraw();
+  /**
+   * Switch how the week is looked at: the lineups as set or at their best, the player view's day.
+   * Rejects when it couldn't be drawn, the switch back where the week on screen has it.
+   */
+  async show(view: Partial<DeskView>): Promise<void> {
+    const switched = { ...this.view, ...view };
+    this.setView(switched);
+    try {
+      await this.drawAgain();
+    } catch (err) {
+      if (this.view === switched) this.setView({});
+      throw err;
+    }
   }
 
   /** What the user is looking at. */
@@ -239,10 +249,14 @@ export class WeekDeskLink {
 
   /** Draw the week again as it is now: the pointer moved, a list changed, today's first game tipped. */
   redraw(): void {
+    void this.drawAgain().catch(() => {});
+  }
+
+  private async drawAgain(): Promise<void> {
     this.rev++;
     // Before the first answer there is nothing to draw again: the first read carries it all. While the
     // tray is being sent there is only a week half sent to draw: the press that ends the send draws it.
-    if (this.data && !this.held && !this.left) void this.draw().catch(() => {});
+    if (this.data && !this.held && !this.left) await this.draw();
   }
 
   // ---- asks ----
@@ -317,17 +331,36 @@ export class WeekDeskLink {
   async press(act: WeekAct, read: WeekRead = "kept"): Promise<Answer> {
     this.rev++;
     // One press at a time: what is still owed goes first.
-    if (this.owed && act !== this.owed) await this.draw();
+    if (this.owed && act !== this.owed) await this.settled();
     const answer = await this.next(() => this.ask(read, act));
     // The cache tells its watchers in a task of its own, already in line.
     await new Promise((done) => setTimeout(done, 0));
     return answer;
   }
 
-  /** The tray was sent: the week read whole again, without what was made. If that fails, the next ask lets go of it. */
-  sent(made: { days: number[]; drops: number[]; add: boolean }): Promise<Answer> {
-    this.owed = { do: "sent", ...made };
+  /**
+   * The tray was sent, as it stood in `from`: the week read whole again, without what was made. If that
+   * fails, the next ask lets go of it. What was changed while it went out stays staged: a day with
+   * another move on it, another add.
+   */
+  async sent(made: { days: number[]; drops: number[]; add: boolean }, from: WeekChoices): Promise<Answer> {
+    await this.queue;
+    const now = this.choices;
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    const days = made.days.filter((day) => same(now.staged[day], from.staged[day]));
+    this.owed = { do: "sent", days, drops: made.drops, add: made.add && same(now.add, from.add) };
     return this.press(this.owed, "all");
+  }
+
+  /** The week on screen, once it has let go of what the last send made: what is sent from it isn't sent twice. */
+  async settled(): Promise<Answer> {
+    if (this.owed) await this.draw();
+    return this.data;
+  }
+
+  /** What the last send made is still in the week on screen. */
+  get owes(): boolean {
+    return this.owed != null;
   }
 
   /** The query's read. */

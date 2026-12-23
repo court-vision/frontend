@@ -287,6 +287,35 @@ describe("LiveWire", () => {
     expect(slateReads()).toBe(1); // the server's own final word on the game
   });
 
+  test("a push doesn't start a desk's read over: it reads once more after it", async () => {
+    const h = harness();
+    const queryKey = matchupKeys.desk(23);
+    const desk = { desk: { source: { todayIndex: 0, days: [{ date: DATE }], mine: [{ id: WEMBY_ESPN, nbaId: WEMBY }], opponents: [] } } };
+    const reads: Array<{ signal: AbortSignal; done: () => void }> = [];
+    h.client.setQueryData(queryKey, desk);
+    new QueryObserver(h.client, {
+      queryKey,
+      queryFn: ({ signal }) => new Promise((done) => reads.push({ signal, done: () => done(desk) })),
+      staleTime: Infinity,
+    }).subscribe(() => {});
+    h.wire.want(true);
+    h.sources[0].open();
+    h.sources[0].emit("snapshot", sheet());
+    for (const fpts of [44, 45, 46]) {
+      h.sources[0].emit("lines", sheet({ games: [], lines: [line({ fpts })] }));
+      await settle();
+    }
+    expect(reads.map((r) => r.signal.aborted)).toEqual([false]);
+    reads[0].done();
+    await settle();
+    await settle();
+    expect(reads).toHaveLength(2);
+    reads[1].done();
+    await settle();
+    await settle();
+    expect(reads).toHaveLength(2);
+  });
+
   test("a push that changes nothing on a query leaves its polling timer alone", () => {
     const h = harness();
     h.client.setQueryData(slateKey(DATE), null); // the slate read came back empty

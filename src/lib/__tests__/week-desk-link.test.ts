@@ -75,6 +75,7 @@ function server(over: { nowMs?: number; still?: boolean } = {}) {
     dated: () => client.getQueryState(KEY)?.dataUpdatedAt,
     giveMarket: (m: Partial<WeekMarketData>) => (market = { ...market, ...m }),
     staged: () => link.data?.desk.choices.staged,
+    choices: () => link.data!.desk.choices,
   };
 }
 
@@ -202,6 +203,27 @@ describe("redraws", () => {
   });
 });
 
+describe("a switch that couldn't be drawn", () => {
+  test("says why, and goes back to the view on screen", async () => {
+    const s = await opened();
+    const failed = s.link.show({ mode: "best" }).catch((e: Error) => e.message);
+    await settle();
+    await s.asks[1].fail(new Error("offline"));
+    expect(await failed).toBe("offline");
+    expect(s.link.switched).toEqual({});
+  });
+
+  test("leaves alone the one made since", async () => {
+    const s = await opened();
+    void s.link.show({ mode: "best" }).catch(() => {});
+    await settle();
+    void s.link.show({ view_day: 3 });
+    await s.asks[1].fail(new Error("offline"));
+    expect(s.asks[2].body.choices).toMatchObject({ mode: "best", view_day: 3 });
+    expect(s.link.switched).toEqual({ mode: "best", view_day: 3 });
+  });
+});
+
 describe("reads", () => {
   test("one that comes back to a desk that moved on isn't drawn: the week is drawn again with the choices as they are", async () => {
     const s = await opened();
@@ -252,7 +274,7 @@ describe("reads", () => {
     await settle();
     expect(s.asks).toHaveLength(1);
     s.link.release();
-    void s.link.sent({ days: [1], drops: [], add: false });
+    void s.link.sent({ days: [1], drops: [], add: false }, s.choices());
     await settle();
     expect(s.asks[1].body).toMatchObject({ read: "all", look: { matchup: true } });
   });
@@ -263,7 +285,7 @@ describe("reads", () => {
     await settle();
     await s.asks[1].answer();
     s.link.hold();
-    const failed = s.link.sent({ days: [1], drops: [], add: false }).catch((e: Error) => e.message);
+    const failed = s.link.sent({ days: [1], drops: [], add: false }, s.choices()).catch((e: Error) => e.message);
     await settle();
     await s.asks[2].fail(new Error("offline"));
     expect(await failed).toBe("offline");
@@ -279,6 +301,39 @@ describe("reads", () => {
     s.link.show({ view_day: 2 });
     await settle();
     expect(s.asks[5].body.act).toBeUndefined();
+  });
+
+  test("until the week on screen has let go of what was sent, nothing is sent from it", async () => {
+    const s = await opened();
+    void s.link.press(staging(1, 11, 4)!);
+    await settle();
+    await s.asks[1].answer();
+    void s.link.sent({ days: [1], drops: [], add: false }, s.choices()).catch(() => {});
+    await settle();
+    await s.asks[2].fail(new Error("offline"));
+    expect(s.link.owes).toBe(true);
+    const next = s.link.settled();
+    await settle();
+    expect(s.asks[3].body.act).toMatchObject({ do: "sent", days: [1] });
+    await s.asks[3].answer();
+    expect((await next)?.desk.choices.staged).toEqual({});
+    expect(s.link.owes).toBe(false);
+    expect(await s.link.settled()).toBe(s.link.data);
+    expect(s.asks).toHaveLength(4);
+  });
+
+  test("what was changed while the tray went out stays staged", async () => {
+    const s = await opened();
+    void s.link.press(staging(1, 11, 4)!);
+    await settle();
+    await s.asks[1].answer();
+    const from = s.choices();
+    s.link.hold();
+    void s.link.press(staging(1, 12, 5)!);
+    void s.link.sent({ days: [0, 1], drops: [7], add: true }, from);
+    await settle();
+    await s.asks[2].answer();
+    expect(s.asks[3].body.act).toEqual({ do: "sent", days: [0], drops: [7], add: true });
   });
 
   test("coming back to the tab reads the week again once it is old enough", async () => {
@@ -374,7 +429,7 @@ describe("leaving the desk", () => {
     expect(s.client.getQueryState(KEY)?.isInvalidated).toBe(true);
     // The send runs on to its end, and has no desk to draw.
     s.link.release();
-    await s.link.sent({ days: [1], drops: [], add: false });
+    await s.link.sent({ days: [1], drops: [], add: false }, s.choices());
     expect(s.asks).toHaveLength(2);
   });
 
