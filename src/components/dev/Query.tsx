@@ -135,6 +135,10 @@ export function QueryLedger({ model, canvas, add }: { model: QueryModel; canvas:
             </div>
             {model.savedLoading ? (
               <div className={s.ledgerEmpty}>loading…</div>
+            ) : model.savedError && model.saved.length === 0 ? (
+              <div className={s.ledgerEmpty}>
+                <span className={dk.error}>{model.savedError}</span>
+              </div>
             ) : model.saved.length === 0 ? (
               <div className={s.ledgerEmpty}>Results you save appear here, and can be queried again.</div>
             ) : (
@@ -186,9 +190,9 @@ export function QuerySheet({ model, canvas, setCanvas }: { model: QueryModel; ca
     if (!model.savedOpen) return;
     setResult(model.savedData);
     setRan(null);
-    setError(null);
+    setError(model.savedDataError);
     setDrawer(true);
-  }, [model.savedOpen, model.savedData]);
+  }, [model.savedOpen, model.savedData, model.savedDataError]);
 
   const problem = validate(canvas);
   const runRef = useRef<() => void>(() => {});

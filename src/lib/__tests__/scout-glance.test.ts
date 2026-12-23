@@ -22,6 +22,8 @@ function log(date: string, over: Partial<GameLog> = {}): GameLog {
     fg3a: 0,
     ftm: 0,
     fta: 0,
+    team_score: null,
+    opp_score: null,
     ...over,
   };
 }

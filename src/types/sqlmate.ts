@@ -1,22 +1,26 @@
+/**
+ * SQLMate's messages, typed by hand: the backend passes its answers on as they are, so its OpenAPI
+ * document has no shape for them. The shapes are SQLMate's own models (its `routers/query.py`,
+ * `routers/user_data.py` and `classes/http.py`); a field it has nothing for is sent as null.
+ */
 export type StatusType = "success" | "error" | "warning";
 
 export interface StatusResponse {
   status: StatusType;
-  message?: string;
-  code?: number;
+  message?: string | null;
+  code?: number | null;
 }
 
 export interface Table {
   query: string;
-  created_at?: string;
+  created_at?: string | null;
   columns: string[];
   rows: any[];
-  error?: string;
 }
 
 export interface QueryResponse {
   status: StatusResponse;
-  table?: Table;
+  table: Table | null;
 }
 
 export interface SaveTableRequest {
@@ -25,8 +29,7 @@ export interface SaveTableRequest {
 }
 
 export interface SaveTableResponse {
-  status?: StatusResponse;
-  details?: StatusResponse;
+  details: StatusResponse;
 }
 
 export interface DeleteTableRequest {
@@ -34,9 +37,8 @@ export interface DeleteTableRequest {
 }
 
 export interface DeleteTableResponse {
-  status?: StatusResponse;
-  details?: StatusResponse;
-  deleted_tables?: string[];
+  details: StatusResponse;
+  deleted_tables: string[] | null;
 }
 
 export interface TableUpdateAttribute {
@@ -113,10 +115,12 @@ export interface SchemaTable {
 
 export interface UserTable {
   table_name: string;
+  /** UTC. SQLMate sends it with no zone on it; `savedTables` adds the Z. */
   created_at: string;
 }
 
 export interface GetTablesResponse {
+  /** "warning" when there are none, "error" when they could not be read (the answer is a 200 either way). */
   details: StatusResponse;
-  tables?: UserTable[];
+  tables: UserTable[] | null;
 }

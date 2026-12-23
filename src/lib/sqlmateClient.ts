@@ -6,6 +6,7 @@ import type {
   SaveTableRequest,
   SaveTableResponse,
   SchemaTable,
+  UserTable,
 } from "@/types/sqlmate";
 import { SQLMATE_API, SQLMATE_INTERNAL_API } from "@/endpoints";
 
@@ -84,6 +85,21 @@ export async function saveTable(
 
 export async function getTables(token: string): Promise<GetTablesResponse> {
   return apiFetch<GetTablesResponse>(token, SQLMATE_INTERNAL_API, "/users/get_tables");
+}
+
+/**
+ * The saved tables in a `getTables` answer. SQLMate answers 200 when it could not read them too, and
+ * only `details` says so: that throws, so it never reads as having none. `created_at` comes as UTC with
+ * no zone on it, which a browser would take for its own local time.
+ */
+export function savedTables(res: GetTablesResponse): UserTable[] {
+  if (res.details?.status === "error") {
+    throw new Error(res.details.message || "Your saved tables could not be read");
+  }
+  return (res.tables ?? []).map((t) => ({
+    ...t,
+    created_at: /(Z|[+-]\d\d:?\d\d)$/.test(t.created_at) ? t.created_at : `${t.created_at}Z`,
+  }));
 }
 
 export async function getTableData(

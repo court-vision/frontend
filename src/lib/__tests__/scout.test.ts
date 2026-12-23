@@ -65,6 +65,8 @@ function log(i: number, over: Partial<GameLog> = {}): GameLog {
     fg3a: 6,
     ftm: 4,
     fta: 5,
+    team_score: null,
+    opp_score: null,
     ...over,
   };
 }

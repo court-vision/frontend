@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { apiClient } from "@/lib/api";
 import { readBrowserPush } from "@/lib/push";
 import type {
-  NotificationPreference,
+  NotificationPreferenceRequest,
   NotificationTeamPreference,
   NotificationTeamPreferenceRequest,
 } from "@/types/notifications";
@@ -37,7 +37,7 @@ export function useUpdateNotificationPreferencesMutation() {
   const { getToken } = useAuth();
 
   return useMutation({
-    mutationFn: (data: NotificationPreference) =>
+    mutationFn: (data: NotificationPreferenceRequest) =>
       apiClient.updateNotificationPreferences(getToken, data),
     onSuccess: () => {
       toast.success("Preferences saved.");

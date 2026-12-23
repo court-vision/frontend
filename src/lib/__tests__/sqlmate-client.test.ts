@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { getSchema, getTables, runVisualQuery } from "../sqlmateClient";
+import { getSchema, getTables, runVisualQuery, savedTables } from "../sqlmateClient";
 import { SQLMATE_API, SQLMATE_INTERNAL_API } from "@/endpoints";
 import type { QueryRequest } from "@/types/sqlmate";
 
@@ -39,5 +39,23 @@ describe("SQLMate API routing", () => {
     expect((calls[0].init.headers as Record<string, string>).Authorization).toBe(
       "Bearer clerk-token"
     );
+  });
+});
+
+describe("the saved tables in an answer", () => {
+  test("an answer that says they could not be read is an error, never an empty list", () => {
+    expect(() => savedTables({ details: { status: "error", message: "Failed to get tables", code: null }, tables: null })).toThrow("Failed to get tables");
+  });
+
+  test("an account with none has none", () => {
+    expect(savedTables({ details: { status: "warning", message: "No tables found", code: null }, tables: null })).toEqual([]);
+  });
+
+  test("SQLMate's times are UTC with no zone on them", () => {
+    const details = { status: "success" as const, message: null, code: null };
+    const at = (created_at: string) => savedTables({ details, tables: [{ table_name: "wemby_blocks", created_at }] })[0].created_at;
+    expect(at("2026-12-20T03:15:00")).toBe("2026-12-20T03:15:00Z");
+    expect(at("2026-12-20T03:15:00Z")).toBe("2026-12-20T03:15:00Z");
+    expect(at("2026-12-19T21:15:00-06:00")).toBe("2026-12-19T21:15:00-06:00");
   });
 });

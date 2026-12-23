@@ -170,6 +170,7 @@ import type { BreakoutData, BreakoutResponse } from "@/types/breakout";
 import type { LivePlayersData, LivePlayersResponse } from "@/types/live";
 import type {
   NotificationPreference,
+  NotificationPreferenceRequest,
   NotificationPreferenceResponse,
   NotificationTeamPreference,
   NotificationTeamPreferenceRequest,
@@ -967,7 +968,7 @@ class ApiClient {
 
   async updateNotificationPreferences(
     getToken: GetTokenFn,
-    data: NotificationPreference
+    data: NotificationPreferenceRequest
   ): Promise<NotificationPreference> {
     const env = await fetchJson<NotificationPreferenceResponse>(
       `${NOTIFICATIONS_API}/preferences`,
