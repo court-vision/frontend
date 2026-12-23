@@ -13,6 +13,7 @@ export const gamesKeys = {
   all: ["games"] as const,
   onDate: (date: string) => [...gamesKeys.all, "date", date] as const,
   detail: (date: string, gameId: string) => [...gamesKeys.all, "detail", date, gameId] as const,
+  plays: (date: string, gameId: string) => [...gamesKeys.all, "plays", date, gameId] as const,
 };
 
 /**
