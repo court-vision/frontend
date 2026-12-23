@@ -31,7 +31,7 @@ export function CvPage({ code: linked }: { code: string | null }) {
   else if (!isSignedIn) view = { kind: "signed-out", code };
   else if (shown && shown.state !== "pending") view = { kind: shown.state, login: shown };
   else if (gone(answer.error) || gone(login.error)) view = { kind: "gone" };
-  else if (login.error) view = { kind: "failed", message: userMessage(login.error, "The login could not be read.") };
+  else if (login.error && !shown) view = { kind: "failed", message: userMessage(login.error, "The login could not be read.") };
   else if (!shown) view = { kind: "loading" };
   else view = { kind: "pending", login: shown };
 

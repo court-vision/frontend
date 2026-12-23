@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api";
+import { untilOver } from "@/lib/cv";
 
 // Keyed by the Clerk user too, as connections are: one account's terminals are not the next one's.
 export const cvKeys = {
@@ -18,6 +19,10 @@ export function useCvLoginQuery(code: string | null, waiting: boolean) {
     queryKey: cvKeys.login(userId, code ?? ""),
     queryFn: () => apiClient.getCvLogin(getToken, code!),
     enabled: code !== null && waiting && isSignedIn === true,
+    // Asked again when its time is up: the server says it is gone, whatever this computer's clock says.
+    refetchInterval: ({ state }) => (state.data && !state.error ? untilOver(state.data, Date.now()) : false),
+    // People leave for their terminal and come back.
+    refetchIntervalInBackground: true,
     staleTime: 0,
     gcTime: 0,
     meta: { toast: false },
