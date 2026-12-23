@@ -168,6 +168,10 @@ async function call(kind: string, a: Record<string, unknown>, deps: HostDeps): P
       return apiClient.getGamesOnDate((a.date as string | null) ?? getTodayDate());
     case "team_games":
       return apiClient.getTeamSchedule(a.team as string, false, WHOLE_SEASON);
+    case "game_detail":
+      return apiClient.getGameDetail(a.date as string, a.gameId as string);
+    case "team_live":
+      return apiClient.getNBATeamLiveGame(a.team as string);
     case "game_plays":
       return apiClient.getGamePlays(a.date as string, a.gameId as string);
     case "plays":
@@ -384,7 +388,7 @@ async function dimeTurn(a: Record<string, unknown>, deps: HostDeps): Promise<nul
   }
 }
 
-/** Some games' plays off the live wire, until the shell stops them. */
+/** Some games' plays off the live wire, and the night's sheet when asked, until the shell stops them. */
 async function plays(a: Record<string, unknown>, deps: HostDeps): Promise<null> {
   if (!canStream()) return refuse("plays aren't pushed here", { code: "NO_STREAM" });
   const stream = a.stream as number;
@@ -393,7 +397,7 @@ async function plays(a: Record<string, unknown>, deps: HostDeps): Promise<null> 
   try {
     await followPlays(
       { ...browserStream(), url: LIVE_WIRE_URL, follow: followVisibility },
-      a.games as string[],
+      { games: a.games as string[], sheet: a.sheet === true },
       (event) => deps.event(stream, event),
       controller.signal
     );
