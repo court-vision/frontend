@@ -6,7 +6,8 @@ import { X } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { apiClient } from "@/lib/api";
 import { playerKeys } from "@/hooks/usePlayer";
-import { LINE_COLS, bestOf, fmtStat, lineFromAvg, windowLabel, type Focus, type StatLine, type Window } from "@/lib/scout";
+import { usePhone } from "@/hooks/usePhone";
+import { LINE_COLS, bestOf, fmtStat, lineFromAvg, shortName, windowLabel, type Focus, type StatLine, type Window } from "@/lib/scout";
 import type { PlayerStats } from "@/types/player";
 import type { RankingsPlayer } from "@/types/rankings";
 import { Block } from "./blocks";
@@ -57,6 +58,9 @@ export function CompareSheet({ ids, window, poolById, open, unpin, close }: Comp
     ];
   }, [ids, lines, players, poolById]);
 
+  // A phone fits all eight: last names under the faces, and past four of them smaller faces and the team alone.
+  const phone = usePhone();
+  const tight = phone && ids.length > 4;
   return (
     <div className={s.sheetInner}>
       <header className={s.head} style={{ alignItems: "center" }}>
@@ -76,7 +80,7 @@ export function CompareSheet({ ids, window, poolById, open, unpin, close }: Comp
         </div>
       </header>
       <Block title="Side by side" note="per game for the window · season for the ratings">
-        <div className={s.tableWrap}>
+        <div className={`${s.tableWrap} ${s.fitWrap}`}>
           <table className={`${s.table} ${s.compareTable}`}>
             <thead>
               <tr>
@@ -84,16 +88,17 @@ export function CompareSheet({ ids, window, poolById, open, unpin, close }: Comp
                 {ids.map((id, i) => {
                   const p = players[i];
                   const name = p?.name ?? poolById.get(id)?.player_name ?? `Player ${id}`;
+                  const position = tight ? null : poolById.get(id)?.position;
                   return (
                     <th key={id} style={{ position: "static" }}>
                       <div className={s.compareHead}>
                         <button type="button" className={s.linkBtn} onClick={() => open({ kind: "player", id })} title="Open">
-                          <Headshot nbaId={id} name={name} size={40} />
+                          <Headshot nbaId={id} name={name} size={tight ? 28 : 40} />
                         </button>
-                        <span className={s.compareName}>{name}</span>
+                        <span className={s.compareName}>{phone ? shortName(name).replace(/^\S+\s/, "") : name}</span>
                         <span className={dk.sub} style={{ textTransform: "none", letterSpacing: 0 }}>
                           {p?.team ?? poolById.get(id)?.team ?? ""}
-                          {poolById.get(id)?.position ? ` · ${poolById.get(id)?.position}` : ""}
+                          {position ? ` · ${position}` : ""}
                         </span>
                         <button type="button" className={s.benchX} onClick={() => unpin({ kind: "player", id })} aria-label={`Unpin ${name}`}>
                           <X size={11} />

@@ -7,12 +7,13 @@ import { ArrowUpRight, X } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { usePlayerStatsQuery } from "@/hooks/usePlayer";
 import { usePlayerOwnershipQuery } from "@/hooks/usePlayerOwnership";
+import { usePhone } from "@/hooks/usePhone";
 import { LINE_COLS, averageLine, dow, fmtPct, fmtStat, lastGamesOf, lineFromAvg, sortLogs, windowLabel, monthDay as isoMonthDay } from "@/lib/scout";
 import { userMessage } from "@/lib/api-error";
 import type { SourcePlayer, WeekDay } from "@/lib/week-grid";
 import { weekSummary, type StatsKind } from "@/lib/player-stats";
 import type { GameLog } from "@/types/player";
-import { Block, Skeleton, StatTile } from "@/components/scout/blocks";
+import { Block, Pair, Skeleton, StatTile } from "@/components/scout/blocks";
 import { FormChart } from "@/components/scout/PlayerSheet";
 import { oppShort, pts, tip } from "./format";
 import { useStatWindow } from "./useStatWindow";
@@ -201,14 +202,15 @@ function WeekStrip({ player, days, todayIndex }: { player: SourcePlayer; days: W
 }
 
 function RecentGames({ logs, count }: { logs: GameLog[]; count: number }) {
+  const phone = usePhone();
   const recent = [...logs].reverse().slice(0, count);
   if (!recent.length) return <div className={sc.blockEmpty}>No games yet.</div>;
   return (
-    <table className={`${sc.table} ${s.statsTable}`}>
+    <table className={`${sc.table} ${s.statsTable} ${sc.fit}`}>
       <thead>
         <tr>
           <th className={sc.text}>DATE</th>
-          <th className={sc.text}>OPP</th>
+          {phone ? null : <th className={sc.text}>OPP</th>}
           <th>MIN</th>
           <th>PTS</th>
           <th>REB</th>
@@ -220,24 +222,36 @@ function RecentGames({ logs, count }: { logs: GameLog[]; count: number }) {
         </tr>
       </thead>
       <tbody>
-        {recent.map((g, i) => (
-          <tr key={`${g.date}-${i}`}>
-            <td className={sc.text}>
-              {dow(g.date)} {isoMonthDay(g.date)}
-            </td>
-            <td className={sc.text}>
+        {recent.map((g, i) => {
+          const date = `${dow(g.date)} ${isoMonthDay(g.date)}`;
+          const opponent = (
+            <>
               <span className={sc.muted}>{g.home === false ? "@" : "vs"}</span> {g.opponent ?? "—"}
-            </td>
-            <td>{g.min}</td>
-            <td>{g.pts}</td>
-            <td>{g.reb}</td>
-            <td>{g.ast}</td>
-            <td>{g.stl}</td>
-            <td>{g.blk}</td>
-            <td>{g.tov}</td>
-            <td className={sc.strong}>{g.fpts.toFixed(1)}</td>
-          </tr>
-        ))}
+            </>
+          );
+          return (
+            <tr key={`${g.date}-${i}`}>
+              {phone ? (
+                <td className={sc.text}>
+                  <Pair top={date} under={opponent} />
+                </td>
+              ) : (
+                <>
+                  <td className={sc.text}>{date}</td>
+                  <td className={sc.text}>{opponent}</td>
+                </>
+              )}
+              <td>{g.min}</td>
+              <td>{g.pts}</td>
+              <td>{g.reb}</td>
+              <td>{g.ast}</td>
+              <td>{g.stl}</td>
+              <td>{g.blk}</td>
+              <td>{g.tov}</td>
+              <td className={sc.strong}>{g.fpts.toFixed(1)}</td>
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );

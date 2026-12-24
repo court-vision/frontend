@@ -358,6 +358,33 @@
   background: var(--hover-col);
 }
 
+/* A phone: a table's words wrap and its columns stand closer, so most of Dime's tables fit. One too wide even so still slides in its box. */
+@media (max-width: 767.98px) {
+  .table th,
+  .table td {
+    padding: 6px 5px;
+    white-space: normal;
+  }
+
+  .table th {
+    letter-spacing: 0.02em;
+  }
+
+  .table th:first-child,
+  .table td:first-child {
+    padding-left: 12px;
+  }
+
+  .table th:last-child,
+  .table td:last-child {
+    padding-right: 12px;
+  }
+
+  .table td.num {
+    white-space: nowrap;
+  }
+}
+
 .nil {
   color: var(--text-3);
 }

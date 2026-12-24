@@ -17,7 +17,7 @@ import { useViewerZone } from "@/hooks/useViewerZone";
 import type { GameDetailData, GameInfo, GameScoreSnapshot, InjuredPlayer, NBATeamLiveGameData } from "@/types/games";
 import type { LivePlayerData } from "@/types/live";
 import type { RankingsPlayer } from "@/types/rankings";
-import { Block, Skeleton } from "./blocks";
+import { Block, RowPlayer, Skeleton } from "./blocks";
 import { BoxHeads } from "./BoxHeads";
 import { Plays } from "./Plays";
 import dk from "@/components/desk/desk.module.css";
@@ -273,7 +273,32 @@ const GAME_COLS: readonly BoxCol[] = ["name", "min", "pts", "reb", "ast", "stl",
 export function LeadersTable({ leaders, open, limit, poolById, games, date }: { leaders: LivePlayerData[]; open: (f: Focus) => void; limit?: number; poolById?: Map<number, RankingsPlayer>; games?: GameInfo[]; date?: string }) {
   const [sort, setSort] = useState(BY_FPTS);
   const rows = useMemo(() => sortLines(leaders, sort).slice(0, limit), [leaders, sort, limit]);
+  const phone = usePhone();
+  const names = useMemo(() => shortNames(rows.map((p) => p.player_name)), [rows]);
   const gameOf = (id: string) => games?.find((g) => g.game_id === id) ?? null;
+  const teamOf = (p: LivePlayerData) => poolById?.get(p.player_id)?.team ?? null;
+  const whenOf = (p: LivePlayerData) => (
+    <span className={`${s.muted} ${p.game_status === 2 ? s.live : ""}`}>
+      {p.game_status >= 3 ? "Final" : p.game_status === 2 ? `${periodName(p.period)} ${clockText(p.game_clock)}` : "pre"}
+    </span>
+  );
+  // A phone has room for the game sheet's columns; his team and where his game stands go under his name.
+  if (phone) {
+    return (
+      <LineRows
+        rows={rows}
+        names={names}
+        sub={(p) => (
+          <>
+            {teamOf(p)} {whenOf(p)}
+          </>
+        )}
+        open={open}
+        sort={sort}
+        onSort={setSort}
+      />
+    );
+  }
   return (
     <table className={s.table}>
       <thead>
@@ -286,7 +311,7 @@ export function LeadersTable({ leaders, open, limit, poolById, games, date }: { 
       </thead>
       <tbody>
         {rows.map((p) => {
-          const team = poolById?.get(p.player_id)?.team ?? null;
+          const team = teamOf(p);
           const g = gameOf(p.game_id);
           return (
             <tr key={p.player_id} className={s.click} onClick={() => open({ kind: "player", id: p.player_id })}>
@@ -303,9 +328,7 @@ export function LeadersTable({ leaders, open, limit, poolById, games, date }: { 
                     {g.away_team}@{g.home_team}
                   </button>
                 ) : null}
-                <span className={`${s.muted} ${p.game_status === 2 ? s.live : ""}`} style={{ marginLeft: 6 }}>
-                  {p.game_status >= 3 ? "Final" : p.game_status === 2 ? `${periodName(p.period)} ${clockText(p.game_clock)}` : "pre"}
-                </span>
+                <span style={{ marginLeft: 6 }}>{whenOf(p)}</span>
               </td>
               <td>{p.min}</td>
               <td>{p.pts}</td>
@@ -637,6 +660,11 @@ function LineTable({ rows, open, sort, onSort }: { rows: BoxLine[]; open: (f: Fo
     return phone ? shortNames(whole) : whole;
   }, [sorted, phone]);
   if (rows.length === 0) return <div className={s.blockEmpty}>No lines.</div>;
+  return <LineRows rows={sorted} names={names} open={open} sort={sort} onSort={onSort} />;
+}
+
+/** One game's columns, a line a player: a box score, and on a phone the whole night's lines too. */
+function LineRows<T extends BoxLine>({ rows, names, sub, open, sort, onSort }: { rows: readonly T[]; names: readonly string[]; sub?: (p: T) => React.ReactNode; open: (f: Focus) => void; sort: BoxSort; onSort: (sort: BoxSort) => void }) {
   return (
     <table className={`${s.table} ${s.lineTable}`}>
       <thead>
@@ -645,13 +673,10 @@ function LineTable({ rows, open, sort, onSort }: { rows: BoxLine[]; open: (f: Fo
         </tr>
       </thead>
       <tbody>
-        {sorted.map((p, i) => (
+        {rows.map((p, i) => (
           <tr key={p.player_id} className={s.click} onClick={() => open({ kind: "player", id: p.player_id })}>
             <td className={s.text}>
-              <span className={s.inline}>
-                <Headshot nbaId={p.player_id} name={p.player_name} size={20} />
-                <span className={s.rowName}>{names[i]}</span>
-              </span>
+              <RowPlayer id={p.player_id} name={p.player_name} short={names[i]} size={20} sub={sub?.(p)} />
             </td>
             <td>{p.min}</td>
             <td>{p.pts}</td>

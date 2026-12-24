@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { deltaSign, fmtDelta, fmtStat, tier } from "@/lib/scout";
 import { formatReportAge } from "@/lib/injury-report";
+import { Headshot } from "@/components/desk/Headshot";
 import type { PlayerStatusData } from "@/types/player";
 import dk from "@/components/desk/desk.module.css";
 import s from "./scout.module.css";
@@ -30,6 +31,29 @@ export function Block({
       </div>
       {children}
     </section>
+  );
+}
+
+/** The player a table row is about. On a phone his name can be `short`, and `sub` is what goes under it for want of a column. */
+export function RowPlayer({ id, name, short, size = 22, sub }: { id: number; name: string; short?: string; size?: number; sub?: React.ReactNode }) {
+  return (
+    <span className={s.inline}>
+      <Headshot nbaId={id} name={name} size={size} />
+      <span className={s.who}>
+        <span className={s.rowName}>{short ?? name}</span>
+        {sub ? <span className={s.under}>{sub}</span> : null}
+      </span>
+    </span>
+  );
+}
+
+/** Two cells in one, for a phone: the second value goes under the first. */
+export function Pair({ top, under }: { top: React.ReactNode; under: React.ReactNode }) {
+  return (
+    <span className={s.pair}>
+      <span>{top}</span>
+      <span className={s.under}>{under}</span>
+    </span>
   );
 }
 

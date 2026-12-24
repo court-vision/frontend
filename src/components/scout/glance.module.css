@@ -572,6 +572,47 @@
   color: var(--accent) !important;
 }
 
+/* Under a value, on a phone: whom he played under the day, free throws under his shots. */
+.under {
+  display: block;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.table th .under {
+  font-size: inherit;
+}
+
+@media (max-width: 767.98px) {
+  .table th,
+  .table td {
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+
+  .table td {
+    line-height: 1.2;
+  }
+
+  .table th {
+    letter-spacing: 0;
+    line-height: 1.2;
+    vertical-align: bottom;
+  }
+
+  .res {
+    margin-left: 4px;
+  }
+}
+
+@media (max-width: 359.98px) {
+  .table th,
+  .table td {
+    padding-left: 1px;
+    padding-right: 1px;
+  }
+}
+
 /* ------------------------------------------------------------ under */
 
 .foot {
