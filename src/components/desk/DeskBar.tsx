@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useUser } from "@clerk/nextjs";
-import { Braces, RotateCw, Search, Sparkles, UserRound } from "lucide-react";
+import { Braces, Search, Sparkles, UserRound } from "lucide-react";
 import { LogoMark, Wordmark } from "@/components/brand/Logo";
 import { BarTrim, SnowYard, StringLights, useChristmas } from "./Christmas";
 import { PaletteBar } from "./CommandPalette";
 import { CrustLeaves } from "./FallLeaves";
+import { RefreshButton, type Reread } from "./RefreshButton";
 import { ACCOUNT, DESKS, DEVELOPER, type DeskId } from "./routes";
 import { TERMINAL_KEY, TERMINAL_KEYS, TERMINAL_VIEW_KEYS, TerminalPane, terminalKeys } from "./Terminal";
 import { ThemePicker } from "./ThemePicker";
@@ -27,7 +28,8 @@ interface DeskBarProps {
   children?: React.ReactNode;
   /** Desk-specific status on the right, before refresh and theme. */
   right?: React.ReactNode;
-  onRefresh?: () => void;
+  /** Reads the desk from the provider again; without it there is no refresh button. */
+  onRefresh?: Reread;
 }
 
 /**
@@ -85,11 +87,7 @@ export function DeskBar({ desk, demo = false, children, right, onRefresh }: Desk
               <Sparkles size={11} /> Demo
             </span>
           ) : null}
-          {onRefresh ? (
-            <button type="button" className={dk.iconBtn} onClick={onRefresh} aria-label="Refresh" title="Refresh">
-              <RotateCw size={14} />
-            </button>
-          ) : null}
+          {onRefresh ? <RefreshButton onRefresh={onRefresh} /> : null}
           <ThemePicker />
           <Link
             href={demo ? `${DEVELOPER.href}?demo` : DEVELOPER.href}

@@ -6,6 +6,7 @@ import type { QueryKey } from "@tanstack/react-query";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import { motion } from "motion/react";
 import { AlertTriangle, ArrowLeft, ChevronDown, Flame, SlidersHorizontal, Store } from "lucide-react";
+import type { Reread } from "@/components/desk/RefreshButton";
 import { TeamSwitch } from "@/components/desk/TeamSwitch";
 import { AutopilotMark } from "@/components/desk/AutopilotMark";
 import type { LineupMode, WeekDay, WeekGrid } from "@/lib/week-grid";
@@ -41,7 +42,8 @@ interface BarProps {
   weeks: WeekPickerModel | null;
   liveGames: number;
   demo: boolean;
-  onRefresh: () => void;
+  /** Null: nothing on screen that could have moved. */
+  onRefresh: Reread | null;
   container: HTMLElement | null;
 }
 
@@ -50,7 +52,7 @@ export function Bar({ teams, teamId, onTeam, onAdd, notice, autopilot = false, w
     <DeskBar
       desk="week"
       demo={demo}
-      onRefresh={onRefresh}
+      onRefresh={onRefresh ?? undefined}
       right={
         <>
           {notice ? (

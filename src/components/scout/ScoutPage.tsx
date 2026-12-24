@@ -146,6 +146,7 @@ export function ScoutPage({ initialFocus }: { initialFocus: Focus | null }) {
     rows: poolRows,
     loading: pool.isLoading || (leagueWaiting && !pool.data),
     error: pool.error ? userMessage(pool.error, "Couldn't load the pool") : null,
+    retry: () => void pool.refetch(),
     message: pool.data?.message ?? "",
   };
 
@@ -452,10 +453,6 @@ export function ScoutPage({ initialFocus }: { initialFocus: Focus | null }) {
             </span>
           ) : null
         }
-        onRefresh={() => {
-          void pool.refetch();
-          void leaders.refetch();
-        }}
       >
         <span className={dk.label} style={{ color: "var(--text-2)", maxWidth: 320, overflow: "hidden", textOverflow: "ellipsis" }}>
           {context}

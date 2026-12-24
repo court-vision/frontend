@@ -94,9 +94,16 @@ function RoomState({ model }: { model: RoomModel }) {
             Sign in
           </Link>
         ) : (
-          <Link href={model.hrefs.lobby} className={dk.btn}>
-            All rooms
-          </Link>
+          <>
+            {model.demo ? null : (
+              <button type="button" className={dk.btn} onClick={model.refetch}>
+                Try again
+              </button>
+            )}
+            <Link href={model.hrefs.lobby} className={dk.btn}>
+              All rooms
+            </Link>
+          </>
         )}
         <Link href={`${DRAFT_DESK}?demo`} className={dk.btn}>
           Open the demo
@@ -588,7 +595,6 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
       <DeskBar
         desk="draft"
         demo={model.demo}
-        onRefresh={model.demo ? undefined : model.refetch}
         right={sync && sync.configured && sync.state.connection !== "unconfigured" ? <SyncPill sync={sync} onLink={() => void linkRoom()} /> : null}
       >
         <span style={{ fontWeight: 600 }}>{roomTitle(session)}</span>
@@ -709,6 +715,9 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
             <div className={dk.empty}>
               <span className={dk.emptyTitle}>The board could not be loaded</span>
               <span>{model.boardError}</span>
+              <button type="button" className={dk.btn} onClick={model.refetch}>
+                Try again
+              </button>
             </div>
           ) : (
             <BoardTable

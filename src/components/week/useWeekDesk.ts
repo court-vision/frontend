@@ -43,7 +43,7 @@ export function useWeekDesk(io: DeskIo | null) {
   const choices = data?.desk.choices ?? NO_CHOICES;
   const refetch = useCallback(() => {
     link.wants("all");
-    void query.refetch();
+    return query.refetch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [link, query.refetch]);
   return {
