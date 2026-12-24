@@ -5,6 +5,7 @@ import { ArrowRight } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { TeamLogo } from "@/components/desk/TeamLogo";
 import { useLiveRankingsQuery } from "@/hooks/useScout";
+import { usePhone } from "@/hooks/usePhone";
 import { userMessage } from "@/lib/api-error";
 import {
   LIVE_BOARDS,
@@ -30,10 +31,10 @@ import {
   type LiveRow,
   type RankPoint,
 } from "@/lib/live-rankings";
-import { dow, fmtStat, monthDay, type Focus, type PosFilter } from "@/lib/scout";
+import { dow, fmtStat, monthDay, shortNames, type Focus, type PosFilter } from "@/lib/scout";
 import { healthOf } from "@/lib/week-grid";
 import type { LivePlayerRankData } from "@/types/scout";
-import { Block, MiniRail, MoveChip, Skeleton, Tape } from "./blocks";
+import { Block, MiniRail, MoveChip, Pair, RowPlayer, Skeleton, Tape } from "./blocks";
 import type { PoolBoard, PoolConfig } from "./useScoutStore";
 import dk from "@/components/desk/desk.module.css";
 import s from "./scout.module.css";
@@ -100,10 +101,12 @@ export interface LivePoolOverviewProps {
 /** Court Vision's rest-of-season rankings as stored this morning, with each player's move and ESPN's rank beside him. */
 export function LivePoolOverview({ config, setConfig, focus, open }: LivePoolOverviewProps) {
   const live = useLiveRankingsQuery();
+  const phone = usePhone();
   const data = live.data ?? null;
   const board: LiveBoard = config.format;
   const rows = useMemo(() => liveRows(data?.players, board), [data, board]);
   const shown = useMemo(() => filterLive(rows, config.pos, config.liveSort), [rows, config.pos, config.liveSort]);
+  const names = useMemo(() => (phone ? shortNames(shown.map((r) => r.name)) : null), [phone, shown]);
   const movers = useMemo(() => liveMovers(rows, "day", 1), [rows]);
   const gap = useMemo(() => widestGap(rows), [rows]);
   const up = movers.up[0] ?? null;
@@ -198,46 +201,70 @@ export function LivePoolOverview({ config, setConfig, focus, open }: LivePoolOve
         ) : shown.length === 0 ? (
           <div className={s.blockEmpty}>{rows.length === 0 ? "Nobody is ranked on this board." : "No players at this position."}</div>
         ) : (
-          <div className={s.tableWrap}>
-            <table className={`${s.table} ${s.board}`}>
+          <div className={`${s.tableWrap} ${s.fitWrap}`}>
+            <table className={`${s.table} ${s.board} ${s.fit}`}>
               <thead>
                 <tr>
                   <th>#</th>
                   <th className={s.text}>PLAYER</th>
-                  <th className={s.text}>TEAM</th>
-                  <th className={s.text}>POS</th>
+                  {phone ? null : (
+                    <>
+                      <th className={s.text}>TEAM</th>
+                      <th className={s.text}>POS</th>
+                    </>
+                  )}
                   <th title={VALUE_TITLE}>{valueLabel(board)}</th>
-                  <th title="Games he is expected to play from the board's day on">GAMES</th>
+                  <th title="Games he is expected to play from the board's day on">{phone ? "GP" : "GAMES"}</th>
                   <th title="Places gained since the previous stored board">1D</th>
                   <th title="Places gained since the board of a week ago">7D</th>
-                  <th title={board === "points" ? "ESPN's own points rank that day" : "ESPN's own roto rank that day"}>ESPN</th>
-                  <th title="ESPN's rank minus ours: positive when Court Vision has him higher">VS ESPN</th>
+                  <th title={board === "points" ? "ESPN's own points rank that day" : "ESPN's own roto rank that day"}>{phone ? <Pair top="ESPN" under="GAP" /> : "ESPN"}</th>
+                  {phone ? null : <th title="ESPN's rank minus ours: positive when Court Vision has him higher">VS ESPN</th>}
                 </tr>
               </thead>
               <tbody>
-                {shown.map((r) => {
+                {shown.map((r, i) => {
                   const on = focus?.kind === "player" && focus.id === r.id;
+                  const espn = r.espnRank != null ? r.espnRank : <span className={s.muted}>—</span>;
+                  const vsEspn = r.gap != null ? fmtPlaces(r.gap) : <span className={s.muted}>—</span>;
+                  const vsTitle = gapText(r.gap) ?? "ESPN does not rank him";
                   return (
                     <tr key={r.id} className={`${s.click} ${on ? s.on : ""}`} onClick={player(r)}>
                       <td className={s.muted}>{r.rank}</td>
-                      <td className={s.text}>
-                        <span className={s.inline}>
-                          <Headshot nbaId={r.id} name={r.name} size={22} />
-                          {r.name}
-                          <Flag status={r.status} />
-                        </span>
-                      </td>
-                      <td className={s.text}>
-                        {r.team ? (
-                          <span className={s.inline} style={{ gap: 5 }}>
-                            <TeamLogo abbrev={r.team} size={14} />
-                            {r.team}
-                          </span>
+                      <td className={`${s.text} ${s.fill}`}>
+                        {phone ? (
+                          <RowPlayer
+                            id={r.id}
+                            name={r.name}
+                            short={names?.[i]}
+                            sub={
+                              <>
+                                <Flag status={r.status} /> {[r.team ?? "FA", r.position].filter(Boolean).join(" · ")}
+                              </>
+                            }
+                          />
                         ) : (
-                          <span className={s.muted}>FA</span>
+                          <span className={s.inline}>
+                            <Headshot nbaId={r.id} name={r.name} size={22} />
+                            {r.name}
+                            <Flag status={r.status} />
+                          </span>
                         )}
                       </td>
-                      <td className={s.text}>{r.position ?? ""}</td>
+                      {phone ? null : (
+                        <>
+                          <td className={s.text}>
+                            {r.team ? (
+                              <span className={s.inline} style={{ gap: 5 }}>
+                                <TeamLogo abbrev={r.team} size={14} />
+                                {r.team}
+                              </span>
+                            ) : (
+                              <span className={s.muted}>FA</span>
+                            )}
+                          </td>
+                          <td className={s.text}>{r.position ?? ""}</td>
+                        </>
+                      )}
                       <td className={s.strong}>{fmtStat(r.value)}</td>
                       <td>{fmtStat(r.games, 0)}</td>
                       <td>
@@ -246,8 +273,16 @@ export function LivePoolOverview({ config, setConfig, focus, open }: LivePoolOve
                       <td>
                         <Moved places={r.week} />
                       </td>
-                      <td>{r.espnRank != null ? r.espnRank : <span className={s.muted}>—</span>}</td>
-                      <td title={gapText(r.gap) ?? "ESPN does not rank him"}>{r.gap != null ? fmtPlaces(r.gap) : <span className={s.muted}>—</span>}</td>
+                      {phone ? (
+                        <td title={vsTitle}>
+                          <Pair top={espn} under={vsEspn} />
+                        </td>
+                      ) : (
+                        <>
+                          <td>{espn}</td>
+                          <td title={vsTitle}>{vsEspn}</td>
+                        </>
+                      )}
                     </tr>
                   );
                 })}

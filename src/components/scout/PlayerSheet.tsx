@@ -7,6 +7,7 @@ import { TeamLogo } from "@/components/desk/TeamLogo";
 import { usePlayerPercentilesQuery, usePlayerStatsQuery } from "@/hooks/usePlayer";
 import { usePlayerOwnershipQuery } from "@/hooks/usePlayerOwnership";
 import { usePlayerStatusQuery } from "@/hooks/usePlayerStatus";
+import { usePhone } from "@/hooks/usePhone";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import { useEspnMarketLineQuery, useLivePlayerRankQuery, usePlayerProfileQuery, usePlayerProjectionQuery, usePlayerTrendsQuery } from "@/hooks/useScout";
 import { useTeamScheduleQuery } from "@/hooks/useTeamSchedule";
@@ -33,6 +34,7 @@ import {
   splitLines,
   windowLabel,
   type Focus,
+  type Split,
   type StatLine,
   type Window,
   projectionRows,
@@ -47,7 +49,7 @@ import type { GameLog, PercentileData, PlayerStats } from "@/types/player";
 import type { RankingsPlayer } from "@/types/rankings";
 import type { CategoryDef } from "@/types/scoring";
 import type { LivePlayerData } from "@/types/live";
-import { Block, KV, MoveChip, PercentBar, Skeleton, StatTile, StatusChip, ZBar, useSettled, type KVItem } from "./blocks";
+import { Block, KV, MoveChip, Pair, PercentBar, Skeleton, StatTile, StatusChip, ZBar, useSettled, type KVItem } from "./blocks";
 import { RankBlock } from "./LiveRankings";
 import { NewsBlock } from "./NewsBlock";
 import { Glance } from "./Glance";
@@ -142,6 +144,7 @@ export function PlayerSheet(props: PlayerSheetProps) {
   const played = season.data ?? stats.data;
   const logs = useMemo(() => sortLogs(played?.game_logs ?? []), [played]);
   const splits = useMemo(() => splitLines(logs), [logs]);
+  const phone = usePhone();
   const seasonLine = useMemo(() => (season.data ? lineFromAvg(season.data.avg_stats, season.data.games_played) : averageLine(logs)), [season.data, logs]);
   const windowLine = useMemo(() => {
     if (window === "season") return seasonLine;
@@ -367,8 +370,11 @@ export function PlayerSheet(props: PlayerSheetProps) {
             <FormChart logs={logs} window={window} mean={seasonLine?.fpts ?? null} />
           </Block>
 
-          <Block title="Splits" note="per game · click a row to set the window">
-            <div className={s.tableWrap}>
+          <Block title="Splits" note={phone ? "per game · tap a column to set the window" : "per game · click a row to set the window"}>
+            <div className={`${s.tableWrap} ${s.fitWrap}`}>
+              {phone ? (
+                <SplitColumns splits={splits} window={window} setWindow={setWindow} />
+              ) : (
               <table className={s.table}>
                 <thead>
                   <tr>
@@ -393,6 +399,7 @@ export function PlayerSheet(props: PlayerSheetProps) {
                   ))}
                 </tbody>
               </table>
+              )}
             </div>
           </Block>
 
@@ -550,7 +557,7 @@ export function PlayerSheet(props: PlayerSheetProps) {
 
       {logs.length ? (
         <Block title="Game log" note={`newest first · ${windowLabel(window)} games in white`}>
-          <div className={s.tableWrap}>
+          <div className={`${s.tableWrap} ${s.fitWrap}`}>
             <GameLogTable logs={logs} window={window} open={open} team={team} />
           </div>
         </Block>
@@ -685,16 +692,55 @@ export function FormChart({ logs, window, mean }: { logs: GameLog[]; window: Sta
 // Game log
 // ---------------------------------------------------------------------------
 
+/** The splits on a phone: a line a stat and a column a window, so all of it fits across. */
+function SplitColumns({ splits, window, setWindow }: { splits: readonly Split[]; window: Window; setWindow: (w: Window) => void }) {
+  const cells = (cell: (sp: Split) => React.ReactNode, tone = "") =>
+    splits.map((sp) => (
+      <td key={sp.window} className={`${tone} ${sp.window === window ? s.onCol : ""}`} onClick={() => setWindow(sp.window)}>
+        {cell(sp)}
+      </td>
+    ));
+  return (
+    <table className={`${s.table} ${s.splitCols}`}>
+      <thead>
+        <tr>
+          <th />
+          {splits.map((sp) => (
+            <th key={sp.window}>
+              <button type="button" className={`${s.sortBtn} ${sp.window === window ? s.sortOn : ""}`} aria-pressed={sp.window === window} onClick={() => setWindow(sp.window)}>
+                {sp.label}
+              </button>
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        <tr className={s.click}>
+          <td className={s.muted}>GP</td>
+          {cells((sp) => sp.line?.gp ?? "—")}
+        </tr>
+        {LINE_COLS.map((c) => (
+          <tr key={c.key} className={s.click}>
+            <td className={s.muted}>{c.label}</td>
+            {cells((sp) => fmtStat(sp.line?.[c.key] as number | null, c.digits), c.key === "fpts" ? s.strong : "")}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function GameLogTable({ logs, window, open, team }: { logs: GameLog[]; window: Window; open: (f: Focus) => void; team: string | null }) {
+  const phone = usePhone();
   const k = windowGames(window);
   const from = k === null ? 0 : Math.max(0, logs.length - k);
   const newest = [...logs].reverse();
   return (
-    <table className={s.table}>
+    <table className={`${s.table} ${s.fit} ${s.gameLog}`}>
       <thead>
         <tr>
           <th>DATE</th>
-          <th className={s.text}>OPP</th>
+          {phone ? null : <th className={s.text}>OPP</th>}
           <th>MIN</th>
           <th>PTS</th>
           <th>REB</th>
@@ -702,23 +748,42 @@ function GameLogTable({ logs, window, open, team }: { logs: GameLog[]; window: W
           <th>STL</th>
           <th>BLK</th>
           <th>TO</th>
-          <th>3PM</th>
-          <th>FG</th>
-          <th>FT</th>
+          <th className={s.spare}>3PM</th>
+          {phone ? (
+            <th>
+              <Pair top="FG" under="FT" />
+            </th>
+          ) : (
+            <>
+              <th>FG</th>
+              <th>FT</th>
+            </>
+          )}
           <th>FPTS</th>
         </tr>
       </thead>
       <tbody>
         {newest.map((g, i) => {
           const idx = logs.length - 1 - i;
+          const opponent = (
+            <>
+              <span className={s.muted}>{g.home === false ? "@" : "vs"}</span> {g.opponent ?? "—"}
+            </>
+          );
           return (
             <tr key={`${g.date}-${g.game_id ?? i}`} className={`${s.click} ${idx >= from ? s.inWindow : ""}`} onClick={() => open(gameFocus(g.date, g.game_id, g.home === false ? team ?? "" : g.opponent ?? "", g.home === false ? g.opponent ?? "" : team ?? ""))}>
-              <td className={s.text}>
-                {dow(g.date)} {monthDay(g.date)}
-              </td>
-              <td className={s.text}>
-                <span className={s.muted}>{g.home === false ? "@" : "vs"}</span> {g.opponent ?? "—"}
-              </td>
+              {phone ? (
+                <td className={s.text}>
+                  <Pair top={monthDay(g.date)} under={opponent} />
+                </td>
+              ) : (
+                <>
+                  <td className={s.text}>
+                    {dow(g.date)} {monthDay(g.date)}
+                  </td>
+                  <td className={s.text}>{opponent}</td>
+                </>
+              )}
               <td>{g.min}</td>
               <td>{g.pts}</td>
               <td>{g.reb}</td>
@@ -726,13 +791,21 @@ function GameLogTable({ logs, window, open, team }: { logs: GameLog[]; window: W
               <td>{g.stl}</td>
               <td>{g.blk}</td>
               <td>{g.tov}</td>
-              <td>{g.fg3m}</td>
-              <td>
-                {g.fgm}/{g.fga}
-              </td>
-              <td>
-                {g.ftm}/{g.fta}
-              </td>
+              <td className={s.spare}>{g.fg3m}</td>
+              {phone ? (
+                <td>
+                  <Pair top={`${g.fgm}/${g.fga}`} under={`${g.ftm}/${g.fta}`} />
+                </td>
+              ) : (
+                <>
+                  <td>
+                    {g.fgm}/{g.fga}
+                  </td>
+                  <td>
+                    {g.ftm}/{g.fta}
+                  </td>
+                </>
+              )}
               <td className={s.strong}>{g.fpts.toFixed(1)}</td>
             </tr>
           );

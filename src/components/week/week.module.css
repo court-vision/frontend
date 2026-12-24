@@ -2313,6 +2313,14 @@ button.dayHead:hover {
   }
 }
 
+/* The smallest phones: the bar between the two numbers keeps some length. */
+@media (max-width: 359.98px) {
+  .muBar {
+    grid-template-columns: 44px 62px minmax(0, 1fr) 62px 32px;
+    gap: 6px;
+  }
+}
+
 /* ---------------------------------------------------------------- work area + market */
 
 /* The view and, when it is open, the market beside it. */

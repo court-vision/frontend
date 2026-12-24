@@ -19,6 +19,7 @@ import {
   gradeTone,
   ordinal,
   pickColumnsFor,
+  pickPairsFor,
   pickNaturalDirection,
   pickSourceGlyph,
   positionLabel,
@@ -32,6 +33,7 @@ import {
   type PickColumn,
 } from "@/lib/draft-recap";
 import { useDimeDraftQuery } from "@/hooks/useDimeDraft";
+import { usePhone } from "@/hooks/usePhone";
 import { failedLine, noteLabel, notePreview } from "@/lib/draft-dime";
 import type { DimeDraftNote, DraftRecapResult, PickSortKey, RecapPick, RecapSeat, SortDirection } from "@/types/draft";
 import { num, shortName, signed } from "./format";
@@ -336,9 +338,20 @@ function PickTable({ recap, seatFilter, onClearFilter }: { recap: DraftRecapResu
     const filtered = seatFilter == null ? recap.picks : recap.picks.filter((p) => p.slot === seatFilter);
     return sortPicks(filtered, sort.key, sort.dir);
   }, [recap.picks, seatFilter, sort]);
-  const template = columns.map(widthOf).join(" ");
+  const phone = usePhone();
+  // A phone: the pick over its round, the player, then two prices to a cell, so every column is there without sliding sideways.
+  const pairs = useMemo(() => pickPairsFor(recap.meta), [recap.meta]);
+  const number = columns.filter((c) => c.key === "overall_pick" || c.key === "round");
+  const player = columns.filter((c) => c.key === "player_name");
+  const template = phone ? `36px minmax(0, 1fr) repeat(${pairs.length - 1}, 40px) 48px` : columns.map(widthOf).join(" ");
   const gradedBy = recap.meta?.graded_by ?? null;
   const toggle = (key: PickSortKey) => setSort((x) => (x.key === key ? { key, dir: x.dir === "asc" ? "desc" : "asc" } : { key, dir: pickNaturalDirection(key) }));
+  const head = (c: PickColumn) => (
+    <button key={c.key} type="button" className={s.th} data-align={c.align} data-sorted={sort.key === c.key} title={c.title} onClick={() => toggle(c.key)}>
+      {c.label}
+      {sort.key === c.key ? sort.dir === "asc" ? <ArrowUp size={10} /> : <ArrowDown size={10} /> : null}
+    </button>
+  );
   return (
     <section>
       <div className={s.panelHead}>
@@ -350,28 +363,48 @@ function PickTable({ recap, seatFilter, onClearFilter }: { recap: DraftRecapResu
           </button>
         ) : null}
       </div>
-      <div className={s.table}>
+      <div className={s.table} data-pairs={phone}>
         <div className={s.tableHead} style={{ gridTemplateColumns: template }}>
-          {columns.map((c) => (
-            <button key={c.key} type="button" className={s.th} data-align={c.align} data-sorted={sort.key === c.key} title={c.title} onClick={() => toggle(c.key)}>
-              {c.label}
-              {sort.key === c.key ? sort.dir === "asc" ? <ArrowUp size={10} /> : <ArrowDown size={10} /> : null}
-            </button>
-          ))}
+          {phone ? (
+            <>
+              <span className={s.pair}>{number.map(head)}</span>
+              {player.map(head)}
+              {pairs.map((pair) => (
+                <span key={pair[0].key} className={s.pair}>
+                  {pair.map(head)}
+                </span>
+              ))}
+            </>
+          ) : (
+            columns.map(head)
+          )}
         </div>
-        {rows.map((p) => (
-          <div key={p.overall_pick} className={s.tableRow} style={{ gridTemplateColumns: template }} data-me={p.by_me}>
-            {columns.map((c) => (
-              <PickCell key={c.key} column={c} pick={p} graded={gradedPickValue(p, gradedBy)} marks={mixed} />
-            ))}
-          </div>
-        ))}
+        {rows.map((p) => {
+          const cell = (c: PickColumn) => <PickCell key={c.key} column={c} pick={p} graded={gradedPickValue(p, gradedBy)} marks={mixed} phone={phone} />;
+          return (
+            <div key={p.overall_pick} className={s.tableRow} style={{ gridTemplateColumns: template }} data-me={p.by_me}>
+              {phone ? (
+                <>
+                  <span className={s.pair}>{number.map(cell)}</span>
+                  {player.map(cell)}
+                  {pairs.map((pair) => (
+                    <span key={pair[0].key} className={s.pair}>
+                      {pair.map(cell)}
+                    </span>
+                  ))}
+                </>
+              ) : (
+                columns.map(cell)
+              )}
+            </div>
+          );
+        })}
       </div>
     </section>
   );
 }
 
-function PickCell({ column, pick, graded, marks }: { column: PickColumn; pick: RecapPick; graded: number | null; marks: boolean }) {
+function PickCell({ column, pick, graded, marks, phone }: { column: PickColumn; pick: RecapPick; graded: number | null; marks: boolean; phone: boolean }) {
   const td = (content: React.ReactNode, color?: string, title?: string) => (
     <span className={s.td} data-align={column.align} style={color ? { color } : undefined} title={title}>
       {content}
@@ -387,17 +420,33 @@ function PickCell({ column, pick, graded, marks }: { column: PickColumn; pick: R
       return td(pick.by_me ? "You" : pick.slot ?? "—", pick.by_me ? "var(--accent)" : undefined);
     case "player_name": {
       const glyph = marks ? pickSourceGlyph(pick.source) : null;
+      const mark = glyph ? (
+        <span className={s.tag} title={glyph.title}>
+          {glyph.glyph}
+        </span>
+      ) : null;
+      const name = (
+        <PlayerLink nbaId={pick.player_id} className={s.playerName} style={{ fontSize: 12.5 }}>
+          {pick.player_name ? (phone ? shortName(pick.player_name) : pick.player_name) : "—"}
+        </PlayerLink>
+      );
       return (
         <span className={s.player}>
           <Headshot nbaId={pick.player_id} name={pick.player_name ?? "?"} size={22} />
-          <PlayerLink nbaId={pick.player_id} className={s.playerName} style={{ fontSize: 12.5 }}>
-            {pick.player_name ?? "—"}
-          </PlayerLink>
-          {glyph ? (
-            <span className={s.tag} title={glyph.title}>
-              {glyph.glyph}
+          {phone ? (
+            <span className={s.playerText}>
+              {name}
+              <span className={s.playerMeta}>
+                {[pick.team, pick.by_me ? "You" : pick.slot != null ? `S${pick.slot}` : null].filter(Boolean).join(" · ")}
+                {mark}
+              </span>
             </span>
-          ) : null}
+          ) : (
+            <>
+              {name}
+              {mark}
+            </>
+          )}
         </span>
       );
     }
@@ -433,6 +482,7 @@ function PickCell({ column, pick, graded, marks }: { column: PickColumn; pick: R
 }
 
 function Standings({ recap, mode }: { recap: DraftRecapResult; mode: "categories" | "points" }) {
+  const phone = usePhone();
   const standings = sortStandings(recap.standings, mode);
   const seats = recap.seats.length;
   const mySlot = recap.seats.find((x) => x.is_me)?.slot ?? null;
@@ -463,7 +513,7 @@ function Standings({ recap, mode }: { recap: DraftRecapResult; mode: "categories
     );
   }
   const cats = recap.meta?.categories ?? [];
-  const template = `96px repeat(${cats.length}, 54px) 64px 64px`;
+  const template = phone ? `46px repeat(${cats.length}, minmax(0, 1fr)) 28px 40px` : `96px repeat(${cats.length}, 54px) 64px 64px`;
   const tint = (rank: number) => {
     const t = rankTone(rank, seats);
     return t === "high" ? "color-mix(in srgb, var(--up) 16%, transparent)" : t === "low" ? "color-mix(in srgb, var(--down) 14%, transparent)" : "var(--surface-2)";
@@ -474,7 +524,7 @@ function Standings({ recap, mode }: { recap: DraftRecapResult; mode: "categories
         <span className={dk.label}>Projected standings</span>
         <span className={dk.sub}>rank in each category among {seats} rosters, as drafted · summed z, not a simulation</span>
       </div>
-      <div className={s.table}>
+      <div className={s.table} data-heat={phone}>
         <div className={s.tableHead} style={{ gridTemplateColumns: template }}>
           <span className={s.th}>Seat</span>
           {cats.map((c) => (
@@ -486,20 +536,20 @@ function Standings({ recap, mode }: { recap: DraftRecapResult; mode: "categories
             Roto
           </span>
           <span className={s.th} data-align="right" title="Categories won in an average weekly matchup; a tie counts half">
-            Cats/wk
+            {phone ? "Wk" : "Cats/wk"}
           </span>
         </div>
         {standings.map((x) => (
-          <div key={x.slot} className={s.tableRow} style={{ gridTemplateColumns: template, height: 32 }} data-me={x.slot === mySlot}>
+          <div key={x.slot} className={s.tableRow} style={{ gridTemplateColumns: template, height: phone ? undefined : 32 }} data-me={x.slot === mySlot}>
             <span className={s.td} style={x.slot === mySlot ? { color: "var(--accent)" } : undefined}>
-              {x.roto_rank != null ? `${ordinal(Math.round(x.roto_rank))} · ` : ""}
+              {x.roto_rank != null ? `${ordinal(Math.round(x.roto_rank))}${phone ? " " : " · "}` : ""}
               {x.slot === mySlot ? "You" : `S${x.slot}`}
             </span>
             {cats.map((c) => {
               const line = x.categories.find((l) => l.key === c.key);
               return (
                 <span key={c.key} className={s.heatCell} style={{ background: line ? tint(line.rank) : undefined }} title={line ? `z ${line.z_sum.toFixed(2)}` : undefined}>
-                  {line ? ordinal(Math.round(line.rank)) : "—"}
+                  {line ? (phone ? Math.round(line.rank) : ordinal(Math.round(line.rank))) : "—"}
                 </span>
               );
             })}

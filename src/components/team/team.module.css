@@ -1046,4 +1046,20 @@
   .tierTable th:nth-child(5) {
     display: none;
   }
+  /* the player takes no more than the width the numbers leave, and a long name is cut short in it */
+  .table .whoCol {
+    width: 100%;
+    max-width: 0;
+  }
+  .table .lineWho {
+    max-width: calc(100vw - 188px);
+  }
+}
+
+/* The smallest phones: his name before his positions. */
+@media (max-width: 359.98px) {
+  .whoCol .ppos,
+  .lineWho .ppos {
+    display: none;
+  }
 }

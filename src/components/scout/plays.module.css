@@ -370,28 +370,19 @@
 
 /* A phone: the lead or the tie goes under the score, which leaves the words their width. */
 @media (max-width: 767.98px) {
-  /* The kinds in one line that slides, whose under it, all tall enough for a finger. */
+  /* The kinds on as many lines as they need, whose under them, all tall enough for a finger. */
   .filters {
     gap: 4px;
-    margin: 0 -20px 6px;
   }
 
-  .kinds {
+  .kinds,
+  .whose {
     flex: 1 1 100%;
-    flex-wrap: nowrap;
-    /* Above and below too: a line that slides cuts off what stands out of it, a picked kind's edge. */
-    margin: -3px 0;
-    padding: 3px 13px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    mask-image: linear-gradient(to right, transparent, #000 13px, #000 calc(100% - 28px), transparent);
   }
 
   .whose {
-    flex: 1 1 100%;
     flex-wrap: nowrap;
     margin-left: 0;
-    padding: 0 13px;
   }
 
   /* The search has what the line leaves it. */
@@ -409,10 +400,6 @@
   .pick {
     height: 34px;
     font-size: 12.5px;
-  }
-
-  .rosters {
-    padding: 6px 13px;
   }
 
   .rosterLogo {

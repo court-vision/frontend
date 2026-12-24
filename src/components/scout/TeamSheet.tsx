@@ -2,16 +2,17 @@
 
 import { useMemo, useState } from "react";
 import { Pin, PinOff } from "lucide-react";
-import { Headshot } from "@/components/desk/Headshot";
 import { TeamLogo } from "@/components/desk/TeamLogo";
 import { useNBATeamLiveGameQuery, useNBATeamRosterQuery, useNBATeamStatsQuery } from "@/hooks/useNBATeam";
 import { useTeamScheduleQuery } from "@/hooks/useTeamSchedule";
+import { usePhone } from "@/hooks/usePhone";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import { userMessage } from "@/lib/api-error";
-import { asPercent, dow, fmtDelta, fmtStat, gameFocus, gameState, gameStatusText, monthDay, teamInfo, type Focus } from "@/lib/scout";
+import { flagText } from "@/lib/live-rankings";
+import { asPercent, dow, fmtDelta, fmtStat, gameFocus, gameState, gameStatusText, monthDay, shortNames, teamInfo, type Focus } from "@/lib/scout";
 import type { NBATeamRosterPlayer } from "@/types/nba-team";
 import type { NBATeamLiveGameData, TopPerformer } from "@/types/games";
-import { Block, KV, Skeleton, StatTile } from "./blocks";
+import { Block, KV, Pair, RowPlayer, Skeleton, StatTile } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
 import s from "./scout.module.css";
 
@@ -38,6 +39,8 @@ export function TeamSheet({ abbrev, today, open, pinned, togglePin }: TeamSheetP
     if (sort === "name") return list.sort((a, b) => a.name.localeCompare(b.name));
     return list.sort((a, b) => (b[sort] ?? 0) - (a[sort] ?? 0));
   }, [roster.data, sort]);
+  const phone = usePhone();
+  const names = useMemo(() => (phone ? shortNames(players.map((p) => p.name)) : null), [phone, players]);
 
   const { played, ahead } = useMemo(() => {
     const games = schedule.data?.schedule ?? [];
@@ -160,17 +163,21 @@ export function TeamSheet({ abbrev, today, open, pinned, togglePin }: TeamSheetP
         ) : players.length === 0 ? (
           <div className={s.blockEmpty}>No roster on record.</div>
         ) : (
-          <div className={s.tableWrap}>
-            <table className={s.table}>
+          <div className={`${s.tableWrap} ${s.fitWrap}`}>
+            <table className={`${s.table} ${s.fit} ${s.roster}`}>
               <thead>
                 <tr>
                   <th>
                     <SortBtn k="name" sort={sort} setSort={setSort} label="PLAYER" />
                   </th>
-                  <th>POS</th>
-                  <th>
-                    <SortBtn k="gp" sort={sort} setSort={setSort} label="GP" />
-                  </th>
+                  {phone ? null : (
+                    <>
+                      <th>POS</th>
+                      <th>
+                        <SortBtn k="gp" sort={sort} setSort={setSort} label="GP" />
+                      </th>
+                    </>
+                  )}
                   <th>
                     <SortBtn k="pts" sort={sort} setSort={setSort} label="PTS" />
                   </th>
@@ -189,37 +196,69 @@ export function TeamSheet({ abbrev, today, open, pinned, togglePin }: TeamSheetP
                   <th>
                     <SortBtn k="tov" sort={sort} setSort={setSort} label="TO" />
                   </th>
-                  <th>FG%</th>
-                  <th>FT%</th>
+                  {phone ? (
+                    <th className={s.spare}>
+                      <Pair top="FG%" under="FT%" />
+                    </th>
+                  ) : (
+                    <>
+                      <th>FG%</th>
+                      <th>FT%</th>
+                    </>
+                  )}
                   <th>
                     <SortBtn k="fpts" sort={sort} setSort={setSort} label="FPTS" />
                   </th>
-                  <th>STATUS</th>
+                  {phone ? null : <th>STATUS</th>}
                 </tr>
               </thead>
               <tbody>
-                {players.map((p) => (
-                  <tr key={p.player_id} className={s.click} onClick={() => open({ kind: "player", id: p.player_id })}>
-                    <td className={s.text}>
-                      <span className={s.inline}>
-                        <Headshot nbaId={p.player_id} name={p.name} size={22} />
-                        {p.name}
-                      </span>
-                    </td>
-                    <td>{p.position ?? ""}</td>
-                    <td>{p.gp}</td>
-                    <td>{fmtStat(p.pts)}</td>
-                    <td>{fmtStat(p.reb)}</td>
-                    <td>{fmtStat(p.ast)}</td>
-                    <td>{fmtStat(p.stl)}</td>
-                    <td>{fmtStat(p.blk)}</td>
-                    <td>{fmtStat(p.tov)}</td>
-                    <td>{fmtStat(asPercent(p.fg_pct))}</td>
-                    <td>{fmtStat(asPercent(p.ft_pct))}</td>
-                    <td className={s.strong}>{fmtStat(p.fpts)}</td>
-                    <td style={{ color: p.injury_status && p.injury_status.toUpperCase() !== "ACTIVE" ? "var(--warn)" : "var(--text-3)" }}>{p.injury_status && p.injury_status.toUpperCase() !== "ACTIVE" ? p.injury_status : ""}</td>
-                  </tr>
-                ))}
+                {players.map((p, i) => {
+                  const status = p.injury_status && p.injury_status.toUpperCase() !== "ACTIVE" ? p.injury_status : "";
+                  return (
+                    <tr key={p.player_id} className={s.click} onClick={() => open({ kind: "player", id: p.player_id })}>
+                      <td className={`${s.text} ${s.fill}`}>
+                        <RowPlayer
+                          id={p.player_id}
+                          name={p.name}
+                          short={names?.[i]}
+                          sub={
+                            phone ? (
+                              // His status first: where the line is too long, its end is what gives way.
+                              <>
+                                <span className={s.warn}>{flagText(p.injury_status)}</span> {[p.position, `${p.gp} GP`].filter(Boolean).join(" · ")}
+                              </>
+                            ) : null
+                          }
+                        />
+                      </td>
+                      {phone ? null : (
+                        <>
+                          <td>{p.position ?? ""}</td>
+                          <td>{p.gp}</td>
+                        </>
+                      )}
+                      <td>{fmtStat(p.pts)}</td>
+                      <td>{fmtStat(p.reb)}</td>
+                      <td>{fmtStat(p.ast)}</td>
+                      <td>{fmtStat(p.stl)}</td>
+                      <td>{fmtStat(p.blk)}</td>
+                      <td>{fmtStat(p.tov)}</td>
+                      {phone ? (
+                        <td className={s.spare}>
+                          <Pair top={fmtStat(asPercent(p.fg_pct))} under={fmtStat(asPercent(p.ft_pct))} />
+                        </td>
+                      ) : (
+                        <>
+                          <td>{fmtStat(asPercent(p.fg_pct))}</td>
+                          <td>{fmtStat(asPercent(p.ft_pct))}</td>
+                        </>
+                      )}
+                      <td className={s.strong}>{fmtStat(p.fpts)}</td>
+                      {phone ? null : <td style={{ color: status ? "var(--warn)" : "var(--text-3)" }}>{status}</td>}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -394,7 +433,7 @@ function GameBlock({ game, abbrev, open, today }: { game: NBATeamLiveGameData; a
           ) : null}
         </div>
         {game.away_top_performers.length || game.home_top_performers.length ? (
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+          <div className={s.performers}>
             <Performers title={game.away_team} list={game.away_top_performers} open={open} />
             <Performers title={game.home_team} list={game.home_top_performers} open={open} />
           </div>

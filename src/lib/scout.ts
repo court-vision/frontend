@@ -873,6 +873,12 @@ export function shortName(name: string): string {
   return `${parts[0][0]}. ${parts.slice(1).join(" ")}`;
 }
 
+/** One list's names made short, but whole where two would read the same: Jalen and Jaylin Williams. */
+export function shortNames(names: readonly string[]): string[] {
+  const short = names.map(shortName);
+  return short.map((n, i) => (short.indexOf(n) === short.lastIndexOf(n) ? n : names[i]));
+}
+
 /** 23.4 → "23.4%", null → "—". Ownership and other whole-scale percentages. */
 export function fmtPct(value: number | null | undefined, digits: number = 1): string {
   if (value == null || Number.isNaN(value)) return "—";

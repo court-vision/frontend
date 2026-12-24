@@ -610,12 +610,177 @@
   color: var(--text);
 }
 
+/* ---- a table on a phone. Every number stays in the width there is: the player's column takes what the numbers leave,
+   what had a narrow column of its own goes under his name, and two numbers read together share a cell. */
+
+.who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pair {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  vertical-align: middle;
+}
+
+.text .pair,
+th:first-child .pair {
+  align-items: flex-start;
+}
+
+.under {
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 10px;
+  color: var(--text-3);
+}
+
+.table .onCol {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.performers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.warn {
+  color: var(--warn);
+}
+
+@media (max-width: 767.98px) {
+  /* Nothing slides in it, so it is no scroll box: the heads stay in view down the sheet. */
+  .fitWrap {
+    overflow: visible;
+  }
+
+  .fit th,
+  .fit td {
+    padding: 0 4px;
+  }
+
+  .fit th {
+    letter-spacing: 0.02em;
+    line-height: 1.25;
+  }
+
+  .fit td {
+    height: 38px;
+    line-height: 1.3;
+  }
+
+  .fit .fill {
+    width: 100%;
+    max-width: 0;
+  }
+
+  .fit .inline {
+    max-width: 100%;
+  }
+
+  .who .under,
+  .fit .under {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .standings td {
+    height: 32px;
+  }
+
+  .standings td,
+  .gameLog td,
+  .roster td:not(.fill) {
+    font-size: 11px;
+  }
+
+  .standings th,
+  .standings td,
+  .gameLog th,
+  .gameLog td,
+  .roster th,
+  .roster td {
+    padding: 0 3px;
+  }
+
+  .standings .nickname {
+    display: none;
+  }
+
+  .splitCols th:first-child,
+  .splitCols td:first-child {
+    width: 48px;
+  }
+
+  .splitCols {
+    table-layout: fixed;
+  }
+
+  /* A categories board: each player's nine numbers on a second line, each under its name. */
+  .fit .catsNext td {
+    border-bottom: 0;
+  }
+
+  .catLine {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(30px, 1fr));
+    padding-bottom: 6px;
+    font-size: 11px;
+  }
+
+  .catCell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .catCell .under {
+    font-size: 8.5px;
+  }
+
+  .performers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A narrower phone's roster: nine numbers leave a name no room for the face. */
+@media (max-width: 379.98px) {
+  .roster [data-face] {
+    display: none;
+  }
+}
+
+/* The smallest phones: a player's name instead of the face beside it, and the last column a table can do without. */
+@media (max-width: 359.98px) {
+  .fit [data-face] {
+    display: none;
+  }
+
+  .standings th:last-child,
+  .standings td:last-child,
+  .fit .spare {
+    display: none;
+  }
+
+  .standings th,
+  .standings td {
+    padding: 0 2px;
+  }
+
+  .catLine {
+    font-size: 10px;
+  }
+}
+
 /* A phone: a game's out-or-doubtful list wraps its words instead of running past the sheet. */
 @media (max-width: 767.98px) {
   .injTable td {
     height: auto;
-    padding-top: 6px;
-    padding-bottom: 6px;
+    padding: 6px 4px;
     white-space: normal;
   }
 
@@ -1210,6 +1375,46 @@
 .compareTable td:first-child {
   text-align: left;
   width: 120px;
+}
+
+/* A phone: every pinned player keeps a column, eight of them too. */
+@media (max-width: 767.98px) {
+  .compareTable {
+    table-layout: fixed;
+  }
+
+  .compareTable th,
+  .compareTable td {
+    padding: 0;
+  }
+
+  .compareTable td {
+    font-size: 11px;
+  }
+
+  .compareTable th:first-child,
+  .compareTable td:first-child {
+    width: 46px;
+  }
+
+  .compareHead {
+    padding: 6px 1px 8px;
+  }
+
+  .compareName {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 11px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+
+@media (max-width: 359.98px) {
+  .compareTable td:not(:first-child) {
+    font-size: 10px;
+  }
 }
 
 /* ---------------------------------------------------------------- finder */
@@ -1829,6 +2034,57 @@
 
 .sideWide {
   flex-basis: 100%;
+}
+
+/* A phone: nothing on the game sheet slides sideways. A line shows every number, and its name takes the width they leave. */
+@media (max-width: 767.98px) {
+  .side {
+    flex-basis: 100%;
+    overflow: visible;
+  }
+
+  .lineTable th,
+  .lineTable td {
+    padding: 0 3px;
+  }
+
+  /* Shots made and taken, a little off the turnovers: 0 1/2 read as one number. */
+  .lineTable th:nth-last-child(2),
+  .lineTable td:nth-last-child(2) {
+    padding-left: 8px;
+  }
+
+  .lineTable th {
+    letter-spacing: 0.02em;
+  }
+
+  .lineTable td:first-child {
+    width: 100%;
+    max-width: 0;
+  }
+
+  .lineTable .inline {
+    max-width: 100%;
+  }
+}
+
+/* The smallest phones: a line's name instead of the face beside it, and an injury's words break where they must. */
+@media (max-width: 359.98px) {
+  .lineTable [data-face] {
+    display: none;
+  }
+
+  .injTable td {
+    overflow-wrap: anywhere;
+  }
+
+  .injTable td:nth-child(2) {
+    white-space: nowrap;
+  }
+
+  .injTable td:last-child {
+    white-space: normal;
+  }
 }
 
 /* the nights ahead */

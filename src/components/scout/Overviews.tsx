@@ -1,15 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import * as Popover from "@radix-ui/react-popover";
 import { AlertTriangle, ArrowRight, Check, ChevronDown } from "lucide-react";
 import { useDeskPortal } from "@/components/desk/DeskFrame";
-import { Headshot } from "@/components/desk/Headshot";
 import { TeamLogo } from "@/components/desk/TeamLogo";
 import { nbaTeamKeys } from "@/hooks/useNBATeam";
 import { useOwnershipTrendingQuery } from "@/hooks/useOwnershipTrending";
 import { useEspnMarketMoversQuery } from "@/hooks/useScout";
+import { usePhone } from "@/hooks/usePhone";
 import { apiClient } from "@/lib/api";
 import { formatCategoryValue } from "@/lib/category-format";
 import { NBA_TEAMS } from "@/lib/nbaTeams";
@@ -23,6 +23,7 @@ import {
   standings,
   scoredBy,
   scoringWarning,
+  shortNames,
   type Focus,
   type LeagueChoice,
   type MarketSection,
@@ -33,7 +34,7 @@ import {
 } from "@/lib/scout";
 import type { RankingsMeta, RankingsPlayer, RankingsWindow } from "@/types/rankings";
 import type { CategoryDef } from "@/types/scoring";
-import { Block, MiniRail, MoveChip, Skeleton, Tape } from "./blocks";
+import { Block, MiniRail, MoveChip, Pair, RowPlayer, Skeleton, Tape } from "./blocks";
 import { BoardRail } from "./LiveRankings";
 import type { PoolConfig } from "./useScoutStore";
 import dk from "@/components/desk/desk.module.css";
@@ -135,6 +136,7 @@ const SCORES: Array<{ v: PoolScore; label: string; title: string }> = [
 ];
 
 export function PoolOverview({ rows, loading, error, message, meta, config, score, setConfig, league, categories, focus, open }: PoolOverviewProps) {
+  const phone = usePhone();
   const shown = useMemo(() => filterPool(rows, "", config.pos, config.sort), [rows, config.pos, config.sort]);
   // The numbers say how they were scored: a league decides its own format.
   const cats = meta?.scoring ? meta.scoring.basis === "categories" : score === "categories";
@@ -228,17 +230,21 @@ export function PoolOverview({ rows, loading, error, message, meta, config, scor
         ) : shown.length === 0 ? (
           <div className={s.blockEmpty}>{rows.length === 0 ? message || "The pool is empty." : "No players at this position."}</div>
         ) : (
-          <div className={s.tableWrap}>
-            <table className={`${s.table} ${s.board}`}>
+          <div className={`${s.tableWrap} ${s.fitWrap}`}>
+            <table className={`${s.table} ${s.board} ${s.fit}`}>
               <thead>
                 <tr>
                   <th>#</th>
                   <th className={s.text}>PLAYER</th>
-                  <th className={s.text}>TEAM</th>
-                  <th className={s.text}>POS</th>
+                  {phone ? null : (
+                    <>
+                      <th className={s.text}>TEAM</th>
+                      <th className={s.text}>POS</th>
+                    </>
+                  )}
                   <th>GP</th>
                   <th>{cats ? "Z" : "FPTS"}</th>
-                  {hasCats ? catCols.map((c) => <th key={c.key}>{c.label}</th>) : null}
+                  {hasCats && !phone ? catCols.map((c) => <th key={c.key}>{c.label}</th>) : null}
                   <th>7D</th>
                 </tr>
               </thead>
@@ -246,38 +252,63 @@ export function PoolOverview({ rows, loading, error, message, meta, config, scor
                 {shown.map((r) => {
                   const f: Focus = { kind: "player", id: r.id };
                   const on = focus?.kind === "player" && focus.id === r.id;
+                  const row = `${s.click} ${on ? s.on : ""}`;
+                  const catCells = (hasCats ? catCols : []).map((c) => {
+                    const z = r.category_z?.[c.key];
+                    return {
+                      key: c.key,
+                      label: c.label,
+                      value: formatCategoryValue(r.categories?.[c.key] ?? null, c),
+                      tone: z != null && z > 1 ? s.best : z != null && z < -1 ? s.worst : "",
+                      title: z != null ? `z ${fmtDelta(z, 2)}` : undefined,
+                    };
+                  });
                   return (
-                    <tr key={r.id} className={`${s.click} ${on ? s.on : ""}`} onClick={() => open(f)}>
-                      <td className={s.muted}>{r.rank}</td>
-                      <td className={s.text}>
-                        <span className={s.inline}>
-                          <Headshot nbaId={r.id} name={r.player_name} size={22} />
-                          {r.player_name}
-                        </span>
-                      </td>
-                      <td className={s.text}>
-                        <span className={s.inline} style={{ gap: 5 }}>
-                          <TeamLogo abbrev={r.team} size={14} />
-                          {r.team}
-                        </span>
-                      </td>
-                      <td className={s.text}>{r.position ?? ""}</td>
-                      <td>{r.gp ?? "—"}</td>
-                      <td className={s.strong}>{cats ? fmtStat(r.score) : fmtStat(r.avg_fpts)}</td>
-                      {hasCats
-                        ? catCols.map((c) => {
-                            const z = r.category_z?.[c.key];
-                            return (
-                              <td key={c.key} className={z != null && z > 1 ? s.best : z != null && z < -1 ? s.worst : ""} title={z != null ? `z ${fmtDelta(z, 2)}` : undefined}>
-                                {formatCategoryValue(r.categories?.[c.key] ?? null, c)}
+                    <Fragment key={r.id}>
+                      <tr className={`${row} ${phone && hasCats ? s.catsNext : ""}`} onClick={() => open(f)}>
+                        <td className={s.muted}>{r.rank}</td>
+                        <td className={`${s.text} ${s.fill}`}>
+                          <RowPlayer id={r.id} name={r.player_name} sub={phone ? [r.team, r.position].filter(Boolean).join(" · ") : null} />
+                        </td>
+                        {phone ? null : (
+                          <>
+                            <td className={s.text}>
+                              <span className={s.inline} style={{ gap: 5 }}>
+                                <TeamLogo abbrev={r.team} size={14} />
+                                {r.team}
+                              </span>
+                            </td>
+                            <td className={s.text}>{r.position ?? ""}</td>
+                          </>
+                        )}
+                        <td>{r.gp ?? "—"}</td>
+                        <td className={s.strong}>{cats ? fmtStat(r.score) : fmtStat(r.avg_fpts)}</td>
+                        {phone
+                          ? null
+                          : catCells.map((c) => (
+                              <td key={c.key} className={c.tone} title={c.title}>
+                                {c.value}
                               </td>
-                            );
-                          })
-                        : null}
-                      <td>
-                        <MoveChip change={r.rank_change} />
-                      </td>
-                    </tr>
+                            ))}
+                        <td>
+                          <MoveChip change={r.rank_change} />
+                        </td>
+                      </tr>
+                      {phone && hasCats ? (
+                        <tr className={row} onClick={() => open(f)}>
+                          <td colSpan={5}>
+                            <div className={s.catLine}>
+                              {catCells.map((c) => (
+                                <span key={c.key} className={s.catCell}>
+                                  <span className={s.under}>{c.label}</span>
+                                  <span className={c.tone}>{c.value.replace("%", "")}</span>
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -369,8 +400,8 @@ export function TeamsOverview({ focus, open }: { focus: Focus | null; open: (foc
         <div className={`${s.two} ${s.twoStandings}`}>
           {(["East", "West"] as const).map((conf) => (
             <Block key={conf} title={conf} note={`${table[conf].length} teams`}>
-              <div className={s.tableWrap}>
-              <table className={s.table}>
+              <div className={`${s.tableWrap} ${s.fitWrap}`}>
+              <table className={`${s.table} ${s.fit} ${s.standings}`}>
                 <thead>
                   <tr>
                     <th>#</th>
@@ -395,7 +426,7 @@ export function TeamsOverview({ focus, open }: { focus: Focus | null; open: (foc
                           <span className={s.inline}>
                             <TeamLogo abbrev={r.abbrev} size={18} />
                             <span className={s.teamAbbrev}>{r.abbrev}</span>
-                            <span className={s.muted} style={{ fontFamily: "var(--desk-sans)" }}>{r.name.replace(/^.*\s/, "")}</span>
+                            <span className={`${s.muted} ${s.nickname}`} style={{ fontFamily: "var(--desk-sans)" }}>{r.name.replace(/^.*\s/, "")}</span>
                           </span>
                         </td>
                         <td className={s.strong}>{r.w}</td>
@@ -524,21 +555,24 @@ export function MarketSheet({ section, open, focus }: { section: MarketSection; 
 }
 
 function MarketList({ section, m, limit, open, focus, compact = false }: { section: MarketSection; m: ReturnType<typeof useMarketLists>; limit?: number; open: (f: Focus) => void; focus: Focus | null; compact?: boolean }) {
+  const phone = usePhone();
   if (m.loading) return <Skeleton rows={compact ? 5 : 10} className={s.ledgerSkel} />;
   if (m.error) return <div className={dk.error}>Couldn&apos;t load the market.</div>;
   const onRow = (id: number) => focus?.kind === "player" && focus.id === id;
+  const rankText = (rank: number | null | undefined) => (rank != null ? `#${rank}` : "—");
+  const adpText = (adp: number | null | undefined) => (adp != null ? adp.toFixed(1) : "—");
   if (section === "draft") {
     const rows = limit ? m.draft.slice(0, limit) : m.draft;
     if (rows.length === 0) return <div className={s.blockEmpty}>No two ESPN snapshots this far apart yet.</div>;
     return (
-      <div className={s.tableWrap}>
-        <table className={s.table}>
+      <div className={`${s.tableWrap} ${s.fitWrap}`}>
+        <table className={`${s.table} ${s.fit}`}>
           <thead>
             <tr>
               <th>#</th>
               <th className={s.text}>PLAYER</th>
-              {compact ? null : <th>RANK</th>}
-              <th>ADP</th>
+              {compact ? null : <th>{phone ? <Pair top="RANK" under="WAS" /> : "RANK"}</th>}
+              <th>{phone && !compact ? <Pair top="ADP" under="WAS" /> : "ADP"}</th>
               <th>Δ ADP</th>
               {compact ? null : <th>$</th>}
             </tr>
@@ -549,21 +583,28 @@ function MarketList({ section, m, limit, open, focus, compact = false }: { secti
               return (
                 <tr key={p.player_id} className={`${s.click} ${onRow(p.player_id) ? s.on : ""}`} onClick={() => open({ kind: "player", id: p.player_id })}>
                   <td className={s.muted}>{i + 1}</td>
-                  <td className={s.text}>
-                    <span className={s.inline}>
-                      <Headshot nbaId={p.player_id} name={p.name} size={22} />
-                      {p.name}
-                    </span>
+                  <td className={`${s.text} ${s.fill}`}>
+                    <RowPlayer id={p.player_id} name={p.name} />
                   </td>
-                  {compact ? null : (
+                  {compact ? null : phone ? (
                     <td>
-                      {p.before?.overall_rank != null ? `#${p.before.overall_rank}` : "—"} → <span className={s.strong}>{p.after?.overall_rank != null ? `#${p.after.overall_rank}` : "—"}</span>
+                      <Pair top={<span className={s.strong}>{rankText(p.after?.overall_rank)}</span>} under={rankText(p.before?.overall_rank)} />
+                    </td>
+                  ) : (
+                    <td>
+                      {rankText(p.before?.overall_rank)} → <span className={s.strong}>{rankText(p.after?.overall_rank)}</span>
                     </td>
                   )}
-                  <td>
-                    {compact ? "" : `${p.before?.adp != null ? p.before.adp.toFixed(1) : "—"} → `}
-                    <span className={s.strong}>{p.after?.adp != null ? p.after.adp.toFixed(1) : "—"}</span>
-                  </td>
+                  {phone && !compact ? (
+                    <td>
+                      <Pair top={<span className={s.strong}>{adpText(p.after?.adp)}</span>} under={adpText(p.before?.adp)} />
+                    </td>
+                  ) : (
+                    <td>
+                      {compact ? "" : `${adpText(p.before?.adp)} → `}
+                      <span className={s.strong}>{adpText(p.after?.adp)}</span>
+                    </td>
+                  )}
                   <td className={good ? s.best : s.worst}>{fmtDelta(p.changes.adp)}</td>
                   {compact ? null : <td>{p.after?.auction_value != null ? `$${Math.round(p.after.auction_value)}` : "—"}</td>}
                 </tr>
@@ -577,14 +618,15 @@ function MarketList({ section, m, limit, open, focus, compact = false }: { secti
   const list = section === "adds" ? m.adds : m.drops;
   const rows = limit ? list.slice(0, limit) : list;
   if (rows.length === 0) return <div className={s.blockEmpty}>Nothing moved.</div>;
+  const names = phone ? shortNames(rows.map((p) => p.player_name)) : null;
   return (
-    <div className={s.tableWrap}>
-      <table className={s.table}>
+    <div className={`${s.tableWrap} ${s.fitWrap}`}>
+      <table className={`${s.table} ${s.fit}`}>
         <thead>
           <tr>
             <th>#</th>
             <th className={s.text}>PLAYER</th>
-            <th className={s.text}>TEAM</th>
+            {phone ? null : <th className={s.text}>TEAM</th>}
             <th>OWN</th>
             {compact ? null : <th>WAS</th>}
             <th>Δ</th>
@@ -595,18 +637,17 @@ function MarketList({ section, m, limit, open, focus, compact = false }: { secti
           {rows.map((p, i) => (
             <tr key={p.player_id} className={`${s.click} ${onRow(p.player_id) ? s.on : ""}`} onClick={() => open({ kind: "player", id: p.player_id })}>
               <td className={s.muted}>{i + 1}</td>
-              <td className={s.text}>
-                <span className={s.inline}>
-                  <Headshot nbaId={p.player_id} name={p.player_name} size={22} />
-                  {p.player_name}
-                </span>
+              <td className={`${s.text} ${s.fill}`}>
+                <RowPlayer id={p.player_id} name={p.player_name} short={names?.[i]} sub={phone ? p.team : null} />
               </td>
-              <td className={s.text}>
-                <span className={s.inline} style={{ gap: 5 }}>
-                  <TeamLogo abbrev={p.team ?? ""} size={14} />
-                  {p.team ?? ""}
-                </span>
-              </td>
+              {phone ? null : (
+                <td className={s.text}>
+                  <span className={s.inline} style={{ gap: 5 }}>
+                    <TeamLogo abbrev={p.team ?? ""} size={14} />
+                    {p.team ?? ""}
+                  </span>
+                </td>
+              )}
               <td className={s.strong}>{p.current_ownership.toFixed(1)}%</td>
               {compact ? null : <td>{p.previous_ownership.toFixed(1)}%</td>}
               <td className={p.change > 0 ? s.best : s.worst}>{fmtDelta(p.change)}</td>
