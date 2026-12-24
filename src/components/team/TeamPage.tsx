@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
+import type { Reread } from "@/components/desk/RefreshButton";
 import { ACCOUNT_DESK, TEAM_DESK } from "@/components/desk/routes";
 import { SegRail } from "@/components/desk/SegRail";
 import { TeamSwitch, type DeskTeam } from "@/components/desk/TeamSwitch";
@@ -12,7 +13,7 @@ import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { useSelectedTeam } from "@/hooks/useSelectedTeam";
 import { useLeagueProjectionsQuery, useLeagueTradesQuery, useLeagueValuesQuery, useStreamingLineQuery } from "@/hooks/useTeamDesk";
 import { teamName, teamTag } from "@/lib/account";
-import { toApiError, userMessage } from "@/lib/api-error";
+import { isEmptyResult, toApiError, userMessage } from "@/lib/api-error";
 import {
   WINDOWS,
   dayRange,
@@ -54,7 +55,7 @@ interface Read<T> {
   loading: boolean;
   /** A read is under way behind what is shown (a window change keeps the last one up). */
   fetching: boolean;
-  refetch: () => void;
+  refetch: Reread;
 }
 
 interface TeamModel {
@@ -85,11 +86,11 @@ export interface PartnerPickState {
 const NOTHING = () => {};
 
 function idle<T>(data?: T): Read<T> {
-  return { data, error: null, loading: data === undefined, fetching: false, refetch: NOTHING };
+  return { data, error: null, loading: data === undefined, fetching: false, refetch: async () => ({ error: null }) };
 }
 
-function readOf<T>(q: { data: T | undefined; error: unknown; isLoading: boolean; isFetching: boolean; refetch: () => unknown }): Read<T> {
-  return { data: q.data, error: q.error, loading: q.isLoading, fetching: q.isFetching, refetch: () => void q.refetch() };
+function readOf<T>(q: { data: T | undefined; error: unknown; isLoading: boolean; isFetching: boolean; refetch: Reread }): Read<T> {
+  return { data: q.data, error: q.error, loading: q.isLoading, fetching: q.isFetching, refetch: () => q.refetch() };
 }
 
 /** The partner picked for this team, when it is still one of its league's other teams (unknown until the league is read). */
@@ -267,11 +268,10 @@ function TeamDesk({ model, window, onWindow, onPick }: { model: TeamModel } & De
   const injuries = useMemo(() => new Map((v?.players ?? []).filter((x) => x.espn_id != null).map((x) => [x.espn_id!, x.injury_status ?? null])), [v]);
   const t = trades.data;
 
-  const refetch = useCallback(() => {
-    projections.refetch();
-    values.refetch();
-    line.refetch();
-    trades.refetch();
+  const refetch = useCallback(async () => {
+    const reads = await Promise.all([projections, values, line, trades].map((read) => read.refetch()));
+    // One with nothing to show yet is no failure, and must not stand in front of one.
+    return { error: reads.map((read) => read.error).find((error) => error && !isEmptyResult(error)) ?? null };
   }, [projections, values, line, trades]);
 
   // ---- keys: 1 to 5 the window, T the theme

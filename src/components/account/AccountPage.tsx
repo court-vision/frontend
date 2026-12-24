@@ -321,7 +321,7 @@ function AccountDesk({ model, initial }: { model: AccountModel; initial: Account
 
   return (
     <div ref={setRoot} className={dk.desk}>
-      <DeskBar desk="account" demo={demo} onRefresh={demo ? undefined : model.refetch}>
+      <DeskBar desk="account" demo={demo}>
         <button type="button" className={`${dk.iconBtn} ${s.listToggle}`} aria-label={pane === "list" ? "Show the page" : "Show the list"} onClick={() => setPane((p) => (p === "list" ? "sheet" : "list"))}>
           <LayoutList size={14} />
         </button>

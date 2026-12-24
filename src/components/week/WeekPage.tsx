@@ -27,6 +27,7 @@ import { userMessage } from "@/lib/api-error";
 import { connectionForTeam, connectionTitle, providerLabel, returnPath, teamName, teamTag, withoutYahooReturn, yahooReturn, type YahooReturn } from "@/lib/account";
 import { yahooConnectErrorMessage } from "@/lib/yahoo-connect";
 import { AddTeamTray, type AddStart } from "@/components/account/AddTeamTray";
+import type { Reread } from "@/components/desk/RefreshButton";
 import { ACCOUNT_DESK } from "@/components/desk/routes";
 import { useTerminal } from "@/components/desk/useTerminal";
 import { useDemoAutopilot, useLiveAddTeam } from "@/components/account/useAccountModels";
@@ -107,7 +108,7 @@ export interface TerminalData extends RosterWrites {
    * It subscribes to them itself, so a poll re-renders the line, not the desk.
    */
   updatedFrom: readonly QueryKey[];
-  refetch: () => void;
+  refetch: Reread;
   /** Breakout candidates (league-blind), once asked for. */
   breakouts: BreakoutCandidateResp[];
   breakoutsLoading: boolean;
@@ -688,8 +689,8 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     autopilot,
     updatedFrom,
     refetch: () => {
-      desk.refetch();
       if (wantWeeks) void pastWeeks.refetch();
+      return desk.refetch();
     },
     breakouts: breakouts.data?.candidates ?? NO_BREAKOUTS,
     breakoutsLoading: wantBreakouts && breakouts.isLoading,
