@@ -166,7 +166,7 @@ Every move, wherever it was made, is in the team's [log](/developer?view=cli&p=p
       { example: { line: "auto week --dry | wc", says: "How many moves the best week takes." } },
       `## One after another
 A \`&&\` runs the next command where the one before it left the prompt, so \`cd paint-beasts && view matchup\` goes into the team and opens its matchup.`,
-      { example: { line: "cd thu && fa | head -3", team: true, says: "Into Thursday, then who is free that day." } },
+      { example: { line: "pickups && fa | head -3", team: true, cols: 88, says: "How many adds you have left, then who is worth one." } },
       `The next command runs only if the one before it worked. An error, a move you answer no to, a move ESPN refuses and ⌃C each stop the line there. Every move still asks for itself.`,
     ],
   },
