@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
+import type { Reread } from "@/components/desk/RefreshButton";
 import { ACCOUNT, AI_DESK, HOME_DESK, WEEK_DESK } from "@/components/desk/routes";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { useAiCheckinsQuery, useAiUsageQuery } from "@/hooks/useAi";
@@ -83,7 +84,7 @@ interface HomeModel {
   fetching: boolean;
   /** The last read failed; what is shown is the one before it. */
   stale: boolean;
-  refetch: () => void;
+  refetch: Reread;
   now: number;
   /** Each team's last check-in by Dime. */
   lasts: Map<number, LastCheckin>;
@@ -144,7 +145,7 @@ function useLiveHome(): HomeModel {
     data: data ?? null,
     fetching: isFetching,
     stale: !!error && !!data,
-    refetch: () => void refetch(),
+    refetch: () => refetch(),
     now,
     lasts,
     dime,
@@ -183,7 +184,7 @@ function useDemoHome(): HomeModel {
     data: HOME_DEMO,
     fetching: false,
     stale: false,
-    refetch: () => {},
+    refetch: async () => ({ error: null }),
     now: HOME_DEMO_NOW,
     lasts: HOME_DEMO_CHECKINS,
     dime: true,

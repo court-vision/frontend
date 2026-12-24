@@ -67,7 +67,7 @@ export function RecapView({ model }: { model: RecapModel }) {
   const session = model.session;
   return (
     <>
-      <DeskBar desk="draft" demo={model.demo} onRefresh={model.demo ? undefined : model.refetch}>
+      <DeskBar desk="draft" demo={model.demo}>
         {session ? (
           <>
             <span style={{ fontWeight: 600 }}>{roomTitle(session)}</span>
@@ -84,9 +84,16 @@ export function RecapView({ model }: { model: RecapModel }) {
           <div className={dk.empty}>
             <span className={dk.emptyTitle}>{model.status === "signed-out" ? "Sign in to read this recap" : "This recap could not be opened"}</span>
             <span>{model.message}</span>
-            <Link href={model.hrefs.lobby} className={dk.btn}>
-              All rooms
-            </Link>
+            <span style={{ display: "flex", gap: 10 }}>
+              {model.status === "error" && !model.demo ? (
+                <button type="button" className={dk.btn} onClick={model.refetch}>
+                  Try again
+                </button>
+              ) : null}
+              <Link href={model.hrefs.lobby} className={dk.btn}>
+                All rooms
+              </Link>
+            </span>
           </div>
         )
       ) : !model.recap ? (

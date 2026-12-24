@@ -922,7 +922,7 @@ export function WeekTerminal({
         // again, and lets go of that.
         toast.error(userMessage(err, "Couldn't read the week again"));
         link.release();
-        desk.refetch();
+        void desk.refetch();
       } finally {
         link.release();
         setSendingDay(null);
@@ -1802,6 +1802,9 @@ export function WeekTerminal({
     );
   }
 
+  // Sample data and a finished week never move, and the other states have a way on of their own.
+  const rereads = !data.demo && !past && (data.status === "ready" || data.status === "empty");
+
   return (
     <div ref={setRoot} className={dk.desk} hidden={hidden} style={hidden ? { display: "none" } : undefined}>
       <Bar
@@ -1825,7 +1828,7 @@ export function WeekTerminal({
         weeks={data.weeks}
         liveGames={liveMine}
         demo={data.demo}
-        onRefresh={data.refetch}
+        onRefresh={rereads ? data.refetch : null}
         container={root}
       />
       {body}

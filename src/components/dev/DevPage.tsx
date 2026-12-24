@@ -246,11 +246,6 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
       <DeskBar
         desk="developer"
         demo={demo}
-        onRefresh={() => {
-          void spec.refetch();
-          void health.refetch();
-          query.reloadSchema();
-        }}
         right={
           <span className={s.baseChip} title={`${API_BASE} · ${healthState}`}>
             <span className={s.dot} data-state={healthState} />
@@ -297,7 +292,14 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
           <span className={`${dk.kbd} ${dk.wideOnly}`}>/</span>
         </button>
         <span className={dk.spacer} />
-        {spec.isError && view !== "cli" ? <span className={dk.error}>Couldn&apos;t read the API&apos;s OpenAPI document: {userMessage(spec.error, "unreachable")}</span> : null}
+        {spec.isError && view !== "cli" ? (
+          <>
+            <span className={dk.error}>Couldn&apos;t read the API&apos;s OpenAPI document: {userMessage(spec.error, "unreachable")}</span>
+            <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={() => void spec.refetch()}>
+              Try again
+            </button>
+          </>
+        ) : null}
       </div>
 
       <div className={`${s.body} ${hasLedger ? "" : s.bodyWide} ${dk.desk}`} data-pane={hasLedger ? pane : "sheet"}>

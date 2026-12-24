@@ -94,9 +94,16 @@ function RoomState({ model }: { model: RoomModel }) {
             Sign in
           </Link>
         ) : (
-          <Link href={model.hrefs.lobby} className={dk.btn}>
-            All rooms
-          </Link>
+          <>
+            {model.demo ? null : (
+              <button type="button" className={dk.btn} onClick={model.refetch}>
+                Try again
+              </button>
+            )}
+            <Link href={model.hrefs.lobby} className={dk.btn}>
+              All rooms
+            </Link>
+          </>
         )}
         <Link href={`${DRAFT_DESK}?demo`} className={dk.btn}>
           Open the demo
@@ -583,12 +590,21 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
     ["T", "theme"],
   ];
 
+  const boardFailed = model.boardError ? (
+    <div className={dk.empty}>
+      <span className={dk.emptyTitle}>The board could not be loaded</span>
+      <span>{model.boardError}</span>
+      <button type="button" className={dk.btn} onClick={model.refetch}>
+        Try again
+      </button>
+    </div>
+  ) : null;
+
   return (
     <>
       <DeskBar
         desk="draft"
         demo={model.demo}
-        onRefresh={model.demo ? undefined : model.refetch}
         right={sync && sync.configured && sync.state.connection !== "unconfigured" ? <SyncPill sync={sync} onLink={() => void linkRoom()} /> : null}
       >
         <span style={{ fontWeight: 600 }}>{roomTitle(session)}</span>
@@ -705,12 +721,7 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
             onSearchKey={onToolbarSearchKey}
             atRisk={atRisk}
           />
-          {model.boardError ? (
-            <div className={dk.empty}>
-              <span className={dk.emptyTitle}>The board could not be loaded</span>
-              <span>{model.boardError}</span>
-            </div>
-          ) : (
+          {boardFailed ?? (
             <BoardTable
               meta={meta}
               rows={rows}
@@ -735,6 +746,8 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
           <p className={`${s.phoneNote} ${dk.phoneOnly}`}>
             The board needs a computer&apos;s width. On a phone the room keeps the calls, Dime and your roster.
           </p>
+          {/* The calls come with the board, and a phone has no board to say it in. */}
+          {boardFailed ? <div className={`${s.phoneNote} ${dk.phoneOnly}`}>{boardFailed}</div> : null}
           <Calls
             recommendations={board?.recommendations ?? []}
             onTheClock={onTheClock}

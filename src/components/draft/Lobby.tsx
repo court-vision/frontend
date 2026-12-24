@@ -102,7 +102,7 @@ export function Lobby({ model }: { model: LobbyModel }) {
 
   return (
     <>
-      <DeskBar desk="draft" demo={model.demo} onRefresh={model.demo ? undefined : model.refetch}>
+      <DeskBar desk="draft" demo={model.demo}>
         <span style={{ fontWeight: 600 }}>Draft Lab</span>
         <span className={dk.sub}>
           {model.status === "ready" ? `${counts.active} active · ${counts.completed} done` : ""}

@@ -32,6 +32,8 @@ export interface PoolState {
   rows: RankingsPlayer[];
   loading: boolean;
   error: string | null;
+  /** Asks for a pool that couldn't be loaded again. */
+  retry: () => void;
   /** The backend's word for an empty pool (before opening night, say). */
   message: string;
 }
@@ -146,7 +148,12 @@ function PoolLedger({ focus, open, cursor, setCursor, onRows, pool, lens }: Ledg
         {pool.loading ? (
           <Skeleton rows={14} className={s.ledgerSkel} />
         ) : pool.error ? (
-          <div className={s.ledgerEmpty}>{pool.error}</div>
+          <div className={s.ledgerEmpty}>
+            {pool.error}
+            <button type="button" className={`${dk.btn} ${dk.btnSmall}`} style={{ display: "flex", marginTop: 10 }} onClick={pool.retry}>
+              Try again
+            </button>
+          </div>
         ) : rows.length === 0 ? (
           <div className={s.ledgerEmpty}>{pool.rows.length === 0 ? pool.message || "The pool is empty." : `Nobody matches “${q}”.`}</div>
         ) : (

@@ -38,9 +38,17 @@ export function Terminals({ model }: { model: AccountModel }) {
 
   return (
     <Block title="Terminals" note="signed in with cv login">
-      {error || terminals.error ? (
+      {error ? (
         <div className={s.formError} style={{ marginBottom: 6 }}>
-          {error ?? terminals.error}
+          {error}
+        </div>
+      ) : null}
+      {terminals.error ? (
+        <div className={s.row2} style={{ marginBottom: 6 }}>
+          <span className={s.formError}>{terminals.error}</span>
+          <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={terminals.refetch}>
+            Try again
+          </button>
         </div>
       ) : null}
       <div className={s.list}>

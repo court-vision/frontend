@@ -279,6 +279,23 @@ describe("reads", () => {
     expect(s.asks[1].body).toMatchObject({ read: "all", look: { matchup: true } });
   });
 
+  test("a refresh pressed while the tray is being sent reads the week once the send is over", async () => {
+    const s = await opened();
+    let free = false;
+    s.link.hold();
+    void s.link.free().then(() => (free = true));
+    await settle();
+    expect(free).toBe(false);
+    s.link.release();
+    await settle();
+    expect(free).toBe(true);
+    await s.link.free();
+    s.link.wants("all");
+    s.refetch();
+    await settle();
+    expect(s.asks[1].body.read).toBe("all");
+  });
+
   test("a send whose last read fails is let go of by the next ask, once", async () => {
     const s = await opened();
     void s.link.press(staging(1, 11, 4)!);
