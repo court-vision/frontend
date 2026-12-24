@@ -68,23 +68,6 @@ export interface SelectCommand {
   requestId: string;
 }
 
-/**
- * Why a `select` did not reach the wire. The worker refuses before the tab
- * (`bad-request`, `sharing-off`, `write-disabled`, `no-tab`); the tap refuses
- * at the socket.
- */
-export type SendFailureReason =
-  | "bad-request"
-  | "sharing-off"
-  | "write-disabled"
-  | "no-tab"
-  | "unknown-command"
-  | "bad-player"
-  | "no-socket"
-  | "not-open"
-  | "sse"
-  | "send-failed";
-
 export const ExtensionMessageSchema = z.discriminatedUnion("type", [
   // `capabilities` is absent from a pre-0.3 extension, which can only read;
   // `sharing` from a pre-1.0 one, which always shares.

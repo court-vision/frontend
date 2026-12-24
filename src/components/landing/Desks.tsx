@@ -27,7 +27,7 @@ export function Desks() {
 
   return (
     <section className={s.desks} aria-labelledby="desks-title">
-      <div className={s.desksHead}>
+      <div>
         <h2 id="desks-title" className={s.h2}>
           Six desks, one season.
         </h2>

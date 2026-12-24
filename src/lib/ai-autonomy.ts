@@ -225,13 +225,6 @@ export function anyAtAi(team: Pick<AiAutopilotTeam, "rows">): boolean {
   return team.rows.some((r) => r.row !== "checkins" && r.level === "ai");
 }
 
-/** The rows at AI, in the table's order, as "lineup and daily actions"; null when none. */
-export function aiRowsLine(team: Pick<AiAutopilotTeam, "rows">): string | null {
-  const names = team.rows.filter((r) => r.row !== "checkins" && r.level === "ai").map((r) => r.label.toLowerCase());
-  if (!names.length) return null;
-  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-}
-
 /**
  * The Check-ins row's two segments. With something at AI, its Off reads as Pause (and a
  * pause as Paused, with Resume beside it); with nothing at AI, it is plain Off and AI.
@@ -239,17 +232,6 @@ export function aiRowsLine(team: Pick<AiAutopilotTeam, "rows">): string | null {
 export function checkinsLabels(team: Pick<AiAutopilotTeam, "rows" | "on">): { off: string; ai: string } {
   if (!anyAtAi(team)) return { off: "Off", ai: "AI" };
   return team.on ? { off: "Pause", ai: "AI" } : { off: "Paused", ai: "Resume" };
-}
-
-/** What Dime does on the team, in a line, for the AI desk's check-ins. */
-export function teamLine(team: Pick<AiAutopilotTeam, "rows" | "on" | "autopilot">, acting: Pick<AiActing, "available"> | null): string {
-  const rows = aiRowsLine(team);
-  // The server's kill switch: off, no check-in runs, so there is nothing to review or send
-  if (!rows) return acting && !acting.available ? "No check-ins run: autopilot is off on the server" : "Dime reviews and logs; nothing is at AI";
-  const who = team.autopilot ? "Autopilot: " : "At AI: ";
-  if (!team.on) return `${who}${rows}, paused`;
-  if (!acting?.available) return `${who}${rows}, not running (autopilot is off on the server)`;
-  return `${who}${rows}`;
 }
 
 /**

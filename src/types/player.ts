@@ -11,7 +11,6 @@ type S = components["schemas"];
 /** One game he played. The fixture fields are null when the stored schedule can't tell which game it was, the scores until it is final. */
 export type GameLog = S["GameLog"];
 export type AvgStats = S["AvgStats"];
-export type AdvancedStatsData = S["AdvancedStatsData"];
 export type PercentileData = S["PercentileData"];
 /** Fantasy points per stat, by a game log's field names. */
 export type PointWeights = PlayerStats["point_weights"];

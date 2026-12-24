@@ -29,7 +29,7 @@ export type RankingsScope = "global" | "league";
 export type RankingsWindow = 7 | 14 | 30 | null;
 
 export interface RankingsParams {
-  /** `league` requires a selected team; `useRankingsParams` downgrades it otherwise. */
+  /** `league` requires a selected team. */
   scope: RankingsScope;
   format: ScoringFormat;
   /** Rolling window in days; null = full season. */

@@ -102,7 +102,7 @@ Be gentle with the player routes: a player's full picture is several calls (stat
 }
 \`\`\`
 
-- \`GET /v1/sqlmate/schema\` lists every table you can name, with column types (\`INT\`, \`FLOAT\`, \`STR\`, \`DATE\`, \`BOOL\`).
+- \`GET /v1/sqlmate/schema\` lists every table you can name, with column types (\`INT\`, \`DECIMAL(10,2)\`, \`VARCHAR(255)\`, \`DATE\`, \`TIMESTAMP\`, \`BOOLEAN\`).
 - Operators: \`=\`, \`!=\`, \`<\`, \`<=\`, \`>\`, \`>=\`, \`LIKE\`, and \`SUBSTRING\`, \`PREFIX\`, \`SUFFIX\`, which become \`LIKE\` with the wildcards placed for you. Text columns are quoted and escaped; numeric columns take numbers only.
 - Aggregates: \`SUM\`, \`COUNT\`, \`AVG\`, \`MIN\`, \`MAX\`, with \`group_by\` on the other columns.
 - \`limit\` defaults to 1,000 and caps at 10,000. Order by as many columns as you like, first wins.

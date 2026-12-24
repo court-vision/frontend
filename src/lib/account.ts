@@ -442,12 +442,6 @@ export type AddStep =
   | "yahoo-league"
   | "yahoo-team";
 
-/** Where the add flow starts for a provider: straight to the account's teams when an account is usable. */
-export function firstStep(provider: FantasyProvider, connections: readonly ProviderConnection[]): AddStep {
-  if (provider === "yahoo") return usableConnections(connections, "yahoo").length ? "yahoo-league" : "yahoo-connect";
-  return usableConnections(connections, "espn").length ? "espn-list" : "espn-connect";
-}
-
 /**
  * The team names ESPN's validation lists when the typed one is not in the
  * league ("Team 'X' not found in league 123; teams: A, B, C"), so they can

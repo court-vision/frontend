@@ -4,17 +4,16 @@ import {
   daySpan,
   doneLabel,
   holdDays,
-  holdLine,
+  holdVerb,
   holdTag,
   holdsCanChange,
-  holdsOn,
   isSteering,
   pinTitle,
   pinsByDay,
   rowHolds,
-  shortDay,
   steerHow,
 } from "../steering";
+import { shortDay } from "../ai-timeline";
 import type { AiHoldChange, AiLaneAction, AiProposalChip, AiSteerAction } from "@/types/ai";
 import type { TeamHold } from "@/types/team-hold";
 
@@ -77,14 +76,14 @@ describe("steering chips", () => {
     expect(daySpan("2026-11-06", "2026-11-08")).toBe("Fri 11/6 to Sun 11/8");
   });
 
-  test("a hold's tag and line", () => {
+  test("a hold's tag and what it does", () => {
     expect(holdTag("keep", null)).toBe("KEEP");
     expect(holdTag("override", 0)).toBe("OUT");
     expect(holdTag("override", 0.5)).toBe("50%");
-    expect(holdLine(hold())).toBe("Keep Anthony Edwards · Fri 11/6 to Sun 11/8");
-    expect(holdLine(hold({ kind: "override", share: 0 }))).toBe("Count out Anthony Edwards · Fri 11/6 to Sun 11/8");
-    expect(holdLine(hold({ kind: "override", share: 1.25, ends_on: "2026-11-06" }))).toBe("Count at 125% Anthony Edwards · Fri 11/6");
-    expect(holdLine(hold({ kind: "block" }))).toBe("Don't add Anthony Edwards · Fri 11/6 to Sun 11/8");
+    expect(holdVerb("keep", null)).toBe("Keep");
+    expect(holdVerb("override", 0)).toBe("Count out");
+    expect(holdVerb("override", 1.25)).toBe("Count at 125%");
+    expect(holdVerb("block", null)).toBe("Don't add");
   });
 
   test("the apply button says what applying does", () => {
@@ -112,13 +111,6 @@ describe("holds in the Week desk", () => {
     expect(holdDays(teamHold(), WEEK)).toEqual([4, 5]);
     expect(holdDays(teamHold({ starts_on: "2026-11-08", ends_on: "2026-11-12" }), WEEK)).toEqual([6]);
     expect(holdDays(teamHold({ starts_on: "2026-11-10", ends_on: "2026-11-12" }), WEEK)).toEqual([]);
-  });
-
-  test("the holds in force on a day", () => {
-    const holds = [teamHold(), teamHold({ hold_id: 6, kind: "pin", share: null, starts_on: "2026-11-07", ends_on: "2026-11-07" })];
-    expect(holdsOn(holds, "2026-11-06").map((h) => h.hold_id)).toEqual([5]);
-    expect(holdsOn(holds, "2026-11-07").map((h) => h.hold_id)).toEqual([5, 6]);
-    expect(holdsOn(holds, "2026-11-08")).toEqual([]);
   });
 
   test("a pin is a mark on the player's row, not a row of its own", () => {

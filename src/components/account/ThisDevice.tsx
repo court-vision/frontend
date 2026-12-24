@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useNow } from "@/hooks/useNow";
 import { userMessage } from "@/lib/api-error";
 import { deviceSub } from "@/lib/push-copy";
 import type { PushDevice } from "@/types/notifications";
 import type { AccountModel } from "./model";
-import { Block, Skeleton, Toggle, useNow } from "./blocks";
+import { Block, Skeleton, Toggle } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
 

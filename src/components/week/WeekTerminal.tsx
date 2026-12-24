@@ -868,9 +868,8 @@ export function WeekTerminal({
   const [swapError, setSwapError] = useState<string | null>(null);
   // A different add / drop starts without the last one's error.
   const swapKey = pinned ? `${pinned.player}:${pinned.drop}:${pinned.from}` : null;
-  const { clearTransactError, clearScheduleError } = data;
+  const { clearScheduleError } = data;
   useEffect(() => {
-    clearTransactError();
     clearScheduleError();
     setSwapError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -10,10 +10,9 @@ import type { RankingsPlayer, RankingsScope, RankingsScoring } from "@/types/ran
 import type { ProjectionStats } from "@/types/scout";
 import type { CategoryDef, ScoringFormat } from "@/types/scoring";
 import type { TeamResponseData } from "@/types/team";
-import type { StatWindow } from "@/types/terminal";
 import { localTip, type ClockOpts } from "@/lib/local-time";
 import { NBA_TEAMS, NBA_TEAM_BY_ABBREV, type NBATeamInfo } from "@/lib/nbaTeams";
-import { lastGames } from "@/lib/statWindow";
+import { lastGames, type StatWindow } from "@/lib/statWindow";
 
 // ---------------------------------------------------------------------------
 // Focus: the one thing the sheet shows
@@ -905,7 +904,6 @@ export function teamInfo(abbrev: string | null | undefined): NBATeamInfo | null 
 export interface StandingRow {
   abbrev: string;
   name: string;
-  conference: string;
   w: number;
   l: number;
   pct: number;
@@ -915,7 +913,6 @@ export interface StandingRow {
   off: number | null;
   def: number | null;
   pace: number | null;
-  pts: number | null;
 }
 
 /** Teams ordered by winning percentage, games behind measured from each conference's leader. */
@@ -927,7 +924,7 @@ export function standings(
     const w = r.w ?? 0;
     const l = r.l ?? 0;
     const conf: "East" | "West" = /west/i.test(r.conference) ? "West" : "East";
-    out[conf].push({ abbrev: r.abbrev, name: r.name, conference: conf, w, l, pct: w + l > 0 ? w / (w + l) : 0, gb: 0, net: r.net, off: r.off, def: r.def, pace: r.pace, pts: r.pts });
+    out[conf].push({ abbrev: r.abbrev, name: r.name, w, l, pct: w + l > 0 ? w / (w + l) : 0, gb: 0, net: r.net, off: r.off, def: r.def, pace: r.pace });
   }
   for (const conf of ["East", "West"] as const) {
     const list = out[conf].sort((a, b) => b.pct - a.pct || b.w - a.w || (b.net ?? -99) - (a.net ?? -99) || a.abbrev.localeCompare(b.abbrev));

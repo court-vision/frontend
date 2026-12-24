@@ -17,6 +17,7 @@ import {
   gradedPickValue,
   gradedTotal,
   gradeTone,
+  ordinal,
   pickColumnsFor,
   pickPairsFor,
   pickNaturalDirection,
@@ -35,7 +36,7 @@ import { useDimeDraftQuery } from "@/hooks/useDimeDraft";
 import { usePhone } from "@/hooks/usePhone";
 import { failedLine, noteLabel, notePreview } from "@/lib/draft-dime";
 import type { DimeDraftNote, DraftRecapResult, PickSortKey, RecapPick, RecapSeat, SortDirection } from "@/types/draft";
-import { num, ordinal, shortName, signed } from "./format";
+import { num, shortName, signed } from "./format";
 import { roomFacts, roomTitle } from "./RoomView";
 import { recapExit, type RecapModel } from "./model";
 import s from "./draft.module.css";

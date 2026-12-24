@@ -3,7 +3,7 @@
 #
 #   scripts/mobile-shots.sh                       # 390x844 + 768x1024, default routes
 #   SIZES=1280x800 OUT=.mobile-shots/baseline scripts/mobile-shots.sh
-#   ROUTES="/rankings /matchup" scripts/mobile-shots.sh
+#   ROUTES="/scout /week?demo" scripts/mobile-shots.sh
 #
 # Requires `bun run dev` (or any server) on BASE_URL. Protected routes render
 # the Clerk sign-in page here; sign in once in Chrome + DevTools device mode
@@ -19,7 +19,7 @@ export CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google C
 export BASE_URL="${BASE_URL:-http://localhost:3000}"
 export OUT="${OUT:-.mobile-shots}"
 export SIZES="${SIZES:-390x844 768x1024}"
-export ROUTES="${ROUTES:-/ /rankings /sign-in /terminal /query-builder}"
+export ROUTES="${ROUTES:-/ /scout /sign-in /week?demo /developer}"
 
 if [[ ! -x "$CHROME" ]]; then
   echo "mobile-shots: Chrome not found at $CHROME (set CHROME=...)" >&2

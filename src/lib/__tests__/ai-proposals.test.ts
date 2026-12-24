@@ -19,7 +19,8 @@ import {
   type StagedChip,
 } from "../ai-proposals";
 import type { AiProposalChip, AiProposalMove } from "@/types/ai";
-import type { LineupPlayer, LineupState } from "@/types/lineup-editor";
+import type { LineupState } from "@/types/lineup-editor";
+import { lineupPlayer } from "../../__fixtures__/lineupState";
 
 const NOW = Date.parse("2026-10-21T20:00:00Z");
 
@@ -53,31 +54,8 @@ const staged = (c: AiProposalChip, over: Partial<StagedChip> = {}): StagedChip =
 
 /** Today's board with these ESPN players in these slots (PG 0, UT 11, BE 12; everyone fits anywhere). */
 function board(players: [id: number, slot: number][]): LineupState {
-  const player = (id: number, slot: number): LineupPlayer => ({
-    player_id: id,
-    nba_player_id: null,
-    name: id === 4594268 ? "Anthony Edwards" : "Nikola Jokic",
-    team: "DEN",
-    lineup_slot_id: slot,
-    lineup_slot: String(slot),
-    eligible_slot_ids: [0, 11, 12],
-    eligible_slots: ["PG", "UT", "BE"],
-    injured: false,
-    injury_status: null,
-    default_position_id: null,
-    lineup_locked: false,
-    has_game_today: true,
-    opponent: "vs LAL",
-    game_time_et: "19:30",
-    game_started: false,
-    locked: false,
-    playable: true,
-    avg_points: 40,
-    value_kind: "fpts",
-    value_source: null,
-    live_season: null,
-    live_night: null,
-  });
+  const player = (id: number, slot: number) =>
+    lineupPlayer({ player_id: id, name: id === 4594268 ? "Anthony Edwards" : "Nikola Jokic", lineup_slot_id: slot, eligible_slot_ids: [0, 11, 12], avg_points: 40 });
   return {
     provider: "espn",
     team_name: "Test",

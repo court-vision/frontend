@@ -27,7 +27,6 @@ export interface LineupWrites {
   settle: (sent: SentDay[], failed?: unknown) => void;
   /** Read a day's lineup again (after an earlier day's write may have changed it). */
   refresh: (day: number) => Promise<LineupState | null>;
-  applying: boolean;
 }
 
 /**
@@ -42,13 +41,12 @@ export function useLineupWrites(teamId: number | null, todayDay: number | null, 
   // render's, so a team read from them would be whichever team is on screen
   // now: a send still working through its days when the team changes would
   // write its later days to the new team.
-  const mutation = useMutation<ApplyLineupMovesData, Error, { teamId: number; body: ApplyLineupMovesRequest }>({
+  const { mutateAsync } = useMutation<ApplyLineupMovesData, Error, { teamId: number; body: ApplyLineupMovesRequest }>({
     mutationKey: ["lineup", "apply-day", teamId],
     mutationFn: (vars) => apiClient.applyLineupMoves(getToken, vars.teamId, vars.body),
     meta: { toast: false },
   });
 
-  const mutateAsync = mutation.mutateAsync;
   const apply = useCallback(
     async (day: number, board: LineupState, moves: LineupMove[]) => {
       if (!teamId || board.scoring_period_id == null) throw new Error("This day can't be edited");
@@ -96,8 +94,7 @@ export function useLineupWrites(teamId: number | null, todayDay: number | null, 
     [teamId, todayDay, periodOf, queryClient, getToken]
   );
 
-  const applying = mutation.isPending;
-  return useMemo(() => ({ apply, settle, refresh, applying }), [apply, settle, refresh, applying]);
+  return useMemo(() => ({ apply, settle, refresh }), [apply, settle, refresh]);
 }
 
 /**
@@ -105,29 +102,23 @@ export function useLineupWrites(teamId: number | null, todayDay: number | null, 
  * sentence; or stale, the board it was pinned to having moved on ESPN (the
  * fresh one is cached, and nothing was made).
  */
-/** `verified: false`: ESPN took the write but the re-read hasn't shown it yet. */
-export type TransactOutcome = { status: "ok"; verified?: boolean } | { status: "stale" } | { status: "refused"; message: string };
+export type TransactOutcome = { status: "ok" } | { status: "stale" } | { status: "refused"; message: string };
 
 /** The writes that change who is on a team: an add and/or drop made now, or a pickup scheduled for a later day. */
 export interface RosterWrites {
   /** Add and/or drop on the provider, pinned to `board`. */
   transact: (add: number | null, drop: number | null, board: LineupState) => Promise<TransactOutcome>;
-  transacting: boolean;
-  transactError: string | null;
-  clearTransactError: () => void;
   /** Schedule an add (with a drop, or into an open spot) for a later day of the week. */
   schedulePickup: (add: StreamerPlayer, drop: number | null, day: number) => Promise<"ok" | "refused">;
-  scheduling: boolean;
   scheduleError: string | null;
   clearScheduleError: () => void;
 }
 
 export function useRosterWrites(teamId: number | null, periodOf: (day: number) => number | null): RosterWrites {
   const queryClient = useQueryClient();
-  const transaction = useRosterTransactionMutation(teamId ?? 0);
+  const { mutateAsync } = useRosterTransactionMutation(teamId ?? 0);
   const pickupSchedule = useSchedulePickupMutation(teamId ?? 0);
 
-  const mutateAsync = transaction.mutateAsync;
   const transact = useCallback(
     async (add: number | null, drop: number | null, board: LineupState) => {
       if (board.scoring_period_id == null || teamId == null) {
@@ -136,14 +127,14 @@ export function useRosterWrites(teamId: number | null, periodOf: (day: number) =
       // The later days' lineups hold the roster too; the shared mutation only refreshes today's.
       const rereadLaterDays = () => void queryClient.invalidateQueries({ queryKey: lineupKeys.days(teamId) });
       try {
-        const data = await mutateAsync({
+        await mutateAsync({
           add_player_id: add,
           drop_player_id: drop,
           expected_scoring_period_id: board.scoring_period_id,
           roster_version: board.roster_version,
         });
         rereadLaterDays();
-        return { status: "ok", verified: data.verified } as const;
+        return { status: "ok" } as const;
       } catch (err) {
         if (!staleLineup(err)) return { status: "refused", message: userMessage(err) } as const;
         // A stale board was swapped in by the mutation; the preview no longer applies.
@@ -171,11 +162,7 @@ export function useRosterWrites(teamId: number | null, periodOf: (day: number) =
 
   return {
     transact,
-    transacting: transaction.isPending,
-    transactError: transaction.error ? userMessage(transaction.error) : null,
-    clearTransactError: transaction.reset,
     schedulePickup,
-    scheduling: pickupSchedule.isPending,
     scheduleError: pickupSchedule.error ? userMessage(pickupSchedule.error) : null,
     clearScheduleError: pickupSchedule.reset,
   };

@@ -128,7 +128,7 @@ describe("asking for Dime's pick", () => {
 describe("Dime's pick", () => {
   test("is the newest pick note's player, while he is still on the board", () => {
     const pick = dimePickFor(room({ notes: [chose()] }), session());
-    expect(pick).toMatchObject({ forPick: 10, playerId: 1, name: "Mock 001", reason: "No guard yet", conversationId: 7 });
+    expect(pick).toMatchObject({ forPick: 10, playerId: 1, name: "Mock 001", reason: "No guard yet" });
     expect(dimePickFor(room({ notes: [chose()] }), session({ picks: drafted(1) }))).toBeNull();
   });
 
@@ -183,7 +183,6 @@ describe("facts", () => {
       grade: "B+",
       place: 2,
       seats: 10,
-      valueOverSlot: 31.5,
       byDime: 13,
     });
   });

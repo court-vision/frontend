@@ -1,40 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { diff, formatNbaDate, moveRole, slotName, type Staged } from "../lineup-editor";
+import { diff, formatNbaDate, moveRole } from "../lineup-editor";
 import type { LineupPlayer, LineupState } from "../../types/lineup-editor";
+import type { Staged } from "../../types/week-desk";
+import { lineupPlayer as player } from "../../__fixtures__/lineupState";
 
 const PG = 0, SG = 1, G = 5, UT = 11, BE = 12, IR = 13;
-
-function player(
-  overrides: Partial<LineupPlayer> & {
-    player_id: number;
-    lineup_slot_id: number;
-    eligible_slot_ids: number[];
-  }
-): LineupPlayer {
-  return {
-    nba_player_id: null,
-    name: `P${overrides.player_id}`,
-    team: "DEN",
-    lineup_slot: slotName(overrides.lineup_slot_id),
-    eligible_slots: overrides.eligible_slot_ids.map(slotName),
-    injured: false,
-    injury_status: null,
-    default_position_id: null,
-    lineup_locked: false,
-    has_game_today: true,
-    opponent: "vs LAL",
-    game_time_et: "19:30",
-    game_started: false,
-    locked: false,
-    playable: true,
-    avg_points: 30,
-    value_kind: "fpts",
-    value_source: null,
-    live_season: null,
-    live_night: null,
-    ...overrides,
-  };
-}
 
 /** A small league: PG, SG, G, 2 UT, 2 BE, 1 IR. */
 function board(players: LineupPlayer[], overrides: Partial<LineupState> = {}): LineupState {

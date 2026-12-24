@@ -4,8 +4,6 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { DEFAULT_DARK, DEFAULT_LIGHT, isDeskTheme, themePair, themeScheme, type DeskScheme, type DeskThemeId } from "./themes";
 
-export type { DeskScheme, DeskThemeId } from "./themes";
-
 interface DeskThemeStore {
   theme: DeskThemeId;
   setTheme: (id: DeskThemeId) => void;

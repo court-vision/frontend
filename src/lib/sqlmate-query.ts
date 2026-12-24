@@ -217,7 +217,7 @@ export function describe(canvas: Canvas): string {
   return bits.join(" · ");
 }
 
-/** Whether a column type takes quoted text (SQLMate's STR/DATE) rather than a number. */
+/** Whether a column type takes quoted text (SQLMate's VARCHAR and DATE) rather than a number. */
 export function isTextType(type: string): boolean {
   const t = type.toUpperCase();
   return t === "STR" || t === "BOOL" || t.includes("DATE") || t.includes("TIME") || t.includes("CHAR") || t.includes("TEXT");

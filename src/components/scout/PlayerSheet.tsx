@@ -13,6 +13,7 @@ import { useEspnMarketLineQuery, useLivePlayerRankQuery, usePlayerProfileQuery, 
 import { useTeamScheduleQuery } from "@/hooks/useTeamSchedule";
 import { formatCategoryValue } from "@/lib/category-format";
 import { userMessage } from "@/lib/api-error";
+import { ordinal } from "@/lib/draft-recap";
 import {
   LINE_COLS,
   ageOn,
@@ -43,12 +44,11 @@ import {
 } from "@/lib/scout";
 import type { LiveBoard } from "@/lib/live-rankings";
 import { localDate } from "@/lib/local-time";
-import { windowGames } from "@/lib/statWindow";
+import { windowGames, type StatWindow } from "@/lib/statWindow";
 import type { GameLog, PercentileData, PlayerStats } from "@/types/player";
 import type { RankingsPlayer } from "@/types/rankings";
 import type { CategoryDef } from "@/types/scoring";
 import type { LivePlayerData } from "@/types/live";
-import type { StatWindow } from "@/types/terminal";
 import { Block, KV, MoveChip, Pair, PercentBar, Skeleton, StatTile, StatusChip, ZBar, useSettled, type KVItem } from "./blocks";
 import { RankBlock } from "./LiveRankings";
 import { NewsBlock } from "./NewsBlock";
@@ -107,12 +107,6 @@ function heightText(h: string | null | undefined): string | null {
   if (!h) return null;
   const m = /^(\d+)-(\d+)$/.exec(h);
   return m ? `${m[1]}′${m[2]}″` : h;
-}
-
-function ordinal(n: number): string {
-  const s = ["th", "st", "nd", "rd"];
-  const v = n % 100;
-  return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
 }
 
 export function PlayerSheet(props: PlayerSheetProps) {

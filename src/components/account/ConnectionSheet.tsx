@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { KeyRound, Loader2, RefreshCw, ShieldCheck, Unplug } from "lucide-react";
 import { DeskDialog } from "@/components/desk/DeskDialog";
+import { useNow } from "@/hooks/useNow";
 import { userMessage } from "@/lib/api-error";
 import { YAHOO_ENABLED, YAHOO_SOON, connectionLine, connectionState, connectionTitle, leagueName, providerLabel, seasonLabel, type AccountFocus } from "@/lib/account";
 import type { ProviderConnection } from "@/types/connections";
 import { AccountTeamList } from "./AccountTeams";
 import type { AccountModel } from "./model";
-import { Block, Facts, ago, useNow } from "./blocks";
+import { Block, Facts, ago } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
 

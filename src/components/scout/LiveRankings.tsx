@@ -128,7 +128,7 @@ export function LivePoolOverview({ config, setConfig, focus, open }: LivePoolOve
               {data?.espn_as_of && data.espn_as_of !== data.as_of ? ` · ESPN's ranks from ${monthDay(data.espn_as_of)}` : ""}
             </span>
           </div>
-          <span className={s.headSub}>Where each player ranks from today to the end of the season, rebuilt every morning from box scores and availability. ESPN&apos;s own rank that day sits beside ours.</span>
+          <span>Where each player ranks from today to the end of the season, rebuilt every morning from box scores and availability. ESPN&apos;s own rank that day sits beside ours.</span>
           <div className={s.headMeta} style={{ gap: 10 }}>
             <span className={s.inline} style={{ gap: 6 }}>
               <span className={dk.label}>Board</span>

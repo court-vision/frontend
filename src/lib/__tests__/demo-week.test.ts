@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { demoSend, demoSendPlanned, useDemoWeek } from "@/components/week/useDemoWeek";
 import { apiClient } from "@/lib/api";
-import { DEMO_ROSTER, DEMO_STREAMERS, DEMO_TODAY, demoAssignment, demoSource, demoTransact } from "@/lib/week-demo";
+import { DEMO_ROSTER, DEMO_STREAMERS, DEMO_TODAY, demoAssignment, demoRosterOn, demoTransact } from "@/lib/week-demo";
 import type { SampleDeskData, SampleSent } from "@/types/week-desk";
 
 const START = useDemoWeek.getState();
@@ -88,17 +88,11 @@ describe("sending in the demo", () => {
 });
 
 describe("the demo's roster", () => {
-  test("a move counts from tomorrow: tonight he plays on, and his points stay", () => {
+  test("a move counts from tomorrow: tonight he plays on", () => {
     const id = (name: string) => [...DEMO_ROSTER, ...DEMO_STREAMERS.map((f) => ({ id: f.player_id, name: f.name }))].find((p) => p.name === name)!.id;
     const [jokic, camara] = [id("Nikola Jokić"), id("Toumani Camara")];
     const roster = demoTransact(demoTransact(DEMO_ROSTER, null, jokic), camara, null);
-    const [before, after] = [demoSource(), demoSource(roster)];
-    expect(after.you.current).toBe(before.you.current);
-    expect(after.mine.some((p) => p.id === jokic)).toBe(true);
-    expect(after.onRoster!.map((day) => day && [day.has(jokic), day.has(camara)]).slice(0, 3)).toEqual([null, [true, false], [false, true]]);
-    const [arriving] = after.arriving!;
-    expect(arriving.id).toBe(camara);
-    expect(arriving.games.slice(0, DEMO_TODAY + 1)).toEqual([null, null]);
-    expect(arriving.games.some(Boolean)).toBe(true);
+    const on = (day: number) => demoRosterOn(roster, day).map((p) => p.id);
+    expect([DEMO_TODAY, DEMO_TODAY + 1].map((day) => [on(day).includes(jokic), on(day).includes(camara)])).toEqual([[true, false], [false, true]]);
   });
 });

@@ -1,13 +1,14 @@
 import { describe, expect, test } from "bun:test";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { matchupKeys } from "@/hooks/useMatchup";
+import { rereadMarketAfterRefusal } from "@/hooks/useRosterTransaction";
 import {
   STALE_POOL_REASONS,
-  dropBlockedReason,
   transactionError,
   transactionOutcomeCopy,
 } from "../roster-transaction";
 import { ApiError } from "../api-error";
 import { MOCK_LINEUP_STATE } from "../../__fixtures__/lineupState";
-import { writeBlockedCopy } from "../../types/lineup-editor";
 
 function invalid(reason: string, message: string, playerId: number | null = 4396993): ApiError {
   const body = {
@@ -94,16 +95,33 @@ describe("transactionError", () => {
   });
 });
 
-describe("dropBlockedReason", () => {
-  test("ESPN only, then the board's own gate, never waivers", () => {
-    expect(dropBlockedReason({ state: MOCK_LINEUP_STATE, provider: "yahoo" })).toMatch(/ESPN teams/);
-    expect(
-      dropBlockedReason({
-        state: { ...MOCK_LINEUP_STATE, can_write: false, write_blocked_reason: "writes_disabled" },
-        provider: "espn",
-      })
-    ).toBe(writeBlockedCopy("writes_disabled"));
-    expect(dropBlockedReason({ state: null, provider: "espn" })).toBeNull();
-    expect(dropBlockedReason({ state: MOCK_LINEUP_STATE, provider: "espn" })).toBeNull();
+describe("rereadMarketAfterRefusal", () => {
+  /** The desks of teams 23 and 24 on screen; the market's key carries `read_at`, so a week read again asks it again. */
+  async function refuse(error: unknown) {
+    const client = new QueryClient();
+    const reads = new Map([[23, 0], [24, 0]]);
+    const stops = [...reads.keys()].map((team) =>
+      new QueryObserver(client, {
+        queryKey: matchupKeys.desk(team),
+        queryFn: async () => ({ read_at: reads.set(team, reads.get(team)! + 1).get(team) }),
+        staleTime: Infinity,
+      }).subscribe(() => {})
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    expect([...reads.values()]).toEqual([1, 1]);
+    rereadMarketAfterRefusal(client, 23, error);
+    await new Promise((r) => setTimeout(r, 0));
+    stops.forEach((stop) => stop());
+    client.clear();
+    return [...reads.values()];
+  }
+
+  test("a player who can't be had any more has that team's week read again, and its market with it", async () => {
+    for (const reason of STALE_POOL_REASONS) expect(await refuse(invalid(reason, "He is not available"))).toEqual([2, 1]);
+  });
+
+  test("any other refusal says nothing about the market", async () => {
+    expect(await refuse(invalid("drop_locked", "Malik Monk is locked"))).toEqual([1, 1]);
+    expect(await refuse(new Error("boom"))).toEqual([1, 1]);
   });
 });

@@ -157,7 +157,7 @@ function sitList(moves: readonly ActivityMove[], short: Namer): string {
   const names = moves.map((m) => short(m.name));
   // One reason for all of them is said once
   if (notes[0] && notes.every((n) => n === notes[0])) return `${listed(names)} (${notes[0]})`;
-  return listed(moves.map((m, i) => (notes[i] ? `${names[i]} (${notes[i]})` : names[i])));
+  return listed(moves.map((_, i) => (notes[i] ? `${names[i]} (${notes[i]})` : names[i])));
 }
 
 const BENCH = "BE";
@@ -269,7 +269,7 @@ function espnLine(e: ActivityEntry, x: ActivityEspn, filed: string, short: Namer
 
 // ---- a scheduled pickup
 
-function pickupLine(e: ActivityEntry, p: ScheduledPickup, filed: string): Pick<ActivityLine, "tone" | "say" | "why"> {
+function pickupLine(p: ScheduledPickup, filed: string): Pick<ActivityLine, "tone" | "say" | "why"> {
   // Protected after it was scheduled: made as an add only
   const kept = p.status === "executed" && p.reason === "drop_protected";
   const names = `${p.add.name}${p.drop && !kept ? ` for ${p.drop.name}` : ""}`;
@@ -342,7 +342,7 @@ export function activityLine(e: ActivityEntry, tz: string, short: Namer = surnam
   let body: Pick<ActivityLine, "tone" | "say" | "why"> | null = null;
   let who = `${WHO[e.by] ?? "Court Vision"}${e.by === "stream_lane" ? spot : ""}`;
   if (e.kind === "write" && e.write) body = writeLine(e, e.write, filed, short);
-  else if (e.kind === "pickup" && e.pickup) body = pickupLine(e, e.pickup, filed);
+  else if (e.kind === "pickup" && e.pickup) body = pickupLine(e.pickup, filed);
   else if (e.kind === "lane" && e.lane_event) {
     const a = e.lane_event.action;
     // The Week desk's own line for it, which leads with the day it was for ("Thu: kept ...");

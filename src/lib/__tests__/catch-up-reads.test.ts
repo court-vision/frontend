@@ -73,7 +73,7 @@ test("a team's next catch-up keeps the reads still waiting, on the longer schedu
 test("joins a read already out instead of calling it off, so a send awaiting it isn't failed", async () => {
   const reads = mounted(30);
   await wait(40);
-  // The send's own read of today's board, as useDayBoards' `refresh` makes it.
+  // The send's own read of today's board, as useTeamWrites' `refresh` makes it.
   const refresh = client.fetchQuery({ queryKey: KEY, staleTime: 0 });
   catchUp(client, TEAM, [{ queryKey: KEY }], [5]);
   await expect(refresh).resolves.toBe(2);

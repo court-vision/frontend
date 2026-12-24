@@ -4,7 +4,6 @@ import {
   SERVER_OFF,
   accountOptions,
   actionLine,
-  aiRowsLine,
   autopilotLive,
   belowAi,
   checkinBanner,
@@ -16,7 +15,6 @@ import {
   prefsTable,
   tableLine,
   tableOf,
-  teamLine,
   writesOverride,
   type TableState,
 } from "../ai-autonomy";
@@ -146,23 +144,6 @@ describe("a team's table", () => {
     expect(autopilotLive(switched, null)).toBe(false);
     // A desk whose team Dime doesn't run on
     expect(autopilotLive(undefined, on)).toBe(false);
-  });
-
-  test("the AI desk's line names the rows at AI", () => {
-    expect(aiRowsLine(team(state()))).toBeNull();
-    expect(aiRowsLine(team(state({ aiRows: ["lineup", "lanes"] })))).toBe("lineup and stream lanes");
-    const on = { available: true };
-    expect(teamLine(team(state()), on)).toBe("Dime reviews and logs; nothing is at AI");
-    expect(teamLine(team(state({ autopilot: true })), on)).toBe(
-      "Autopilot: lineup, daily actions, stream lanes and late scratches and news"
-    );
-    expect(teamLine(team(state({ aiRows: ["daily_actions"], paused: true })), on)).toBe("At AI: daily actions, paused");
-    expect(teamLine(team(state({ aiRows: ["daily_actions"] })), { available: false })).toBe(
-      "At AI: daily actions, not running (autopilot is off on the server)"
-    );
-    // With nothing at AI and the server off, no check-in runs to review anything
-    expect(teamLine(team(state()), { available: false })).toBe("No check-ins run: autopilot is off on the server");
-    expect(teamLine(team(state()), null)).toBe("Dime reviews and logs; nothing is at AI");
   });
 
   test("a pause Dime made itself says why", () => {

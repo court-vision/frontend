@@ -11,7 +11,6 @@ import {
   dayName,
   daysBetween,
   dow,
-  filterPool,
   gameFocus,
   gameState,
   gameStatusText,
@@ -371,7 +370,7 @@ function MarketLedger({ focus, open, cursor, setCursor, onRows, lens }: LedgerPr
             role="option"
             aria-selected={on}
             data-cursor={idx === cursor}
-            className={`${s.row} ${s.rowPlain} ${on ? s.rowOn : ""} ${idx === cursor ? s.rowCursor : ""}`}
+            className={`${s.row} ${on ? s.rowOn : ""} ${idx === cursor ? s.rowCursor : ""}`}
             onClick={() => {
               setCursor(idx);
               open(f);
@@ -388,6 +387,3 @@ function MarketLedger({ focus, open, cursor, setCursor, onRows, lens }: LedgerPr
     </div>
   );
 }
-
-/** The pool rows the ledger's filter would keep: shared with the search box. */
-export { filterPool };

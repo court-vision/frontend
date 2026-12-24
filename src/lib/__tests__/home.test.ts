@@ -68,7 +68,6 @@ describe("what a row leads with", () => {
     const head = rowHead(t);
     expect(head.say).toBe("Start Mara for Irving");
     expect(head.detail).toBe("The late-scratch swap is set to make this move.");
-    expect(head.coveredBy).toBe("late_scratch");
     expect(moreItems(t)).toBe(0);
   });
   test("the lead move carries its copy and its deadline", () => {
@@ -432,10 +431,10 @@ describe("the overview's place among the queries", () => {
   test("whatever reads the team list again (a team added, removed or re-synced) reads the overview again", async () => {
     const client = new QueryClient();
     client.setQueryData(overviewKeys.mine("user_1"), HOME_DEMO);
-    client.setQueryData(teamsKeys.detail(25), { team_id: 25 });
+    client.setQueryData(teamsKeys.league(25), { team_id: 25 });
     await client.invalidateQueries({ queryKey: teamsKeys.lists() });
     expect(client.getQueryState(overviewKeys.mine("user_1"))?.isInvalidated).toBe(true);
-    expect(client.getQueryState(teamsKeys.detail(25))?.isInvalidated).toBe(false);
+    expect(client.getQueryState(teamsKeys.league(25))?.isInvalidated).toBe(false);
     client.clear();
   });
   test("one account's overview is never another's", () => {
@@ -444,10 +443,10 @@ describe("the overview's place among the queries", () => {
   test("a roster or lineup write reads every overview again, and nothing else under the team list", async () => {
     const client = new QueryClient();
     client.setQueryData(overviewKeys.mine("user_1"), HOME_DEMO);
-    client.setQueryData(teamsKeys.list({}), []);
+    client.setQueryData(teamsKeys.lists(), []);
     await client.invalidateQueries({ queryKey: overviewKeys.all() });
     expect(client.getQueryState(overviewKeys.mine("user_1"))?.isInvalidated).toBe(true);
-    expect(client.getQueryState(teamsKeys.list({}))?.isInvalidated).toBe(false);
+    expect(client.getQueryState(teamsKeys.lists())?.isInvalidated).toBe(false);
     client.clear();
   });
 });

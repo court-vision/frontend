@@ -16,7 +16,8 @@ import {
   type LeadersData,
   type WireDeps,
 } from "../live-wire";
-import { WIRE_GRACE, WIRE_RETRY, type WireSource } from "../wire-stream";
+import { WIRE_GRACE, WIRE_RETRY } from "../wire-stream";
+import { FakeSource } from "../../__fixtures__/fakeSource";
 import type { GamesOnDateData } from "@/types/games";
 import type { LiveMatchupData } from "@/types/matchup";
 
@@ -140,33 +141,6 @@ describe("matchupTouched", () => {
     expect(matchupTouched(undefined, [line()])).toBe(false);
   });
 });
-
-class FakeSource implements WireSource {
-  readyState = 0;
-  onopen: ((ev: Event) => unknown) | null = null;
-  onerror: ((ev: Event) => unknown) | null = null;
-  closed = false;
-  private listeners = new Map<string, (ev: MessageEvent) => void>();
-  constructor(readonly url: string) {}
-  addEventListener(type: string, listener: (ev: MessageEvent) => void) {
-    this.listeners.set(type, listener);
-  }
-  close() {
-    this.closed = true;
-    this.readyState = 2;
-  }
-  open() {
-    this.readyState = 1;
-    this.onopen?.(new Event("open"));
-  }
-  emit(type: string, data: unknown) {
-    this.listeners.get(type)?.({ data: JSON.stringify(data) } as MessageEvent);
-  }
-  drop(fatal = false) {
-    this.readyState = fatal ? 2 : 0;
-    this.onerror?.(new Event("error"));
-  }
-}
 
 function harness() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });

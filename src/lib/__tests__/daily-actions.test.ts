@@ -1,8 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { boardMismatch, isLineupAction, isTransactionAction, moveLine, rowButton, sortActions, streamersHint, emptyMovesCopy, surname } from "../daily-actions";
-import { slotName, type Staged } from "../lineup-editor";
 import type { DailyAction, DailyActionKind } from "../../types/daily-actions";
-import type { LineupPlayer, LineupState } from "../../types/lineup-editor";
 
 const UT = 11, BE = 12, IR = 13, C = 4;
 
@@ -45,35 +43,6 @@ const ADD_DROP = action("add_drop", 99, [], { transaction: { pickup, drop_player
 const ADD = action("add", 98, [], { transaction: { pickup: { ...pickup, player_id: 98 }, drop_player_id: null } });
 // Our verdict ruled 8 out: 11 takes his UT spot.
 const SCRATCH = action("scratch", 11, [[11, BE, UT], [8, UT, BE]], { game_time_et: "22:00", counterpart: who(8, "Jalen Brunson") });
-
-function player(pid: number, slot: number, eligible: number[], extra: Partial<LineupPlayer> = {}): LineupPlayer {
-  return {
-    player_id: pid, nba_player_id: null, name: `P${pid}`, team: "DEN",
-    lineup_slot_id: slot, lineup_slot: slotName(slot),
-    eligible_slot_ids: eligible, eligible_slots: eligible.map(slotName),
-    injured: false, injury_status: null, default_position_id: null, lineup_locked: false,
-    has_game_today: true, opponent: "vs LAL", game_time_et: "19:30", game_started: false,
-    locked: false, playable: true, avg_points: 30, value_kind: "fpts", value_source: null, live_season: null, live_night: null,
-    ...extra,
-  };
-}
-
-function board(players: LineupPlayer[]): LineupState {
-  return {
-    provider: "espn", team_name: "Test", espn_team_id: 1, nba_date: "2026-10-20",
-    scoring_period_id: 1, scoring_period_source: "provider", current_scoring_period_id: 1,
-    final_scoring_period_id: 167, first_game_time_et: "19:00", position_limits: {},
-    slot_counts: { "4": 1, "11": 2, "12": 2, "13": 1 },
-    slots: [
-      { slot_id: C, slot: "C", count: 1 },
-      { slot_id: UT, slot: "UT", count: 2 },
-      { slot_id: BE, slot: "BE", count: 2 },
-      { slot_id: IR, slot: "IR", count: 1 },
-    ],
-    lock_type: "INDIVIDUAL_GAME", players, can_write: true, write_blocked_reason: null,
-    roster_version: "v1", fetched_at: "2026-10-20T20:00:00Z", acquisitions: null,
-  };
-}
 
 describe("sortActions", () => {
   test("kind order, then tip-off, then name; idempotent", () => {

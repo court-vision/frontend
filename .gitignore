@@ -1,13 +1,7 @@
 venv
 .vscode
-streaming-optimization/static/diagram.txt
-server/__pycache__
 .next
 node_modules
-app/src/deprecated
-rankings/target
-app/endpoints.tsx
-app/.env.local
 project-context.md
 
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.

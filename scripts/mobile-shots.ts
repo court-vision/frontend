@@ -24,7 +24,7 @@ const CHROME =
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:3000";
 const OUT = process.env.OUT ?? ".mobile-shots";
 const SIZES = (process.env.SIZES ?? "390x844 768x1024").split(/\s+/).filter(Boolean);
-const ROUTES = (process.env.ROUTES ?? "/ /rankings /sign-in /terminal /query-builder")
+const ROUTES = (process.env.ROUTES ?? "/ /scout /sign-in /week?demo /developer")
   .split(/\s+/)
   .filter(Boolean);
 /** Time after `load` for hydration, Clerk and data fetches to settle. */

@@ -13,6 +13,7 @@ import type { YahooLeague, YahooTeam } from "@/types/yahoo";
 import type { Capabilities } from "./account";
 import type { BrowserPush } from "./push";
 import { AI_ROWS, ROW_LABEL, LEVEL_LABEL, lineupLevel, lineupPrefs, offersAi, tableOf } from "./ai-autonomy";
+import { DEFAULT_9CAT } from "./category-format";
 
 export const DEMO_NOW = Date.parse("2026-10-09T15:00:00Z");
 const h = (hours: number) => new Date(DEMO_NOW - hours * 3600_000).toISOString();
@@ -45,18 +46,6 @@ const YAHOO_CAPS: Capabilities = {
   write_scope: false,
 };
 
-const NINE_CAT: LeagueSummary["categories"] = [
-  { key: "fg_pct", label: "FG%", higher_is_better: true, is_rate: true },
-  { key: "ft_pct", label: "FT%", higher_is_better: true, is_rate: true },
-  { key: "fg3m", label: "3PM", higher_is_better: true, is_rate: false },
-  { key: "pts", label: "PTS", higher_is_better: true, is_rate: false },
-  { key: "reb", label: "REB", higher_is_better: true, is_rate: false },
-  { key: "ast", label: "AST", higher_is_better: true, is_rate: false },
-  { key: "stl", label: "STL", higher_is_better: true, is_rate: false },
-  { key: "blk", label: "BLK", higher_is_better: true, is_rate: false },
-  { key: "tov", label: "TO", higher_is_better: false, is_rate: false },
-];
-
 const POINT_WEIGHTS = { pts: 1, reb: 1, ast: 2, stl: 4, blk: 4, tov: -2, fg3m: 1, fgm: 2, fga: -1, ftm: 1, fta: -1 };
 
 const GOBLINS: LeagueSummary = {
@@ -82,7 +71,7 @@ const CATS: LeagueSummary = {
   name: "Hardwood Nine",
   scoring_type: "categories",
   category_win_mode: "each_category",
-  categories: NINE_CAT,
+  categories: DEFAULT_9CAT,
   point_weights: {},
   settings_synced: true,
   settings_synced_at: h(54),

@@ -14,23 +14,6 @@ type S = components["schemas"];
 
 export type SchedulePickupRequest = S["SchedulePickupReq"];
 export type ScheduledPickup = S["ScheduledPickup"];
-export type ScheduledPickupPlayer = S["ScheduledPickupPlayer"];
 export type ScheduledPickupList = S["ScheduledPickupListData"];
 export type ScheduledPickupResponse = S["ScheduledPickupResp"];
 export type ScheduledPickupListResponse = S["ScheduledPickupListResp"];
-export type PickupStatus = ScheduledPickup["status"];
-
-/**
- * `data.reason` on a 422 SCHEDULED_PICKUP_INVALID: the board or the pool
- * refused the pickup before it was stored. The envelope `message` is already a
- * user sentence.
- */
-export type PickupInvalidReason =
-  | "not_future"
-  | "no_scoring_period"
-  | "same_player"
-  | "add_already_on_roster"
-  | "add_not_found"
-  | "add_not_available"
-  | "drop_not_on_roster"
-  | "drop_protected";

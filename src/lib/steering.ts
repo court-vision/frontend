@@ -17,7 +17,8 @@
  * lane routes, the pickup's cancel), which checks the chip and marks it sent.
  * The pure pieces the chip, the hook and the Week desk's hold rows share.
  */
-import type { AiHoldChange, AiProposalChip, AiProposalKind } from "@/types/ai";
+import { shortDay } from "@/lib/ai-timeline";
+import type { AiProposalChip, AiProposalKind } from "@/types/ai";
 import type { TeamHold, TeamHoldKind, TeamHolds } from "@/types/team-hold";
 
 export const STEERING_KINDS: ReadonlySet<AiProposalKind> = new Set<AiProposalKind>(["steer", "lane", "cancel_pickup"]);
@@ -25,13 +26,6 @@ export const STEERING_KINDS: ReadonlySet<AiProposalKind> = new Set<AiProposalKin
 /** A chip that steers an automation (applied with a button) rather than a move sent from the tray. */
 export function isSteering(chip: Pick<AiProposalChip, "kind">): boolean {
   return STEERING_KINDS.has(chip.kind);
-}
-
-/** "2026-11-06" → "Fri 11/6" (the date alone, no time zone). */
-export function shortDay(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  const dow = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
-  return `${dow} ${m}/${d}`;
 }
 
 /** "Fri 11/6", or "Fri 11/6 to Sun 11/8". */
@@ -51,11 +45,6 @@ export function holdVerb(kind: TeamHoldKind, share: number | null | undefined): 
   if (kind === "block") return "Don't add";
   if (kind === "pin") return "Pin";
   return share != null && share <= 0 ? "Count out" : `Count at ${Math.round((share ?? 0) * 100)}%`;
-}
-
-/** One line of a steer chip: what a hold it sets does, to whom, on which days. */
-export function holdLine(h: Pick<AiHoldChange, "kind" | "share" | "player" | "starts_on" | "ends_on">): string {
-  return `${holdVerb(h.kind, h.share)} ${h.player.name} · ${daySpan(h.starts_on, h.ends_on)}`;
 }
 
 /** The button that applies a steering chip, in words. */
@@ -83,11 +72,6 @@ export function steerHow(chip: Pick<AiProposalChip, "kind">): string {
 /** The chip's state label once it isn't proposed: a steering chip is applied, not sent. */
 export function doneLabel(chip: Pick<AiProposalChip, "kind">): string {
   return isSteering(chip) ? "Applied" : "Sent";
-}
-
-/** The holds in force on `date` (ISO), in the order the server lists them (by first day). */
-export function holdsOn(holds: readonly TeamHold[], date: string): TeamHold[] {
-  return holds.filter((h) => h.starts_on <= date && date <= h.ends_on);
 }
 
 /** Which of `dates` (ISO, a week's days) a hold covers, by index. */

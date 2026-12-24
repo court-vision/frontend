@@ -14,14 +14,13 @@ type S = components["schemas"];
 /** At least one of `add_player_id` / `drop_player_id` must be set. */
 export type RosterTransactionRequest = S["RosterTransactionReq"];
 export type RosterTransactionData = S["RosterTransactionData"];
-export type RosterTransactionPlayer = S["RosterTransactionPlayer"];
 export type RosterTransactionResponse = S["RosterTransactionResp"];
 
 /**
  * `data.reason` on a 422 ROSTER_TRANSACTION_INVALID: the board or the player
  * pool refused the request before ESPN was asked. The envelope `message` is
  * already a user sentence; the reason lets the client react (a waivers or
- * availability refusal means the streamer list is out of date).
+ * availability refusal means the free agents on screen are out of date).
  */
 export type TransactionInvalidReason =
   | "nothing_to_do"

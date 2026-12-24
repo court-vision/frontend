@@ -12,6 +12,3 @@ type S = components["schemas"];
 export type LivePlayerData = S["LivePlayerItem"];
 export type LivePlayersData = S["LivePlayersData"];
 export type LivePlayersResponse = S["LivePlayersResp"];
-export type ScoreboardGame = S["ScoreboardGameItem"];
-export type ScoreboardData = S["ScoreboardData"];
-export type ScoreboardResponse = S["ScoreboardResp"];

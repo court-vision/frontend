@@ -70,7 +70,6 @@ export interface EspnDraftSync {
   configured: boolean;
   /** Whether a pick can be sent to ESPN right now — and if not, the first reason why. */
   canDraft: DraftGate;
-  pending: SyncState["pending"];
   /** An ESPN room seen by an unlinked mock session, awaiting the user's say-so. */
   unbound: SyncState["unbound"];
   /** Link this session to the room in `unbound` and reconnect; rejects with the API error (409 when another room has it). */
@@ -526,7 +525,6 @@ export function useEspnDraftSync(input: EspnDraftSyncInput): EspnDraftSync {
     resume,
     configured: DRAFT_TAP_EXTENSION_IDS.length > 0,
     canDraft,
-    pending: state.pending,
     draftPlayer,
     unbound: state.unbound,
     linkRoom,

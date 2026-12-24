@@ -122,12 +122,10 @@ export interface RowHead {
   detail: string | null;
   /** The deadline of the move the row leads with, when it has one. */
   deadlineAt: number | null;
-  /** The automation set to make the lead move (a covered item). */
-  coveredBy: CoveredBy | null;
 }
 
 export function rowHead(team: TeamOverview): RowHead {
-  const none: RowHead = { say: "", detail: null, deadlineAt: null, coveredBy: null };
+  const none: RowHead = { say: "", detail: null, deadlineAt: null };
   if (team.state === "cant_read") {
     return { ...none, say: team.error?.message ?? "This team's board could not be read.", detail: cantReadHint(team.error?.code) };
   }
@@ -135,9 +133,9 @@ export function rowHead(team: TeamOverview): RowHead {
   if (lead) {
     const deadlineAt = lead.deadline_at ? Date.parse(lead.deadline_at) : null;
     if (lead.standing === "covered" && lead.covered_by) {
-      return { say: lead.action.title, detail: `${COVER_WORD[lead.covered_by]} is set to make this move.`, deadlineAt, coveredBy: lead.covered_by };
+      return { say: lead.action.title, detail: `${COVER_WORD[lead.covered_by]} is set to make this move.`, deadlineAt };
     }
-    return { say: lead.action.title, detail: lead.action.detail ?? null, deadlineAt, coveredBy: null };
+    return { say: lead.action.title, detail: lead.action.detail ?? null, deadlineAt };
   }
   const counts = team.tonight?.counts;
   const total = seatsTotal(counts);

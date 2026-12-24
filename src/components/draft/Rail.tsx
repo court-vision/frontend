@@ -5,9 +5,10 @@ import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink } from "@/components/desk/PlayerLink";
 import dk from "@/components/desk/desk.module.css";
 import { needBar, needsByUrgency, paceLabel } from "@/lib/draft-board";
+import { ordinal } from "@/lib/draft-recap";
 import { congestionSummary, myRoster, seatedRoster, type KeeperStatus } from "@/lib/draft-roster";
 import type { DraftBoardResult, DraftRecommendation, DraftSession } from "@/types/draft";
-import { big, ordinal, shortName, signed } from "./format";
+import { big, shortName, signed } from "./format";
 import s from "./draft.module.css";
 
 // ---------------------------------------------------------------------------

@@ -44,10 +44,9 @@ export const ROSTER_WRITE_DISABLED = "ROSTER_WRITE_DISABLED";
 export const ROSTER_WRITE_UNAVAILABLE = "ROSTER_WRITE_UNAVAILABLE";
 
 /**
- * Scheduled pickups (`/teams/{id}/pickups`): 422 INVALID carries `data.reason`
- * (a `PickupInvalidReason`), 409 DUPLICATE means that player is already
- * scheduled, 409 NOT_PENDING that a cancel came after the pickup ran. Each
- * `message` is written for the user.
+ * Scheduled pickups (`/teams/{id}/pickups`): 422 INVALID carries `data.reason`,
+ * 409 DUPLICATE means that player is already scheduled, 409 NOT_PENDING that a
+ * cancel came after the pickup ran. Each `message` is written for the user.
  */
 export const SCHEDULED_PICKUP_INVALID = "SCHEDULED_PICKUP_INVALID";
 export const SCHEDULED_PICKUP_DUPLICATE = "SCHEDULED_PICKUP_DUPLICATE";
@@ -55,8 +54,6 @@ export const SCHEDULED_PICKUP_NOT_PENDING = "SCHEDULED_PICKUP_NOT_PENDING";
 export const STREAM_LANE_INVALID = "STREAM_LANE_INVALID";
 export const STREAM_LANE_EXISTS = "STREAM_LANE_EXISTS";
 export const STREAM_LANE_LIMIT = "STREAM_LANE_LIMIT";
-export const STREAM_LANE_ENDED = "STREAM_LANE_ENDED";
-export const STREAM_LANE_BUSY = "STREAM_LANE_BUSY";
 
 const RETRYABLE_KINDS: ReadonlySet<ApiErrorKind> = new Set<ApiErrorKind>([
   "network",
@@ -388,9 +385,9 @@ export function userMessage(error: unknown, fallback = "Something went wrong"): 
     }
     const provider = providerName(err);
     if (provider === "ESPN") {
-      return "ESPN rejected this league's credentials — check espn_s2, SWID and the season in Manage Teams";
+      return "ESPN rejected this league's credentials — check espn_s2, SWID and the season in Account";
     }
-    return `Your ${provider ?? "league"} connection expired — reconnect it in Manage Teams`;
+    return `Your ${provider ?? "league"} connection expired — reconnect it in Account`;
   }
   const roster = rosterMessage(err);
   if (roster) return roster;

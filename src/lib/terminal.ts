@@ -7,8 +7,6 @@
  * (`/paint-beasts/week/thu`). The desks are beside them (`/week`, `/scout`).
  */
 
-export type { ShellPlayer } from "./terminal-data";
-
 /** The desks as the shell's top lists them (features/terminal paths.rs). */
 export const DESK_DIRS: ReadonlyArray<{ name: string; href: string }> = [
   { name: "home", href: "/home" },

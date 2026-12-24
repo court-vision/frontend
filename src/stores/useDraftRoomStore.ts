@@ -7,7 +7,7 @@ import type { BoardSortKey, BoardSource, PositionFilter, SortDirection } from "@
  * How the room's board is being looked at — sort, position filter, and the
  * ESPN-style "hide capped" toggle. Per-viewer preferences that should survive a
  * reload mid-draft, not shareable state, so they live here rather than in the
- * URL (the `useRankingsParams` split).
+ * URL.
  *
  * `hideCapped` defaults OFF on purpose: the board's contract is that a
  * cap-blocked player is shown greyed with a CAP badge so the user can see *why*
@@ -47,7 +47,6 @@ interface DraftRoomStore {
   setOnlyLikelyGone: (only: boolean) => void;
   setSearch: (search: string) => void;
   setHighlight: (highlightId: number | null) => void;
-  resetView: () => void;
 }
 
 const DEFAULT_VIEW = {
@@ -95,7 +94,6 @@ export const useDraftRoomStore = create<DraftRoomStore>()(
       setOnlyLikelyGone: (onlyLikelyGone) => set({ onlyLikelyGone }),
       setSearch: (search) => set({ search }),
       setHighlight: (highlightId) => set({ highlightId }),
-      resetView: () => set({ ...DEFAULT_VIEW }),
     }),
     {
       name: "draft-room-store",

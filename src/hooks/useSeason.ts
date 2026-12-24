@@ -4,7 +4,7 @@ import { resolveSeason, type ResolvedSeason } from "@/lib/season";
 
 /**
  * The active season as the server sees it (`GET /schedule/weeks` → `season`),
- * resolved to a phase and labels. Returns the fallback season while the query
+ * with its labels. Returns the fallback season while the query
  * is loading (or when the API predates the `season` block), so SSR and static
  * output are unchanged.
  */

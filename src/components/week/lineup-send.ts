@@ -22,7 +22,6 @@
 import type { InvalidateQueryFilters, QueryClient, QueryKey } from "@tanstack/react-query";
 import { lineupKeys } from "@/hooks/useLineupEditor";
 import { matchupKeys } from "@/hooks/useMatchup";
-import { teamsKeys } from "@/hooks/useTeams";
 import { overviewKeys } from "@/hooks/useTeamsOverview";
 import { catchUp, catchUpDelays } from "@/lib/catch-up-reads";
 import { staleLineup } from "@/lib/lineup-editor";
@@ -92,7 +91,7 @@ export async function writeLineupDay(
  *   write and is read again. A stale board means the lineups moved on ESPN some
  *   other way: every later day is read again, as before.
  * - Today's board after a later day's write, and everything else that shows the
- *   roster (today's moves, the matchup, insights, the roster), as each write did.
+ *   roster (today's moves, the matchup, the week, the overview), as each write did.
  * - The later days, today's moves and the matchup again a few seconds on, since
  *   ESPN's reads can trail its writes (`catchUp`); while a write isn't confirmed,
  *   twice, and today's board with them when it was today's write.
@@ -113,10 +112,7 @@ export function settleLineupWrites(queryClient: QueryClient, teamId: number, sen
   void queryClient.invalidateQueries(laterDays);
   if (sent.length === 0) return;
   if (sent.some((s) => isLaterDay(s.lineup))) void queryClient.invalidateQueries({ queryKey: lineupKeys.state(teamId) });
-  queryClient.removeQueries({ queryKey: lineupKeys.plan(teamId) });
   void queryClient.invalidateQueries({ queryKey: lineupKeys.actions(teamId) });
-  void queryClient.invalidateQueries({ queryKey: teamsKeys.insights(teamId) });
-  void queryClient.invalidateQueries({ queryKey: teamsKeys.roster(teamId) });
   void queryClient.invalidateQueries({ queryKey: matchupKeys.live(teamId) });
   void queryClient.invalidateQueries({ queryKey: matchupKeys.week(teamId) });
   // What the Home desk says of this team (a move that needed making) is out of date too.

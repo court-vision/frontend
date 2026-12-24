@@ -5,7 +5,6 @@ import type { YahooLeague, YahooTeam } from "@/types/yahoo";
 
 export const yahooKeys = {
   all: ["yahoo"] as const,
-  authUrl: () => [...yahooKeys.all, "authUrl"] as const,
   leagues: (connectionId: string) =>
     [...yahooKeys.all, "leagues", connectionId] as const,
   teams: (connectionId: string, leagueKey: string) =>

@@ -4,6 +4,7 @@
  * from the server (`fantasy::desk::pool` in the features repo).
  */
 import type { BreakoutCandidateResp } from "@/types/breakout";
+import type { PositionFilter } from "@/types/draft";
 import type { PlayerLine } from "@/types/player-lines";
 import type { StreamerPlayer } from "@/types/streamer";
 import type { WeekDay } from "./week-grid";
@@ -19,8 +20,6 @@ export function oneDayTarget(days: ReadonlyArray<Pick<WeekDay, "index" | "kind">
   const day = Math.max(asked, first);
   return day < days.length ? day : null;
 }
-
-export type PositionFilter = "all" | "PG" | "SG" | "SF" | "PF" | "C";
 
 export interface MarketFilters {
   position: PositionFilter;

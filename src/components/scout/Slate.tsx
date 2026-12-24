@@ -17,7 +17,7 @@ import { useViewerZone } from "@/hooks/useViewerZone";
 import type { GameDetailData, GameInfo, GameScoreSnapshot, InjuredPlayer, NBATeamLiveGameData } from "@/types/games";
 import type { LivePlayerData } from "@/types/live";
 import type { RankingsPlayer } from "@/types/rankings";
-import { Block, RowPlayer, Skeleton } from "./blocks";
+import { Block, RowPlayer, Skeleton, Tape } from "./blocks";
 import { BoxHeads } from "./BoxHeads";
 import { Plays } from "./Plays";
 import dk from "@/components/desk/desk.module.css";
@@ -27,20 +27,6 @@ export interface LiveCtx {
   leaders: LivePlayerData[] | undefined;
   leadersLoading: boolean;
   poolById: Map<number, RankingsPlayer>;
-}
-
-function Tape({ ticks }: { ticks: Array<{ label: string; value: React.ReactNode; sub?: React.ReactNode }> }) {
-  return (
-    <div className={s.tape}>
-      {ticks.map((t, i) => (
-        <div key={i} className={s.tick}>
-          <span className={dk.label}>{t.label}</span>
-          <span className={s.tickValue}>{t.value}</span>
-          {t.sub ? <span className={s.tickSub}>{t.sub}</span> : null}
-        </div>
-      ))}
-    </div>
-  );
 }
 
 // ---------------------------------------------------------------------------
@@ -83,7 +69,7 @@ export function SlateOverview({ today, open, live }: { today: string; open: (foc
               {dayName(today, today)} · {dow(today)} {monthDay(today)}
             </span>
           </div>
-          <span className={s.headSub}>Tonight as it runs: every game, who is on the floor, and the box line of each. Last night and the nights ahead in a line each; a matchup in the sidebar has the whole thing.</span>
+          <span>Tonight as it runs: every game, who is on the floor, and the box line of each. Last night and the nights ahead in a line each; a matchup in the sidebar has the whole thing.</span>
         </div>
       </header>
       <Tape
@@ -446,7 +432,7 @@ export function GameSheet({ date, gameId, today, open, live }: { date: string; g
   if (!game || !view) {
     return (
       <div className={s.sheetInner}>
-        <div className={s.hero}>
+        <div>
           <span className={s.boardTitle}>No such game</span>
           <span className={s.boardSub}>Nothing on {dayName(date, today).toLowerCase()} matches this id. The night&apos;s matchups are in the sidebar.</span>
         </div>

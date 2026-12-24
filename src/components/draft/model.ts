@@ -49,7 +49,6 @@ export interface RecapModel {
   message: string | null;
   session: DraftSession | null;
   recap: DraftRecapResult | null;
-  recapLoading: boolean;
   refetch: () => void;
   hrefs: { lobby: string; room: string; recap: string };
 }

@@ -38,24 +38,6 @@ export const draftKeys = {
       : ([...draftKeys.boards(), sessionId] as const),
   recaps: () => [...draftKeys.all, "recap"] as const,
   recap: (sessionId: number) => [...draftKeys.recaps(), sessionId] as const,
-  // The stateless board is keyed by team plus the pick sets the caller passes;
-  // sorted+joined so the same picks in a different order share a cache entry.
-  teamBoard: (
-    teamId: number | null,
-    picked: number[],
-    mine: number[],
-    boardSource: BoardSource,
-    playoffWeight: number | null = null
-  ) =>
-    [
-      ...draftKeys.boards(),
-      "team",
-      teamId,
-      [...picked].sort((a, b) => a - b).join(","),
-      [...mine].sort((a, b) => a - b).join(","),
-      boardSource,
-      playoffWeight,
-    ] as const,
 };
 
 export function useDraftSessionsQuery() {

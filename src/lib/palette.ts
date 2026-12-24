@@ -55,10 +55,6 @@ export interface PaletteMatch<E extends PaletteEntry> {
  * query has to match somewhere ("matchup week" keeps Week, "week matchup"
  * too), accents aside ("jokic" finds Jokić).
  */
-export function matchCommands<E extends PaletteEntry>(q: string, entries: readonly E[]): E[] {
-  return scoreCommands(q, entries).map((m) => m.entry);
-}
-
 function scoreCommands<E extends PaletteEntry>(q: string, entries: readonly E[]): PaletteMatch<E>[] {
   const tokens = fold(q).split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return entries.map((entry) => ({ entry, score: 0 }));

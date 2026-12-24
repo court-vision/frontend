@@ -198,8 +198,6 @@ export interface BoardColumn {
   key: BoardSortKey;
   label: string;
   title?: string;
-  /** Tailwind width/alignment, applied to the header and the body cells alike. */
-  className: string;
   align: "left" | "right" | "center";
   sortable: boolean;
   /** Set on a category column this room has conceded; the renderer dims it. */
@@ -216,11 +214,11 @@ export interface BoardColumn {
 }
 
 const CV_RANK: BoardColumn = {
-  key: "cv_rank", label: "CV", className: "w-12", align: "right", sortable: true,
+  key: "cv_rank", label: "CV", align: "right", sortable: true,
   title: "Court Vision's rank over the full pool — stable all draft long",
 };
 const ESPN_RANK: BoardColumn = {
-  key: "market_rank", label: "ESPN", className: "w-14", align: "right", sortable: true,
+  key: "market_rank", label: "ESPN", align: "right", sortable: true,
   title: "ESPN's published draft rank for this league's format",
 };
 
@@ -275,7 +273,6 @@ function moveColumn(live: DraftLiveRanks | null): BoardColumn | null {
   return {
     key: span === "week" ? "move_7d" : "move_1d",
     label: span === "week" ? "7D" : "1D",
-    className: "w-12",
     align: "right",
     sortable: true,
     // The last of the two to go: the same numbers are the tooltip on Court Vision's rank.
@@ -292,7 +289,6 @@ function espnSinceColumn(live: DraftLiveRanks | null): BoardColumn | null {
   return {
     key: "espn_rank_since",
     label: "ESPN since",
-    className: "w-20",
     align: "right",
     sortable: true,
     // The first to go: the same sentence is the tooltip on ESPN's rank, wherever that is.
@@ -379,22 +375,22 @@ function baseColumns(
   live: DraftLiveRanks | null
 ): BoardColumn[] {
   const columns: BoardColumn[] = [
-    { key: "board_rank", label: "#", className: "w-10", align: "center", sortable: true,
+    { key: "board_rank", label: "#", align: "center", sortable: true,
       title: GUTTER_TITLE[basis] },
-    { key: "name", label: "Player", className: "flex-[3] min-w-[180px]", align: "left", sortable: true },
-    { key: "value", label: "Value", className: "w-16", align: "right", sortable: true,
+    { key: "name", label: "Player", align: "left", sortable: true },
+    { key: "value", label: "Value", align: "right", sortable: true,
       title: "Per-game value under this league's scoring" },
     ...rankColumns(basis, live),
-    { key: "adp", label: "ADP", className: "w-14", align: "right", sortable: true,
+    { key: "adp", label: "ADP", align: "right", sortable: true,
       title: "Average draft position across real ESPN drafts" },
-    { key: "market_delta", label: "Δ", className: "w-12", align: "right", sortable: true,
+    { key: "market_delta", label: "Δ", align: "right", sortable: true,
       title: "ESPN rank − CV rank; positive means CV likes him more than ESPN does" },
-    { key: "projected_gp", label: "GP", className: "w-12", align: "right", sortable: true,
+    { key: "projected_gp", label: "GP", align: "right", sortable: true,
       title: "Projected games this season" },
   ];
   if (playoffs) {
     columns.push({
-      key: "playoff_games", label: "PO", className: "w-12", align: "right", sortable: true,
+      key: "playoff_games", label: "PO", align: "right", sortable: true,
       title:
         `Games his team plays in your fantasy playoffs (${playoffs.label}). ` +
         `Teams play ${playoffs.games_min}–${playoffs.games_max}; the average is ${playoffs.games_mean}`,
@@ -450,7 +446,6 @@ export function playoffDetail(
 const FIT_COLUMN: BoardColumn = {
   key: "fit_rank",
   label: "Fit",
-  className: "w-16",
   align: "right",
   sortable: true,
   title: "The same board re-scored for your roster, with punted categories at zero",
@@ -466,7 +461,6 @@ export function columnsFor(meta: DraftBoardMeta | null): BoardColumn[] {
     title: def.higher_is_better
       ? `${def.label} — higher is better`
       : `${def.label} — lower is better`,
-    className: "w-[52px]",
     align: "right",
     sortable: true,
     punted: punts.has(def.key),

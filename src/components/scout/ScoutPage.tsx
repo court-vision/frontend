@@ -373,7 +373,6 @@ export function ScoutPage({ initialFocus }: { initialFocus: Focus | null }) {
       <BoardSheet
         today={today}
         open={(f) => open(f)}
-        setLens={setLens}
         openSearch={() => searchInput.current?.focus()}
         leaders={liveLeaders}
         leadersLoading={leaders.isLoading}

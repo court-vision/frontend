@@ -8,8 +8,6 @@ export const playerKeys = {
   all: ["players"] as const,
   stats: (playerId: number, idType: PlayerIdType, window: string = "season") =>
     [...playerKeys.all, "stats", idType, playerId, window] as const,
-  statsByName: (name: string, team: string, window: string = "season") =>
-    [...playerKeys.all, "stats", "name", name, team, window] as const,
   percentiles: (playerId: number) =>
     [...playerKeys.all, "percentiles", playerId] as const,
 };

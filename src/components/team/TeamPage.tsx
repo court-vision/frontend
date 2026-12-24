@@ -51,8 +51,6 @@ const UNSUPPORTED = new Set(["LEAGUE_PROJECTION_ESPN_ONLY", "LEAGUE_PROJECTION_P
 interface Read<T> {
   data: T | undefined;
   error: unknown;
-  /** Nothing to show yet. */
-  loading: boolean;
   /** A read is under way behind what is shown (a window change keeps the last one up). */
   fetching: boolean;
   refetch: Reread;
@@ -86,11 +84,11 @@ export interface PartnerPickState {
 const NOTHING = () => {};
 
 function idle<T>(data?: T): Read<T> {
-  return { data, error: null, loading: data === undefined, fetching: false, refetch: async () => ({ error: null }) };
+  return { data, error: null, fetching: false, refetch: async () => ({ error: null }) };
 }
 
-function readOf<T>(q: { data: T | undefined; error: unknown; isLoading: boolean; isFetching: boolean; refetch: Reread }): Read<T> {
-  return { data: q.data, error: q.error, loading: q.isLoading, fetching: q.isFetching, refetch: () => q.refetch() };
+function readOf<T>(q: { data: T | undefined; error: unknown; isFetching: boolean; refetch: Reread }): Read<T> {
+  return { data: q.data, error: q.error, fetching: q.isFetching, refetch: () => q.refetch() };
 }
 
 /** The partner picked for this team, when it is still one of its league's other teams (unknown until the league is read). */
@@ -382,7 +380,7 @@ function TeamDesk({ model, window, onWindow, onPick }: { model: TeamModel } & De
         </section>
 
         <div className={s.grid}>
-          <Pane title="Where your points come from" sub={v ? `${def.label.toLowerCase()} · ${v.window.days} days` : def.label.toLowerCase()} className={s.paneTracks}>
+          <Pane title="Where your points come from" sub={v ? `${def.label.toLowerCase()} · ${v.window.days} days` : def.label.toLowerCase()}>
             {tracks ? (
               <div className={values.fetching ? s.stale : undefined}>
                 <Tracks tracks={tracks} />

@@ -18,9 +18,10 @@
  */
 import type { TrayDay, TrayMove } from "@/components/week/Tray";
 import { monthDay, signed } from "@/components/week/format";
-import { diff, type Staged } from "@/lib/lineup-editor";
+import { diff } from "@/lib/lineup-editor";
 import type { AiProposalChip, AiProposalMove, AiProposalState } from "@/types/ai";
 import type { LineupMove, LineupState } from "@/types/lineup-editor";
+import type { Staged } from "@/types/week-desk";
 
 /** A chip in the tray, with what the server's check said and how its last send went. */
 export interface StagedChip {

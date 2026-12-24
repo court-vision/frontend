@@ -381,7 +381,7 @@ export function TeamsOverview({ focus, open }: { focus: Focus | null; open: (foc
               {asOf ? ` · as of ${asOf}` : ""}
             </span>
           </div>
-          <span className={s.headSub}>Both conferences by winning percentage, with the ratings that explain the record. A team opens its sheet.</span>
+          <span>Both conferences by winning percentage, with the ratings that explain the record. A team opens its sheet.</span>
         </div>
       </header>
       <Tape

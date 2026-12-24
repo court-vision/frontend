@@ -71,7 +71,6 @@ import type {
   StreamingLineResponse,
   ValueWindowKey,
 } from "@/types/team-desk";
-import type { TeamAvailabilityData, TeamAvailabilityResponse } from "@/types/availability";
 import type { PlayerLinesData, PlayerLinesResponse } from "@/types/player-lines";
 import { normalizeParams, toApiQuery } from "@/lib/rankings-params";
 import type { PlayerStats, PercentileData, PlayerStatusData, PlayerOwnershipData } from "@/types/player";
@@ -133,19 +132,11 @@ import type {
 import type { GameDetailData, GamePlaysData, GamesOnDateData, TeamScheduleData, NBATeamLiveGameData } from "@/types/games";
 import type { NBATeamStatsData, NBATeamRosterData } from "@/types/nba-team";
 import type {
-  MatchupData,
-  MatchupResponse,
-  AvgWindow,
   LiveMatchupData,
   LiveMatchupResponse,
-  WeeklyMatchupData,
-  WeeklyMatchupResponse,
   PastWeeksData,
   PastWeeksResponse,
-  MatchupScoreHistory,
-  MatchupScoreHistoryResponse,
 } from "@/types/matchup";
-import type { StreamerData, StreamerFindRequest, StreamerResponse } from "@/types/streamer";
 import type {
   SampleDeskData,
   SampleSent,
@@ -190,8 +181,6 @@ import type {
   ApplyLineupMovesData,
   ApplyLineupMovesRequest,
   ApplyLineupMovesResponse,
-  LineupPlanData,
-  LineupPlanResponse,
   LineupState,
   LineupStateResponse,
 } from "@/types/lineup-editor";
@@ -245,10 +234,6 @@ import type {
   DimeDraftRoomResponse,
 } from "@/types/draft";
 
-/** The lineup optimiser runs a genetic algorithm; give it well beyond the default 15 s. */
-const LINEUP_GENERATION_TIMEOUT_MS = 100_000;
-/** Streamer search fans out to the league provider for the free-agent pool. */
-const STREAMERS_TIMEOUT_MS = 30_000;
 /** A lineup write goes to ESPN and re-reads the roster before answering. */
 const LINEUP_WRITE_TIMEOUT_MS = 45_000;
 /** Connecting or re-checking an ESPN account reads ESPN up to four times first. */
@@ -292,12 +277,6 @@ interface TerminalPlanAsk<Op = TerminalOp> {
  * - raw: returns the whole envelope (mutations read `status`/`message`)
  */
 class ApiClient {
-  private baseUrl: string;
-
-  constructor(baseUrl: string) {
-    this.baseUrl = baseUrl;
-  }
-
   /** GET a public envelope and return its `data` (null when the backend has none). */
   private async getData<T>(url: string, opts?: RequestOptions): Promise<T | null> {
     const env = await fetchJson<BaseApiResponse<T>>(url, opts);
@@ -384,19 +363,6 @@ class ApiClient {
       getToken,
     });
     return unwrap(env, null);
-  }
-
-  /** The fill-only moves Court Vision would make today. Never writes. */
-  async getTeamLineupPlan(
-    getToken: GetTokenFn,
-    teamId: number,
-    opts?: RequestOptions
-  ): Promise<LineupPlanData> {
-    const env = await fetchJson<LineupPlanResponse>(`${TEAMS_API}/${teamId}/lineup/plan`, {
-      ...opts,
-      getToken,
-    });
-    return unwrap(env);
   }
 
   /**
@@ -486,25 +452,6 @@ class ApiClient {
 
   async getTeamDailyActions(getToken: GetTokenFn, teamId: number, opts?: RequestOptions): Promise<DailyActionsData> {
     const env = await fetchJson<DailyActionsResponse>(`${TEAMS_API}/${teamId}/actions`, { ...opts, getToken });
-    return unwrap(env);
-  }
-
-  /**
-   * Our availability verdicts on these players (NBA ids: the matchup's two
-   * rosters) from `start` to `end`, one per player per game date.
-   */
-  async getTeamAvailability(
-    getToken: GetTokenFn,
-    teamId: number,
-    ask: { nbaIds: readonly number[]; start: string; end: string },
-    opts?: RequestOptions
-  ): Promise<TeamAvailabilityData> {
-    const q = new URLSearchParams({ start: ask.start, end: ask.end });
-    ask.nbaIds.forEach((id) => q.append("nba_ids", String(id)));
-    const env = await fetchJson<TeamAvailabilityResponse>(`${TEAMS_API}/${teamId}/availability?${q.toString()}`, {
-      ...opts,
-      getToken,
-    });
     return unwrap(env);
   }
 
@@ -717,20 +664,6 @@ class ApiClient {
     return unwrap(env, { enabled: true, holds: [] });
   }
 
-  // Matchups API
-  async getMatchup(
-    getToken: GetTokenFn,
-    teamId: number,
-    avgWindow: AvgWindow = "season",
-    opts?: RequestOptions
-  ): Promise<MatchupData> {
-    const env = await fetchJson<MatchupResponse>(
-      `${MATCHUPS_API}/current/${teamId}?avg_window=${avgWindow}`,
-      { ...opts, getToken }
-    );
-    return unwrap(env);
-  }
-
   /**
    * The current matchup with tonight's box scores on top. `reuseFrom` is the
    * `provider_read_ms` of the answer the desk holds: with it the server may put
@@ -750,48 +683,10 @@ class ApiClient {
     return unwrap(env);
   }
 
-  /**
-   * Every day of the current matchup period, or (`matchupPeriod`) of a finished
-   * one, built from the stored lineups with its `final`.
-   */
-  async getWeeklyMatchup(
-    getToken: GetTokenFn,
-    teamId: number,
-    matchupPeriod?: number | null,
-    opts?: RequestOptions
-  ): Promise<WeeklyMatchupData> {
-    const query = matchupPeriod != null ? `?matchup_period=${matchupPeriod}` : "";
-    const env = await fetchJson<WeeklyMatchupResponse>(`${MATCHUPS_API}/week/${teamId}${query}`, {
-      ...opts,
-      getToken,
-    });
-    return unwrap(env);
-  }
-
   /** The team's finished weeks, oldest first: dates, opponent and final (ESPN teams). */
   async getPastWeeks(getToken: GetTokenFn, teamId: number, opts?: RequestOptions): Promise<PastWeeksData> {
     const env = await fetchJson<PastWeeksResponse>(`${MATCHUPS_API}/past-weeks/${teamId}`, { ...opts, getToken });
     return unwrap(env);
-  }
-
-  /**
-   * Both teams' running totals at each night's snapshot of a matchup period
-   * (the snapshot dated day k holds the totals through day k − 1). Null until
-   * the first snapshot of the period exists.
-   */
-  async getMatchupScoreHistory(
-    getToken: GetTokenFn,
-    teamId: number,
-    matchupPeriod: number,
-    opts?: RequestOptions
-  ): Promise<MatchupScoreHistory | null> {
-    const env = await nullOn404(
-      fetchJson<MatchupScoreHistoryResponse>(`${MATCHUPS_API}/history/${teamId}?matchup_period=${matchupPeriod}`, {
-        ...opts,
-        getToken,
-      })
-    );
-    return env?.data ?? null;
   }
 
   /**
@@ -946,32 +841,12 @@ class ApiClient {
     );
   }
 
-  /**
-   * Streamer candidates for a saved team. The league and its credentials
-   * come from the team on the server, so the body is only the search options.
-   */
-  async findStreamers(
-    getToken: GetTokenFn,
-    teamId: number,
-    body: StreamerFindRequest,
-    opts?: RequestOptions
-  ): Promise<StreamerData> {
-    const env = await fetchJson<StreamerResponse>(`${TEAMS_API}/${teamId}/streamers/find`, {
-      ...opts,
-      getToken,
-      method: "POST",
-      body,
-      timeoutMs: STREAMERS_TIMEOUT_MS,
-    });
-    return unwrap(env);
-  }
-
   // Yahoo API
   /**
    * The Yahoo authorize URL. `returnTo` is the path on this app the callback
    * sends the browser back to afterwards (with `?yahoo_connected=true&
    * yahoo_connection=<id>` or `?yahoo_error=<code>` appended); the backend
-   * falls back to Manage Teams when it is not a plain path of our own.
+   * falls back to the Account desk when it is not a plain path of our own.
    */
   async getYahooAuthUrl(getToken: GetTokenFn, returnTo?: string): Promise<string> {
     const query = returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : "";
@@ -1181,15 +1056,10 @@ class ApiClient {
   }
 
   // Rankings API (public - no auth required)
-  async getRankings(): Promise<RankingsPlayer[]> {
-    const env = await fetchJson<BaseApiResponse<RankingsPlayer[]>>(`${RANKINGS_API}/`);
-    return unwrap(env, []);
-  }
-
   /**
-   * Rankings with the response `meta` block, in either format. Points-season
-   * (the default) matches `getRankings()` row for row. Empty states (offseason)
-   * come back as an empty list with the backend's `message`.
+   * Rankings with the response `meta` block, in either format (points-season by
+   * default). Empty states (offseason) come back as an empty list with the
+   * backend's `message`.
    */
   async getRankingsWithMeta(
     params?: Partial<RankingsParams> | null,
@@ -1807,4 +1677,4 @@ class ApiClient {
 }
 
 // Create API client instance
-export const apiClient = new ApiClient(API_BASE);
+export const apiClient = new ApiClient();

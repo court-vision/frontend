@@ -38,7 +38,7 @@ import type { PastWeek, WeekFinal } from "@/types/matchup";
 import type { PlayerLinesData } from "@/types/player-lines";
 import type { ScheduledPickupList } from "@/types/scheduled-pickup";
 import type { LaneNotify, StreamLaneList, StreamLanePlan, StreamLaneUpdateRequest } from "@/types/stream-lane";
-import type { StatWindow } from "@/types/terminal";
+import type { StatWindow } from "@/lib/statWindow";
 import type { WeekDeskData } from "@/types/week-desk";
 import { useBreakoutStreamersQuery } from "@/hooks/useBreakoutStreamers";
 import { useLatestCallback } from "@/hooks/useLatestCallback";
@@ -68,7 +68,6 @@ export interface BarNotice {
 /** Today's moves (the strip in the tape), and how to read them again. */
 export interface TodayActions {
   data: DailyActionsData | null;
-  loading: boolean;
   error: string | null;
   /** Read them again; resolves with whether that read came back. */
   refetch: () => Promise<boolean>;
@@ -163,7 +162,6 @@ const NO_LINEUPS: LineupWrites = {
   apply: () => Promise.reject(new Error(OVER)),
   settle: () => {},
   refresh: async () => null,
-  applying: false,
 };
 const NO_PICKUPS: ScheduledPickupList = { pending: [], recent: [] };
 const NO_LANES: StreamLaneList = { open: [], recent: [] };
@@ -203,12 +201,8 @@ function pastData(base: TerminalData, desk: WeekDesk, watch: readonly QueryKey[]
     breakoutsLoading: false,
     requestBreakouts: () => {},
     transact: () => Promise.resolve({ status: "refused", message: OVER }),
-    transacting: false,
-    transactError: null,
-    clearTransactError: () => {},
     pickups: NO_PICKUPS,
     schedulePickup: refused,
-    scheduling: false,
     scheduleError: null,
     clearScheduleError: () => {},
     cancelPickup: () => {},
@@ -350,7 +344,6 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     () => ({
       current,
       past: pastWeeks,
-      loading: pastWeeks == null && !pastWeeksError,
       error: pastWeeksError,
       picked: pastPick,
       onOpen: () => {},
@@ -416,7 +409,6 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     protecting: null,
     actions: {
       data: actions.data ?? null,
-      loading: actions.isLoading,
       error: actions.error && !actions.data ? userMessage(actions.error, "Couldn't work out today's moves") : null,
       refetch: () => actions.refetch().then((r) => !r.isError),
     },
@@ -641,7 +633,6 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
         ? {
             current,
             past: pastList,
-            loading: pastList == null && !pastListError,
             error: pastListError,
             picked: pastPeriod,
             onOpen: () => setWantWeeks(true),
@@ -714,7 +705,6 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
       selected.provider === "espn"
         ? {
             data: actions.data ?? null,
-            loading: actions.isLoading,
             error: actions.error ? userMessage(actions.error, "Couldn't work out today's moves") : null,
             refetch: () => actions.refetch().then((r) => !r.isError),
           }

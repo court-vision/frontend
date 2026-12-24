@@ -4,18 +4,9 @@
  * roster-transaction tests to exercise the editor without a backend. It has the situations the editor must handle:
  * a locked starter (game started), a starter with no game, an OUT starter
  * with a game, a DTD starter, two bench players with games, and an IR player.
- *
- * `MOCK_LINEUP_PLAN` is what the server's fill-only planner would answer for
- * this board: the healthy bench players start, the no-game and OUT starters
- * sit. `applyStagedLocally` fakes the write so the confirm flow can be walked.
  */
-import type {
-  LineupMoveResult,
-  LineupPlanData,
-  LineupPlayer,
-  LineupState,
-} from "@/types/lineup-editor";
-import { SLOT_NAMES, moveRole, type Staged } from "@/lib/lineup-editor";
+import type { LineupPlayer, LineupState } from "@/types/lineup-editor";
+import { SLOT_NAMES, slotName } from "@/lib/lineup-editor";
 
 const PG = 0, SG = 1, SF = 2, PF = 3, C = 4, G = 5, F = 6, UT = 11, BE = 12, IR = 13;
 
@@ -148,58 +139,35 @@ export const MOCK_LINEUP_STATE: LineupState = {
   acquisitions: null,
 };
 
-function planMove(
-  id: number,
-  from: number,
-  to: number,
-  note: string | null
-): LineupMoveResult {
-  const p = PLAYERS.find((x) => x.player_id === id)!;
+/** One healthy player with a game tonight, for a board a test builds itself. */
+export function lineupPlayer(
+  overrides: Partial<LineupPlayer> & {
+    player_id: number;
+    lineup_slot_id: number;
+    eligible_slot_ids: number[];
+  }
+): LineupPlayer {
   return {
-    player_id: id,
-    name: p.name,
-    from_slot_id: from,
-    from_slot: SLOT_NAMES[from],
-    to_slot_id: to,
-    to_slot: SLOT_NAMES[to],
-    role: moveRole({ from_slot_id: from, to_slot_id: to }),
-    note,
-  };
-}
-
-export const MOCK_LINEUP_PLAN: LineupPlanData = {
-  moves: [
-    planMove(4432639, BE, SF, "vs UTA · 9:00 PM"),
-    planMove(4395628, SF, BE, "no game today"),
-    planMove(4066261, BE, UT, "@ POR · 10:00 PM"),
-    planMove(6450, UT, BE, "OUT"),
-  ],
-  unfilled: [],
-  summary:
-    "4 move(s): start Jalen Green, start Malik Monk, bench Jalen Williams (no game today), bench Kawhi Leonard (OUT)",
-  scoring_period_id: 1,
-  nba_date: "2026-10-20",
-  roster_version: "mock-1",
-};
-
-/** Everything `LineupEditorProvider` needs to run without a backend. */
-export const MOCK_LINEUP_EDITOR = {
-  state: MOCK_LINEUP_STATE,
-  plan: MOCK_LINEUP_PLAN,
-  apply: applyStagedLocally,
-};
-
-/** The board after the staged moves, as the server would re-read it (mock writes only). */
-export function applyStagedLocally(state: LineupState, staged: Staged): LineupState {
-  const version = Number(state.roster_version.split("-")[1] ?? "1") + 1;
-  return {
-    ...state,
-    players: state.players.map((p) => {
-      const to = staged[p.player_id];
-      if (to === undefined) return p;
-      return { ...p, lineup_slot_id: to, lineup_slot: SLOT_NAMES[to] ?? String(to) };
-    }),
-    roster_version: `mock-${version}`,
-    fetched_at: new Date().toISOString(),
+    nba_player_id: null,
+    name: `P${overrides.player_id}`,
+    team: "DEN",
+    lineup_slot: slotName(overrides.lineup_slot_id),
+    eligible_slots: overrides.eligible_slot_ids.map(slotName),
+    injured: false,
+    injury_status: null,
+    default_position_id: null,
+    lineup_locked: false,
+    has_game_today: true,
+    opponent: "vs LAL",
+    game_time_et: "19:30",
+    game_started: false,
+    locked: false,
+    playable: true,
+    avg_points: 30,
+    value_kind: "fpts",
+    value_source: null,
+    live_season: null,
+    live_night: null,
+    ...overrides,
   };
 }

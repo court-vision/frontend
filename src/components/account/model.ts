@@ -10,7 +10,6 @@ import type { BrowserPush } from "@/lib/push";
 import type {
   AlertChannel,
   AlertKind,
-  Delivery,
   NotificationPreference,
   NotificationTeamPreference,
   NotificationTeamPreferenceRequest,
@@ -32,15 +31,12 @@ export interface Loaded<T> {
 
 export interface ConnectResult {
   connection: ProviderConnection;
-  created: boolean;
   /** The backend's own line: connected, cookies updated, unconfirmed, how many teams were linked. */
   message: string;
 }
 
 export interface AddedTeam {
   teamId: number;
-  alreadyExists: boolean;
-  team: TeamResponseData | null;
 }
 
 /**

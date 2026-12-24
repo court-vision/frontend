@@ -4,12 +4,10 @@ import {
   formatGradedTotal,
   gradeTone,
   gradedLabel,
+  gradedPickValue,
   gradedTotal,
-  h2hCell,
-  h2hOutcome,
   ordinal,
   pickColumnsFor,
-  pickLabel,
   pickNaturalDirection,
   pickPairsFor,
   pickSourceGlyph,
@@ -17,17 +15,13 @@ import {
   rankTone,
   recapCaveats,
   resolvePick,
-  seatLabel,
-  seatTitle,
   signed,
-  slotLabel,
   sortPicks,
   sortSeats,
   sortStandings,
   standingsMode,
 } from "../draft-recap";
 import type {
-  RecapCategoryLine,
   RecapMeta,
   RecapPick,
   RecapSeat,
@@ -80,10 +74,6 @@ function seat(overrides: Partial<RecapSeat> & { slot: number }): RecapSeat {
     worst_pick: null,
     ...overrides,
   };
-}
-
-function line(overrides: Partial<RecapCategoryLine> & { key: string }): RecapCategoryLine {
-  return { label: overrides.key.toUpperCase(), z_sum: 0, rank: 1, roto_points: 0, ...overrides };
 }
 
 function standing(overrides: Partial<RecapStanding> & { slot: number }): RecapStanding {
@@ -216,24 +206,7 @@ describe("pickPairsFor", () => {
   });
 });
 
-describe("seat labels", () => {
-  test("a seat is its slot, and you when it is yours", () => {
-    expect(seatLabel(seat({ slot: 3 }))).toBe("Seat 3");
-    expect(seatLabel(seat({ slot: 3, is_me: true }))).toBe("Seat 3 · you");
-    expect(seatTitle(seat({ slot: 1, espn_team_id: 7 }))).toBe("ESPN team 7");
-    expect(seatTitle(seat({ slot: 1 }))).toBeUndefined();
-  });
-
-  test("the pick table's seat cell marks mine and dashes the unattributed", () => {
-    const seats = [seat({ slot: 1 }), seat({ slot: 3, is_me: true })];
-    expect(slotLabel(null, seats)).toBe("—");
-    expect(slotLabel(3, seats)).toBe("3 · you");
-    expect(slotLabel(1, seats)).toBe("1");
-    expect(slotLabel(5, seats)).toBe("5");
-  });
-});
-
-describe("resolvePick and pickLabel", () => {
+describe("resolvePick", () => {
   const picks = [
     pick({ overall_pick: 1, player_name: "N. Jokić", value_over_slot: 8.4 }),
     pick({ overall_pick: 2, player_name: null, value_over_slot: null }),
@@ -244,21 +217,15 @@ describe("resolvePick and pickLabel", () => {
     expect(resolvePick(picks, 9)).toBeNull();
     expect(resolvePick(picks, null)).toBeNull();
   });
-
-  test("labels the player, the pick and its surplus", () => {
-    expect(pickLabel(resolvePick(picks, 1))).toBe("N. Jokić (#1, +8.4)");
-    expect(pickLabel(resolvePick(picks, 2))).toBe("Pick 2 (#2)");
-    expect(pickLabel(null)).toBe("—");
-  });
 });
 
-describe("pickLabel on ESPN's ladder", () => {
+describe("gradedPickValue", () => {
   test("a best or worst pick reads the quantity the seats were graded on", () => {
-    const p = pick({ overall_pick: 1, player_name: "N", value_over_slot: 2, market_value_over_slot: 5, market_value_over_bid: -3 });
-    expect(pickLabel(p)).toBe("N (#1, +2.0)");
-    expect(pickLabel(p, "market_value_over_slot")).toBe("N (#1, +5.0)");
-    expect(pickLabel(p, "market_value_over_bid")).toBe("N (#1, -3.0)");
-    expect(pickLabel(p, "value")).toBe("N (#1)");
+    const p = pick({ overall_pick: 1, value_over_slot: 2, market_value_over_slot: 5, market_value_over_bid: -3 });
+    expect(gradedPickValue(p, null)).toBe(2);
+    expect(gradedPickValue(p, "market_value_over_slot")).toBe(5);
+    expect(gradedPickValue(p, "market_value_over_bid")).toBe(-3);
+    expect(gradedPickValue(p, "value")).toBeNull();
   });
 });
 
@@ -357,21 +324,6 @@ describe("standings", () => {
     ];
     expect(sortStandings(table, "categories").map((s) => s.slot)).toEqual([2, 1, 3]);
     expect(sortStandings(table, "points").map((s) => s.slot)).toEqual([1, 2, 3]);
-  });
-
-  test("a head-to-head cell is found by opponent and read as a record", () => {
-    const row = standing({
-      slot: 1,
-      h2h: [
-        { opponent_slot: 2, won: 5, lost: 3, tied: 1 },
-        { opponent_slot: 3, won: 2, lost: 6, tied: 1 },
-        { opponent_slot: 4, won: 4, lost: 4, tied: 1 },
-      ],
-    });
-    expect(h2hOutcome(h2hCell(row, 2)!)).toBe("win");
-    expect(h2hOutcome(h2hCell(row, 3)!)).toBe("loss");
-    expect(h2hOutcome(h2hCell(row, 4)!)).toBe("tie");
-    expect(h2hCell(row, 9)).toBeNull();
   });
 });
 

@@ -14,8 +14,7 @@ import type { components } from "./generated/api";
 type S = components["schemas"];
 
 export type ProviderConnection = S["ProviderConnectionInfo"];
-export type ConnectionStatus = ProviderConnection["status"];
-export type ConnectionTeam = S["ConnectionTeamInfo"];
+
 /** A team on a connected ESPN account as ESPN lists it; `tracked_team_id`
  *  is set when Court Vision already has it. */
 export type EspnAccountTeam = S["EspnAccountTeam"];

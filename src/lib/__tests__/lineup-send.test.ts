@@ -11,8 +11,9 @@ import { lineupKeys } from "@/hooks/useLineupEditor";
 import { matchupKeys } from "@/hooks/useMatchup";
 import { ApiError, ROSTER_STALE, ROSTER_WRITE_REJECTED } from "@/lib/api-error";
 import { cancelCatchUp, catchUp, catchUpDelays, catchUpPending } from "@/lib/catch-up-reads";
-import { diff, type Staged } from "@/lib/lineup-editor";
+import { diff } from "@/lib/lineup-editor";
 import type { ApplyLineupMovesData, ApplyLineupMovesRequest, LineupState } from "@/types/lineup-editor";
+import type { Staged } from "@/types/week-desk";
 import { MOCK_LINEUP_STATE } from "../../__fixtures__/lineupState";
 
 // The week: day 0 is ESPN's today (scoring period 20), days 1-6 are the later days the desk reads.
@@ -173,7 +174,7 @@ async function desk(espn: Espn) {
 const cached = (day: number) =>
   client.getQueryData<LineupState>(day === 0 ? lineupKeys.state(TEAM) : lineupKeys.day(TEAM, periodOf(day)));
 
-/** useDayBoards' `refresh`: the day read again whatever the cache holds. */
+/** useTeamWrites' `refresh`: the day read again whatever the cache holds. */
 const refresh = (espn: Espn) => (day: number) =>
   day === 0
     ? client.fetchQuery({ queryKey: lineupKeys.state(TEAM), queryFn: () => espn.read(), staleTime: 0 })

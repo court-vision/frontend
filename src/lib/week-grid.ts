@@ -54,7 +54,7 @@ export interface DayGame {
   out: boolean;
   /** The box score so far, when the game has one. */
   line?: StatLine | null;
-  /** Our verdict on this game, when we hold one (`withVerdicts`, lib/availability.ts). */
+  /** Our verdict on this game, when we hold one (lib/availability.ts). */
   ruling?: Ruling;
 }
 
@@ -80,7 +80,7 @@ export interface SourcePlayer {
   avg: number;
   /**
    * His price on each day index where the live projection has one: what he is expected to score
-   * that night, his role and his chance of playing counted. A free agent's (lib/live-prices.ts),
+   * that night, his role and his chance of playing counted. A free agent's,
    * or a roster player's off each day's board (`live_night`); a day without one reads `avg`.
    */
   dayAvg?: Array<number | null>;
