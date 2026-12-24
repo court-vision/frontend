@@ -8,6 +8,7 @@ import { useTeamScheduleQuery } from "@/hooks/useTeamSchedule";
 import { usePhone } from "@/hooks/usePhone";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import { userMessage } from "@/lib/api-error";
+import { flagText } from "@/lib/live-rankings";
 import { asPercent, dow, fmtDelta, fmtStat, gameFocus, gameState, gameStatusText, monthDay, shortNames, teamInfo, type Focus } from "@/lib/scout";
 import type { NBATeamRosterPlayer } from "@/types/nba-team";
 import type { NBATeamLiveGameData, TopPerformer } from "@/types/games";
@@ -223,8 +224,9 @@ export function TeamSheet({ abbrev, today, open, pinned, togglePin }: TeamSheetP
                           short={names?.[i]}
                           sub={
                             phone ? (
+                              // His status first: where the line is too long, its end is what gives way.
                               <>
-                                {[p.position, `${p.gp} GP`].filter(Boolean).join(" · ")} <span className={s.warn}>{status}</span>
+                                <span className={s.warn}>{flagText(p.injury_status)}</span> {[p.position, `${p.gp} GP`].filter(Boolean).join(" · ")}
                               </>
                             ) : null
                           }

@@ -238,7 +238,7 @@ export function LivePoolOverview({ config, setConfig, focus, open }: LivePoolOve
                             short={names?.[i]}
                             sub={
                               <>
-                                {[r.team ?? "FA", r.position].filter(Boolean).join(" · ")} <Flag status={r.status} />
+                                <Flag status={r.status} /> {[r.team ?? "FA", r.position].filter(Boolean).join(" · ")}
                               </>
                             }
                           />
