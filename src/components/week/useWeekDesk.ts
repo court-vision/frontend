@@ -41,7 +41,8 @@ export function useWeekDesk(io: DeskIo | null) {
   const switched = useSyncExternalStore(link.watch, () => link.switched, () => link.switched);
   const agents = useSyncExternalStore(link.watch, () => link.agents, () => link.agents);
   const choices = data?.desk.choices ?? NO_CHOICES;
-  const refetch = useCallback(() => {
+  const refetch = useCallback(async () => {
+    await link.free();
     link.wants("all");
     return query.refetch();
     // eslint-disable-next-line react-hooks/exhaustive-deps

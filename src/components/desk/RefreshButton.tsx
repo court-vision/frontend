@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { RotateCw } from "lucide-react";
 import { toast } from "sonner";
-import { isEmptyResult, toApiError, userMessage } from "@/lib/api-error";
+import { isEmptyResult, userMessage } from "@/lib/api-error";
 import dk from "./desk.module.css";
 
 /** Reads what a desk shows again. Resolves once the answer is in, or with why there is none. */
@@ -21,7 +21,7 @@ export function RefreshButton({ onRefresh }: { onRefresh: Reread }) {
     if (state !== "idle") return;
     setState("reading");
     const { error } = await onRefresh();
-    if (error && !isEmptyResult(toApiError(error))) toast.error(userMessage(error, "Couldn't read this again"), { id: "refresh" });
+    if (error && !isEmptyResult(error)) toast.error(userMessage(error, "Couldn't read this again"), { id: "refresh" });
     setState("read");
   };
 

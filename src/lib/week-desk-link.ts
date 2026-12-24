@@ -131,6 +131,8 @@ export class WeekDeskLink {
   private waiting: Promise<Answer> | null = null;
   private want: WeekRead | null = "all";
   private held = false;
+  /** What waits for the send to be over (`free`). */
+  private afterSend: Array<() => void> = [];
   /** What was sent, until an answer has let go of it: whatever fails after a send, it isn't offered again. */
   private owed: WeekAct | null = null;
   /** The last answer with nothing staged, and when its week was read: what the desk opens on when it is next visited. */
@@ -440,6 +442,12 @@ export class WeekDeskLink {
 
   release(): void {
     this.held = false;
+    for (const go of this.afterSend.splice(0)) go();
+  }
+
+  /** No send is under way, or it is over: a read asked for during one only gets the week on screen back. */
+  free(): Promise<void> {
+    return this.held ? new Promise((go) => this.afterSend.push(go)) : Promise.resolve();
   }
 
   /** The desk is on screen, over the week its last visit left in the cache if it is still there. */

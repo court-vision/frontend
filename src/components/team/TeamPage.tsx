@@ -13,7 +13,7 @@ import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { useSelectedTeam } from "@/hooks/useSelectedTeam";
 import { useLeagueProjectionsQuery, useLeagueTradesQuery, useLeagueValuesQuery, useStreamingLineQuery } from "@/hooks/useTeamDesk";
 import { teamName, teamTag } from "@/lib/account";
-import { toApiError, userMessage } from "@/lib/api-error";
+import { isEmptyResult, toApiError, userMessage } from "@/lib/api-error";
 import {
   WINDOWS,
   dayRange,
@@ -270,7 +270,8 @@ function TeamDesk({ model, window, onWindow, onPick }: { model: TeamModel } & De
 
   const refetch = useCallback(async () => {
     const reads = await Promise.all([projections, values, line, trades].map((read) => read.refetch()));
-    return { error: reads.find((read) => read.error)?.error ?? null };
+    // One with nothing to show yet is no failure, and must not stand in front of one.
+    return { error: reads.map((read) => read.error).find((error) => error && !isEmptyResult(error)) ?? null };
   }, [projections, values, line, trades]);
 
   // ---- keys: 1 to 5 the window, T the theme
