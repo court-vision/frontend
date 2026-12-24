@@ -725,8 +725,7 @@
 @media (max-width: 767.98px) {
   .injTable td {
     height: auto;
-    padding-top: 6px;
-    padding-bottom: 6px;
+    padding: 6px 4px;
     white-space: normal;
   }
 
@@ -2015,6 +2014,57 @@
 
 .sideWide {
   flex-basis: 100%;
+}
+
+/* A phone: nothing on the game sheet slides sideways. A line shows every number, and its name takes the width they leave. */
+@media (max-width: 767.98px) {
+  .side {
+    flex-basis: 100%;
+    overflow: visible;
+  }
+
+  .lineTable th,
+  .lineTable td {
+    padding: 0 3px;
+  }
+
+  /* Shots made and taken, a little off the turnovers: 0 1/2 read as one number. */
+  .lineTable th:nth-last-child(2),
+  .lineTable td:nth-last-child(2) {
+    padding-left: 8px;
+  }
+
+  .lineTable th {
+    letter-spacing: 0.02em;
+  }
+
+  .lineTable td:first-child {
+    width: 100%;
+    max-width: 0;
+  }
+
+  .lineTable .inline {
+    max-width: 100%;
+  }
+}
+
+/* The smallest phones: a line's name instead of the face beside it, and an injury's words break where they must. */
+@media (max-width: 359.98px) {
+  .lineTable [data-face] {
+    display: none;
+  }
+
+  .injTable td {
+    overflow-wrap: anywhere;
+  }
+
+  .injTable td:nth-child(2) {
+    white-space: nowrap;
+  }
+
+  .injTable td:last-child {
+    white-space: normal;
+  }
 }
 
 /* the nights ahead */
