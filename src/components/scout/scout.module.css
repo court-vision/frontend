@@ -2029,6 +2029,12 @@
     padding: 0 3px;
   }
 
+  /* Shots made and taken, a little off the turnovers: 0 1/2 read as one number. */
+  .lineTable th:nth-last-child(2),
+  .lineTable td:nth-last-child(2) {
+    padding-left: 8px;
+  }
+
   .lineTable th {
     letter-spacing: 0.02em;
   }
