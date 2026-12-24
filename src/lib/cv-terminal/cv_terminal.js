@@ -200,8 +200,8 @@ function __wbg_get_imports() {
             arg0.write(getStringFromWasm0(arg1, arg2));
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 287, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_d0896ed8f68429d0___convert__closures_____invoke___wasm_bindgen_d0896ed8f68429d0___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_d0896ed8f68429d0___JsError___true_);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 297, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_6ab03824c48b2dcc___convert__closures_____invoke___wasm_bindgen_6ab03824c48b2dcc___JsValue__core_7d5f0a2ba6a62c33___result__Result_____wasm_bindgen_6ab03824c48b2dcc___JsError___true_);
             return ret;
         },
         __wbindgen_init_externref_table: function() {
@@ -219,8 +219,8 @@ function __wbg_get_imports() {
     };
 }
 
-function wasm_bindgen_d0896ed8f68429d0___convert__closures_____invoke___wasm_bindgen_d0896ed8f68429d0___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_d0896ed8f68429d0___JsError___true_(arg0, arg1, arg2) {
-    const ret = wasm.wasm_bindgen_d0896ed8f68429d0___convert__closures_____invoke___wasm_bindgen_d0896ed8f68429d0___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_d0896ed8f68429d0___JsError___true_(arg0, arg1, arg2);
+function wasm_bindgen_6ab03824c48b2dcc___convert__closures_____invoke___wasm_bindgen_6ab03824c48b2dcc___JsValue__core_7d5f0a2ba6a62c33___result__Result_____wasm_bindgen_6ab03824c48b2dcc___JsError___true_(arg0, arg1, arg2) {
+    const ret = wasm.wasm_bindgen_6ab03824c48b2dcc___convert__closures_____invoke___wasm_bindgen_6ab03824c48b2dcc___JsValue__core_7d5f0a2ba6a62c33___result__Result_____wasm_bindgen_6ab03824c48b2dcc___JsError___true_(arg0, arg1, arg2);
     if (ret[1]) {
         throw takeFromExternrefTable0(ret[0]);
     }
@@ -456,7 +456,7 @@ async function __wbg_init_once(module_or_path) {
     }
 
     if (module_or_path === undefined) {
-        module_or_path = '/wasm/cv_terminal_bg.d98ad5132c4b.wasm';
+        module_or_path = '/wasm/cv_terminal_bg.23e5f511b6d7.wasm';
     }
     const imports = __wbg_get_imports();
 

@@ -62,7 +62,7 @@ export interface InitOutput {
     readonly webshell_resize: (a: number, b: number, c: number) => void;
     readonly webshell_run: (a: number, b: number, c: number) => void;
     readonly webshell_setWorld: (a: number, b: number, c: number) => [number, number];
-    readonly wasm_bindgen_d0896ed8f68429d0___convert__closures_____invoke___wasm_bindgen_d0896ed8f68429d0___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_d0896ed8f68429d0___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_6ab03824c48b2dcc___convert__closures_____invoke___wasm_bindgen_6ab03824c48b2dcc___JsValue__core_7d5f0a2ba6a62c33___result__Result_____wasm_bindgen_6ab03824c48b2dcc___JsError___true_: (a: number, b: number, c: any) => [number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
