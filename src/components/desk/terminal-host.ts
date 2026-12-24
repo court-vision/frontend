@@ -206,6 +206,8 @@ async function call(kind: string, a: Record<string, unknown>, deps: HostDeps): P
     case "beat":
       if (keepsStill()) return refuse("this screen keeps still", { code: "STILL" });
       await pause(a.ms);
+      // Asked to keep still in the meantime.
+      if (keepsStill()) return refuse("this screen keeps still", { code: "STILL" });
       return null;
     case "moving":
       deps.moving?.(a.on === true);
