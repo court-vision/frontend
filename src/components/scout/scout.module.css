@@ -725,8 +725,7 @@
 @media (max-width: 767.98px) {
   .injTable td {
     height: auto;
-    padding-top: 6px;
-    padding-bottom: 6px;
+    padding: 6px 4px;
     white-space: normal;
   }
 
@@ -2049,10 +2048,22 @@
   }
 }
 
-/* The smallest phones: the name instead of the face beside it. */
+/* The smallest phones: a line's name instead of the face beside it, and an injury's words break where they must. */
 @media (max-width: 359.98px) {
   .lineTable [data-face] {
     display: none;
+  }
+
+  .injTable td {
+    overflow-wrap: anywhere;
+  }
+
+  .injTable td:nth-child(2) {
+    white-space: nowrap;
+  }
+
+  .injTable td:last-child {
+    white-space: normal;
   }
 }
 
