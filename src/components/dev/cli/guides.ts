@@ -77,7 +77,7 @@ cv fa thu --pos C
 cv dime "who should I drop for a center?"
 \`\`\`
 
-Every command on these pages works after \`cv\`. A pipe there is your own shell's, so \`cv fa | grep C\` runs your \`grep\` on plain text. The terminal's own [filters](/developer?view=cli&g=pipes) work inside the shell that \`cv\` opens.
+Every command on these pages works after \`cv\`. A pipe there is your own shell's, so \`cv fa | grep C\` runs your \`grep\` on plain text. So is a \`&&\`, so both sides need their \`cv\`: \`cv cd paint-beasts && cv view matchup\`. The terminal's own [filters and \`&&\`](/developer?view=cli&g=pipes) work inside the shell that \`cv\` opens.
 
 ## In a script
 Into a pipe or a file it prints plain text, without colors. There is nobody to ask there, so a move is sent only with \`-y\`; without it nothing is sent and \`cv\` exits with 1.
@@ -152,8 +152,8 @@ Every move, wherever it was made, is in the team's [log](/developer?view=cli&p=p
   },
   {
     id: "pipes",
-    title: "Pipes",
-    summary: "Sort, search and cut what a command prints.",
+    title: "Pipes and &&",
+    summary: "Sort, search and cut what a command prints, and run one command after another.",
     parts: [
       `A \`|\` hands what one command prints to a filter. The filters work on a table's rows, so the headings stay and a player's name is still a link.`,
       { list: "filters" },
@@ -164,6 +164,10 @@ Every move, wherever it was made, is in the team's [log](/developer?view=cli&p=p
 - After \`plays\`, \`grep\` searches the whole game and then each new play as it comes.
 - A move can't go through a pipe, except with \`--dry\`.`,
       { example: { line: "auto week --dry | wc", says: "How many moves the best week takes." } },
+      `## One after another
+A \`&&\` runs the next command where the one before it left the prompt, so \`cd paint-beasts && view matchup\` goes into the team and opens its matchup.`,
+      { example: { line: "cd thu && fa | head -3", team: true, says: "Into Thursday, then who is free that day." } },
+      `The next command runs only if the one before it worked. An error, a move you answer no to, a move ESPN refuses and ⌃C each stop the line there. Every move still asks for itself.`,
     ],
   },
   {
