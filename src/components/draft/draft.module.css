@@ -1995,7 +1995,101 @@ button.dimeShow:hover {
   .recapMain {
     flex-shrink: 0;
     min-height: auto;
-    overflow-x: auto;
-    overflow-y: hidden;
+    overflow: visible;
+  }
+
+  .recapMain .panelHead {
+    height: auto;
+    min-height: 40px;
+    padding: 6px 16px;
+  }
+
+  /* The two tables fit the phone's width: a pick's prices stand two to a cell, a seat's ranks shrink with the screen. */
+  .recapMain .table {
+    min-width: 0;
+  }
+
+  .table .th,
+  .table .td {
+    padding: 0 3px;
+  }
+
+  .table .th {
+    font-size: 9px;
+    letter-spacing: 0.01em;
+  }
+
+  .table .tableHead > .th:first-child,
+  .table .tableRow > .td:first-child {
+    padding-left: 10px;
+  }
+
+  .table .tableHead > :last-child,
+  .table .tableRow > :last-child {
+    padding-right: 10px;
+  }
+
+  .table .player {
+    gap: 7px;
+    padding: 0 3px;
+  }
+
+  .table .playerMeta {
+    overflow: hidden;
+  }
+
+  .table[data-pairs="true"] .tableHead {
+    height: 38px;
+  }
+
+  .table[data-pairs="true"] .tableRow {
+    height: 44px;
+  }
+
+  .pair {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .pair .th {
+    height: 15px;
+    padding: 0 3px;
+  }
+
+  .pair .td {
+    padding: 0 3px;
+    font-size: 11px;
+    line-height: 1.3;
+  }
+
+  .pair .td + .td {
+    font-size: 10px;
+  }
+
+  .table[data-heat="true"] .tableRow {
+    height: 38px;
+  }
+
+  .table[data-heat="true"] .td {
+    font-size: 11px;
+    white-space: normal;
+  }
+
+  .table .heatCell {
+    margin: 0 1px;
+    font-size: 11px;
+  }
+}
+
+/* The smallest phones: a pick's name instead of the face beside it. */
+@media (max-width: 359.98px) {
+  .table[data-pairs="true"] [data-face] {
+    display: none;
+  }
+
+  .table .playerMeta {
+    font-size: 9px;
   }
 }

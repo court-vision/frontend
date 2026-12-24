@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { TeamLogo } from "@/components/desk/TeamLogo";
 import { usePlayerNewsQuery } from "@/hooks/usePlayerNews";
+import { usePhone } from "@/hooks/usePhone";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import { kindLabel, newsAge, newsStories } from "@/lib/player-news";
 import { averageLine, dow, fmtDelta, fmtPct, fmtStat, gameFocus, monthDay, deltaSign, type Focus, type StatLine, type Window } from "@/lib/scout";
@@ -100,6 +101,7 @@ export function Glance(props: GlanceProps) {
   const games = useMemo(() => gamesIn(logs, start, end), [logs, start, end]); // oldest first
   const line = useMemo(() => averageLine(games), [games]);
   const [hover, setHover] = useState<string | null>(null);
+  const phone = usePhone();
   const shown = games.find((x) => keyOf(x) === hover) ?? games[games.length - 1] ?? null;
   const openGame = (x: GameLog) => open(gameFocus(x.date, x.game_id, x.home === false ? team ?? "" : x.opponent ?? "", x.home === false ? x.opponent ?? "" : team ?? ""));
   const fromText = monthDay(dayAt(first, start));
@@ -359,7 +361,7 @@ export function Glance(props: GlanceProps) {
                 <thead>
                   <tr>
                     <th className={g.text}>DATE</th>
-                    <th className={g.text}>OPP</th>
+                    {phone ? null : <th className={g.text}>OPP</th>}
                     <th>MIN</th>
                     <th>PTS</th>
                     <th>REB</th>
@@ -368,14 +370,29 @@ export function Glance(props: GlanceProps) {
                     <th>BLK</th>
                     <th>TO</th>
                     <th>3PM</th>
-                    <th>FG</th>
-                    <th>FT</th>
+                    <th>
+                      FG
+                      {phone ? <span className={g.under}>FT</span> : null}
+                    </th>
+                    {phone ? null : <th>FT</th>}
                     <th>FPTS</th>
                   </tr>
                 </thead>
                 <tbody>
                   {[...games].reverse().map((x) => {
                     const r = gameResult(x);
+                    const opponent = (
+                      <>
+                        <span className={g.muted}>{where(x)}</span> {x.opponent}
+                      </>
+                    );
+                    const result = r ? (
+                      <span className={g.res} data-won={r.won}>
+                        {r.won ? "W" : "L"}
+                        {phone ? null : ` ${r.us}-${r.them}`}
+                      </span>
+                    ) : null;
+                    const free = `${x.ftm}/${x.fta}`;
                     return (
                       <tr key={keyOf(x)} data-on={hover === keyOf(x)} onMouseEnter={() => setHover(keyOf(x))} onMouseLeave={() => setHover(null)} onClick={() => openGame(x)}>
                         <td className={g.text}>
@@ -383,15 +400,19 @@ export function Glance(props: GlanceProps) {
                           <button type="button" className={g.rowOpen} aria-label={`Open ${monthDay(x.date)} ${where(x)} ${x.opponent ?? ""}`.trim()} onClick={(e) => { e.stopPropagation(); openGame(x); }} onFocus={() => setHover(keyOf(x))} onBlur={() => setHover(null)}>
                             {monthDay(x.date)}
                           </button>
-                        </td>
-                        <td className={g.text}>
-                          <span className={g.muted}>{where(x)}</span> {x.opponent}
-                          {r ? (
-                            <span className={g.res} data-won={r.won}>
-                              {r.won ? "W" : "L"} {r.us}-{r.them}
-                            </span>
+                          {phone ? (
+                            <>
+                              {result}
+                              <span className={g.under}>{opponent}</span>
+                            </>
                           ) : null}
                         </td>
+                        {phone ? null : (
+                          <td className={g.text}>
+                            {opponent}
+                            {result}
+                          </td>
+                        )}
                         <td>{x.min}</td>
                         <td>{x.pts}</td>
                         <td>{x.reb}</td>
@@ -402,10 +423,9 @@ export function Glance(props: GlanceProps) {
                         <td>{x.fg3m}</td>
                         <td>
                           {x.fgm}/{x.fga}
+                          {phone ? <span className={g.under}>{free}</span> : null}
                         </td>
-                        <td>
-                          {x.ftm}/{x.fta}
-                        </td>
+                        {phone ? null : <td>{free}</td>}
                         <td className={g.fpts}>{x.fpts.toFixed(1)}</td>
                       </tr>
                     );

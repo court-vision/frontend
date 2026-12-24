@@ -305,7 +305,7 @@ export function Tiers({ rows, starters, edge }: { rows: TierRow[]; starters: num
                 ) : null}
                 <tr className={r.player?.player_id != null ? dk.playerRow : undefined} onClick={open(r.player?.player_id)}>
                   <td className={`${s.l} ${s.dim}`}>{r.tier}</td>
-                  <td className={s.l}>
+                  <td className={`${s.l} ${s.whoCol}`}>
                     {r.player ? (
                       <span className={s.playerCell} title={`${r.player.name}${r.player.nba_team ? ` · ${r.player.nba_team}` : ""} · ${r.player.games.toFixed(1)} of ${r.player.team_games} games`}>
                         <PlayerLink nbaId={r.player.player_id} className={s.pname}>
@@ -362,7 +362,7 @@ function LineRow({ p, line }: { p: LinePlayerValue; line: number | null }) {
   const open = usePlayerRow();
   return (
     <tr className={`${p.below_line ? s.belowRow : ""} ${p.player_id != null ? dk.playerRow : ""}`} onClick={open(p.player_id)}>
-      <td className={s.l}>
+      <td className={`${s.l} ${s.lineWho}`}>
         <span className={s.playerCell} title={`${p.name}${p.nba_team ? ` · ${p.nba_team}` : ""}${p.protected ? " · protected: never dropped or streamed" : ""}`}>
           <PlayerLink nbaId={p.player_id} className={s.pname}>
             {shortName(p.name)}

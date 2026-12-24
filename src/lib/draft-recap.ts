@@ -177,6 +177,22 @@ export function pickColumnsFor(meta: RecapMeta | null): PickColumn[] {
   return [...basePickColumns(meta), ...tailColumns(meta)];
 }
 
+/** Which columns share a cell on a phone, the second under the first: each pair is read together anyway. */
+const PHONE_PAIRS: readonly (readonly PickSortKey[])[] = [
+  ["value", "market_value"],
+  ["cv_rank", "surplus_cv"],
+  ["market_rank", "surplus_espn"],
+  ["adp", "surplus_market"],
+  ["value_over_slot", "market_value_over_slot"],
+  ["bid", "market_value_over_bid"],
+];
+
+/** Every priced column of the pick table, two to a cell. The pick, its seat and the player have a place of their own. */
+export function pickPairsFor(meta: RecapMeta | null): PickColumn[][] {
+  const byKey = new Map(pickColumnsFor(meta).map((c) => [c.key, c]));
+  return PHONE_PAIRS.map((pair) => pair.flatMap((key) => byKey.get(key) ?? [])).filter((pair) => pair.length > 0);
+}
+
 // ---- seats ---------------------------------------------------------------------
 
 /** Seats carry no team names on the wire, so a seat is its slot — and "you" when it is. */

@@ -11,6 +11,7 @@ import {
   pickColumnsFor,
   pickLabel,
   pickNaturalDirection,
+  pickPairsFor,
   pickSourceGlyph,
   positionLabel,
   rankTone,
@@ -192,6 +193,26 @@ describe("pickColumnsFor", () => {
     expect(roto?.title).toContain("categories-board");
     const std = pickColumnsFor(meta()).find((c) => c.key === "market_value_over_slot");
     expect(std?.title).toContain("points-board");
+  });
+});
+
+describe("pickPairsFor", () => {
+  // What a phone's row says outside the pairs: the pick's number, and under the name his team and the seat.
+  const beside = ["overall_pick", "round", "slot", "player_name", "team"];
+
+  test("a phone's cells hold every priced column once, two to a cell, whichever way the draft ran", () => {
+    for (const m of [meta(), meta({ draft_type: "auction" }), null]) {
+      const pairs = pickPairsFor(m).map((pair) => pair.map((c) => c.key));
+      expect(pairs.every((pair) => pair.length === 2)).toBe(true);
+      const priced = pickColumnsFor(m).map((c) => c.key).filter((key) => !beside.includes(key));
+      expect(pairs.flat().sort()).toEqual([...priced].sort());
+    }
+  });
+
+  test("a rank stands over how far from it he went", () => {
+    const pairs = pickPairsFor(meta()).map((pair) => pair.map((c) => c.key));
+    expect(pairs).toContainEqual(["market_rank", "surplus_espn"]);
+    expect(pairs).toContainEqual(["cv_rank", "surplus_cv"]);
   });
 });
 
