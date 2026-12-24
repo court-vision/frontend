@@ -338,9 +338,10 @@ function PickTable({ recap, seatFilter, onClearFilter }: { recap: DraftRecapResu
     return sortPicks(filtered, sort.key, sort.dir);
   }, [recap.picks, seatFilter, sort]);
   const phone = usePhone();
-  // A phone: the pick, the player, then two prices to a cell, so every column is there without sliding sideways.
+  // A phone: the pick over its round, the player, then two prices to a cell, so every column is there without sliding sideways.
   const pairs = useMemo(() => pickPairsFor(recap.meta), [recap.meta]);
-  const lead = columns.filter((c) => c.key === "overall_pick" || c.key === "player_name");
+  const number = columns.filter((c) => c.key === "overall_pick" || c.key === "round");
+  const player = columns.filter((c) => c.key === "player_name");
   const template = phone ? `36px minmax(0, 1fr) repeat(${pairs.length - 1}, 40px) 48px` : columns.map(widthOf).join(" ");
   const gradedBy = recap.meta?.graded_by ?? null;
   const toggle = (key: PickSortKey) => setSort((x) => (x.key === key ? { key, dir: x.dir === "asc" ? "desc" : "asc" } : { key, dir: pickNaturalDirection(key) }));
@@ -365,7 +366,8 @@ function PickTable({ recap, seatFilter, onClearFilter }: { recap: DraftRecapResu
         <div className={s.tableHead} style={{ gridTemplateColumns: template }}>
           {phone ? (
             <>
-              {lead.map(head)}
+              <span className={s.pair}>{number.map(head)}</span>
+              {player.map(head)}
               {pairs.map((pair) => (
                 <span key={pair[0].key} className={s.pair}>
                   {pair.map(head)}
@@ -382,7 +384,8 @@ function PickTable({ recap, seatFilter, onClearFilter }: { recap: DraftRecapResu
             <div key={p.overall_pick} className={s.tableRow} style={{ gridTemplateColumns: template }} data-me={p.by_me}>
               {phone ? (
                 <>
-                  {lead.map(cell)}
+                  <span className={s.pair}>{number.map(cell)}</span>
+                  {player.map(cell)}
                   {pairs.map((pair) => (
                     <span key={pair[0].key} className={s.pair}>
                       {pair.map(cell)}
@@ -433,7 +436,7 @@ function PickCell({ column, pick, graded, marks, phone }: { column: PickColumn; 
             <span className={s.playerText}>
               {name}
               <span className={s.playerMeta}>
-                {[pick.team, pick.by_me ? "You" : pick.slot != null ? `Seat ${pick.slot}` : null].filter(Boolean).join(" · ")}
+                {[pick.team, pick.by_me ? "You" : pick.slot != null ? `S${pick.slot}` : null].filter(Boolean).join(" · ")}
                 {mark}
               </span>
             </span>
