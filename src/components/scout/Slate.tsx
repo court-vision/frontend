@@ -10,8 +10,9 @@ import { useNBATeamLiveGameQuery } from "@/hooks/useNBATeam";
 import { apiClient } from "@/lib/api";
 import { userMessage } from "@/lib/api-error";
 import { BY_FPTS, sortLines, type BoxCol, type BoxSort } from "@/lib/box-sort";
-import { addDays, clockText, dayName, dow, favoured, gameFocus, gameState, gameStatusText, monthDay, nearestTime, periodName, teamInfo, tipText, type Focus } from "@/lib/scout";
+import { addDays, clockText, dayName, dow, favoured, gameFocus, gameState, gameStatusText, monthDay, nearestTime, periodName, shortNames, teamInfo, tipText, type Focus } from "@/lib/scout";
 import { etInstant, zoneName } from "@/lib/local-time";
+import { usePhone } from "@/hooks/usePhone";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import type { GameDetailData, GameInfo, GameScoreSnapshot, InjuredPlayer, NBATeamLiveGameData } from "@/types/games";
 import type { LivePlayerData } from "@/types/live";
@@ -629,22 +630,27 @@ function Floor({ game, lines, open, unplaced }: { game: GameInfo; lines: SheetVi
 }
 
 function LineTable({ rows, open, sort, onSort }: { rows: BoxLine[]; open: (f: Focus) => void; sort: BoxSort; onSort: (sort: BoxSort) => void }) {
+  const phone = usePhone();
   const sorted = useMemo(() => sortLines(rows, sort), [rows, sort]);
+  const names = useMemo(() => {
+    const whole = sorted.map((p) => p.player_name);
+    return phone ? shortNames(whole) : whole;
+  }, [sorted, phone]);
   if (rows.length === 0) return <div className={s.blockEmpty}>No lines.</div>;
   return (
-    <table className={s.table}>
+    <table className={`${s.table} ${s.lineTable}`}>
       <thead>
         <tr>
           <BoxHeads cols={GAME_COLS} sort={sort} onSort={onSort} />
         </tr>
       </thead>
       <tbody>
-        {sorted.map((p) => (
+        {sorted.map((p, i) => (
           <tr key={p.player_id} className={s.click} onClick={() => open({ kind: "player", id: p.player_id })}>
             <td className={s.text}>
               <span className={s.inline}>
                 <Headshot nbaId={p.player_id} name={p.player_name} size={20} />
-                {p.player_name}
+                <span className={s.rowName}>{names[i]}</span>
               </span>
             </td>
             <td>{p.min}</td>

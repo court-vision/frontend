@@ -38,6 +38,7 @@ import {
   scoredBy,
   scoringWarning,
   shortName,
+  shortNames,
   slateDates,
   splitLines,
   standings,
@@ -358,6 +359,10 @@ describe("names", () => {
     expect(shortName("Nikola Jokić")).toBe("N. Jokić");
     expect(shortName("Jaren Jackson Jr.")).toBe("J. Jackson");
     expect(shortName("Nenê")).toBe("Nenê");
+  });
+
+  test("names in one list stay whole where their short forms would read the same", () => {
+    expect(shortNames(["Jalen Williams", "Chet Holmgren", "Jaylin Williams"])).toEqual(["Jalen Williams", "C. Holmgren", "Jaylin Williams"]);
   });
 });
 

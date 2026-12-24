@@ -2017,6 +2017,39 @@
   flex-basis: 100%;
 }
 
+/* A phone: nothing on the game sheet slides sideways. A line shows every number, and its name takes the width they leave. */
+@media (max-width: 767.98px) {
+  .side {
+    flex-basis: 100%;
+    overflow: visible;
+  }
+
+  .lineTable th,
+  .lineTable td {
+    padding: 0 3px;
+  }
+
+  .lineTable th {
+    letter-spacing: 0.02em;
+  }
+
+  .lineTable td:first-child {
+    width: 100%;
+    max-width: 0;
+  }
+
+  .lineTable .inline {
+    max-width: 100%;
+  }
+}
+
+/* The smallest phones: the name instead of the face beside it. */
+@media (max-width: 359.98px) {
+  .lineTable [data-face] {
+    display: none;
+  }
+}
+
 /* the nights ahead */
 
 .aheadList {
