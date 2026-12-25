@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { useAuth } from "@clerk/nextjs";
 import { teamsKeys } from "@/hooks/useTeams";
 import { ask } from "@/lib/api";
 import { overviewPollMs } from "@/lib/home";
+import { useViewer } from "@/lib/viewer";
 import type { TeamsOverviewData } from "@/types/team-overview";
 
 export const overviewKeys = {
@@ -22,7 +22,7 @@ export const overviewKeys = {
  * within the hour, every 5 minutes otherwise, and again when the tab comes back.
  */
 export function useTeamsOverviewQuery() {
-  const { getToken, isSignedIn, userId } = useAuth();
+  const { getToken, isSignedIn, userId } = useViewer();
   return useQuery<TeamsOverviewData>({
     queryKey: overviewKeys.mine(userId),
     queryFn: ({ signal }) => ask("GET /v1/internal/teams/overview", { getToken, signal }),

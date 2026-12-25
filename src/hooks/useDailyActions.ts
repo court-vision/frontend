@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { useAuth } from "@clerk/nextjs";
 import { ask } from "@/lib/api";
 import { lineupKeys } from "@/hooks/useLineupEditor";
 import { shareActions } from "@/lib/lineup-sharing";
+import { useViewer } from "@/lib/viewer";
 import { actionsPollMs } from "@/lib/week-polling";
 import type { DailyActionsData } from "@/types/daily-actions";
 import type { LineupState } from "@/types/lineup-editor";
@@ -23,7 +23,7 @@ export function useDailyActionsQuery(
   provider: FantasyProvider | null | undefined,
   opts: { enabled?: boolean; board?: LineupState | null } = {}
 ) {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn } = useViewer();
   const board = opts.board ?? null;
   return useQuery<DailyActionsData>({
     queryKey: lineupKeys.actions(teamId!),

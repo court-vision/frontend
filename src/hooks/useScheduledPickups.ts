@@ -1,14 +1,14 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 import { ask, call } from "@/lib/api";
-import { SCHEDULED_PICKUP_DUPLICATE, SCHEDULED_PICKUP_INVALID, toApiError, userMessage } from "@/lib/api-error";
+import { SCHEDULED_PICKUP_DUPLICATE, SCHEDULED_PICKUP_INVALID, needsAccount, toApiError, userMessage } from "@/lib/api-error";
 import { unwrapWithMessage } from "@/lib/http";
 import { cancelRefusal } from "@/lib/pickups";
 import { lineupKeys } from "@/hooks/useLineupEditor";
 import { matchupKeys } from "@/hooks/useMatchup";
 import { teamDeskKeys } from "@/hooks/useTeamDesk";
+import { useViewer } from "@/lib/viewer";
 import type { ScheduledPickup, ScheduledPickupList, SchedulePickupRequest } from "@/types/scheduled-pickup";
 
 export const pickupKeys = {
@@ -27,7 +27,7 @@ export function useScheduledPickupsQuery(
   teamId: number | null,
   opts: { enabled?: boolean } = {}
 ): { data: ScheduledPickupList } {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn } = useViewer();
   const queryClient = useQueryClient();
   const query = useQuery<ScheduledPickupList>({
     queryKey: pickupKeys.team(teamId!),
@@ -73,7 +73,7 @@ export function invalidateRoster(queryClient: ReturnType<typeof useQueryClient>,
  */
 export function useSchedulePickupMutation(teamId: number) {
   const queryClient = useQueryClient();
-  const { getToken } = useAuth();
+  const { getToken } = useViewer();
   return useMutation<{ data: ScheduledPickup; message: string }, Error, SchedulePickupRequest>({
     mutationKey: ["pickups", "schedule", teamId],
     mutationFn: async (body) =>
@@ -89,6 +89,7 @@ export function useSchedulePickupMutation(teamId: number) {
       toast.success(message);
     },
     onError: (error) => {
+      if (needsAccount(error)) return;
       // A duplicate is one the list doesn't show yet, and a request that got no
       // answer may have been stored: either way the lane must show what will run.
       queryClient.invalidateQueries({ queryKey: pickupKeys.team(teamId) });
@@ -106,7 +107,7 @@ export function useSchedulePickupMutation(teamId: number) {
  */
 export function useCancelPickupMutation(teamId: number) {
   const queryClient = useQueryClient();
-  const { getToken } = useAuth();
+  const { getToken } = useViewer();
   return useMutation<ScheduledPickup, Error, number>({
     mutationKey: ["pickups", "cancel", teamId],
     mutationFn: (pickupId) =>

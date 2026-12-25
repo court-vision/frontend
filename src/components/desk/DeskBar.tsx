@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useUser } from "@clerk/nextjs";
 import { Braces, Search, Sparkles, UserRound } from "lucide-react";
 import { LogoMark, Wordmark } from "@/components/brand/Logo";
+import { GuestMenu } from "@/components/guest/GuestMenu";
+import { useViewer } from "@/lib/viewer";
 import { BarTrim, SnowYard, StringLights, useChristmas } from "./Christmas";
 import { PaletteBar } from "./CommandPalette";
 import { CrustLeaves } from "./FallLeaves";
@@ -51,6 +53,7 @@ export function DeskBar({ desk, demo = false, children, right, onRefresh }: Desk
   const openPalette = usePalette((s) => s.setOpen);
   const leaves = useDeskTheme((s) => themeLeaves(s.theme));
   const christmas = useChristmas();
+  const { guest } = useViewer();
   return (
     <>
       <header className={dk.bar} data-desk-bar="" data-palette={paletteOpen ? "" : undefined}>
@@ -105,7 +108,7 @@ export function DeskBar({ desk, demo = false, children, right, onRefresh }: Desk
           </button>
         )}
         {/* After the scrolling row, not in it, so a phone always shows it; on a wide screen it stands where it did. */}
-        <AccountDoor desk={desk} demo={demo} />
+        {guest && !demo ? <GuestMenu /> : <AccountDoor desk={desk} demo={demo} />}
       </header>
       <PhoneTabs desk={desk} demo={demo} />
     </>

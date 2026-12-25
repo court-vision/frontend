@@ -1,12 +1,12 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 import { ask, call } from "@/lib/api";
-import { STREAM_LANE_EXISTS, STREAM_LANE_INVALID, STREAM_LANE_LIMIT, toApiError, userMessage } from "@/lib/api-error";
+import { STREAM_LANE_EXISTS, STREAM_LANE_INVALID, STREAM_LANE_LIMIT, needsAccount, toApiError, userMessage } from "@/lib/api-error";
 import { invalidateRoster, pickupKeys } from "@/hooks/useScheduledPickups";
 import { unwrapWithMessage } from "@/lib/http";
 import { laneMarks, laneMovedRoster, type LaneMarks } from "@/lib/lanes";
+import { useViewer } from "@/lib/viewer";
 import type { StreamLane, StreamLaneList, StreamLaneStartRequest, StreamLaneUpdateRequest } from "@/types/stream-lane";
 
 export const laneKeys = {
@@ -24,7 +24,7 @@ const EMPTY: StreamLaneList = { open: [], recent: [] };
  * roster.
  */
 export function useStreamLanesQuery(teamId: number | null): { data: StreamLaneList } {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn } = useViewer();
   const queryClient = useQueryClient();
   const query = useQuery<StreamLaneList>({
     queryKey: laneKeys.team(teamId!),
@@ -74,7 +74,7 @@ function putLane(prev: StreamLaneList | undefined, lane: StreamLane): StreamLane
  */
 export function useStartStreamLaneMutation(teamId: number) {
   const queryClient = useQueryClient();
-  const { getToken } = useAuth();
+  const { getToken } = useViewer();
   return useMutation<{ data: StreamLane; message: string }, Error, StreamLaneStartRequest>({
     mutationKey: ["streamLanes", "start", teamId],
     mutationFn: async (body) =>
@@ -86,6 +86,7 @@ export function useStartStreamLaneMutation(teamId: number) {
       toast.success(message);
     },
     onError: (error) => {
+      if (needsAccount(error)) return;
       queryClient.invalidateQueries({ queryKey: laneKeys.team(teamId) });
       const err = toApiError(error);
       if (err.code === STREAM_LANE_INVALID || err.code === STREAM_LANE_EXISTS || err.code === STREAM_LANE_LIMIT) return;
@@ -97,7 +98,7 @@ export function useStartStreamLaneMutation(teamId: number) {
 /** Pause, resume or change the notify mode; refusals are toasts (the lane row has no form). */
 export function useUpdateStreamLaneMutation(teamId: number) {
   const queryClient = useQueryClient();
-  const { getToken } = useAuth();
+  const { getToken } = useViewer();
   return useMutation<{ data: StreamLane; message: string }, Error, { laneId: number; body: StreamLaneUpdateRequest }>({
     mutationKey: ["streamLanes", "update", teamId],
     mutationFn: async ({ laneId, body }) => {
@@ -121,7 +122,7 @@ export function useUpdateStreamLaneMutation(teamId: number) {
 /** Stop a lane; its pending pickup is cancelled with it, so the pickups are read again. */
 export function useStopStreamLaneMutation(teamId: number) {
   const queryClient = useQueryClient();
-  const { getToken } = useAuth();
+  const { getToken } = useViewer();
   return useMutation<{ data: StreamLane; message: string }, Error, number>({
     mutationKey: ["streamLanes", "stop", teamId],
     mutationFn: async (laneId) => {

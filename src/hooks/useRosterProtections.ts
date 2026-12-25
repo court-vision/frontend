@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 import { ask, call } from "@/lib/api";
-import { userMessage } from "@/lib/api-error";
+import { needsAccount, userMessage } from "@/lib/api-error";
 import { unwrapWithMessage } from "@/lib/http";
 import { lineupKeys } from "@/hooks/useLineupEditor";
 import { pickupKeys } from "@/hooks/useScheduledPickups";
 import { laneKeys } from "@/hooks/useStreamLanes";
 import { teamDeskKeys } from "@/hooks/useTeamDesk";
+import { useViewer } from "@/lib/viewer";
 import type { RosterProtections } from "@/types/roster-protection";
 
 export const protectionKeys = {
@@ -24,7 +24,7 @@ const EMPTY: RosterProtections = { players: [], cancelled: [], not_cancelled: []
  * focus, not polled.
  */
 export function useRosterProtectionsQuery(teamId: number | null): { data: RosterProtections } {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn } = useViewer();
   const query = useQuery<RosterProtections>({
     queryKey: protectionKeys.team(teamId!),
     queryFn: ({ signal }) => ask("GET /v1/internal/teams/{team_id}/protections", { getToken, signal, path: { team_id: teamId! } }, EMPTY),
@@ -58,7 +58,7 @@ export function invalidateProtected(queryClient: QueryClient, teamId: number, li
  */
 export function useSetProtectionMutation(teamId: number) {
   const queryClient = useQueryClient();
-  const { getToken } = useAuth();
+  const { getToken } = useViewer();
   return useMutation<{ data: RosterProtections; message: string }, Error, { playerId: number; on: boolean }>({
     mutationKey: ["rosterProtections", "set", teamId],
     mutationFn: async ({ playerId, on }) => {
@@ -75,6 +75,7 @@ export function useSetProtectionMutation(teamId: number) {
       invalidateProtected(queryClient, teamId, !on);
     },
     onError: (err, { on }) => {
+      if (needsAccount(err)) return;
       toast.error(userMessage(err, on ? "Couldn't protect him" : "Couldn't unprotect him"));
       void queryClient.invalidateQueries({ queryKey: protectionKeys.team(teamId) });
     },

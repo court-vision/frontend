@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useAuth } from "@clerk/nextjs";
 import { keepPreviousData, useQuery, type QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { matchupKeys, usePastWeeksQuery } from "@/hooks/useMatchup";
@@ -11,6 +10,7 @@ import { useClearHoldMutation, useTeamHoldsQuery } from "@/hooks/useTeamHolds";
 import { useRosterProtectionsQuery, useSetProtectionMutation } from "@/hooks/useRosterProtections";
 import { useAiCheckinsQuery } from "@/hooks/useAi";
 import { autopilotLive } from "@/lib/ai-autonomy";
+import { useViewer } from "@/lib/viewer";
 import type { TeamHold } from "@/types/team-hold";
 import {
   useStartStreamLaneMutation,
@@ -133,7 +133,7 @@ export interface TerminalData extends RosterWrites {
   /** The hold being cleared, while that request is out. */
   clearingHold: number | null;
   /** Protect or unprotect him. Protecting cancels the pickups dropping him and stops the lanes on his spot. */
-  setProtected: (playerId: number, on: boolean) => void;
+  setProtected: (playerId: number, on: boolean) => Promise<"ok" | "refused">;
   /** The player being protected or unprotected, while that request is out. */
   protecting: number | null;
   /** Today's moves (ESPN teams); null where there are none to read. */
@@ -220,7 +220,7 @@ function pastData(base: TerminalData, desk: WeekDesk, watch: readonly QueryKey[]
     clearHold: () => {},
     clearingHold: null,
     protectedIds: NO_PROTECTED,
-    setProtected: () => {},
+    setProtected: refused,
     protecting: null,
     actions: null,
     past: { final, onBack },
@@ -327,7 +327,7 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
             ...pickups.filter((p) => p.drop?.player_id === player && p.lane_id == null).map((p) => `the pickup of ${p.add.name}`),
           ]
         : [];
-      void send(
+      return send(
         { do: on ? "protect" : "unprotect", player },
         on ? `Protected ${name}${gone.length ? `; cancelled ${gone.join(" and ")}` : ""}` : `${name} is no longer protected`
       );
@@ -441,7 +441,7 @@ const START_PROVIDER: AddStart = { step: "provider" };
 const LOADING = { status: "loading", message: null } as const;
 
 /** A team's desk: the week under way, or a finished one. */
-const teamIo = (getToken: ReturnType<typeof useAuth>["getToken"], teamId: number, period?: number): DeskIo => ({
+const teamIo = (getToken: ReturnType<typeof useViewer>["getToken"], teamId: number, period?: number): DeskIo => ({
   key: period != null ? matchupKeys.pastDesk(teamId, period) : matchupKeys.desk(teamId),
   still: period != null,
   desk: (body, signal) =>
@@ -460,7 +460,7 @@ function replaceSearch(search: URLSearchParams) {
 }
 
 function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
-  const { isLoaded, isSignedIn, getToken } = useAuth();
+  const { isLoaded, isSignedIn, getToken } = useViewer();
   const pathname = usePathname();
   const router = useRouter();
   const selected = useSelectedTeam();
@@ -574,7 +574,6 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
 
   const cancelMutate = pickupCancel.mutate;
   const clearHoldMutate = holdClear.mutate;
-  const protectMutate = protect.mutate;
   const planLane = useCallback(
     async (playerId: number) => {
       if (teamId == null) throw new Error("No team");
@@ -610,6 +609,19 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
       }
     },
     [stopLaneAsync]
+  );
+
+  const protectAsync = protect.mutateAsync;
+  const setProtected = useCallback(
+    async (playerId: number, on: boolean) => {
+      try {
+        await protectAsync({ playerId, on });
+        return "ok" as const;
+      } catch {
+        return "refused" as const;
+      }
+    },
+    [protectAsync]
   );
 
   const connectionData = connections.data;
@@ -719,7 +731,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     holds: holds.data.holds,
     clearHold: (holdId) => clearHoldMutate(holdId),
     clearingHold: holdClear.isPending ? holdClear.variables ?? null : null,
-    setProtected: (playerId, on) => protectMutate({ playerId, on }),
+    setProtected,
     protecting: protect.isPending ? protect.variables?.playerId ?? null : null,
     actions:
       selected.provider === "espn"

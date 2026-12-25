@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@clerk/nextjs";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import type { Reread } from "@/components/desk/RefreshButton";
 import { ACCOUNT_DESK, TEAM_DESK } from "@/components/desk/routes";
 import { SegRail } from "@/components/desk/SegRail";
 import { TeamSwitch, type DeskTeam } from "@/components/desk/TeamSwitch";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
+import { SignedOut } from "@/components/guest/SignedOut";
 import { useSelectedTeam } from "@/hooks/useSelectedTeam";
 import { useLeagueProjectionsQuery, useLeagueTradesQuery, useLeagueValuesQuery, useStreamingLineQuery } from "@/hooks/useTeamDesk";
 import { teamName, teamTag } from "@/lib/account";
@@ -28,6 +28,7 @@ import {
   windowFromParam,
 } from "@/lib/team-desk";
 import type { TeamDemo } from "@/lib/team-desk-demo";
+import { useViewer } from "@/lib/viewer";
 import { useUIStore } from "@/stores/useUIStore";
 import { toScoringFormat } from "@/types/scoring";
 import type { LeagueProjectionData, LeagueTradesData, LeagueValuesData, StreamingLineData, ValueWindowKey } from "@/types/team-desk";
@@ -98,7 +99,7 @@ function pickedPartner(pick: PartnerPickState | null, teamId: number | null, p: 
 }
 
 function useLiveTeam(window: ValueWindowKey, pick: PartnerPickState | null): TeamModel {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn } = useViewer();
   const selected = useSelectedTeam();
   const setSelectedTeam = useUIStore((st) => st.setSelectedTeam);
   const teams = useMemo<DeskTeam[]>(() => selected.teams.map((t) => ({ id: t.team_id, name: teamName(t), tag: teamTag(t) })), [selected.teams]);
@@ -302,14 +303,11 @@ function TeamDesk({ model, window, onWindow, onPick }: { model: TeamModel } & De
   let body: React.ReactNode;
   if (model.status === "signed-out") {
     body = (
-      <Hero title="Sign in to test your team" sub="Your team against every other roster in its league, projected the same way: your weeks, where your points come from, your roster by tier and the streaming line.">
-        <Link href={`/sign-in?redirect_url=${encodeURIComponent(TEAM_DESK)}`} className={`${dk.btn} ${dk.btnPrimary}`}>
-          Sign in
-        </Link>
-        <Link href={`${TEAM_DESK}?demo`} className={dk.btn}>
-          See the demo
-        </Link>
-      </Hero>
+      <SignedOut
+        title="Test your team"
+        sub="Your team against every other roster in its league, projected the same way: your weeks, where your points come from, your roster by tier and the streaming line."
+        desk={TEAM_DESK}
+      />
     );
   } else if (model.status === "error") {
     body = <Hero title="Your teams could not be read" sub={model.message ?? "Try again in a moment."} />;
