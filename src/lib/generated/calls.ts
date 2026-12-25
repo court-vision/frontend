@@ -946,9 +946,8 @@ export const getTerminalLog = /* @__PURE__ */ caller("GET /v1/internal/terminal/
 export const getTerminalMacro = /* @__PURE__ */ caller("GET /v1/internal/terminal/{team_id}/macros/{name}");
 
 /**
- * The score and the projected finish, a category league's categories and record, the chance to win
- * (`chance`, null when it can't be told) and one day spot against spot (`day`; today without one).
- * `age` is how many seconds ago the scores were read.
+ * The score and the projected finish, a category league's categories and record, the chance to win,
+ * and one day spot against spot (`day`; today without one).
  */
 export const getTerminalMatchup = /* @__PURE__ */ caller("GET /v1/internal/terminal/{team_id}/matchup");
 

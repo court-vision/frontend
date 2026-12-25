@@ -183,11 +183,11 @@ async function perform(kind: string, a: Record<string, unknown>, deps: HostDeps)
     case "terminal":
       return terminalRead(a, deps);
     case "overview":
-      return (await getTeamsOverview({ getToken })).teams;
+      return getTeamsOverview({ getToken });
     case "stats":
       return a.nbaId != null ? readPlayerStats(a.nbaId as number, "nba") : readPlayerStats(a.espnId as number, "espn");
     case "search":
-      return (await searchPlayers({ query: { q: a.q as string, limit: (a.limit as number | undefined) ?? 12 } })).players;
+      return searchPlayers({ query: { q: a.q as string, limit: (a.limit as number | undefined) ?? 12 } });
     case "dime_new":
       return { id: (await createConversation({ getToken, body: { team_id: a.teamId as number | null } })).id };
     case "dime_turn":
