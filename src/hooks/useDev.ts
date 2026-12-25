@@ -6,7 +6,7 @@ import type { HealthBody } from "@/lib/health";
 import { fetchJson } from "@/lib/http";
 import type { OpenApiDoc } from "@/lib/openapi";
 import { deleteTables, getSchema, getTableData, getTables, runVisualQuery, savedTables, saveTable } from "@/lib/sqlmateClient";
-import type { QueryRequest, QueryResponse, SaveTableRequest, SchemaTable } from "@/types/sqlmate";
+import type { QueryRequest, QueryResponse, SaveTableRequest, SchemaTable, UserTable } from "@/types/sqlmate";
 
 /**
  * The developer desk's queries: the live OpenAPI document, the raw health
@@ -113,7 +113,11 @@ export function useDeleteTablesMutation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (names: string[]) => deleteTables((await getToken()) ?? "", names),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: devKeys.tables }),
+    // A deleted table leaves the list at once: until the list is read again, its row would offer to put it on the canvas.
+    onSuccess: ({ deleted_tables: gone }) => {
+      qc.setQueriesData<UserTable[]>({ queryKey: devKeys.tables }, (list) => list?.filter((t) => !gone?.includes(t.table_name)));
+      void qc.invalidateQueries({ queryKey: devKeys.tables });
+    },
     meta: { toast: false },
   });
 }
