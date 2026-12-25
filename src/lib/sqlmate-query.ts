@@ -3,7 +3,7 @@
  * filters, ordering and a limit, and the `POST /v1/sqlmate/query` request it
  * becomes. SQLMate joins the tables itself along foreign keys. Pure.
  */
-import type { QueryRequest, SchemaTable, Table, UserTable } from "@/types/sqlmate";
+import type { QueryRequest, SchemaColumn, SchemaTable, Table, UserTable } from "@/types/sqlmate";
 
 export const OPERATORS = ["=", "!=", "<", "<=", ">", ">=", "LIKE", "SUBSTRING", "PREFIX", "SUFFIX"] as const;
 export type Operator = (typeof OPERATORS)[number];
@@ -112,6 +112,16 @@ export function removeTable(canvas: Canvas, table: string): Canvas {
     constraints: canvas.constraints.filter((c) => c.table !== table),
     order: canvas.order.filter((o) => o.table !== table),
   };
+}
+
+/**
+ * The canvas with only those saved tables that are in `saved`, with the columns they have there. The canvas outlives
+ * them in the browser: one may since have been deleted, saved again as something else, or belong to another account.
+ */
+export function keepSaved(canvas: Canvas, saved: readonly UserTable[]): Canvas {
+  const shape = (columns: readonly SchemaColumn[]) => JSON.stringify(columns.map((c) => [c.name, c.type]));
+  const gone = canvas.tables.filter((t) => t.savedAs && !saved.some((own) => own.table === t.table && shape(own.columns) === shape(t.columns)));
+  return gone.reduce((c, t) => removeTable(c, t.table), canvas);
 }
 
 function mapColumn(canvas: Canvas, table: string, column: string, fn: (c: CanvasColumn) => CanvasColumn): Canvas {

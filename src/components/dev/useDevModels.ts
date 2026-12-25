@@ -125,6 +125,8 @@ export interface QueryModel {
   remove: (names: string[]) => Promise<void>;
 }
 
+const NONE: UserTable[] = [];
+
 export function useLiveQuery(): QueryModel {
   const { isSignedIn } = useAuth();
   const schema = useSqlmateSchemaQuery();
@@ -147,7 +149,7 @@ export function useLiveQuery(): QueryModel {
     reloadSchema: useCallback(() => void refetchSchema(), [refetchSchema]),
     run: useCallback((req: QueryRequest) => runAsync(req), [runAsync]),
     running: run.isPending,
-    saved: saved.data ?? [],
+    saved: saved.data ?? NONE,
     savedLoading: saved.isLoading,
     savedError: saved.error ? saved.error.message || "Your saved tables could not be read" : null,
     openSaved: setSavedOpen,

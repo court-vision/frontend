@@ -264,6 +264,9 @@ function aggregate(type: string, values: unknown[]): unknown {
 
 /** A result saved in the demo, with what the canvas needs to query it again. */
 export function demoSavedTable(name: string, result: Table): UserTable {
+  const labels = result.columns.map((c) => c.toLowerCase());
+  const twice = result.columns.find((_, i) => labels.indexOf(labels[i]) < i);
+  if (twice) throw new Error(`Two columns are named ${twice}. Give one another alias, then run it again.`);
   const type = (i: number) => (result.rows.every((r) => r[i] == null || typeof r[i] === "number") ? "DECIMAL(10,2)" : "VARCHAR(255)");
   return { table_name: name, created_at: new Date().toISOString(), table: `u_demo_${name}`, columns: result.columns.map((c, i) => col(c, type(i))) };
 }
@@ -312,7 +315,7 @@ export function runDemoQuery(req: QueryRequest, saved: Record<string, Row[]> = {
     joined.push(p.table);
   }
 
-  // Columns in canvas order; aggregates collapse by the group-by columns.
+  // Columns in canvas order; a group-by column or an aggregate collapses the rows.
   const selected = parts.flatMap((p) =>
     p.attributes.map((a) => ({
       key: `${p.table}.${a.attribute}`,
@@ -322,7 +325,7 @@ export function runDemoQuery(req: QueryRequest, saved: Record<string, Row[]> = {
     }))
   );
   let out: Row[];
-  if (selected.some((s) => s.agg)) {
+  if (selected.some((s) => s.agg || s.group)) {
     const groups = new Map<string, Row[]>();
     for (const r of rows) {
       const gk = selected.filter((s) => s.group).map((s) => String(r[s.key])).join("\u0000");

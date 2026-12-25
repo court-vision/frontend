@@ -20,6 +20,7 @@ import {
   hasTable,
   isResultTable,
   isTextType,
+  keepSaved,
   matchTables,
   moveOrder,
   removeConstraint,
@@ -59,11 +60,9 @@ interface LedgerProps {
   model: QueryModel;
   canvas: Canvas;
   add: (t: SchemaTable | UserTable) => void;
-  /** Take a table off the canvas, once it is deleted. */
-  drop: (table: string) => void;
 }
 
-export function QueryLedger({ model, canvas, add, drop }: LedgerProps) {
+export function QueryLedger({ model, canvas, add }: LedgerProps) {
   const tz = useViewerZone("UTC");
   const [q, setQ] = useState("");
   const [openTables, setOpenTables] = useState<Set<string>>(new Set());
@@ -104,7 +103,7 @@ export function QueryLedger({ model, canvas, add, drop }: LedgerProps) {
                 const open = openTables.has(t.table) || !!q.trim();
                 return (
                   <div key={t.table}>
-                    <div className={`${s.tableRow} ${hasTable(canvas, t.table) ? s.tableRowOn : ""}`} role="button" tabIndex={0} onClick={() => toggle(t.table)} onKeyDown={(e) => e.key === "Enter" && toggle(t.table)}>
+                    <div className={`${s.tableRow} ${hasTable(canvas, t.table) ? s.tableRowOn : ""}`} role="button" tabIndex={0} onClick={() => toggle(t.table)} onKeyDown={pressKeys(() => toggle(t.table))}>
                       {open ? <ChevronDown size={12} className={dk.chev} /> : <ChevronRight size={12} className={dk.chev} />}
                       <span className={s.tableName}>{shortTable(t.table)}</span>
                       <AddButton on={hasTable(canvas, t.table)} add={() => add(t)} />
@@ -143,7 +142,7 @@ export function QueryLedger({ model, canvas, add, drop }: LedgerProps) {
               model.saved.map((t) => {
                 const openRows = () => model.openSaved(model.savedOpen === t.table_name ? null : t.table_name);
                 return (
-                  <div key={t.table_name} role="button" tabIndex={0} className={`${s.row} ${s.rowPlain} ${model.savedOpen === t.table_name ? s.rowOn : ""}`} onClick={openRows} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && openRows()}>
+                  <div key={t.table_name} role="button" tabIndex={0} className={`${s.row} ${s.rowPlain} ${model.savedOpen === t.table_name ? s.rowOn : ""}`} onClick={openRows} onKeyDown={pressKeys(openRows)}>
                     <span>
                       <span className={s.tableName}>{t.table_name}</span>
                       <span className={s.rowSub}>saved {stamp(t.created_at, tz)}</span>
@@ -154,7 +153,7 @@ export function QueryLedger({ model, canvas, add, drop }: LedgerProps) {
                         className={s.nodeToggle}
                         onClick={(e) => {
                           e.stopPropagation();
-                          void model.remove([t.table_name]).then(() => drop(t.table));
+                          void model.remove([t.table_name]);
                         }}
                         title="Delete this table"
                         aria-label={`Delete ${t.table_name}`}
@@ -172,6 +171,15 @@ export function QueryLedger({ model, canvas, add, drop }: LedgerProps) {
       </div>
     </>
   );
+}
+
+/** Enter and Space press a row as they would a button. A key on a button inside the row is that button's own. */
+function pressKeys(press: () => void) {
+  return (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+    e.preventDefault();
+    press();
+  };
 }
 
 function AddButton({ on, add }: { on: boolean; add: () => void }) {
@@ -493,8 +501,8 @@ function ResultGrid({ table }: { table: Table }) {
           <thead>
             <tr>
               <th className={s.rowIdx}>#</th>
-              {table.columns.map((c) => (
-                <th key={c}>{c}</th>
+              {table.columns.map((c, i) => (
+                <th key={i}>{c}</th>
               ))}
             </tr>
           </thead>
@@ -621,15 +629,14 @@ function downloadCsv(csv: string, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-/** The canvas lives in the persisted store so a page reload keeps it. */
-export function useCanvas() {
-  const canvas = useDevStore((st) => st.canvas);
+/** The canvas lives in the persisted store so a page reload keeps it; `saved` is what My tables lists. */
+export function useCanvas(saved: readonly UserTable[]) {
+  const stored = useDevStore((st) => st.canvas);
+  const canvas = useMemo(() => keepSaved(stored, saved), [stored, saved]);
   const setCanvas = useDevStore((st) => st.setCanvas);
   return {
     canvas,
     setCanvas,
     addToCanvas: (t: SchemaTable | UserTable) => setCanvas(addTable(canvas, t)),
-    // Reads the store, not this render: a delete answers after the canvas may have changed.
-    dropFromCanvas: (table: string) => setCanvas(removeTable(useDevStore.getState().canvas, table)),
   };
 }
