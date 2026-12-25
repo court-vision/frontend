@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 import { lineupKeys } from "@/hooks/useLineupEditor";
 import { useRosterTransactionMutation } from "@/hooks/useRosterTransaction";
@@ -11,6 +10,7 @@ import { ask } from "@/lib/api";
 import { ROSTER_MOVE_INVALID, toApiError, userMessage } from "@/lib/api-error";
 import { staleLineup } from "@/lib/lineup-editor";
 import { shareLineup } from "@/lib/lineup-sharing";
+import { useViewer } from "@/lib/viewer";
 import type { ApplyLineupMovesData, ApplyLineupMovesRequest, LineupMove, LineupState } from "@/types/lineup-editor";
 import type { StreamerPlayer } from "@/types/streamer";
 import { settleLineupWrites, writeLineupDay, type SentDay } from "./lineup-send";
@@ -34,7 +34,7 @@ export interface LineupWrites {
  * for a day: today's lineup is cached apart from the later days'.
  */
 export function useLineupWrites(teamId: number | null, todayDay: number | null, periodOf: (day: number) => number | null): LineupWrites {
-  const { getToken } = useAuth();
+  const { getToken } = useViewer();
   const queryClient = useQueryClient();
 
   // The team rides with each write. A mutation's options are the latest

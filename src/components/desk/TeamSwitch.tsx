@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import * as Popover from "@radix-ui/react-popover";
-import { ArrowUpRight, Check, ChevronDown, Plus } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, Plus, UserPlus } from "lucide-react";
+import { useViewer } from "@/lib/viewer";
 import { ACCOUNT_DESK } from "./routes";
 import dk from "./desk.module.css";
 
@@ -31,11 +32,13 @@ interface TeamSwitchProps {
  * The team control every team-scoped desk carries in its bar: which team,
  * the others, and the two doors out of the everyday (add a team, manage
  * teams and connections). A team whose account is in trouble carries a dot
- * here, so the fix is one click from the work.
+ * here, so the fix is one click from the work. A guest has the one league, and
+ * both doors take an account, so they become the way to one.
  */
 export function TeamSwitch({ teams, teamId, onTeam, onAdd, demo = false, container }: TeamSwitchProps) {
   const [open, setOpen] = useState(false);
   const team = teams.find((t) => t.id === teamId) ?? null;
+  const guest = useViewer().guest && !demo;
   const manageHref = demo ? `${ACCOUNT_DESK}?demo` : ACCOUNT_DESK;
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -73,7 +76,7 @@ export function TeamSwitch({ teams, teamId, onTeam, onAdd, demo = false, contain
               <div className={dk.menuEmpty}>No teams yet. Add one and the desk fills in.</div>
             )}
             <div className={dk.menuSep} />
-            {onAdd ? (
+            {onAdd && !guest ? (
               <button
                 type="button"
                 className={dk.menuItem}
@@ -86,10 +89,17 @@ export function TeamSwitch({ teams, teamId, onTeam, onAdd, demo = false, contain
                 <span className={dk.grow}>Add a team…</span>
               </button>
             ) : null}
-            <Link href={manageHref} className={dk.menuItem} onClick={() => setOpen(false)}>
-              <ArrowUpRight size={13} className={dk.chev} />
-              <span className={dk.grow}>Teams and connections</span>
-            </Link>
+            {guest ? (
+              <Link href="/sign-up" className={dk.menuItem} onClick={() => setOpen(false)}>
+                <UserPlus size={13} className={dk.chev} />
+                <span className={dk.grow}>Make an account to add a team</span>
+              </Link>
+            ) : (
+              <Link href={manageHref} className={dk.menuItem} onClick={() => setOpen(false)}>
+                <ArrowUpRight size={13} className={dk.chev} />
+                <span className={dk.grow}>Teams and connections</span>
+              </Link>
+            )}
           </div>
         </Popover.Content>
       </Popover.Portal>

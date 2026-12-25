@@ -1,0 +1,61 @@
+import type { QueryClient } from "@tanstack/react-query";
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import { ask } from "@/lib/api";
+import { useUIStore } from "@/stores/useUIStore";
+
+/**
+ * A guest: somebody looking at their own public ESPN league without an account. The API keeps their
+ * team like anybody's and hands this browser a key to read it with (backend services/guests.py).
+ * `useViewer` (src/lib/viewer.ts) sends the key where a signed-in user's token would go.
+ */
+export interface Guest {
+  token: string;
+  /** Their team as Court Vision keeps it. */
+  teamId: number;
+}
+
+interface GuestStore {
+  guest: Guest | null;
+  setGuest: (guest: Guest | null) => void;
+}
+
+/** The guest this browser is, kept between visits. */
+export const useGuest = create<GuestStore>()(
+  persist((set) => ({ guest: null, setGuest: (guest) => set({ guest }) }), {
+    name: "guest",
+    version: 0,
+    partialize: ({ guest }) => ({ guest }),
+  })
+);
+
+/** The team list and the overview under it: asked under one key whoever asks, so a new viewer starts without the last one's. */
+const TEAM_LISTS = ["teams", "list"];
+
+/** From now on this browser reads as `guest`. */
+export function beGuest(queryClient: QueryClient, guest: Guest): void {
+  queryClient.removeQueries({ queryKey: TEAM_LISTS });
+  useUIStore.getState().setSelectedTeam(guest.teamId);
+  useGuest.getState().setGuest(guest);
+}
+
+/** This browser is no guest any more. Returns the guest it was, or null when it was none. */
+export function endGuest(queryClient: QueryClient): Guest | null {
+  const { guest, setGuest } = useGuest.getState();
+  if (!guest) return null;
+  setGuest(null);
+  if (useUIStore.getState().selectedTeam === guest.teamId) useUIStore.getState().setSelectedTeam(null);
+  // Removed, not read again: whoever still shows them would ask with the key that just ended.
+  queryClient.removeQueries({ queryKey: TEAM_LISTS });
+  return guest;
+}
+
+/**
+ * End the guest here and delete what the API keeps for them. If that call fails, the key is gone from
+ * this browser all the same, and the API deletes a guest nobody has used for 14 days by itself.
+ */
+export async function forgetGuest(queryClient: QueryClient): Promise<void> {
+  const guest = endGuest(queryClient);
+  if (!guest) return;
+  await ask("DELETE /v1/internal/guest", { getToken: async () => guest.token }, null).catch(() => {});
+}

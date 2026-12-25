@@ -9,11 +9,13 @@ import {
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
-import { ApiError, isEmptyResult, toApiError, userMessage } from "@/lib/api-error";
+import { ApiError, GUEST_EXPIRED, isEmptyResult, needsAccount, toApiError, userMessage } from "@/lib/api-error";
+import { endGuest } from "@/lib/guest";
 import { startLiveWire } from "@/lib/live-wire";
 import { captureError, recordBreadcrumb } from "@/lib/report-error";
 
 const SIGN_IN_URL = process.env.NEXT_PUBLIC_CLERK_SIGN_IN_URL ?? "/sign-in";
+const SIGN_UP_URL = process.env.NEXT_PUBLIC_CLERK_SIGN_UP_URL ?? "/sign-up";
 
 /**
  * One toast per failure kind (sonner dedupes on `id`). Opt out per query or
@@ -39,6 +41,27 @@ function notifyError(error: unknown) {
   toast.error(userMessage(err), { id });
 }
 
+/**
+ * What only a guest is refused (src/lib/guest.ts), said here for every desk, whatever the read or write
+ * says of its own failures. True when that was it.
+ */
+function guestRefused(error: unknown, queryClient: QueryClient): boolean {
+  const err = toApiError(error);
+  if (err.code === GUEST_EXPIRED) {
+    // Reads still out when the guest was forgotten here fail this way too: nothing to say then.
+    if (endGuest(queryClient)) toast.info(userMessage(err), { id: err.code });
+    return true;
+  }
+  if (needsAccount(err)) {
+    toast.info(userMessage(err), {
+      id: err.code ?? undefined,
+      action: { label: "Make an account", onClick: () => window.location.assign(SIGN_UP_URL) },
+    });
+    return true;
+  }
+  return false;
+}
+
 function recordFailure(error: unknown, category: "query" | "mutation", key: unknown) {
   const err = toApiError(error);
   recordBreadcrumb({
@@ -54,12 +77,13 @@ function recordFailure(error: unknown, category: "query" | "mutation", key: unkn
 }
 
 export function QueryProvider({ children }: { children: React.ReactNode }) {
-  const [queryClient] = useState(
+  const [queryClient] = useState<QueryClient>(
     () =>
       new QueryClient({
         queryCache: new QueryCache({
           onError: (error, query) => {
             recordFailure(error, "query", query.queryKey);
+            if (guestRefused(error, queryClient)) return;
             if (query.meta?.toast === false) return;
             // Stale data is still on screen: the panel shows its own badge.
             if (query.state.data !== undefined) return;
@@ -69,6 +93,7 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
         mutationCache: new MutationCache({
           onError: (error, _variables, _context, mutation) => {
             recordFailure(error, "mutation", mutation.options.mutationKey);
+            if (guestRefused(error, queryClient)) return;
             if (mutation.meta?.toast === false) return;
             notifyError(error);
           },

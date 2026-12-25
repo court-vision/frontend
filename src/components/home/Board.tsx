@@ -298,6 +298,7 @@ function TapeStrip({ data, tape, now, tz, severity }: { data: TeamsOverviewData;
 interface RowProps {
   team: TeamOverview;
   demo: boolean;
+  guest: boolean;
   picked: boolean;
   last: LastCheckin | undefined;
   now: number;
@@ -330,7 +331,7 @@ function edgeStyle(team: TeamOverview): React.CSSProperties | undefined {
   return color ? ({ "--edge": color } as React.CSSProperties) : undefined;
 }
 
-function TeamRow({ team, demo, picked, last, now, tz, games, doors, onPick }: RowProps) {
+function TeamRow({ team, demo, guest, picked, last, now, tz, games, doors, onPick }: RowProps) {
   const row = rowSay(team, last, now, tz, games);
   const move = leadMove(team);
   const more = moreItems(team);
@@ -498,7 +499,7 @@ function TeamRow({ team, demo, picked, last, now, tz, games, doors, onPick }: Ro
               Review in Week <ChevronRight size={11} />
             </button>
           ) : null}
-          {team.state === "cant_read" && !demo ? (
+          {team.state === "cant_read" && !demo && !guest ? (
             <Link
               href={`${ACCOUNT.href}?t=${team.team_id}`}
               className={s.door}
@@ -583,7 +584,7 @@ function TeamRow({ team, demo, picked, last, now, tz, games, doors, onPick }: Ro
 const SLIDE_OPEN = 76;
 const SLIDE_MAX = 112;
 
-function TeamCard({ team, last, now, tz, games, doors, onPick }: Omit<RowProps, "picked" | "demo">) {
+function TeamCard({ team, last, now, tz, games, doors, onPick }: Omit<RowProps, "picked" | "demo" | "guest">) {
   const row = rowSay(team, last, now, tz, games);
   const m = team.matchup;
   const cats = team.scoring_format === "categories";
@@ -699,6 +700,7 @@ interface BoardProps {
   now: number;
   tz: string;
   demo: boolean;
+  guest: boolean;
   /** The night's games by NBA team. */
   games: Map<string, MoveGame> | null;
   doors: Doors;
@@ -711,12 +713,12 @@ export function HomeTape({ data, now, tz, ...severity }: { data: TeamsOverviewDa
   return <TapeStrip data={data} tape={tapeOf(data, now)} now={now} tz={tz} severity={severity} />;
 }
 
-export function Board({ data, picked, lasts, now, tz, demo, games, doors, onPick }: BoardProps) {
+export function Board({ data, picked, lasts, now, tz, demo, guest, games, doors, onPick }: BoardProps) {
   const tape = tapeOf(data, now);
   const line: string[] = [];
   if (tape.ahead || tape.behind) line.push(`${tape.ahead} ahead`, `${tape.behind} behind`);
   if (tape.nextLockAt != null) line.push(`next lock ${localClock(tape.nextLockAt, { tz })}`);
-  const addHref = demo ? `${ACCOUNT.href}?demo` : `${ACCOUNT.href}?add`;
+  const addHref = guest ? "/sign-up" : demo ? `${ACCOUNT.href}?demo` : `${ACCOUNT.href}?add`;
   return (
     <section className={s.board} aria-label="Your teams">
       <div className={s.head}>
@@ -728,11 +730,11 @@ export function Board({ data, picked, lasts, now, tz, demo, games, doors, onPick
         <span className={`${dk.label} ${s.headTonight}`}>Tonight</span>
       </div>
       {data.teams.map((team) => (
-        <TeamRow key={team.team_id} team={team} demo={demo} picked={team.team_id === picked} last={lasts.get(team.team_id)} now={now} tz={tz} games={games} doors={doors} onPick={onPick} />
+        <TeamRow key={team.team_id} team={team} demo={demo} guest={guest} picked={team.team_id === picked} last={lasts.get(team.team_id)} now={now} tz={tz} games={games} doors={doors} onPick={onPick} />
       ))}
       <div className={s.addRow}>
         <Link href={addHref}>
-          <span className={dk.mono}>+</span> Add a team
+          <span className={dk.mono}>+</span> {guest ? "Make an account to add a team" : "Add a team"}
         </Link>
         <span className={s.legend}>
           {/* tonight's seat marks, where the rows show them */}
@@ -779,7 +781,7 @@ export function Board({ data, picked, lasts, now, tz, demo, games, doors, onPick
           Tap a team for its page. Slide it right for its Week desk, left for Dime.
         </div>
         <Link href={addHref} className={s.cardAdd}>
-          <span className={dk.mono}>+</span> Add a team
+          <span className={dk.mono}>+</span> {guest ? "Make an account to add a team" : "Add a team"}
         </Link>
       </div>
     </section>

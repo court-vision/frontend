@@ -92,6 +92,9 @@ export function Landing() {
               Create an account
             </Link>
           </div>
+          <p className={s.guest}>
+            Is your ESPN league public? <Link href="/week">Open it without an account</Link>
+          </p>
         </div>
       </section>
 

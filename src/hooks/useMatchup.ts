@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@clerk/nextjs";
 import { ask } from "@/lib/api";
 import { LIVE_TICK, pipelineWriting } from "@/lib/live-beat";
 import { useLiveWire } from "@/hooks/useLiveWire";
+import { useViewer } from "@/lib/viewer";
 import { livePollMs, readLiveMatchup, type Span } from "@/lib/week-polling";
 import type { LiveMatchupData } from "@/types/matchup";
 
@@ -35,7 +35,7 @@ export const matchupKeys = {
  * instead of the beat.
  */
 export function useLiveMatchupQuery(teamId: number | null, span: Span | null = null) {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn } = useViewer();
   const queryClient = useQueryClient();
 
   const query = useQuery<LiveMatchupData>({
@@ -63,7 +63,7 @@ export function useLiveMatchupQuery(teamId: number | null, span: Span | null = n
  * moves on, since that is when a week finishes. The last list stands in meanwhile.
  */
 export function usePastWeeksQuery(teamId: number | null, currentPeriod: number | null, enabled: boolean) {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn } = useViewer();
   return useQuery({
     queryKey: matchupKeys.pastWeeks(teamId!, currentPeriod),
     queryFn: ({ signal }) => ask("GET /v1/internal/matchups/past-weeks/{team_id}", { getToken, signal, path: { team_id: teamId! } }),

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { useAuth } from "@clerk/nextjs";
 import { overviewKeys } from "@/hooks/useTeamsOverview";
 import { ask } from "@/lib/api";
+import { useViewer } from "@/lib/viewer";
 import type { TeamActivityData } from "@/types/team-activity";
 
 export const activityKeys = {
@@ -19,7 +19,7 @@ export const activityKeys = {
  * comes back.
  */
 export function useTeamActivityQuery(teamId: number | null) {
-  const { getToken, isSignedIn, userId } = useAuth();
+  const { getToken, isSignedIn, userId } = useViewer();
   return useQuery<TeamActivityData>({
     queryKey: activityKeys.team(userId, teamId),
     queryFn: ({ signal }) =>

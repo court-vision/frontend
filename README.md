@@ -52,7 +52,7 @@ bun run build
 - `src/lib/`: the logic without React, with its tests in `src/lib/__tests__/`
 - `src/types/generated/api.ts`: the backend's types. Never edit it: `bun run generate:api` writes it from the backend checkout beside this one
 
-The app talks only to the backend (`https://api.courtvision.dev`) and, for live box scores and plays, to the live wire. A route under `/v1/internal/` needs the user's Clerk token.
+The app talks only to the backend (`https://api.courtvision.dev`) and, for live box scores and plays, to the live wire. A route under `/v1/internal/` needs the user's Clerk token, or on Home, Week and Team the key of a guest looking at a public league without an account (`src/lib/viewer.ts`).
 
 ## CLI docs (`/developer?view=cli`)
 

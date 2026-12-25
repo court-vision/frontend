@@ -34,7 +34,8 @@ import { MarketPane, marketSummary, type MarketMode } from "./Market";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Tray, type TrayDay } from "./Tray";
 import { TodayStrip, type TodayRow } from "./TodayStrip";
-import { HOME_DESK } from "@/components/desk/routes";
+import { HOME_DESK, WEEK_DESK } from "@/components/desk/routes";
+import { SignedOut } from "@/components/guest/SignedOut";
 import { afterSend, arrivalOf, leavesTrip, type BroughtMove } from "@/lib/week-trip";
 import { useWeekStage } from "@/stores/useWeekStage";
 import { NOW_DAY, sendTray, type Made } from "./tray-send";
@@ -1498,10 +1499,10 @@ export function WeekTerminal({
   let body: React.ReactNode;
   if (data.status === "signed-out") {
     body = (
-      <EmptyState
-        title="Sign in to see your week"
-        body="The week grid reads your team's matchup, roster and schedule."
-        action={<Link href="/account" className={`${dk.btn} ${dk.btnPrimary}`} style={{ textDecoration: "none" }}>Sign in</Link>}
+      <SignedOut
+        title="See your week"
+        sub="Your matchup day by day: who plays when, who is worth picking up, and how the week is likely to end."
+        desk={WEEK_DESK}
       />
     );
   } else if (data.status === "no-team") {

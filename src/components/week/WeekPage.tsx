@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useAuth } from "@clerk/nextjs";
 import { keepPreviousData, useQuery, type QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { matchupKeys, usePastWeeksQuery } from "@/hooks/useMatchup";
@@ -11,6 +10,7 @@ import { useClearHoldMutation, useTeamHoldsQuery } from "@/hooks/useTeamHolds";
 import { useRosterProtectionsQuery, useSetProtectionMutation } from "@/hooks/useRosterProtections";
 import { useAiCheckinsQuery } from "@/hooks/useAi";
 import { autopilotLive } from "@/lib/ai-autonomy";
+import { useViewer } from "@/lib/viewer";
 import type { TeamHold } from "@/types/team-hold";
 import {
   useStartStreamLaneMutation,
@@ -441,7 +441,7 @@ const START_PROVIDER: AddStart = { step: "provider" };
 const LOADING = { status: "loading", message: null } as const;
 
 /** A team's desk: the week under way, or a finished one. */
-const teamIo = (getToken: ReturnType<typeof useAuth>["getToken"], teamId: number, period?: number): DeskIo => ({
+const teamIo = (getToken: ReturnType<typeof useViewer>["getToken"], teamId: number, period?: number): DeskIo => ({
   key: period != null ? matchupKeys.pastDesk(teamId, period) : matchupKeys.desk(teamId),
   still: period != null,
   desk: (body, signal) =>
@@ -460,7 +460,7 @@ function replaceSearch(search: URLSearchParams) {
 }
 
 function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
-  const { isLoaded, isSignedIn, getToken } = useAuth();
+  const { isLoaded, isSignedIn, getToken } = useViewer();
   const pathname = usePathname();
   const router = useRouter();
   const selected = useSelectedTeam();

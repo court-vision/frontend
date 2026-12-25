@@ -3,7 +3,7 @@ import { Logo } from "@/components/brand/Logo";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import s from "./legal.module.css";
 
-export const PRIVACY_UPDATED = "October 10, 2026";
+export const PRIVACY_UPDATED = "December 25, 2026";
 
 /**
  * Court Vision's privacy policy, covering the web app and the Draft Tap
@@ -35,6 +35,16 @@ export function PrivacyPolicy() {
             When you create an account, Clerk keeps your email address and, if you sign in with Google, your name and
             profile picture. Court Vision keeps your email address and Clerk&apos;s id for you, to tie your teams and
             settings to your account.
+          </p>
+        </section>
+
+        <section id="guests">
+          <h2>Looking around without an account</h2>
+          <p>
+            You can open a team from a public ESPN league without an account. Court Vision then keeps what it keeps for
+            a team you add (below), not tied to a name or an email address, and your browser keeps a key to it. Choose
+            &ldquo;Forget this league&rdquo; in the Guest menu, or create an account, and it is deleted right away.
+            Otherwise it is deleted 14 days after your last visit.
           </p>
         </section>
 
@@ -125,7 +135,7 @@ export function PrivacyPolicy() {
           <h2>Cookies and storage</h2>
           <p>
             Clerk sets the cookies that keep you signed in. Court Vision itself keeps a few settings in your browser,
-            such as your theme. There are no advertising or tracking cookies.
+            such as your theme, and a guest&apos;s key while you look around without an account. There are no advertising or tracking cookies.
           </p>
         </section>
 

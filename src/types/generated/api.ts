@@ -308,6 +308,51 @@ export interface GamePlay {
   words: string;
 }
 
+export interface GuestStartReq {
+  /** The visitor's team in it */
+  espn_team_id: number;
+  /** The league's number at ESPN */
+  league_id: number;
+}
+
+export interface GuestStartResp {
+  data: GuestStarted | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+export interface GuestStarted {
+  /** Unused for this many days, the key ends and what was kept is deleted */
+  idle_days: number;
+  /** The team as Court Vision keeps it, for every route that takes one */
+  team_id: number;
+  /** The guest's key, sent as a bearer token from now on. Handed over once. */
+  token: string;
+}
+
+export interface GuestLeagueResp {
+  data: GuestLeague | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+export interface GuestLeague {
+  /** The league's number at ESPN */
+  league_id: number;
+  name: string;
+  teams: GuestLeagueTeam[];
+}
+
+export interface GuestLeagueTeam {
+  /** The team's number in its ESPN league */
+  espn_team_id: number;
+  name: string;
+}
+
 /** Response for GET /v1/internal/ai/asks. */
 export interface AiAsksResp {
   data: AiAsksData | null;
@@ -2901,6 +2946,14 @@ export interface DraftLeagueAdoption {
   /** Your team in that league, in `usr.teams` — created now unless it already existed */
   team_id: number;
   team_name: string;
+}
+
+export interface GuestForgetResp {
+  data: boolean | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
 }
 
 export interface AiBillResp {
@@ -7480,6 +7533,12 @@ export interface components {
     "GamePlaysResp": GamePlaysResp;
     "GamePlaysData": GamePlaysData;
     "GamePlay": GamePlay;
+    "GuestStartReq": GuestStartReq;
+    "GuestStartResp": GuestStartResp;
+    "GuestStarted": GuestStarted;
+    "GuestLeagueResp": GuestLeagueResp;
+    "GuestLeague": GuestLeague;
+    "GuestLeagueTeam": GuestLeagueTeam;
     "AiAsksResp": AiAsksResp;
     "AiAsksData": AiAsksData;
     "AiAskView": AiAskView;
@@ -7639,6 +7698,7 @@ export interface components {
     "DraftInitSyncResponse": DraftInitSyncResponse;
     "DraftInitSyncResp": DraftInitSyncResp;
     "DraftLeagueAdoption": DraftLeagueAdoption;
+    "GuestForgetResp": GuestForgetResp;
     "AiBillResp": AiBillResp;
     "AiBill": AiBill;
     "AiBillDay": AiBillDay;
@@ -8139,6 +8199,29 @@ export interface routes {
     security: undefined;
     takes: undefined;
     answers: GamePlaysResp;
+  };
+  /** The team, readable on Home, Week and Team with the key this answers with. */
+  "POST /v1/guest": {
+    path: undefined;
+    query: undefined;
+    security: undefined;
+    takes: GuestStartReq;
+    answers: GuestStartResp;
+  };
+  /**
+   * The league's name and its teams, for a visitor to say which is theirs. Nothing is stored. 403
+   * GUEST_LEAGUE_PRIVATE: ESPN shows the league to its members only. 404 GUEST_LEAGUE_NOT_FOUND: ESPN
+   * has no such league this season.
+   */
+  "GET /v1/guest/leagues/{league_id}": {
+    path: {
+      /** The league's number at ESPN */
+      league_id: number;
+    };
+    query: undefined;
+    security: undefined;
+    takes: undefined;
+    answers: GuestLeagueResp;
   };
   /**
    * The team's asks (saved by Dime's schedule_ask in a chat): the ones still to run, soonest first,
@@ -8942,6 +9025,17 @@ export interface routes {
     answers: DraftInitSyncResponse;
   };
   /**
+   * Delete the guest whose key this is, with their team and all that was kept for it. An account
+   * answers 404 GUEST_NOT_FOUND: nothing of it is touched.
+   */
+  "DELETE /v1/internal/guest": {
+    path: undefined;
+    query: undefined;
+    security: "HTTPBearer";
+    takes: undefined;
+    answers: GuestForgetResp;
+  };
+  /**
    * The bill check, for the data platform's AI spend page: what Anthropic bills the organization, last
    * month and this one by UTC day and by API key, beside the ledger. Read with ANTHROPIC_ADMIN_KEY and
    * kept 5 minutes; `state` says why when it couldn't be read (no key, a refused key). No model call:
@@ -9340,7 +9434,7 @@ export interface routes {
     takes: { [key: string]: unknown };
     answers: unknown;
   };
-  /** Return breakout streamer candidates for logged-in Court Vision users. */
+  /** Return breakout streamer candidates for logged-in Court Vision users, and for guests. */
   "GET /v1/internal/streamers/breakout": {
     path: undefined;
     query: {

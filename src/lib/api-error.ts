@@ -24,6 +24,15 @@ export type ApiErrorKind =
 /** Backend error codes with client-side meaning (backend/core/errors.py). */
 export const PROVIDER_AUTH_EXPIRED = "PROVIDER_AUTH_EXPIRED";
 export const LINEUP_SERVICE_UNAVAILABLE = "LINEUP_SERVICE_UNAVAILABLE";
+/**
+ * A guest's key (src/lib/guest.ts): 401 EXPIRED once it was forgotten or went unused for too long, 403
+ * NEEDS_ACCOUNT for anything past reading their own team. Each `message` is written for the user.
+ */
+export const GUEST_EXPIRED = "GUEST_EXPIRED";
+export const GUEST_NEEDS_ACCOUNT = "GUEST_NEEDS_ACCOUNT";
+/** Opening a league without an account: 403 when ESPN shows it to its members only, 404 when its team is gone. */
+export const GUEST_LEAGUE_PRIVATE = "GUEST_LEAGUE_PRIVATE";
+export const GUEST_TEAM_NOT_FOUND = "GUEST_TEAM_NOT_FOUND";
 /** Client-side code for a success envelope with no `data` where one was required. */
 export const EMPTY_RESULT = "EMPTY_RESULT";
 
@@ -283,6 +292,11 @@ export function isProviderAuthError(error: unknown): boolean {
   return toApiError(error).code === PROVIDER_AUTH_EXPIRED;
 }
 
+/** A guest asked for what takes an account. QueryProvider says so, with the way to one; nobody else has to. */
+export function needsAccount(error: unknown): boolean {
+  return toApiError(error).code === GUEST_NEEDS_ACCOUNT;
+}
+
 /** A success envelope with no data — an empty state, never a failure to alert on. */
 export function isEmptyResult(error: unknown): boolean {
   return toApiError(error).code === EMPTY_RESULT;
@@ -391,6 +405,8 @@ export function userMessage(error: unknown, fallback = "Something went wrong"): 
   }
   const roster = rosterMessage(err);
   if (roster) return roster;
+  // A 401, but no session of theirs ended: they never had one.
+  if (err.code === GUEST_EXPIRED) return envelopeMessage(err) || "This league is no longer kept here. Add it again.";
   switch (err.kind) {
     case "network":
       return "Can't reach the Court Vision API — check your connection and retry";

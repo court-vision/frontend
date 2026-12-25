@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 import { ask } from "@/lib/api";
 import {
   ROSTER_TRANSACTION_INVALID,
   ROSTER_WRITE_REJECTED,
+  needsAccount,
   toApiError,
   userMessage,
 } from "@/lib/api-error";
@@ -15,6 +15,7 @@ import { lineupKeys } from "@/hooks/useLineupEditor";
 import { matchupKeys } from "@/hooks/useMatchup";
 import { teamDeskKeys } from "@/hooks/useTeamDesk";
 import { overviewKeys } from "@/hooks/useTeamsOverview";
+import { useViewer } from "@/lib/viewer";
 import type { LineupState } from "@/types/lineup-editor";
 import type { RosterTransactionData, RosterTransactionRequest } from "@/types/roster-transaction";
 
@@ -48,7 +49,7 @@ export function rereadMarketAfterRefusal(queryClient: QueryClient, teamId: numbe
  */
 export function useRosterTransactionMutation(teamId: number) {
   const queryClient = useQueryClient();
-  const { getToken } = useAuth();
+  const { getToken } = useViewer();
 
   return useMutation<RosterTransactionData, Error, RosterTransactionRequest>({
     mutationKey: ["roster", "transaction", teamId],
@@ -100,6 +101,7 @@ export function useRosterTransactionMutation(teamId: number) {
         return;
       }
       if (err.code === ROSTER_WRITE_REJECTED) return; // ESPN's sentence, rendered inline
+      if (needsAccount(err)) return;
       console.error("Roster transaction error:", error);
       toast.error(userMessage(err));
     },

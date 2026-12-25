@@ -2,6 +2,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { CommandPalette } from "@/components/desk/CommandPalette";
 import { TerminalKeys } from "@/components/desk/Terminal";
 import { ZoomArrival } from "@/components/desk/ZoomArrival";
+import { GuestEnds } from "@/components/guest/GuestEnds";
 import { ACCOUNT_DESK, HOME_DESK } from "@/components/desk/routes";
 
 /**
@@ -24,6 +25,8 @@ export default function DeskLayout({ children }: { children: React.ReactNode }) 
       <TerminalKeys />
       {/* A Home row opening into a desk: the desk grows out of the row. */}
       <ZoomArrival />
+      {/* Signing in ends the look around without an account. */}
+      <GuestEnds />
     </ClerkProvider>
   );
 }

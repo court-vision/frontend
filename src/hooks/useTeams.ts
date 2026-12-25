@@ -1,8 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 import { ask, call } from "@/lib/api";
 import { scoringLabel } from "@/lib/category-format";
+import { useViewer } from "@/lib/viewer";
 import { useUIStore } from "@/stores/useUIStore";
 import { connectionKeys } from "@/hooks/useConnections";
 import { matchupKeys } from "@/hooks/useMatchup";
@@ -19,7 +19,7 @@ export const teamsKeys = {
 
 // Hooks
 export function useTeamsQuery() {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn } = useViewer();
 
   return useQuery({
     queryKey: teamsKeys.lists(),
@@ -31,7 +31,7 @@ export function useTeamsQuery() {
 
 /** Full provider-detected league settings (null until the league has been synced). */
 export function useTeamLeagueQuery(teamId: number | null) {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn } = useViewer();
 
   return useQuery({
     queryKey: teamsKeys.league(teamId!),
@@ -50,7 +50,7 @@ export function useTeamLeagueQuery(teamId: number | null) {
  */
 export function useAddTeamMutation(opts: { silent?: boolean } = {}) {
   const queryClient = useQueryClient();
-  const { getToken } = useAuth();
+  const { getToken } = useViewer();
 
   return useMutation({
     mutationFn: (teamData: LeagueInfoRequest) =>
@@ -95,7 +95,7 @@ export function useAddTeamMutation(opts: { silent?: boolean } = {}) {
 
 export function useUpdateTeamMutation() {
   const queryClient = useQueryClient();
-  const { getToken } = useAuth();
+  const { getToken } = useViewer();
 
   return useMutation({
     mutationFn: ({
@@ -124,7 +124,7 @@ export function useUpdateTeamMutation() {
 
 export function useDeleteTeamMutation() {
   const queryClient = useQueryClient();
-  const { getToken } = useAuth();
+  const { getToken } = useViewer();
 
   return useMutation({
     mutationFn: (teamId: number) => call("DELETE /v1/internal/teams/remove", { getToken, query: { team_id: teamId }, raw: true }),
@@ -150,7 +150,7 @@ export function useDeleteTeamMutation() {
 /** Re-sync a team's league settings from ESPN/Yahoo. */
 export function useSyncTeamLeagueMutation() {
   const queryClient = useQueryClient();
-  const { getToken } = useAuth();
+  const { getToken } = useViewer();
 
   return useMutation({
     mutationFn: (teamId: number) =>
