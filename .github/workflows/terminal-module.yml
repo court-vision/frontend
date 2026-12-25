@@ -1,0 +1,75 @@
+name: Terminal module
+
+# The terminal pane's shell is Rust (court-vision/features, terminal/). This repo carries the built
+# Wasm module and its bindings, which nobody can review by reading. This builds them again from the
+# commit the copy names (src/lib/cv-terminal/wasm.ts) and fails when anything differs, so what the app
+# serves is the source that was reviewed there. A red run: rebuild the copy with that repo's
+# terminal/build-web.sh, from a commit that is pushed.
+on:
+  pull_request:
+    paths:
+      - "public/wasm/**"
+      - "src/lib/cv-terminal/**"
+      - ".github/workflows/terminal-module.yml"
+  push:
+    branches: ["main"]
+    paths:
+      - "public/wasm/**"
+      - "src/lib/cv-terminal/**"
+      - ".github/workflows/terminal-module.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          path: frontend
+
+      - name: Get the source the copy names
+        # From a clone, not GitHub's API: the API also finds commits that only a fork has.
+        run: |
+          sha=$(sed -nE 's|^export const CV_TERMINAL_SOURCE = "court-vision/features@([0-9a-f]{12,40})";$|\1|p' \
+            frontend/src/lib/cv-terminal/wasm.ts)
+          if [ -z "$sha" ]; then
+            echo "::error::wasm.ts names no commit of court-vision/features (a +dirty build is only for a local try)"
+            exit 1
+          fi
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/court-vision/features features
+          if ! git -C features checkout --quiet --detach "$sha"; then
+            echo "::error::court-vision/features has no commit $sha on any branch: push it there first"
+            exit 1
+          fi
+          git -C features log -1 --format='%H %s'
+
+      - name: That source is on features' main
+        # Not on a pull request, whose features half may not have merged yet.
+        if: github.ref == 'refs/heads/main'
+        run: |
+          if ! git -C features merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::the app serves a terminal built from a commit that never merged into features' main"
+            exit 1
+          fi
+
+      - name: The Rust that source pins
+        working-directory: features/terminal
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: features/terminal
+
+      - name: The wasm-bindgen that source pins
+        run: |
+          version=$(sed -n 's/^wasm-bindgen = "=\(.*\)"/\1/p' features/terminal/Cargo.toml)
+          cargo install --locked wasm-bindgen-cli --version "$version"
+
+      - name: Build it again and compare
+        run: features/terminal/build-web.sh --check frontend
