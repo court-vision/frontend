@@ -5,7 +5,7 @@ const ENTRIES: PaletteEntry[] = [
   { label: "Week", note: "Your team's matchup week", group: "Desks", keywords: ["matchup", "lineup"] },
   { label: "Scout", note: "One player, NBA team or night of games", group: "Desks", keywords: ["players", "rankings", "standings"] },
   { label: "Standings", note: "both conferences, record and ratings", group: "Scout", keywords: ["scout", "teams"] },
-  { label: "Lvl. 3 Goblins", note: "ESPN · PTS", group: "Teams", keywords: ["team", "switch", "The Dunk Tank"] },
+  { label: "The Sunday Run", note: "ESPN · PTS", group: "Teams", keywords: ["team", "switch", "The Dunk Tank"] },
   { label: "Nikola Jokić", note: "DEN · C", group: "Players" },
   { label: "Teams and connections", group: "Account", keywords: ["account", "settings"] },
   { label: "Sign out", group: "Account", keywords: ["log out", "logout"] },
@@ -22,14 +22,14 @@ describe("what a query keeps, and in what order", () => {
   });
 
   test("the label's own start comes first; a keyword, the note or the group after, in the order given", () => {
-    expect(labels("team")).toEqual(["Teams and connections", "Week", "Scout", "Standings", "Lvl. 3 Goblins"]);
-    expect(labels("goblins")).toEqual(["Lvl. 3 Goblins"]);
-    expect(labels("pts")).toEqual(["Lvl. 3 Goblins"]);
+    expect(labels("team")).toEqual(["Teams and connections", "Week", "Scout", "Standings", "The Sunday Run"]);
+    expect(labels("sunday")).toEqual(["The Sunday Run"]);
+    expect(labels("pts")).toEqual(["The Sunday Run"]);
     expect(labels("logout")).toEqual(["Sign out"]);
   });
 
   test("ties keep the order given", () => {
-    expect(labels("s")).toEqual(["Scout", "Standings", "Sign out", "Lvl. 3 Goblins", "Teams and connections"]);
+    expect(labels("s")).toEqual(["Scout", "Standings", "Sign out", "The Sunday Run", "Teams and connections"]);
   });
 
   test("one letter matches only the start of a word", () => {
@@ -46,7 +46,7 @@ describe("what a query keeps, and in what order", () => {
   test("accents and case do not matter", () => {
     expect(labels("jokic")).toEqual(["Nikola Jokić"]);
     expect(labels("JOKIĆ")).toEqual(["Nikola Jokić"]);
-    expect(labels("dunk tank")).toEqual(["Lvl. 3 Goblins"]);
+    expect(labels("dunk tank")).toEqual(["The Sunday Run"]);
   });
 
   test("the group is searchable too", () => {
@@ -63,7 +63,7 @@ describe("groupMatches", () => {
     expect(grouped("")).toEqual([
       ["Desks", 0, ["Week", "Scout"]],
       ["Scout", 0, ["Standings"]],
-      ["Teams", 0, ["Lvl. 3 Goblins"]],
+      ["Teams", 0, ["The Sunday Run"]],
       ["Players", 0, ["Nikola Jokić"]],
       ["Account", 0, ["Teams and connections", "Sign out"]],
     ]);
@@ -79,7 +79,7 @@ describe("groupMatches", () => {
       ["Account", 0, ["Teams and connections"]],
       ["Desks", 2, ["Week", "Scout"]],
       ["Scout", 2, ["Standings"]],
-      ["Teams", 2, ["Lvl. 3 Goblins"]],
+      ["Teams", 2, ["The Sunday Run"]],
     ]);
   });
 

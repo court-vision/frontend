@@ -244,7 +244,7 @@ export function leagueName(name: string | null | undefined, leagueId: number | n
   return leagueId != null ? `League ${leagueId}` : "League";
 }
 
-/** "Lvl. 3 Goblins · 2026–27 · ESPN": the line under a team's name. */
+/** "The Sunday Run · 2026–27 · ESPN": the line under a team's name. */
 export function teamLine(team: TeamResponseData): string {
   const info = team.league_info;
   const season = seasonLabel(info?.provider, team.league?.season ?? info?.year);
@@ -493,7 +493,7 @@ export function espnFormatLabel(raw: string | null | undefined): string | null {
   return raw ?? null;
 }
 
-/** "Lvl. 3 Goblins · 12 teams · H2H points · 2026–27" for a team ESPN lists on the account. */
+/** "The Sunday Run · 12 teams · H2H points · 2026–27" for a team ESPN lists on the account. */
 export function accountTeamLine(t: EspnAccountTeam): string {
   return [
     t.league_name ?? `League ${t.league_id}`,

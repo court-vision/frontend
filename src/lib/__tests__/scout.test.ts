@@ -387,7 +387,7 @@ function team(id: number, leagueId: number, over: { name?: string; league?: Team
 }
 
 function scoring(over: Partial<RankingsScoring> = {}): RankingsScoring {
-  return { basis: "league_points", league_id: 7, league_name: "Lvl. 3 Goblins", point_weights: null, settings_synced: true, unsupported: [], ...over };
+  return { basis: "league_points", league_id: 7, league_name: "The Sunday Run", point_weights: null, settings_synced: true, unsupported: [], ...over };
 }
 
 describe("the pool's league score", () => {

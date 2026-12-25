@@ -62,9 +62,9 @@ function league(over: Partial<LeagueSummary> = {}): LeagueSummary {
   return {
     id: 1,
     provider: "espn",
-    provider_league_id: "993431466",
+    provider_league_id: "123456789",
     season: 2027,
-    name: "Lvl. 3 Goblins",
+    name: "The Sunday Run",
     scoring_type: "points",
     category_win_mode: null,
     categories: [],
@@ -82,9 +82,9 @@ function team(over: Partial<TeamResponseData> & { info?: Partial<TeamResponseDat
     team_id: 22,
     league_info: {
       provider: "espn",
-      league_id: 993431466,
-      team_name: "GloatingSoap369",
-      league_name: "Lvl. 3 Goblins",
+      league_id: 123456789,
+      team_name: "Paint Beasts",
+      league_name: "The Sunday Run",
       year: 2027,
       yahoo_team_key: null,
       espn_team_id: 4,
@@ -109,7 +109,7 @@ function connection(over: Partial<ProviderConnection> = {}): ProviderConnection 
     auth_failed_at: null,
     created_at: "2026-09-01T00:00:00Z",
     updated_at: "2026-10-08T12:00:00Z",
-    teams: [{ team_id: 22, team_name: "GloatingSoap369", league_name: "Lvl. 3 Goblins", league_id: 993431466, year: 2027 }],
+    teams: [{ team_id: 22, team_name: "Paint Beasts", league_name: "The Sunday Run", league_id: 123456789, year: 2027 }],
     ...over,
   };
 }
@@ -159,15 +159,15 @@ describe("describing a team", () => {
   });
 
   test("a league's name hides the backend's placeholder", () => {
-    expect(leagueName("Lvl. 3 Goblins", 1)).toBe("Lvl. 3 Goblins");
-    expect(leagueName("N/A", 993431466)).toBe("League 993431466");
+    expect(leagueName("The Sunday Run", 1)).toBe("The Sunday Run");
+    expect(leagueName("N/A", 123456789)).toBe("League 123456789");
     expect(leagueName("  ", 5)).toBe("League 5");
     expect(leagueName(null, null)).toBe("League");
   });
 
   test("the line under the name: league, season, provider", () => {
-    expect(teamLine(team())).toBe("Lvl. 3 Goblins · 2026–27 · ESPN");
-    expect(teamLine(team({ league: null, info: { league_name: "N/A" } }))).toBe("League 993431466 · 2026–27 · ESPN");
+    expect(teamLine(team())).toBe("The Sunday Run · 2026–27 · ESPN");
+    expect(teamLine(team({ league: null, info: { league_name: "N/A" } }))).toBe("League 123456789 · 2026–27 · ESPN");
     expect(teamLine(team({ league: null, info: { provider: "yahoo", league_name: "Yahoo Pub", year: 2026 } }))).toBe("Yahoo Pub · 2026–27 · Yahoo");
   });
 
