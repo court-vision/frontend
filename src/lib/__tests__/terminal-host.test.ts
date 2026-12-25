@@ -4,8 +4,10 @@ import { answer, type HostDeps } from "@/components/desk/terminal-host";
 import * as demoWeek from "@/components/week/useDemoWeek";
 import { onTerminalDrop } from "@/components/desk/useTerminal";
 import { cancelCatchUp, catchUpPending } from "@/lib/catch-up-reads";
-import type { Plan, PlanPlayer } from "@/lib/terminal-data";
+import type { components } from "@/types/generated/api";
 import { serve } from "./serve";
+
+type S = components["schemas"];
 
 const TEAM = 21;
 const PLAN = "POST /v1/internal/terminal/{team_id}/plans";
@@ -16,10 +18,10 @@ const unanswered = () => {
   throw new Error("network down");
 };
 const WEMBY = 4278073;
-const player = (espnId: number, name: string): PlanPlayer => ({ who: { name, nbaId: null, espnId }, team: null, ros: null, avg: null });
+const player = (espnId: number, name: string): NonNullable<S["KeptWritePlan"]["add"]> => ({ who: { name, nbaId: null, espnId }, team: null, ros: null, avg: null });
 
 /** A plan as the server prints it: an add with a drop, made now or scheduled for a later day. */
-function addPlan(id: number, scheduled: boolean): Plan {
+function addPlan(id: number, scheduled: boolean): S["KeptWritePlan"] {
   return {
     id,
     kind: "add",
@@ -69,7 +71,7 @@ describe("a send the terminal made", () => {
     cancelCatchUp(TEAM);
   });
 
-  async function planAndSend(plan: Plan) {
+  async function planAndSend(plan: S["KeptWritePlan"]) {
     spies.push(serve({ [PLAN]: () => ({ plan }), [SEND]: made }));
     const d = deps(new QueryClient());
     await answer("plan", { teamId: TEAM, day: null, op: { kind: "add", fa: 77, drop: WEMBY } }, d);
@@ -103,7 +105,13 @@ describe("the roster lock from the terminal", () => {
     test(`protecting him ${answered ? "drops nobody" : "with no answer"}: who is protected and what it calls off are read again`, async () => {
       const dropped: number[] = [];
       const stop = onTerminalDrop((_, espn) => dropped.push(espn));
-      const plan: Plan = { ...addPlan(701, false), kind: "protect", add: player(WEMBY, "Victor Wembanyama"), drop: null, cancels: ["the pickup of A Free Agent on Thu 12/24"] };
+      const plan: S["KeptLockPlan"] = {
+        id: 701,
+        kind: "protect",
+        team: "James's Finest Team",
+        add: { who: { name: "Victor Wembanyama", nbaId: null, espnId: WEMBY }, team: "SAS" },
+        cancels: ["the pickup of A Free Agent on Thu 12/24"],
+      };
       spies.push(serve({ [PLAN]: () => ({ plan }), [SEND]: answered ? made : unanswered }));
       const queryClient = new QueryClient();
       const read = spyOn(queryClient, "invalidateQueries");

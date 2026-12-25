@@ -9,11 +9,11 @@ import { AlertTriangle, ArrowLeft, ChevronDown, Flame, SlidersHorizontal, Store 
 import type { Reread } from "@/components/desk/RefreshButton";
 import { TeamSwitch } from "@/components/desk/TeamSwitch";
 import { AutopilotMark } from "@/components/desk/AutopilotMark";
-import type { LineupMode, WeekDay, WeekGrid } from "@/lib/week-grid";
+import type { LineupMode, MatchupAdds, WeekDay, WeekGrid } from "@/types/week-desk";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { useDataUpdatedAt } from "@/hooks/useDataUpdatedAt";
 import { useViewerZone } from "@/hooks/useViewerZone";
-import { addsRoom, addsSummary, type MatchupAdds } from "@/lib/matchup-adds";
+import { addsSummary } from "@/lib/matchup-adds";
 import { weekResult } from "@/lib/past-week";
 import type { WeekFinal } from "@/types/matchup";
 import type { BarNotice, TeamOption } from "./WeekPage";
@@ -117,7 +117,6 @@ function Diff({ value, className, pin = false }: { value: number; className?: st
  * what is left once the pickups waiting and the tray's add are made.
  */
 function AddsTick({ adds }: { adds: MatchupAdds }) {
-  const room = addsRoom(adds);
   const waiting = [
     adds.scheduled ? `${adds.scheduled} scheduled` : "",
     adds.staged ? `${adds.staged} in tray` : "",
@@ -136,7 +135,7 @@ function AddsTick({ adds }: { adds: MatchupAdds }) {
           <span className={s.tickSub}>{adds.kind === "uncounted" ? `used · ${adds.perGameDay} a game day` : "used · no limit"}</span>
         )}
         {waiting.length ? <span className={s.tickSub}>+{waiting.join(" · ")}</span> : null}
-        {room != null ? <span className={`${dk.chip} ${room > 0 ? dk.flat : dk.down}`}>{room} left</span> : null}
+        {adds.room != null ? <span className={`${dk.chip} ${adds.room > 0 ? dk.flat : dk.down}`}>{adds.room} left</span> : null}
       </span>
     </div>
   );

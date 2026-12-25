@@ -3,7 +3,7 @@
  * (yours, the opponent's, a free agent) is the desk's to resolve; this turns
  * what it finds into the pane's player and sums his week.
  */
-import type { SourceOpponent, SourcePlayer, WeekDay } from "./week-grid";
+import type { SourceOpponent, SourcePlayer, WeekDay } from "@/types/week-desk";
 
 /** Whose player the pane shows: yours, a free agent in the market, or the opponent's. */
 export type StatsKind = "mine" | "fa" | "opp";
@@ -13,10 +13,11 @@ export function opponentAsPlayer(opp: SourceOpponent): SourcePlayer {
   return {
     id: opp.id,
     name: opp.name,
-    team: opp.team ?? "",
-    nbaId: opp.nbaId ?? null,
+    team: opp.team,
+    nbaId: opp.nbaId,
     avg: opp.avg,
-    injury: opp.injury ?? null,
+    season: null,
+    injury: opp.injury,
     eligible: [],
     games: opp.games,
   };

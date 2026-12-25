@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { gridCellTitle, rulingTitle } from "../availability";
-import type { GridCell, Ruling } from "../week-grid";
+import type { GridCell, Ruling } from "@/types/week-desk";
 
 describe("rulingTitle and gridCellTitle", () => {
   const ruling: Ruling = {

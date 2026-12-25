@@ -11,49 +11,10 @@
  * with games on ESPN's own schedule, and unknown (null) until that schedule
  * can be read. Pickups still waiting to be made, and an add staged in the
  * tray, take adds the counter doesn't show yet, so they are counted beside it.
- * The server counts them (`fantasy::desk` in features); the desk's tick words
- * the count here.
+ * The server counts them (`fantasy::desk` in features), what is left included;
+ * the desk's tick words the count here.
  */
-export interface MatchupAdds {
-  /** ESPN's count of the team's adds this matchup. */
-  used: number;
-  /**
-   * How the league sets the matchup's adds: a known total; one per game day
-   * whose total isn't counted yet (ESPN's schedule unread); or no limit.
-   */
-  kind: "total" | "uncounted" | "none";
-  /** The matchup's total; null unless `kind` is "total". */
-  total: number | null;
-  /** "game_day" leagues: adds for each of the matchup's days with games. */
-  perGameDay: number | null;
-  /** "game_day" leagues: the matchup's days with games, once known. */
-  gameDays: number | null;
-  /** The matchup's first and last days (ISO dates), when known. */
-  start: string | null;
-  end: string | null;
-  /** Pending pickups on this matchup's days; null when its dates are unknown. */
-  scheduled: number | null;
-  /** Adds staged in the tray that count this matchup. */
-  staged: number;
-  /** The total less what is used, scheduled and staged, never below 0; null without a total. */
-  left: number | null;
-  /** A season cap's room after every pickup waiting and the tray's adds (a later matchup's too); null with no cap. */
-  seasonLeft: number | null;
-  seasonUsed: number;
-  seasonLimit: number | null;
-}
-
-/**
- * What can still be added this matchup: the tighter of the matchup's room and the season's; null
- * when neither caps it, or when the matchup's total isn't counted yet (the season's room alone
- * could promise more than the matchup allows; the title still gives it).
- */
-export function addsRoom(a: MatchupAdds): number | null {
-  if (a.kind === "uncounted") return null;
-  if (a.left == null) return a.seasonLeft;
-  if (a.seasonLeft == null) return a.left;
-  return Math.min(a.left, a.seasonLeft);
-}
+import type { MatchupAdds } from "@/types/week-desk";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

@@ -17,7 +17,8 @@ import {
 } from "@dnd-kit/core";
 import { ArrowLeftRight, BarChart3, Lock, Repeat2, Shield } from "lucide-react";
 import { BENCH_SLOT_ID, IR_SLOT_ID, isActiveSlot, slotName } from "@/lib/lineup-editor";
-import { healthOf, type GridCell, type GridRow, type LineupMode, type WeekGrid as Grid } from "@/lib/week-grid";
+import { healthOf } from "@/lib/week-grid";
+import type { GridCell, GridRow, LineupMode, WeekGrid as Grid } from "@/types/week-desk";
 import type { LineupPlayer } from "@/types/lineup-editor";
 import { Headshot } from "@/components/desk/Headshot";
 import { useViewerZone } from "@/hooks/useViewerZone";

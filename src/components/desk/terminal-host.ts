@@ -41,11 +41,10 @@ import { catchUp, catchUpDelays } from "@/lib/catch-up-reads";
 import type { GetTokenFn } from "@/lib/http";
 import { viewerZone } from "@/lib/local-time";
 import { getTodayDate } from "@/lib/nba-date";
-import type { MacroAnswer, Plan, Sent, TeamWeek } from "@/lib/terminal-data";
 import { followPlays, type Followed } from "@/lib/terminal-plays";
 import { readTerminal, terminalAsk } from "@/lib/terminal-reads";
 import { LIVE_WIRE_URL, browserStream, canStream, followVisibility } from "@/lib/wire-stream";
-import type { routes } from "@/types/generated/api";
+import type { components, routes } from "@/types/generated/api";
 import type { SampleSent } from "@/types/week-desk";
 import { WEEK_DESK } from "./routes";
 import { currentPage, terminalDropped, useTerminal, type PageContext } from "./useTerminal";
@@ -108,6 +107,13 @@ interface Kept {
   sample?: { sent: SampleSent; asked: PlanAsk; printed: string };
 }
 
+type S = components["schemas"];
+type TeamWeek = NonNullable<S["TerminalWeekResp"]["data"]>;
+type MacroAnswer = NonNullable<S["TerminalMacroResp"]["data"]>;
+/** What a write does, as the shell prints it above its [y/N]; `id` names it to the send (the demo's are numbered here). */
+type Plan = S["SampleTerminalPlanData"]["plan"] & { id: number };
+/** How a send went; a plan that is gone took no time. */
+type Sent = Omit<S["TerminalSent"], "ms"> & { ms?: number };
 type PlanAsk = Pick<routes["POST /v1/week/sample/terminal/plans"]["takes"], "day" | "op" | "tz">;
 type TerminalOp = routes["POST /v1/internal/terminal/{team_id}/plans"]["takes"]["op"];
 type MacroName = routes["GET /v1/internal/terminal/{team_id}/macros/{name}"]["path"]["name"];
@@ -296,7 +302,7 @@ async function macro(a: Record<string, unknown>, deps: HostDeps): Promise<MacroA
     const answer = await getTerminalMacro.whole(given).catch(refusedAsked);
     picks = whyNot(answer, `${a.word as string} needs a team's week`);
   }
-  if ("error" in picks) return refuse(picks.error);
+  if (picks.error != null) return refuse(picks.error);
   return picks;
 }
 
@@ -332,8 +338,8 @@ async function plan(a: Record<string, unknown>, deps: HostDeps): Promise<{ plan:
 }
 
 /** What the host keeps of a plan for after its send. */
-function leaving(teamId: number, plan: Omit<Plan, "id">): Kept {
-  if (plan.kind === "protect" || plan.kind === "unprotect") return { teamId, drop: null, scheduled: false, protection: true };
+function leaving(teamId: number, plan: S["SampleTerminalPlanData"]["plan"]): Kept {
+  if ("cancels" in plan) return { teamId, drop: null, scheduled: false, protection: true };
   // A pickup called off changes the scheduled pickups alone: its drop is the player who stays.
   const scheduled = plan.scheduled || plan.kind === "cancel";
   return { teamId, drop: scheduled ? null : plan.drop?.who.espnId ?? null, scheduled };

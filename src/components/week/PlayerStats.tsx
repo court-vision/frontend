@@ -10,7 +10,7 @@ import { usePlayerOwnershipQuery } from "@/hooks/usePlayerOwnership";
 import { usePhone } from "@/hooks/usePhone";
 import { LINE_COLS, averageLine, dow, fmtPct, fmtStat, lastGamesOf, lineFromAvg, sortLogs, windowLabel, monthDay as isoMonthDay } from "@/lib/scout";
 import { userMessage } from "@/lib/api-error";
-import type { SourcePlayer, WeekDay } from "@/lib/week-grid";
+import type { SourcePlayer, WeekDay } from "@/types/week-desk";
 import { weekSummary, type StatsKind } from "@/lib/player-stats";
 import type { GameLog } from "@/types/player";
 import { Block, Pair, Skeleton, StatTile } from "@/components/scout/blocks";

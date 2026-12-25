@@ -11,7 +11,7 @@
  */
 import type { VerdictWord } from "@/types/availability";
 import { localClock, localDate, localWeekdayTime } from "./local-time";
-import type { GridCell, Ruling } from "./week-grid";
+import type { GridCell, Ruling } from "@/types/week-desk";
 
 /** The source that decided a verdict, in words (the backend's `decided_by`). */
 export const SOURCE_WORDS: Record<string, string> = {
@@ -22,14 +22,14 @@ export const SOURCE_WORDS: Record<string, string> = {
   news_claim: "a news report",
 };
 
-const VERDICT_WORDS: Record<VerdictWord, string> = {
+const VERDICT_WORDS: Record<string, string> = {
   out: "Out",
   doubtful: "Doubtful",
   questionable: "Questionable",
   day_to_day: "Day-to-day",
   probable: "Probable",
   available: "Available",
-};
+} satisfies Record<VerdictWord, string>;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -46,7 +46,8 @@ function monthDay(iso: string): string | null {
 export function rulingTitle(r: Ruling, opts: { tz?: string; now?: number } = {}): string {
   const back = r.expectedReturn && r.verdict !== "available" ? monthDay(r.expectedReturn) : null;
   const why = [r.reason, back ? `back ${back}` : null].filter(Boolean).join(", ");
-  const head = why ? `${VERDICT_WORDS[r.verdict]}: ${why}` : VERDICT_WORDS[r.verdict];
+  const verdict = VERDICT_WORDS[r.verdict] ?? r.verdict;
+  const head = why ? `${verdict}: ${why}` : verdict;
   const by = r.decidedBy ? SOURCE_WORDS[r.decidedBy] ?? r.decidedBy : null;
   const ms = r.changedAt ? Date.parse(r.changedAt) : NaN;
   let at: string | null = null;

@@ -7,7 +7,7 @@ import type { BreakoutCandidateResp } from "@/types/breakout";
 import type { PositionFilter } from "@/types/draft";
 import type { PlayerLine } from "@/types/player-lines";
 import type { StreamerPlayer } from "@/types/streamer";
-import type { WeekDay } from "./week-grid";
+import type { WeekDay } from "@/types/week-desk";
 
 /**
  * The day the one-day market searches: the day asked for, but never a day already

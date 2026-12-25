@@ -10,7 +10,7 @@
 import type { LineupPlayer, LineupState } from "@/types/lineup-editor";
 import type { StreamerPlayer } from "@/types/streamer";
 import type { ScheduledPickup } from "@/types/scheduled-pickup";
-import type { WeekDay } from "./week-grid";
+import type { WeekDay } from "@/types/week-desk";
 import { SLOT_NAMES } from "./lineup-editor";
 
 const PG = 0, SG = 1, SF = 2, PF = 3, C = 4, G = 5, F = 6, UT = 11, BE = 12, IR = 13;
