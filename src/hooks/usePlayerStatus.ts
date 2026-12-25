@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { find } from "@/lib/api";
+import { getPlayerStatus } from "@/lib/generated/calls";
 import type { PlayerStatusData } from "@/types/player";
 
 export const playerStatusKeys = {
@@ -10,7 +10,7 @@ export const playerStatusKeys = {
 export function usePlayerStatusQuery(playerId: number | null) {
   return useQuery<PlayerStatusData | null>({
     queryKey: playerStatusKeys.byId(playerId!),
-    queryFn: () => find("GET /v1/players/{player_id}/status", { path: { player_id: playerId! } }),
+    queryFn: () => getPlayerStatus.orNull({ path: { player_id: playerId! } }),
     enabled: !!playerId,
     staleTime: 1000 * 60 * 5, // 5 minutes
   });

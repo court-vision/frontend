@@ -20,7 +20,15 @@ import {
 import { useSeason } from "@/hooks/useSeason";
 import { teamsKeys, useAddTeamMutation, useDeleteTeamMutation, useSyncTeamLeagueMutation, useTeamLeagueQuery, useTeamsQuery, useUpdateTeamMutation } from "@/hooks/useTeams";
 import { useYahooLeagues, useYahooTeams } from "@/hooks/useYahoo";
-import { ask, call } from "@/lib/api";
+import {
+  addPushDevice,
+  getPreferences,
+  getTeamPreferences,
+  removePushDevice,
+  testPush,
+  updatePreferences,
+  yahooAuthorize,
+} from "@/lib/generated/calls";
 import { ApiError, userMessage } from "@/lib/api-error";
 import { unwrapWithMessage } from "@/lib/http";
 import { scoringLabel } from "@/lib/category-format";
@@ -140,7 +148,7 @@ export function useLiveAddTeam(): AddTeamModel {
   const startYahoo = useCallback(
     async (returnTo: string) => {
       // Yahoo's callback comes back to `returnTo`, with the new connection's id or an error after it.
-      const answer = await call("GET /v1/internal/yahoo/authorize", { getToken, query: { return_to: returnTo } });
+      const answer = await yahooAuthorize.whole({ getToken, query: { return_to: returnTo } });
       if (!answer.auth_url) throw ApiError.empty(answer);
       window.location.assign(answer.auth_url);
     },
@@ -278,11 +286,11 @@ export function useLiveAccount(): AccountModel {
       // The stored set as it stands, so a change lands on what is stored now and nothing else moves. The
       // delivery goes back only when the patch names it: read back, an account that never picked would
       // store "email", and its first device turning push on would then leave it on email.
-      const current = await ask("GET /v1/internal/notifications/preferences", { getToken });
+      const current = await getPreferences({ getToken });
       const { delivery: _read, ...rest } = current;
       void _read;
       const change = patch(current);
-      const saved = await ask("PUT /v1/internal/notifications/preferences", { getToken, body: { ...rest, ...change } });
+      const saved = await updatePreferences({ getToken, body: { ...rest, ...change } });
       // A read still on its way began before this save: drop it, so it can't land over what was saved
       await queryClient.cancelQueries({ queryKey: notificationKeys.preferences(), exact: true });
       queryClient.setQueryData(notificationKeys.preferences(), saved);
@@ -294,7 +302,7 @@ export function useLiveAccount(): AccountModel {
     },
     pickTeamChannel: async (teamId, kind, channel) => {
       // The team's picks as stored now, not as this page last read them (the save sends the whole map)
-      const stored = await ask("GET /v1/internal/notifications/team-preferences", { getToken }, []);
+      const stored = await getTeamPreferences({ getToken }, []);
       const current = stored.find((p) => p.team_id === teamId);
       await saveTeamPrefsAsync({ teamId, data: { channels: withPick(current?.channels, kind, channel) } });
     },
@@ -306,7 +314,7 @@ export function useLiveAccount(): AccountModel {
     turnOnPush: async (publicKey, label) => {
       const keys = await subscribeBrowser(publicKey);
       try {
-        const state = await ask("POST /v1/internal/notifications/push/devices", { getToken, body: { ...keys, label } });
+        const state = await addPushDevice({ getToken, body: { ...keys, label } });
         queryClient.setQueryData(notificationKeys.push(), state);
         return state;
       } finally {
@@ -316,7 +324,7 @@ export function useLiveAccount(): AccountModel {
       }
     },
     turnOffPush: async (endpoint, here) => {
-      const left = await ask("POST /v1/internal/notifications/push/devices/remove", { getToken, body: { endpoint } });
+      const left = await removePushDevice({ getToken, body: { endpoint } });
       queryClient.setQueryData(notificationKeys.push(), left);
       if (here) {
         // The server already stopped sending; a subscription the browser keeps only sits unused
@@ -325,7 +333,7 @@ export function useLiveAccount(): AccountModel {
       }
     },
     testPush: async (endpoint) => {
-      const answer = await call("POST /v1/internal/notifications/push/test", { getToken, body: { endpoint } });
+      const answer = await testPush.whole({ getToken, body: { endpoint } });
       const { data, message } = unwrapWithMessage(answer);
       queryClient.setQueryData<PushState>(notificationKeys.push(), (old) => (old ? { ...old, devices: data.devices } : old));
       return { result: data, message };

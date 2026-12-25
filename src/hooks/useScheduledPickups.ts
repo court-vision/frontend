@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
-import { ask, call } from "@/lib/api";
+import { cancelPickup, listPickups, schedulePickup } from "@/lib/generated/calls";
 import { SCHEDULED_PICKUP_DUPLICATE, SCHEDULED_PICKUP_INVALID, toApiError, userMessage } from "@/lib/api-error";
 import { unwrapWithMessage } from "@/lib/http";
 import { cancelRefusal } from "@/lib/pickups";
@@ -31,7 +31,7 @@ export function useScheduledPickupsQuery(
   const queryClient = useQueryClient();
   const query = useQuery<ScheduledPickupList>({
     queryKey: pickupKeys.team(teamId!),
-    queryFn: ({ signal }) => ask("GET /v1/internal/teams/{team_id}/pickups", { getToken, signal, path: { team_id: teamId! } }, EMPTY),
+    queryFn: ({ signal }) => listPickups({ getToken, signal, path: { team_id: teamId! } }, EMPTY),
     enabled: (opts.enabled ?? true) && !!teamId && isSignedIn === true,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
@@ -77,7 +77,7 @@ export function useSchedulePickupMutation(teamId: number) {
   return useMutation<{ data: ScheduledPickup; message: string }, Error, SchedulePickupRequest>({
     mutationKey: ["pickups", "schedule", teamId],
     mutationFn: async (body) =>
-      unwrapWithMessage(await call("POST /v1/internal/teams/{team_id}/pickups", { getToken, path: { team_id: teamId }, body })),
+      unwrapWithMessage(await schedulePickup.whole({ getToken, path: { team_id: teamId }, body })),
     meta: { toast: false },
     onSuccess: ({ data: pickup, message }) => {
       queryClient.setQueryData<ScheduledPickupList>(pickupKeys.team(teamId), (prev) => ({
@@ -109,8 +109,7 @@ export function useCancelPickupMutation(teamId: number) {
   const { getToken } = useAuth();
   return useMutation<ScheduledPickup, Error, number>({
     mutationKey: ["pickups", "cancel", teamId],
-    mutationFn: (pickupId) =>
-      ask("DELETE /v1/internal/teams/{team_id}/pickups/{pickup_id}", { getToken, path: { team_id: teamId, pickup_id: pickupId } }),
+    mutationFn: (pickupId) => cancelPickup({ getToken, path: { team_id: teamId, pickup_id: pickupId } }),
     meta: { toast: false },
     onSuccess: (pickup) => {
       queryClient.setQueryData<ScheduledPickupList>(pickupKeys.team(teamId), (prev) => ({

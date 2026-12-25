@@ -4,12 +4,36 @@
  * only picks the route: a team's, everyone's (no team), or in the demo the sample week's.
  */
 import type { SampleSent } from "@/types/week-desk";
-import { ask } from "./api";
+import {
+  getTerminalFreeAgents,
+  getTerminalGames,
+  getTerminalLog,
+  getTerminalMatchup,
+  getTerminalNews,
+  getTerminalPickups,
+  getTerminalPublicGames,
+  getTerminalPublicNews,
+  getTerminalRoster,
+  getTerminalToday,
+  getTerminalWhereis,
+  postSampleTerminalRead,
+} from "./generated/calls";
 import type { GetTokenFn } from "./http";
 
-/** Every command the shell may ask for: each is a path of the API's, so nothing else goes in one. */
-const READS = ["today", "matchup", "fa", "roster", "games", "pickups", "news", "log", "whereis"] as const;
-type Read = (typeof READS)[number];
+/** Every command the shell may ask for of a team, and the ones that need none. */
+const READS = {
+  today: getTerminalToday,
+  matchup: getTerminalMatchup,
+  fa: getTerminalFreeAgents,
+  roster: getTerminalRoster,
+  games: getTerminalGames,
+  pickups: getTerminalPickups,
+  news: getTerminalNews,
+  log: getTerminalLog,
+  whereis: getTerminalWhereis,
+};
+const PUBLIC_READS = { games: getTerminalPublicGames, news: getTerminalPublicNews };
+type Read = keyof typeof READS;
 
 /** What a made-up team in no league of ESPN's can't answer. */
 const DEMO_HAS_NONE = {
@@ -21,12 +45,12 @@ const DEMO_HAS_NONE = {
 type Query = Record<string, unknown>;
 type Asked =
   | { from: "api"; teamId: number; what: Read; query: Query }
-  | { from: "api"; teamId: null; what: "games" | "news"; query: Query }
+  | { from: "api"; teamId: null; what: keyof typeof PUBLIC_READS; query: Query }
   | { from: "sample"; what: Exclude<Read, "news" | keyof typeof DEMO_HAS_NONE>; query: Query };
 export type TerminalAsk = Asked | { refused: string };
 
 export function terminalAsk(args: Record<string, unknown>, zone: string, demo: boolean): TerminalAsk {
-  const what = READS.find((r) => r === args.what);
+  const what = (Object.keys(READS) as Read[]).find((r) => r === args.what);
   if (!what) return { refused: `the app doesn't answer ${String(args.what)}` };
   const teamId = typeof args.teamId === "number" ? args.teamId : null;
   const given = Object.entries((args.query as Record<string, unknown> | null) ?? {}).filter(([, v]) => v != null);
@@ -46,7 +70,11 @@ export function terminalAsk(args: Record<string, unknown>, zone: string, demo: b
 /** Reads it, laid out by the server for the shell (its types are the shell's own). `sent`: what the demo has sent. */
 export async function readTerminal(asked: Asked, getToken: GetTokenFn, sent: SampleSent[]): Promise<unknown> {
   const { from, what, query } = asked;
-  if (from === "sample") return ask("POST /v1/week/sample/terminal/{what}", { path: { what }, body: { ...query, sent } });
-  if (asked.teamId == null) return ask(`GET /v1/terminal/${asked.what}`, { query });
-  return ask(`GET /v1/internal/terminal/{team_id}/${what}`, { getToken, path: { team_id: asked.teamId }, query });
+  if (from === "sample") return postSampleTerminalRead({ path: { what }, body: { ...query, sent } });
+  if (asked.teamId == null) {
+    const read: (of: { query: Query }) => Promise<unknown> = PUBLIC_READS[asked.what];
+    return read({ query });
+  }
+  const read: (of: { getToken: GetTokenFn; path: { team_id: number }; query: Query }) => Promise<unknown> = READS[what];
+  return read({ getToken, path: { team_id: asked.teamId }, query });
 }
