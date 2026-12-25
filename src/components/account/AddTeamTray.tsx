@@ -456,7 +456,7 @@ export function AddTeamTray({ open, onOpenChange, model, start, returnTo, onAdde
                 <div className={s.form}>
                   <label className={s.field}>
                     <span className={s.fieldLabel}>League id</span>
-                    <input className={dk.input} inputMode="numeric" value={leagueId} placeholder="993431466" onChange={(e) => setLeagueId(e.target.value.trim())} />
+                    <input className={dk.input} inputMode="numeric" value={leagueId} placeholder="123456789" onChange={(e) => setLeagueId(e.target.value.trim())} />
                   </label>
                   <label className={s.field}>
                     <span className={s.fieldLabel}>Season</span>

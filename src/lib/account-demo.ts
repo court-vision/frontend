@@ -48,12 +48,12 @@ const YAHOO_CAPS: Capabilities = {
 
 const POINT_WEIGHTS = { pts: 1, reb: 1, ast: 2, stl: 4, blk: 4, tov: -2, fg3m: 1, fgm: 2, fga: -1, ftm: 1, fta: -1 };
 
-const GOBLINS: LeagueSummary = {
+const SUNDAY_RUN: LeagueSummary = {
   id: 1,
   provider: "espn",
-  provider_league_id: "993431466",
+  provider_league_id: "123456789",
   season: 2027,
-  name: "Lvl. 3 Goblins",
+  name: "The Sunday Run",
   scoring_type: "points",
   category_win_mode: null,
   categories: [],
@@ -83,9 +83,9 @@ export const DEMO_TEAMS: TeamResponseData[] = [
     team_id: 1,
     league_info: {
       provider: "espn",
-      league_id: 993431466,
+      league_id: 123456789,
       team_name: "Paint Beasts",
-      league_name: "Lvl. 3 Goblins",
+      league_name: "The Sunday Run",
       year: 2027,
       yahoo_team_key: null,
       espn_team_id: 4,
@@ -93,7 +93,7 @@ export const DEMO_TEAMS: TeamResponseData[] = [
       has_espn_credentials: true,
       has_yahoo_credentials: false,
     },
-    league: GOBLINS,
+    league: SUNDAY_RUN,
     capabilities: ESPN_CAPS,
   },
   {
@@ -143,7 +143,7 @@ export const DEMO_CONNECTIONS: ProviderConnection[] = [
     created_at: h(24 * 40),
     updated_at: h(20),
     teams: [
-      { team_id: 1, team_name: "Paint Beasts", league_name: "Lvl. 3 Goblins", league_id: 993431466, year: 2027 },
+      { team_id: 1, team_name: "Paint Beasts", league_name: "The Sunday Run", league_id: 123456789, year: 2027 },
       { team_id: 2, team_name: "Corner Three Co.", league_name: "Hardwood Nine", league_id: 1180204011, year: 2027 },
     ],
   },
@@ -162,11 +162,11 @@ export const DEMO_CONNECTIONS: ProviderConnection[] = [
 
 /** What ESPN lists on the connected account: the two tracked teams, a renewal and an old season. */
 export const DEMO_ACCOUNT_TEAMS: EspnAccountTeam[] = [
-  { espn_team_id: 4, league_id: 993431466, league_name: "Lvl. 3 Goblins", league_size: 12, scoring_type: "H2H_POINTS", season: 2027, team_abbrev: "PB", team_name: "Paint Beasts", tracked_team_id: 1, previous_season_team_id: null },
+  { espn_team_id: 4, league_id: 123456789, league_name: "The Sunday Run", league_size: 12, scoring_type: "H2H_POINTS", season: 2027, team_abbrev: "PB", team_name: "Paint Beasts", tracked_team_id: 1, previous_season_team_id: null },
   { espn_team_id: 7, league_id: 1180204011, league_name: "Hardwood Nine", league_size: 10, scoring_type: "H2H_CATEGORY", season: 2027, team_abbrev: "C3", team_name: "Corner Three Co.", tracked_team_id: 2, previous_season_team_id: null },
   { espn_team_id: 2, league_id: 2048811, league_name: "Sunday Dynasty", league_size: 14, scoring_type: "H2H_CATEGORY", season: 2027, team_abbrev: "SD", team_name: "Sixth Man Syndicate", tracked_team_id: null, previous_season_team_id: null },
   { espn_team_id: 9, league_id: 77120, league_name: "Public Lobby 77120", league_size: 10, scoring_type: "H2H_POINTS", season: 2027, team_abbrev: "FB", team_name: "Free Throw Line", tracked_team_id: null, previous_season_team_id: null },
-  { espn_team_id: 4, league_id: 993431466, league_name: "Lvl. 3 Goblins", league_size: 12, scoring_type: "H2H_POINTS", season: 2026, team_abbrev: "PB", team_name: "Paint Beasts", tracked_team_id: null, previous_season_team_id: null },
+  { espn_team_id: 4, league_id: 123456789, league_name: "The Sunday Run", league_size: 12, scoring_type: "H2H_POINTS", season: 2026, team_abbrev: "PB", team_name: "Paint Beasts", tracked_team_id: null, previous_season_team_id: null },
 ];
 
 export const DEMO_YAHOO_LEAGUES: YahooLeague[] = [

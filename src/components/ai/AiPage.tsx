@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@clerk/nextjs";
+import { useAuth, useUser } from "@clerk/nextjs";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BookOpen, ChevronDown, ChevronLeft, ChevronUp, Loader2, Maximize2, Minimize2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -33,6 +33,7 @@ import { autopilotLive, checkinBanner } from "@/lib/ai-autonomy";
 import { AI_DEMO_CAP_USD, AI_DEMO_CONVERSATION, AI_DEMO_MONTH_USD, AI_DEMO_TEAM, AI_DEMO_TEAMS, seedAiDemo } from "@/lib/ai-demo";
 import { aiLocation, aiSearch, modelLabel, nextExpand, type AiExpand, type AiLocation, type AiPaneView } from "@/lib/ai-desk";
 import { draftKey, loadDraft, saveDraft } from "@/lib/ai-drafts";
+import { askForDimeLink, CONTACT_EMAIL } from "@/lib/contact";
 import { DEMO_REFUSAL, DemoAuth, useDeskAuth } from "@/lib/demo-auth";
 import { pausedLine, showsTimeline } from "@/lib/ai-timeline";
 import { toApiError, userMessage } from "@/lib/api-error";
@@ -113,6 +114,7 @@ function AiDemo({ initial }: { initial: AiLocation }) {
 
 function AiGate({ initial }: { initial: AiLocation }) {
   const { isLoaded, isSignedIn } = useAuth();
+  const { user } = useUser();
   const usage = useAiUsageQuery();
   const access = usage.data?.access === true;
 
@@ -130,11 +132,15 @@ function AiGate({ initial }: { initial: AiLocation }) {
         <span className={s.heroTitle}>Sign in to talk to Dime</span>
         <span className={s.heroSub}>
           Your fantasy assistant: it reads your teams, matchups and the free-agent pool, and answers with the numbers behind them.
+          It&apos;s invite-only for now: ask for access here, or write to {CONTACT_EMAIL}.
         </span>
         <div className={s.linkRow}>
           <Link href={`/sign-in?redirect_url=${encodeURIComponent(AI_DESK)}`} className={`${dk.btn} ${dk.btnPrimary}`}>
             Sign in
           </Link>
+          <a href={askForDimeLink()} className={dk.btn}>
+            Ask for access
+          </a>
           <Link href={`${AI_DESK}?demo`} className={dk.btn}>
             See the demo
           </Link>
@@ -161,8 +167,14 @@ function AiGate({ initial }: { initial: AiLocation }) {
       <div className={s.hero}>
         <span className={s.heroTitle}>Dime is invite-only for now</span>
         <span className={s.heroSub}>
-          It&apos;s open to a few people while its costs are measured. Your teams, the Week desk and Scout work as before.
+          It&apos;s open to a few people while its costs are measured. Ask for access here, or write to {CONTACT_EMAIL}. Your
+          teams, the Week desk and Scout work as before.
         </span>
+        <div className={s.linkRow}>
+          <a href={askForDimeLink(user?.primaryEmailAddress?.emailAddress)} className={`${dk.btn} ${dk.btnPrimary}`}>
+            Ask for access
+          </a>
+        </div>
       </div>
     );
   }

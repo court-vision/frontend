@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
+import { CONTACT_EMAIL } from "@/lib/contact";
 import s from "./legal.module.css";
 
-/** Where privacy questions and deletion requests go. */
-export const PRIVACY_CONTACT = "mail@courtvision.dev";
 export const PRIVACY_UPDATED = "October 10, 2026";
 
 /**
@@ -135,7 +134,7 @@ export function PrivacyPolicy() {
           <p>
             Remove a team, or an ESPN or Yahoo connection, on the Account desk at any time; removing a connection
             deletes the credentials stored for it. To delete your account and everything tied to it, or to ask anything about this policy, email{" "}
-            <a href={`mailto:${PRIVACY_CONTACT}`}>{PRIVACY_CONTACT}</a>. We&apos;ll confirm when it&apos;s done.
+            <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>. We&apos;ll confirm when it&apos;s done.
           </p>
           <p>If this policy changes, the date at the top changes with it.</p>
         </section>
