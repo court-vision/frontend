@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
-import { apiClient } from "@/lib/api";
+import { ask, call } from "@/lib/api";
 import { readBrowserPush } from "@/lib/push";
 import type {
   NotificationTeamPreference,
@@ -25,7 +25,7 @@ export function useNotificationPreferencesQuery() {
 
   return useQuery({
     queryKey: notificationKeys.preferences(),
-    queryFn: () => apiClient.getNotificationPreferences(getToken),
+    queryFn: () => ask("GET /v1/internal/notifications/preferences", { getToken }),
     enabled: isSignedIn === true,
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
@@ -35,7 +35,7 @@ export function useTeamNotificationPreferencesQuery() {
   const { getToken, isSignedIn } = useAuth();
   return useQuery({
     queryKey: notificationKeys.teamPreferences(),
-    queryFn: () => apiClient.getTeamNotificationPreferences(getToken),
+    queryFn: () => ask("GET /v1/internal/notifications/team-preferences", { getToken }, []),
     enabled: isSignedIn === true,
     staleTime: 1000 * 60 * 5,
   });
@@ -46,7 +46,7 @@ export function useUpsertTeamPreferenceMutation() {
   const { getToken } = useAuth();
   return useMutation({
     mutationFn: ({ teamId, data }: { teamId: number; data: NotificationTeamPreferenceRequest }) =>
-      apiClient.upsertTeamNotificationPreference(getToken, teamId, data),
+      ask("PUT /v1/internal/notifications/team-preferences/{team_id}", { getToken, path: { team_id: teamId }, body: data }),
     onSuccess: async (saved) => {
       toast.success("Team settings saved.");
       // The saved row at once, so a write made right after builds on it (a team's channel picks are
@@ -66,7 +66,7 @@ export function useDeleteTeamPreferenceMutation() {
   const { getToken } = useAuth();
   return useMutation({
     mutationFn: (teamId: number) =>
-      apiClient.deleteTeamNotificationPreference(getToken, teamId),
+      call("DELETE /v1/internal/notifications/team-preferences/{team_id}", { getToken, path: { team_id: teamId } }),
     onSuccess: async (_res, teamId) => {
       toast.success("Back to the account's settings.");
       await queryClient.cancelQueries({ queryKey: notificationKeys.teamPreferences() });
@@ -83,7 +83,7 @@ export function usePushStateQuery() {
   const { getToken, isSignedIn } = useAuth();
   return useQuery({
     queryKey: notificationKeys.push(),
-    queryFn: () => apiClient.getPushState(getToken),
+    queryFn: () => ask("GET /v1/internal/notifications/push", { getToken }),
     enabled: isSignedIn === true,
     staleTime: 1000 * 60,
   });

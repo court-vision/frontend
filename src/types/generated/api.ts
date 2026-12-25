@@ -8037,20 +8037,29 @@ export interface components {
   };
 }
 
-/** Every route by its method and path: what may follow the ?, the body it takes and what it answers. */
+/**
+ * Every route by its method and path: what goes in the path and after the ?, what the caller has to
+ * show, the body it takes and what it answers.
+ */
 export interface routes {
   "GET /": {
+    path: undefined;
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: unknown;
   };
   "GET /health": {
+    path: undefined;
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: unknown;
   };
   "GET /ping": {
+    path: undefined;
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: unknown;
   };
@@ -8059,30 +8068,41 @@ export interface routes {
    * suspended. Updated daily. Requires API key with 'analytics' scope.
    */
   "GET /v1/analytics/breakout-streamers": {
+    path: undefined;
     query: {
       /** Maximum candidates to return. Left out, it reads as 20. */
       limit?: number;
       /** Filter by NBA team abbreviation (e.g. LAL, BOS) */
       team?: string;
     };
+    security: "APIKeyHeader";
     takes: undefined;
     answers: BreakoutResp;
   };
   /** A code to show the person, the page where they approve it, and the terminal's own secret. */
   "POST /v1/cv/login": {
+    path: undefined;
     query: undefined;
+    security: undefined;
     takes: CvLoginStartReq;
     answers: CvLoginStartResp;
   };
   /** How the login stands. Once approved it answers with the token, once, and the login is gone. */
   "POST /v1/cv/login/token": {
+    path: undefined;
     query: undefined;
+    security: undefined;
     takes: CvLoginClaimReq;
     answers: CvLoginClaimResp;
   };
   /** Returns all NBA games scheduled for or played on a specific date. */
   "GET /v1/games/{game_date}": {
+    path: {
+      /** Date in YYYY-MM-DD format (YYYY-MM-DD) */
+      game_date: string;
+    };
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: GamesOnDateResp;
   };
@@ -8092,7 +8112,14 @@ export interface routes {
    * settled game log once the post-game run has written it, the live box score's last read before.
    */
   "GET /v1/games/{game_date}/{game_id}": {
+    path: {
+      /** Date in YYYY-MM-DD format (YYYY-MM-DD) */
+      game_date: string;
+      /** NBA game ID (e.g. 0022600001) */
+      game_id: string;
+    };
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: GameDetailResp;
   };
@@ -8102,7 +8129,14 @@ export interface routes {
    * plays as it goes, so one can change, move or disappear between two reads.
    */
   "GET /v1/games/{game_date}/{game_id}/plays": {
+    path: {
+      /** Date in YYYY-MM-DD format (YYYY-MM-DD) */
+      game_date: string;
+      /** NBA game ID (e.g. 0022600001) */
+      game_id: string;
+    };
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: GamePlaysResp;
   };
@@ -8112,14 +8146,20 @@ export interface routes {
    * one Dime turn on the check-ins budget; its state is then that check-in's (running, done, failed).
    */
   "GET /v1/internal/ai/asks": {
+    path: undefined;
     query: {
       team_id: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: AiAsksResp;
   };
   "DELETE /v1/internal/ai/asks/{ask_id}": {
+    path: {
+      ask_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: AiAskResp;
   };
@@ -8137,7 +8177,11 @@ export interface routes {
    * on leaves its check-ins off unless something turns them on.
    */
   "PUT /v1/internal/ai/autopilot/{team_id}": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: AiAutopilotReq;
     answers: AiAutopilotResp;
   };
@@ -8147,9 +8191,11 @@ export interface routes {
    * decisions' tallies and the user's verdicts. A check-in's conversation opens like any other.
    */
   "GET /v1/internal/ai/checkins": {
+    path: undefined;
     query: {
       team_id?: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: AiCheckinsResp;
   };
@@ -8160,28 +8206,42 @@ export interface routes {
    * (yesterday's follow-up) after it. In shadow: nothing is sent to ESPN.
    */
   "POST /v1/internal/ai/checkins": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: AiCheckinRunReq;
     answers: AiCheckinResp;
   };
   "GET /v1/internal/ai/conversations": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: AiConversationListResp;
   };
   "POST /v1/internal/ai/conversations": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes?: AiConversationCreateReq | null;
     answers: AiConversationResp;
   };
   /** Its stored turns, and the user's turn running now as `pending` (null when none runs). */
   "GET /v1/internal/ai/conversations/{conversation_id}": {
+    path: {
+      conversation_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: AiConversationResp;
   };
   "DELETE /v1/internal/ai/conversations/{conversation_id}": {
+    path: {
+      conversation_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: BaseResponse;
   };
@@ -8201,7 +8261,11 @@ export interface routes {
    * page that lost the stream shows in its place.
    */
   "POST /v1/internal/ai/conversations/{conversation_id}/turns": {
+    path: {
+      conversation_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: AiTurnReq;
     answers: unknown;
   };
@@ -8210,7 +8274,11 @@ export interface routes {
    * Dime is ready to act: you agree with most of what it would have done.
    */
   "PUT /v1/internal/ai/decisions/{decision_id}/verdict": {
+    path: {
+      decision_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: AiDecisionVerdictReq;
     answers: AiDecisionVerdictResp;
   };
@@ -8219,22 +8287,30 @@ export interface routes {
    * ones about the caller; without, every one. `include_retired` adds the revised and forgotten ones.
    */
   "GET /v1/internal/ai/notes": {
+    path: undefined;
     query: {
       team_id?: number;
       include_retired?: boolean;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: AiNoteListResp;
   };
   /** A note of the caller's own (author `user`): the agent reads it and may not change or retire it. */
   "POST /v1/internal/ai/notes": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: AiNoteCreateReq;
     answers: AiNoteResp;
   };
   /** The note stops reaching the agent. It is kept as retired by the caller, not erased. */
   "DELETE /v1/internal/ai/notes/{note_id}": {
+    path: {
+      note_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: BaseResponse;
   };
@@ -8243,7 +8319,11 @@ export interface routes {
    * which the agent may no longer change.
    */
   "PATCH /v1/internal/ai/notes/{note_id}": {
+    path: {
+      note_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: AiNoteEditReq;
     answers: AiNoteResp;
   };
@@ -8252,7 +8332,11 @@ export interface routes {
    * before it stages the chip into the tray. `problems` says why it can't be staged.
    */
   "GET /v1/internal/ai/proposals/{proposal_id}": {
+    path: {
+      proposal_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: AiProposalResp;
   };
@@ -8262,7 +8346,11 @@ export interface routes {
    * `proposal_id` on the request, never a route here.
    */
   "POST /v1/internal/ai/proposals/{proposal_id}/dismiss": {
+    path: {
+      proposal_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: AiProposalDismissResp;
   };
@@ -8271,7 +8359,9 @@ export interface routes {
    * the whole account; both on until the user turns one off.
    */
   "GET /v1/internal/ai/settings": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: AiSettingsResp;
   };
@@ -8281,7 +8371,9 @@ export interface routes {
    * them).
    */
   "PUT /v1/internal/ai/settings": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: AiSettingsReq;
     answers: AiSettingsResp;
   };
@@ -8294,64 +8386,92 @@ export interface routes {
    * (one that ran is its check-in, kind ask, with `ask` set).
    */
   "GET /v1/internal/ai/timeline": {
+    path: undefined;
     query: {
       team_id: number;
       /** The fantasy day, YYYY-MM-DD; default today's (YYYY-MM-DD) */
       date?: string;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: AiTimelineResp;
   };
   /** Free text beside the 👍 / 👎, read back when answers are reviewed; null or blank clears it. */
   "POST /v1/internal/ai/turns/{turn_id}/comment": {
+    path: {
+      turn_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: AiTurnCommentReq;
     answers: AiTurnCommentResp;
   };
   /** Thumbs up or down on one of the caller's own turns; null clears it. */
   "POST /v1/internal/ai/turns/{turn_id}/feedback": {
+    path: {
+      turn_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: AiFeedbackReq;
     answers: AiTurnFeedbackResp;
   };
   /** Open to any signed-in user, so the desk can say whether the agent is available to them. */
   "GET /v1/internal/ai/usage": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: AiUsageResp;
   };
   /** List all active API keys for the authenticated user. */
   "GET /v1/internal/api-keys/": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: ApiKeyListResp;
   };
   /** Create a new API key. The raw key is returned only once in this response. */
   "POST /v1/internal/api-keys/": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: CreateApiKeyRequest;
     answers: CreateApiKeyResp;
   };
   /** Soft-delete an API key (set is_active=False). */
   "DELETE /v1/internal/api-keys/{key_id}": {
+    path: {
+      key_id: string;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: RevokeApiKeyResp;
   };
   /** Store the map the App Map workflow crawled for one commit. */
   "PUT /v1/internal/app-map/maps/{build}": {
+    path: {
+      build: string;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: { [key: string]: unknown };
     answers: AppMapUploadResp;
   };
   /** A one-time sign-in as the app map's account, for the crawl's browser. */
   "POST /v1/internal/app-map/sign-in-token": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: AppMapSignInResp;
   };
   "GET /v1/internal/connections/": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: ProviderConnectionListResp;
   };
@@ -8362,13 +8482,19 @@ export interface routes {
    * account with only public leagues cannot confirm a pair; it is saved with status "unknown".
    */
   "POST /v1/internal/connections/espn": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: EspnConnectReq;
     answers: ProviderConnectionResp;
   };
   /** Remove a connection. Its teams are unlinked, not deleted. */
   "DELETE /v1/internal/connections/{connection_id}": {
+    path: {
+      connection_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: ProviderConnectionDeleteResp;
   };
@@ -8377,7 +8503,11 @@ export interface routes {
    * Court Vision team already tracking it.
    */
   "GET /v1/internal/connections/{connection_id}/espn/teams": {
+    path: {
+      connection_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: EspnAccountTeamsResp;
   };
@@ -8386,49 +8516,78 @@ export interface routes {
    * an ESPN outage, or an account with no private league to check against, records nothing.
    */
   "POST /v1/internal/connections/{connection_id}/verify": {
+    path: {
+      connection_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: ProviderConnectionResp;
   };
   /** The terminal that shows this code, for its person to check before they approve it. */
   "GET /v1/internal/cv/logins/{code}": {
+    path: {
+      /** The short code the terminal shows, like WDJB-MJHT */
+      code: string;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: CvLoginWaitingResp;
   };
   /** Sign that terminal in to the caller's account. */
   "POST /v1/internal/cv/logins/{code}/approve": {
+    path: {
+      /** The short code the terminal shows, like WDJB-MJHT */
+      code: string;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: CvLoginWaitingResp;
   };
   /** Turn that terminal away. */
   "POST /v1/internal/cv/logins/{code}/deny": {
+    path: {
+      /** The short code the terminal shows, like WDJB-MJHT */
+      code: string;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: CvLoginWaitingResp;
   };
   /** `cv whoami`: the account this terminal is signed in to. */
   "GET /v1/internal/cv/me": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: CvMeResp;
   };
   /** `cv logout`: sign this terminal out. */
   "DELETE /v1/internal/cv/me": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: BaseResponse;
   };
   /** The terminals signed in to the caller's account, the newest first. */
   "GET /v1/internal/cv/terminals": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: CvTerminalsResp;
   };
   /** Sign a terminal out. Its next call is refused. */
   "DELETE /v1/internal/cv/terminals/{terminal_id}": {
+    path: {
+      terminal_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: BaseResponse;
   };
@@ -8437,7 +8596,9 @@ export interface routes {
    * route.
    */
   "GET /v1/internal/drafts": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: DraftSessionListResponse;
   };
@@ -8455,12 +8616,18 @@ export interface routes {
    * the room asks which seat is yours.
    */
   "POST /v1/internal/drafts": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: DraftSessionCreate;
     answers: DraftSessionResponse;
   };
   "GET /v1/internal/drafts/{session_id}": {
+    path: {
+      session_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: DraftSessionResponse;
   };
@@ -8469,7 +8636,11 @@ export interface routes {
    * closed (`status: completed`) than deleted.
    */
   "DELETE /v1/internal/drafts/{session_id}": {
+    path: {
+      session_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: DraftSessionDeleteResponse;
   };
@@ -8486,7 +8657,11 @@ export interface routes {
    * an explicit null unlinks.
    */
   "PATCH /v1/internal/drafts/{session_id}": {
+    path: {
+      session_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: DraftSessionUpdate;
     answers: DraftSessionResponse;
   };
@@ -8515,6 +8690,9 @@ export interface routes {
    * on a card — only which of the two opinions put it at the top.
    */
   "GET /v1/internal/drafts/{session_id}/board": {
+    path: {
+      session_id: number;
+    };
     query: {
       /**
        * Whose rankings order the rows. `espn` (the default) is ESPN's published draft rank for this
@@ -8542,6 +8720,7 @@ export interface routes {
        */
       playoff_weight?: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: DraftBoardResp;
   };
@@ -8555,7 +8734,11 @@ export interface routes {
    * account turned Dime in draft rooms off (Account, AI and automation).
    */
   "GET /v1/internal/drafts/{session_id}/dime": {
+    path: {
+      session_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: DimeDraftRoomResp;
   };
@@ -8564,7 +8747,11 @@ export interface routes {
    * nearer, one per pick. Each note is a turn on the AI desk's budget.
    */
   "PUT /v1/internal/drafts/{session_id}/dime": {
+    path: {
+      session_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: DimeDraftRoomReq;
     answers: DimeDraftRoomResp;
   };
@@ -8576,7 +8763,11 @@ export interface routes {
    * chats. `fresh` starts a new one in its place (a full chat starts over).
    */
   "POST /v1/internal/drafts/{session_id}/dime/chat": {
+    path: {
+      session_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes?: DimeDraftChatReq | null;
     answers: AiConversationResp;
   };
@@ -8592,7 +8783,11 @@ export interface routes {
    * league-mates' habits to Dime's notes.
    */
   "POST /v1/internal/drafts/{session_id}/dime/notes": {
+    path: {
+      session_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: DimeDraftNoteReq;
     answers: DimeDraftNoteResp;
   };
@@ -8603,7 +8798,11 @@ export interface routes {
    * seat back after the pick it is making. Each pick is a turn on the AI desk's budget.
    */
   "POST /v1/internal/drafts/{session_id}/dime/seat": {
+    path: {
+      session_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: DimeDraftSeatReq;
     answers: DimeDraftRoomResp;
   };
@@ -8620,7 +8819,11 @@ export interface routes {
    * completed either way.
    */
   "POST /v1/internal/drafts/{session_id}/import": {
+    path: {
+      session_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: DraftImportResponse;
   };
@@ -8646,7 +8849,11 @@ export interface routes {
    * own 503: the picks an advance recorded stay recorded.
    */
   "POST /v1/internal/drafts/{session_id}/mock/advance": {
+    path: {
+      session_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: MockAdvanceRequest;
     answers: MockAdvanceResponse;
   };
@@ -8663,7 +8870,11 @@ export interface routes {
    * only the server may say.
    */
   "POST /v1/internal/drafts/{session_id}/picks": {
+    path: {
+      session_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: DraftPickCreate;
     answers: DraftPickResponse;
   };
@@ -8675,7 +8886,12 @@ export interface routes {
    * refused with `DRAFT_PICK_NOT_UNDOABLE`.
    */
   "DELETE /v1/internal/drafts/{session_id}/picks/{overall_pick}": {
+    path: {
+      session_id: number;
+      overall_pick: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: DraftPickDeleteResponse;
   };
@@ -8696,7 +8912,11 @@ export interface routes {
    * well: `meta.complete` and `picks_made` say how far it got.
    */
   "GET /v1/internal/drafts/{session_id}/recap": {
+    path: {
+      session_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: DraftRecapResp;
   };
@@ -8713,7 +8933,11 @@ export interface routes {
    * and the next connect tries again.
    */
   "POST /v1/internal/drafts/{session_id}/sync/init": {
+    path: {
+      session_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: DraftInitSyncRequest;
     answers: DraftInitSyncResponse;
   };
@@ -8724,7 +8948,9 @@ export interface routes {
    * it spends nothing.
    */
   "GET /v1/internal/jobs/ai/bill": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: AiBillResp;
   };
@@ -8734,7 +8960,9 @@ export interface routes {
    * again (and a user's desk cap is an equal part of the desk's).
    */
   "PUT /v1/internal/jobs/ai/caps": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: AiCapReq;
     answers: AiCapResp;
   };
@@ -8744,7 +8972,9 @@ export interface routes {
    * failed; the next day's tries again.
    */
   "POST /v1/internal/jobs/ai/questions/redact": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: QuestionRetentionResp;
   };
@@ -8755,10 +8985,12 @@ export interface routes {
    * user with spend or a cap, with their caps.
    */
   "GET /v1/internal/jobs/ai/spend": {
+    path: undefined;
     query: {
       /** How many UTC days back, today included. Left out, it reads as 30. */
       days?: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: AiSpendResp;
   };
@@ -8773,7 +9005,9 @@ export interface routes {
    * error, and the pipeline reads the player again on its next run.
    */
   "POST /v1/internal/jobs/analyst/read": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: AnalystReadReq;
     answers: AnalystReadResp;
   };
@@ -8782,7 +9016,9 @@ export interface routes {
    * digest.
    */
   "GET /v1/internal/jobs/analyst/spend": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: AnalystSpendResp;
   };
@@ -8799,7 +9035,9 @@ export interface routes {
    * quarter hour, and until step 3 through the data platform.)
    */
   "POST /v1/internal/jobs/checkins/run": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes?: EventsReq | null;
     answers: CheckinRunResp;
   };
@@ -8811,7 +9049,9 @@ export interface routes {
    * or failed (nothing went).
    */
   "POST /v1/internal/jobs/daily-actions/run": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: DailyActionsRunReq;
     answers: DailyActionsRunResp;
   };
@@ -8820,7 +9060,9 @@ export interface routes {
    * (services/event_jobs.py). An event sent twice records nothing new.
    */
   "POST /v1/internal/jobs/events/dime": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: EventsReq;
     answers: DimeEventsResp;
   };
@@ -8831,7 +9073,9 @@ export interface routes {
    * 500 when a change's answer raised, so the events are sent again; the rest stay answered.
    */
   "POST /v1/internal/jobs/events/late-scratch": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: EventsReq;
     answers: LateScratchEventsResp;
   };
@@ -8841,7 +9085,9 @@ export interface routes {
    * `data.outcome`, never raised.
    */
   "POST /v1/internal/jobs/lineup/evaluate": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: LineupEvaluateReq;
     answers: LineupEvaluationResp;
   };
@@ -8850,10 +9096,14 @@ export interface routes {
    * you have a saved team and don't want to pass all the league credentials again.
    */
   "GET /v1/internal/matchups/current/{team_id}": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** Averaging window: season, last_7, last_14, or last_30. Left out, it reads as "season". */
       avg_window?: string;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: MatchupResp;
   };
@@ -8862,10 +9112,14 @@ export interface routes {
    * teams' scores for charting the score progression over time.
    */
   "GET /v1/internal/matchups/history/{team_id}": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** Specific matchup period (week number). If omitted, returns the latest. */
       matchup_period?: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: MatchupScoreHistoryResp;
   };
@@ -8877,6 +9131,9 @@ export interface routes {
    * the full matchup layout.
    */
   "GET /v1/internal/matchups/live/{team_id}": {
+    path: {
+      team_id: number;
+    };
     query: {
       /**
        * The provider_read_ms of the answer the caller holds. Given, the ESPN/Yahoo read behind this
@@ -8885,6 +9142,7 @@ export interface routes {
        */
       reuse_from?: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: LiveMatchupResp;
   };
@@ -8893,7 +9151,11 @@ export interface routes {
    * final, from the stored lineups. The Week desk's week picker. No provider read.
    */
   "GET /v1/internal/matchups/past-weeks/{team_id}": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: PastWeeksResp;
   };
@@ -8903,7 +9165,11 @@ export interface routes {
    * the final score for that week.
    */
   "GET /v1/internal/matchups/season-summary/{team_id}": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: SeasonSummaryResp;
   };
@@ -8918,6 +9184,9 @@ export interface routes {
    * WEEK_NOT_FINISHED for a week not over yet.
    */
   "GET /v1/internal/matchups/week/{team_id}": {
+    path: {
+      team_id: number;
+    };
     query: {
       /**
        * A finished matchup period (week number) to read from the stored lineups. Omitted: the current
@@ -8925,18 +9194,23 @@ export interface routes {
        */
       matchup_period?: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: WeeklyMatchupResp;
   };
   /** Get the current user's notification preferences (or defaults). */
   "GET /v1/internal/notifications/preferences": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: NotificationPreferenceResponse;
   };
   /** Create or update notification preferences for the current user. */
   "PUT /v1/internal/notifications/preferences": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: NotificationPreferenceReq;
     answers: NotificationPreferenceResponse;
   };
@@ -8945,7 +9219,9 @@ export interface routes {
    * alerts go out (Email, Push or Both) and the devices that turned push on.
    */
   "GET /v1/internal/notifications/push": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: PushStateResponse;
   };
@@ -8957,7 +9233,9 @@ export interface routes {
    * MAX_PUSH_DEVICES.
    */
   "POST /v1/internal/notifications/push/devices": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: PushDeviceReq;
     answers: PushStateResponse;
   };
@@ -8966,7 +9244,9 @@ export interface routes {
    * stays as chosen: Push with no device left emails.
    */
   "POST /v1/internal/notifications/push/devices/remove": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: PushEndpointReq;
     answers: PushStateResponse;
   };
@@ -8975,25 +9255,37 @@ export interface routes {
    * push service reports gone is dropped, as an alert's would be.
    */
   "POST /v1/internal/notifications/push/test": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: PushTestReq;
     answers: PushTestResponse;
   };
   /** List all team-level notification preference overrides for the current user. */
   "GET /v1/internal/notifications/team-preferences": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: NotificationTeamPreferenceListResponse;
   };
   /** Create or update a team-level notification preference override. */
   "PUT /v1/internal/notifications/team-preferences/{team_id}": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: NotificationTeamPreferenceReq;
     answers: NotificationTeamPreferenceSingleResponse;
   };
   /** Delete a team-level override, reverting that team to global defaults. */
   "DELETE /v1/internal/notifications/team-preferences/{team_id}": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: unknown;
   };
@@ -9005,55 +9297,73 @@ export interface routes {
    * endpoint to rank by an arbitrary format or category set.
    */
   "GET /v1/internal/rankings/{team_id}": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** Rolling day window for averages: 7, 14, or 30. Omit for full-season. */
       window?: 7 | 14 | 30;
       /** Minimum games played to be ranked. Defaults to 1 — the floor is an opt-in filter. */
       min_games?: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: RankingsResp;
   };
   "POST /v1/internal/sqlmate/users/delete_table": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: { [key: string]: unknown };
     answers: unknown;
   };
   "GET /v1/internal/sqlmate/users/get_table_data": {
+    path: undefined;
     query: {
       table_name: string;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: unknown;
   };
   "GET /v1/internal/sqlmate/users/get_tables": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: unknown;
   };
   "POST /v1/internal/sqlmate/users/save_table": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: { [key: string]: unknown };
     answers: unknown;
   };
   /** Return breakout streamer candidates for logged-in Court Vision users. */
   "GET /v1/internal/streamers/breakout": {
+    path: undefined;
     query: {
       /** Maximum candidates to return. Left out, it reads as 20. */
       limit?: number;
       /** Filter by NBA team abbreviation (e.g. LAL, BOS) */
       team?: string;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: BreakoutResp;
   };
   "GET /v1/internal/teams/": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: TeamGetResp;
   };
   "POST /v1/internal/teams/add": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: TeamAddReq;
     answers: TeamAddResp;
   };
@@ -9064,25 +9374,35 @@ export interface routes {
    * writes.
    */
   "GET /v1/internal/teams/overview": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: TeamsOverviewResp;
   };
   "DELETE /v1/internal/teams/remove": {
+    path: undefined;
     query: {
       team_id: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: TeamRemoveResp;
   };
   "PUT /v1/internal/teams/update": {
+    path: undefined;
     query: undefined;
+    security: "HTTPBearer";
     takes: TeamUpdateReq;
     answers: TeamUpdateResp;
   };
   /** Today's recommended roster actions (start / IR / pickup), each ready to stage. Never writes. */
   "GET /v1/internal/teams/{team_id}/actions": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: DailyActionsResp;
   };
@@ -9092,6 +9412,9 @@ export interface routes {
    * check-ins, a lineup alert email or, with `espn`, a move made on ESPN itself.
    */
   "GET /v1/internal/teams/{team_id}/activity": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** How far back to read. Left out, it reads as 7. */
       days?: number;
@@ -9103,6 +9426,7 @@ export interface routes {
        */
       espn?: boolean;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: TeamActivityResp;
   };
@@ -9112,6 +9436,9 @@ export interface routes {
    * verdict that day has no row: ESPN's own status stands for him. Never reads ESPN.
    */
   "GET /v1/internal/teams/{team_id}/availability": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** First game date (ISO) (YYYY-MM-DD) */
       start: string;
@@ -9120,6 +9447,7 @@ export interface routes {
       /** NBA player ids, the matchup's two rosters (at most 60). Left out, it reads as []. */
       nba_ids?: number[];
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: TeamAvailabilityResp;
   };
@@ -9135,7 +9463,11 @@ export interface routes {
    * no data.
    */
   "POST /v1/internal/teams/{team_id}/desk": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes?: WeekDeskReq | null;
     answers: WeekDeskResp;
   };
@@ -9146,7 +9478,11 @@ export interface routes {
    * list is kept for five minutes, or until a move is sent.
    */
   "POST /v1/internal/teams/{team_id}/desk/market": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes?: WeekDeskMarketReq | null;
     answers: WeekDeskMarketResp;
   };
@@ -9155,7 +9491,11 @@ export interface routes {
    * Dime's reason.
    */
   "GET /v1/internal/teams/{team_id}/holds": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: TeamHoldsResp;
   };
@@ -9167,7 +9507,11 @@ export interface routes {
    * AI_PROPOSAL_MISMATCH (not a steer chip).
    */
   "POST /v1/internal/teams/{team_id}/holds": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: ApplyHoldsReq;
     answers: TeamHoldsResp;
   };
@@ -9176,13 +9520,22 @@ export interface routes {
    * its last day changes nothing. 404 HOLD_NOT_FOUND when it isn't this team's.
    */
   "DELETE /v1/internal/teams/{team_id}/holds/{hold_id}": {
+    path: {
+      team_id: number;
+      hold_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: TeamHoldsResp;
   };
   /** Provider-detected league settings for an owned team (None until synced). */
   "GET /v1/internal/teams/{team_id}/league": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: LeagueGetResp;
   };
@@ -9192,7 +9545,11 @@ export interface routes {
    * points leagues). Never sends the move.
    */
   "POST /v1/internal/teams/{team_id}/league/moves/test": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: LeagueMoveReq;
     answers: LeagueMoveTestResp;
   };
@@ -9201,7 +9558,11 @@ export interface routes {
    * as the team's benchmark, and playoff odds (ESPN points leagues).
    */
   "GET /v1/internal/teams/{team_id}/league/projections": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: LeagueProjectionResp;
   };
@@ -9211,6 +9572,9 @@ export interface routes {
    * (ESPN points leagues).
    */
   "GET /v1/internal/teams/{team_id}/league/streaming-line": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** A preset window; this_week when no matchups are given */
       window?: "this_week" | "next_4" | "to_playoffs" | "playoffs" | "rest_of_season";
@@ -9219,6 +9583,7 @@ export interface routes {
       /** The window's last matchup */
       last_matchup?: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: StreamingLineResp;
   };
@@ -9228,7 +9593,11 @@ export interface routes {
    * unavailable; using default points scoring") that the client renders, so it stays a 200.
    */
   "POST /v1/internal/teams/{team_id}/league/sync": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: LeagueSyncResp;
   };
@@ -9238,6 +9607,9 @@ export interface routes {
    * trade.
    */
   "GET /v1/internal/teams/{team_id}/league/trades": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** A preset window; rest_of_season when no matchups are given */
       window?: "this_week" | "next_4" | "to_playoffs" | "playoffs" | "rest_of_season";
@@ -9248,6 +9620,7 @@ export interface routes {
       /** Search one team only, by its league team id */
       partner?: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: LeagueTradesResp;
   };
@@ -9258,6 +9631,9 @@ export interface routes {
    * league's (ESPN points leagues).
    */
   "GET /v1/internal/teams/{team_id}/league/values": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** A preset window; this_week when no matchups are given */
       window?: "this_week" | "next_4" | "to_playoffs" | "playoffs" | "rest_of_season";
@@ -9268,11 +9644,15 @@ export interface routes {
       /** Free agents to return. Left out, it reads as 50. */
       free_agents?: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: LeagueValuesResp;
   };
   /** Slots, eligibility, locks and game times for the team's current ESPN day, or a later one. */
   "GET /v1/internal/teams/{team_id}/lineup": {
+    path: {
+      team_id: number;
+    };
     query: {
       /**
        * A later ESPN day to read; its board is writable like today's (POST .../moves with
@@ -9281,17 +9661,22 @@ export interface routes {
        */
       scoring_period_id?: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: LineupStateResp;
   };
   /** The team's stored lineups over a range of finished days, with the days that have none. */
   "GET /v1/internal/teams/{team_id}/lineup-snapshots": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** First day (YYYY-MM-DD). Default: the current matchup week. */
       from?: string;
       /** Last day (YYYY-MM-DD), at most 31 days after `from`. */
       to?: string;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: LineupSnapshotListResp;
   };
@@ -9301,10 +9686,16 @@ export interface routes {
    * LINEUP_SNAPSHOT_NOT_FOUND when neither has it; 400 DATE_NOT_PAST for today or a later day.
    */
   "GET /v1/internal/teams/{team_id}/lineup-snapshots/{date}": {
+    path: {
+      team_id: number;
+      /** A finished day (YYYY-MM-DD) */
+      date: string;
+    };
     query: {
       /** Another team in the same league (the opponent's ESPN team id). Default: this team. */
       provider_team_id?: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: LineupSnapshotResp;
   };
@@ -9313,13 +9704,21 @@ export interface routes {
    * today or later), then return the re-read board.
    */
   "POST /v1/internal/teams/{team_id}/lineup/moves": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: ApplyLineupMovesReq;
     answers: ApplyLineupMovesResp;
   };
   /** The fill-only moves Court Vision would make today. Never writes. */
   "GET /v1/internal/teams/{team_id}/lineup/plan": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: LineupPlanResp;
   };
@@ -9328,6 +9727,9 @@ export interface routes {
    * (the desk, scheduled pickups, stream lanes, Dime, outside).
    */
   "GET /v1/internal/teams/{team_id}/move-outcomes": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** team: this team's moves; league: every team's in its league. Left out, it reads as "team". */
       scope?: "team" | "league";
@@ -9340,12 +9742,17 @@ export interface routes {
       /** Left out, it reads as 50. */
       limit?: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: MoveOutcomeListResp;
   };
   /** Pending pickups (soonest day first) and those settled in the last week (newest first). */
   "GET /v1/internal/teams/{team_id}/pickups": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: ScheduledPickupListResp;
   };
@@ -9359,7 +9766,11 @@ export interface routes {
    * ...), 409 SCHEDULED_PICKUP_DUPLICATE when that player is already scheduled.
    */
   "POST /v1/internal/teams/{team_id}/pickups": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: SchedulePickupReq;
     answers: ScheduledPickupResp;
   };
@@ -9371,9 +9782,14 @@ export interface routes {
    * AI_PROPOSAL_NOT_PENDING, 422 AI_PROPOSAL_MISMATCH) and marked sent once the pickup is cancelled.
    */
   "DELETE /v1/internal/teams/{team_id}/pickups/{pickup_id}": {
+    path: {
+      team_id: number;
+      pickup_id: number;
+    };
     query: {
       proposal_id?: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: ScheduledPickupResp;
   };
@@ -9384,18 +9800,26 @@ export interface routes {
    * before the season's first game every line is last season's (`season`). Never reads ESPN.
    */
   "GET /v1/internal/teams/{team_id}/player-lines": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** 'season', or 'lN' for each player's last N games (l1 to l99). Left out, it reads as "season". */
       window?: string;
       /** NBA player ids (at most 200). Left out, it reads as []. */
       nba_ids?: number[];
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: PlayerLinesResp;
   };
   /** The team's protected players, by name. No ESPN call. */
   "GET /v1/internal/teams/{team_id}/protections": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: RosterProtectionsResp;
   };
@@ -9408,7 +9832,12 @@ export interface routes {
    * unless it was out already). 422 PROTECTION_NOT_ON_ROSTER.
    */
   "PUT /v1/internal/teams/{team_id}/protections/{player_id}": {
+    path: {
+      team_id: number;
+      player_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: RosterProtectionsResp;
   };
@@ -9417,7 +9846,12 @@ export interface routes {
    * comes back. 404 PROTECTION_NOT_FOUND when he isn't protected.
    */
   "DELETE /v1/internal/teams/{team_id}/protections/{player_id}": {
+    path: {
+      team_id: number;
+      player_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: RosterProtectionsResp;
   };
@@ -9430,7 +9864,11 @@ export interface routes {
    * one already rostered, ...). Roster limits are ESPN's call.
    */
   "POST /v1/internal/teams/{team_id}/roster/transactions": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: RosterTransactionReq;
     answers: RosterTransactionResp;
   };
@@ -9439,7 +9877,11 @@ export interface routes {
    * its latest projection and its events (newest first).
    */
   "GET /v1/internal/teams/{team_id}/stream-lanes": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: StreamLaneListResp;
   };
@@ -9450,7 +9892,11 @@ export interface routes {
    * STREAM_LANE_INVALID `scheduled_out` (a pickup already scheduled drops that player).
    */
   "POST /v1/internal/teams/{team_id}/stream-lanes": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: StreamLaneStartReq;
     answers: StreamLaneResp;
   };
@@ -9465,7 +9911,11 @@ export interface routes {
    * for a league whose rosters can't be changed from here.
    */
   "POST /v1/internal/teams/{team_id}/stream-lanes/plan": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: StreamLanePlanReq;
     answers: StreamLanePlanResp;
   };
@@ -9476,9 +9926,14 @@ export interface routes {
    * this lane, applied (see below).
    */
   "DELETE /v1/internal/teams/{team_id}/stream-lanes/{lane_id}": {
+    path: {
+      team_id: number;
+      lane_id: number;
+    };
     query: {
       proposal_id?: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: StreamLaneResp;
   };
@@ -9491,7 +9946,12 @@ export interface routes {
    * STREAM_LANE_NOT_FOUND; 409 STREAM_LANE_ENDED.
    */
   "PATCH /v1/internal/teams/{team_id}/stream-lanes/{lane_id}": {
+    path: {
+      team_id: number;
+      lane_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: StreamLaneUpdateReq;
     answers: StreamLaneResp;
   };
@@ -9502,7 +9962,11 @@ export interface routes {
    * (`upcoming: true`). A 200 with `data: null` means there is no matchup on the calendar.
    */
   "POST /v1/internal/teams/{team_id}/streamers/find": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: StreamerFindReq;
     answers: StreamerResp;
   };
@@ -9516,7 +9980,11 @@ export interface routes {
    * now answers with no data.
    */
   "POST /v1/internal/teams/{team_id}/week": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes?: WeekAsk | null;
     answers: TeamWeekResp;
   };
@@ -9525,6 +9993,9 @@ export interface routes {
    * when the roster is full. With `day`, only those who play it, by what each adds to it.
    */
   "GET /v1/internal/terminal/{team_id}/fa": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** A day of the week, by index */
       day?: number;
@@ -9537,6 +10008,7 @@ export interface routes {
       /** IANA time zone for times (America/Chicago); default ET */
       tz?: string;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: TerminalReadResp;
   };
@@ -9545,12 +10017,16 @@ export interface routes {
    * week's. A night it can't read is a 400 NIGHT_INVALID.
    */
   "GET /v1/internal/terminal/{team_id}/games": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** today, tomorrow, yesterday, a weekday, 12/25 or 2026-12-25 */
       when?: string;
       /** IANA time zone for times (America/Chicago); default ET */
       tz?: string;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: TerminalReadResp;
   };
@@ -9559,12 +10035,16 @@ export interface routes {
    * automation, by Dime, or on ESPN itself. `ok` is false for one ESPN refused or that never ran.
    */
   "GET /v1/internal/terminal/{team_id}/log": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** How many changes; default 12 */
       n?: number;
       /** IANA time zone for times (America/Chicago); default ET */
       tz?: string;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: TerminalLogResp;
   };
@@ -9578,6 +10058,11 @@ export interface routes {
    * WEEK_BAD_ASK, a time zone that isn't one a 400 TZ_INVALID.
    */
   "GET /v1/internal/terminal/{team_id}/macros/{name}": {
+    path: {
+      team_id: number;
+      /** The macro: fa, worst, out, idle, bench or opp */
+      name: "fa" | "worst" | "out" | "idle" | "bench" | "opp";
+    };
     query: {
       /** The day the prompt is in, by index in the week; default today */
       day?: number;
@@ -9586,6 +10071,7 @@ export interface routes {
       /** IANA time zone for tip times (America/Chicago); default ET */
       tz?: string;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: TerminalMacroResp;
   };
@@ -9595,17 +10081,24 @@ export interface routes {
    * `age` is how many seconds ago the scores were read.
    */
   "GET /v1/internal/terminal/{team_id}/matchup": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** A day of the week, by index */
       day?: number;
       /** IANA time zone for times (America/Chicago); default ET */
       tz?: string;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: TerminalReadResp;
   };
   /** One player's verdict and latest news items, or without one the latest on the roster. */
   "GET /v1/internal/terminal/{team_id}/news": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** NBA player id */
       player?: number;
@@ -9616,15 +10109,20 @@ export interface routes {
       /** IANA time zone for times (America/Chicago); default ET */
       tz?: string;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: TerminalNewsResp;
   };
   /** The pickups scheduled for later days, what became of the last week's, and the adds left. */
   "GET /v1/internal/terminal/{team_id}/pickups": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** IANA time zone for times (America/Chicago); default ET */
       tz?: string;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: TerminalReadResp;
   };
@@ -9640,13 +10138,23 @@ export interface routes {
    * WEEK_BAD_ASK, a time zone that isn't one a 400 TZ_INVALID.
    */
   "POST /v1/internal/terminal/{team_id}/plans": {
+    path: {
+      team_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: TerminalPlanReq;
     answers: TerminalPlanResp;
   };
   /** Let go of a plan that won't be sent. The same answer whether it was kept or not. */
   "DELETE /v1/internal/terminal/{team_id}/plans/{plan_id}": {
+    path: {
+      team_id: number;
+      /** The plan's id, from its plan */
+      plan_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: BaseResponse;
   };
@@ -9658,7 +10166,13 @@ export interface routes {
    * is a 404 TERMINAL_PLAN_GONE.
    */
   "POST /v1/internal/terminal/{team_id}/plans/{plan_id}/send": {
+    path: {
+      team_id: number;
+      /** The plan's id, from its plan */
+      plan_id: number;
+    };
     query: undefined;
+    security: "HTTPBearer";
     takes: undefined;
     answers: TerminalSentResp;
   };
@@ -9667,12 +10181,16 @@ export interface routes {
    * is up with him (protected, streamed, leaving for a scheduled pickup).
    */
   "GET /v1/internal/terminal/{team_id}/roster": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** The opponent's */
       them?: boolean;
       /** IANA time zone for times (America/Chicago); default ET */
       tz?: string;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: TerminalReadResp;
   };
@@ -9681,10 +10199,14 @@ export interface routes {
    * terminal command that makes it.
    */
   "GET /v1/internal/terminal/{team_id}/today": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** IANA time zone for times (America/Chicago); default ET */
       tz?: string;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: TerminalTodayResp;
   };
@@ -9696,12 +10218,16 @@ export interface routes {
    * TZ_INVALID.
    */
   "GET /v1/internal/terminal/{team_id}/week": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** IANA time zone for tip times (America/Chicago); default ET */
       tz?: string;
       /** Also name the free agents the market lists for the week */
       market?: boolean;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: TerminalWeekResp;
   };
@@ -9710,12 +10236,16 @@ export interface routes {
    * leagues only.
    */
   "GET /v1/internal/terminal/{team_id}/whereis": {
+    path: {
+      team_id: number;
+    };
     query: {
       /** NBA player id */
       player?: number;
       /** ESPN player id */
       espn_id?: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: TerminalWhereResp;
   };
@@ -9725,6 +10255,7 @@ export interface routes {
    * `return_to` with `?yahoo_connected=true&yahoo_connection=<id>` or `?yahoo_error=<code>` added.
    */
   "GET /v1/internal/yahoo/authorize": {
+    path: undefined;
     query: {
       /**
        * Frontend path the callback sends the browser back to, e.g. `/week`; a path on the app's own
@@ -9733,6 +10264,7 @@ export interface routes {
        */
       return_to?: string;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: YahooAuthUrlResponse;
   };
@@ -9741,6 +10273,7 @@ export interface routes {
    * It exchanges the authorization code for tokens and redirects to the frontend.
    */
   "GET /v1/internal/yahoo/callback": {
+    path: undefined;
     query: {
       /** Authorization code from Yahoo */
       code?: string;
@@ -9751,6 +10284,7 @@ export interface routes {
       /** Error description */
       error_description?: string;
     };
+    security: undefined;
     takes: undefined;
     answers: unknown;
   };
@@ -9760,21 +10294,25 @@ export interface routes {
    * a URL. A rejected token is a 403 PROVIDER_AUTH_EXPIRED; a Yahoo outage a 502/504.
    */
   "GET /v1/internal/yahoo/leagues": {
+    path: undefined;
     query: {
       /** Opaque Yahoo connection id from the OAuth callback */
       connection_id: number;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: YahooLeaguesResponse;
   };
   /** Get all teams in a specific Yahoo league. Use this to let the user select which team they own. */
   "GET /v1/internal/yahoo/teams": {
+    path: undefined;
     query: {
       /** Opaque Yahoo connection id from the OAuth callback */
       connection_id: number;
       /** Yahoo league key */
       league_key: string;
     };
+    security: "HTTPBearer";
     takes: undefined;
     answers: YahooTeamsResponse;
   };
@@ -9785,7 +10323,9 @@ export interface routes {
    * (core/live_age.py).
    */
   "GET /v1/live/players/today": {
+    path: undefined;
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: LivePlayersResp;
   };
@@ -9794,7 +10334,9 @@ export interface routes {
    * and game clock. Hits NBA's live CDN directly — reflects near-real-time game state.
    */
   "GET /v1/live/scoreboard": {
+    path: undefined;
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: ScoreboardResp;
   };
@@ -9805,6 +10347,7 @@ export interface routes {
    * better than absolute change alone.
    */
   "GET /v1/ownership/trending": {
+    path: undefined;
     query: {
       /** Lookback period in days. Left out, it reads as 7. */
       days?: number;
@@ -9819,11 +10362,13 @@ export interface routes {
       /** Maximum players per direction. Left out, it reads as 20. */
       limit?: number;
     };
+    security: undefined;
     takes: undefined;
     answers: OwnershipTrendingResp;
   };
   /** List NBA players with optional filters for team, position, games played, and name search. */
   "GET /v1/players/": {
+    path: undefined;
     query: {
       /** Filter by team abbreviation (e.g., LAL) */
       team?: string;
@@ -9838,6 +10383,7 @@ export interface routes {
       /** Offset for pagination */
       offset?: number;
     };
+    security: undefined;
     takes: undefined;
     answers: PlayersListResp;
   };
@@ -9846,6 +10392,7 @@ export interface routes {
    * players without games, with NBA/ESPN identities and profile freshness timestamps.
    */
   "GET /v1/players/search": {
+    path: undefined;
     query: {
       /** Player name, NBA ID, or ESPN ID */
       q: string;
@@ -9854,6 +10401,7 @@ export interface routes {
       /** Offset for pagination */
       offset?: number;
     };
+    security: undefined;
     takes: undefined;
     answers: PlayerSearchResp;
   };
@@ -9862,6 +10410,7 @@ export interface routes {
    * parameter to get averages over a specific game window.
    */
   "GET /v1/players/stats": {
+    path: undefined;
     query: {
       /** ESPN player ID; takes precedence over player_id */
       espn_id?: number;
@@ -9877,15 +10426,21 @@ export interface routes {
        */
       window?: string;
     };
+    security: undefined;
     takes: undefined;
     answers: PlayerStatsResp;
   };
   /** Retrieve the recent game log for a player showing box scores for each game. */
   "GET /v1/players/{player_id}/games": {
+    path: {
+      /** NBA player ID */
+      player_id: number;
+    };
     query: {
       /** Number of games to return. Left out, it reads as 10. */
       limit?: number;
     };
+    security: undefined;
     takes: undefined;
     answers: PlayerGamesResp;
   };
@@ -9894,30 +10449,45 @@ export interface routes {
    * and RealGM: source, time, headline, blurb, attribution and link.
    */
   "GET /v1/players/{player_id}/news": {
+    path: {
+      /** NBA player ID */
+      player_id: number;
+    };
     query: {
       /** How far back. Left out, it reads as 7. */
       days?: number;
       /** Left out, it reads as 20. */
       limit?: number;
     };
+    security: undefined;
     takes: undefined;
     answers: NewsListResp;
   };
   /** Get the current fantasy ownership percentage for a player. */
   "GET /v1/players/{player_id}/ownership": {
+    path: {
+      /** NBA player ID */
+      player_id: number;
+    };
     query: {
       /** Lookback window in days for trend comparison. Left out, it reads as 14. */
       days?: number;
     };
+    security: undefined;
     takes: undefined;
     answers: PlayerOwnershipResp;
   };
   /** Get percentile ranks for a player's stats compared to all qualifying players. */
   "GET /v1/players/{player_id}/percentiles": {
+    path: {
+      /** NBA player ID */
+      player_id: number;
+    };
     query: {
       /** Minimum games played to qualify. Left out, it reads as 20. */
       min_games?: number;
     };
+    security: undefined;
     takes: undefined;
     answers: PlayerPercentilesResp;
   };
@@ -9926,7 +10496,12 @@ export interface routes {
    * profile has not been ingested returns data with profile=null.
    */
   "GET /v1/players/{player_id}/profile": {
+    path: {
+      /** NBA player ID */
+      player_id: number;
+    };
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: PlayerProfileResp;
   };
@@ -9937,12 +10512,17 @@ export interface routes {
    * player ID returns 404.
    */
   "GET /v1/players/{player_id}/projection": {
+    path: {
+      /** NBA player ID */
+      player_id: number;
+    };
     query: {
       /** NBA season; defaults to the configured active season */
       season?: string;
       /** Latest snapshot on or before this date; omit for latest (YYYY-MM-DD) */
       as_of?: string;
     };
+    security: undefined;
     takes: undefined;
     answers: PlayerProjectionResp;
   };
@@ -9951,7 +10531,12 @@ export interface routes {
    * latest report is older has no current status and `data` is null.
    */
   "GET /v1/players/{player_id}/status": {
+    path: {
+      /** NBA player ID */
+      player_id: number;
+    };
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: PlayerStatusResp;
   };
@@ -9960,7 +10545,12 @@ export interface routes {
    * changes.
    */
   "GET /v1/players/{player_id}/trends": {
+    path: {
+      /** NBA player ID */
+      player_id: number;
+    };
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: PlayerTrendsResp;
   };
@@ -9972,6 +10562,7 @@ export interface routes {
    * `If-None-Match` is answered 304.
    */
   "GET /v1/rankings/": {
+    path: undefined;
     query: {
       /** Rolling day window for averages: 7, 14, or 30. Omit for full-season. */
       window?: 7 | 14 | 30;
@@ -9991,6 +10582,7 @@ export interface routes {
        */
       min_games?: number;
     };
+    security: undefined;
     takes: undefined;
     answers: RankingsResp;
   };
@@ -10002,6 +10594,7 @@ export interface routes {
    * empty success response; there is no cross-season fallback.
    */
   "GET /v1/rankings/espn": {
+    path: undefined;
     query: {
       /** NBA season, e.g. 2026-27; defaults to the configured active season */
       season?: string;
@@ -10015,6 +10608,7 @@ export interface routes {
       limit?: number;
       offset?: number;
     };
+    security: undefined;
     takes: undefined;
     answers: ESPNMarketResp;
   };
@@ -10026,6 +10620,7 @@ export interface routes {
    * snapshots, the response is a successful empty collection.
    */
   "GET /v1/rankings/espn/movement": {
+    path: undefined;
     query: {
       /** Resolve the before snapshot on or before this date (YYYY-MM-DD) */
       from_as_of: string;
@@ -10044,6 +10639,7 @@ export interface routes {
       /** Offset for pagination */
       offset?: number;
     };
+    security: undefined;
     takes: undefined;
     answers: ESPNMarketMovementResp;
   };
@@ -10059,7 +10655,9 @@ export interface routes {
    * `ETag`; a conditional request with `If-None-Match` is answered 304.
    */
   "GET /v1/rankings/live": {
+    path: undefined;
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: LiveRankingsResp;
   };
@@ -10071,7 +10669,12 @@ export interface routes {
    * history.
    */
   "GET /v1/rankings/live/players/{player_id}": {
+    path: {
+      /** NBA player ID */
+      player_id: number;
+    };
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: LivePlayerRankResp;
   };
@@ -10080,23 +10683,34 @@ export interface routes {
    * a `season` block (key, dates, phase).
    */
   "GET /v1/schedule/weeks": {
+    path: undefined;
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: ScheduleWeeksResp;
   };
   "POST /v1/sqlmate/query": {
+    path: undefined;
     query: undefined;
+    security: undefined;
     takes: { [key: string]: unknown };
     answers: unknown;
   };
   "GET /v1/sqlmate/schema": {
+    path: undefined;
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: unknown;
   };
   /** Returns the live, most recent, or next upcoming game for an NBA team. */
   "GET /v1/teams/{team_abbrev}/live-game": {
+    path: {
+      /** Team abbreviation (e.g., LAL, BOS, GSW) */
+      team_abbrev: string;
+    };
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: NBATeamLiveGameResp;
   };
@@ -10107,40 +10721,58 @@ export interface routes {
    * current roster feed.
    */
   "GET /v1/teams/{team_abbrev}/roster": {
+    path: {
+      /** Team abbreviation (e.g., LAL, BOS, GSW) */
+      team_abbrev: string;
+    };
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: NBATeamRosterResp;
   };
   /** Returns the schedule for an NBA team including upcoming and past games. */
   "GET /v1/teams/{team_abbrev}/schedule": {
+    path: {
+      /** Team abbreviation (e.g., LAL, BOS, GSW) */
+      team_abbrev: string;
+    };
     query: {
       /** Only return future games */
       upcoming?: boolean;
       /** Maximum number of games to return. Left out, it reads as 20. */
       limit?: number;
     };
+    security: undefined;
     takes: undefined;
     answers: TeamScheduleResp;
   };
   /** Returns the latest season-to-date statistics for an NBA team. */
   "GET /v1/teams/{team_abbrev}/stats": {
+    path: {
+      /** Team abbreviation (e.g., LAL, BOS, GSW) */
+      team_abbrev: string;
+    };
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: NBATeamStatsResp;
   };
   /** A night's games, tips in the reader's zone. A night it can't read is a 400 NIGHT_INVALID. */
   "GET /v1/terminal/games": {
+    path: undefined;
     query: {
       /** today, tomorrow, yesterday, a weekday, 12/25 or 2026-12-25 */
       when?: string;
       /** IANA time zone for times (America/Chicago); default ET */
       tz?: string;
     };
+    security: undefined;
     takes: undefined;
     answers: TerminalReadResp;
   };
   /** One player's verdict and latest news items, or without one the league's latest. */
   "GET /v1/terminal/news": {
+    path: undefined;
     query: {
       /** NBA player id */
       player?: number;
@@ -10151,18 +10783,23 @@ export interface routes {
       /** IANA time zone for times (America/Chicago); default ET */
       tz?: string;
     };
+    security: undefined;
     takes: undefined;
     answers: TerminalNewsResp;
   };
   /** What never changes about the sample: its breakouts, each team's games and the finished weeks. */
   "GET /v1/week/sample": {
+    path: undefined;
     query: undefined;
+    security: undefined;
     takes: undefined;
     answers: SampleWeekResp;
   };
   /** The sample team's moves for today. */
   "POST /v1/week/sample/actions": {
+    path: undefined;
     query: undefined;
+    security: undefined;
     takes?: SampleBase | null;
     answers: DailyActionsResp;
   };
@@ -10172,19 +10809,25 @@ export interface routes {
    * can't be made is refused as a real one is.
    */
   "POST /v1/week/sample/desk": {
+    path: undefined;
     query: undefined;
+    security: undefined;
     takes?: SampleDeskReq | null;
     answers: SampleDeskResp;
   };
   /** The sample's free agents weighed against the week on the desk. */
   "POST /v1/week/sample/desk/market": {
+    path: undefined;
     query: undefined;
+    security: undefined;
     takes?: SampleMarketReq | null;
     answers: WeekDeskMarketResp;
   };
   /** What a stream lane on a player's spot would do. */
   "POST /v1/week/sample/lane-plan": {
+    path: undefined;
     query: undefined;
+    security: undefined;
     takes: SampleLaneReq;
     answers: StreamLanePlanResp;
   };
@@ -10193,10 +10836,12 @@ export interface routes {
    * /teams/{id}/player-lines` gives a real team's: their own real games, on the standard scoring.
    */
   "GET /v1/week/sample/player-lines": {
+    path: undefined;
     query: {
       /** 'season', or 'lN' for each player's last N games (l1 to l99). Left out, it reads as "season". */
       window?: string;
     };
+    security: undefined;
     takes: undefined;
     answers: PlayerLinesResp;
   };
@@ -10205,7 +10850,12 @@ export interface routes {
    * answers a real team's.
    */
   "POST /v1/week/sample/terminal/macros/{name}": {
+    path: {
+      /** The macro: fa, worst, out, idle, bench or opp */
+      name: "fa" | "worst" | "out" | "idle" | "bench" | "opp";
+    };
     query: undefined;
+    security: undefined;
     takes?: SampleTerminalMacroReq | null;
     answers: TerminalMacroResp;
   };
@@ -10215,7 +10865,9 @@ export interface routes {
    * what the demo has sent, and the next ask refuses it if the week can't take it.
    */
   "POST /v1/week/sample/terminal/plans": {
+    path: undefined;
     query: undefined;
+    security: undefined;
     takes: SampleTerminalPlanReq;
     answers: SampleTerminalPlanResp;
   };
@@ -10224,7 +10876,9 @@ export interface routes {
    * id 1, the app's demo team).
    */
   "POST /v1/week/sample/terminal/week": {
+    path: undefined;
     query: undefined;
+    security: undefined;
     takes?: SampleTerminalWeekReq | null;
     answers: TerminalWeekResp;
   };
@@ -10233,7 +10887,11 @@ export interface routes {
    * team, as `GET /terminal/{team_id}/{what}` answers a real team's.
    */
   "POST /v1/week/sample/terminal/{what}": {
+    path: {
+      what: "today" | "matchup" | "fa" | "roster" | "games" | "pickups";
+    };
     query: undefined;
+    security: undefined;
     takes?: SampleReadReq | null;
     answers: TerminalReadResp;
   };

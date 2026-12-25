@@ -183,7 +183,5 @@ export const POSITION_FILTERS: PositionFilter[] = ["all", "PG", "SG", "SF", "PF"
  * `lib/draft-dime.ts`.
  */
 export type DimeDraftRoom = S["DimeDraftRoom"];
-export type DimeDraftRoomResponse = S["DimeDraftRoomResp"];
 export type DimeDraftNote = S["DimeDraftNote"];
-export type DimeDraftNoteResponse = S["DimeDraftNoteResp"];
 export type DimeDraftNoteKind = DimeDraftNote["kind"];

@@ -8,7 +8,6 @@ import type { components } from "./generated/api";
 type S = components["schemas"];
 
 export type TeamActivityData = S["TeamActivityData"];
-export type TeamActivityResponse = S["TeamActivityResp"];
 export type ActivityEntry = S["ActivityEntry"];
 export type ActivityBy = ActivityEntry["by"];
 export type ActivityWrite = S["ActivityWrite"];

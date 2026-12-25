@@ -14,7 +14,6 @@ type S = components["schemas"];
 /** At least one of `add_player_id` / `drop_player_id` must be set. */
 export type RosterTransactionRequest = S["RosterTransactionReq"];
 export type RosterTransactionData = S["RosterTransactionData"];
-export type RosterTransactionResponse = S["RosterTransactionResp"];
 
 /**
  * `data.reason` on a 422 ROSTER_TRANSACTION_INVALID: the board or the player

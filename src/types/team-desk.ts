@@ -16,12 +16,10 @@ import type { components } from "./generated/api";
 type S = components["schemas"];
 
 export type LeagueProjectionData = S["LeagueProjectionData"];
-export type LeagueProjectionResponse = S["LeagueProjectionResp"];
 export type MatchupBenchmark = S["MatchupBenchmark"];
 export type TeamProjection = S["TeamProjection"];
 
 export type LeagueValuesData = S["LeagueValuesData"];
-export type LeagueValuesResponse = S["LeagueValuesResp"];
 export type ValueWindow = S["ValueWindow"];
 export type PlayerWindowValue = S["PlayerWindowValue"];
 export type TierBenchmark = S["TierBenchmark"];
@@ -29,11 +27,9 @@ export type TierEdge = S["TierEdge"];
 export type LeagueTrack = S["LeagueTrack"];
 
 export type StreamingLineData = S["StreamingLineData"];
-export type StreamingLineResponse = S["StreamingLineResp"];
 export type LinePlayerValue = S["LinePlayerValue"];
 
 export type LeagueTradesData = S["LeagueTradesData"];
-export type LeagueTradesResponse = S["LeagueTradesResp"];
 export type FoundTrade = S["FoundTrade"];
 export type MovePlayer = S["MovePlayer"];
 export type FreeAgentMove = S["FreeAgentMove"];

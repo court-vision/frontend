@@ -33,11 +33,3 @@ export type TeamResponseData = S["TeamResponse"];
  *  them to replace. Yahoo tokens cannot be represented here — the browser
  *  holds an opaque `yahoo_connection_id`, never the tokens. */
 export type LeagueInfoRequest = S["LeagueInfoWrite"];
-
-// Backend API Response Types
-export type TeamGetResponse = S["TeamGetResp"];
-export type TeamAddResponse = S["TeamAddResp"];
-export type TeamRemoveResponse = S["TeamRemoveResp"];
-export type TeamUpdateResponse = S["TeamUpdateResp"];
-export type LeagueGetResponse = S["LeagueGetResp"];
-export type LeagueSyncResponse = S["LeagueSyncResp"];

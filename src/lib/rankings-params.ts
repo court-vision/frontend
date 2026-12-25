@@ -44,16 +44,21 @@ export function normalizeParams(p: Partial<RankingsParams> | null | undefined): 
   return { scope, format, window, categories, minGames };
 }
 
-/** Backend query string for these params. */
+/** What these params ask the API for. A points ranking needs only its window. */
+export function apiQuery({ format, window, categories, minGames }: RankingsParams) {
+  return {
+    ...(window !== null && { window }),
+    ...(format === "categories" && {
+      format,
+      ...(categories?.length && { categories: categories.join(",") }),
+      ...(minGames !== null && { min_games: minGames }),
+    }),
+  };
+}
+
+/** The same as text, for a key. */
 export function toApiQuery(p: RankingsParams): string {
-  const q = new URLSearchParams();
-  if (p.window !== null) q.set("window", String(p.window));
-  if (p.format === "categories") {
-    q.set("format", "categories");
-    if (p.categories?.length) q.set("categories", p.categories.join(","));
-    if (p.minGames !== null) q.set("min_games", String(p.minGames));
-  }
-  return q.toString();
+  return new URLSearchParams(Object.entries(apiQuery(p)).map(([name, value]) => [name, String(value)])).toString();
 }
 
 /**

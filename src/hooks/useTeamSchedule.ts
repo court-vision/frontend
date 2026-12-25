@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { apiClient } from "@/lib/api";
+import { find } from "@/lib/api";
 import type { TeamScheduleData } from "@/types/games";
 
 export const teamScheduleKeys = {
@@ -15,7 +15,7 @@ export function useTeamScheduleQuery(
 ) {
   return useQuery<TeamScheduleData | null>({
     queryKey: teamScheduleKeys.byTeam(teamAbbrev!, upcoming, limit),
-    queryFn: () => apiClient.getTeamSchedule(teamAbbrev!, upcoming, limit),
+    queryFn: () => find("GET /v1/teams/{team_abbrev}/schedule", { path: { team_abbrev: teamAbbrev! }, query: { upcoming, limit } }),
     enabled: !!teamAbbrev,
     staleTime: 1000 * 60 * 30, // 30 minutes - schedule changes infrequently
   });

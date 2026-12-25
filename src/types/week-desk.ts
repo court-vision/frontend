@@ -403,4 +403,3 @@ export type WeekMarketData = Omit<S["WeekDeskMarketData"], "market" | "pool"> & 
 /** One thing sent in the demo: the server works the sample week out after the whole list. */
 export type SampleSent = NonNullable<S["SampleDeskReq"]["sent"]>[number];
 export type SampleDeskData = Omit<S["SampleDeskData"], "desk" | "boards"> & Pick<WeekDeskData, "desk" | "boards">;
-export type SampleWeek = S["SampleWeekData"];

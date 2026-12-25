@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
-import { apiClient } from "@/lib/api";
+import { ask } from "@/lib/api";
 import { lineupKeys } from "@/hooks/useLineupEditor";
 import { shareActions } from "@/lib/lineup-sharing";
 import { actionsPollMs } from "@/lib/week-polling";
@@ -27,7 +27,7 @@ export function useDailyActionsQuery(
   const board = opts.board ?? null;
   return useQuery<DailyActionsData>({
     queryKey: lineupKeys.actions(teamId!),
-    queryFn: ({ signal }) => apiClient.getTeamDailyActions(getToken, teamId!, { signal }),
+    queryFn: ({ signal }) => ask("GET /v1/internal/teams/{team_id}/actions", { getToken, signal, path: { team_id: teamId! } }),
     enabled: (opts.enabled ?? true) && !!teamId && isSignedIn === true && provider === "espn",
     staleTime: 2 * 60_000,
     refetchInterval: () => actionsPollMs(board, Date.now()),

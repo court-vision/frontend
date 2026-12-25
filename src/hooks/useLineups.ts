@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { apiClient } from "@/lib/api";
+import { find } from "@/lib/api";
 
 export const scheduleKeys = {
   all: ["schedule"] as const,
@@ -10,7 +10,7 @@ export const scheduleKeys = {
 export function useScheduleWeeksQuery() {
   return useQuery({
     queryKey: scheduleKeys.weeks(),
-    queryFn: () => apiClient.getScheduleWeeks(),
+    queryFn: () => find("GET /v1/schedule/weeks", {}),
     staleTime: 1000 * 60 * 60, // 1 hour - schedule doesn't change
   });
 }

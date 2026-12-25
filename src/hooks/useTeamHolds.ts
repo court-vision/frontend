@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
-import { apiClient } from "@/lib/api";
+import { ask } from "@/lib/api";
 import { userMessage } from "@/lib/api-error";
 import { laneKeys } from "@/hooks/useStreamLanes";
 import { holdsCanChange } from "@/lib/steering";
@@ -13,6 +13,8 @@ export const holdKeys = {
 };
 
 const EMPTY: TeamHolds = { enabled: false, holds: [] };
+/** What a change to the holds leaves, when its answer lists none. */
+export const NO_HOLDS: TeamHolds = { enabled: true, holds: [] };
 
 /**
  * Dime's live holds on a team (the Dime autopilot plan, step 4): what it set,
@@ -28,7 +30,7 @@ export function useTeamHoldsQuery(teamId: number | null): { data: TeamHolds } {
   const { getToken, isSignedIn } = useAuth();
   const query = useQuery<TeamHolds>({
     queryKey: holdKeys.team(teamId!),
-    queryFn: ({ signal }) => apiClient.getTeamHolds(getToken, teamId!, { signal }),
+    queryFn: ({ signal }) => ask("GET /v1/internal/teams/{team_id}/holds", { getToken, signal, path: { team_id: teamId! } }, EMPTY),
     enabled: !!teamId && isSignedIn === true,
     staleTime: 60_000,
     refetchInterval: (q) => (holdsCanChange(q.state.data) ? 60_000 : false),
@@ -47,7 +49,8 @@ export function useClearHoldMutation(teamId: number) {
   const { getToken } = useAuth();
   return useMutation<TeamHolds, Error, number>({
     mutationKey: ["teamHolds", "clear", teamId],
-    mutationFn: (holdId) => apiClient.clearHold(getToken, teamId, holdId),
+    mutationFn: (holdId) =>
+      ask("DELETE /v1/internal/teams/{team_id}/holds/{hold_id}", { getToken, path: { team_id: teamId, hold_id: holdId } }, NO_HOLDS),
     meta: { toast: false },
     onSuccess: (holds) => {
       queryClient.setQueryData(holdKeys.team(teamId), holds);

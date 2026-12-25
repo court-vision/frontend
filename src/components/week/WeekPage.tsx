@@ -18,7 +18,7 @@ import {
   useStreamLanesQuery,
   useUpdateStreamLaneMutation,
 } from "@/hooks/useStreamLanes";
-import { apiClient } from "@/lib/api";
+import { ask } from "@/lib/api";
 import { useConnectionsQuery } from "@/hooks/useConnections";
 import { useDailyActionsQuery } from "@/hooks/useDailyActions";
 import { useSelectedTeam } from "@/hooks/useSelectedTeam";
@@ -243,14 +243,16 @@ const DEMO_KEY: QueryKey = ["week-demo"];
 const DEMO_MARKET: QueryKey = [...DEMO_KEY, "market"];
 const DEMO_LINES: QueryKey = [...DEMO_KEY, "lines"];
 /** Everyone in the demo comes in one answer, whoever is asked for. */
-const readSampleLines: TerminalData["readLines"] = (_nbaIds, window, signal) => apiClient.getSamplePlayerLines(window, { signal });
+const readSampleLines: TerminalData["readLines"] = (_nbaIds, window, signal) =>
+  ask("GET /v1/week/sample/player-lines", { signal, query: { window } });
 
 /** The demo's desk: the week under way, or a finished one. The tray, the lanes and the terminal all send to it. */
 const demoIo = (period?: number): DeskIo => ({
   key: [...DEMO_KEY, "desk", period ?? "now"],
   still: true,
-  desk: (body, signal) => apiClient.getSampleDesk({ ...body, period, sent: period ? [] : useDemoWeek.getState().sent }, { signal }),
-  market: (body, signal) => apiClient.getSampleMarket({ ...body, sent: useDemoWeek.getState().sent }, { signal }),
+  desk: (body, signal) =>
+    ask("POST /v1/week/sample/desk", { signal, body: { ...body, period, sent: period ? [] : useDemoWeek.getState().sent } }, null),
+  market: (body, signal) => ask("POST /v1/week/sample/desk/market", { signal, body: { ...body, sent: useDemoWeek.getState().sent } }, null),
 });
 const DEMO_NOW = demoIo();
 
@@ -264,14 +266,14 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const desk = useWeekDesk(DEMO_NOW);
   const aboutRead = useQuery({
     queryKey: [...DEMO_KEY, "about"],
-    queryFn: ({ signal }) => apiClient.getSampleWeek({ signal }),
+    queryFn: ({ signal }) => ask("GET /v1/week/sample", { signal }),
     staleTime: Infinity,
     meta: { toast: false },
   });
   const { data: about, refetch: readAbout } = aboutRead;
   const actions = useQuery({
     queryKey: [...DEMO_KEY, "actions", sent],
-    queryFn: ({ signal }) => apiClient.getSampleActions(sent, { signal }),
+    queryFn: ({ signal }) => ask("POST /v1/week/sample/actions", { signal, body: { sent } }),
     staleTime: Infinity,
     // The last ones stand until the week's as it now is are worked out.
     placeholderData: keepPreviousData,
@@ -390,7 +392,7 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     schedulePickup,
     cancelPickup: (id) => void send({ do: "cancel_pickup", id }, "Pickup cancelled"),
     cancelling: null,
-    planLane: (player) => apiClient.planSampleLane(sent, player),
+    planLane: (player) => ask("POST /v1/week/sample/lane-plan", { body: { player_id: player, sent } }),
     startLane,
     startingLane: laneOut,
     laneError,
@@ -442,8 +444,10 @@ const LOADING = { status: "loading", message: null } as const;
 const teamIo = (getToken: ReturnType<typeof useAuth>["getToken"], teamId: number, period?: number): DeskIo => ({
   key: period != null ? matchupKeys.pastDesk(teamId, period) : matchupKeys.desk(teamId),
   still: period != null,
-  desk: (body, signal) => apiClient.getWeekDesk(getToken, teamId, { ...body, period }, { signal }),
-  market: (body, signal) => apiClient.getWeekMarket(getToken, teamId, body, { signal }),
+  desk: (body, signal) =>
+    ask("POST /v1/internal/teams/{team_id}/desk", { getToken, signal, path: { team_id: teamId }, body: { ...body, period } }, null),
+  market: (body, signal) =>
+    ask("POST /v1/internal/teams/{team_id}/desk/market", { getToken, signal, path: { team_id: teamId }, body }, null),
 });
 
 // Stable stand-ins for lists not loaded yet: a fresh [] each render would re-rank the market.
@@ -572,7 +576,14 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const clearHoldMutate = holdClear.mutate;
   const protectMutate = protect.mutate;
   const planLane = useCallback(
-    (playerId: number) => (teamId == null ? Promise.reject(new Error("No team")) : apiClient.planStreamLane(getToken, teamId, playerId)),
+    async (playerId: number) => {
+      if (teamId == null) throw new Error("No team");
+      return ask("POST /v1/internal/teams/{team_id}/stream-lanes/plan", {
+        getToken,
+        path: { team_id: teamId },
+        body: { player_id: playerId },
+      });
+    },
     [getToken, teamId]
   );
   const startLaneAsync = laneStart.mutateAsync;
@@ -666,7 +677,16 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     desk,
     marketKey: matchupKeys.deskMarket(teamId ?? 0),
     linesKey: matchupKeys.playerLines(teamId ?? 0),
-    readLines: useCallback((nbaIds, window, signal) => apiClient.getPlayerLines(token, teamId ?? 0, { nbaIds, window }, { signal }), [token, teamId]),
+    readLines: useCallback(
+      (nbaIds, window, signal) =>
+        ask("GET /v1/internal/teams/{team_id}/player-lines", {
+          getToken: token,
+          signal,
+          path: { team_id: teamId ?? 0 },
+          query: { window, nba_ids: [...nbaIds] },
+        }),
+      [token, teamId]
+    ),
     marks,
     lineup,
     ...roster,

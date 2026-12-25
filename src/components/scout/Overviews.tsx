@@ -10,7 +10,7 @@ import { nbaTeamKeys } from "@/hooks/useNBATeam";
 import { useOwnershipTrendingQuery } from "@/hooks/useOwnershipTrending";
 import { useEspnMarketMoversQuery } from "@/hooks/useScout";
 import { usePhone } from "@/hooks/usePhone";
-import { apiClient } from "@/lib/api";
+import { find } from "@/lib/api";
 import { formatCategoryValue } from "@/lib/category-format";
 import { NBA_TEAMS } from "@/lib/nbaTeams";
 import {
@@ -328,7 +328,7 @@ export function TeamsOverview({ focus, open }: { focus: Focus | null; open: (foc
   const results = useQueries({
     queries: NBA_TEAMS.map((t) => ({
       queryKey: nbaTeamKeys.stats(t.abbrev),
-      queryFn: () => apiClient.getNBATeamStats(t.abbrev),
+      queryFn: () => find("GET /v1/teams/{team_abbrev}/stats", { path: { team_abbrev: t.abbrev } }),
       staleTime: 1000 * 60 * 30,
       meta: { toast: false },
     })),

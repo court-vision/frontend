@@ -17,4 +17,3 @@ export type DailyActionKind = DailyAction["kind"];
 export type DailyActionBlockedReason = NonNullable<DailyAction["blocked_reason"]>;
 export type DailyActionPlayer = S["DailyActionPlayer"];
 export type DailyActionsData = S["DailyActionsData"];
-export type DailyActionsResponse = S["DailyActionsResp"];

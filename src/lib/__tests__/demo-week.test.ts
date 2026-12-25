@@ -1,22 +1,25 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { demoSend, demoSendPlanned, useDemoWeek } from "@/components/week/useDemoWeek";
-import { apiClient } from "@/lib/api";
 import { DEMO_ROSTER, DEMO_STREAMERS, DEMO_TODAY, demoAssignment, demoRosterOn, demoTransact } from "@/lib/week-demo";
-import type { SampleDeskData, SampleSent } from "@/types/week-desk";
+import type { SampleSent } from "@/types/week-desk";
+import { serve } from "./serve";
 
 const START = useDemoWeek.getState();
 const WEMBY = 1, DANIELS = 2, POELTL = 3;
 const protect = (player: number): SampleSent => ({ do: "protect", player });
 
+const DESK = "POST /v1/week/sample/desk";
 /** The demo's server: protects everyone sent, `slow` ones last, and refuses `refused`. */
 function server({ slow, refused }: { slow?: number; refused?: number } = {}) {
-  return spyOn(apiClient, "getSampleDesk").mockImplementation(async ({ sent }) => {
+  const desk = async (body: unknown) => {
+    const { sent } = body as { sent: SampleSent[] };
     const players = sent.flatMap((s) => (s.do === "protect" ? [s.player] : []));
     const last = players.at(-1);
     await new Promise((r) => setTimeout(r, last === slow ? 20 : 0));
     if (last === refused) throw new Error("He isn't on the roster");
-    return { pickups: { pending: [], recent: [] }, lanes: { open: [], recent: [] }, protected: players } as unknown as SampleDeskData;
-  });
+    return { pickups: { pending: [], recent: [] }, lanes: { open: [], recent: [] }, protected: players };
+  };
+  return serve({ [DESK]: desk });
 }
 
 afterEach(() => useDemoWeek.setState(START, true));
@@ -30,7 +33,7 @@ describe("sending in the demo", () => {
     await Promise.all([demoSend(protect(WEMBY)), demoSend(protect(DANIELS))]);
     expect(useDemoWeek.getState().sent).toEqual([protect(WEMBY), protect(DANIELS)]);
     expect([...useDemoWeek.getState().protectedIds]).toEqual([WEMBY, DANIELS]);
-    expect(api.mock.calls.map(([body]) => body.sent.length)).toEqual([1, 2]);
+    expect(api.to(DESK).map(({ body }) => (body as { sent: SampleSent[] }).sent.length)).toEqual([1, 2]);
   });
 
   test("one the server refuses isn't kept, and the next goes without it", async () => {

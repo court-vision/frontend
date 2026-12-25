@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { create } from "zustand";
 import { DEMO_ROSTER, DEMO_TODAY, demoAssignment, demoBoard, demoRosterOn, demoTransact } from "@/lib/week-demo";
-import { apiClient } from "@/lib/api";
+import { ask } from "@/lib/api";
 import { userMessage } from "@/lib/api-error";
 import { NO_CHOICES, NO_PROTECTED } from "@/lib/week-desk-link";
 import type { LineupMove, LineupState } from "@/types/lineup-editor";
@@ -71,7 +71,7 @@ let demoLine: Promise<unknown> = Promise.resolve();
 export function demoSend(what: SampleSent, then: (s: DemoWeekState) => Partial<DemoWeekState> = () => ({})): Promise<void> {
   const run = demoLine.then(async () => {
     const sent = [...useDemoWeek.getState().sent, what];
-    const week = await apiClient.getSampleDesk({ choices: NO_CHOICES, sent });
+    const week = await ask("POST /v1/week/sample/desk", { body: { choices: NO_CHOICES, sent } }, null);
     useDemoWeek.setState((s) => ({
       ...then(s),
       sent,

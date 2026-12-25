@@ -9,4 +9,3 @@ type S = components["schemas"];
 
 export type PlayerLine = S["PlayerLine"];
 export type PlayerLinesData = S["PlayerLinesData"];
-export type PlayerLinesResponse = S["PlayerLinesResp"];

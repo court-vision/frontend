@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
-import { apiClient } from "@/lib/api";
+import { ask, call } from "@/lib/api";
 import { scoringLabel } from "@/lib/category-format";
 import { useUIStore } from "@/stores/useUIStore";
 import { connectionKeys } from "@/hooks/useConnections";
@@ -23,7 +23,7 @@ export function useTeamsQuery() {
 
   return useQuery({
     queryKey: teamsKeys.lists(),
-    queryFn: () => apiClient.getTeams(getToken),
+    queryFn: () => ask("GET /v1/internal/teams/", { getToken }, []),
     enabled: isSignedIn === true,
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
@@ -35,7 +35,7 @@ export function useTeamLeagueQuery(teamId: number | null) {
 
   return useQuery({
     queryKey: teamsKeys.league(teamId!),
-    queryFn: () => apiClient.getTeamLeague(getToken, teamId!),
+    queryFn: () => ask("GET /v1/internal/teams/{team_id}/league", { getToken, path: { team_id: teamId! } }, null),
     enabled: !!teamId && isSignedIn === true,
     staleTime: 1000 * 60 * 5,
   });
@@ -54,7 +54,7 @@ export function useAddTeamMutation(opts: { silent?: boolean } = {}) {
 
   return useMutation({
     mutationFn: (teamData: LeagueInfoRequest) =>
-      apiClient.addTeam(getToken, teamData),
+      call("POST /v1/internal/teams/add", { getToken, body: { league_info: teamData }, raw: true }),
     meta: opts.silent ? { toast: false } : undefined,
     onSuccess: (response) => {
       if (response.status === "success") {
@@ -104,7 +104,7 @@ export function useUpdateTeamMutation() {
     }: {
       teamId: number;
       teamData: LeagueInfoRequest;
-    }) => apiClient.updateTeam(getToken, teamId, teamData),
+    }) => call("PUT /v1/internal/teams/update", { getToken, body: { team_id: teamId, league_info: teamData }, raw: true }),
     onSuccess: (response, { teamId }) => {
       if (response.status === "success") {
         toast.success("Team updated successfully!");
@@ -127,7 +127,7 @@ export function useDeleteTeamMutation() {
   const { getToken } = useAuth();
 
   return useMutation({
-    mutationFn: (teamId: number) => apiClient.deleteTeam(getToken, teamId),
+    mutationFn: (teamId: number) => call("DELETE /v1/internal/teams/remove", { getToken, query: { team_id: teamId }, raw: true }),
     onSuccess: (response, teamId) => {
       if (response.status === "success") {
         toast.success("Team removed successfully!");
@@ -153,7 +153,8 @@ export function useSyncTeamLeagueMutation() {
   const { getToken } = useAuth();
 
   return useMutation({
-    mutationFn: (teamId: number) => apiClient.syncTeamLeague(getToken, teamId),
+    mutationFn: (teamId: number) =>
+      call("POST /v1/internal/teams/{team_id}/league/sync", { getToken, path: { team_id: teamId }, raw: true }),
     onSuccess: (response, teamId) => {
       if (response.status === "success" && response.data) {
         toast.success(`League settings synced — ${scoringLabel(response.data)}.`);

@@ -10,5 +10,3 @@ import type { components } from "./generated/api";
 type S = components["schemas"];
 
 export type LivePlayerData = S["LivePlayerItem"];
-export type LivePlayersData = S["LivePlayersData"];
-export type LivePlayersResponse = S["LivePlayersResp"];

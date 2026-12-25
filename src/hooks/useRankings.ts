@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery, type QueryKey } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
-import { apiClient } from "@/lib/api";
-import { paramsKey } from "@/lib/rankings-params";
+import { call } from "@/lib/api";
+import { apiQuery, normalizeParams, paramsKey } from "@/lib/rankings-params";
 import type { RankingsParams, RankingsResult } from "@/types/rankings";
 
 // Query keys
@@ -32,7 +32,10 @@ export function leagueRankingsPlaceholder(teamId: number | null) {
 export function useRankingsListQuery(params: RankingsParams) {
   return useQuery<RankingsResult>({
     queryKey: rankingsKeys.list(params),
-    queryFn: ({ signal }) => apiClient.getRankingsWithMeta(params, { signal }),
+    queryFn: async ({ signal }) => {
+      const { data, meta, message } = await call("GET /v1/rankings/", { signal, query: apiQuery(normalizeParams(params)) });
+      return { players: data, meta, message };
+    },
     staleTime: 1000 * 60 * 10,
     placeholderData: keepPreviousData,
     enabled: params.scope !== "league",
@@ -48,7 +51,17 @@ export function useLeagueRankingsQuery(teamId: number | null, params: RankingsPa
   const { getToken, isSignedIn } = useAuth();
   return useQuery<RankingsResult>({
     queryKey: rankingsKeys.league(teamId, params),
-    queryFn: ({ signal }) => apiClient.getLeagueRankingsWithMeta(getToken, teamId as number, params, { signal }),
+    queryFn: async ({ signal }) => {
+      // The league decides the format and the categories, and `meta.scoring` says which it has.
+      const { window, minGames } = normalizeParams(params);
+      const { data, meta, message } = await call("GET /v1/internal/rankings/{team_id}", {
+        getToken,
+        signal,
+        path: { team_id: teamId as number },
+        query: { window, min_games: minGames },
+      });
+      return { players: data, meta, message };
+    },
     staleTime: 1000 * 60 * 10,
     placeholderData: leagueRankingsPlaceholder(teamId),
     enabled: params.scope === "league" && teamId !== null && isSignedIn === true,

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 
-import { apiClient } from "@/lib/api";
+import { ask, call } from "@/lib/api";
 import { useDraftRoomStore } from "@/stores/useDraftRoomStore";
 import type {
   DraftBoardResult,
@@ -45,7 +45,7 @@ export function useDraftSessionsQuery() {
 
   return useQuery<DraftSession[]>({
     queryKey: draftKeys.lists(),
-    queryFn: () => apiClient.getDraftSessions(getToken),
+    queryFn: () => ask("GET /v1/internal/drafts", { getToken }, []),
     enabled: isSignedIn === true,
     staleTime: 1000 * 60 * 2, // 2 minutes — a room in progress changes often
   });
@@ -56,7 +56,7 @@ export function useDraftSessionQuery(sessionId: number | null) {
 
   return useQuery<DraftSession>({
     queryKey: draftKeys.detail(sessionId!),
-    queryFn: () => apiClient.getDraftSession(getToken, sessionId!),
+    queryFn: () => ask("GET /v1/internal/drafts/{session_id}", { getToken, path: { session_id: sessionId! } }),
     enabled: !!sessionId && isSignedIn === true,
     staleTime: 1000 * 30,
   });
@@ -73,8 +73,16 @@ export function useDraftBoardQuery(sessionId: number | null) {
 
   return useQuery<DraftBoardResult>({
     queryKey: draftKeys.board(sessionId!, boardSource, playoffWeight),
-    queryFn: ({ signal }) =>
-      apiClient.getDraftBoard(getToken, sessionId!, boardSource, playoffWeight, { signal }),
+    queryFn: async ({ signal }) => {
+      const { data, recommendations, roster, meta, message } = await call("GET /v1/internal/drafts/{session_id}/board", {
+        getToken,
+        signal,
+        path: { session_id: sessionId! },
+        // Without a weight the server uses its default; one that is sent is snapped to an offered step.
+        query: { board: boardSource, playoff_weight: playoffWeight },
+      });
+      return { rows: data, recommendations, roster, meta, message };
+    },
     // Switching the board or the playoff weight is a new key. The board on
     // screen stays there while the next one loads: a skeleton would take the
     // room's scroll position and the highlighted row with it.
@@ -94,7 +102,10 @@ export function useDraftRecapQuery(sessionId: number | null) {
 
   return useQuery<DraftRecapResult>({
     queryKey: draftKeys.recap(sessionId!),
-    queryFn: ({ signal }) => apiClient.getDraftRecap(getToken, sessionId!, { signal }),
+    queryFn: async ({ signal }) => {
+      const recap = await call("GET /v1/internal/drafts/{session_id}/recap", { getToken, signal, path: { session_id: sessionId! } });
+      return { picks: recap.data, seats: recap.seats, standings: recap.standings, meta: recap.meta, message: recap.message };
+    },
     enabled: !!sessionId && isSignedIn === true,
     staleTime: 1000 * 60 * 5,
   });
@@ -113,7 +124,7 @@ export function useDraftImportMutation() {
 
   return useMutation<DraftImport, Error, number>({
     mutationKey: ["drafts", "import"],
-    mutationFn: (sessionId) => apiClient.importDraft(getToken, sessionId),
+    mutationFn: (sessionId) => ask("POST /v1/internal/drafts/{session_id}/import", { getToken, path: { session_id: sessionId } }),
     meta: { toast: false },
     onSuccess: (result, sessionId) => {
       queryClient.setQueryData(draftKeys.detail(sessionId), result.session);
@@ -137,7 +148,7 @@ export function useCreateDraftSessionMutation(opts: { silent?: boolean } = {}) {
 
   return useMutation<DraftSession, Error, DraftSessionCreate>({
     mutationKey: ["drafts", "create"],
-    mutationFn: (body) => apiClient.createDraftSession(getToken, body),
+    mutationFn: (body) => ask("POST /v1/internal/drafts", { getToken, body }),
     meta: opts.silent ? { toast: false } : undefined,
     onSuccess: (session) => {
       if (!opts.silent) toast.success("Draft room created");
@@ -156,7 +167,7 @@ export function useUpdateDraftSessionMutation(sessionId: number) {
 
   return useMutation<DraftSession, Error, DraftSessionUpdate>({
     mutationKey: ["drafts", "update", sessionId],
-    mutationFn: (body) => apiClient.updateDraftSession(getToken, sessionId, body),
+    mutationFn: (body) => ask("PATCH /v1/internal/drafts/{session_id}", { getToken, path: { session_id: sessionId }, body }),
     onSuccess: (session) => {
       queryClient.setQueryData(draftKeys.detail(sessionId), session);
       queryClient.invalidateQueries({ queryKey: draftKeys.lists() });
@@ -177,7 +188,7 @@ export function useDeleteDraftSessionMutation(opts: { silent?: boolean } = {}) {
 
   return useMutation<number, Error, number>({
     mutationKey: ["drafts", "delete"],
-    mutationFn: (sessionId) => apiClient.deleteDraftSession(getToken, sessionId),
+    mutationFn: (sessionId) => ask("DELETE /v1/internal/drafts/{session_id}", { getToken, path: { session_id: sessionId } }),
     meta: opts.silent ? { toast: false } : undefined,
     onSuccess: (sessionId) => {
       if (!opts.silent) toast.success("Draft room deleted");
@@ -221,9 +232,9 @@ interface PickContext {
  *
  * Draft day is the one place in the app where a round-trip between clicking a
  * player and seeing him leave the board is felt, so the row is removed before
- * the request lands and put back if it fails. `apiClient.addDraftPick` is
- * deliberately not a `raw: true` mutation: the route answers 409/400/422 for
- * real, so a rejected pick actually reaches `onError` and rolls back.
+ * the request lands and put back if it fails. It is deliberately not a
+ * `raw: true` mutation: the route answers 409/400/422 for real, so a rejected
+ * pick actually reaches `onError` and rolls back.
  */
 export function useDraftPickMutation(sessionId: number, opts: { silent?: boolean } = {}) {
   const queryClient = useQueryClient();
@@ -233,7 +244,7 @@ export function useDraftPickMutation(sessionId: number, opts: { silent?: boolean
 
   return useMutation<DraftPick, Error, DraftPickCreate, PickContext>({
     mutationKey: ["drafts", "pick", sessionId],
-    mutationFn: (body) => apiClient.addDraftPick(getToken, sessionId, body),
+    mutationFn: (body) => ask("POST /v1/internal/drafts/{session_id}/picks", { getToken, path: { session_id: sessionId }, body }),
     // The live-sync feeder handles its own errors (a duplicate frame is a 409
     // it treats as success) and reports them in the sync chip, so it opts out
     // of the global mutation-error toast.
@@ -333,7 +344,8 @@ export function useDraftInitSyncMutation(sessionId: number) {
 
   return useMutation<DraftInitSync, Error, string>({
     mutationKey: ["drafts", "sync-init", sessionId],
-    mutationFn: (payload) => apiClient.syncDraftInit(getToken, sessionId, payload),
+    mutationFn: (payload) =>
+      ask("POST /v1/internal/drafts/{session_id}/sync/init", { getToken, path: { session_id: sessionId }, body: { payload } }),
     meta: { toast: false },
     onSuccess: (result) => {
       queryClient.setQueryData(draftKeys.detail(sessionId), result.session);
@@ -366,7 +378,8 @@ export function useMockAdvanceMutation(sessionId: number) {
 
   return useMutation<MockAdvance, Error, MockUntil>({
     mutationKey: ["drafts", "mock-advance", sessionId],
-    mutationFn: (until) => apiClient.advanceMockDraft(getToken, sessionId, until),
+    mutationFn: (until) =>
+      ask("POST /v1/internal/drafts/{session_id}/mock/advance", { getToken, path: { session_id: sessionId }, body: { until } }),
     onSuccess: (result) => {
       queryClient.setQueryData(draftKeys.detail(sessionId), result.session);
       queryClient.invalidateQueries({ queryKey: draftKeys.board(sessionId) });
@@ -389,7 +402,11 @@ export function useUndoDraftPickMutation(sessionId: number, opts: { silent?: boo
 
   return useMutation<number, Error, number>({
     mutationKey: ["drafts", "undo-pick", sessionId],
-    mutationFn: (overallPick) => apiClient.deleteDraftPick(getToken, sessionId, overallPick),
+    mutationFn: (overallPick) =>
+      ask("DELETE /v1/internal/drafts/{session_id}/picks/{overall_pick}", {
+        getToken,
+        path: { session_id: sessionId, overall_pick: overallPick },
+      }),
     // Silent for the live feeder: an ESPN undo it mirrors should not toast, and
     // a 404 (already gone) is success it swallows.
     meta: opts.silent ? { toast: false } : undefined,

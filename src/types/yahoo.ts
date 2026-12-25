@@ -10,6 +10,3 @@ type S = components["schemas"];
 
 export type YahooLeague = S["YahooLeagueResponse"];
 export type YahooTeam = S["YahooTeamResponse"];
-export type YahooAuthUrlResponse = S["YahooAuthUrlResponse"];
-export type YahooLeaguesResponse = S["YahooLeaguesResponse"];
-export type YahooTeamsResponse = S["YahooTeamsResponse"];

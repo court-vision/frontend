@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { gamesKeys } from "@/hooks/useGames";
-import { apiClient } from "@/lib/api";
+import { find } from "@/lib/api";
 import { newerPlays } from "@/lib/game-plays";
 import { LIVE_TICK } from "@/lib/live-beat";
 import { PlaysWire } from "@/lib/plays-wire";
@@ -25,7 +25,7 @@ export function useGamePlaysQuery(date: string, gameId: string, { enabled, tonig
   const query = useQuery({
     queryKey: gamesKeys.plays(date, gameId),
     queryFn: async ({ signal }) => {
-      const read = await apiClient.getGamePlays(date, gameId, { signal });
+      const read = await find("GET /v1/games/{game_date}/{game_id}/plays", { signal, path: { game_date: date, game_id: gameId } });
       return newerPlays(client.getQueryData<GamePlaysData | null>(gamesKeys.plays(date, gameId)), read);
     },
     enabled: on,

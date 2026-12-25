@@ -16,11 +16,8 @@ import type { components } from "./generated/api";
 type S = components["schemas"];
 
 export type AiUsage = S["AiUsageData"];
-export type AiUsageResponse = S["AiUsageResp"];
 export type AiConversationSummary = S["AiConversationSummary"];
 export type AiConversation = S["AiConversationDetail"];
-export type AiConversationResponse = S["AiConversationResp"];
-export type AiConversationListResponse = S["AiConversationListResp"];
 export type AiTurn = S["AiTurnView"];
 export type AiPendingTurn = S["AiPendingTurn"];
 export type AiTable = S["AiTable"];
@@ -45,11 +42,6 @@ export type AiProposalKind = AiProposalChip["kind"];
 export type AiSteerAction = S["AiSteerAction"];
 export type AiHoldChange = S["AiHoldChange"];
 export type AiLaneAction = S["AiLaneAction"];
-
-/** The chip as it stands plus why it can't be staged now (`problems` empty when it can). */
-export type AiProposalCheck = S["AiProposalCheckData"];
-export type AiProposalResponse = S["AiProposalResp"];
-export type AiProposalDismissResponse = S["AiProposalDismissResp"];
 export type AiPlace = S["AiPlace"];
 /** One call a check-in logged (holds included), for the user to agree or disagree with. */
 export type AiDecisionBlock = S["AiDecisionBlock"];
@@ -62,8 +54,6 @@ export type AiAskBlock = S["AiAskBlock"];
 /** What a block part carries: a table, a chart, a chip, a place in the app, an ask or a check-in's call. */
 export type AiBlock = AiTable | AiChart | AiProposal | AiPlace | AiDecisionBlock | AiAskBlock;
 export type AiPart = S["AiTextPart"] | S["AiBlockPart"];
-export type AiTurnFeedbackResponse = S["AiTurnFeedbackResp"];
-export type AiTurnCommentResponse = S["AiTurnCommentResp"];
 export type AiFeedback = "up" | "down";
 
 /**
@@ -85,10 +75,6 @@ export type AiCheckinEvent = AiCheckin["events"][number];
 export type AiCheckinState = AiCheckin["state"];
 export type AiAutopilotTeam = S["AiAutopilotTeam"];
 export type AiCheckins = S["AiCheckinsData"];
-export type AiCheckinsResponse = S["AiCheckinsResp"];
-export type AiCheckinResponse = S["AiCheckinResp"];
-export type AiAutopilotResponse = S["AiAutopilotResp"];
-export type AiDecisionVerdictResponse = S["AiDecisionVerdictResp"];
 
 /**
  * One team's fantasy day on the AI desk's timeline (`/v1/internal/ai/timeline`; the Dime desk
@@ -97,7 +83,6 @@ export type AiDecisionVerdictResponse = S["AiDecisionVerdictResp"];
  * still to come; the first tip; the notes due that day.
  */
 export type AiTimeline = S["AiTimelineData"];
-export type AiTimelineResponse = S["AiTimelineResp"];
 export type AiTimelineCheckin = S["AiTimelineCheckin"];
 export type AiTimelineCall = S["AiTimelineCall"];
 export type AiCheckinSlot = S["AiCheckinSlot"];
@@ -111,8 +96,6 @@ export type AiCheckinSlot = S["AiCheckinSlot"];
 export type AiAsk = S["AiAskView"];
 export type AiAskState = AiAsk["state"];
 export type AiAsks = S["AiAsksData"];
-export type AiAsksResponse = S["AiAsksResp"];
-export type AiAskResponse = S["AiAskResp"];
 
 /**
  * A team's automations (the Dime autopilot plan's "Automation levels", step 5;
@@ -140,7 +123,6 @@ export type AiAutopilotChange = {
 };
 /** The account's AI features (`/v1/internal/ai/settings`): Dime's memory and its side of the Draft desk. */
 export type AiFeatures = S["AiFeatures"];
-export type AiSettingsResponse = S["AiSettingsResp"];
 
 /**
  * Dime's notes (`/v1/internal/ai/notes`): what the agent keeps between
@@ -152,8 +134,6 @@ export type AiNote = S["AiNote"];
 export type AiNoteKind = AiNote["kind"];
 export type AiNoteCreateRequest = S["AiNoteCreateReq"];
 export type AiNoteEditRequest = S["AiNoteEditReq"];
-export type AiNoteListResponse = S["AiNoteListResp"];
-export type AiNoteResponse = S["AiNoteResp"];
 
 /**
  * The move ledger (`/v1/internal/teams/{id}/move-outcomes`): every add and drop
@@ -163,7 +143,6 @@ export type AiNoteResponse = S["AiNoteResp"];
  */
 export type MoveOutcome = S["MoveOutcome"];
 export type MoveOutcomeList = S["MoveOutcomeListData"];
-export type MoveOutcomeListResponse = S["MoveOutcomeListResp"];
 export type MoveSourceSummary = S["MoveSourceSummary"];
 export type MoveOutcomePlayer = S["MoveOutcomePlayer"];
 export type MoveSource = MoveOutcome["source"];

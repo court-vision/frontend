@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { teamsKeys } from "@/hooks/useTeams";
-import { apiClient } from "@/lib/api";
+import { ask } from "@/lib/api";
 import { overviewPollMs } from "@/lib/home";
 import type { TeamsOverviewData } from "@/types/team-overview";
 
@@ -25,7 +25,7 @@ export function useTeamsOverviewQuery() {
   const { getToken, isSignedIn, userId } = useAuth();
   return useQuery<TeamsOverviewData>({
     queryKey: overviewKeys.mine(userId),
-    queryFn: ({ signal }) => apiClient.getTeamsOverview(getToken, { signal }),
+    queryFn: ({ signal }) => ask("GET /v1/internal/teams/overview", { getToken, signal }),
     enabled: isSignedIn === true,
     staleTime: 20_000,
     refetchInterval: (query) => overviewPollMs(query.state.data, Date.now()),
