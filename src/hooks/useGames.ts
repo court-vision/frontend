@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { apiClient } from "@/lib/api";
+import { find } from "@/lib/api";
 import { onLiveBeat, pipelineWriting } from "@/lib/live-beat";
 import { useLiveWire } from "@/hooks/useLiveWire";
 import { getTodayDate } from "@/lib/nba-date";
@@ -29,7 +29,7 @@ export function useGamesOnDateQuery(date: string) {
 
   const query = useQuery({
     queryKey: gamesKeys.onDate(date),
-    queryFn: ({ signal }) => apiClient.getGamesOnDate(date, { signal }),
+    queryFn: ({ signal }) => find("GET /v1/games/{game_date}", { signal, path: { game_date: date } }),
     staleTime: isToday ? 0 : 1000 * 60 * 5,
     refetchInterval: isToday ? todaySlatePollMs : false,
     enabled: !!date,
@@ -51,7 +51,7 @@ export function useGamesOnDateQuery(date: string) {
 export function useGameDetailQuery(date: string, gameId: string, enabled: boolean = true) {
   return useQuery({
     queryKey: gamesKeys.detail(date, gameId),
-    queryFn: ({ signal }) => apiClient.getGameDetail(date, gameId, { signal }),
+    queryFn: ({ signal }) => find("GET /v1/games/{game_date}/{game_id}", { signal, path: { game_date: date, game_id: gameId } }),
     enabled: enabled && !!date && /^\d{10}$/.test(gameId),
     staleTime: 1000 * 60 * 30,
     refetchInterval: (query) => gameDetailPollMs(query.state.data),

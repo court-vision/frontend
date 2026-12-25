@@ -3,6 +3,9 @@
  * the `terminal` call of features/terminal/src/shell/mod.rs) and the server lays the answer out; this
  * only picks the route: a team's, everyone's (no team), or in the demo the sample week's.
  */
+import type { SampleSent } from "@/types/week-desk";
+import { ask } from "./api";
+import type { GetTokenFn } from "./http";
 
 /** Every command the shell may ask for: each is a path of the API's, so nothing else goes in one. */
 const READS = ["today", "matchup", "fa", "roster", "games", "pickups", "news", "log", "whereis"] as const;
@@ -14,10 +17,13 @@ const DEMO_HAS_NONE = {
   whereis: "the demo's team is in no league: whereis reads who has a player in yours",
 };
 
-export type TerminalAsk =
-  | { from: "api"; teamId: number | null; what: Read; query: Record<string, string> }
-  | { from: "sample"; what: Read; query: Record<string, unknown> }
-  | { refused: string };
+/** What the shell asked with goes as it is: the server says what a read doesn't take. */
+type Query = Record<string, unknown>;
+type Asked =
+  | { from: "api"; teamId: number; what: Read; query: Query }
+  | { from: "api"; teamId: null; what: "games" | "news"; query: Query }
+  | { from: "sample"; what: Exclude<Read, "news" | keyof typeof DEMO_HAS_NONE>; query: Query };
+export type TerminalAsk = Asked | { refused: string };
 
 export function terminalAsk(args: Record<string, unknown>, zone: string, demo: boolean): TerminalAsk {
   const what = READS.find((r) => r === args.what);
@@ -31,7 +37,16 @@ export function terminalAsk(args: Record<string, unknown>, zone: string, demo: b
     return { from: "sample", what, query: asked };
   }
   if (demo && teamId != null) return { refused: "the demo's team has no news: news <player>, or news --league" };
-  if (teamId == null && what !== "games" && what !== "news") return { refused: `${what} needs a team` };
   const query = Object.fromEntries(Object.entries(asked).map(([k, v]) => [k, String(v)]));
+  if (teamId != null) return { from: "api", teamId, what, query };
+  if (what !== "games" && what !== "news") return { refused: `${what} needs a team` };
   return { from: "api", teamId, what, query };
+}
+
+/** Reads it, laid out by the server for the shell (its types are the shell's own). `sent`: what the demo has sent. */
+export async function readTerminal(asked: Asked, getToken: GetTokenFn, sent: SampleSent[]): Promise<unknown> {
+  const { from, what, query } = asked;
+  if (from === "sample") return ask("POST /v1/week/sample/terminal/{what}", { path: { what }, body: { ...query, sent } });
+  if (asked.teamId == null) return ask(`GET /v1/terminal/${asked.what}`, { query });
+  return ask(`GET /v1/internal/terminal/{team_id}/${what}`, { getToken, path: { team_id: asked.teamId }, query });
 }

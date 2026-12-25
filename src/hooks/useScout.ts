@@ -1,5 +1,5 @@
 import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
-import { apiClient } from "@/lib/api";
+import { ask, find } from "@/lib/api";
 import { getTodayDate } from "@/hooks/useGames";
 import { onLiveBeat, pipelineWriting } from "@/lib/live-beat";
 import { useLiveWire } from "@/hooks/useLiveWire";
@@ -33,7 +33,7 @@ export function playerSearchQuery(q: string) {
   const term = q.trim();
   return queryOptions({
     queryKey: scoutKeys.search(term),
-    queryFn: ({ signal }) => apiClient.searchPlayers(term, 12, { signal }),
+    queryFn: ({ signal }) => ask("GET /v1/players/search", { signal, query: { q: term, limit: 12 } }, null),
     enabled: term.length >= 2,
     staleTime: 1000 * 60 * 10,
     placeholderData: keepPreviousData,
@@ -48,7 +48,7 @@ export function usePlayerSearchQuery(q: string) {
 export function usePlayerProfileQuery(playerId: number | null, enabled: boolean = true) {
   return useQuery({
     queryKey: scoutKeys.profile(playerId!),
-    queryFn: ({ signal }) => apiClient.getPlayerProfile(playerId!, { signal }),
+    queryFn: ({ signal }) => find("GET /v1/players/{player_id}/profile", { signal, path: { player_id: playerId! } }),
     enabled: !!playerId && enabled,
     staleTime: 1000 * 60 * 60,
     meta: { toast: false },
@@ -58,7 +58,7 @@ export function usePlayerProfileQuery(playerId: number | null, enabled: boolean 
 export function usePlayerTrendsQuery(playerId: number | null, enabled: boolean = true) {
   return useQuery({
     queryKey: scoutKeys.trends(playerId!),
-    queryFn: ({ signal }) => apiClient.getPlayerTrends(playerId!, { signal }),
+    queryFn: ({ signal }) => find("GET /v1/players/{player_id}/trends", { signal, path: { player_id: playerId! } }),
     enabled: !!playerId && enabled,
     staleTime: 1000 * 60 * 15,
     meta: { toast: false },
@@ -68,7 +68,7 @@ export function usePlayerTrendsQuery(playerId: number | null, enabled: boolean =
 export function usePlayerProjectionQuery(playerId: number | null, enabled: boolean = true) {
   return useQuery({
     queryKey: scoutKeys.projection(playerId!),
-    queryFn: ({ signal }) => apiClient.getPlayerProjection(playerId!, { signal }),
+    queryFn: ({ signal }) => find("GET /v1/players/{player_id}/projection", { signal, path: { player_id: playerId! } }),
     enabled: !!playerId && enabled,
     staleTime: 1000 * 60 * 60,
     meta: { toast: false },
@@ -82,7 +82,7 @@ export function usePlayerProjectionQuery(playerId: number | null, enabled: boole
 export function useEspnMarketLineQuery(name: string | null, playerId: number | null, enabled: boolean = true) {
   return useQuery({
     queryKey: scoutKeys.market(name ?? ""),
-    queryFn: ({ signal }) => apiClient.getEspnMarket({ name: name!, limit: 10 }, { signal }),
+    queryFn: ({ signal }) => ask("GET /v1/rankings/espn", { signal, query: { name: name!, limit: 10 } }, null),
     enabled: !!name && !!playerId && enabled,
     staleTime: 1000 * 60 * 60,
     select: (data): ESPNMarketPlayer | null => data?.players.find((p) => p.player_id === playerId) ?? null,
@@ -102,7 +102,8 @@ export function useEspnMarketMoversQuery(
   const from = addDays(to, -days);
   return useQuery({
     queryKey: scoutKeys.movers(from, to, metric, direction, limit),
-    queryFn: ({ signal }) => apiClient.getEspnMarketMovement({ fromAsOf: from, toAsOf: to, metric, direction, limit }, { signal }),
+    queryFn: ({ signal }) =>
+      ask("GET /v1/rankings/espn/movement", { signal, query: { from_as_of: from, to_as_of: to, metric, direction, limit } }, null),
     enabled,
     staleTime: 1000 * 60 * 30,
     meta: { toast: false },
@@ -119,7 +120,7 @@ export function useEspnMarketMoversQuery(
 export function useLiveRankingsQuery(enabled: boolean = true) {
   return useQuery({
     queryKey: scoutKeys.liveBoard(),
-    queryFn: ({ signal }) => apiClient.getLiveRankings({ signal }),
+    queryFn: ({ signal }) => ask("GET /v1/rankings/live", { signal }, null),
     enabled,
     staleTime: 1000 * 60 * 10,
     meta: { toast: false },
@@ -130,7 +131,7 @@ export function useLiveRankingsQuery(enabled: boolean = true) {
 export function useLivePlayerRankQuery(playerId: number | null, enabled: boolean = true) {
   return useQuery({
     queryKey: scoutKeys.liveRank(playerId!),
-    queryFn: ({ signal }) => apiClient.getLivePlayerRanking(playerId!, { signal }),
+    queryFn: ({ signal }) => find("GET /v1/rankings/live/players/{player_id}", { signal, path: { player_id: playerId! } }),
     enabled: !!playerId && enabled,
     staleTime: 1000 * 60 * 10,
     meta: { toast: false },
@@ -147,7 +148,7 @@ export function useLiveLeadersQuery(enabled: boolean = true) {
   const query = useQuery({
     queryKey: ["live", "players", "today", "scout"],
     queryFn: async ({ signal }) => {
-      const data = await apiClient.getLivePlayersToday({ signal });
+      const data = await ask("GET /v1/live/players/today", { signal });
       return {
         gameDate: data.game_date,
         players: [...data.players].sort((a, b) => b.fpts - a.fpts),

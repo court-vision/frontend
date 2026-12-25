@@ -7,7 +7,6 @@ import type { components } from "./generated/api";
 type S = components["schemas"];
 
 export type TeamsOverviewData = S["TeamsOverviewData"];
-export type TeamsOverviewResponse = S["TeamsOverviewResp"];
 export type TeamOverview = S["TeamOverview"];
 export type TeamState = TeamOverview["state"];
 export type OverviewItem = S["OverviewItem"];

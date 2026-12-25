@@ -10,5 +10,3 @@ type S = components["schemas"];
 
 /** The active season as the server calendar sees it (`GET /schedule/weeks` → `season`). */
 export type SeasonInfo = S["SeasonInfo"];
-
-export type ScheduleWeeksData = S["ScheduleWeeksData"];

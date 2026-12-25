@@ -15,5 +15,3 @@ type S = components["schemas"];
 export type SchedulePickupRequest = S["SchedulePickupReq"];
 export type ScheduledPickup = S["ScheduledPickup"];
 export type ScheduledPickupList = S["ScheduledPickupListData"];
-export type ScheduledPickupResponse = S["ScheduledPickupResp"];
-export type ScheduledPickupListResponse = S["ScheduledPickupListResp"];

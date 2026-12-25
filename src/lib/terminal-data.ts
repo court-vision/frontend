@@ -201,18 +201,3 @@ export interface Sent {
   message: string;
   ms?: number;
 }
-
-/** A write the shell asks to plan: players by ESPN id. */
-export type PlanOp =
-  | { kind: "swap"; a: number; b: number }
-  | { kind: "start" | "bench" | "ir"; p: number }
-  | { kind: "move"; p: number; slot: string }
-  | { kind: "auto"; week: boolean }
-  | { kind: "cancel"; pickup: number }
-  | { kind: "add"; fa: number; drop: number | null }
-  | { kind: "drop"; p: number }
-  | { kind: "protect" | "unprotect"; p: number };
-
-/** A write the shell asks to plan from a signed-in pane: one of its own, or a move Dime proposed (an AI desk chip, by id). */
-export type TerminalOp = PlanOp | { kind: "chip"; proposal: number };
-

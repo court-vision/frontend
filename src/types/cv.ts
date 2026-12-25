@@ -13,6 +13,3 @@ type S = components["schemas"];
 export type CvLogin = S["CvLoginWaiting"];
 /** A terminal signed in to the account. */
 export type CvTerminal = S["CvTerminal"];
-
-export type CvLoginResponse = S["CvLoginWaitingResp"];
-export type CvTerminalsResponse = S["CvTerminalsResp"];

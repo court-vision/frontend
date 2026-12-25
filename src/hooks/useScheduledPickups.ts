@@ -2,8 +2,9 @@ import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
-import { apiClient } from "@/lib/api";
+import { ask, call } from "@/lib/api";
 import { SCHEDULED_PICKUP_DUPLICATE, SCHEDULED_PICKUP_INVALID, toApiError, userMessage } from "@/lib/api-error";
+import { unwrapWithMessage } from "@/lib/http";
 import { cancelRefusal } from "@/lib/pickups";
 import { lineupKeys } from "@/hooks/useLineupEditor";
 import { matchupKeys } from "@/hooks/useMatchup";
@@ -30,7 +31,7 @@ export function useScheduledPickupsQuery(
   const queryClient = useQueryClient();
   const query = useQuery<ScheduledPickupList>({
     queryKey: pickupKeys.team(teamId!),
-    queryFn: ({ signal }) => apiClient.getScheduledPickups(getToken, teamId!, { signal }),
+    queryFn: ({ signal }) => ask("GET /v1/internal/teams/{team_id}/pickups", { getToken, signal, path: { team_id: teamId! } }, EMPTY),
     enabled: (opts.enabled ?? true) && !!teamId && isSignedIn === true,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
@@ -73,11 +74,12 @@ export function invalidateRoster(queryClient: ReturnType<typeof useQueryClient>,
 export function useSchedulePickupMutation(teamId: number) {
   const queryClient = useQueryClient();
   const { getToken } = useAuth();
-  return useMutation<{ pickup: ScheduledPickup; message: string }, Error, SchedulePickupRequest>({
+  return useMutation<{ data: ScheduledPickup; message: string }, Error, SchedulePickupRequest>({
     mutationKey: ["pickups", "schedule", teamId],
-    mutationFn: (body) => apiClient.schedulePickup(getToken, teamId, body),
+    mutationFn: async (body) =>
+      unwrapWithMessage(await call("POST /v1/internal/teams/{team_id}/pickups", { getToken, path: { team_id: teamId }, body })),
     meta: { toast: false },
-    onSuccess: ({ pickup, message }) => {
+    onSuccess: ({ data: pickup, message }) => {
       queryClient.setQueryData<ScheduledPickupList>(pickupKeys.team(teamId), (prev) => ({
         pending: [...(prev?.pending ?? []).filter((p) => p.id !== pickup.id), pickup].sort(
           (a, b) => a.scoring_period_id - b.scoring_period_id || a.id - b.id
@@ -107,7 +109,8 @@ export function useCancelPickupMutation(teamId: number) {
   const { getToken } = useAuth();
   return useMutation<ScheduledPickup, Error, number>({
     mutationKey: ["pickups", "cancel", teamId],
-    mutationFn: (pickupId) => apiClient.cancelPickup(getToken, teamId, pickupId),
+    mutationFn: (pickupId) =>
+      ask("DELETE /v1/internal/teams/{team_id}/pickups/{pickup_id}", { getToken, path: { team_id: teamId, pickup_id: pickupId } }),
     meta: { toast: false },
     onSuccess: (pickup) => {
       queryClient.setQueryData<ScheduledPickupList>(pickupKeys.team(teamId), (prev) => ({

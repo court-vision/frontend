@@ -4,8 +4,7 @@ import { useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
-import { apiClient } from "@/lib/api";
-import { playerKeys } from "@/hooks/usePlayer";
+import { playerKeys, readPlayerStats } from "@/hooks/usePlayer";
 import { usePhone } from "@/hooks/usePhone";
 import { LINE_COLS, bestOf, fmtStat, lineFromAvg, shortName, windowLabel, type Focus, type StatLine, type Window } from "@/lib/scout";
 import type { PlayerStats } from "@/types/player";
@@ -37,7 +36,7 @@ export function CompareSheet({ ids, window, poolById, open, unpin, close }: Comp
   const results = useQueries({
     queries: ids.map((id) => ({
       queryKey: playerKeys.stats(id, "nba", window),
-      queryFn: () => apiClient.getPlayerStats(id, "nba", window),
+      queryFn: () => readPlayerStats(id, "nba", window),
       staleTime: 1000 * 60 * 5,
     })),
   });

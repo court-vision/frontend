@@ -9,4 +9,3 @@ type S = components["schemas"];
 
 export type NewsItem = S["NewsItemResp"];
 export type NewsKind = NewsItem["kind"];
-export type NewsListData = S["NewsListData"];

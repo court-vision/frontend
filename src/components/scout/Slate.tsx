@@ -7,7 +7,7 @@ import { Headshot } from "@/components/desk/Headshot";
 import { TeamLogo } from "@/components/desk/TeamLogo";
 import { gamesKeys, todaySlatePollMs, useGameDetailQuery, useGamesOnDateQuery } from "@/hooks/useGames";
 import { useNBATeamLiveGameQuery } from "@/hooks/useNBATeam";
-import { apiClient } from "@/lib/api";
+import { find } from "@/lib/api";
 import { userMessage } from "@/lib/api-error";
 import { BY_FPTS, sortLines, type BoxCol, type BoxSort } from "@/lib/box-sort";
 import { addDays, clockText, dayName, dow, favoured, gameFocus, gameState, gameStatusText, monthDay, nearestTime, periodName, shortNames, teamInfo, tipText, type Focus } from "@/lib/scout";
@@ -41,7 +41,7 @@ export function SlateOverview({ today, open, live }: { today: string; open: (foc
   const results = useQueries({
     queries: dates.map((d) => ({
       queryKey: gamesKeys.onDate(d),
-      queryFn: ({ signal }: { signal?: AbortSignal }) => apiClient.getGamesOnDate(d, { signal }),
+      queryFn: ({ signal }: { signal?: AbortSignal }) => find("GET /v1/games/{game_date}", { signal, path: { game_date: d } }),
       staleTime: d === today ? 0 : 1000 * 60 * 5,
       refetchInterval: d === today ? todaySlatePollMs : (false as const),
       retry: false,

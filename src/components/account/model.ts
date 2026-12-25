@@ -142,7 +142,7 @@ export interface AccountModel extends AddTeamModel {
   /** The terminals signed in to the account. A hook. */
   useTerminals: () => Loaded<CvTerminal[]>;
   /** Sign one out from here. Throws with the refusal. */
-  revokeTerminal: (terminalId: number) => Promise<void>;
+  revokeTerminal: (terminalId: number) => Promise<unknown>;
 
   // ---- the account itself
   user: AccountUser | null;

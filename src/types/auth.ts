@@ -8,5 +8,3 @@
 import type { components } from "./generated/api";
 
 export type ApiStatus = components["schemas"]["ApiStatus"];
-
-export type BaseApiResponse<T = unknown> = Omit<components["schemas"]["BaseResponse"], "data"> & { data: T | null };

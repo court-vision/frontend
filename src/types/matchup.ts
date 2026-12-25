@@ -24,8 +24,6 @@ export type LiveMatchupPlayer = S["LiveMatchupPlayer"];
 
 export type LiveMatchupData = S["LiveMatchupData"];
 
-export type LiveMatchupResponse = S["LiveMatchupResp"];
-
 // ---- Daily matchup types (day-by-day navigation) ----
 
 export type DailyMatchupPlayerStats = S["DailyMatchupPlayerStats"];
@@ -42,7 +40,3 @@ export type WeekFinal = S["WeekFinal"];
 // ---- Past weeks (the Week desk's week picker) ----
 
 export type PastWeek = S["PastWeek"];
-
-export type PastWeeksData = S["PastWeeksData"];
-
-export type PastWeeksResponse = S["PastWeeksResp"];

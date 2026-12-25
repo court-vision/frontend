@@ -47,16 +47,6 @@ export type NotificationPreference = Omit<S["NotificationPreferenceResp"], "chan
   channels: AlertChannels;
 };
 
-/**
- * A save of the account's settings: a field left out (or a null level, delivery or channels) keeps what
- * is stored. `delivery` goes only when the account picks it, so one that never did can still turn to both.
- */
-export type NotificationPreferenceRequest = Omit<S["NotificationPreferenceReq"], "channels"> & {
-  /** Replaces the account's picks; {} hands every kind back to `delivery`. */
-  channels?: AlertChannels | null;
-};
-export type NotificationPreferenceResponse = S["NotificationPreferenceResponse"];
-
 export type NotificationTeamPreference = Omit<S["NotificationTeamPreferenceResp"], "channels"> & {
   /** The kinds the team picked its own channel for; null when none (every alert goes by the account's). */
   channels: AlertChannels | null;
@@ -70,8 +60,6 @@ export type NotificationTeamPreferenceRequest = Omit<S["NotificationTeamPreferen
   /** Replaces the team's picks; null (or none) hands every alert back to the account's. */
   channels?: AlertChannels | null;
 };
-export type NotificationTeamPreferenceListResponse = S["NotificationTeamPreferenceListResponse"];
-export type NotificationTeamPreferenceSingleResponse = S["NotificationTeamPreferenceSingleResponse"];
 
 /** A device (a browser, or the app on a Home Screen) that turned push alerts on. Its `endpoint` is how a page tells its own browser's row; `failures` are pushes that failed in a row without the push service saying the device is gone. */
 export type PushDevice = S["PushDeviceResp"];
@@ -79,11 +67,5 @@ export type PushDevice = S["PushDeviceResp"];
 /** The account's push: whether the server can send it (without its key every alert emails), the key a browser subscribes with (base64url), how alerts go out, its devices. */
 export type PushState = S["PushStateResp"];
 
-/** A browser turning push alerts on: its subscription's endpoint and keys, and what to call it. */
-export type PushDeviceRequest = S["PushDeviceReq"];
-
 /** What became of a test push; `gone` counts devices the push service reported gone (they are dropped). */
 export type PushTestResult = S["PushTestResp"];
-
-export type PushStateResponse = S["PushStateResponse"];
-export type PushTestResponse = S["PushTestResponse"];

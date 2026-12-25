@@ -19,8 +19,3 @@ export type ProviderConnection = S["ProviderConnectionInfo"];
  *  is set when Court Vision already has it. */
 export type EspnAccountTeam = S["EspnAccountTeam"];
 export type EspnConnectRequest = S["EspnConnectReq"];
-
-export type ProviderConnectionListResponse = S["ProviderConnectionListResp"];
-export type ProviderConnectionResponse = S["ProviderConnectionResp"];
-export type ProviderConnectionDeleteResponse = S["ProviderConnectionDeleteResp"];
-export type EspnAccountTeamsResponse = S["EspnAccountTeamsResp"];

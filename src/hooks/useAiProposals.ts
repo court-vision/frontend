@@ -7,7 +7,7 @@ import { lineupKeys, useTeamLineupQuery } from "@/hooks/useLineupEditor";
 import { useRosterTransactionMutation } from "@/hooks/useRosterTransaction";
 import { pickupKeys, useSchedulePickupMutation } from "@/hooks/useScheduledPickups";
 import { laneKeys } from "@/hooks/useStreamLanes";
-import { holdKeys } from "@/hooks/useTeamHolds";
+import { holdKeys, NO_HOLDS } from "@/hooks/useTeamHolds";
 import {
   chipState,
   dropChipOf,
@@ -23,7 +23,7 @@ import {
   type ChipPatch,
   type StagedChip,
 } from "@/lib/ai-proposals";
-import { apiClient } from "@/lib/api";
+import { ask, call } from "@/lib/api";
 import { toApiError } from "@/lib/api-error";
 import { staleLineup } from "@/lib/lineup-editor";
 import { settleLineupWrites, writeLineupDay, type SentDay } from "@/components/week/lineup-send";
@@ -141,7 +141,7 @@ export function useChipTray(conversationId: number | null): ChipTray {
       setStaged((s) => withStaged(s, chip));
       void (async () => {
         try {
-          const check = await apiClient.getAiProposal(getToken, chip.proposal_id);
+          const check = await ask("GET /v1/internal/ai/proposals/{proposal_id}", { getToken, path: { proposal_id: chip.proposal_id } });
           if (check.chip.state !== chip.state || check.chip.sent_at !== chip.sent_at) {
             patch(chip.proposal_id, { state: check.chip.state, sent_at: check.chip.sent_at });
           }
@@ -176,8 +176,7 @@ export function useChipTray(conversationId: number | null): ChipTray {
   const dismiss = useCallback(
     (chip: AiProposalChip) => {
       unstage(chip.proposal_id);
-      void apiClient
-        .dismissAiProposal(getToken, chip.proposal_id)
+      void ask("POST /v1/internal/ai/proposals/{proposal_id}/dismiss", { getToken, path: { proposal_id: chip.proposal_id } })
         .then((c) => patch(chip.proposal_id, { state: c.state, sent_at: c.sent_at }))
         .catch((err) => {
           const e = toApiError(err);
@@ -203,20 +202,29 @@ export function useChipTray(conversationId: number | null): ChipTray {
         try {
           let done = "Applied";
           if (chip.kind === "steer") {
-            const holds = await apiClient.applyHolds(getToken, team, id);
+            const holding = { getToken, path: { team_id: team }, body: { proposal_id: id } };
+            const holds = await ask("POST /v1/internal/teams/{team_id}/holds", holding, NO_HOLDS);
             queryClient.setQueryData(holdKeys.team(team), holds);
             done = "Applied: auto-lineup and the lanes plan with it now";
           } else if (chip.kind === "lane" && chip.lane) {
             const a = chip.lane;
             if (a.op === "start") {
-              done = (await apiClient.startStreamLane(getToken, team, { player_id: a.holder.espn_id, proposal_id: id })).message;
+              const body = { player_id: a.holder.espn_id, proposal_id: id };
+              done = (await call("POST /v1/internal/teams/{team_id}/stream-lanes", { getToken, path: { team_id: team }, body })).message;
             } else if (a.op === "stop" && a.lane_id != null) {
-              done = (await apiClient.stopStreamLane(getToken, team, a.lane_id, id)).message;
+              const stop = { getToken, path: { team_id: team, lane_id: a.lane_id }, query: { proposal_id: id } };
+              done = (await call("DELETE /v1/internal/teams/{team_id}/stream-lanes/{lane_id}", stop)).message;
             } else if (a.lane_id != null) {
-              done = (await apiClient.updateStreamLane(getToken, team, a.lane_id, { status: a.op === "pause" ? "paused" : "active", proposal_id: id })).message;
+              const body = { status: a.op === "pause" ? ("paused" as const) : ("active" as const), proposal_id: id };
+              const change = { getToken, path: { team_id: team, lane_id: a.lane_id }, body };
+              done = (await call("PATCH /v1/internal/teams/{team_id}/stream-lanes/{lane_id}", change)).message;
             }
           } else if (chip.kind === "cancel_pickup" && chip.pickup) {
-            await apiClient.cancelPickup(getToken, team, chip.pickup.pickup_id, id);
+            await ask("DELETE /v1/internal/teams/{team_id}/pickups/{pickup_id}", {
+              getToken,
+              path: { team_id: team, pickup_id: chip.pickup.pickup_id },
+              query: { proposal_id: id },
+            });
             done = `Pickup of ${chip.pickup.add.name} cancelled`;
           } else {
             throw new Error("This chip can't be applied here");
@@ -282,7 +290,8 @@ export function useChipTray(conversationId: number | null): ChipTray {
                 }
                 // The chip's day's board: today's as the tray holds it, a later day's read now
                 const today = c.scoring_period_id === board.scoring_period_id;
-                const dayBoard: LineupState | null = today ? board : await apiClient.getTeamLineup(getToken, teamId, undefined, c.scoring_period_id);
+                const day = { getToken, path: { team_id: teamId }, query: { scoring_period_id: c.scoring_period_id } };
+                const dayBoard: LineupState | null = today ? board : await ask("GET /v1/internal/teams/{team_id}/lineup", day, null);
                 if (!dayBoard) {
                   fail(id, "That day's lineup couldn't be read; try again in a moment");
                   return;
@@ -304,7 +313,12 @@ export function useChipTray(conversationId: number | null): ChipTray {
                 const sent = await writeLineupDay(
                   queryClient,
                   teamId,
-                  (body) => apiClient.applyLineupMoves(getToken, teamId, { ...body, proposal_id: id }),
+                  (body) =>
+                    ask("POST /v1/internal/teams/{team_id}/lineup/moves", {
+                      getToken,
+                      path: { team_id: teamId },
+                      body: { ...body, proposal_id: id },
+                    }),
                   dayBoard,
                   live.moves
                 );

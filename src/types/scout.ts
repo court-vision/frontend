@@ -10,14 +10,9 @@ type S = components["schemas"];
 
 export type PlayerSearchItem = S["PlayerSearchItem"];
 export type PlayerSearchData = S["PlayerSearchData"];
-export type PlayerProfileData = S["PlayerProfileData"];
 export type PlayerProfileDetails = S["PlayerProfileDetails"];
-export type PlayerTrendsData = S["PlayerTrendsData"];
-export type PlayerProjectionData = S["PlayerProjectionData"];
 export type ProjectionStats = S["ProjectionStats"];
 export type ESPNMarketPlayer = S["ESPNMarketPlayer"];
-export type ESPNMarketData = S["ESPNMarketData"];
-export type ESPNMarketMovementData = S["ESPNMarketMovementData"];
 /** Court Vision's rest-of-season boards as stored each morning (`/v1/rankings/live`). */
 export type LiveRankingsData = S["LiveRankingsData"];
 export type LiveRankingsPlayer = S["LiveRankingsPlayer"];

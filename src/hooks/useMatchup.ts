@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
-import { apiClient } from "@/lib/api";
+import { ask } from "@/lib/api";
 import { LIVE_TICK, pipelineWriting } from "@/lib/live-beat";
 import { useLiveWire } from "@/hooks/useLiveWire";
 import { livePollMs, readLiveMatchup, type Span } from "@/lib/week-polling";
@@ -42,7 +42,7 @@ export function useLiveMatchupQuery(teamId: number | null, span: Span | null = n
     queryKey: matchupKeys.live(teamId!),
     queryFn: ({ signal }) =>
       readLiveMatchup(queryClient, matchupKeys.live(teamId!), (reuseFrom) =>
-        apiClient.getLiveMatchup(getToken, teamId!, { signal, reuseFrom })
+        ask("GET /v1/internal/matchups/live/{team_id}", { getToken, signal, path: { team_id: teamId! }, query: { reuse_from: reuseFrom } })
       ),
     enabled: !!teamId && isSignedIn === true,
     staleTime: LIVE_TICK,
@@ -66,7 +66,7 @@ export function usePastWeeksQuery(teamId: number | null, currentPeriod: number |
   const { getToken, isSignedIn } = useAuth();
   return useQuery({
     queryKey: matchupKeys.pastWeeks(teamId!, currentPeriod),
-    queryFn: ({ signal }) => apiClient.getPastWeeks(getToken, teamId!, { signal }),
+    queryFn: ({ signal }) => ask("GET /v1/internal/matchups/past-weeks/{team_id}", { getToken, signal, path: { team_id: teamId! } }),
     enabled: enabled && !!teamId && isSignedIn === true,
     staleTime: 1000 * 60 * 60,
     refetchOnWindowFocus: false,

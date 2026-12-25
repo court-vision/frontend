@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
-import { apiClient } from "@/lib/api";
+import { ask } from "@/lib/api";
 import { shareLineup } from "@/lib/lineup-sharing";
 import { lineupPollMs } from "@/lib/week-polling";
 import type { FantasyProvider } from "@/types/team";
@@ -35,7 +35,7 @@ export function useTeamLineupQuery(
 
   return useQuery<LineupState | null>({
     queryKey: lineupKeys.state(teamId!),
-    queryFn: ({ signal }) => apiClient.getTeamLineup(getToken, teamId!, { signal }),
+    queryFn: ({ signal }) => ask("GET /v1/internal/teams/{team_id}/lineup", { getToken, signal, path: { team_id: teamId! } }, null),
     enabled: (opts.enabled ?? true) && !!teamId && isSignedIn === true && provider === "espn",
     staleTime: 30_000,
     refetchOnWindowFocus: true,

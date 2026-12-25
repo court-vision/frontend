@@ -20,7 +20,4 @@ export type LanePlayer = S["LanePlayer"];
 export type LaneProjection = S["LaneProjection"];
 export type StreamLaneStartRequest = S["StreamLaneStartReq"];
 export type StreamLaneUpdateRequest = S["StreamLaneUpdateReq"];
-export type StreamLaneResponse = S["StreamLaneResp"];
-export type StreamLaneListResponse = S["StreamLaneListResp"];
-export type StreamLanePlanResponse = S["StreamLanePlanResp"];
 export type LaneNotify = StreamLane["notify"];

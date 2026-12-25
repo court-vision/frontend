@@ -9,24 +9,26 @@
  */
 
 import type { QueryClient } from "@tanstack/react-query";
-import { aiKeys, aiMessage } from "@/hooks/useAi";
+import { aiKeys, aiMessage, aiTurnUrl } from "@/hooks/useAi";
 import { lineupKeys } from "@/hooks/useLineupEditor";
 import { matchupKeys } from "@/hooks/useMatchup";
+import { readPlayerStats } from "@/hooks/usePlayer";
 import { invalidateProtected, protectionKeys } from "@/hooks/useRosterProtections";
 import { invalidateRoster, pickupKeys } from "@/hooks/useScheduledPickups";
 import { teamDeskKeys } from "@/hooks/useTeamDesk";
 import { overviewKeys } from "@/hooks/useTeamsOverview";
-import { apiClient, type Said } from "@/lib/api";
+import { ask, call, find } from "@/lib/api";
 import { toApiError, userMessage } from "@/lib/api-error";
 import { StreamCut, streamTurn } from "@/lib/ai-stream";
 import { catchUp, catchUpDelays } from "@/lib/catch-up-reads";
 import type { GetTokenFn } from "@/lib/http";
 import { viewerZone } from "@/lib/local-time";
 import { getTodayDate } from "@/lib/nba-date";
-import type { MacroAnswer, Plan, PlanOp, Sent, TeamWeek, TerminalOp } from "@/lib/terminal-data";
+import type { MacroAnswer, Plan, Sent, TeamWeek } from "@/lib/terminal-data";
 import { followPlays, type Followed } from "@/lib/terminal-plays";
-import { terminalAsk } from "@/lib/terminal-reads";
+import { readTerminal, terminalAsk } from "@/lib/terminal-reads";
 import { LIVE_WIRE_URL, browserStream, canStream, followVisibility } from "@/lib/wire-stream";
+import type { routes } from "@/types/generated/api";
 import type { SampleSent } from "@/types/week-desk";
 import { WEEK_DESK } from "./routes";
 import { currentPage, terminalDropped, useTerminal, type PageContext } from "./useTerminal";
@@ -86,10 +88,12 @@ interface Kept {
   /** A move Dime proposed: once sent, the AI desk shows its chip sent. */
   chip?: boolean;
   /** In the demo: the send that makes it, and what was asked and printed, to plan it again at its y. */
-  sample?: { sent: SampleSent; ask: PlanAsk; printed: string };
+  sample?: { sent: SampleSent; asked: PlanAsk; printed: string };
 }
 
-type PlanAsk = { day: number | null; op: PlanOp; tz: string };
+type PlanAsk = Pick<routes["POST /v1/week/sample/terminal/plans"]["takes"], "day" | "op" | "tz">;
+type TerminalOp = routes["POST /v1/internal/terminal/{team_id}/plans"]["takes"]["op"];
+type MacroName = routes["GET /v1/internal/terminal/{team_id}/macros/{name}"]["path"]["name"];
 
 /** More games than a team plays: the schedule route's most. */
 const WHOLE_SEASON = 200;
@@ -110,7 +114,7 @@ const streams = new Map<number, AbortController>();
  */
 export async function answer(kind: string, args: Record<string, unknown>, deps: HostDeps): Promise<string> {
   try {
-    const value = await call(kind, args, deps);
+    const value = await perform(kind, args, deps);
     return JSON.stringify({ ok: value ?? null });
   } catch (e) {
     if (e instanceof Refused) return JSON.stringify({ err: e.failure });
@@ -119,8 +123,9 @@ export async function answer(kind: string, args: Record<string, unknown>, deps: 
   }
 }
 
-async function call(kind: string, a: Record<string, unknown>, deps: HostDeps): Promise<unknown> {
+async function perform(kind: string, a: Record<string, unknown>, deps: HostDeps): Promise<unknown> {
   const s = useTerminal.getState();
+  const { getToken } = deps;
   switch (kind) {
     case "persist":
       s.keep({
@@ -146,19 +151,22 @@ async function call(kind: string, a: Record<string, unknown>, deps: HostDeps): P
       const planId = a.id as number;
       const kept = plans.get(planId);
       plans.delete(planId);
-      if (kept && !kept.sample) void apiClient.forgetTerminalPlan(deps.getToken, kept.teamId, planId).catch(() => {});
+      if (kept && !kept.sample) {
+        const path = { team_id: kept.teamId, plan_id: planId };
+        void call("DELETE /v1/internal/terminal/{team_id}/plans/{plan_id}", { getToken, path }).catch(() => {});
+      }
       return null;
     }
     case "terminal":
       return terminalRead(a, deps);
     case "overview":
-      return (await apiClient.getTeamsOverview(deps.getToken)).teams;
+      return (await ask("GET /v1/internal/teams/overview", { getToken })).teams;
     case "stats":
-      return a.nbaId != null ? apiClient.getPlayerStats(a.nbaId as number, "nba") : apiClient.getPlayerStats(a.espnId as number, "espn");
+      return a.nbaId != null ? readPlayerStats(a.nbaId as number, "nba") : readPlayerStats(a.espnId as number, "espn");
     case "search":
-      return (await apiClient.searchPlayers(a.q as string, (a.limit as number | undefined) ?? 12))?.players ?? [];
+      return (await ask("GET /v1/players/search", { query: { q: a.q as string, limit: (a.limit as number | undefined) ?? 12 } })).players;
     case "dime_new":
-      return { id: (await apiClient.createAiConversation(deps.getToken, (a.teamId as number | null) ?? null)).id };
+      return { id: (await ask("POST /v1/internal/ai/conversations", { getToken, body: { team_id: a.teamId as number | null } })).id };
     case "dime_turn":
       return dimeTurn(a, deps);
     case "dime_stop":
@@ -174,15 +182,15 @@ async function call(kind: string, a: Record<string, unknown>, deps: HostDeps): P
       return null;
     }
     case "games":
-      return apiClient.getGamesOnDate((a.date as string | null) ?? getTodayDate());
+      return find("GET /v1/games/{game_date}", { path: { game_date: (a.date as string | null) ?? getTodayDate() } });
     case "team_games":
-      return apiClient.getTeamSchedule(a.team as string, false, WHOLE_SEASON);
+      return find("GET /v1/teams/{team_abbrev}/schedule", { path: { team_abbrev: a.team as string }, query: { limit: WHOLE_SEASON } });
     case "game_detail":
-      return apiClient.getGameDetail(a.date as string, a.gameId as string);
+      return find("GET /v1/games/{game_date}/{game_id}", { path: { game_date: a.date as string, game_id: a.gameId as string } });
     case "team_live":
-      return apiClient.getNBATeamLiveGame(a.team as string);
+      return find("GET /v1/teams/{team_abbrev}/live-game", { path: { team_abbrev: a.team as string } });
     case "game_plays":
-      return apiClient.getGamePlays(a.date as string, a.gameId as string);
+      return find("GET /v1/games/{game_date}/{game_id}/plays", { path: { game_date: a.date as string, game_id: a.gameId as string } });
     case "plays":
       return pushed(a, deps, { games: a.games as string[], sheet: a.sheet === true }, "plays aren't pushed here");
     case "live":
@@ -228,7 +236,7 @@ async function demoSent(): Promise<SampleSent[]> {
 }
 
 /** What a read with nothing in it says: the server's sentence (a team with no matchup now). */
-function whyNot<T>(answer: Said<T>, fallback: string): T {
+function whyNot<T>(answer: { data: T | null; message: string }, fallback: string): T {
   if (answer.data == null) return refuse(answer.message || fallback);
   return answer.data;
 }
@@ -242,11 +250,12 @@ function refusedAsked(e: unknown): never {
 
 /** A team's week as ESPN holds it, laid out for the shell; with `market`, the market's free agents named. */
 async function readWeek(teamId: number, market: boolean, deps: HostDeps): Promise<TeamWeek | { teamId: number; failed: string }> {
-  const ask = { tz: viewerZone(), market };
+  const tz = viewerZone();
   let found: TeamWeek;
-  if (deps.demo) found = await apiClient.getSampleTerminalWeek(await demoSent(), ask);
+  if (deps.demo) found = await ask("POST /v1/week/sample/terminal/week", { body: { tz, market, sent: await demoSent() } });
   else {
-    const answer = await apiClient.getTerminalWeek(deps.getToken, teamId, ask).catch(refusedAsked);
+    const given = { getToken: deps.getToken, path: { team_id: teamId }, query: { tz, market } };
+    const answer = await call("GET /v1/internal/terminal/{team_id}/week", given).catch(refusedAsked);
     if (answer.data == null) return { teamId, failed: answer.message || "this team has no matchup week under way" };
     found = answer.data;
   }
@@ -259,11 +268,17 @@ async function readWeek(teamId: number, market: boolean, deps: HostDeps): Promis
 /** Who a macro names on the prompt's day, or why it names nobody. */
 async function macro(a: Record<string, unknown>, deps: HostDeps): Promise<MacroAnswer> {
   const teamId = a.teamId as number;
-  const name = a.name as string;
-  const ask = { day: (a.day as number | null) ?? null, n: (a.n as number | null) ?? null, tz: viewerZone() };
-  const picks = deps.demo
-    ? await apiClient.getSampleTerminalMacro(await demoSent(), name, ask).catch(refusedAsked)
-    : whyNot(await apiClient.getTerminalMacro(deps.getToken, teamId, name, ask).catch(refusedAsked), `${a.word as string} needs a team's week`);
+  const name = a.name as MacroName;
+  const asked = { day: a.day as number | null, n: a.n as number | null, tz: viewerZone() };
+  let picks: MacroAnswer;
+  if (deps.demo) {
+    const body = { ...asked, sent: await demoSent() };
+    picks = await ask("POST /v1/week/sample/terminal/macros/{name}", { path: { name }, body }).catch(refusedAsked);
+  } else {
+    const given = { getToken: deps.getToken, path: { team_id: teamId, name }, query: asked };
+    const answer = await call("GET /v1/internal/terminal/{team_id}/macros/{name}", given).catch(refusedAsked);
+    picks = whyNot(answer, `${a.word as string} needs a team's week`);
+  }
   if ("error" in picks) return refuse(picks.error);
   return picks;
 }
@@ -274,6 +289,11 @@ function keep(planId: number, kept: Kept): void {
   while (plans.size > PLANS_KEPT) plans.delete(plans.keys().next().value as number);
 }
 
+/** What a write would do on the demo team's week as it is now, and the send that makes it. */
+async function planSample(asked: PlanAsk) {
+  return ask("POST /v1/week/sample/terminal/plans", { body: { ...asked, sent: await demoSent() } });
+}
+
 /** What a write would do on the prompt's day: the server keeps it for the send, the demo's is kept here. */
 async function plan(a: Record<string, unknown>, deps: HostDeps): Promise<{ plan: Plan }> {
   const teamId = a.teamId as number;
@@ -281,13 +301,15 @@ async function plan(a: Record<string, unknown>, deps: HostDeps): Promise<{ plan:
   const day = (a.day as number | null) ?? null;
   if (deps.demo) {
     if (op.kind === "chip") return refuse("the demo has no moves of Dime's to send");
-    const ask: PlanAsk = { day, op, tz: viewerZone() };
-    const planned = await apiClient.planSampleTerminalWrite(await demoSent(), ask).catch(refusedAsked);
+    const asked: PlanAsk = { day, op, tz: viewerZone() };
+    const planned = await planSample(asked).catch(refusedAsked);
     const planId = nextDemoPlan++;
-    keep(planId, { ...leaving(teamId, planned.plan), sample: { sent: planned.sent, ask, printed: JSON.stringify(planned.plan) } });
+    keep(planId, { ...leaving(teamId, planned.plan), sample: { sent: planned.sent, asked, printed: JSON.stringify(planned.plan) } });
     return { plan: { ...planned.plan, id: planId } };
   }
-  const planned = whyNot(await apiClient.planTerminalWrite(deps.getToken, teamId, { day, op, tz: viewerZone() }).catch(refusedAsked), "this team has no matchup week under way");
+  const given = { getToken: deps.getToken, path: { team_id: teamId }, body: { day, op, tz: viewerZone() } };
+  const answer = await call("POST /v1/internal/terminal/{team_id}/plans", given).catch(refusedAsked);
+  const planned = whyNot(answer, "this team has no matchup week under way");
   keep(planned.plan.id, { ...leaving(teamId, planned.plan), chip: op.kind === "chip" });
   return planned;
 }
@@ -314,7 +336,7 @@ async function send(a: Record<string, unknown>, deps: HostDeps): Promise<Sent> {
     const { demoSendPlanned } = await import("@/components/week/useDemoWeek");
     try {
       // The sample may have moved since (the Week desk's demo): what is sent is what was printed, or nothing.
-      const again = await apiClient.planSampleTerminalWrite(await demoSent(), kept.sample.ask).catch(() => null);
+      const again = await planSample(kept.sample.asked).catch(() => null);
       if (!again || JSON.stringify(again.plan) !== kept.sample.printed || JSON.stringify(again.sent) !== JSON.stringify(kept.sample.sent))
         return { ok: false, message: "the sample changed since this plan: nothing sent, run it again", ms: took() };
       await demoSendPlanned(kept.sample.sent);
@@ -326,7 +348,8 @@ async function send(a: Record<string, unknown>, deps: HostDeps): Promise<Sent> {
   }
   let sent: Sent;
   try {
-    sent = await apiClient.sendTerminalPlan(deps.getToken, teamId, planId);
+    const path = { team_id: teamId, plan_id: planId };
+    sent = await ask("POST /v1/internal/terminal/{team_id}/plans/{plan_id}/send", { getToken: deps.getToken, path });
   } catch (e) {
     if (kept.chip) chipRead(deps);
     const err = toApiError(e);
@@ -396,14 +419,9 @@ function settle(queryClient: QueryClient, teamId: number, kept: Kept): void {
 
 /** What the server answers one of the team commands with (`matchup`, `fa`…), its times in the viewer's zone. */
 async function terminalRead(a: Record<string, unknown>, deps: HostDeps): Promise<unknown> {
-  const ask = terminalAsk(a, viewerZone(), deps.demo);
-  if ("refused" in ask) return refuse(ask.refused);
-  if (ask.from === "sample") {
-    // Lazy: only the demo carries its week.
-    const { useDemoWeek } = await import("@/components/week/useDemoWeek");
-    return apiClient.getSampleTerminalRead(useDemoWeek.getState().sent, ask.what, ask.query);
-  }
-  return apiClient.getTerminalRead(deps.getToken, ask.teamId, ask.what, new URLSearchParams(ask.query));
+  const asked = terminalAsk(a, viewerZone(), deps.demo);
+  if ("refused" in asked) return refuse(asked.refused);
+  return readTerminal(asked, deps.getToken, asked.from === "sample" ? await demoSent() : []);
 }
 
 /** Dime's answer, read as it streams: each event goes to the shell as it comes. */
@@ -413,7 +431,7 @@ async function dimeTurn(a: Record<string, unknown>, deps: HostDeps): Promise<nul
   streams.set(stream, controller);
   const tell = (event: unknown) => deps.event(stream, event);
   try {
-    await streamTurn(deps.getToken, apiClient.aiTurnUrl(a.conversationId as number), a.question as string, tell, controller.signal, {
+    await streamTurn(deps.getToken, aiTurnUrl(a.conversationId as number), a.question as string, tell, controller.signal, {
       place: a.place as string,
       onSend: () => tell({ event: "_sent" }),
       onOpen: () => tell({ event: "_open" }),

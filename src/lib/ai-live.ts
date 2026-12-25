@@ -186,7 +186,7 @@ const votedIn = new Map<string, QueryKey>();
  * Up failing last, keeps Down. Once no vote is in flight anywhere, every conversation voted in is
  * read again, so the stored turns settle which vote was kept.
  */
-export function voteOptions(client: QueryClient, key: QueryKey | null, send: (turnId: number, feedback: AiFeedback | null) => Promise<void>) {
+export function voteOptions(client: QueryClient, key: QueryKey | null, send: (turnId: number, feedback: AiFeedback | null) => Promise<unknown>) {
   return {
     mutationFn: ({ turnId, feedback }: { turnId: number; feedback: AiFeedback | null }) => send(turnId, feedback),
     onMutate: ({ turnId, feedback }: { turnId: number; feedback: AiFeedback | null }) => {

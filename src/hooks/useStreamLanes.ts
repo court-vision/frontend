@@ -2,9 +2,10 @@ import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
-import { apiClient } from "@/lib/api";
+import { ask, call } from "@/lib/api";
 import { STREAM_LANE_EXISTS, STREAM_LANE_INVALID, STREAM_LANE_LIMIT, toApiError, userMessage } from "@/lib/api-error";
 import { invalidateRoster, pickupKeys } from "@/hooks/useScheduledPickups";
+import { unwrapWithMessage } from "@/lib/http";
 import { laneMarks, laneMovedRoster, type LaneMarks } from "@/lib/lanes";
 import type { StreamLane, StreamLaneList, StreamLaneStartRequest, StreamLaneUpdateRequest } from "@/types/stream-lane";
 
@@ -27,7 +28,7 @@ export function useStreamLanesQuery(teamId: number | null): { data: StreamLaneLi
   const queryClient = useQueryClient();
   const query = useQuery<StreamLaneList>({
     queryKey: laneKeys.team(teamId!),
-    queryFn: ({ signal }) => apiClient.getStreamLanes(getToken, teamId!, { signal }),
+    queryFn: ({ signal }) => ask("GET /v1/internal/teams/{team_id}/stream-lanes", { getToken, signal, path: { team_id: teamId! } }, EMPTY),
     enabled: !!teamId && isSignedIn === true,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
@@ -74,11 +75,12 @@ function putLane(prev: StreamLaneList | undefined, lane: StreamLane): StreamLane
 export function useStartStreamLaneMutation(teamId: number) {
   const queryClient = useQueryClient();
   const { getToken } = useAuth();
-  return useMutation<{ lane: StreamLane; message: string }, Error, StreamLaneStartRequest>({
+  return useMutation<{ data: StreamLane; message: string }, Error, StreamLaneStartRequest>({
     mutationKey: ["streamLanes", "start", teamId],
-    mutationFn: (body) => apiClient.startStreamLane(getToken, teamId, body),
+    mutationFn: async (body) =>
+      unwrapWithMessage(await call("POST /v1/internal/teams/{team_id}/stream-lanes", { getToken, path: { team_id: teamId }, body })),
     meta: { toast: false },
-    onSuccess: ({ lane, message }) => {
+    onSuccess: ({ data: lane, message }) => {
       queryClient.setQueryData<StreamLaneList>(laneKeys.team(teamId), (prev) => putLane(prev, lane));
       queryClient.invalidateQueries({ queryKey: laneKeys.team(teamId) });
       toast.success(message);
@@ -96,11 +98,14 @@ export function useStartStreamLaneMutation(teamId: number) {
 export function useUpdateStreamLaneMutation(teamId: number) {
   const queryClient = useQueryClient();
   const { getToken } = useAuth();
-  return useMutation<{ lane: StreamLane; message: string }, Error, { laneId: number; body: StreamLaneUpdateRequest }>({
+  return useMutation<{ data: StreamLane; message: string }, Error, { laneId: number; body: StreamLaneUpdateRequest }>({
     mutationKey: ["streamLanes", "update", teamId],
-    mutationFn: ({ laneId, body }) => apiClient.updateStreamLane(getToken, teamId, laneId, body),
+    mutationFn: async ({ laneId, body }) => {
+      const path = { team_id: teamId, lane_id: laneId };
+      return unwrapWithMessage(await call("PATCH /v1/internal/teams/{team_id}/stream-lanes/{lane_id}", { getToken, path, body }));
+    },
     meta: { toast: false },
-    onSuccess: ({ lane, message }, { body }) => {
+    onSuccess: ({ data: lane, message }, { body }) => {
       queryClient.setQueryData<StreamLaneList>(laneKeys.team(teamId), (prev) => putLane(prev, lane));
       // A pause cancels the lane's pending pickup (and a resume may schedule one): read them again.
       if (body.status) queryClient.invalidateQueries({ queryKey: pickupKeys.team(teamId) });
@@ -117,11 +122,14 @@ export function useUpdateStreamLaneMutation(teamId: number) {
 export function useStopStreamLaneMutation(teamId: number) {
   const queryClient = useQueryClient();
   const { getToken } = useAuth();
-  return useMutation<{ lane: StreamLane; message: string }, Error, number>({
+  return useMutation<{ data: StreamLane; message: string }, Error, number>({
     mutationKey: ["streamLanes", "stop", teamId],
-    mutationFn: (laneId) => apiClient.stopStreamLane(getToken, teamId, laneId),
+    mutationFn: async (laneId) => {
+      const path = { team_id: teamId, lane_id: laneId };
+      return unwrapWithMessage(await call("DELETE /v1/internal/teams/{team_id}/stream-lanes/{lane_id}", { getToken, path }));
+    },
     meta: { toast: false },
-    onSuccess: ({ lane, message }) => {
+    onSuccess: ({ data: lane, message }) => {
       queryClient.setQueryData<StreamLaneList>(laneKeys.team(teamId), (prev) => putLane(prev, lane));
       queryClient.invalidateQueries({ queryKey: pickupKeys.team(teamId) });
       toast.success(message);

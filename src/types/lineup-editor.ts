@@ -19,9 +19,6 @@ export type LineupPlayer = S["LineupPlayer"];
 export type LineupMove = S["LineupMoveReq"];
 export type ApplyLineupMovesRequest = S["ApplyLineupMovesReq"];
 export type ApplyLineupMovesData = S["ApplyLineupMovesData"];
-export type ApplyLineupMovesResponse = S["ApplyLineupMovesResp"];
-
-export type LineupStateResponse = S["LineupStateResp"];
 export type LineupMoveResult = S["LineupMoveResult"];
 
 /**

@@ -10,4 +10,3 @@ import type { components } from "./generated/api";
 type S = components["schemas"];
 
 export type RosterProtections = S["RosterProtectionsData"];
-export type RosterProtectionsResponse = S["RosterProtectionsResp"];

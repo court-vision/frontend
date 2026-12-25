@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
-import { apiClient } from "@/lib/api";
+import { ask, call } from "@/lib/api";
 import { userMessage } from "@/lib/api-error";
+import { unwrapWithMessage } from "@/lib/http";
 import { lineupKeys } from "@/hooks/useLineupEditor";
 import { pickupKeys } from "@/hooks/useScheduledPickups";
 import { laneKeys } from "@/hooks/useStreamLanes";
@@ -26,7 +27,7 @@ export function useRosterProtectionsQuery(teamId: number | null): { data: Roster
   const { getToken, isSignedIn } = useAuth();
   const query = useQuery<RosterProtections>({
     queryKey: protectionKeys.team(teamId!),
-    queryFn: ({ signal }) => apiClient.getProtections(getToken, teamId!, { signal }),
+    queryFn: ({ signal }) => ask("GET /v1/internal/teams/{team_id}/protections", { getToken, signal, path: { team_id: teamId! } }, EMPTY),
     enabled: !!teamId && isSignedIn === true,
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: true,
@@ -58,11 +59,15 @@ export function invalidateProtected(queryClient: QueryClient, teamId: number, li
 export function useSetProtectionMutation(teamId: number) {
   const queryClient = useQueryClient();
   const { getToken } = useAuth();
-  return useMutation<{ protections: RosterProtections; message: string }, Error, { playerId: number; on: boolean }>({
+  return useMutation<{ data: RosterProtections; message: string }, Error, { playerId: number; on: boolean }>({
     mutationKey: ["rosterProtections", "set", teamId],
-    mutationFn: ({ playerId, on }) => apiClient.setProtection(getToken, teamId, playerId, on),
+    mutationFn: async ({ playerId, on }) => {
+      const path = { team_id: teamId, player_id: playerId };
+      const how = on ? "PUT" : "DELETE";
+      return unwrapWithMessage(await call(`${how} /v1/internal/teams/{team_id}/protections/{player_id}`, { getToken, path }), EMPTY);
+    },
     meta: { toast: false },
-    onSuccess: async ({ protections, message }, { on }) => {
+    onSuccess: async ({ data: protections, message }, { on }) => {
       // A read still out (a focus refetch) holds the list from before: it must not land over this one.
       await queryClient.cancelQueries({ queryKey: protectionKeys.team(teamId) });
       queryClient.setQueryData(protectionKeys.team(teamId), { ...protections, cancelled: [], not_cancelled: [] });

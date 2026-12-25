@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { lineupKeys } from "@/hooks/useLineupEditor";
 import { useRosterTransactionMutation } from "@/hooks/useRosterTransaction";
 import { useSchedulePickupMutation } from "@/hooks/useScheduledPickups";
-import { apiClient } from "@/lib/api";
+import { ask } from "@/lib/api";
 import { ROSTER_MOVE_INVALID, toApiError, userMessage } from "@/lib/api-error";
 import { staleLineup } from "@/lib/lineup-editor";
 import { shareLineup } from "@/lib/lineup-sharing";
@@ -43,7 +43,8 @@ export function useLineupWrites(teamId: number | null, todayDay: number | null, 
   // write its later days to the new team.
   const { mutateAsync } = useMutation<ApplyLineupMovesData, Error, { teamId: number; body: ApplyLineupMovesRequest }>({
     mutationKey: ["lineup", "apply-day", teamId],
-    mutationFn: (vars) => apiClient.applyLineupMoves(getToken, vars.teamId, vars.body),
+    mutationFn: (vars) =>
+      ask("POST /v1/internal/teams/{team_id}/lineup/moves", { getToken, path: { team_id: vars.teamId }, body: vars.body }),
     meta: { toast: false },
   });
 
@@ -77,7 +78,7 @@ export function useLineupWrites(teamId: number | null, todayDay: number | null, 
       if (day === todayDay) {
         return queryClient.fetchQuery({
           queryKey: lineupKeys.state(teamId),
-          queryFn: ({ signal }) => apiClient.getTeamLineup(getToken, teamId, { signal }),
+          queryFn: ({ signal }) => ask("GET /v1/internal/teams/{team_id}/lineup", { getToken, signal, path: { team_id: teamId } }, null),
           staleTime: 0,
           structuralSharing: shareLineup,
         });
@@ -86,7 +87,12 @@ export function useLineupWrites(teamId: number | null, todayDay: number | null, 
       if (period == null) return null;
       return queryClient.fetchQuery({
         queryKey: lineupKeys.day(teamId, period),
-        queryFn: ({ signal }) => apiClient.getTeamLineup(getToken, teamId, { signal }, period),
+        queryFn: ({ signal }) =>
+          ask(
+            "GET /v1/internal/teams/{team_id}/lineup",
+            { getToken, signal, path: { team_id: teamId }, query: { scoring_period_id: period } },
+            null
+          ),
         staleTime: 0,
         structuralSharing: shareLineup,
       });

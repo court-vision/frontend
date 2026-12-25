@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { sendAiComment } from "@/hooks/useAi";
 import { prose, spans } from "../ai-prose";
 import { SseParser, StreamCut, streamTurn, type AiStreamEvent } from "../ai-stream";
-import { apiClient } from "../api";
 
 describe("SseParser", () => {
   test("reads events split across chunks, in order", () => {
@@ -298,17 +298,17 @@ describe("sendAiComment", () => {
 
   test("returns what the server stored", async () => {
     stored("Missed his injury");
-    expect(await apiClient.sendAiComment(async () => "tok", 7, "Missed his injury")).toBe("Missed his injury");
+    expect(await sendAiComment(async () => "tok", 7, "Missed his injury")).toBe("Missed his injury");
   });
 
   test("a clear comes back null", async () => {
     stored(null);
-    expect(await apiClient.sendAiComment(async () => "tok", 7, null)).toBeNull();
-    expect(await apiClient.sendAiComment(async () => "tok", 7, "   ")).toBeNull();
+    expect(await sendAiComment(async () => "tok", 7, null)).toBeNull();
+    expect(await sendAiComment(async () => "tok", 7, "   ")).toBeNull();
   });
 
   test("a note that was sent but not stored is an error, not a clear", async () => {
     stored(null);
-    await expect(apiClient.sendAiComment(async () => "tok", 7, "Missed his injury")).rejects.toMatchObject({ code: "EMPTY_RESULT" });
+    await expect(sendAiComment(async () => "tok", 7, "Missed his injury")).rejects.toMatchObject({ code: "EMPTY_RESULT" });
   });
 });

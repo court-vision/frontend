@@ -11,5 +11,3 @@ type S = components["schemas"];
 
 export type ApiKeyListItem = S["ApiKeyListItem"];
 export type CreateApiKeyRequest = S["CreateApiKeyRequest"];
-export type ApiKeyListResponse = S["ApiKeyListResp"];
-export type CreateApiKeyResponse = S["CreateApiKeyResp"];

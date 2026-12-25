@@ -12,4 +12,3 @@ type S = components["schemas"];
 export type TeamHold = S["TeamHold"];
 export type TeamHoldKind = TeamHold["kind"];
 export type TeamHolds = S["TeamHoldsData"];
-export type TeamHoldsResponse = S["TeamHoldsResp"];

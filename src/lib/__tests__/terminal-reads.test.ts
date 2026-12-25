@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { apiClient } from "../api";
-import { terminalAsk } from "../terminal-reads";
+import { readTerminal, terminalAsk } from "../terminal-reads";
 
 const ZONE = "America/Chicago";
 
@@ -76,9 +75,9 @@ describe("the routes", () => {
   test("a team's is signed in, anyone's isn't, the demo's posts what was sent", async () => {
     const calls = answering({ status: "success", message: "", data: { rows: [] } });
     const token = async () => "t0k";
-    await apiClient.getTerminalRead(token, 7, "fa", new URLSearchParams({ day: "3" }));
-    await apiClient.getTerminalRead(token, null, "games", new URLSearchParams({ tz: ZONE }));
-    await apiClient.getSampleTerminalRead([], "roster", { them: true });
+    await readTerminal({ from: "api", teamId: 7, what: "fa", query: { day: "3" } }, token, []);
+    await readTerminal({ from: "api", teamId: null, what: "games", query: { tz: ZONE } }, token, []);
+    await readTerminal({ from: "sample", what: "roster", query: { them: true } }, token, []);
     expect(calls.map((c) => new URL(c.url).pathname + new URL(c.url).search)).toEqual([
       "/v1/internal/terminal/7/fa?day=3",
       "/v1/terminal/games?tz=America%2FChicago",
@@ -90,6 +89,7 @@ describe("the routes", () => {
 
   test("a team with no matchup says so", async () => {
     answering({ status: "success", message: "No current matchup found", data: null });
-    await expect(apiClient.getTerminalRead(async () => "t", 7, "matchup", new URLSearchParams())).rejects.toThrow("No current matchup found");
+    const matchup = readTerminal({ from: "api", teamId: 7, what: "matchup", query: {} }, async () => "t", []);
+    await expect(matchup).rejects.toThrow("No current matchup found");
   });
 });

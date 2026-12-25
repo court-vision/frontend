@@ -32,7 +32,7 @@ import {
 } from "@/hooks/useDrafts";
 import { useSelectedTeam } from "@/hooks/useSelectedTeam";
 import { useDraftRoomStore } from "@/stores/useDraftRoomStore";
-import { apiClient } from "@/lib/api";
+import { ask } from "@/lib/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { draftKeys } from "@/hooks/useDrafts";
 import type { DraftSession, DraftSessionUpdate } from "@/types/draft";
@@ -178,7 +178,7 @@ export function useLiveLobby(selectedId: number | null, select: (id: number | nu
   // The update hook is bound to one session; renames and finishes go straight to the client.
   const update = useCallback(
     async (id: number, body: DraftSessionUpdate) => {
-      const session = await apiClient.updateDraftSession(getToken, id, body);
+      const session = await ask("PATCH /v1/internal/drafts/{session_id}", { getToken, path: { session_id: id }, body });
       queryClient.setQueryData(draftKeys.detail(id), session);
       void queryClient.invalidateQueries({ queryKey: draftKeys.lists() });
       void queryClient.invalidateQueries({ queryKey: draftKeys.recap(id) });

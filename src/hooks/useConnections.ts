@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
-import { apiClient } from "@/lib/api";
+import { ask, call } from "@/lib/api";
 import { teamsKeys } from "@/hooks/useTeams";
 import type { EspnConnectRequest } from "@/types/connections";
 
@@ -22,7 +22,7 @@ export function useConnectionsQuery() {
 
   return useQuery({
     queryKey: connectionKeys.list(userId),
-    queryFn: () => apiClient.getConnections(getToken),
+    queryFn: () => ask("GET /v1/internal/connections/", { getToken }, []),
     enabled: isSignedIn === true,
     staleTime: 1000 * 60 * 5,
   });
@@ -34,7 +34,7 @@ export function useEspnAccountTeamsQuery(connectionId: number | null) {
 
   return useQuery({
     queryKey: connectionKeys.espnTeams(userId, connectionId ?? 0),
-    queryFn: () => apiClient.getEspnAccountTeams(getToken, connectionId!),
+    queryFn: () => ask("GET /v1/internal/connections/{connection_id}/espn/teams", { getToken, path: { connection_id: connectionId! } }, []),
     enabled: connectionId !== null && isSignedIn === true,
     staleTime: 1000 * 60 * 2,
     // The picker renders its own error state
@@ -51,7 +51,7 @@ export function useConnectEspnMutation() {
   const { getToken } = useAuth();
 
   return useMutation({
-    mutationFn: (body: EspnConnectRequest) => apiClient.connectEspn(getToken, body),
+    mutationFn: (body: EspnConnectRequest) => call("POST /v1/internal/connections/espn", { getToken, body }),
     meta: { toast: false },
     onSuccess: (response) => {
       // Saved but unconfirmed (only public leagues to check against) is not a success to celebrate
@@ -70,7 +70,8 @@ export function useVerifyConnectionMutation() {
   const { getToken } = useAuth();
 
   return useMutation({
-    mutationFn: (connectionId: number) => apiClient.verifyConnection(getToken, connectionId),
+    mutationFn: (connectionId: number) =>
+      call("POST /v1/internal/connections/{connection_id}/verify", { getToken, path: { connection_id: connectionId } }),
     onSuccess: (response) => {
       const status = response.data?.status;
       if (status === "ok") toast.success(response.message);
@@ -87,7 +88,8 @@ export function useDeleteConnectionMutation() {
   const { getToken } = useAuth();
 
   return useMutation({
-    mutationFn: (connectionId: number) => apiClient.deleteConnection(getToken, connectionId),
+    mutationFn: (connectionId: number) =>
+      call("DELETE /v1/internal/connections/{connection_id}", { getToken, path: { connection_id: connectionId } }),
     onSuccess: (response) => {
       toast.success(response.message || "Connection removed");
       queryClient.invalidateQueries({ queryKey: connectionKeys.all });
