@@ -83,7 +83,8 @@ export interface SchemaTable {
   columns: SchemaColumn[];
 }
 
-export interface UserTable {
+/** A saved table: the name you gave it, and the `table` and `columns` a query reads it by. */
+export interface UserTable extends SchemaTable {
   table_name: string;
   /** UTC. SQLMate sends it with no zone on it; `savedTables` adds the Z. */
   created_at: string;

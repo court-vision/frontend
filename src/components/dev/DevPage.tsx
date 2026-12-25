@@ -83,7 +83,7 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
   const spec = useOpenApiQuery();
   const ops = useMemo(() => (spec.data ? publicOps(spec.data) : []), [spec.data]);
   const health = useRawHealthQuery();
-  const [canvas, setCanvas, addToCanvas] = useCanvas();
+  const { canvas, setCanvas, addToCanvas, dropFromCanvas } = useCanvas();
 
   // ---- URL
 
@@ -312,7 +312,7 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
             ) : view === "cli" ? (
               <CliLedger selected={cli} select={selectCli} filterRef={cliFilter} />
             ) : (
-              <QueryLedger model={query} canvas={canvas} add={(t) => { addToCanvas(t); setPane("sheet"); }} />
+              <QueryLedger model={query} canvas={canvas} add={(t) => { addToCanvas(t); setPane("sheet"); }} drop={dropFromCanvas} />
             )}
           </aside>
         ) : null}

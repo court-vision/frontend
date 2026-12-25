@@ -17,6 +17,7 @@ import {
   cellText,
   describe,
   groupSchema,
+  hasTable,
   isResultTable,
   isTextType,
   matchTables,
@@ -29,6 +30,7 @@ import {
   setAlias,
   setLimit,
   shortTable,
+  tableLabel,
   tableToCsv,
   toRequest,
   toggleColumn,
@@ -42,7 +44,7 @@ import {
   type Operator,
   type Sort,
 } from "@/lib/sqlmate-query";
-import type { QueryRequest, QueryResponse, SchemaTable, Table } from "@/types/sqlmate";
+import type { QueryRequest, QueryResponse, SchemaTable, Table, UserTable } from "@/types/sqlmate";
 import { Block, Code, Skeleton, stamp } from "./blocks";
 import type { QueryModel } from "./useDevModels";
 import { useDevStore } from "./useDevStore";
@@ -53,7 +55,15 @@ import s from "./dev.module.css";
 // Ledger: the schema, and your saved tables
 // ---------------------------------------------------------------------------
 
-export function QueryLedger({ model, canvas, add }: { model: QueryModel; canvas: Canvas; add: (t: SchemaTable) => void }) {
+interface LedgerProps {
+  model: QueryModel;
+  canvas: Canvas;
+  add: (t: SchemaTable | UserTable) => void;
+  /** Take a table off the canvas, once it is deleted. */
+  drop: (table: string) => void;
+}
+
+export function QueryLedger({ model, canvas, add, drop }: LedgerProps) {
   const tz = useViewerZone("UTC");
   const [q, setQ] = useState("");
   const [openTables, setOpenTables] = useState<Set<string>>(new Set());
@@ -91,25 +101,13 @@ export function QueryLedger({ model, canvas, add }: { model: QueryModel; canvas:
                 <span className={dk.sub}>{g.tables.length}</span>
               </div>
               {g.tables.map((t) => {
-                const on = canvas.tables.some((c) => c.table === t.table);
                 const open = openTables.has(t.table) || !!q.trim();
                 return (
                   <div key={t.table}>
-                    <div className={`${s.tableRow} ${on ? s.tableRowOn : ""}`} role="button" tabIndex={0} onClick={() => toggle(t.table)} onKeyDown={(e) => e.key === "Enter" && toggle(t.table)}>
+                    <div className={`${s.tableRow} ${hasTable(canvas, t.table) ? s.tableRowOn : ""}`} role="button" tabIndex={0} onClick={() => toggle(t.table)} onKeyDown={(e) => e.key === "Enter" && toggle(t.table)}>
                       {open ? <ChevronDown size={12} className={dk.chev} /> : <ChevronRight size={12} className={dk.chev} />}
                       <span className={s.tableName}>{shortTable(t.table)}</span>
-                      <button
-                        type="button"
-                        className={s.addBtn}
-                        disabled={on}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          add(t);
-                        }}
-                        title={on ? "On the canvas" : "Add to the canvas"}
-                      >
-                        {on ? "ON" : <Plus size={11} />}
-                      </button>
+                      <AddButton on={hasTable(canvas, t.table)} add={() => add(t)} />
                     </div>
                     {open ? (
                       <div className={s.colList}>
@@ -142,32 +140,54 @@ export function QueryLedger({ model, canvas, add }: { model: QueryModel; canvas:
             ) : model.saved.length === 0 ? (
               <div className={s.ledgerEmpty}>Results you save appear here, and can be queried again.</div>
             ) : (
-              model.saved.map((t) => (
-                <button key={t.table_name} type="button" className={`${s.row} ${s.rowPlain} ${model.savedOpen === t.table_name ? s.rowOn : ""}`} onClick={() => model.openSaved(model.savedOpen === t.table_name ? null : t.table_name)}>
-                  <span>
-                    <span className={s.tableName}>{t.table_name}</span>
-                    <span className={s.rowSub}>saved {stamp(t.created_at, tz)}</span>
-                  </span>
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    className={s.nodeToggle}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void model.remove([t.table_name]);
-                    }}
-                    onKeyDown={(e) => e.key === "Enter" && void model.remove([t.table_name])}
-                    title="Delete this table"
-                  >
-                    <Trash2 size={11} />
-                  </span>
-                </button>
-              ))
+              model.saved.map((t) => {
+                const openRows = () => model.openSaved(model.savedOpen === t.table_name ? null : t.table_name);
+                return (
+                  <div key={t.table_name} role="button" tabIndex={0} className={`${s.row} ${s.rowPlain} ${model.savedOpen === t.table_name ? s.rowOn : ""}`} onClick={openRows} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && openRows()}>
+                    <span>
+                      <span className={s.tableName}>{t.table_name}</span>
+                      <span className={s.rowSub}>saved {stamp(t.created_at, tz)}</span>
+                    </span>
+                    <span className={s.rowTools}>
+                      <button
+                        type="button"
+                        className={s.nodeToggle}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void model.remove([t.table_name]).then(() => drop(t.table));
+                        }}
+                        title="Delete this table"
+                        aria-label={`Delete ${t.table_name}`}
+                      >
+                        <Trash2 size={11} />
+                      </button>
+                      <AddButton on={hasTable(canvas, t.table)} add={() => add(t)} />
+                    </span>
+                  </div>
+                );
+              })
             )}
           </div>
         ) : null}
       </div>
     </>
+  );
+}
+
+function AddButton({ on, add }: { on: boolean; add: () => void }) {
+  return (
+    <button
+      type="button"
+      className={s.addBtn}
+      disabled={on}
+      onClick={(e) => {
+        e.stopPropagation();
+        add();
+      }}
+      title={on ? "On the canvas" : "Add to the canvas"}
+    >
+      {on ? "ON" : <Plus size={11} />}
+    </button>
   );
 }
 
@@ -297,8 +317,8 @@ export function QuerySheet({ model, canvas, setCanvas }: { model: QueryModel; ca
                   const col = canvas.tables.find((t) => t.table === c.table)?.columns.find((x) => x.name === c.attribute);
                   return (
                     <div key={c.id} className={s.clause}>
-                      <span className={s.clauseName} title={`${c.table}.${c.attribute}`}>
-                        {shortTable(c.table)}.{c.attribute}
+                      <span className={s.clauseName} title={`${tableLabel(canvas, c.table)}.${c.attribute}`}>
+                        {tableLabel(canvas, c.table)}.{c.attribute}
                       </span>
                       <select className={`${s.select} ${s.inputSmall}`} value={c.operator} onChange={(e) => setCanvas(updateConstraint(canvas, c.id, { operator: e.target.value as Operator }))} title={OPERATOR_HELP[c.operator]}>
                         {OPERATORS.filter((o) => isTextType(col?.type ?? "") || !["SUBSTRING", "PREFIX", "SUFFIX", "LIKE"].includes(o)).map((o) => (
@@ -326,7 +346,7 @@ export function QuerySheet({ model, canvas, setCanvas }: { model: QueryModel; ca
                   <div key={o.id} className={`${s.clause} ${s.clauseOrder}`}>
                     <span className={`${dk.sub}`}>{i + 1}</span>
                     <span className={s.clauseName}>
-                      {shortTable(o.table)}.{o.attribute}
+                      {tableLabel(canvas, o.table)}.{o.attribute}
                     </span>
                     <select className={`${s.select} ${s.inputSmall}`} aria-label={`Sort ${o.attribute}`} value={o.sort} onChange={(e) => setCanvas(updateOrder(canvas, o.id, { sort: e.target.value as Sort }))}>
                       {SORTS.map((x) => (
@@ -383,7 +403,7 @@ export function QuerySheet({ model, canvas, setCanvas }: { model: QueryModel; ca
         open={saveOpen}
         onOpenChange={setSaveOpen}
         title="Save as a table"
-        description="The result becomes a table of yours (u_<you>_<name>) that the canvas can query and join like any other."
+        description="The result becomes a table of yours, listed under My tables. Add it to the canvas from there to query it again."
         footer={
           <button type="button" className={`${dk.btn} ${dk.btnPrimary}`} onClick={() => void save()} disabled={model.saving}>
             {model.saving ? "Saving…" : "Save"}
@@ -404,10 +424,10 @@ function TableCard({ t, canvas, setCanvas }: { t: CanvasTable; canvas: Canvas; s
   const picked = t.columns.filter((c) => c.selected).length;
   const all = picked === t.columns.length;
   return (
-    <div className={s.card}>
+    <div className={`${s.card} ${t.savedAs ? s.cardSaved : ""}`}>
       <div className={s.cardHead}>
-        <span className={s.cardSchema}>{t.table.includes(".") ? `${t.table.split(".")[0]}.` : ""}</span>
-        <span style={{ fontWeight: 500 }}>{shortTable(t.table)}</span>
+        {t.table.includes(".") ? <span className={s.cardSchema}>{t.table.split(".")[0]}.</span> : null}
+        <span style={{ fontWeight: 500 }}>{tableLabel(canvas, t.table)}</span>
         <span className={dk.sub}>
           {picked}/{t.columns.length}
         </span>
@@ -602,8 +622,14 @@ function downloadCsv(csv: string, filename: string) {
 }
 
 /** The canvas lives in the persisted store so a page reload keeps it. */
-export function useCanvas(): [Canvas, (c: Canvas) => void, (t: SchemaTable) => void] {
+export function useCanvas() {
   const canvas = useDevStore((st) => st.canvas);
   const setCanvas = useDevStore((st) => st.setCanvas);
-  return [canvas, setCanvas, (t) => setCanvas(addTable(canvas, t))];
+  return {
+    canvas,
+    setCanvas,
+    addToCanvas: (t: SchemaTable | UserTable) => setCanvas(addTable(canvas, t)),
+    // Reads the store, not this render: a delete answers after the canvas may have changed.
+    dropFromCanvas: (table: string) => setCanvas(removeTable(useDevStore.getState().canvas, table)),
+  };
 }

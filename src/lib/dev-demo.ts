@@ -6,7 +6,7 @@
  */
 import { NBA_TEAMS } from "@/lib/nbaTeams";
 import type { ApiKeyListItem } from "@/types/api-keys";
-import type { QueryRequest, QueryResponse, SchemaTable } from "@/types/sqlmate";
+import type { QueryRequest, QueryResponse, SchemaTable, Table, UserTable } from "@/types/sqlmate";
 
 const col = (name: string, type: string) => ({ name, type });
 
@@ -262,24 +262,39 @@ function aggregate(type: string, values: unknown[]): unknown {
   }
 }
 
-/** Run a request against the demo rows. Mirrors the shape of SQLMate's answer, SQL text included. */
-export function runDemoQuery(req: QueryRequest): QueryResponse {
+/** A result saved in the demo, with what the canvas needs to query it again. */
+export function demoSavedTable(name: string, result: Table): UserTable {
+  const type = (i: number) => (result.rows.every((r) => r[i] == null || typeof r[i] === "number") ? "DECIMAL(10,2)" : "VARCHAR(255)");
+  return { table_name: name, created_at: new Date().toISOString(), table: `u_demo_${name}`, columns: result.columns.map((c, i) => col(c, type(i))) };
+}
+
+/** A result's rows keyed by column, the way the demo's own tables are. */
+export function demoRows(result: Table): Row[] {
+  return result.rows.map((r) => Object.fromEntries(result.columns.map((c, i) => [c, r[i]])));
+}
+
+/**
+ * Run a request against the demo rows, and those of the tables saved in the demo.
+ * Mirrors the shape of SQLMate's answer, SQL text included.
+ */
+export function runDemoQuery(req: QueryRequest, saved: Record<string, Row[]> = {}): QueryResponse {
+  const tables: Record<string, Row[]> = { ...DEMO_ROWS, ...saved };
   const parts = req.query_params;
   if (!parts.length) return { status: { status: "error", message: "No query parameters provided" }, table: null };
-  for (const p of parts) if (!DEMO_ROWS[p.table]) return { status: { status: "error", message: `Table is not available: ${p.table}` }, table: null };
+  for (const p of parts) if (!tables[p.table]) return { status: { status: "error", message: `Table is not available: ${p.table}` }, table: null };
 
   // Filter each table, then join each next one to whichever earlier table it relates to.
-  let rows: Row[] = DEMO_ROWS[parts[0].table]
+  let rows: Row[] = tables[parts[0].table]
     .filter((r) => (parts[0].constraints ?? []).every((c) => compare(r[c.attribute], c.operator, c.value)))
     .map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [`${parts[0].table}.${k}`, v])));
   const joined: string[] = [parts[0].table];
   for (const p of parts.slice(1)) {
-    const right = DEMO_ROWS[p.table].filter((r) => (p.constraints ?? []).every((c) => compare(r[c.attribute], c.operator, c.value)));
+    const right = tables[p.table].filter((r) => (p.constraints ?? []).every((c) => compare(r[c.attribute], c.operator, c.value)));
     let via: { table: string; keys: [string, string] } | null = null;
     for (const t of joined) {
       const keys = joinKeys(t, p.table);
       // A wildcard relation only counts when both sides really have the column.
-      if (keys && keys[0] in (DEMO_ROWS[t][0] ?? {}) && keys[1] in (DEMO_ROWS[p.table][0] ?? {})) {
+      if (keys && keys[0] in (tables[t][0] ?? {}) && keys[1] in (tables[p.table][0] ?? {})) {
         via = { table: t, keys };
         break;
       }

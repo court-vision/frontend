@@ -107,7 +107,7 @@ Be gentle with the player routes: a player's full picture is several calls (stat
 - Aggregates: \`SUM\`, \`COUNT\`, \`AVG\`, \`MIN\`, \`MAX\`, with \`group_by\` on the other columns.
 - \`limit\` defaults to 1,000 and caps at 10,000. Order by as many columns as you like, first wins.
 - The answer: \`status\`, and a \`table\` with \`query\` (the SQL it ran), \`columns\` and \`rows\` (arrays, in column order). With one table the column names are bare; with several they are prefixed by the table.
-- Signed in, a result can be saved as a table of your own (\`u_<you>_<name>\`), queried again like any other, and deleted.
+- Signed in, a result can be saved as a table of your own (\`u_<you>_<name>\`), queried again on its own, and deleted.
 
 The service connects as a least-privilege database role with SELECT on the analytics schemas only, and rejects any generated statement that is not a read.`,
   },
