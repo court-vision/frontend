@@ -36,32 +36,16 @@ export interface DimePick {
 /** How many times the server lets Dime pick again for one pick after its player went first (backend RETAKES). */
 export const RETAKES = 1;
 
-const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
-const numOr = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
-
 export function recapFacts(note: Pick<DimeDraftNote, "facts">): DimeRecapFacts {
-  const f = note.facts ?? {};
-  return {
-    grade: str(f.grade),
-    place: numOr(f.place),
-    seats: numOr(f.seats),
-    byDime: numOr(f.by_dime) ?? 0,
-  };
+  const { grade, place, seats, by_dime } = note.facts;
+  return { grade: grade ?? null, place: place ?? null, seats: seats ?? null, byDime: by_dime ?? 0 };
 }
 
-/** The player a finished pick note chose, read defensively (the server's dict is untyped on the wire). */
+/** The player a finished pick note chose. */
 export function pickOf(note: Pick<DimeDraftNote, "kind" | "seat" | "state" | "for_pick" | "pick">): DimePick | null {
-  if (note.kind !== "pick" || note.seat || note.state !== "done" || note.for_pick == null) return null;
-  const p = note.pick ?? {};
-  const playerId = numOr(p.player_id);
-  if (playerId == null) return null;
-  return {
-    forPick: note.for_pick,
-    playerId,
-    name: str(p.name) ?? "—",
-    position: str(p.position),
-    reason: str(p.reason),
-  };
+  const p = note.pick;
+  if (note.kind !== "pick" || note.seat || note.state !== "done" || note.for_pick == null || !p) return null;
+  return { forPick: note.for_pick, playerId: p.player_id, name: p.name, position: p.position, reason: p.reason };
 }
 
 /** Dime's newest note about one of the user's picks (not one it made from the seat), failed or not. */
@@ -168,7 +152,7 @@ export function noteLabel(note: Pick<DimeDraftNote, "kind" | "for_pick" | "seat"
   if (note.kind === "plan") return "Plan";
   if (note.kind === "recap") return "Recap";
   if (note.seat) return `Took pick ${note.for_pick}`;
-  const name = str(note.pick?.name);
+  const name = note.pick?.name;
   return name ? `Pick ${note.for_pick} · ${name}` : `Pick ${note.for_pick}`;
 }
 

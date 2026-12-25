@@ -25,6 +25,8 @@ import {
 } from "../draft-dime";
 import type { DimeDraftNote, DimeDraftRoom, DraftSession } from "../../types/draft";
 
+const PICK = { player_id: 1, name: "Mock 001", position: "PG", team: "BOS", reason: "No guard yet" };
+
 let nextId = 1;
 const note = (over: Partial<DimeDraftNote>): DimeDraftNote => ({
   id: nextId++,
@@ -70,7 +72,7 @@ const drafted = (...ids: number[]) => ids.map((player_id, i) => ({ overall_pick:
 
 /** Dime's pick for #10: Mock 001. */
 const chose = (over: Partial<DimeDraftNote> = {}) =>
-  note({ for_pick: 10, pick: { player_id: 1, name: "Mock 001", position: "PG", team: "BOS", reason: "No guard yet" }, ...over });
+  note({ for_pick: 10, pick: PICK, ...over });
 
 describe("asking for Dime's pick", () => {
   test("asks for the coming pick once it is `lead` picks away, the pick on the clock included", () => {
@@ -108,7 +110,7 @@ describe("asking for Dime's pick", () => {
     // Somebody else going doesn't
     expect(pickToAsk(room({ notes: [chose()] }), session({ picks: drafted(2) }))).toBeNull();
     // After one retake the second choice stands, drafted or not
-    const retaken = [chose({ pick: { player_id: 2, name: "Mock 002" } }), chose({ state: "failed", reason: "taken" })];
+    const retaken = [chose({ pick: { ...PICK, player_id: 2, name: "Mock 002" } }), chose({ state: "failed", reason: "taken" })];
     expect(pickToAsk(room({ notes: retaken }), session({ picks: drafted(1, 2) }))).toBeNull();
   });
 
@@ -143,7 +145,6 @@ describe("Dime's pick", () => {
 
   test("a note with no player, or one written before Dime chose one, reads as none", () => {
     expect(pickOf(note({ for_pick: 10 }))).toBeNull();
-    expect(pickOf(note({ for_pick: 10, pick: { player_id: "1" } }))).toBeNull();
     expect(pickOf(chose({ seat: true }))).toBeNull();
   });
 
@@ -154,8 +155,8 @@ describe("Dime's pick", () => {
 
 describe("the room's notes", () => {
   test("the seat's picks read oldest first, done ones with a pick only", () => {
-    const a = note({ seat: true, for_pick: 3, took: { name: "A" } });
-    const b = note({ seat: true, for_pick: 6, took: { name: "B" } });
+    const a = note({ seat: true, for_pick: 3, took: { ...PICK, overall_pick: 3, round: 1 } });
+    const b = note({ seat: true, for_pick: 6, took: { ...PICK, overall_pick: 6, round: 2 } });
     const failed = note({ seat: true, for_pick: 11, state: "failed" });
     expect(seatPicks([failed, b, a, note({})]).map((n) => n.for_pick)).toEqual([3, 6]);
   });

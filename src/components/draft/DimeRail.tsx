@@ -388,12 +388,12 @@ function Prose({ text }: { text: string | null }) {
 }
 
 function SeatPick({ note, onFocus }: { note: DimeDraftNote; onFocus: ((playerId: number) => void) | null }) {
-  const t = note.took as { overall_pick?: number; round?: number; player_id?: number; name?: string; position?: string; reason?: string } | null;
+  const t = note.took;
   if (!t) return null;
   const fact = (
     <>
-      <span>#{t.overall_pick ?? note.for_pick}</span>
-      <span>{t.name ? shortName(t.name) : "—"}</span>
+      <span>#{t.overall_pick}</span>
+      <span>{shortName(t.name)}</span>
       <span>{t.position ?? "—"}</span>
       <span>{t.round != null ? `R${t.round}` : ""}</span>
     </>
@@ -401,7 +401,7 @@ function SeatPick({ note, onFocus }: { note: DimeDraftNote; onFocus: ((playerId:
   return (
     <div className={s.dimeTook}>
       {onFocus ? (
-        <button type="button" className={s.dimeFact} onClick={() => t.player_id != null && onFocus(t.player_id)}>
+        <button type="button" className={s.dimeFact} onClick={() => onFocus(t.player_id)}>
           {fact}
         </button>
       ) : (

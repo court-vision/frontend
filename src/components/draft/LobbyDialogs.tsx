@@ -95,10 +95,7 @@ export function CreateRoomDialog({
 
   // `draft_settings` lives on the league detail, not the team summary: fetched to size the seat picker.
   const league = useTeamLeagueQuery(team?.id ?? null);
-  const leagueSeats = useMemo(() => {
-    const order = league.data?.draft_settings?.pick_order;
-    return Array.isArray(order) ? order.length : 0;
-  }, [league.data]);
+  const leagueSeats = league.data?.draft_settings.pick_order?.length ?? 0;
   const leagueUnknown = team !== null && league.isPending;
   const ownSeats = useMemo(() => {
     if (team) return null;

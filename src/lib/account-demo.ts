@@ -193,7 +193,7 @@ export function demoLeagueDetail(teamId: number, teams: readonly TeamResponseDat
   const nine = l.scoring_type === "categories";
   return {
     ...l,
-    draft_settings: { type: "snake", rounds: 13 },
+    draft_settings: { type: "SNAKE" },
     matchup_periods: { period_count: 19, period_length: 1, start_week: 1, end_week: 19, playoff_start_week: 20, playoff_team_count: nine ? 4 : 6, playoff_period_length: 1 },
     position_limits: nine ? {} : { C: 4 },
     roster_slots: { PG: 1, SG: 1, SF: 1, PF: 1, C: 1, G: 1, F: 1, UTIL: 3, BE: 3, IR: 1 },

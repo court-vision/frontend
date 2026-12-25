@@ -11,6 +11,7 @@
  * the roster transaction / scheduled pickup / lineup write with `proposal_id`
  * on the request. Nothing is executed from the AI desk.
  */
+import type { LedgerSide, LedgerWindow, LedgerWindows } from "typestry/features";
 import type { components } from "./generated/api";
 
 type S = components["schemas"];
@@ -147,28 +148,7 @@ export type MoveSourceSummary = S["MoveSourceSummary"];
 export type MoveOutcomePlayer = S["MoveOutcomePlayer"];
 export type MoveSource = MoveOutcome["source"];
 export type MoveScope = MoveOutcomeList["scope"];
-export type MoveWindowName = "day" | "matchup" | "two_weeks";
-
-/** One side of a window: its player's games, and for the add the ones he started here. */
-export interface MoveSide {
-  games: number;
-  points?: number;
-  totals?: Record<string, number>;
-  counted_games?: number;
-  counted_points?: number;
-  counted_totals?: Record<string, number>;
-}
-
-/** One scoring window of a move (the API types `windows` loosely; this is its shape). */
-export interface MoveWindow {
-  start: string;
-  end: string;
-  /** False while the window is still being played. */
-  complete: boolean;
-  add: MoveSide | null;
-  drop: MoveSide | null;
-  /** Points leagues: the add's points minus the drop's. */
-  net?: number;
-  /** Category leagues with both sides: the categories the add won, lost and tied against the drop. */
-  edge?: { won: string[]; lost: string[]; tied: string[] };
-}
+export type MoveWindowName = keyof LedgerWindows;
+/** One scoring window of a move: what its add and its drop did, and the difference (points, or the categories won, lost and tied). */
+export type MoveWindow = LedgerWindow;
+export type MoveSide = LedgerSide;

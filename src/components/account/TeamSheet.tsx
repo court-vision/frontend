@@ -310,25 +310,15 @@ function formatWeight(w: number): string {
   return rounded > 0 ? `+${text}` : text;
 }
 
-function asNumber(v: unknown): number | null {
-  return typeof v === "number" && Number.isFinite(v) ? v : null;
-}
-
-function scheduleFacts(periods: Record<string, unknown>): Array<[string, React.ReactNode]> {
+function scheduleFacts(periods: LeagueDetail["matchup_periods"]): Array<[string, React.ReactNode]> {
   const out: Array<[string, React.ReactNode]> = [];
-  const count = asNumber(periods.period_count);
-  const length = asNumber(periods.period_length);
-  const startWeek = asNumber(periods.start_week);
-  const endWeek = asNumber(periods.end_week);
-  const playoffStart = asNumber(periods.playoff_start_week);
-  const playoffTeams = asNumber(periods.playoff_team_count);
-  const playoffLength = asNumber(periods.playoff_period_length);
-  if (startWeek !== null && endWeek !== null) out.push(["Weeks", `${startWeek}–${endWeek}`]);
-  if (count !== null) out.push(["Matchups", String(count)]);
-  if (length !== null && length !== 1) out.push(["Weeks each", String(length)]);
-  if (playoffTeams !== null) out.push(["Playoff teams", String(playoffTeams)]);
-  if (playoffStart !== null) out.push(["Playoffs from", `week ${playoffStart}`]);
-  if (playoffLength !== null && playoffLength !== 1) out.push(["Playoff round", `${playoffLength} wk`]);
+  const { period_count, period_length, start_week, end_week, playoff_start_week, playoff_team_count, playoff_period_length } = periods;
+  if (start_week != null && end_week != null) out.push(["Weeks", `${start_week}–${end_week}`]);
+  if (period_count != null) out.push(["Matchups", String(period_count)]);
+  if (period_length != null && period_length !== 1) out.push(["Weeks each", String(period_length)]);
+  if (playoff_team_count != null) out.push(["Playoff teams", String(playoff_team_count)]);
+  if (playoff_start_week != null) out.push(["Playoffs from", `week ${playoff_start_week}`]);
+  if (playoff_period_length != null && playoff_period_length !== 1) out.push(["Playoff round", `${playoff_period_length} wk`]);
   return out;
 }
 
@@ -338,7 +328,7 @@ function LeagueFacts({ league }: { league: LeagueDetail }) {
     .filter(([, w]) => typeof w === "number" && w !== 0)
     .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   const slots = Object.entries(league.roster_slots ?? {}).filter(([, n]) => n > 0);
-  const schedule = scheduleFacts(league.matchup_periods ?? {});
+  const schedule = scheduleFacts(league.matchup_periods);
   const limits = Object.entries(league.position_limits ?? {}).filter(([, n]) => n > 0);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>

@@ -1023,7 +1023,8 @@ export const yahooAuthorize = /* @__PURE__ */ caller("GET /v1/internal/yahoo/aut
 
 /**
  * Handle Yahoo OAuth callback. This endpoint is called by Yahoo after the user authorizes the app. It
- * exchanges the authorization code for tokens and redirects to the frontend.
+ * exchanges the authorization code for tokens and redirects to the frontend. Anybody can call it, so
+ * how it went is measured only with a state that we signed.
  */
 export const yahooCallback = /* @__PURE__ */ caller("GET /v1/internal/yahoo/callback");
 

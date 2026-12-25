@@ -126,7 +126,7 @@ function Player({ player, sign }: { player: MoveOutcomePlayer | null | undefined
 
 function MoveRow({ move, league, categories }: { move: MoveOutcome; league: boolean; categories: boolean }) {
   const twoWeeks = windowOf(move, "two_weeks");
-  const held = typeof move.windows?.held_through === "string" ? (move.windows.held_through as string) : null;
+  const held = move.windows.held_through;
   const forecast = forecastChange(move);
   return (
     <div className={s.moveRow}>
