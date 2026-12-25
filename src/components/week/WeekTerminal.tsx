@@ -848,13 +848,12 @@ export function WeekTerminal({
   // Protecting is offered where it can be set: an ESPN team (the server checks him on its roster).
   const canProtect = data.demo || !!todayBoard;
   const { setProtected } = data;
-  /** The K key: protect him, or unprotect him. Protected, a drop staged for him is taken back. */
+  /** The K key: protect him, or unprotect him. Once he is protected, a drop staged for him is taken back. */
   const toggleProtect = useCallback(
-    (id: number) => {
+    async (id: number) => {
       if (!canProtect || data.protecting != null) return;
       const on = !protectedIds.has(id);
-      if (on && drops.includes(id)) void undrop(id);
-      setProtected(id, on);
+      if ((await setProtected(id, on)) === "ok" && on && drops.includes(id)) void undrop(id);
     },
     [canProtect, data.protecting, protectedIds, drops, undrop, setProtected]
   );
@@ -1204,7 +1203,7 @@ export function WeekTerminal({
           }
           case "k": {
             const seat = seatHere();
-            if (seat && !seat.incoming) toggleProtect(seat.player.id);
+            if (seat && !seat.incoming) void toggleProtect(seat.player.id);
             return;
           }
           case "i": {
@@ -1283,7 +1282,7 @@ export function WeekTerminal({
         }
         case "k": {
           const row = cursor ? rows.find((r) => r.key === cursor.key) : null;
-          if (row?.player && row.kind === "player") toggleProtect(row.player.id);
+          if (row?.player && row.kind === "player") void toggleProtect(row.player.id);
           return;
         }
         case "[":
@@ -1389,7 +1388,7 @@ export function WeekTerminal({
                 on: protectedIds.has(menuPlayer.id),
                 busy: data.protecting != null,
                 onToggle: () => {
-                  toggleProtect(menuPlayer.id);
+                  void toggleProtect(menuPlayer.id);
                   closeMenu();
                 },
               }

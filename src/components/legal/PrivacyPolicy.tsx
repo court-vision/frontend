@@ -43,8 +43,9 @@ export function PrivacyPolicy() {
           <p>
             You can open a team from a public ESPN league without an account. Court Vision then keeps what it keeps for
             a team you add (below), not tied to a name or an email address, and your browser keeps a key to it. Choose
-            &ldquo;Forget this league&rdquo; in the Guest menu, or create an account, and it is deleted right away.
-            Otherwise it is deleted 14 days after your last visit.
+            &ldquo;Forget this league&rdquo; in the Guest menu, or sign in to an account, and your browser drops the key
+            and asks Court Vision to delete the team right away. If that request doesn&apos;t get through, or you never
+            make it, the team is deleted 14 days after your last visit.
           </p>
         </section>
 

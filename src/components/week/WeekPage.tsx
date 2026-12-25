@@ -133,7 +133,7 @@ export interface TerminalData extends RosterWrites {
   /** The hold being cleared, while that request is out. */
   clearingHold: number | null;
   /** Protect or unprotect him. Protecting cancels the pickups dropping him and stops the lanes on his spot. */
-  setProtected: (playerId: number, on: boolean) => void;
+  setProtected: (playerId: number, on: boolean) => Promise<"ok" | "refused">;
   /** The player being protected or unprotected, while that request is out. */
   protecting: number | null;
   /** Today's moves (ESPN teams); null where there are none to read. */
@@ -220,7 +220,7 @@ function pastData(base: TerminalData, desk: WeekDesk, watch: readonly QueryKey[]
     clearHold: () => {},
     clearingHold: null,
     protectedIds: NO_PROTECTED,
-    setProtected: () => {},
+    setProtected: refused,
     protecting: null,
     actions: null,
     past: { final, onBack },
@@ -327,7 +327,7 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
             ...pickups.filter((p) => p.drop?.player_id === player && p.lane_id == null).map((p) => `the pickup of ${p.add.name}`),
           ]
         : [];
-      void send(
+      return send(
         { do: on ? "protect" : "unprotect", player },
         on ? `Protected ${name}${gone.length ? `; cancelled ${gone.join(" and ")}` : ""}` : `${name} is no longer protected`
       );
@@ -574,7 +574,6 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
 
   const cancelMutate = pickupCancel.mutate;
   const clearHoldMutate = holdClear.mutate;
-  const protectMutate = protect.mutate;
   const planLane = useCallback(
     async (playerId: number) => {
       if (teamId == null) throw new Error("No team");
@@ -610,6 +609,19 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
       }
     },
     [stopLaneAsync]
+  );
+
+  const protectAsync = protect.mutateAsync;
+  const setProtected = useCallback(
+    async (playerId: number, on: boolean) => {
+      try {
+        await protectAsync({ playerId, on });
+        return "ok" as const;
+      } catch {
+        return "refused" as const;
+      }
+    },
+    [protectAsync]
   );
 
   const connectionData = connections.data;
@@ -719,7 +731,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     holds: holds.data.holds,
     clearHold: (holdId) => clearHoldMutate(holdId),
     clearingHold: holdClear.isPending ? holdClear.variables ?? null : null,
-    setProtected: (playerId, on) => protectMutate({ playerId, on }),
+    setProtected,
     protecting: protect.isPending ? protect.variables?.playerId ?? null : null,
     actions:
       selected.provider === "espn"
