@@ -157,9 +157,8 @@ describe("demo evaluator", () => {
 describe("csv and chained joins", () => {
   test("csv reads array rows by position and quotes what needs it", async () => {
     const { tableToCsv } = await import("@/lib/sqlmate-query");
-    const csv = tableToCsv({ query: "", columns: ["name", "pts"], rows: [["Nikola Jokić", 27.7], ['Say "hi", Luka', null]] });
+    const csv = tableToCsv({ query: "", created_at: null, columns: ["name", "pts"], rows: [["Nikola Jokić", 27.7], ['Say "hi", Luka', null]] });
     expect(csv).toBe('name,pts\nNikola Jokić,27.7\n"Say ""hi"", Luka",');
-    expect(tableToCsv({ query: "", columns: ["a"], rows: [{ a: 1 }] })).toBe("a\n1");
   });
 
   test("a third table joins through the second; an unrelated one is refused", () => {

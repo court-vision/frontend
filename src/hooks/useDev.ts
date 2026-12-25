@@ -6,7 +6,7 @@ import type { HealthBody } from "@/lib/health";
 import { fetchJson } from "@/lib/http";
 import type { OpenApiDoc } from "@/lib/openapi";
 import { deleteTables, getSchema, getTableData, getTables, runVisualQuery, savedTables, saveTable } from "@/lib/sqlmateClient";
-import type { QueryRequest, QueryResponse, SaveTableRequest, SchemaTable, UserTable } from "@/types/sqlmate";
+import type { QueryRequest, QueryResponse, SaveTableRequest, SchemaTable, UserTable } from "typestry/sqlmate";
 
 /**
  * The developer desk's queries: the live OpenAPI document, the raw health

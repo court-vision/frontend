@@ -3,7 +3,7 @@
  * filters, ordering and a limit, and the `POST /v1/sqlmate/query` request it
  * becomes. SQLMate joins the tables itself along foreign keys. Pure.
  */
-import type { QueryRequest, SchemaColumn, SchemaTable, Table, UserTable } from "@/types/sqlmate";
+import type { QueryRequest, SchemaColumn, SchemaTable, Table, UserTable } from "typestry/sqlmate";
 
 export const OPERATORS = ["=", "!=", "<", "<=", ">", ">=", "LIKE", "SUBSTRING", "PREFIX", "SUFFIX"] as const;
 export type Operator = (typeof OPERATORS)[number];
@@ -285,7 +285,7 @@ export function isResultTable(t: Table | null | undefined): t is Table {
   return !!t && Array.isArray(t.columns) && Array.isArray(t.rows);
 }
 
-/** A result as CSV. Rows arrive as arrays in column order (objects keyed by column are read too). */
+/** A result as CSV: its rows are arrays in column order. */
 export function tableToCsv(table: Table): string {
   const cell = (v: unknown): string => {
     if (v == null) return "";
@@ -293,8 +293,6 @@ export function tableToCsv(table: Table): string {
     return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   const head = table.columns.map(cell).join(",");
-  const body = table.rows.map((row) =>
-    table.columns.map((c, i) => cell(Array.isArray(row) ? row[i] : (row as Record<string, unknown>)[c])).join(",")
-  );
+  const body = table.rows.map((row) => table.columns.map((_, i) => cell(row[i])).join(","));
   return [head, ...body].join("\n");
 }

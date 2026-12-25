@@ -6,7 +6,7 @@
  */
 import { NBA_TEAMS } from "@/lib/nbaTeams";
 import type { ApiKeyListItem } from "@/types/api-keys";
-import type { QueryRequest, QueryResponse, SchemaTable, Table, UserTable } from "@/types/sqlmate";
+import type { QueryRequest, QueryResponse, SchemaTable, Table, UserTable } from "typestry/sqlmate";
 
 const col = (name: string, type: string) => ({ name, type });
 
@@ -276,6 +276,8 @@ export function demoRows(result: Table): Row[] {
   return result.rows.map((r) => Object.fromEntries(result.columns.map((c, i) => [c, r[i]])));
 }
 
+const refused = (message: string): QueryResponse => ({ status: { status: "error", message, code: null }, table: null });
+
 /**
  * Run a request against the demo rows, and those of the tables saved in the demo.
  * Mirrors the shape of SQLMate's answer, SQL text included.
@@ -283,8 +285,8 @@ export function demoRows(result: Table): Row[] {
 export function runDemoQuery(req: QueryRequest, saved: Record<string, Row[]> = {}): QueryResponse {
   const tables: Record<string, Row[]> = { ...DEMO_ROWS, ...saved };
   const parts = req.query_params;
-  if (!parts.length) return { status: { status: "error", message: "No query parameters provided" }, table: null };
-  for (const p of parts) if (!tables[p.table]) return { status: { status: "error", message: `Table is not available: ${p.table}` }, table: null };
+  if (!parts.length) return refused("No query parameters provided");
+  for (const p of parts) if (!tables[p.table]) return refused(`Table is not available: ${p.table}`);
 
   // Filter each table, then join each next one to whichever earlier table it relates to.
   let rows: Row[] = tables[parts[0].table]
@@ -302,7 +304,7 @@ export function runDemoQuery(req: QueryRequest, saved: Record<string, Row[]> = {
         break;
       }
     }
-    if (!via) return { status: { status: "error", message: `No join path between ${joined.join(", ")} and ${p.table}` }, table: null };
+    if (!via) return refused(`No join path between ${joined.join(", ")} and ${p.table}`);
     const out: Row[] = [];
     for (const l of rows) {
       for (const r of right) {
@@ -360,7 +362,7 @@ export function runDemoQuery(req: QueryRequest, saved: Record<string, Row[]> = {
     .join("\n");
 
   return {
-    status: { status: "success", message: "Query executed successfully (demo)" },
+    status: { status: "success", message: "Query executed successfully (demo)", code: null },
     table: {
       query: sql,
       created_at: new Date().toISOString(),

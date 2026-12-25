@@ -1,5 +1,11 @@
+/**
+ * SQLMate's calls, whose messages the backend passes on as they are (`typestry/sqlmate`). They aren't the generated
+ * functions (`lib/api.ts`): a query may go signed in or not, and SQLMate's words for a failure are inside `status` or
+ * `details`.
+ */
 import type {
   DeleteTableResponse,
+  GetTableDataResponse,
   GetTablesResponse,
   QueryRequest,
   QueryResponse,
@@ -7,7 +13,7 @@ import type {
   SaveTableResponse,
   SchemaTable,
   UserTable,
-} from "@/types/sqlmate";
+} from "typestry/sqlmate";
 import { SQLMATE_API, SQLMATE_INTERNAL_API } from "@/endpoints";
 
 type RequestOptions = {
@@ -105,8 +111,8 @@ export function savedTables(res: GetTablesResponse): UserTable[] {
 export async function getTableData(
   token: string,
   name: string
-): Promise<QueryResponse> {
-  return apiFetch<QueryResponse>(
+): Promise<GetTableDataResponse> {
+  return apiFetch<GetTableDataResponse>(
     token,
     SQLMATE_INTERNAL_API,
     `/users/get_table_data?table_name=${encodeURIComponent(name)}`

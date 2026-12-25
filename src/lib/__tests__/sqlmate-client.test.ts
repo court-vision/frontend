@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { getSchema, getTables, runVisualQuery, savedTables, saveTable } from "../sqlmateClient";
 import { SQLMATE_API, SQLMATE_INTERNAL_API } from "@/endpoints";
-import type { QueryRequest } from "@/types/sqlmate";
+import type { QueryRequest } from "typestry/sqlmate";
 
 type Call = { url: string; init: RequestInit };
 const realFetch = globalThis.fetch;

@@ -7,7 +7,7 @@ import { useDeleteTablesMutation, useRunQueryMutation, useSaveTableMutation, use
 import { userMessage } from "@/lib/api-error";
 import { DEMO_KEYS, DEMO_SCHEMA, demoRawKey, demoRows, demoSavedTable, runDemoQuery } from "@/lib/dev-demo";
 import type { ApiKeyListItem, CreateApiKeyRequest } from "@/types/api-keys";
-import type { QueryRequest, QueryResponse, SchemaTable, UserTable } from "@/types/sqlmate";
+import type { QueryRequest, QueryResponse, SchemaTable, UserTable } from "typestry/sqlmate";
 
 /** Everything the Keys view needs, from the API or from the demo. */
 export interface KeysModel {
