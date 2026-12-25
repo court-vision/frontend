@@ -14,8 +14,11 @@
  */
 
 import { API_BASE } from "@/endpoints";
+import type { BrowserTiming, routes } from "@/types/generated/api";
 
-export const BEACON_PATH = "/v1/timings/browser";
+/** Posted by hand: a call like the others is labelled JSON, and asks first (CORS). */
+const ROUTE = "POST /v1/timings/browser" satisfies keyof routes;
+export const BEACON = `${API_BASE}${ROUTE.slice("POST ".length)}`;
 /** How often waiting timings are sent while the page is open. */
 export const FLUSH_MS = 10_000;
 /** Timings per beacon: the api keeps at most this many of one. */
@@ -25,17 +28,6 @@ const MAX_MS = 120_000;
 /** Keys remembered so a timing is sent once; a long session forgets the oldest. */
 const MAX_SEEN = 5_000;
 const KEY = /^[0-9a-f]{16}$/;
-
-export type BrowserTiming = {
-  key: string;
-  /** DNS, TCP and TLS for a new connection; 0 on a reused one. */
-  setup_ms: number;
-  /** The request leaving to the reply's last byte, less the api's own time: the trip both ways. */
-  transit_ms: number;
-  /** The fetch starting to the request leaving, less setup: the browser's queue and any CORS preflight. */
-  queued_ms: number;
-  protocol: string | null;
-};
 
 export type TimingEntry = Pick<
   PerformanceResourceTiming,
@@ -61,7 +53,7 @@ export function timingOf(entry: TimingEntry, apiOrigin: string): BrowserTiming |
   } catch {
     return null;
   }
-  if (url.origin !== apiOrigin || url.pathname === BEACON_PATH) return null;
+  if (url.origin !== apiOrigin || entry.name === BEACON) return null;
   const key = entry.serverTiming.find((t) => t.name === "cv")?.description;
   const app = entry.serverTiming.find((t) => t.name === "app")?.duration;
   if (!key || !KEY.test(key) || app === undefined) return null;
@@ -87,13 +79,13 @@ let stop: (() => void) | null = null;
  * Watch this page's api calls and send their timings back. Once per page; returns
  * the function that stops it (and sends what is waiting).
  */
-export function startNetworkTiming(apiBase: string = API_BASE): () => void {
+export function startNetworkTiming(): () => void {
   if (stop) return stop;
   if (typeof window === "undefined" || typeof PerformanceObserver === "undefined") return () => {};
   if (!PerformanceObserver.supportedEntryTypes?.includes("resource")) return () => {};
   let origin: string;
   try {
-    origin = new URL(apiBase).origin;
+    origin = new URL(API_BASE).origin;
   } catch {
     return () => {};
   }
@@ -103,9 +95,9 @@ export function startNetworkTiming(apiBase: string = API_BASE): () => void {
   const flush = () => {
     while (pending.length) {
       const batch = pending.splice(0, MAX_BATCH);
-      fetch(`${origin}${BEACON_PATH}`, {
+      fetch(BEACON, {
         method: "POST",
-        body: JSON.stringify({ timings: batch }),
+        body: JSON.stringify({ timings: batch } satisfies routes[typeof ROUTE]["takes"]),
         headers: { "Content-Type": "text/plain" },
         credentials: "omit",
         keepalive: true,

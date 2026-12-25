@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { BEACON_PATH, timingOf, type TimingEntry } from "../network-timing";
+import { BEACON, timingOf, type TimingEntry } from "../network-timing";
 
 const API = "https://api.courtvision.dev";
 const KEY = "00f1a2b3c4d5e6f7";
@@ -57,7 +57,7 @@ describe("timingOf", () => {
 
   test("calls elsewhere, the beacon itself, and pages and scripts are left out", () => {
     expect(timingOf(entry({ name: "https://clerk.courtvision.dev/v1/client" }), API)).toBeNull();
-    expect(timingOf(entry({ name: `${API}${BEACON_PATH}` }), API)).toBeNull();
+    expect(timingOf(entry({ name: BEACON }), API)).toBeNull();
     expect(timingOf(entry({ initiatorType: "script" }), API)).toBeNull();
     expect(timingOf(entry({ name: "not a url" }), API)).toBeNull();
   });
