@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import * as Popover from "@radix-ui/react-popover";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, LogIn, Trash2, UserPlus } from "lucide-react";
@@ -14,6 +15,7 @@ import s from "./guest.module.css";
 export function GuestMenu() {
   const container = useDeskPortal();
   const queryClient = useQueryClient();
+  const desk = usePathname();
   const [open, setOpen] = useState(false);
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -34,7 +36,7 @@ export function GuestMenu() {
               <UserPlus size={13} className={dk.chev} />
               <span className={dk.grow}>Make an account</span>
             </Link>
-            <Link href="/sign-in" className={dk.menuItem} onClick={() => setOpen(false)}>
+            <Link href={`/sign-in?redirect_url=${encodeURIComponent(desk)}`} className={dk.menuItem} onClick={() => setOpen(false)}>
               <LogIn size={13} className={dk.chev} />
               <span className={dk.grow}>Sign in</span>
             </Link>
