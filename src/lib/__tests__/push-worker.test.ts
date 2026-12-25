@@ -8,15 +8,20 @@ const SITE = "https://www.courtvision.dev";
 
 type Handler = (event: unknown) => void;
 
-/** Shows the alert `payload` makes and taps it, with a window of the app open or not. */
-async function tap(payload: object, appOpen: boolean): Promise<string[]> {
+/** Shows the alert `payload` makes and taps it, with a window of the app open or not. One that is "stuck" can't be moved. */
+async function tap(payload: object, appOpen: boolean | "stuck"): Promise<string[]> {
   const did: string[] = [];
   const handlers: Record<string, Handler> = {};
   let shown: { data: { url: string } } | undefined;
   const page = {
     url: `${SITE}/home`,
-    navigate: async (url: string) => void did.push(`app goes to ${url}`),
-    focus: async () => void did.push("app comes to the front"),
+    // A browser answers with the window as it is after the move: that one gets the focus
+    navigate: async (url: string) => {
+      if (appOpen === "stuck") throw new TypeError("not this worker's window");
+      did.push(`app goes to ${url}`);
+      return { focus: async () => void did.push("app comes to the front") };
+    },
+    focus: async () => void did.push("the window from before the move comes to the front"),
   };
   new Function("self", SOURCE)({
     location: new URL(`${SITE}/sw.js`),
@@ -40,7 +45,9 @@ async function tap(payload: object, appOpen: boolean): Promise<string[]> {
 describe("a tap on a push", () => {
   test("moves the open app to the alert's page, or opens the app on it", async () => {
     expect(await tap({ title: "Lineup", url: "/week?team=12" }, true)).toEqual([`app goes to ${SITE}/week?team=12`, "app comes to the front"]);
-    expect(await tap({ title: "Lineup", url: "/week?team=12" }, false)).toEqual([`new window on ${SITE}/week?team=12`]);
+    for (const app of [false, "stuck"] as const) {
+      expect(await tap({ title: "Lineup", url: "/week?team=12" }, app)).toEqual([`new window on ${SITE}/week?team=12`]);
+    }
   });
 
   test("opens another of Court Vision's sites in a window of its own, and leaves the app where it is", async () => {
