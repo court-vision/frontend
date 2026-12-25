@@ -64,7 +64,7 @@ describe("the saved tables in an answer", () => {
 
   test("SQLMate's times are UTC with no zone on them", () => {
     const details = { status: "success" as const, message: null, code: null };
-    const at = (created_at: string) => savedTables({ details, tables: [{ table_name: "wemby_blocks", created_at }] })[0].created_at;
+    const at = (created_at: string) => savedTables({ details, tables: [{ table_name: "wemby_blocks", created_at, table: "u_me_wemby_blocks", columns: [] }] })[0].created_at;
     expect(at("2026-12-20T03:15:00")).toBe("2026-12-20T03:15:00Z");
     expect(at("2026-12-20T03:15:00Z")).toBe("2026-12-20T03:15:00Z");
     expect(at("2026-12-19T21:15:00-06:00")).toBe("2026-12-19T21:15:00-06:00");

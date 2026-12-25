@@ -274,6 +274,12 @@
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
+.rowTools {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .ledgerEmpty {
   padding: 18px 14px;
   color: var(--text-3);
@@ -993,6 +999,12 @@
   overflow: hidden;
 }
 
+/* A saved table queries alone, and its columns can carry a whole table's name. */
+.cardSaved {
+  grid-column: 1 / -1;
+  max-width: 620px;
+}
+
 .cardHead {
   display: flex;
   align-items: center;
@@ -1041,6 +1053,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.cardSaved .colLine {
+  height: auto;
+  min-height: 28px;
+}
+
+.cardSaved .colName {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .colExtra {

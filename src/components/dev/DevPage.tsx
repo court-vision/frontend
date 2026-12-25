@@ -83,7 +83,7 @@ function DevDesk({ demo, initial, keys, query }: { demo: boolean; initial: DevIn
   const spec = useOpenApiQuery();
   const ops = useMemo(() => (spec.data ? publicOps(spec.data) : []), [spec.data]);
   const health = useRawHealthQuery();
-  const [canvas, setCanvas, addToCanvas] = useCanvas();
+  const { canvas, setCanvas, addToCanvas } = useCanvas(query.saved);
 
   // ---- URL
 

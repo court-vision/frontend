@@ -7,6 +7,7 @@ import {
   cellText,
   describe as describeCanvas,
   groupSchema,
+  keepSaved,
   matchTables,
   moveOrder,
   removeTable,
@@ -20,7 +21,7 @@ import {
   validate,
   valuePlaceholder,
 } from "@/lib/sqlmate-query";
-import { DEMO_SCHEMA, runDemoQuery } from "@/lib/dev-demo";
+import { DEMO_SCHEMA, demoRows, demoSavedTable, runDemoQuery } from "@/lib/dev-demo";
 
 const players = DEMO_SCHEMA[0];
 const season = DEMO_SCHEMA[2];
@@ -138,6 +139,15 @@ describe("demo evaluator", () => {
     expect(agg.table?.rows[0][0]).toBe("DEN");
   });
 
+  test("grouping without an aggregate gives each group once", () => {
+    const res = runDemoQuery({
+      query_params: [{ table: "nba.player_season_stats", attributes: [{ attribute: "team_id", alias: "" }], group_by: ["team_id"] }],
+    });
+    const teams = res.table!.rows.map((r) => r[0]);
+    expect(teams).toContain("DEN");
+    expect(new Set(teams).size).toBe(teams.length);
+  });
+
   test("an unknown table is refused like the service refuses it", () => {
     expect(runDemoQuery({ query_params: [{ table: "usr.teams", attributes: [] }] }).status.status).toBe("error");
     expect(runDemoQuery({ query_params: [] }).status.status).toBe("error");
@@ -171,5 +181,58 @@ describe("csv and chained joins", () => {
     });
     expect(bad.status.status).toBe("error");
     expect(bad.status.message).toContain("No join path");
+  });
+});
+
+describe("a saved table", () => {
+  const wemby = {
+    table_name: "wemby",
+    created_at: "2026-12-25T09:19:00Z",
+    table: "u_user_1_wemby",
+    columns: [{ name: "nba_players_name", type: "VARCHAR(255)" }, { name: "nba_player_game_stats_fpts", type: "INT" }],
+  };
+
+  test("is asked for by the service's name and shown by yours", () => {
+    let c = toggleColumn(addTable(EMPTY_CANVAS, wemby), wemby.table, "nba_player_game_stats_fpts");
+    c = addConstraint(c, wemby.table, "nba_players_name");
+    expect(validate(c)).toBe("Give the filter on wemby.nba_players_name a value.");
+    c = updateConstraint(c, c.constraints[0].id, { value: "Victor Wembanyama" });
+    expect(validate(c)).toBeNull();
+    expect(describeCanvas(c)).toBe("wemby · 1 column · 1 filter · top 100");
+    expect(toRequest(c).query_params[0].table).toBe("u_user_1_wemby");
+  });
+
+  test("is queried on its own", () => {
+    const c = toggleColumn(addTable(addTable(EMPTY_CANVAS, players), wemby), "nba.players", "name");
+    expect(validate(c)).toContain("wemby is a saved table");
+    expect(validate(removeTable(c, wemby.table))).toBeNull();
+  });
+
+  test("stays on the canvas while My tables lists it with the same columns", () => {
+    let c = toggleColumn(addTable(addTable(EMPTY_CANVAS, players), wemby), wemby.table, "nba_player_game_stats_fpts");
+    c = addOrder(addConstraint(c, wemby.table, "nba_players_name"), "nba.players", "name");
+    expect(keepSaved(c, [{ ...wemby, created_at: "2026-12-26T09:19:00Z" }])).toBe(c);
+
+    const without = removeTable(c, wemby.table);
+    expect(without.tables.map((t) => t.table)).toEqual(["nba.players"]);
+    // Deleted, or another account's: not listed. Saved again as something else: other columns.
+    expect(keepSaved(c, [])).toEqual(without);
+    expect(keepSaved(c, [{ ...wemby, columns: wemby.columns.slice(1) }])).toEqual(without);
+  });
+
+  test("needs a name of its own for each column in the demo", () => {
+    const x = runDemoQuery({ query_params: [{ table: "nba.players", attributes: [{ attribute: "id", alias: "x" }, { attribute: "name", alias: "X" }] }] });
+    expect(() => demoSavedTable("twice", x.table!)).toThrow("Two columns are named X.");
+  });
+
+  test("can be saved and queried again in the demo", () => {
+    const first = runDemoQuery({ query_params: [{ table: "nba.players", attributes: [{ attribute: "name", alias: "" }, { attribute: "id", alias: "" }] }] });
+    const saved = demoSavedTable("everyone", first.table!);
+    expect(saved.columns.map((c) => c.type)).toEqual(["VARCHAR(255)", "DECIMAL(10,2)"]);
+    const again = runDemoQuery(
+      { query_params: [{ table: saved.table, attributes: [{ attribute: "name", alias: "" }], constraints: [{ attribute: "name", operator: "PREFIX", value: "Victor" }] }] },
+      { [saved.table]: demoRows(first.table!) },
+    );
+    expect(again.table?.rows).toEqual([["Victor Wembanyama"]]);
   });
 });

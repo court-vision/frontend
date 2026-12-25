@@ -6,7 +6,7 @@ import type { HealthBody } from "@/lib/health";
 import { fetchJson } from "@/lib/http";
 import type { OpenApiDoc } from "@/lib/openapi";
 import { deleteTables, getSchema, getTableData, getTables, runVisualQuery, savedTables, saveTable } from "@/lib/sqlmateClient";
-import type { QueryRequest, QueryResponse, SaveTableRequest, SchemaTable } from "@/types/sqlmate";
+import type { QueryRequest, QueryResponse, SaveTableRequest, SchemaTable, UserTable } from "@/types/sqlmate";
 
 /**
  * The developer desk's queries: the live OpenAPI document, the raw health
@@ -17,7 +17,8 @@ export const devKeys = {
   health: ["dev", "health"] as const,
   schema: ["dev", "sqlmate", "schema"] as const,
   tables: ["dev", "sqlmate", "tables"] as const,
-  table: (name: string) => ["dev", "sqlmate", "table", name] as const,
+  tablesOf: (userId: string | null | undefined) => [...devKeys.tables, userId ?? "signed-out"] as const,
+  table: (userId: string | null | undefined, name: string) => ["dev", "sqlmate", "table", userId ?? "signed-out", name] as const,
 };
 
 /** `GET /openapi.json` as the backend serves it today: the reference is never older than the deploy. */
@@ -72,9 +73,9 @@ export function useRunQueryMutation() {
 }
 
 export function useSavedTablesQuery(enabled: boolean = true) {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn, userId } = useAuth();
   return useQuery({
-    queryKey: devKeys.tables,
+    queryKey: devKeys.tablesOf(userId),
     queryFn: async () => {
       const token = await getToken();
       if (!token) return [];
@@ -87,9 +88,9 @@ export function useSavedTablesQuery(enabled: boolean = true) {
 }
 
 export function useSavedTableQuery(name: string | null) {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn, userId } = useAuth();
   return useQuery<QueryResponse>({
-    queryKey: devKeys.table(name ?? ""),
+    queryKey: devKeys.table(userId, name ?? ""),
     queryFn: async () => getTableData((await getToken()) ?? "", name!),
     enabled: !!name && isSignedIn === true,
     staleTime: 1000 * 60 * 5,
@@ -112,7 +113,11 @@ export function useDeleteTablesMutation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (names: string[]) => deleteTables((await getToken()) ?? "", names),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: devKeys.tables }),
+    // A deleted table leaves the list at once: until the list is read again, its row would offer to put it on the canvas.
+    onSuccess: ({ deleted_tables: gone }) => {
+      qc.setQueriesData<UserTable[]>({ queryKey: devKeys.tables }, (list) => list?.filter((t) => !gone?.includes(t.table_name)));
+      void qc.invalidateQueries({ queryKey: devKeys.tables });
+    },
     meta: { toast: false },
   });
 }

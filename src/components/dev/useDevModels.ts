@@ -5,7 +5,7 @@ import { useAuth } from "@clerk/nextjs";
 import { useApiKeysQuery, useCreateApiKeyMutation, useRevokeApiKeyMutation } from "@/hooks/useApiKeys";
 import { useDeleteTablesMutation, useRunQueryMutation, useSaveTableMutation, useSavedTableQuery, useSavedTablesQuery, useSqlmateSchemaQuery } from "@/hooks/useDev";
 import { userMessage } from "@/lib/api-error";
-import { DEMO_KEYS, DEMO_SCHEMA, demoRawKey, runDemoQuery } from "@/lib/dev-demo";
+import { DEMO_KEYS, DEMO_SCHEMA, demoRawKey, demoRows, demoSavedTable, runDemoQuery } from "@/lib/dev-demo";
 import type { ApiKeyListItem, CreateApiKeyRequest } from "@/types/api-keys";
 import type { QueryRequest, QueryResponse, SchemaTable, UserTable } from "@/types/sqlmate";
 
@@ -125,6 +125,8 @@ export interface QueryModel {
   remove: (names: string[]) => Promise<void>;
 }
 
+const NONE: UserTable[] = [];
+
 export function useLiveQuery(): QueryModel {
   const { isSignedIn } = useAuth();
   const schema = useSqlmateSchemaQuery();
@@ -147,7 +149,7 @@ export function useLiveQuery(): QueryModel {
     reloadSchema: useCallback(() => void refetchSchema(), [refetchSchema]),
     run: useCallback((req: QueryRequest) => runAsync(req), [runAsync]),
     running: run.isPending,
-    saved: saved.data ?? [],
+    saved: saved.data ?? NONE,
     savedLoading: saved.isLoading,
     savedError: saved.error ? saved.error.message || "Your saved tables could not be read" : null,
     openSaved: setSavedOpen,
@@ -178,6 +180,7 @@ export function useDemoQuery(): QueryModel {
   const [saved, setSaved] = useState<Array<UserTable & { data: QueryResponse }>>([]);
   const [savedOpen, setSavedOpen] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<QueryResponse | null>(null);
+  const savedRows = useMemo(() => Object.fromEntries(saved.map((t) => [t.table, t.data.table ? demoRows(t.data.table) : []])), [saved]);
   return {
     demo: true,
     signedIn: true,
@@ -188,13 +191,13 @@ export function useDemoQuery(): QueryModel {
     run: useCallback(async (req: QueryRequest) => {
       setRunning(true);
       await wait(200);
-      const res = runDemoQuery(req);
+      const res = runDemoQuery(req, savedRows);
       setLastResult(res);
       setRunning(false);
       return res;
-    }, []),
+    }, [savedRows]),
     running,
-    saved: saved.map(({ table_name, created_at }) => ({ table_name, created_at })),
+    saved,
     savedLoading: false,
     savedError: null,
     openSaved: setSavedOpen,
@@ -206,7 +209,8 @@ export function useDemoQuery(): QueryModel {
       async (name: string) => {
         await wait(200);
         if (!lastResult?.table) throw new Error("Run a query first");
-        setSaved((list) => [{ table_name: name, created_at: new Date().toISOString(), data: lastResult }, ...list.filter((t) => t.table_name !== name)]);
+        const table = demoSavedTable(name, lastResult.table);
+        setSaved((list) => [{ ...table, data: lastResult }, ...list.filter((t) => t.table_name !== name)]);
       },
       [lastResult]
     ),
