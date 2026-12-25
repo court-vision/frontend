@@ -94,6 +94,8 @@ export class ApiError extends Error {
   readonly correlationId: string | null;
   readonly data: unknown;
   readonly retryable: boolean;
+  /** The guest's key the API no longer knows, on GUEST_EXPIRED: whose league ended, when the browser may have opened another since. */
+  endedKey: string | null = null;
 
   constructor(init: ApiErrorInit) {
     super(init.message, init.cause === undefined ? undefined : { cause: init.cause });

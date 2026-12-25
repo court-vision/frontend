@@ -39,10 +39,13 @@ export function beGuest(queryClient: QueryClient, guest: Guest): void {
   useGuest.getState().setGuest(guest);
 }
 
-/** This browser is no guest any more. Returns the guest it was, or null when it was none. */
-export function endGuest(queryClient: QueryClient): Guest | null {
+/**
+ * This browser is no guest any more. Returns the guest it was, or null when it was none. With `key`, only
+ * the guest who holds it: a read the last guest left behind says nothing about the one here now.
+ */
+export function endGuest(queryClient: QueryClient, key?: string | null): Guest | null {
   const { guest, setGuest } = useGuest.getState();
-  if (!guest) return null;
+  if (!guest || (key && guest.token !== key)) return null;
   setGuest(null);
   if (useUIStore.getState().selectedTeam === guest.teamId) useUIStore.getState().setSelectedTeam(null);
   // Removed, not read again: whoever still shows them would ask with the key that just ended.

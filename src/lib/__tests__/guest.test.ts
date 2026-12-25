@@ -3,6 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { overviewKeys } from "@/hooks/useTeamsOverview";
 import { teamsKeys } from "@/hooks/useTeams";
 import { useUIStore } from "@/stores/useUIStore";
+import { ask } from "../api";
 import { ApiError, GUEST_EXPIRED, GUEST_NEEDS_ACCOUNT, needsAccount, toApiError, userMessage } from "../api-error";
 import { beGuest, endGuest, forgetGuest, useGuest } from "../guest";
 
@@ -41,6 +42,20 @@ describe("a guest", () => {
     expect(useUIStore.getState().selectedTeam).toBeNull();
     expect(cached()).toEqual([["rankings"]]);
     expect(endGuest(client)).toBeNull();
+  });
+
+  test("isn't ended by a read of the guest before, which fails once its key is gone", async () => {
+    const last = { token: "cvg_last", teamId: 40 };
+    const spy = spyOn(globalThis, "fetch").mockImplementation((async () =>
+      Response.json({ status: "error", message: "", error_code: GUEST_EXPIRED }, { status: 401 })) as unknown as typeof fetch);
+    const refused = (guest: typeof GUEST) =>
+      ask("GET /v1/internal/teams/{team_id}/holds", { getToken: async () => guest.token, path: { team_id: guest.teamId } })
+        .then(() => null, (error) => toApiError(error).endedKey);
+    beGuest(client, GUEST);
+    expect(endGuest(client, await refused(last))).toBeNull();
+    expect(useGuest.getState().guest).toEqual(GUEST);
+    expect(endGuest(client, await refused(GUEST))).toEqual(GUEST);
+    spy.mockRestore();
   });
 
   test("leaves alone the team an account has picked since", () => {

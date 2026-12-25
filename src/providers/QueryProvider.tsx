@@ -49,7 +49,7 @@ function guestRefused(error: unknown, queryClient: QueryClient): boolean {
   const err = toApiError(error);
   if (err.code === GUEST_EXPIRED) {
     // Reads still out when the guest was forgotten here fail this way too: nothing to say then.
-    if (endGuest(queryClient)) toast.info(userMessage(err), { id: err.code });
+    if (endGuest(queryClient, err.endedKey)) toast.info(userMessage(err), { id: err.code });
     return true;
   }
   if (needsAccount(err)) {

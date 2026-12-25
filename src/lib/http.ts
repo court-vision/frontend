@@ -10,7 +10,7 @@
  * - Throws `ApiError` for non-2xx responses and, unless `raw`, for the
  *   transitional 200-with-error envelope the backend still returns.
  */
-import { ApiError } from "./api-error";
+import { ApiError, GUEST_EXPIRED } from "./api-error";
 
 /** Clerk's `useAuth().getToken`. */
 export type GetTokenFn = () => Promise<string | null>;
@@ -108,8 +108,9 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
   Object.assign(requestHeaders, headers);
   if (body !== undefined) requestHeaders["Content-Type"] = "application/json";
 
+  let token: string | null = null;
   if (getToken) {
-    const token = await getToken();
+    token = await getToken();
     if (!token) throw ApiError.auth();
     requestHeaders.Authorization = `Bearer ${token}`;
   }
@@ -148,7 +149,11 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
 
   // The API echoes the id we sent, or mints one, on every response.
   const correlationId = res.headers.get(CORRELATION_HEADER) ?? sentCorrelationId;
-  if (!res.ok) throw ApiError.fromResponse(res, parsed, correlationId);
+  if (!res.ok) {
+    const err = ApiError.fromResponse(res, parsed, correlationId);
+    if (err.code === GUEST_EXPIRED) err.endedKey = token;
+    throw err;
+  }
   if (!raw && isEnvelope(parsed) && parsed.status !== "success") {
     throw ApiError.fromEnvelope(parsed, correlationId);
   }
