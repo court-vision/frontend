@@ -12,14 +12,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-published=https://raw.githubusercontent.com/court-vision/typestry/refs/heads/backend-api/main/schemas/backend-api.json
 backend=${BACKEND:-../backend}
 document=$(mktemp)
 trap 'rm -f "$document"' EXIT
 
 case "${1:-}" in
   --published)
-    curl -fsSL --retry 3 "$published" -o "$document"
+    # By its commit: asked for by the branch's name, GitHub may answer with what it held five minutes ago
+    commit=$(git ls-remote https://github.com/court-vision/typestry refs/heads/backend-api/main | cut -f1)
+    curl -fsSL --retry 3 "https://raw.githubusercontent.com/court-vision/typestry/$commit/schemas/backend-api.json" -o "$document"
     ;;
   "")
     python=$backend/.venv/bin/python

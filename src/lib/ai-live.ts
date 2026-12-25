@@ -14,8 +14,8 @@
  */
 import { hashKey, replaceEqualDeep, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { VerdictSaves } from "./ai-checkins";
-import type { AiStreamEvent, AiTurnDone } from "./ai-stream";
-import type { AiBlock, AiConversation, AiFeedback, AiPendingTurn } from "@/types/ai";
+import type { AiStreamEvent } from "./ai-stream";
+import type { AiBlock, AiConversation, AiFeedback, AiPendingTurn, AiTurnDone } from "@/types/ai";
 
 export type LivePart = { kind: "text"; text: string } | { kind: "block"; block: AiBlock };
 

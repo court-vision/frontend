@@ -55,6 +55,8 @@ export type AiAskBlock = S["AiAskBlock"];
 /** What a block part carries: a table, a chart, a chip, a place in the app, an ask or a check-in's call. */
 export type AiBlock = AiTable | AiChart | AiProposal | AiPlace | AiDecisionBlock | AiAskBlock;
 export type AiPart = S["AiTextPart"] | S["AiBlockPart"];
+/** How a turn ended: the last event of its stream (lib/ai-stream.ts). */
+export type AiTurnDone = S["AiTurnDone"];
 export type AiFeedback = "up" | "down";
 
 /**
