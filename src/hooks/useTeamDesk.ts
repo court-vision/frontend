@@ -1,11 +1,11 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useAuth } from "@clerk/nextjs";
 import {
   getTeamLeagueProjections,
   getTeamLeagueTrades,
   getTeamLeagueValues,
   getTeamStreamingLine,
 } from "@/lib/generated/calls";
+import { useViewer } from "@/lib/viewer";
 import type { LeagueProjectionData, LeagueTradesData, LeagueValuesData, StreamingLineData, ValueWindowKey } from "@/types/team-desk";
 
 export const teamDeskKeys = {
@@ -31,7 +31,7 @@ export const teamDeskKeys = {
 const KEEP_MS = 10 * 60_000;
 
 export function useLeagueProjectionsQuery(teamId: number | null, enabled = true) {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn } = useViewer();
   return useQuery<LeagueProjectionData>({
     queryKey: teamDeskKeys.projections(teamId!),
     queryFn: ({ signal }) => getTeamLeagueProjections({ getToken, signal, path: { team_id: teamId! } }),
@@ -44,7 +44,7 @@ export function useLeagueProjectionsQuery(teamId: number | null, enabled = true)
 }
 
 export function useLeagueValuesQuery(teamId: number | null, window: ValueWindowKey, enabled = true) {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn } = useViewer();
   return useQuery<LeagueValuesData>({
     queryKey: teamDeskKeys.values(teamId!, window),
     queryFn: ({ signal }) => getTeamLeagueValues({ getToken, signal, path: { team_id: teamId! }, query: { window } }),
@@ -57,7 +57,7 @@ export function useLeagueValuesQuery(teamId: number | null, window: ValueWindowK
 }
 
 export function useStreamingLineQuery(teamId: number | null, window: ValueWindowKey | null, enabled = true) {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn } = useViewer();
   return useQuery<StreamingLineData>({
     queryKey: teamDeskKeys.line(teamId!, window!),
     queryFn: ({ signal }) =>
@@ -72,7 +72,7 @@ export function useStreamingLineQuery(teamId: number | null, window: ValueWindow
 
 /** The trades both teams gain from over a window, with every team or one (`partner`). */
 export function useLeagueTradesQuery(teamId: number | null, window: ValueWindowKey, partner: number | null, enabled = true) {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn } = useViewer();
   return useQuery<LeagueTradesData>({
     queryKey: teamDeskKeys.trades(teamId!, window, partner),
     queryFn: ({ signal }) =>

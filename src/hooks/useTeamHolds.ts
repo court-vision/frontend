@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 import { clearHold, listHolds } from "@/lib/generated/calls";
 import { userMessage } from "@/lib/api-error";
 import { laneKeys } from "@/hooks/useStreamLanes";
 import { holdsCanChange } from "@/lib/steering";
+import { useViewer } from "@/lib/viewer";
 import type { TeamHolds } from "@/types/team-hold";
 
 export const holdKeys = {
@@ -27,7 +27,7 @@ export const NO_HOLDS: TeamHolds = { enabled: true, holds: [] };
  * isn't polled.
  */
 export function useTeamHoldsQuery(teamId: number | null): { data: TeamHolds } {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn } = useViewer();
   const query = useQuery<TeamHolds>({
     queryKey: holdKeys.team(teamId!),
     queryFn: ({ signal }) => listHolds({ getToken, signal, path: { team_id: teamId! } }, EMPTY),
@@ -46,7 +46,7 @@ export function useTeamHoldsQuery(teamId: number | null): { data: TeamHolds } {
  */
 export function useClearHoldMutation(teamId: number) {
   const queryClient = useQueryClient();
-  const { getToken } = useAuth();
+  const { getToken } = useViewer();
   return useMutation<TeamHolds, Error, number>({
     mutationKey: ["teamHolds", "clear", teamId],
     mutationFn: (holdId) => clearHold({ getToken, path: { team_id: teamId, hold_id: holdId } }, NO_HOLDS),

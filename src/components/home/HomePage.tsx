@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@clerk/nextjs";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import type { Reread } from "@/components/desk/RefreshButton";
 import { ACCOUNT, AI_DESK, HOME_DESK, WEEK_DESK } from "@/components/desk/routes";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
+import { SignedOut } from "@/components/guest/SignedOut";
 import { useAiCheckinsQuery, useAiUsageQuery } from "@/hooks/useAi";
 import { useGamesOnDateQuery } from "@/hooks/useGames";
 import { useLiveMatchupQuery } from "@/hooks/useMatchup";
@@ -22,6 +22,7 @@ import { gamesOf, type MoveGame } from "@/lib/home-moves";
 import { demoActivity } from "@/lib/home-activity-demo";
 import { HOME_DEMO, HOME_DEMO_CHECKINS, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "@/lib/home-demo";
 import { localClock } from "@/lib/local-time";
+import { useViewer } from "@/lib/viewer";
 import { useDimeAsk } from "@/stores/useDimeAsk";
 import { useUIStore } from "@/stores/useUIStore";
 import { useWeekStage } from "@/stores/useWeekStage";
@@ -77,6 +78,8 @@ interface DuelRead {
 
 interface HomeModel {
   demo: boolean;
+  /** Looking without an account: one team, nothing on it runs by itself, and there is no Account desk to send them to. */
+  guest: boolean;
   status: "signed-out" | "loading" | "error" | "ready";
   message: string | null;
   data: TeamsOverviewData | null;
@@ -126,7 +129,7 @@ function useLiveGames(date: string): Map<string, MoveGame> | null {
 }
 
 function useLiveHome(): HomeModel {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, guest } = useViewer();
   const overview = useTeamsOverviewQuery();
   const usage = useAiUsageQuery();
   const dime = usage.data?.access === true;
@@ -140,6 +143,7 @@ function useLiveHome(): HomeModel {
   const picked = teams?.length ? (teams.some((t) => t.team_id === selected) ? selected : teams[0].team_id) : null;
   return {
     demo: false,
+    guest,
     status: !isLoaded ? "loading" : !isSignedIn ? "signed-out" : data ? "ready" : error ? "error" : "loading",
     message: error ? userMessage(error, "Your teams could not be read.") : null,
     data: data ?? null,
@@ -179,6 +183,7 @@ function useDemoHome(): HomeModel {
   }, []);
   return {
     demo: true,
+    guest: false,
     status: "ready",
     message: null,
     data: HOME_DEMO,
@@ -223,7 +228,7 @@ function HomeDesk({ model }: { model: HomeModel }) {
   const [askFor, setAskFor] = useState<number | null>(null);
   const [question, setQuestion] = useState("");
   const askInput = useRef<HTMLInputElement>(null);
-  const { demo, data, now, pick, picked } = model;
+  const { demo, guest, data, now, pick, picked } = model;
   const teams = data?.teams ?? NO_TEAMS;
   const team = teams.find((t) => t.team_id === picked) ?? null;
   const askTeam = askFor != null ? (teams.find((t) => t.team_id === askFor) ?? null) : null;
@@ -423,18 +428,11 @@ function HomeDesk({ model }: { model: HomeModel }) {
   let body: React.ReactNode;
   if (model.status === "signed-out") {
     body = (
-      <div className={s.hero}>
-        <span className={s.heroTitle}>Sign in to see your teams</span>
-        <span className={s.heroSub}>Every team you manage on one screen: which ones need you tonight, how each matchup stands, and what is already taken care of.</span>
-        <div className={s.heroRow}>
-          <Link href={`/sign-in?redirect_url=${encodeURIComponent(HOME_DESK)}`} className={`${dk.btn} ${dk.btnPrimary}`}>
-            Sign in
-          </Link>
-          <Link href={`${HOME_DESK}?demo`} className={dk.btn}>
-            See the demo
-          </Link>
-        </div>
-      </div>
+      <SignedOut
+        title="See your teams"
+        sub="Every team you manage on one screen: which ones need you tonight, how each matchup stands, and what is already taken care of."
+        desk={HOME_DESK}
+      />
     );
   } else if (model.status === "error") {
     body = (
@@ -477,9 +475,9 @@ function HomeDesk({ model }: { model: HomeModel }) {
       <>
         <HomeTape data={data} now={now} tz={tz} picked={picked} onJump={(t) => onPick(t, true)} hint={doors.hint} />
         <div className={s.body} data-pane={pane}>
-          <Board data={data} picked={picked} lasts={model.lasts} now={now} tz={tz} demo={demo} games={games} doors={doors} onPick={onPick} />
+          <Board data={data} picked={picked} lasts={model.lasts} now={now} tz={tz} demo={demo} guest={guest} games={games} doors={doors} onPick={onPick} />
           {team ? (
-            <TeamSide key={team.team_id} team={team} duel={duel} duelLoading={duelLoading} activity={activity} last={model.lasts.get(team.team_id)} now={now} tz={tz} games={games} doors={doors} onBack={back} />
+            <TeamSide key={team.team_id} team={team} duel={duel} duelLoading={duelLoading} activity={activity} last={model.lasts.get(team.team_id)} now={now} tz={tz} guest={guest} games={games} doors={doors} onBack={back} />
           ) : null}
         </div>
       </>

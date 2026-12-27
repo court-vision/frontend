@@ -34,7 +34,8 @@ import { MarketPane, marketSummary, type MarketMode } from "./Market";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Tray, type TrayDay } from "./Tray";
 import { TodayStrip, type TodayRow } from "./TodayStrip";
-import { HOME_DESK } from "@/components/desk/routes";
+import { HOME_DESK, WEEK_DESK } from "@/components/desk/routes";
+import { SignedOut } from "@/components/guest/SignedOut";
 import { afterSend, arrivalOf, leavesTrip, type BroughtMove } from "@/lib/week-trip";
 import { useWeekStage } from "@/stores/useWeekStage";
 import { NOW_DAY, sendTray, type Made } from "./tray-send";
@@ -847,13 +848,12 @@ export function WeekTerminal({
   // Protecting is offered where it can be set: an ESPN team (the server checks him on its roster).
   const canProtect = data.demo || !!todayBoard;
   const { setProtected } = data;
-  /** The K key: protect him, or unprotect him. Protected, a drop staged for him is taken back. */
+  /** The K key: protect him, or unprotect him. Once he is protected, a drop staged for him is taken back. */
   const toggleProtect = useCallback(
-    (id: number) => {
+    async (id: number) => {
       if (!canProtect || data.protecting != null) return;
       const on = !protectedIds.has(id);
-      if (on && drops.includes(id)) void undrop(id);
-      setProtected(id, on);
+      if ((await setProtected(id, on)) === "ok" && on && drops.includes(id)) void undrop(id);
     },
     [canProtect, data.protecting, protectedIds, drops, undrop, setProtected]
   );
@@ -1203,7 +1203,7 @@ export function WeekTerminal({
           }
           case "k": {
             const seat = seatHere();
-            if (seat && !seat.incoming) toggleProtect(seat.player.id);
+            if (seat && !seat.incoming) void toggleProtect(seat.player.id);
             return;
           }
           case "i": {
@@ -1282,7 +1282,7 @@ export function WeekTerminal({
         }
         case "k": {
           const row = cursor ? rows.find((r) => r.key === cursor.key) : null;
-          if (row?.player && row.kind === "player") toggleProtect(row.player.id);
+          if (row?.player && row.kind === "player") void toggleProtect(row.player.id);
           return;
         }
         case "[":
@@ -1388,7 +1388,7 @@ export function WeekTerminal({
                 on: protectedIds.has(menuPlayer.id),
                 busy: data.protecting != null,
                 onToggle: () => {
-                  toggleProtect(menuPlayer.id);
+                  void toggleProtect(menuPlayer.id);
                   closeMenu();
                 },
               }
@@ -1498,10 +1498,10 @@ export function WeekTerminal({
   let body: React.ReactNode;
   if (data.status === "signed-out") {
     body = (
-      <EmptyState
-        title="Sign in to see your week"
-        body="The week grid reads your team's matchup, roster and schedule."
-        action={<Link href="/account" className={`${dk.btn} ${dk.btnPrimary}`} style={{ textDecoration: "none" }}>Sign in</Link>}
+      <SignedOut
+        title="See your week"
+        sub="Your matchup day by day: who plays when, who is worth picking up, and how the week is likely to end."
+        desk={WEEK_DESK}
       />
     );
   } else if (data.status === "no-team") {

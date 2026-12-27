@@ -115,7 +115,8 @@ export function ScoutPage({ initialFocus }: { initialFocus: Focus | null }) {
   const teamsQuery = useTeamsQuery();
   const selectedTeam = useUIStore((st) => st.selectedTeam);
   const setSelectedTeam = useUIStore((st) => st.setSelectedTeam);
-  const teams = useMemo(() => teamsQuery.data ?? [], [teamsQuery.data]);
+  // A guest's team is read on Home, Week and Team; scoring the whole pool by its league takes an account.
+  const teams = useMemo(() => (isSignedIn ? teamsQuery.data ?? [] : []), [isSignedIn, teamsQuery.data]);
   const choices = useMemo(() => leagueChoices(teams, selectedTeam), [teams, selectedTeam]);
   const leagueChoice = useMemo(() => leagueChoiceFor(teams, selectedTeam), [teams, selectedTeam]);
   // A league score chosen earlier waits for sign-in and the teams instead of flashing the platform's.

@@ -37,6 +37,16 @@ export const getGame = /* @__PURE__ */ caller("GET /v1/games/{game_date}/{game_i
  */
 export const getGamePlays = /* @__PURE__ */ caller("GET /v1/games/{game_date}/{game_id}/plays");
 
+/** The team, readable on Home, Week and Team with the key this answers with. */
+export const startGuest = /* @__PURE__ */ caller("POST /v1/guest");
+
+/**
+ * The league's name and its teams, for a visitor to say which is theirs. Nothing is stored. 403
+ * GUEST_LEAGUE_PRIVATE: ESPN shows the league to its members only. 404 GUEST_LEAGUE_NOT_FOUND: ESPN
+ * has no such league this season.
+ */
+export const lookAtLeague = /* @__PURE__ */ caller("GET /v1/guest/leagues/{league_id}");
+
 /**
  * The team's asks (saved by Dime's schedule_ask in a chat): the ones still to run, soonest first, and
  * the others due in the last day, latest first. Each runs at its time as a check-in of kind ask, one
@@ -438,6 +448,12 @@ export const getDraftRecap = /* @__PURE__ */ caller("GET /v1/internal/drafts/{se
 export const syncDraftInit = /* @__PURE__ */ caller("POST /v1/internal/drafts/{session_id}/sync/init");
 
 /**
+ * Delete the guest whose key this is, with their team and all that was kept for it. An account answers
+ * 404 GUEST_NOT_FOUND: nothing of it is touched.
+ */
+export const forgetGuest = /* @__PURE__ */ caller("DELETE /v1/internal/guest");
+
+/**
  * The bill check, for the data platform's AI spend page: what Anthropic bills the organization, last
  * month and this one by UTC day and by API key, beside the ledger. Read with ANTHROPIC_ADMIN_KEY and
  * kept 5 minutes; `state` says why when it couldn't be read (no key, a refused key). No model call: it
@@ -634,7 +650,7 @@ export const getTables = /* @__PURE__ */ caller("GET /v1/internal/sqlmate/users/
 
 export const saveTable = /* @__PURE__ */ caller("POST /v1/internal/sqlmate/users/save_table");
 
-/** Return breakout streamer candidates for logged-in Court Vision users. */
+/** Return breakout streamer candidates for logged-in Court Vision users, and for guests. */
 export const getBreakoutStreamers = /* @__PURE__ */ caller("GET /v1/internal/streamers/breakout");
 
 export const getTeams = /* @__PURE__ */ caller("GET /v1/internal/teams/");

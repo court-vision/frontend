@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useAuth } from "@clerk/nextjs";
 import { getBreakoutStreamers } from "@/lib/generated/calls";
+import { useViewer } from "@/lib/viewer";
 import type { BreakoutData } from "@/types/breakout";
 
 export const breakoutKeys = {
@@ -9,7 +9,7 @@ export const breakoutKeys = {
 };
 
 export function useBreakoutStreamersQuery(limit: number = 30, wanted = true) {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn } = useViewer();
   return useQuery({
     queryKey: breakoutKeys.list(limit),
     queryFn: (): Promise<BreakoutData | null> => getBreakoutStreamers.orNull({ getToken, query: { limit } }),

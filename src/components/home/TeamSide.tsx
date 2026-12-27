@@ -306,6 +306,7 @@ interface TeamSideProps {
   last: LastCheckin | undefined;
   now: number;
   tz: string;
+  guest: boolean;
   /** The night's games by NBA team: where a free agent a move picks up plays. */
   games: Map<string, MoveGame> | null;
   doors: Doors;
@@ -313,8 +314,9 @@ interface TeamSideProps {
 }
 
 /** The picked team's own page: tonight's matchup roster against roster, its automations, and today's moves. */
-export function TeamSide({ team, duel, duelLoading, activity, last, now, tz, games, doors, onBack }: TeamSideProps) {
-  const a = team.automation;
+export function TeamSide({ team, duel, duelLoading, activity, last, now, tz, guest, games, doors, onBack }: TeamSideProps) {
+  // What an account's team starts out with would show here, but nothing runs for a guest
+  const a = guest ? null : team.automation;
   const m = team.matchup;
   const cats = team.scoring_format === "categories";
   const margin = m ? m.your_score - m.opponent_score : 0;

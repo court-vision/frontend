@@ -229,6 +229,18 @@
   margin-top: 28px;
 }
 
+.guest {
+  margin: 16px 0 0;
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.guest a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .primary,
 .secondary {
   display: inline-flex;
@@ -696,6 +708,7 @@
 
 .mark:focus-visible,
 .topLink:focus-visible,
+.guest a:focus-visible,
 .primary:focus-visible,
 .secondary:focus-visible,
 .tab:focus-visible,
