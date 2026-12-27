@@ -1518,9 +1518,9 @@ export interface MoveWindows extends features.LedgerWindows {
   held_through: string | null;
   /**
    * The team's last stored day that the rebuild read: he is still held when `held_through` reached it
-   * (YYYY-MM-DD)
+   * (YYYY-MM-DD). Not on a move of a league that was last rebuilt before December 15, 2026
    */
-  through: string | null;
+  through?: string | null;
 }
 
 /** Body for POST /v1/internal/ai/turns/{turn_id}/comment. */
@@ -5185,7 +5185,7 @@ export interface LeagueDraftSettings {
 export interface MatchupPeriods {
   /** Yahoo */
   end_week?: number | null;
-  /** Matchups before the playoffs */
+  /** ESPN: matchups before the playoffs. Yahoo: weeks in the season, the playoffs' too */
   period_count?: number | null;
   /** ESPN: weeks in a matchup */
   period_length?: number | null;
