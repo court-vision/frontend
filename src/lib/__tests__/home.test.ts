@@ -22,6 +22,7 @@ import {
   seatsPlaying,
   seatsTotal,
   stageable,
+  seasonSay,
   tapeOf,
   tierOf,
   tiersOf,
@@ -241,6 +242,16 @@ describe("the strip above the rows", () => {
     expect(tape.cantRead).toBe(0);
     expect(tape.ahead + tape.behind + tape.level).toBe(5);
     expect(tape.leagues).toBe(HOME_DEMO.teams.filter((t) => t.season).length);
+  });
+  test("the season is being read only while a read is on its way", () => {
+    const unread = (season_state: "pending" | "unavailable", scoring_format: "points" | "categories") => ({ ...NEEDS_YOU, season: null, season_state, scoring_format });
+    const say = (...teams: ReturnType<typeof unread>[]) => seasonSay(tapeOf({ ...HOME_DEMO, teams }, HOME_DEMO_NOW));
+    expect(say(unread("pending", "points"))).toBe("standings are being read");
+    // A category league's season is never read, so its owner isn't told to wait for it
+    expect(say(unread("unavailable", "categories"))).toBe("points leagues only for now");
+    expect(say(unread("unavailable", "categories"), unread("pending", "points"))).toBe("standings are being read");
+    expect(say(unread("unavailable", "categories"), unread("unavailable", "points"))).toBe("no standings just now");
+    expect(seasonSay(tape)).toContain("first place");
   });
   test("the next lock is the soonest tip still ahead, with the starters it locks", () => {
     const locks = HOME_DEMO.teams.map((t) => Date.parse(t.tonight!.next_lock_at!)).filter((ms) => ms > HOME_DEMO_NOW);

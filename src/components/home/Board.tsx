@@ -28,6 +28,7 @@ import {
   untilText,
   weekCells,
   type LastCheckin,
+  seasonSay,
   type Tape,
   type Tier,
   type TierCount,
@@ -287,7 +288,7 @@ function TapeStrip({ data, tape, now, tz, severity }: { data: TeamsOverviewData;
         label="Season"
         value={tape.leagues ? `${tape.wins}–${tape.losses}${tape.ties ? `–${tape.ties}` : ""}` : "—"}
         small={tape.leagues ? `across ${plural(tape.leagues, "league", "leagues")}` : null}
-        sub={tape.leagues ? (tape.firsts ? `${plural(tape.firsts, "team", "teams")} in first place` : "no team in first place") : "standings are being read"}
+        sub={seasonSay(tape)}
       />
     </div>
   );
