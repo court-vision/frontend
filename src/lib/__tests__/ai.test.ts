@@ -6,8 +6,8 @@ import { SseParser, StreamCut, streamTurn, type AiStreamEvent } from "../ai-stre
 describe("SseParser", () => {
   test("reads events split across chunks, in order", () => {
     const p = new SseParser();
-    expect(p.push('event: status\ndata: {"text":"Reading your matchup","kind":"tool"}\n\nevent: te')).toEqual([
-      { event: "status", data: { text: "Reading your matchup", kind: "tool" } },
+    expect(p.push('event: status\ndata: {"text":"Reading your matchup","kind":"tool","tool":"get_matchup"}\n\nevent: te')).toEqual([
+      { event: "status", data: { text: "Reading your matchup", kind: "tool", tool: "get_matchup" } },
     ]);
     expect(p.push('xt\ndata: {"delta":"You trail"}\n')).toEqual([]);
     expect(p.push('\nevent: text\ndata: {"delta":" in blocks."}\n\n')).toEqual([

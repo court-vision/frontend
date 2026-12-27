@@ -62,7 +62,7 @@ const PENDING: AiPendingTurn = {
 
 describe("withEvent", () => {
   test("statuses, text and blocks build the turn as the stream says", () => {
-    let t = withEvent(live(), { event: "status", data: { text: "Reading your matchup", kind: "tool" } });
+    let t = withEvent(live(), { event: "status", data: { text: "Reading your matchup", kind: "tool", tool: "get_matchup" } });
     expect(t).toMatchObject({ phase: "streaming", status: "Reading your matchup" });
     t = withEvent(t, { event: "text", data: { delta: "Dur" } });
     t = withEvent(t, { event: "text", data: { delta: "en." } });

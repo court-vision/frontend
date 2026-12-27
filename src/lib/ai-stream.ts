@@ -1,15 +1,8 @@
 /**
  * The AI desk's turn stream: `POST /v1/internal/ai/conversations/{id}/turns`
- * answers with server-sent events (backend api/v1/internal/ai.py):
- *
- * - `status` `{text, kind, tool?}`: what the agent is doing (`tool` for a
- *   lookup, `note` for its own progress note, `step` for the start of each
- *   step after the first, when whatever the last status said is done);
- * - `text` `{delta}`: the answer's prose, as it is written;
- * - `block`: a table, chart or place in the app the server built from the agent's
- *   lookups, or a chip (a move the agent proposed and the server checked);
- * - `error` `{code, message}`: the turn failed;
- * - `done` `{turn_id, outcome, cost_usd, …}`: always last.
+ * answers with server-sent events: one for each thing the agent does, says or
+ * shows, and `done` last. What each holds is the route's own (its `events` in
+ * types/generated/api.ts).
  *
  * Lines starting with `:` are keepalives. An error before the stream starts
  * (invite-only, busy, budget spent) is an ordinary JSON error response, thrown
@@ -23,25 +16,12 @@
  */
 import { ApiError } from "./api-error";
 import { CORRELATION_HEADER, type GetTokenFn } from "./http";
-import type { AiBlock } from "@/types/ai";
+import type { routes } from "@/types/generated/api";
 
-export type AiStreamEvent =
-  | { event: "status"; data: { text: string; kind: "tool" | "note" | "step"; tool?: string } }
-  | { event: "text"; data: { delta: string } }
-  | { event: "block"; data: AiBlock }
-  | { event: "error"; data: { code: string; message: string } }
-  | { event: "done"; data: AiTurnDone };
+/** An event of the stream, by its name. */
+export type AiStreamEvent = routes["POST /v1/internal/ai/conversations/{conversation_id}/turns"]["events"];
 
-export interface AiTurnDone {
-  turn_id: number | null;
-  outcome: string;
-  cost_usd: number;
-  model_calls: number;
-  duration_ms: number;
-  spend: { month_usd: number; cap_usd: number } | null;
-}
-
-const KNOWN = new Set(["status", "text", "block", "error", "done"]);
+const KNOWN = new Set<string>(["status", "text", "block", "error", "done"] satisfies AiStreamEvent["event"][]);
 
 /**
  * The stream stopped after the server took the turn (a dropped connection, or a stream that

@@ -1210,6 +1210,49 @@ export interface AiTurnReq {
   place?: string | null;
 }
 
+/** What the agent is doing. */
+export interface AiTurnStatus {
+  /**
+   * tool (a lookup) · note (the agent's own progress note) · step (each step after the first starts,
+   * when whatever the last status said is done)
+   */
+  kind: "tool" | "note" | "step";
+  text: string;
+  /** Which lookup, for a tool */
+  tool: string | null;
+}
+
+/** More of the answer's prose, as it is written. */
+export interface AiTurnText {
+  delta: string;
+}
+
+/** The turn failed. */
+export interface AiTurnError {
+  /** AI_DECLINED, AI_TIMEOUT, AI_INCOMPLETE, AI_BUSY, ... */
+  code: string;
+  message: string;
+}
+
+/** The turn is over: always the last event. */
+export interface AiTurnDone {
+  cost_usd: number;
+  duration_ms: number;
+  model_calls: number;
+  /** ok, or the code of the error that ended it */
+  outcome: string;
+  /** Null when it couldn't be read */
+  spend: AiTurnSpend | null;
+  /** Its row; null when it couldn't be written */
+  turn_id: number | null;
+}
+
+/** The caller's month so far, this turn included. */
+export interface AiTurnSpend {
+  cap_usd: number;
+  month_usd: number;
+}
+
 /** Body for PUT /v1/internal/ai/decisions/{decision_id}/verdict. */
 export interface AiDecisionVerdictReq {
   /** null clears it */
@@ -7861,6 +7904,11 @@ export interface components {
     "AiPendingTurn": AiPendingTurn;
     "BaseResponse": BaseResponse;
     "AiTurnReq": AiTurnReq;
+    "AiTurnStatus": AiTurnStatus;
+    "AiTurnText": AiTurnText;
+    "AiTurnError": AiTurnError;
+    "AiTurnDone": AiTurnDone;
+    "AiTurnSpend": AiTurnSpend;
     "AiDecisionVerdictReq": AiDecisionVerdictReq;
     "AiDecisionVerdictResp": AiDecisionVerdictResp;
     "AiDecisionVerdictData": AiDecisionVerdictData;
@@ -8627,19 +8675,15 @@ export interface routes {
     answers: BaseResponse;
   };
   /**
-   * A `text/event-stream` of the turn as it happens: - `status` `{text, kind, tool?}`: what the agent
-   * is doing (`kind` is `tool` for a lookup, `note` for the agent's own progress note, `step` for the
-   * start of each step after the first, when whatever the last status said is done); - `text`
-   * `{delta}`: the answer's prose, as it is written; - `block` (an `AiTable`, `AiChart`, `AiProposal`,
-   * `AiPlace`, `AiAskBlock` or, in a check-in, `AiDecisionBlock`): a table, chart, proposed move,
-   * place in the app, ask saved for later or logged call the server built from the agent's lookups; -
-   * `error` `{code, message}`: the turn failed (AI_DECLINED, AI_TIMEOUT, AI_INCOMPLETE, AI_BUSY, ...);
-   * - `done` `{turn_id, outcome, cost_usd, model_calls, duration_ms, spend}`: always last. Text and
-   * blocks arrive in the order the user should see them. Lines starting with `:` are keepalives.
-   * Errors before the stream starts are ordinary JSON errors. The turn runs to the end and is written
-   * whether or not anyone still reads the stream. Until it is written, the conversation (`GET
-   * /ai/conversations/{id}`) shows it as `pending`, as the stream had it about a second ago: what a
-   * page that lost the stream shows in its place.
+   * A `text/event-stream` of the turn as it happens: - `status`: what the agent is doing; - `text`:
+   * the answer's prose, as it is written; - `block`: a table, chart, proposed move, place in the app,
+   * ask saved for later or, in a check-in, logged call, which the server built from the agent's
+   * lookups; - `error`: the turn failed; - `done`: always last. Text and blocks arrive in the order
+   * the user should see them. Lines starting with `:` are keepalives. Errors before the stream starts
+   * are ordinary JSON errors. The turn runs to the end and is written whether or not anyone still
+   * reads the stream. Until it is written, the conversation (`GET /ai/conversations/{id}`) shows it as
+   * `pending`, as the stream had it about a second ago: what a page that lost the stream shows in its
+   * place.
    */
   "POST /v1/internal/ai/conversations/{conversation_id}/turns": {
     path: {
@@ -8649,6 +8693,12 @@ export interface routes {
     security: "HTTPBearer";
     takes: AiTurnReq;
     answers: unknown;
+    events:
+      | { event: "status"; data: AiTurnStatus }
+      | { event: "text"; data: AiTurnText }
+      | { event: "block"; data: AiAskBlock | AiChart | AiDecisionBlock | AiPlace | AiProposal | AiTable }
+      | { event: "error"; data: AiTurnError }
+      | { event: "done"; data: AiTurnDone };
   };
   /**
    * The caller's verdict on one decision a check-in logged; null clears it. The measure for whether
