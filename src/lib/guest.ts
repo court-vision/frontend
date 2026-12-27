@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { ask } from "@/lib/api";
+import { forgetGuest as deleteGuest } from "@/lib/generated/calls";
 import { useUIStore } from "@/stores/useUIStore";
 
 /**
@@ -82,5 +82,5 @@ export function followGuest(queryClient: QueryClient): () => void {
 export async function forgetGuest(queryClient: QueryClient): Promise<void> {
   const guest = endGuest(queryClient);
   if (!guest) return;
-  await ask("DELETE /v1/internal/guest", { getToken: async () => guest.token }, null).catch(() => {});
+  await deleteGuest({ getToken: async () => guest.token }, null).catch(() => {});
 }

@@ -4,9 +4,9 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { ask } from "@/lib/api";
 import { GUEST_LEAGUE_PRIVATE, GUEST_TEAM_NOT_FOUND, toApiError, userMessage } from "@/lib/api-error";
 import { readEspnLink } from "@/lib/espn-link";
+import { lookAtLeague, startGuest } from "@/lib/generated/calls";
 import { beGuest } from "@/lib/guest";
 import type { GuestLeague } from "@/types/generated/api";
 import dk from "@/components/desk/desk.module.css";
@@ -34,15 +34,14 @@ export function SignedOut({ title, sub, desk }: { title: string; sub: string; de
     setRefusal({ why: userMessage(error, "That league couldn't be opened."), account: toApiError(error).code === GUEST_LEAGUE_PRIVATE });
   const look = useMutation({
     mutationKey: ["guest", "look"],
-    mutationFn: (leagueId: number) => ask("GET /v1/guest/leagues/{league_id}", { path: { league_id: leagueId } }),
+    mutationFn: (leagueId: number) => lookAtLeague({ path: { league_id: leagueId } }),
     meta: { toast: false },
     onSuccess: setLeague,
     onError: refused,
   });
   const start = useMutation({
     mutationKey: ["guest", "start"],
-    mutationFn: (of: { leagueId: number; teamId: number }) =>
-      ask("POST /v1/guest", { body: { league_id: of.leagueId, espn_team_id: of.teamId } }),
+    mutationFn: (of: { leagueId: number; teamId: number }) => startGuest({ body: { league_id: of.leagueId, espn_team_id: of.teamId } }),
     meta: { toast: false },
     onSuccess: ({ token, team_id }) => beGuest(queryClient, { token, teamId: team_id }),
     onError: (error, { leagueId }) => {

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ask } from "@/lib/api";
+import { clearHold, listHolds } from "@/lib/generated/calls";
 import { userMessage } from "@/lib/api-error";
 import { laneKeys } from "@/hooks/useStreamLanes";
 import { holdsCanChange } from "@/lib/steering";
@@ -30,7 +30,7 @@ export function useTeamHoldsQuery(teamId: number | null): { data: TeamHolds } {
   const { getToken, isSignedIn } = useViewer();
   const query = useQuery<TeamHolds>({
     queryKey: holdKeys.team(teamId!),
-    queryFn: ({ signal }) => ask("GET /v1/internal/teams/{team_id}/holds", { getToken, signal, path: { team_id: teamId! } }, EMPTY),
+    queryFn: ({ signal }) => listHolds({ getToken, signal, path: { team_id: teamId! } }, EMPTY),
     enabled: !!teamId && isSignedIn === true,
     staleTime: 60_000,
     refetchInterval: (q) => (holdsCanChange(q.state.data) ? 60_000 : false),
@@ -49,8 +49,7 @@ export function useClearHoldMutation(teamId: number) {
   const { getToken } = useViewer();
   return useMutation<TeamHolds, Error, number>({
     mutationKey: ["teamHolds", "clear", teamId],
-    mutationFn: (holdId) =>
-      ask("DELETE /v1/internal/teams/{team_id}/holds/{hold_id}", { getToken, path: { team_id: teamId, hold_id: holdId } }, NO_HOLDS),
+    mutationFn: (holdId) => clearHold({ getToken, path: { team_id: teamId, hold_id: holdId } }, NO_HOLDS),
     meta: { toast: false },
     onSuccess: (holds) => {
       queryClient.setQueryData(holdKeys.team(teamId), holds);

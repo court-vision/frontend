@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
-import { ask, call } from "@/lib/api";
+import { approveLogin, denyLogin, getLogin, listTerminals, revokeTerminal } from "@/lib/generated/calls";
 import { cvLoginAskAgain } from "@/lib/cv";
 
 // Keyed by the Clerk user too, as connections are: one account's terminals are not the next one's.
@@ -17,7 +17,7 @@ export function useCvLoginQuery(code: string | null, waiting: boolean) {
 
   return useQuery({
     queryKey: cvKeys.login(userId, code ?? ""),
-    queryFn: () => ask("GET /v1/internal/cv/logins/{code}", { getToken, path: { code: code! } }),
+    queryFn: () => getLogin({ getToken, path: { code: code! } }),
     enabled: code !== null && waiting && isSignedIn === true,
     refetchInterval: ({ state }) => cvLoginAskAgain(state.data, state.error),
     // People leave for their terminal and come back.
@@ -34,8 +34,10 @@ export function useAnswerCvLogin() {
   const { getToken } = useAuth();
 
   return useMutation({
-    mutationFn: ({ code, approve }: { code: string; approve: boolean }) =>
-      ask(`POST /v1/internal/cv/logins/{code}/${approve ? "approve" : "deny"}`, { getToken, path: { code } }),
+    mutationFn: ({ code, approve }: { code: string; approve: boolean }) => {
+      const login = { getToken, path: { code } };
+      return approve ? approveLogin(login) : denyLogin(login);
+    },
     meta: { toast: false },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: [...cvKeys.all, "terminals"] }),
   });
@@ -47,7 +49,7 @@ export function useCvTerminalsQuery() {
 
   return useQuery({
     queryKey: cvKeys.terminals(userId),
-    queryFn: () => ask("GET /v1/internal/cv/terminals", { getToken }, []),
+    queryFn: () => listTerminals({ getToken }, []),
     enabled: isSignedIn === true,
     staleTime: 1000 * 30,
     // The Account desk's block says so itself
@@ -61,8 +63,7 @@ export function useRevokeCvTerminal() {
   const { getToken } = useAuth();
 
   return useMutation({
-    mutationFn: (terminalId: number) =>
-      call("DELETE /v1/internal/cv/terminals/{terminal_id}", { getToken, path: { terminal_id: terminalId } }),
+    mutationFn: (terminalId: number) => revokeTerminal.whole({ getToken, path: { terminal_id: terminalId } }),
     meta: { toast: false },
     onSuccess: () => {
       toast.success("That terminal is signed out");

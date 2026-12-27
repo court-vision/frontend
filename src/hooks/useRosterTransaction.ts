@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ask } from "@/lib/api";
+import { applyRosterTransaction } from "@/lib/generated/calls";
 import {
   ROSTER_TRANSACTION_INVALID,
   ROSTER_WRITE_REJECTED,
@@ -53,7 +53,7 @@ export function useRosterTransactionMutation(teamId: number) {
 
   return useMutation<RosterTransactionData, Error, RosterTransactionRequest>({
     mutationKey: ["roster", "transaction", teamId],
-    mutationFn: (body) => ask("POST /v1/internal/teams/{team_id}/roster/transactions", { getToken, path: { team_id: teamId }, body }),
+    mutationFn: (body) => applyRosterTransaction({ getToken, path: { team_id: teamId }, body }),
     meta: { toast: false },
 
     onSuccess: async (data) => {

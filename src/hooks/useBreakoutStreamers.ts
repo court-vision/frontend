@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { find } from "@/lib/api";
+import { getBreakoutStreamers } from "@/lib/generated/calls";
 import { useViewer } from "@/lib/viewer";
 import type { BreakoutData } from "@/types/breakout";
 
@@ -12,8 +12,7 @@ export function useBreakoutStreamersQuery(limit: number = 30, wanted = true) {
   const { getToken, isSignedIn } = useViewer();
   return useQuery({
     queryKey: breakoutKeys.list(limit),
-    queryFn: (): Promise<BreakoutData | null> =>
-      find("GET /v1/internal/streamers/breakout", { getToken, query: { limit } }),
+    queryFn: (): Promise<BreakoutData | null> => getBreakoutStreamers.orNull({ getToken, query: { limit } }),
     staleTime: 1000 * 60 * 30, // 30 minutes — pipeline runs once daily
     refetchOnWindowFocus: false,
     // Pages render before Clerk resolves, so stay idle until there is a token:

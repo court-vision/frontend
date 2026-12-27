@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery, type QueryKey } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
-import { call } from "@/lib/api";
+import { getLeagueRankings, getRankings } from "@/lib/generated/calls";
 import { apiQuery, normalizeParams, paramsKey } from "@/lib/rankings-params";
 import type { RankingsParams, RankingsResult } from "@/types/rankings";
 
@@ -33,7 +33,7 @@ export function useRankingsListQuery(params: RankingsParams) {
   return useQuery<RankingsResult>({
     queryKey: rankingsKeys.list(params),
     queryFn: async ({ signal }) => {
-      const { data, meta, message } = await call("GET /v1/rankings/", { signal, query: apiQuery(normalizeParams(params)) });
+      const { data, meta, message } = await getRankings.whole({ signal, query: apiQuery(normalizeParams(params)) });
       return { players: data, meta, message };
     },
     staleTime: 1000 * 60 * 10,
@@ -54,7 +54,7 @@ export function useLeagueRankingsQuery(teamId: number | null, params: RankingsPa
     queryFn: async ({ signal }) => {
       // The league decides the format and the categories, and `meta.scoring` says which it has.
       const { window, minGames } = normalizeParams(params);
-      const { data, meta, message } = await call("GET /v1/internal/rankings/{team_id}", {
+      const { data, meta, message } = await getLeagueRankings.whole({
         getToken,
         signal,
         path: { team_id: teamId as number },

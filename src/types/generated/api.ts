@@ -16,10 +16,141 @@ export type ApiStatus =
   | "rate_limited"
   | "server_error";
 
+/** What a lineup move does */
+export type MoveRole =
+  /** a bench player enters an active slot */
+  | "start"
+  /** an active player leaves for the bench */
+  | "bench"
+  /** an active player moves between active slots to make a chain work */
+  | "shift";
+
 /** Supported fantasy basketball providers. */
 export type FantasyProvider =
   | "espn"
   | "yahoo";
+
+/** Whether Anthropic's bill could be read */
+export type AiBillState =
+  /** Anthropic answered */
+  | "ok"
+  /** ANTHROPIC_ADMIN_KEY isn't set on the backend */
+  | "no_key"
+  /** Anthropic refused the key (401 or 403): not an Admin key, or revoked */
+  | "refused"
+  /** the organization has no Usage and Cost Analytics API (404) */
+  | "unavailable"
+  /** Anthropic didn't answer, or answered with an error of its own */
+  | "unreachable";
+
+/** What a cap can be set on */
+export type AiCapLine =
+  /** Dime's chat, its draft room and the user's replies in a check-in */
+  | "desk"
+  /** the check-ins Dime starts itself */
+  | "autopilot"
+  /** the live rankings' morning reads */
+  | "analyst"
+  /** the whole app's spend, on every line together (migration 0056): a cap only, no ledger row is on it */
+  | "app";
+
+/** A line of AI spend, each with a monthly cap */
+export type AiLine =
+  /** Dime's chat, its draft room and the user's replies in a check-in */
+  | "desk"
+  /** the check-ins Dime starts itself */
+  | "autopilot"
+  /** the live rankings' morning reads */
+  | "analyst";
+
+/** What spent a row of the ledger */
+export type AiFeature =
+  /** a message to Dime on the AI desk */
+  | "chat"
+  /** a note in Dime's draft room (the desk's budget) */
+  | "draft"
+  /** the user's reply inside a check-in's conversation (the desk's budget) */
+  | "checkin_reply"
+  /** a check-in Dime started itself (the autopilot budget); `detail` is its kind */
+  | "checkin"
+  /** one of the live rankings' analyst reads */
+  | "analyst"
+  /** desk spend whose turn is gone (a deleted chat) or was never written */
+  | "unlinked";
+
+/** How one read went */
+export type AnalystOutcome =
+  /** a proposal came back */
+  | "read"
+  /** the model declined the request */
+  | "declined"
+  /** the answer could not be read as a proposal */
+  | "malformed"
+  /** this month's budget for reads is used up: nothing was asked */
+  | "budget"
+  /** the analyst is switched off: nothing was asked */
+  | "off";
+
+/** How sure the news is */
+export type AnalystConfidence =
+  /** the team or the league has said it */
+  | "confirmed"
+  /** a credible report has, and nothing contradicts it */
+  | "likely"
+  /** anything less */
+  | "possible";
+
+/** What a read says to do with the player's note */
+export type AnalystDecision =
+  /** a note should stand from today, given whole: it replaces the analyst's own */
+  | "write"
+  /** the analyst's own note still says it: only its review date and what it cites are new */
+  | "keep"
+  /** the analyst's own note no longer holds, and nothing replaces it */
+  | "retire"
+  /** no note is warranted, and there is none to retire */
+  | "none";
+
+/** What a note is about */
+export type AnalystNoteKind =
+  /** a player who is out */
+  | "injury_current"
+  /** limits on his way back */
+  | "injury_return"
+  /** a change in his minutes or his share of the offense */
+  | "role"
+  /** a trade */
+  | "trade"
+  /** none of these */
+  | "other";
+
+/** How one team's pass went */
+export type DailyActionsOutcome =
+  /** at least one write went */
+  | "applied"
+  /** the list had no IR move or open-spot pickup */
+  | "noop"
+  /** the pass can't run on this team today (why in `reason`) */
+  | "skipped"
+  /** ESPN refused the first write, so nothing went */
+  | "rejected"
+  /** the first write couldn't reach the writer, so nothing went */
+  | "failed";
+
+/** How a look at one team's lineup went */
+export type EvaluationOutcome =
+  /** there are moves, and none was made: that wasn't asked for, or writes are switched off */
+  | "planned"
+  /** the moves were made */
+  | "applied"
+  /** there is no move to make */
+  | "noop"
+  /** ESPN refused the moves, or the user's sign-in to it */
+  | "rejected"
+  /** ESPN or the writer couldn't be reached */
+  | "failed"
+  /** the team can't be looked at, or its moves can't be made (why in `reason`) */
+  | "skipped";
 
 export type StreamerMode =
   | "week"
@@ -949,7 +1080,7 @@ export interface AiProposalMove {
   /** The planner's note: his game, 'no game today', 'OUT' */
   note: string | null;
   /** start (bench to active), bench (to the bench), shift (the rest) */
-  role: "start" | "bench" | "shift";
+  role: MoveRole;
   /** NBA tricode */
   team: string | null;
   to_slot: string;
@@ -2977,7 +3108,7 @@ export interface AiBill {
   read_at: string;
   /** Anthropic's data_refreshed_at: its numbers are complete up to here, short after it (RFC 3339) */
   refreshed_at: string | null;
-  state: "ok" | "no_key" | "refused" | "unavailable" | "unreachable";
+  state: AiBillState;
 }
 
 export interface AiBillDay {
@@ -3021,7 +3152,7 @@ export interface AiBillMonth {
  */
 export interface AiCapReq {
   author?: string | null;
-  line: "desk" | "autopilot" | "analyst" | "app";
+  line: AiCapLine;
   monthly_usd?: number | string | null;
   user_id?: number | null;
 }
@@ -3041,7 +3172,7 @@ export interface AiCapData {
   cap_set: boolean;
   /** What applies with no row; null: none */
   default_cap_micros: number | null;
-  line: "desk" | "autopilot" | "analyst" | "app";
+  line: AiCapLine;
   /** (RFC 3339) */
   updated_at: string | null;
   updated_by: string | null;
@@ -3114,7 +3245,7 @@ export interface AiSpendLine {
   cap_set: boolean;
   /** What applies with no row; null: none */
   default_cap_micros: number | null;
-  line: "desk" | "autopilot" | "analyst";
+  line: AiLine;
   /** This month, reservations not settled: running now, or died mid-call (counted at their ceiling) */
   open_micros: number;
   /** This month, settled turns and reads */
@@ -3133,8 +3264,8 @@ export interface AiSpendRow {
   /** A check-in's kind: morning, weekly, pre_lock, night, event */
   detail: string | null;
   entries: number;
-  feature: "chat" | "draft" | "checkin_reply" | "checkin" | "analyst" | "unlinked";
-  line: "desk" | "autopilot" | "analyst";
+  feature: AiFeature;
+  line: AiLine;
   open_micros: number;
   team_id: number | null;
   user_id: number | null;
@@ -3157,7 +3288,7 @@ export interface AiUsageRow {
   cost_micros: number;
   /** (YYYY-MM-DD) */
   day: string;
-  feature: "chat" | "draft" | "checkin_reply" | "checkin" | "analyst" | "unlinked";
+  feature: AiFeature;
   input_tokens: number;
   model: string;
   model_calls: number;
@@ -3250,16 +3381,12 @@ export interface AnalystReadResp {
   timestamp: string | null;
 }
 
-/**
- * How one read went. `outcome`: `read` (a proposal came back), `declined` (the model declined the
- * request), `malformed` (the answer could not be read as a proposal), `budget` (this month's budget
- * for reads is used up: nothing was asked) or `off` (the analyst is switched off: nothing was asked).
- */
+/** How one read went, with the proposal when one came back. */
 export interface AnalystReadData {
   detail: string | null;
   month_cap_micros: number;
   month_spent_micros: number;
-  outcome: "read" | "declined" | "malformed" | "budget" | "off";
+  outcome: AnalystOutcome;
   prompt_version: string;
   proposal: AnalystProposal | null;
   usage: AnalystUsage | null;
@@ -3269,9 +3396,9 @@ export interface AnalystReadData {
 export interface AnalystProposal {
   against_owner_note: string | null;
   cites: string[];
-  confidence: "confirmed" | "likely" | "possible";
-  decision: "write" | "keep" | "retire" | "none";
-  kind: "injury_current" | "injury_return" | "role" | "trade" | "other";
+  confidence: AnalystConfidence;
+  decision: AnalystDecision;
+  kind: AnalystNoteKind;
   minutes: number | null;
   out_for_season: boolean;
   /** One or two plain sentences: what the items say and what follows */
@@ -3385,7 +3512,7 @@ export interface DailyActionsRunData {
   ir_moves: LineupMoveResult[];
   nba_date: string | null;
   open_spots: number;
-  outcome: "applied" | "noop" | "skipped" | "rejected" | "failed";
+  outcome: DailyActionsOutcome;
   reason: string | null;
   team_name: string;
 }
@@ -3415,7 +3542,7 @@ export interface LineupMoveResult {
   name: string;
   note: string | null;
   player_id: number;
-  role: "start" | "bench" | "shift";
+  role: MoveRole;
   to_slot: string;
   to_slot_id: number;
 }
@@ -3488,7 +3615,7 @@ export interface LineupEvaluationData {
   first_game_time_et: string | null;
   moves: LineupMoveResult[];
   nba_date: string | null;
-  outcome: "planned" | "applied" | "noop" | "rejected" | "failed" | "skipped";
+  outcome: EvaluationOutcome;
   reason: string | null;
   scoring_period_id: number | null;
   team_name: string;
@@ -7577,6 +7704,7 @@ export interface components {
     "AiLaneAction": AiLaneAction;
     "AiLaneDay": AiLaneDay;
     "AiProposalMove": AiProposalMove;
+    "MoveRole": MoveRole;
     "AiCancelPickupAction": AiCancelPickupAction;
     "AiSteerAction": AiSteerAction;
     "AiHoldCleared": AiHoldCleared;
@@ -7704,7 +7832,9 @@ export interface components {
     "AiBillDay": AiBillDay;
     "AiBillKey": AiBillKey;
     "AiBillMonth": AiBillMonth;
+    "AiBillState": AiBillState;
     "AiCapReq": AiCapReq;
+    "AiCapLine": AiCapLine;
     "AiCapResp": AiCapResp;
     "AiCapData": AiCapData;
     "QuestionRetentionResp": QuestionRetentionResp;
@@ -7713,7 +7843,9 @@ export interface components {
     "AiSpendReport": AiSpendReport;
     "AiSpendApp": AiSpendApp;
     "AiSpendLine": AiSpendLine;
+    "AiLine": AiLine;
     "AiSpendRow": AiSpendRow;
+    "AiFeature": AiFeature;
     "AiSpendTeam": AiSpendTeam;
     "AiUsageRow": AiUsageRow;
     "AiSpendUser": AiSpendUser;
@@ -7723,7 +7855,11 @@ export interface components {
     "AnalystTeammate": AnalystTeammate;
     "AnalystReadResp": AnalystReadResp;
     "AnalystReadData": AnalystReadData;
+    "AnalystOutcome": AnalystOutcome;
     "AnalystProposal": AnalystProposal;
+    "AnalystConfidence": AnalystConfidence;
+    "AnalystDecision": AnalystDecision;
+    "AnalystNoteKind": AnalystNoteKind;
     "AnalystUsage": AnalystUsage;
     "AnalystSpendResp": AnalystSpendResp;
     "AnalystSpendData": AnalystSpendData;
@@ -7738,6 +7874,7 @@ export interface components {
     "DailyActionsAdd": DailyActionsAdd;
     "DailyActionPlayer": DailyActionPlayer;
     "LineupMoveResult": LineupMoveResult;
+    "DailyActionsOutcome": DailyActionsOutcome;
     "DimeEventsResp": DimeEventsResp;
     "DimeEventsData": DimeEventsData;
     "LateScratchEventsResp": LateScratchEventsResp;
@@ -7746,6 +7883,7 @@ export interface components {
     "LineupEvaluateReq": LineupEvaluateReq;
     "LineupEvaluationResp": LineupEvaluationResp;
     "LineupEvaluationData": LineupEvaluationData;
+    "EvaluationOutcome": EvaluationOutcome;
     "LineupUnfilled": LineupUnfilled;
     "MatchupResp": MatchupResp;
     "MatchupData": MatchupData;

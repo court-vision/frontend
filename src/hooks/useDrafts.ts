@@ -2,7 +2,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 
-import { ask, call } from "@/lib/api";
+import {
+  addDraftPick,
+  advanceMockDraft,
+  createDraftSession,
+  deleteDraftSession,
+  getDraftRecap,
+  getDraftSession,
+  getDraftSessionBoard,
+  importDraft,
+  listDraftSessions,
+  removeDraftPick,
+  syncDraftInit,
+  updateDraftSession,
+} from "@/lib/generated/calls";
 import { useDraftRoomStore } from "@/stores/useDraftRoomStore";
 import type {
   DraftBoardResult,
@@ -45,7 +58,7 @@ export function useDraftSessionsQuery() {
 
   return useQuery<DraftSession[]>({
     queryKey: draftKeys.lists(),
-    queryFn: () => ask("GET /v1/internal/drafts", { getToken }, []),
+    queryFn: () => listDraftSessions({ getToken }, []),
     enabled: isSignedIn === true,
     staleTime: 1000 * 60 * 2, // 2 minutes — a room in progress changes often
   });
@@ -56,7 +69,7 @@ export function useDraftSessionQuery(sessionId: number | null) {
 
   return useQuery<DraftSession>({
     queryKey: draftKeys.detail(sessionId!),
-    queryFn: () => ask("GET /v1/internal/drafts/{session_id}", { getToken, path: { session_id: sessionId! } }),
+    queryFn: () => getDraftSession({ getToken, path: { session_id: sessionId! } }),
     enabled: !!sessionId && isSignedIn === true,
     staleTime: 1000 * 30,
   });
@@ -74,7 +87,7 @@ export function useDraftBoardQuery(sessionId: number | null) {
   return useQuery<DraftBoardResult>({
     queryKey: draftKeys.board(sessionId!, boardSource, playoffWeight),
     queryFn: async ({ signal }) => {
-      const { data, recommendations, roster, meta, message } = await call("GET /v1/internal/drafts/{session_id}/board", {
+      const { data, recommendations, roster, meta, message } = await getDraftSessionBoard.whole({
         getToken,
         signal,
         path: { session_id: sessionId! },
@@ -103,7 +116,7 @@ export function useDraftRecapQuery(sessionId: number | null) {
   return useQuery<DraftRecapResult>({
     queryKey: draftKeys.recap(sessionId!),
     queryFn: async ({ signal }) => {
-      const recap = await call("GET /v1/internal/drafts/{session_id}/recap", { getToken, signal, path: { session_id: sessionId! } });
+      const recap = await getDraftRecap.whole({ getToken, signal, path: { session_id: sessionId! } });
       return { picks: recap.data, seats: recap.seats, standings: recap.standings, meta: recap.meta, message: recap.message };
     },
     enabled: !!sessionId && isSignedIn === true,
@@ -124,7 +137,7 @@ export function useDraftImportMutation() {
 
   return useMutation<DraftImport, Error, number>({
     mutationKey: ["drafts", "import"],
-    mutationFn: (sessionId) => ask("POST /v1/internal/drafts/{session_id}/import", { getToken, path: { session_id: sessionId } }),
+    mutationFn: (sessionId) => importDraft({ getToken, path: { session_id: sessionId } }),
     meta: { toast: false },
     onSuccess: (result, sessionId) => {
       queryClient.setQueryData(draftKeys.detail(sessionId), result.session);
@@ -148,7 +161,7 @@ export function useCreateDraftSessionMutation(opts: { silent?: boolean } = {}) {
 
   return useMutation<DraftSession, Error, DraftSessionCreate>({
     mutationKey: ["drafts", "create"],
-    mutationFn: (body) => ask("POST /v1/internal/drafts", { getToken, body }),
+    mutationFn: (body) => createDraftSession({ getToken, body }),
     meta: opts.silent ? { toast: false } : undefined,
     onSuccess: (session) => {
       if (!opts.silent) toast.success("Draft room created");
@@ -167,7 +180,7 @@ export function useUpdateDraftSessionMutation(sessionId: number) {
 
   return useMutation<DraftSession, Error, DraftSessionUpdate>({
     mutationKey: ["drafts", "update", sessionId],
-    mutationFn: (body) => ask("PATCH /v1/internal/drafts/{session_id}", { getToken, path: { session_id: sessionId }, body }),
+    mutationFn: (body) => updateDraftSession({ getToken, path: { session_id: sessionId }, body }),
     onSuccess: (session) => {
       queryClient.setQueryData(draftKeys.detail(sessionId), session);
       queryClient.invalidateQueries({ queryKey: draftKeys.lists() });
@@ -188,7 +201,7 @@ export function useDeleteDraftSessionMutation(opts: { silent?: boolean } = {}) {
 
   return useMutation<number, Error, number>({
     mutationKey: ["drafts", "delete"],
-    mutationFn: (sessionId) => ask("DELETE /v1/internal/drafts/{session_id}", { getToken, path: { session_id: sessionId } }),
+    mutationFn: (sessionId) => deleteDraftSession({ getToken, path: { session_id: sessionId } }),
     meta: opts.silent ? { toast: false } : undefined,
     onSuccess: (sessionId) => {
       if (!opts.silent) toast.success("Draft room deleted");
@@ -244,7 +257,7 @@ export function useDraftPickMutation(sessionId: number, opts: { silent?: boolean
 
   return useMutation<DraftPick, Error, DraftPickCreate, PickContext>({
     mutationKey: ["drafts", "pick", sessionId],
-    mutationFn: (body) => ask("POST /v1/internal/drafts/{session_id}/picks", { getToken, path: { session_id: sessionId }, body }),
+    mutationFn: (body) => addDraftPick({ getToken, path: { session_id: sessionId }, body }),
     // The live-sync feeder handles its own errors (a duplicate frame is a 409
     // it treats as success) and reports them in the sync chip, so it opts out
     // of the global mutation-error toast.
@@ -344,8 +357,7 @@ export function useDraftInitSyncMutation(sessionId: number) {
 
   return useMutation<DraftInitSync, Error, string>({
     mutationKey: ["drafts", "sync-init", sessionId],
-    mutationFn: (payload) =>
-      ask("POST /v1/internal/drafts/{session_id}/sync/init", { getToken, path: { session_id: sessionId }, body: { payload } }),
+    mutationFn: (payload) => syncDraftInit({ getToken, path: { session_id: sessionId }, body: { payload } }),
     meta: { toast: false },
     onSuccess: (result) => {
       queryClient.setQueryData(draftKeys.detail(sessionId), result.session);
@@ -378,8 +390,7 @@ export function useMockAdvanceMutation(sessionId: number) {
 
   return useMutation<MockAdvance, Error, MockUntil>({
     mutationKey: ["drafts", "mock-advance", sessionId],
-    mutationFn: (until) =>
-      ask("POST /v1/internal/drafts/{session_id}/mock/advance", { getToken, path: { session_id: sessionId }, body: { until } }),
+    mutationFn: (until) => advanceMockDraft({ getToken, path: { session_id: sessionId }, body: { until } }),
     onSuccess: (result) => {
       queryClient.setQueryData(draftKeys.detail(sessionId), result.session);
       queryClient.invalidateQueries({ queryKey: draftKeys.board(sessionId) });
@@ -403,10 +414,7 @@ export function useUndoDraftPickMutation(sessionId: number, opts: { silent?: boo
   return useMutation<number, Error, number>({
     mutationKey: ["drafts", "undo-pick", sessionId],
     mutationFn: (overallPick) =>
-      ask("DELETE /v1/internal/drafts/{session_id}/picks/{overall_pick}", {
-        getToken,
-        path: { session_id: sessionId, overall_pick: overallPick },
-      }),
+      removeDraftPick({ getToken, path: { session_id: sessionId, overall_pick: overallPick } }),
     // Silent for the live feeder: an ESPN undo it mirrors should not toast, and
     // a 404 (already gone) is success it swallows.
     meta: opts.silent ? { toast: false } : undefined,

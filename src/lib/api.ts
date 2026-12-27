@@ -1,16 +1,12 @@
 /**
- * Calls to the Court Vision API. A call is made where its answer is used, by its route:
+ * Calls to the Court Vision API. Each route is a function, generated from the backend's code
+ * (lib/generated/calls.ts, with what each one does) and called where its answer is used:
  *
- *   ask("GET /v1/internal/teams/{team_id}/holds", { getToken, signal, path: { team_id } }, NO_HOLDS)
+ *   listHolds({ getToken, signal, path: { team_id } }, NO_HOLDS)
  *
  * What goes in the path, the query and the body, whether the caller signs in, and what comes back are the
- * route's own, from the backend's code (`routes` in types/generated/api.ts, with what each one does). So a
- * wrong address, a misspelled parameter or a forgotten sign-in fails the type check. Three ways to ask:
- *
- * - `ask`: the answer's `data`. Any failure is an `ApiError`, and so is an answer without data, unless
- *   `empty` says what stands in for it
- * - `find`: `ask`, with null for a thing that doesn't exist (a 404) or has nothing to show
- * - `call`: the whole answer, for one that is read with its `message` or more beside `data`
+ * route's own (`routes` in types/generated/api.ts). So a misspelled parameter or a forgotten sign-in fails
+ * the type check. How a call is made is here, once: the generated functions are all `caller`'s.
  */
 import { API_BASE } from "@/endpoints";
 import type { MacroAnswer, Plan, TeamWeek } from "@/lib/terminal-data";
@@ -83,25 +79,32 @@ const SLOW: { [R in Route]?: number } = {
   "POST /v1/internal/drafts/{session_id}/mock/advance": 30_000,
 };
 
-/** A route's address: its path filled in, and the query without what is null or undefined (a list is one parameter each). */
-export function urlOf<R extends Route>(route: R, path: routes[R]["path"] | undefined, query?: Query<routes[R]["query"]>): string {
-  const at = route.slice(route.indexOf(" ") + 1).replace(/\{(\w+)\}/g, (_, name) => encodeURIComponent((path as Record<string, string>)[name]));
+/** An address: its path filled in, and the query without what is null or undefined (a list is one parameter each). */
+function urlOf(at: string, path: object | undefined, query?: object): string {
+  const filled = at.replace(/\{(\w+)\}/g, (_, name) => encodeURIComponent((path as Record<string, string>)[name]));
   const q = new URLSearchParams();
   for (const [name, value] of Object.entries(query ?? {})) for (const one of [value].flat()) if (one != null) q.append(name, String(one));
-  return `${API_BASE}${at}${q.size ? `?${q}` : ""}`;
+  return `${API_BASE}${filled}${q.size ? `?${q}` : ""}`;
 }
 
-export function call<R extends Route>(route: R, { path, query, ...options }: Ask<R>): Promise<AnswerOf<R>> {
-  const method = route.slice(0, route.indexOf(" ")) as HttpMethod;
-  return fetchJson(urlOf(route, path, query), { ...options, method, timeoutMs: SLOW[route] });
+/** A route's function, and the other ways to ask it. */
+export interface Caller<R extends Route> {
+  /** The answer's `data`. Any failure is an `ApiError`, and so is an answer without data, unless `empty` says what stands in for it. */
+  (what: Ask<R>): Promise<DataOf<R>>;
+  <Empty>(what: Ask<R>, empty: Empty): Promise<DataOf<R> | Empty>;
+  /** Its `data`, with null for a thing that doesn't exist (a 404) or has nothing to show. */
+  orNull(what: Ask<R>): Promise<DataOf<R> | null>;
+  /** The whole answer, for one that is read with its `message` or more beside `data`. */
+  whole(what: Ask<R>): Promise<AnswerOf<R>>;
+  /** Its address, for a call that is made elsewhere. */
+  url(path: routes[R]["path"], query?: Query<routes[R]["query"]>): string;
 }
 
-export async function ask<R extends Route>(route: R, what: Ask<R>): Promise<DataOf<R>>;
-export async function ask<R extends Route, Empty>(route: R, what: Ask<R>, empty: Empty): Promise<DataOf<R> | Empty>;
-export async function ask<R extends Route>(route: R, what: Ask<R>, empty?: unknown): Promise<unknown> {
-  return unwrap((await call(route, what)) as Envelope, empty);
-}
-
-export function find<R extends Route>(route: R, what: Ask<R>): Promise<DataOf<R> | null> {
-  return nullOn404(ask(route, what, null));
+export function caller<R extends Route>(route: R): Caller<R> {
+  const [method, at] = route.split(" ") as [HttpMethod, string];
+  const url: Caller<R>["url"] = (path, query) => urlOf(at, path, query);
+  const whole: Caller<R>["whole"] = ({ path, query, ...options }: Ask<R>) => fetchJson(urlOf(at, path, query), { ...options, method, timeoutMs: SLOW[route] });
+  const data = async (what: Ask<R>, empty?: unknown) => unwrap((await whole(what)) as Envelope, empty);
+  const orNull = (what: Ask<R>) => nullOn404(data(what, null));
+  return Object.assign(data, { orNull, whole, url }) as Caller<R>;
 }

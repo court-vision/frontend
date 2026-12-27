@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { find } from "@/lib/api";
+import { getPlayerNews } from "@/lib/generated/calls";
 import { NEWS_DAYS, NEWS_LIMIT } from "@/lib/player-news";
 
 export const playerNewsKeys = {
@@ -15,7 +15,7 @@ export function usePlayerNewsQuery(playerId: number | null, enabled: boolean = t
   return useQuery({
     queryKey: playerNewsKeys.byId(playerId!),
     queryFn: ({ signal }) =>
-      find("GET /v1/players/{player_id}/news", { signal, path: { player_id: playerId! }, query: { days: NEWS_DAYS, limit: NEWS_LIMIT } }),
+      getPlayerNews.orNull({ signal, path: { player_id: playerId! }, query: { days: NEWS_DAYS, limit: NEWS_LIMIT } }),
     enabled: !!playerId && enabled,
     staleTime: 1000 * 60 * 2,
     refetchInterval: 1000 * 60 * 5,

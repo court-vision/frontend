@@ -1,5 +1,5 @@
 import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
-import { find } from "@/lib/api";
+import { getPlayerPercentiles, getPlayerStatsByQuery } from "@/lib/generated/calls";
 
 export type PlayerIdType = "espn" | "nba";
 
@@ -15,7 +15,7 @@ export const playerKeys = {
 /** One player's stats over one window ("season", "l7"...), by either of his ids. Null for one without any. */
 export function readPlayerStats(id: number, idType: PlayerIdType, window: string = "season") {
   const who = idType === "espn" ? { espn_id: id } : { player_id: id };
-  return find("GET /v1/players/stats", { query: { ...who, window: window === "season" ? undefined : window } });
+  return getPlayerStatsByQuery.orNull({ query: { ...who, window: window === "season" ? undefined : window } });
 }
 
 /** One player's stats over one window: the hook's query, and what a prefetch asks so it fills the same cache entry. */
@@ -44,7 +44,7 @@ export function usePlayerStatsQuery(
 export function usePlayerPercentilesQuery(playerId: number | null) {
   return useQuery({
     queryKey: playerKeys.percentiles(playerId!),
-    queryFn: () => find("GET /v1/players/{player_id}/percentiles", { path: { player_id: playerId! } }),
+    queryFn: () => getPlayerPercentiles.orNull({ path: { player_id: playerId! } }),
     enabled: !!playerId,
     staleTime: 1000 * 60 * 15, // 15 minutes - percentiles change slowly
   });

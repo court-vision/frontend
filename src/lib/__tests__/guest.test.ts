@@ -3,8 +3,8 @@ import { QueryClient } from "@tanstack/react-query";
 import { overviewKeys } from "@/hooks/useTeamsOverview";
 import { teamsKeys } from "@/hooks/useTeams";
 import { useUIStore } from "@/stores/useUIStore";
-import { ask } from "../api";
 import { ApiError, GUEST_EXPIRED, GUEST_NEEDS_ACCOUNT, needsAccount, toApiError, userMessage } from "../api-error";
+import { listHolds } from "../generated/calls";
 import { beGuest, endGuest, forgetGuest, useGuest } from "../guest";
 
 const GUEST = { token: "cvg_test", teamId: 41 };
@@ -49,7 +49,7 @@ describe("a guest", () => {
     const spy = spyOn(globalThis, "fetch").mockImplementation((async () =>
       Response.json({ status: "error", message: "", error_code: GUEST_EXPIRED }, { status: 401 })) as unknown as typeof fetch);
     const refused = (guest: typeof GUEST) =>
-      ask("GET /v1/internal/teams/{team_id}/holds", { getToken: async () => guest.token, path: { team_id: guest.teamId } })
+      listHolds({ getToken: async () => guest.token, path: { team_id: guest.teamId } })
         .then(() => null, (error) => toApiError(error).endedKey);
     beGuest(client, GUEST);
     expect(endGuest(client, await refused(last))).toBeNull();

@@ -1,7 +1,29 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDeskAuth, useIsDemo } from "@/lib/demo-auth";
-import { ask, call, urlOf } from "@/lib/api";
+import {
+  addNote,
+  agentUsage,
+  cancelAsk,
+  createConversation,
+  decisionVerdict,
+  deleteConversation,
+  deleteNote,
+  editNote,
+  getConversation,
+  getTimeline,
+  listAsks,
+  listCheckins,
+  listConversations,
+  listMoveOutcomes,
+  listNotes,
+  runCheckin,
+  sendTurn,
+  setAiSettings,
+  setAutopilot,
+  turnComment,
+  turnFeedback,
+} from "@/lib/generated/calls";
 import { ApiError, toApiError, userMessage } from "@/lib/api-error";
 import type { GetTokenFn } from "@/lib/http";
 import { StreamCut, streamTurn } from "@/lib/ai-stream";
@@ -66,7 +88,7 @@ export function useAiUsageQuery() {
   const { getToken, isSignedIn, userId } = useDeskAuth();
   return useQuery<AiUsage>({
     queryKey: aiKeys.usage(userId),
-    queryFn: ({ signal }) => ask("GET /v1/internal/ai/usage", { getToken, signal }),
+    queryFn: ({ signal }) => agentUsage({ getToken, signal }),
     enabled: isSignedIn === true,
     staleTime: 60_000,
     retry: false,
@@ -78,7 +100,7 @@ export function useAiConversationsQuery(enabled: boolean) {
   const { getToken, isSignedIn, userId } = useDeskAuth();
   return useQuery<AiConversationSummary[]>({
     queryKey: aiKeys.conversations(userId),
-    queryFn: ({ signal }) => ask("GET /v1/internal/ai/conversations", { getToken, signal }, []),
+    queryFn: ({ signal }) => listConversations({ getToken, signal }, []),
     enabled: enabled && isSignedIn === true,
     staleTime: 30_000,
     meta: { toast: false },
@@ -95,7 +117,7 @@ export function useAiConversationQuery(id: number | null, enabled: boolean, live
     queryKey: aiKeys.conversation(userId, id!),
     queryFn: async ({ signal }) => {
       const startedAt = Date.now();
-      const read = await ask("GET /v1/internal/ai/conversations/{conversation_id}", { getToken, signal, path: { conversation_id: id! } });
+      const read = await getConversation({ getToken, signal, path: { conversation_id: id! } });
       return markRead(read, startedAt);
     },
     structuralSharing: shareRead,
@@ -111,7 +133,7 @@ export function useCreateAiConversation() {
   const { getToken, userId } = useDeskAuth();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (teamId: number | null) => ask("POST /v1/internal/ai/conversations", { getToken, body: { team_id: teamId } }),
+    mutationFn: (teamId: number | null) => createConversation({ getToken, body: { team_id: teamId } }),
     onSuccess: (conversation) => {
       queryClient.setQueryData(aiKeys.conversation(userId, conversation.id), conversation);
       void queryClient.invalidateQueries({ queryKey: aiKeys.conversations(userId) });
@@ -123,7 +145,7 @@ export function useDeleteAiConversation() {
   const { getToken, userId } = useDeskAuth();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => call("DELETE /v1/internal/ai/conversations/{conversation_id}", { getToken, path: { conversation_id: id } }),
+    mutationFn: (id: number) => deleteConversation.whole({ getToken, path: { conversation_id: id } }),
     onSuccess: (_, id) => {
       queryClient.removeQueries({ queryKey: aiKeys.conversation(userId, id) });
       void queryClient.invalidateQueries({ queryKey: aiKeys.conversations(userId) });
@@ -150,18 +172,17 @@ export function useAiFeedback(conversationId: number | null) {
   const queryClient = useQueryClient();
   return useMutation(
     voteOptions(queryClient, conversationId == null ? null : aiKeys.conversation(userId, conversationId), (turnId, feedback) =>
-      call("POST /v1/internal/ai/turns/{turn_id}/feedback", { getToken, path: { turn_id: turnId }, body: { feedback } })
+      turnFeedback.whole({ getToken, path: { turn_id: turnId }, body: { feedback } })
     )
   );
 }
 
 /** Where a turn streams from (see `streamTurn`). */
-export const aiTurnUrl = (conversationId: number) =>
-  urlOf("POST /v1/internal/ai/conversations/{conversation_id}/turns", { conversation_id: conversationId });
+export const aiTurnUrl = (conversationId: number) => sendTurn.url({ conversation_id: conversationId });
 
 /** Stores a free-text note on one answer (null or blank clears it) and returns what is stored then. */
 export async function sendAiComment(getToken: GetTokenFn, turnId: number, comment: string | null): Promise<string | null> {
-  const { data } = await call("POST /v1/internal/ai/turns/{turn_id}/comment", { getToken, path: { turn_id: turnId }, body: { comment } });
+  const { data } = await turnComment.whole({ getToken, path: { turn_id: turnId }, body: { comment } });
   // A note that was sent must come back: a null here would read as "cleared" and drop it from the page
   if (comment?.trim() && data?.comment == null) throw ApiError.empty({ message: "The note wasn't saved" });
   return data?.comment ?? null;
@@ -194,7 +215,7 @@ export function useAiCheckinsQuery(enabled: boolean) {
   const { getToken, isSignedIn, userId } = useDeskAuth();
   return useQuery<AiCheckins>({
     queryKey: aiKeys.checkins(userId),
-    queryFn: ({ signal }) => ask("GET /v1/internal/ai/checkins", { getToken, signal }),
+    queryFn: ({ signal }) => listCheckins({ getToken, signal }),
     enabled: enabled && isSignedIn === true,
     staleTime: 15_000,
     refetchInterval: (query) => (query.state.data?.checkins.some((c) => c.state === "running") ? 15_000 : 5 * 60_000),
@@ -208,7 +229,7 @@ export function useRunAiCheckin() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ teamId, kind }: { teamId: number; kind?: AiCheckinRunKind }) =>
-      ask("POST /v1/internal/ai/checkins", { getToken, body: { team_id: teamId, kind } }),
+      runCheckin({ getToken, body: { team_id: teamId, kind } }),
     onSuccess: async (checkin) => {
       queryClient.setQueryData<AiCheckins>(aiKeys.checkins(userId), (d) =>
         d ? { ...d, checkins: [checkin, ...d.checkins.filter((c) => c.checkin_id !== checkin.checkin_id)] } : d
@@ -231,7 +252,7 @@ export function useSetAiAutopilot() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ teamId, change }: { teamId: number; change: AiAutopilotChange }) =>
-      ask("PUT /v1/internal/ai/autopilot/{team_id}", { getToken, path: { team_id: teamId }, body: change }),
+      setAutopilot({ getToken, path: { team_id: teamId }, body: change }),
     onSuccess: async (team, { change }) => {
       // A poll that read the list before the switch would land after this and show the old state
       await queryClient.cancelQueries({ queryKey: aiKeys.checkins(userId) });
@@ -252,7 +273,7 @@ export function useSetAiFeatures() {
   const { getToken, userId } = useDeskAuth();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (change: Partial<AiFeatures>) => ask("PUT /v1/internal/ai/settings", { getToken, body: change }),
+    mutationFn: (change: Partial<AiFeatures>) => setAiSettings({ getToken, body: change }),
     onSuccess: (features) => {
       queryClient.setQueryData<AiCheckins>(aiKeys.checkins(userId), (d) => (d ? { ...d, features } : d));
     },
@@ -268,7 +289,7 @@ export function useAiTimelineQuery(teamId: number | null, day: string | null, en
   const { getToken, isSignedIn, userId } = useDeskAuth();
   return useQuery<AiTimeline>({
     queryKey: aiKeys.timeline(userId, teamId ?? 0, day),
-    queryFn: ({ signal }) => ask("GET /v1/internal/ai/timeline", { getToken, signal, query: { team_id: teamId!, date: day } }),
+    queryFn: ({ signal }) => getTimeline({ getToken, signal, query: { team_id: teamId!, date: day } }),
     enabled: enabled && teamId != null && isSignedIn === true,
     staleTime: 15_000,
     refetchInterval: (query) => {
@@ -289,7 +310,7 @@ export function useAiAsksQuery(teamId: number | null, enabled: boolean) {
   const { getToken, isSignedIn, userId } = useDeskAuth();
   return useQuery<AiAsks>({
     queryKey: aiKeys.asks(userId, teamId ?? 0),
-    queryFn: ({ signal }) => ask("GET /v1/internal/ai/asks", { getToken, signal, query: { team_id: teamId! } }),
+    queryFn: ({ signal }) => listAsks({ getToken, signal, query: { team_id: teamId! } }),
     enabled: enabled && teamId != null && isSignedIn === true,
     staleTime: 15_000,
     refetchInterval: (query) => {
@@ -309,7 +330,7 @@ export function useCancelAiAsk() {
   const { getToken, userId } = useDeskAuth();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (askId: number) => ask("DELETE /v1/internal/ai/asks/{ask_id}", { getToken, path: { ask_id: askId } }),
+    mutationFn: (askId: number) => cancelAsk({ getToken, path: { ask_id: askId } }),
     onSettled: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: [...aiKeys.user(userId), "asks"] }),
@@ -334,7 +355,7 @@ export function useAiDecisionVerdict(conversationId: number | null) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ decisionId, verdict }: { decisionId: number; verdict: AiVerdict | null }) =>
-      call("PUT /v1/internal/ai/decisions/{decision_id}/verdict", { getToken, path: { decision_id: decisionId }, body: { verdict } }),
+      decisionVerdict.whole({ getToken, path: { decision_id: decisionId }, body: { verdict } }),
     onMutate: async ({ decisionId, verdict }) => {
       const save = verdictSaves.start(decisionId);
       // The timeline's days hold the same call: every cached day shows the new verdict at once, so
@@ -387,7 +408,7 @@ export function useAiNotesQuery(enabled: boolean, includeRetired: boolean) {
   return useQuery<AiNote[]>({
     queryKey: [...aiKeys.notes(userId), includeRetired],
     queryFn: ({ signal }) =>
-      ask("GET /v1/internal/ai/notes", { getToken, signal, query: { include_retired: includeRetired || undefined } }, []),
+      listNotes({ getToken, signal, query: { include_retired: includeRetired || undefined } }, []),
     enabled: enabled && isSignedIn === true,
     staleTime: 30_000,
     meta: { toast: false },
@@ -404,18 +425,17 @@ function useNoteMutation<V>(fn: (getToken: GetTokenFn, vars: V) => Promise<unkno
 }
 
 export function useCreateAiNote() {
-  return useNoteMutation((getToken, note: AiNoteCreateRequest) => ask("POST /v1/internal/ai/notes", { getToken, body: note }));
+  return useNoteMutation((getToken, note: AiNoteCreateRequest) => addNote({ getToken, body: note }));
 }
 
 export function useEditAiNote() {
   return useNoteMutation((getToken, { noteId, edit }: { noteId: number; edit: AiNoteEditRequest }) =>
-    ask("PATCH /v1/internal/ai/notes/{note_id}", { getToken, path: { note_id: noteId }, body: edit })
+    editNote({ getToken, path: { note_id: noteId }, body: edit })
   );
 }
 
 export function useDeleteAiNote() {
-  return useNoteMutation((getToken, noteId: number) =>
-    call("DELETE /v1/internal/ai/notes/{note_id}", { getToken, path: { note_id: noteId } })
+  return useNoteMutation((getToken, noteId: number) => deleteNote.whole({ getToken, path: { note_id: noteId } })
   );
 }
 
@@ -425,7 +445,7 @@ export function useMoveOutcomesQuery(teamId: number | null, scope: MoveScope, en
   return useQuery<MoveOutcomeList>({
     queryKey: aiKeys.moves(userId, teamId ?? 0, scope),
     queryFn: ({ signal }) =>
-      ask("GET /v1/internal/teams/{team_id}/move-outcomes", { getToken, signal, path: { team_id: teamId! }, query: { scope, limit: 200 } }),
+      listMoveOutcomes({ getToken, signal, path: { team_id: teamId! }, query: { scope, limit: 200 } }),
     enabled: enabled && teamId != null && isSignedIn === true,
     staleTime: 5 * 60_000,
     retry: false,

@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
-import { ask, call } from "@/lib/api";
+import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/generated/calls";
 import type { CreateApiKeyRequest } from "@/types/api-keys";
 
 export const apiKeysKeys = {
@@ -14,7 +14,7 @@ export function useApiKeysQuery() {
 
   return useQuery({
     queryKey: apiKeysKeys.list(),
-    queryFn: () => ask("GET /v1/internal/api-keys/", { getToken }, []),
+    queryFn: () => listApiKeys({ getToken }, []),
     enabled: isSignedIn === true,
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
@@ -25,8 +25,7 @@ export function useCreateApiKeyMutation() {
   const { getToken } = useAuth();
 
   return useMutation({
-    mutationFn: (body: CreateApiKeyRequest) =>
-      call("POST /v1/internal/api-keys/", { getToken, body }),
+    mutationFn: (body: CreateApiKeyRequest) => createApiKey.whole({ getToken, body }),
     onSuccess: () => {
       toast.success("API key created successfully!");
       queryClient.invalidateQueries({ queryKey: apiKeysKeys.list() });
@@ -42,7 +41,7 @@ export function useRevokeApiKeyMutation() {
   const { getToken } = useAuth();
 
   return useMutation({
-    mutationFn: (keyId: string) => call("DELETE /v1/internal/api-keys/{key_id}", { getToken, path: { key_id: keyId } }),
+    mutationFn: (keyId: string) => revokeApiKey.whole({ getToken, path: { key_id: keyId } }),
     onSuccess: () => {
       toast.success("API key revoked.");
       queryClient.invalidateQueries({ queryKey: apiKeysKeys.list() });

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ask, call } from "@/lib/api";
+import { listStreamLanes, startStreamLane, stopStreamLane, updateStreamLane } from "@/lib/generated/calls";
 import { STREAM_LANE_EXISTS, STREAM_LANE_INVALID, STREAM_LANE_LIMIT, needsAccount, toApiError, userMessage } from "@/lib/api-error";
 import { invalidateRoster, pickupKeys } from "@/hooks/useScheduledPickups";
 import { unwrapWithMessage } from "@/lib/http";
@@ -28,7 +28,7 @@ export function useStreamLanesQuery(teamId: number | null): { data: StreamLaneLi
   const queryClient = useQueryClient();
   const query = useQuery<StreamLaneList>({
     queryKey: laneKeys.team(teamId!),
-    queryFn: ({ signal }) => ask("GET /v1/internal/teams/{team_id}/stream-lanes", { getToken, signal, path: { team_id: teamId! } }, EMPTY),
+    queryFn: ({ signal }) => listStreamLanes({ getToken, signal, path: { team_id: teamId! } }, EMPTY),
     enabled: !!teamId && isSignedIn === true,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
@@ -78,7 +78,7 @@ export function useStartStreamLaneMutation(teamId: number) {
   return useMutation<{ data: StreamLane; message: string }, Error, StreamLaneStartRequest>({
     mutationKey: ["streamLanes", "start", teamId],
     mutationFn: async (body) =>
-      unwrapWithMessage(await call("POST /v1/internal/teams/{team_id}/stream-lanes", { getToken, path: { team_id: teamId }, body })),
+      unwrapWithMessage(await startStreamLane.whole({ getToken, path: { team_id: teamId }, body })),
     meta: { toast: false },
     onSuccess: ({ data: lane, message }) => {
       queryClient.setQueryData<StreamLaneList>(laneKeys.team(teamId), (prev) => putLane(prev, lane));
@@ -103,7 +103,7 @@ export function useUpdateStreamLaneMutation(teamId: number) {
     mutationKey: ["streamLanes", "update", teamId],
     mutationFn: async ({ laneId, body }) => {
       const path = { team_id: teamId, lane_id: laneId };
-      return unwrapWithMessage(await call("PATCH /v1/internal/teams/{team_id}/stream-lanes/{lane_id}", { getToken, path, body }));
+      return unwrapWithMessage(await updateStreamLane.whole({ getToken, path, body }));
     },
     meta: { toast: false },
     onSuccess: ({ data: lane, message }, { body }) => {
@@ -127,7 +127,7 @@ export function useStopStreamLaneMutation(teamId: number) {
     mutationKey: ["streamLanes", "stop", teamId],
     mutationFn: async (laneId) => {
       const path = { team_id: teamId, lane_id: laneId };
-      return unwrapWithMessage(await call("DELETE /v1/internal/teams/{team_id}/stream-lanes/{lane_id}", { getToken, path }));
+      return unwrapWithMessage(await stopStreamLane.whole({ getToken, path }));
     },
     meta: { toast: false },
     onSuccess: ({ data: lane, message }) => {

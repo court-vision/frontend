@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 
-import { ask } from "@/lib/api";
+import { askDime, getDime, openChat, setSeat } from "@/lib/generated/calls";
 import { shouldPoll } from "@/lib/draft-dime";
 import { draftKeys } from "@/hooks/useDrafts";
 import { aiKeys } from "@/hooks/useAi";
@@ -23,7 +23,7 @@ export function useDimeDraftQuery(sessionId: number | null, enabled: boolean) {
   const { getToken, isSignedIn, userId } = useAuth();
   return useQuery<DimeDraftRoom>({
     queryKey: dimeDraftKey(userId, sessionId ?? 0),
-    queryFn: ({ signal }) => ask("GET /v1/internal/drafts/{session_id}/dime", { getToken, signal, path: { session_id: sessionId! } }),
+    queryFn: ({ signal }) => getDime({ getToken, signal, path: { session_id: sessionId! } }),
     enabled: enabled && !!sessionId && isSignedIn === true,
     staleTime: 15_000,
     refetchInterval: (query) => (shouldPoll(query.state.data) ? 2_500 : false),
@@ -51,7 +51,7 @@ export function useAskDimeDraft(sessionId: number) {
   const { getToken } = useAuth();
   return useDimeWrite<DimeDraftNoteKind, DimeDraftNote>(
     sessionId,
-    (kind) => ask("POST /v1/internal/drafts/{session_id}/dime/notes", { getToken, path: { session_id: sessionId }, body: { kind } }),
+    (kind) => askDime({ getToken, path: { session_id: sessionId }, body: { kind } }),
     (d, note) => ({
       ...d,
       running: note.state === "running" ? note.id : d.running,
@@ -64,7 +64,7 @@ export function useSetDimeDraftSeat(sessionId: number) {
   const { getToken } = useAuth();
   return useDimeWrite<boolean, DimeDraftRoom>(
     sessionId,
-    (on) => ask("POST /v1/internal/drafts/{session_id}/dime/seat", { getToken, path: { session_id: sessionId }, body: { on } }),
+    (on) => setSeat({ getToken, path: { session_id: sessionId }, body: { on } }),
     (_, room) => room
   );
 }
@@ -78,8 +78,7 @@ export function useOpenDimeChat(sessionId: number) {
   const { getToken, userId } = useAuth();
   const queryClient = useQueryClient();
   return useMutation<AiConversation, Error, boolean>({
-    mutationFn: (fresh) =>
-      ask("POST /v1/internal/drafts/{session_id}/dime/chat", { getToken, path: { session_id: sessionId }, body: { fresh } }),
+    mutationFn: (fresh) => openChat({ getToken, path: { session_id: sessionId }, body: { fresh } }),
     meta: { toast: false },
     onSuccess: (conversation) => {
       queryClient.setQueryData(aiKeys.conversation(userId, conversation.id), conversation);

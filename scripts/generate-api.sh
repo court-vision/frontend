@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Writes the API's types, src/types/generated/api.ts, with typestry's generator (the devDependency).
+# Writes the API's types, src/types/generated/api.ts, and a function for each of its routes,
+# src/lib/generated/calls.ts, with typestry's generator (the devDependency).
 #
 #   bun run generate:api                from the backend's checkout beside this one, as its code is now.
 #                                       BACKEND=<path> when it is somewhere else
@@ -35,4 +36,5 @@ case "${1:-}" in
     ;;
 esac
 
-PYTHONPATH=node_modules/typestry python3 -m gen types "$document" --service backend-api --to src/types/generated/api.ts
+PYTHONPATH=node_modules/typestry python3 -m gen types "$document" --service backend-api \
+  --to src/types/generated/api.ts --calls src/lib/generated/calls.ts --caller @/lib/api

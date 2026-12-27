@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { overviewKeys } from "@/hooks/useTeamsOverview";
-import { ask } from "@/lib/api";
+import { teamActivity } from "@/lib/generated/calls";
 import { useViewer } from "@/lib/viewer";
 import type { TeamActivityData } from "@/types/team-activity";
 
@@ -22,8 +22,7 @@ export function useTeamActivityQuery(teamId: number | null) {
   const { getToken, isSignedIn, userId } = useViewer();
   return useQuery<TeamActivityData>({
     queryKey: activityKeys.team(userId, teamId),
-    queryFn: ({ signal }) =>
-      ask("GET /v1/internal/teams/{team_id}/activity", { getToken, signal, path: { team_id: teamId! }, query: { espn: true } }),
+    queryFn: ({ signal }) => teamActivity({ getToken, signal, path: { team_id: teamId! }, query: { espn: true } }),
     enabled: isSignedIn === true && teamId != null,
     staleTime: 30_000,
     refetchInterval: 120_000,

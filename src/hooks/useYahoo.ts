@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
-import { call } from "@/lib/api";
+import { getLeagueTeams, getUserLeagues } from "@/lib/generated/calls";
 import type { YahooLeague, YahooTeam } from "@/types/yahoo";
 
 export const yahooKeys = {
@@ -17,7 +17,7 @@ export function useYahooLeagues(connectionId: number | null) {
   return useQuery<YahooLeague[]>({
     queryKey: yahooKeys.leagues(String(connectionId ?? "")),
     queryFn: async () => {
-      const answer = await call("GET /v1/internal/yahoo/leagues", { getToken, query: { connection_id: connectionId! } });
+      const answer = await getUserLeagues.whole({ getToken, query: { connection_id: connectionId! } });
       return answer.leagues ?? [];
     },
     enabled: !!connectionId && isSignedIn === true,
@@ -35,7 +35,7 @@ export function useYahooTeams(
     queryKey: yahooKeys.teams(String(connectionId ?? ""), leagueKey || ""),
     queryFn: async () => {
       const query = { connection_id: connectionId!, league_key: leagueKey! };
-      return (await call("GET /v1/internal/yahoo/teams", { getToken, query })).teams ?? [];
+      return (await getLeagueTeams.whole({ getToken, query })).teams ?? [];
     },
     enabled: !!connectionId && !!leagueKey && isSignedIn === true,
     staleTime: 1000 * 60 * 2, // 2 minutes
