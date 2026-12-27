@@ -20,8 +20,11 @@ export function GuestMenu() {
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button type="button" className={dk.ghost} title="You're looking around without an account">
-          Guest
+        <button type="button" className={dk.ghost} title="You're looking around without an account: nothing here can be sent to ESPN">
+          <span className={s.who}>
+            Guest
+            <span className={s.readOnly}>Read only</span>
+          </span>
           <ChevronDown size={14} className={dk.chev} />
         </button>
       </Popover.Trigger>

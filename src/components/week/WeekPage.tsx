@@ -11,6 +11,7 @@ import { useRosterProtectionsQuery, useSetProtectionMutation } from "@/hooks/use
 import { useAiCheckinsQuery } from "@/hooks/useAi";
 import { autopilotLive } from "@/lib/ai-autonomy";
 import { useViewer } from "@/lib/viewer";
+import { GUEST_BLOCK, isReadOnly, sendBlock, type SendBlock } from "@/lib/send-block";
 import type { TeamHold } from "@/types/team-hold";
 import {
   useStartStreamLaneMutation,
@@ -111,6 +112,8 @@ export interface TerminalData extends RosterWrites {
   /** Opens the add-team flow on this desk; null in the demo. */
   addTeam: (() => void) | null;
   notice: BarNotice | null;
+  /** Nothing on this team can be sent, whatever is staged: why, and the way past it. */
+  readOnly: SendBlock | null;
   /** Dime Autopilot is running the team in view: the bar carries its mark. */
   autopilot: boolean;
   /**
@@ -394,6 +397,7 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     selectTeam: () => {},
     addTeam: null,
     notice: null,
+    readOnly: null,
     autopilot,
     updatedFrom: NOTHING_WATCHED,
     refetch: desk.refetch,
@@ -470,7 +474,7 @@ function replaceSearch(search: URLSearchParams) {
 }
 
 function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
-  const { isLoaded, isSignedIn, getToken } = useViewer();
+  const { isLoaded, isSignedIn, getToken, guest } = useViewer();
   const pathname = usePathname();
   const router = useRouter();
   const selected = useSelectedTeam();
@@ -671,12 +675,16 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
         : null,
     [espn, teamId, current, pastList, pastListError, pastPeriod, refetchPastList]
   );
+  const shut = todayBoard && !todayBoard.can_write && isReadOnly(todayBoard.write_blocked_reason) ? sendBlock(todayBoard.write_blocked_reason, teamId) : null;
+  const readOnly = guest ? GUEST_BLOCK : shut;
   const notice: BarNotice | null =
     expired && expired.status === "expired"
       ? expired.provider === "yahoo"
         ? { text: "Yahoo rejected the login", action: "Open account", onAction: () => router.push(`${ACCOUNT_DESK}?c=${expired.id}`) }
         : { text: "ESPN rejected the cookies", action: "Update", onAction: () => setAdd({ step: "espn-connect", connectionId: expired.id, refresh: true }) }
-      : null;
+      : shut?.door
+        ? { text: shut.title, action: shut.door.label, onAction: () => router.push(shut.door!.href) }
+        : null;
 
   const { status, message } = !isLoaded
     ? LOADING
@@ -715,6 +723,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     selectTeam: (id) => setSelectedTeam(id),
     addTeam: () => setAdd(START_PROVIDER),
     notice,
+    readOnly,
     autopilot,
     updatedFrom,
     refetch: () => {

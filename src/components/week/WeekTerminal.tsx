@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { userMessage } from "@/lib/api-error";
 import { etInstant } from "@/lib/local-time";
-import { writeBlockedCopy, type LineupState } from "@/types/lineup-editor";
+import type { LineupState } from "@/types/lineup-editor";
+import { sendBlock } from "@/lib/send-block";
 import type { StreamerPlayer } from "@/types/streamer";
 import type {
   LineupMode,
@@ -386,7 +387,9 @@ export function WeekTerminal({
 
   const { drops } = choices;
   const moveCount = (answer?.tray ?? []).reduce((n, c) => n + c.moves.length, 0);
-  const movesBlocked = answer?.blocked != null ? writeBlockedCopy(answer.blocked) : null;
+  // Why nothing staged can go out. The server says so once a day's moves are staged; its boards say why.
+  const shut = answer?.blocked != null ? boards.find((b) => b != null && !b.can_write) ?? null : null;
+  const blocked = data.readOnly ?? (answer?.blocked != null ? sendBlock(shut?.write_blocked_reason, data.teamId) : null);
 
   // ---- today's moves: the strip in the tape, staged from there ----
   // One box open in the tape at a time: today's moves (D) or the edge's race (E).
@@ -1757,7 +1760,7 @@ export function WeekTerminal({
         {trayDays.length ? (
           <Tray
             days={trayDays}
-            blocked={movesBlocked}
+            blocked={blocked}
             sendingDay={sendingDay}
             onUnstage={(day, player) => void press({ do: "unmove", day, player })}
             onUndrop={(id) => void undrop(id)}

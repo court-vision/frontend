@@ -7,6 +7,7 @@ import { applyLabel, daySpan, doneLabel, holdTag, holdVerb, isSteering, steerHow
 import { monthDay, weekdayTime } from "@/components/week/format";
 import { localizeEtClocks } from "@/lib/local-time";
 import { useViewerZone } from "@/hooks/useViewerZone";
+import type { SendBlock } from "@/lib/send-block";
 import { Tray, type TrayDay } from "@/components/week/Tray";
 import type { AiProposalChip, AiProposalMove } from "@/types/ai";
 import { PlayerLink } from "@/components/desk/PlayerLink";
@@ -283,6 +284,7 @@ function SteeringChip({ chip, actions }: { chip: AiProposalChip; actions: ChipAc
 export function ChipTray({
   days,
   blocked,
+  waiting,
   sendingDay,
   onCancelSwap,
   onUndrop,
@@ -292,7 +294,8 @@ export function ChipTray({
   onSend,
 }: {
   days: TrayDay[];
-  blocked: string | null;
+  blocked: SendBlock | null;
+  waiting: string | null;
   sendingDay: number | null;
   onCancelSwap: (day: number) => void;
   onUndrop: (playerId: number) => void;
@@ -308,6 +311,7 @@ export function ChipTray({
       <Tray
         days={days}
         blocked={blocked}
+        waiting={waiting}
         sendingDay={sendingDay}
         onUnstage={onUnstageMove}
         onUndrop={onUndrop}
