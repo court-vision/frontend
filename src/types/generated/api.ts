@@ -2,6 +2,8 @@
 
 /** The contract of the Court Vision API. Fantasy basketball analytics and insights */
 
+import type * as features from "typestry/features";
+
 /** Standard API response statuses */
 export type ApiStatus =
   | "success"
@@ -4974,13 +4976,13 @@ export interface WeekDeskResp {
 
 export interface WeekDeskData {
   /**
-   * Each day's lineup as ESPN holds it (`LineupState`), for the writes; null when they are the ones
-   * the browser said it holds
+   * Each day's lineup as ESPN holds it, for the writes; null when they are the ones the browser said
+   * it holds
    */
-  boards: ({ [key: string]: unknown } | null)[] | null;
+  boards: (LineupState | null)[] | null;
   boards_id: string;
   /** Everything the desk draws, with the choices the press leaves */
-  desk: { [key: string]: unknown };
+  desk: Omit<features.DeskView, "ms">;
   /** How old tonight's box scores were when read */
   live_age_ms: number | null;
   period: number;
@@ -5025,7 +5027,7 @@ export interface WeekDeskMarketResp {
 
 export interface WeekDeskMarketData {
   /** The free agents ranked: what each adds, and for whom */
-  market: { [key: string]: unknown };
+  market: Omit<features.PoolAnswer, "ms">;
   /** The free agents; null when they are the ones the browser said it holds */
   pool: StreamerPlayerResp[] | null;
   pool_id: string;
@@ -6024,22 +6026,25 @@ export interface WeekLeave {
  */
 export interface WeekIncoming {
   from?: number | null;
-  /**
-   * The previewed player, as the week's source lists one (camelCase: id, name, team, nbaId, avg,
-   * eligible, games, ...)
-   */
-  player: { [key: string]: unknown };
+  /** The previewed player, as the week's source lists one */
+  player: features.SourcePlayerIn;
   replaces: number;
   until?: number | null;
 }
 
-/** `data`: the week's players and games (`source`) and every day's lineup, cells and totals (`grid`). */
 export interface TeamWeekResp {
-  data: { [key: string]: unknown } | null;
+  data: TeamWeekData | null;
   error_code: string | null;
   message: string;
   status: ApiStatus;
   timestamp: string | null;
+}
+
+export interface TeamWeekData {
+  /** Every day's lineup, cells and totals */
+  grid: features.WeekGrid;
+  /** The week's players and games */
+  source: features.WeekSource;
 }
 
 /** `data`: what the command prints, as `typestry.features.TerminalRead` has it. */
@@ -6106,13 +6111,11 @@ export interface TerminalLogMove {
 }
 
 /**
- * `data`: who the macro names, as the shell reads it: `{"picks": [{"player": ..., "note": ...}],
- * "about": ...}`, each player as the shell names him (`name`, `team`, `pos`, `nbaId`, `espnId`,
- * `where`); or `{"error": ...}`, why it names nobody (no day to work on, a lineup that can't be read,
- * nobody who can be dropped).
+ * `data`: who the macro names, or why it names nobody (`error`: no day to work on, a lineup that can't
+ * be read, nobody who can be dropped).
  */
 export interface TerminalMacroResp {
-  data: { [key: string]: unknown } | null;
+  data: Omit<features.MacroAnswer, "ms"> | null;
   error_code: string | null;
   message: string;
   status: ApiStatus;
@@ -6253,8 +6256,31 @@ export interface TerminalPlanResp {
 }
 
 export interface TerminalPlanData {
-  /** What the write does, as the shell prints it (`Plan`); its `id` names it to the send */
-  plan: { [key: string]: unknown };
+  plan: KeptWritePlan | KeptLockPlan;
+}
+
+/** What a write does, as the shell prints it, kept for its send. */
+export interface KeptWritePlan extends features.WritePlan {
+  /** Names it to the send */
+  id: number;
+}
+
+/** A roster lock's plan, kept for its send. */
+export interface KeptLockPlan {
+  /** Whom it is about */
+  add: LockedPlayer;
+  /** What protecting him calls off, a line each: the pickup of A Free Agent on Thu 12/24 */
+  cancels: string[];
+  /** Names it to the send */
+  id: number;
+  kind: "protect" | "unprotect";
+  /** The fantasy team's name */
+  team: string;
+}
+
+export interface LockedPlayer {
+  team: string | null;
+  who: features.TerminalPlayer;
 }
 
 export interface TerminalSentResp {
@@ -6317,11 +6343,11 @@ export interface TerminalMovePlayer {
 }
 
 /**
- * `data`: the terminal's layout of the week (`TeamWeek`: its days, both sides' totals, each player's
- * cells), what `ls` prints.
+ * `data`: the terminal's layout of the week (its days, both sides' totals, each player's cells), what
+ * `ls` prints.
  */
 export interface TerminalWeekResp {
-  data: { [key: string]: unknown } | null;
+  data: features.TeamWeek | null;
   error_code: string | null;
   message: string;
   status: ApiStatus;
@@ -7538,13 +7564,13 @@ export interface SampleDeskResp {
 /** A real desk reads these from their own routes. */
 export interface SampleDeskData {
   /**
-   * Each day's lineup as ESPN holds it (`LineupState`), for the writes; null when they are the ones
-   * the browser said it holds
+   * Each day's lineup as ESPN holds it, for the writes; null when they are the ones the browser said
+   * it holds
    */
-  boards: ({ [key: string]: unknown } | null)[] | null;
+  boards: (LineupState | null)[] | null;
   boards_id: string;
   /** Everything the desk draws, with the choices the press leaves */
-  desk: { [key: string]: unknown };
+  desk: Omit<features.DeskView, "ms">;
   lanes: StreamLaneListData;
   /** How old tonight's box scores were when read */
   live_age_ms: number | null;
@@ -7623,13 +7649,24 @@ export interface SampleTerminalPlanResp {
 }
 
 export interface SampleTerminalPlanData {
-  /** What the write does, as the shell prints it (`Plan`), without an id: the sample keeps no plans */
-  plan: { [key: string]: unknown };
-  /**
-   * What a `y` adds to `sent`: a lineup, lineups, roster, pickup, cancel_pickup, protect or unprotect
-   * send
-   */
-  sent: { [key: string]: unknown };
+  /** What the write does, as the shell prints it. It has no id: the sample keeps no plans */
+  plan: features.WritePlan | LockPlan;
+  /** What a `y` adds to `sent` */
+  sent: SentCancel | SentLineup | SentLineups | SentPickup | SentProtect | SentRoster;
+}
+
+/**
+ * What the roster lock does, set on a player or lifted, as the shell prints it. The features service
+ * has no part in it.
+ */
+export interface LockPlan {
+  /** Whom it is about */
+  add: LockedPlayer;
+  /** What protecting him calls off, a line each: the pickup of A Free Agent on Thu 12/24 */
+  cancels: string[];
+  kind: "protect" | "unprotect";
+  /** The fantasy team's name */
+  team: string;
 }
 
 export interface SampleTerminalWeekReq {
@@ -8116,6 +8153,7 @@ export interface components {
     "WeekLeave": WeekLeave;
     "WeekIncoming": WeekIncoming;
     "TeamWeekResp": TeamWeekResp;
+    "TeamWeekData": TeamWeekData;
     "TerminalReadResp": TerminalReadResp;
     "TerminalLogResp": TerminalLogResp;
     "TerminalLog": TerminalLog;
@@ -8138,6 +8176,9 @@ export interface components {
     "OpSwap": OpSwap;
     "TerminalPlanResp": TerminalPlanResp;
     "TerminalPlanData": TerminalPlanData;
+    "KeptWritePlan": KeptWritePlan;
+    "KeptLockPlan": KeptLockPlan;
+    "LockedPlayer": LockedPlayer;
     "TerminalSentResp": TerminalSentResp;
     "TerminalSent": TerminalSent;
     "TerminalTodayResp": TerminalTodayResp;
@@ -8252,6 +8293,7 @@ export interface components {
     "SampleTerminalPlanReq": SampleTerminalPlanReq;
     "SampleTerminalPlanResp": SampleTerminalPlanResp;
     "SampleTerminalPlanData": SampleTerminalPlanData;
+    "LockPlan": LockPlan;
     "SampleTerminalWeekReq": SampleTerminalWeekReq;
     "SampleReadReq": SampleReadReq;
   };

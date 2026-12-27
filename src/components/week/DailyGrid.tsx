@@ -17,15 +17,8 @@ import {
 } from "@dnd-kit/core";
 import { Lock, Pin, Shield, X } from "lucide-react";
 import { slotName } from "@/lib/lineup-editor";
-import {
-  healthOf,
-  menuSeated,
-  type GridCell,
-  type Seat,
-  type SlotRowDef,
-  type StatLine,
-  type WeekGrid as Grid,
-} from "@/lib/week-grid";
+import { healthOf, menuSeated } from "@/lib/week-grid";
+import type { GridCell, Seat, SlotRowDef, StatLine, WeekGrid as Grid } from "@/types/week-desk";
 import type { PickupView } from "@/lib/pickups";
 import { daySpan, holdDays, holdTag, pinTitle, pinsByDay, rowHolds } from "@/lib/steering";
 import type { TeamHold } from "@/types/team-hold";

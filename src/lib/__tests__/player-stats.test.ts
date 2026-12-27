@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { opponentAsPlayer, weekSummary } from "../player-stats";
-import type { DayGame, SourcePlayer, WeekDay } from "../week-grid";
+import type { DayGame, SourcePlayer, WeekDay } from "@/types/week-desk";
 
 const days: WeekDay[] = ["Mon", "Tue", "Wed", "Thu", "Fri"].map((dow, index) => ({
   index,
@@ -26,6 +26,7 @@ const player = (games: Array<DayGame | null>, avg = 30): SourcePlayer => ({
   team: "DEN",
   nbaId: 100,
   avg,
+  season: null,
   injury: null,
   eligible: [],
   games,
@@ -59,14 +60,15 @@ describe("weekSummary", () => {
 });
 
 describe("opponentAsPlayer", () => {
-  test("keeps his games and fills what the opponent's roster leaves out", () => {
+  test("keeps his games and has no lineup slots of yours", () => {
     const games = [null, game()];
-    expect(opponentAsPlayer({ id: 7, name: "O Seven", avg: 25, active: true, games })).toEqual({
+    expect(opponentAsPlayer({ id: 7, name: "O Seven", team: "", nbaId: null, avg: 25, slot: "BE", active: true, injury: null, games })).toEqual({
       id: 7,
       name: "O Seven",
       team: "",
       nbaId: null,
       avg: 25,
+      season: null,
       injury: null,
       eligible: [],
       games,
@@ -75,7 +77,7 @@ describe("opponentAsPlayer", () => {
 
   test("carries his team, nba.com id and injury through (the pane fetches by the id)", () => {
     const games = [game()];
-    const p = opponentAsPlayer({ id: 7, name: "O Seven", team: "BOS", nbaId: 1629000, injury: "OUT", avg: 25, active: true, games });
+    const p = opponentAsPlayer({ id: 7, name: "O Seven", team: "BOS", nbaId: 1629000, injury: "OUT", avg: 25, slot: "C", active: true, games });
     expect(p).toMatchObject({ team: "BOS", nbaId: 1629000, injury: "OUT", games });
   });
 });

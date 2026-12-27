@@ -9,28 +9,12 @@
  * the type check. How a call is made is here, once: the generated functions are all `caller`'s.
  */
 import { API_BASE } from "@/endpoints";
-import type { MacroAnswer, Plan, TeamWeek } from "@/lib/terminal-data";
 import type { routes } from "@/types/generated/api";
-import type { SampleDeskData, SampleSent, WeekDeskData, WeekMarketData } from "@/types/week-desk";
 import { fetchJson, nullOn404, unwrap, type Envelope, type FetchJsonOptions, type GetTokenFn, type HttpMethod } from "./http";
 
 export type Route = keyof routes;
 
-/** Answers the backend passes on from Rust without knowing their fields, so its types don't have them: written by hand. */
-interface PassedOn {
-  "POST /v1/internal/teams/{team_id}/desk": WeekDeskData;
-  "POST /v1/internal/teams/{team_id}/desk/market": WeekMarketData;
-  "POST /v1/week/sample/desk": SampleDeskData;
-  "POST /v1/week/sample/desk/market": WeekMarketData;
-  "GET /v1/internal/terminal/{team_id}/week": TeamWeek;
-  "POST /v1/week/sample/terminal/week": TeamWeek;
-  "GET /v1/internal/terminal/{team_id}/macros/{name}": MacroAnswer;
-  "POST /v1/week/sample/terminal/macros/{name}": MacroAnswer;
-  "POST /v1/internal/terminal/{team_id}/plans": { plan: Plan };
-  "POST /v1/week/sample/terminal/plans": { plan: Omit<Plan, "id">; sent: SampleSent };
-}
-type AnswerOf<R extends Route> = R extends keyof PassedOn ? Omit<routes[R]["answers"], "data"> & { data: PassedOn[R] | null } : routes[R]["answers"];
-type DataOf<R extends Route> = AnswerOf<R> extends { data: infer D } ? NonNullable<D> : never;
+type DataOf<R extends Route> = routes[R]["answers"] extends { data: infer D } ? NonNullable<D> : never;
 
 /** `Of` under `Name`: refused where the route has none, and optional where all of it is. */
 type Part<Name extends string, Of> = [Of] extends [undefined] ? { [N in Name]?: undefined }
@@ -95,7 +79,7 @@ export interface Caller<R extends Route> {
   /** Its `data`, with null for a thing that doesn't exist (a 404) or has nothing to show. */
   orNull(what: Ask<R>): Promise<DataOf<R> | null>;
   /** The whole answer, for one that is read with its `message` or more beside `data`. */
-  whole(what: Ask<R>): Promise<AnswerOf<R>>;
+  whole(what: Ask<R>): Promise<routes[R]["answers"]>;
   /** Its address, for a call that is made elsewhere. */
   url(path: routes[R]["path"], query?: Query<routes[R]["query"]>): string;
 }

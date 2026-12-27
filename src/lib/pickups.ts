@@ -9,7 +9,7 @@
  */
 import type { ScheduledPickup, ScheduledPickupList } from "@/types/scheduled-pickup";
 import { SCHEDULED_PICKUP_NOT_PENDING, dataString, toApiError, userMessage } from "./api-error";
-import type { WeekDay } from "./week-grid";
+import type { WeekDay } from "@/types/week-desk";
 
 export interface PickupView {
   id: number;

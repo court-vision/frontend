@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { addsRoom, addsSummary, type MatchupAdds } from "../matchup-adds";
+import type { MatchupAdds } from "@/types/week-desk";
+import { addsSummary } from "../matchup-adds";
 
 /** The count as the server sends it: 3 of 7 used, one for each of seven game days. */
 function adds(over: Partial<MatchupAdds> = {}): MatchupAdds {
@@ -14,6 +15,7 @@ function adds(over: Partial<MatchupAdds> = {}): MatchupAdds {
     scheduled: 0,
     staged: 0,
     left: 4,
+    room: 4,
     seasonLeft: null,
     seasonUsed: 21,
     seasonLimit: null,
@@ -24,17 +26,8 @@ function adds(over: Partial<MatchupAdds> = {}): MatchupAdds {
 const range = (a: string, b: string) => `${a}..${b}`;
 
 describe("the matchup's adds", () => {
-  test("what is left, the tighter of the matchup's room and the season's", () => {
-    expect(addsRoom(adds())).toBe(4);
-    expect(addsRoom(adds({ left: 0 }))).toBe(0);
-    expect(addsRoom(adds({ left: 3, seasonLeft: 2, seasonLimit: 25 }))).toBe(2);
-    // With no matchup limit at all, the season's room is what's left.
-    expect(addsRoom(adds({ kind: "none", total: null, left: null, seasonLeft: 19, seasonLimit: 40 }))).toBe(19);
-  });
-
-  test("a total not counted yet promises nothing, whatever the season's room", () => {
+  test("a total not counted yet is said to be, and the season's room beside it", () => {
     const uncounted = adds({ kind: "uncounted", total: null, gameDays: null, left: null, seasonLeft: 19, seasonLimit: 40 });
-    expect(addsRoom(uncounted)).toBeNull();
     expect(addsSummary(uncounted, range)).toContain("total isn't counted yet");
     expect(addsSummary(uncounted, range)).toContain("Season: 21 of 40 used, 19 left");
   });

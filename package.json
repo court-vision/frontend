@@ -50,7 +50,7 @@
     "postcss": "^8.4.38",
     "tailwindcss": "^3.4.3",
     "typescript": "^5",
-    "typestry": "https://github.com/court-vision/typestry/archive/b26e996f7d0a8d1cc06ed2fdfadae4a958d8bde5.tar.gz"
+    "typestry": "https://github.com/court-vision/typestry/archive/fb13e5ab1a0d4fa5305dc994286e5acba28adca3.tar.gz"
   },
   "trustedDependencies": [
     "@sentry/cli"

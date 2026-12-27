@@ -13,7 +13,8 @@ import {
   type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { menuSeated, type SlotRowDef, type WeekGrid as Grid } from "@/lib/week-grid";
+import { menuSeated } from "@/lib/week-grid";
+import type { SlotRowDef, WeekGrid as Grid } from "@/types/week-desk";
 import type { PickupView } from "@/lib/pickups";
 import type { TeamHold } from "@/types/team-hold";
 import { pinsByDay, rowHolds } from "@/lib/steering";

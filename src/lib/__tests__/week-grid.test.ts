@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { healthOf, menuSeated, type Seat, type WeekGrid } from "../week-grid";
+import { healthOf, menuSeated } from "../week-grid";
+import type { Seat, WeekGrid } from "@/types/week-desk";
 
 describe("healthOf", () => {
   test("active is green, day-to-day yellow, out and suspended red", () => {
