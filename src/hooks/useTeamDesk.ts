@@ -1,6 +1,11 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
-import { ask } from "@/lib/api";
+import {
+  getTeamLeagueProjections,
+  getTeamLeagueTrades,
+  getTeamLeagueValues,
+  getTeamStreamingLine,
+} from "@/lib/generated/calls";
 import type { LeagueProjectionData, LeagueTradesData, LeagueValuesData, StreamingLineData, ValueWindowKey } from "@/types/team-desk";
 
 export const teamDeskKeys = {
@@ -29,7 +34,7 @@ export function useLeagueProjectionsQuery(teamId: number | null, enabled = true)
   const { getToken, isSignedIn } = useAuth();
   return useQuery<LeagueProjectionData>({
     queryKey: teamDeskKeys.projections(teamId!),
-    queryFn: ({ signal }) => ask("GET /v1/internal/teams/{team_id}/league/projections", { getToken, signal, path: { team_id: teamId! } }),
+    queryFn: ({ signal }) => getTeamLeagueProjections({ getToken, signal, path: { team_id: teamId! } }),
     enabled: enabled && !!teamId && isSignedIn === true,
     staleTime: 5 * 60_000,
     gcTime: KEEP_MS,
@@ -42,8 +47,7 @@ export function useLeagueValuesQuery(teamId: number | null, window: ValueWindowK
   const { getToken, isSignedIn } = useAuth();
   return useQuery<LeagueValuesData>({
     queryKey: teamDeskKeys.values(teamId!, window),
-    queryFn: ({ signal }) =>
-      ask("GET /v1/internal/teams/{team_id}/league/values", { getToken, signal, path: { team_id: teamId! }, query: { window } }),
+    queryFn: ({ signal }) => getTeamLeagueValues({ getToken, signal, path: { team_id: teamId! }, query: { window } }),
     enabled: enabled && !!teamId && isSignedIn === true,
     staleTime: KEEP_MS,
     gcTime: KEEP_MS,
@@ -57,12 +61,7 @@ export function useStreamingLineQuery(teamId: number | null, window: ValueWindow
   return useQuery<StreamingLineData>({
     queryKey: teamDeskKeys.line(teamId!, window!),
     queryFn: ({ signal }) =>
-      ask("GET /v1/internal/teams/{team_id}/league/streaming-line", {
-        getToken,
-        signal,
-        path: { team_id: teamId! },
-        query: { window: window! },
-      }),
+      getTeamStreamingLine({ getToken, signal, path: { team_id: teamId! }, query: { window: window! } }),
     enabled: enabled && !!teamId && !!window && isSignedIn === true,
     staleTime: KEEP_MS,
     gcTime: KEEP_MS,
@@ -77,7 +76,7 @@ export function useLeagueTradesQuery(teamId: number | null, window: ValueWindowK
   return useQuery<LeagueTradesData>({
     queryKey: teamDeskKeys.trades(teamId!, window, partner),
     queryFn: ({ signal }) =>
-      ask("GET /v1/internal/teams/{team_id}/league/trades", { getToken, signal, path: { team_id: teamId! }, query: { window, partner } }),
+      getTeamLeagueTrades({ getToken, signal, path: { team_id: teamId! }, query: { window, partner } }),
     enabled: enabled && !!teamId && isSignedIn === true,
     staleTime: KEEP_MS,
     gcTime: KEEP_MS,

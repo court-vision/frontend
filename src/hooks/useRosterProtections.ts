@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
-import { ask, call } from "@/lib/api";
+import { listProtections, protectPlayer, unprotectPlayer } from "@/lib/generated/calls";
 import { userMessage } from "@/lib/api-error";
 import { unwrapWithMessage } from "@/lib/http";
 import { lineupKeys } from "@/hooks/useLineupEditor";
@@ -27,7 +27,7 @@ export function useRosterProtectionsQuery(teamId: number | null): { data: Roster
   const { getToken, isSignedIn } = useAuth();
   const query = useQuery<RosterProtections>({
     queryKey: protectionKeys.team(teamId!),
-    queryFn: ({ signal }) => ask("GET /v1/internal/teams/{team_id}/protections", { getToken, signal, path: { team_id: teamId! } }, EMPTY),
+    queryFn: ({ signal }) => listProtections({ getToken, signal, path: { team_id: teamId! } }, EMPTY),
     enabled: !!teamId && isSignedIn === true,
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: true,
@@ -62,9 +62,8 @@ export function useSetProtectionMutation(teamId: number) {
   return useMutation<{ data: RosterProtections; message: string }, Error, { playerId: number; on: boolean }>({
     mutationKey: ["rosterProtections", "set", teamId],
     mutationFn: async ({ playerId, on }) => {
-      const path = { team_id: teamId, player_id: playerId };
-      const how = on ? "PUT" : "DELETE";
-      return unwrapWithMessage(await call(`${how} /v1/internal/teams/{team_id}/protections/{player_id}`, { getToken, path }), EMPTY);
+      const player = { getToken, path: { team_id: teamId, player_id: playerId } };
+      return unwrapWithMessage(await (on ? protectPlayer : unprotectPlayer).whole(player), EMPTY);
     },
     meta: { toast: false },
     onSuccess: async ({ data: protections, message }, { on }) => {

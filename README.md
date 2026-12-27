@@ -46,11 +46,11 @@ bun run build
 
 - `src/app/(desk)/`: a page per desk. `src/components/<desk>/` holds what it draws
 - `src/components/desk/`: what the desks share: the frame, the bar, dialogs, the command palette, the terminal pane, and `desk.module.css` with the themes' tokens. Components are styled with CSS modules and those tokens; Tailwind is there only for its reset
-- `src/lib/api.ts`: the client for the backend's API. The base URLs are in `src/endpoints.tsx`
+- `src/lib/generated/calls.ts`: a function for every route of the backend's API (`listHolds`, `getPlayerStatus`), which the hooks import and call. How a call is made is in `src/lib/api.ts`, and the base URLs in `src/endpoints.tsx`
 - `src/hooks/`: TanStack Query hooks, one file per subject
 - `src/stores/`: Zustand stores: the selected team, the draft room's view, and other state that lives in the browser
 - `src/lib/`: the logic without React, with its tests in `src/lib/__tests__/`
-- `src/types/generated/api.ts`: the backend's types. Never edit it: `bun run generate:api` writes it from the backend checkout beside this one
+- `src/types/generated/api.ts`: the backend's types. Never edit it or `calls.ts`: `bun run generate:api` writes both from the backend checkout beside this one
 
 The app talks only to the backend (`https://api.courtvision.dev`) and, for live box scores and plays, to the live wire. A route under `/v1/internal/` needs the user's Clerk token.
 

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { find } from "@/lib/api";
+import { getTeamLiveGame, getTeamRoster, getTeamStats } from "@/lib/generated/calls";
 import type { NBATeamStatsData, NBATeamRosterData } from "@/types/nba-team";
 import type { NBATeamLiveGameData } from "@/types/games";
 
@@ -13,7 +13,7 @@ export const nbaTeamKeys = {
 export function useNBATeamStatsQuery(abbrev: string | null) {
   return useQuery<NBATeamStatsData | null>({
     queryKey: nbaTeamKeys.stats(abbrev!),
-    queryFn: () => find("GET /v1/teams/{team_abbrev}/stats", { path: { team_abbrev: abbrev! } }),
+    queryFn: () => getTeamStats.orNull({ path: { team_abbrev: abbrev! } }),
     enabled: !!abbrev,
     staleTime: 1000 * 60 * 30, // 30 minutes — stats update post-game
   });
@@ -22,7 +22,7 @@ export function useNBATeamStatsQuery(abbrev: string | null) {
 export function useNBATeamRosterQuery(abbrev: string | null) {
   return useQuery<NBATeamRosterData | null>({
     queryKey: nbaTeamKeys.roster(abbrev!),
-    queryFn: () => find("GET /v1/teams/{team_abbrev}/roster", { path: { team_abbrev: abbrev! } }),
+    queryFn: () => getTeamRoster.orNull({ path: { team_abbrev: abbrev! } }),
     enabled: !!abbrev,
     staleTime: 1000 * 60 * 30, // 30 minutes
   });
@@ -31,7 +31,7 @@ export function useNBATeamRosterQuery(abbrev: string | null) {
 export function useNBATeamLiveGameQuery(abbrev: string | null) {
   return useQuery<NBATeamLiveGameData | null>({
     queryKey: nbaTeamKeys.liveGame(abbrev!),
-    queryFn: ({ signal }) => find("GET /v1/teams/{team_abbrev}/live-game", { signal, path: { team_abbrev: abbrev! } }),
+    queryFn: ({ signal }) => getTeamLiveGame.orNull({ signal, path: { team_abbrev: abbrev! } }),
     enabled: !!abbrev,
     staleTime: 0,
     // Not on the 15 s beat (`liveReadMs`): the server asks the NBA for this game's box score on every read.

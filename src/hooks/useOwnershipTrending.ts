@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { find } from "@/lib/api";
+import { getOwnershipTrending } from "@/lib/generated/calls";
 import type { OwnershipTrendingParams } from "@/types/ownership";
 
 // Query keys
@@ -13,7 +13,7 @@ export const ownershipKeys = {
 export function useOwnershipTrendingQuery(params: OwnershipTrendingParams = {}) {
   return useQuery({
     queryKey: ownershipKeys.trending(params),
-    queryFn: () => find("GET /v1/ownership/trending", { query: params }),
+    queryFn: () => getOwnershipTrending.orNull({ query: params }),
     staleTime: 1000 * 60 * 5, // 5 minutes - ownership changes throughout the day
   });
 }

@@ -17,7 +17,24 @@ import { invalidateProtected, protectionKeys } from "@/hooks/useRosterProtection
 import { invalidateRoster, pickupKeys } from "@/hooks/useScheduledPickups";
 import { teamDeskKeys } from "@/hooks/useTeamDesk";
 import { overviewKeys } from "@/hooks/useTeamsOverview";
-import { ask, call, find } from "@/lib/api";
+import {
+  createConversation,
+  deleteTerminalPlan,
+  getGame,
+  getGamePlays,
+  getGamesOnDate,
+  getTeamLiveGame,
+  getTeamSchedule,
+  getTeamsOverview,
+  getTerminalMacro,
+  getTerminalWeek,
+  postSampleTerminalMacro,
+  postSampleTerminalPlan,
+  postSampleTerminalWeek,
+  postTerminalPlan,
+  postTerminalSend,
+  searchPlayers,
+} from "@/lib/generated/calls";
 import { toApiError, userMessage } from "@/lib/api-error";
 import { StreamCut, streamTurn } from "@/lib/ai-stream";
 import { catchUp, catchUpDelays } from "@/lib/catch-up-reads";
@@ -153,20 +170,20 @@ async function perform(kind: string, a: Record<string, unknown>, deps: HostDeps)
       plans.delete(planId);
       if (kept && !kept.sample) {
         const path = { team_id: kept.teamId, plan_id: planId };
-        void call("DELETE /v1/internal/terminal/{team_id}/plans/{plan_id}", { getToken, path }).catch(() => {});
+        void deleteTerminalPlan.whole({ getToken, path }).catch(() => {});
       }
       return null;
     }
     case "terminal":
       return terminalRead(a, deps);
     case "overview":
-      return (await ask("GET /v1/internal/teams/overview", { getToken })).teams;
+      return (await getTeamsOverview({ getToken })).teams;
     case "stats":
       return a.nbaId != null ? readPlayerStats(a.nbaId as number, "nba") : readPlayerStats(a.espnId as number, "espn");
     case "search":
-      return (await ask("GET /v1/players/search", { query: { q: a.q as string, limit: (a.limit as number | undefined) ?? 12 } })).players;
+      return (await searchPlayers({ query: { q: a.q as string, limit: (a.limit as number | undefined) ?? 12 } })).players;
     case "dime_new":
-      return { id: (await ask("POST /v1/internal/ai/conversations", { getToken, body: { team_id: a.teamId as number | null } })).id };
+      return { id: (await createConversation({ getToken, body: { team_id: a.teamId as number | null } })).id };
     case "dime_turn":
       return dimeTurn(a, deps);
     case "dime_stop":
@@ -182,15 +199,15 @@ async function perform(kind: string, a: Record<string, unknown>, deps: HostDeps)
       return null;
     }
     case "games":
-      return find("GET /v1/games/{game_date}", { path: { game_date: (a.date as string | null) ?? getTodayDate() } });
+      return getGamesOnDate.orNull({ path: { game_date: (a.date as string | null) ?? getTodayDate() } });
     case "team_games":
-      return find("GET /v1/teams/{team_abbrev}/schedule", { path: { team_abbrev: a.team as string }, query: { limit: WHOLE_SEASON } });
+      return getTeamSchedule.orNull({ path: { team_abbrev: a.team as string }, query: { limit: WHOLE_SEASON } });
     case "game_detail":
-      return find("GET /v1/games/{game_date}/{game_id}", { path: { game_date: a.date as string, game_id: a.gameId as string } });
+      return getGame.orNull({ path: { game_date: a.date as string, game_id: a.gameId as string } });
     case "team_live":
-      return find("GET /v1/teams/{team_abbrev}/live-game", { path: { team_abbrev: a.team as string } });
+      return getTeamLiveGame.orNull({ path: { team_abbrev: a.team as string } });
     case "game_plays":
-      return find("GET /v1/games/{game_date}/{game_id}/plays", { path: { game_date: a.date as string, game_id: a.gameId as string } });
+      return getGamePlays.orNull({ path: { game_date: a.date as string, game_id: a.gameId as string } });
     case "plays":
       return pushed(a, deps, { games: a.games as string[], sheet: a.sheet === true }, "plays aren't pushed here");
     case "live":
@@ -252,10 +269,10 @@ function refusedAsked(e: unknown): never {
 async function readWeek(teamId: number, market: boolean, deps: HostDeps): Promise<TeamWeek | { teamId: number; failed: string }> {
   const tz = viewerZone();
   let found: TeamWeek;
-  if (deps.demo) found = await ask("POST /v1/week/sample/terminal/week", { body: { tz, market, sent: await demoSent() } });
+  if (deps.demo) found = await postSampleTerminalWeek({ body: { tz, market, sent: await demoSent() } });
   else {
     const given = { getToken: deps.getToken, path: { team_id: teamId }, query: { tz, market } };
-    const answer = await call("GET /v1/internal/terminal/{team_id}/week", given).catch(refusedAsked);
+    const answer = await getTerminalWeek.whole(given).catch(refusedAsked);
     if (answer.data == null) return { teamId, failed: answer.message || "this team has no matchup week under way" };
     found = answer.data;
   }
@@ -273,10 +290,10 @@ async function macro(a: Record<string, unknown>, deps: HostDeps): Promise<MacroA
   let picks: MacroAnswer;
   if (deps.demo) {
     const body = { ...asked, sent: await demoSent() };
-    picks = await ask("POST /v1/week/sample/terminal/macros/{name}", { path: { name }, body }).catch(refusedAsked);
+    picks = await postSampleTerminalMacro({ path: { name }, body }).catch(refusedAsked);
   } else {
     const given = { getToken: deps.getToken, path: { team_id: teamId, name }, query: asked };
-    const answer = await call("GET /v1/internal/terminal/{team_id}/macros/{name}", given).catch(refusedAsked);
+    const answer = await getTerminalMacro.whole(given).catch(refusedAsked);
     picks = whyNot(answer, `${a.word as string} needs a team's week`);
   }
   if ("error" in picks) return refuse(picks.error);
@@ -291,7 +308,7 @@ function keep(planId: number, kept: Kept): void {
 
 /** What a write would do on the demo team's week as it is now, and the send that makes it. */
 async function planSample(asked: PlanAsk) {
-  return ask("POST /v1/week/sample/terminal/plans", { body: { ...asked, sent: await demoSent() } });
+  return postSampleTerminalPlan({ body: { ...asked, sent: await demoSent() } });
 }
 
 /** What a write would do on the prompt's day: the server keeps it for the send, the demo's is kept here. */
@@ -308,7 +325,7 @@ async function plan(a: Record<string, unknown>, deps: HostDeps): Promise<{ plan:
     return { plan: { ...planned.plan, id: planId } };
   }
   const given = { getToken: deps.getToken, path: { team_id: teamId }, body: { day, op, tz: viewerZone() } };
-  const answer = await call("POST /v1/internal/terminal/{team_id}/plans", given).catch(refusedAsked);
+  const answer = await postTerminalPlan.whole(given).catch(refusedAsked);
   const planned = whyNot(answer, "this team has no matchup week under way");
   keep(planned.plan.id, { ...leaving(teamId, planned.plan), chip: op.kind === "chip" });
   return planned;
@@ -349,7 +366,7 @@ async function send(a: Record<string, unknown>, deps: HostDeps): Promise<Sent> {
   let sent: Sent;
   try {
     const path = { team_id: teamId, plan_id: planId };
-    sent = await ask("POST /v1/internal/terminal/{team_id}/plans/{plan_id}/send", { getToken: deps.getToken, path });
+    sent = await postTerminalSend({ getToken: deps.getToken, path });
   } catch (e) {
     if (kept.chip) chipRead(deps);
     const err = toApiError(e);
