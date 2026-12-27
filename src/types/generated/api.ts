@@ -3,6 +3,7 @@
 /** The contract of the Court Vision API. Fantasy basketball analytics and insights */
 
 import type * as features from "typestry/features";
+import type * as sqlmate from "typestry/sqlmate";
 
 /** Standard API response statuses */
 export type ApiStatus =
@@ -9756,8 +9757,8 @@ export interface routes {
     path: undefined;
     query: undefined;
     security: "HTTPBearer";
-    takes: { [key: string]: unknown };
-    answers: unknown;
+    takes: sqlmate.DeleteTableRequest;
+    answers: sqlmate.DeleteTableResponse;
   };
   "GET /v1/internal/sqlmate/users/get_table_data": {
     path: undefined;
@@ -9766,21 +9767,21 @@ export interface routes {
     };
     security: "HTTPBearer";
     takes: undefined;
-    answers: unknown;
+    answers: sqlmate.GetTableDataResponse;
   };
   "GET /v1/internal/sqlmate/users/get_tables": {
     path: undefined;
     query: undefined;
     security: "HTTPBearer";
     takes: undefined;
-    answers: unknown;
+    answers: sqlmate.GetTablesResponse;
   };
   "POST /v1/internal/sqlmate/users/save_table": {
     path: undefined;
     query: undefined;
     security: "HTTPBearer";
-    takes: { [key: string]: unknown };
-    answers: unknown;
+    takes: sqlmate.SaveTableRequest;
+    answers: sqlmate.SaveTableResponse;
   };
   /** Return breakout streamer candidates for logged-in Court Vision users, and for guests. */
   "GET /v1/internal/streamers/breakout": {
@@ -11136,15 +11137,15 @@ export interface routes {
     path: undefined;
     query: undefined;
     security: undefined;
-    takes: { [key: string]: unknown };
-    answers: unknown;
+    takes: sqlmate.QueryRequest;
+    answers: sqlmate.QueryResponse;
   };
   "GET /v1/sqlmate/schema": {
     path: undefined;
     query: undefined;
     security: undefined;
     takes: undefined;
-    answers: unknown;
+    answers: sqlmate.SchemaTable[];
   };
   /** Returns the live, most recent, or next upcoming game for an NBA team. */
   "GET /v1/teams/{team_abbrev}/live-game": {

@@ -45,7 +45,7 @@ import {
   type Operator,
   type Sort,
 } from "@/lib/sqlmate-query";
-import type { QueryRequest, QueryResponse, SchemaTable, Table, UserTable } from "@/types/sqlmate";
+import type { QueryRequest, QueryResponse, SchemaTable, Table, UserTable } from "typestry/sqlmate";
 import { Block, Code, Skeleton, stamp } from "./blocks";
 import type { QueryModel } from "./useDevModels";
 import { useDevStore } from "./useDevStore";
