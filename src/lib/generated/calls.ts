@@ -1178,6 +1178,9 @@ export const getTerminalPublicGames = /* @__PURE__ */ caller("GET /v1/terminal/g
 /** One player's verdict and latest news items, or without one the league's latest. */
 export const getTerminalPublicNews = /* @__PURE__ */ caller("GET /v1/terminal/news");
 
+/** Keep the browser's timing of earlier requests. An entry that isn't one is dropped. */
+export const saveBrowserTimings = /* @__PURE__ */ caller("POST /v1/timings/browser");
+
 /** What never changes about the sample: its breakouts, each team's games and the finished weeks. */
 export const getSampleWeek = /* @__PURE__ */ caller("GET /v1/week/sample");
 

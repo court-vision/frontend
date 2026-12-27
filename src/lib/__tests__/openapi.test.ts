@@ -22,6 +22,7 @@ const doc: OpenApiDoc = {
   paths: {
     "/": { get: { summary: "Root" } },
     "/health": { get: { summary: "Health" } },
+    "/v1/timings/browser": { post: { tags: ["Timings"], summary: "The browser's beacon" } },
     "/v1/internal/teams/": { get: { tags: ["Teams"], summary: "hidden" } },
     "/v1/players/{player_id}/stats": {
       get: {
@@ -83,7 +84,7 @@ const doc: OpenApiDoc = {
 };
 
 describe("publicOps", () => {
-  test("keeps the public routes, drops internal, root and ping, orders tags", () => {
+  test("keeps the public routes, drops internal, root and the beacon, orders tags", () => {
     const ops = publicOps(doc);
     expect(ops.map((o) => o.id)).toEqual([
       "get:/v1/players/{player_id}/stats",

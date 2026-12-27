@@ -93,7 +93,8 @@ const METHODS: Method[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 /** The order the reference lists tags in; anything else follows alphabetically. */
 const TAG_ORDER = ["Players", "Rankings", "Teams", "Games", "Schedule", "Live", "Ownership", "Analytics", "SQLMate", "Meta"];
 
-const HIDDEN_PATHS = new Set(["/", "/ping"]);
+/** Not for anybody else to call: what the host checks, and the browser's own beacon. */
+const HIDDEN_PATHS = new Set(["/", "/ping", "/v1/timings/browser"]);
 
 export function opId(method: string, path: string): string {
   return `${method.toLowerCase()}:${path}`;
