@@ -16,6 +16,13 @@ describe("why nothing staged can be sent", () => {
     expect(sendBlock("no_credentials", null).door?.href).toBe("/account");
   });
 
+  test("a reason the user has to settle in Account is read only, with the way there", () => {
+    for (const reason of ["not_team_owner", "team_id_unresolved"] as const) {
+      expect(isReadOnly(reason)).toBe(true);
+      expect(sendBlock(reason, 5)).toMatchObject({ title: "Read only", door: { label: "Open Account", href: "/account?t=5" } });
+    }
+  });
+
   test("every reason says its own sentence, never the stand-in for one nobody knows", () => {
     const unknown = sendBlock(null, 5).why;
     for (const reason of Object.keys(WRITE_BLOCKED_COPY) as WriteBlockedReason[]) {

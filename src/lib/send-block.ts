@@ -21,6 +21,7 @@ export const GUEST_BLOCK: SendBlock = {
 const READ_ONLY: ReadonlySet<string> = new Set<WriteBlockedReason>([
   "no_credentials",
   "not_team_owner",
+  "team_id_unresolved",
   "provider_not_supported",
   "provider_read_only",
 ]);
