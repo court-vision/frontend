@@ -1487,19 +1487,40 @@ export interface MoveOutcome {
   add: MoveOutcomePlayer | null;
   date: string;
   drop: MoveOutcomePlayer | null;
-  forecast: { [key: string]: unknown } | null;
+  forecast: MoveForecast | null;
   mine: boolean;
   move_id: number;
   paired: boolean;
   reason: string | null;
   source: "you" | "scheduled" | "lane" | "dime" | "outside";
   team_name: string;
-  windows: { [key: string]: unknown };
+  windows: MoveWindows;
 }
 
 export interface MoveOutcomePlayer {
   name: string | null;
   player_id: number | null;
+}
+
+/** What the proposal the move was sent from projected. Its other fields are the proposal's kind's own. */
+export interface MoveForecast {
+  /** Points, or categories in a category league */
+  change?: number | null;
+  scoring?: string | null;
+}
+
+/**
+ * What a move earned, as the rebuild stored it: the day it counted, the rest of that matchup and two
+ * weeks.
+ */
+export interface MoveWindows extends features.LedgerWindows {
+  /** The last day the added player was still on the team (YYYY-MM-DD) */
+  held_through: string | null;
+  /**
+   * The team's last stored day that the rebuild read: he is still held when `held_through` reached it
+   * (YYYY-MM-DD). Not on a move of a league that was last rebuilt before December 15, 2026
+   */
+  through?: string | null;
 }
 
 /** Body for POST /v1/internal/ai/turns/{turn_id}/comment. */
@@ -2641,12 +2662,7 @@ export interface DimeDraftNote {
   cost_usd: number;
   /** (RFC 3339) */
   created_at: string;
-  /**
-   * pick: pick, picks_until, on_clock, gone_before (the pick `gone` is about), top (three
-   * recommendations: name, position, score, availability, reason...), gone (who won't last), punts,
-   * roster, needs. recap: grade, place, seats, value_over_slot, by_dime. plan: none
-   */
-  facts: { [key: string]: unknown };
+  facts: DimeDraftFacts;
   /** (RFC 3339) */
   finished_at: string | null;
   /** A pick note: the user's overall pick it is about */
@@ -2654,10 +2670,10 @@ export interface DimeDraftNote {
   id: number;
   kind: "plan" | "pick" | "recap";
   /**
-   * Dime's pick (a pick note that is not the seat's): the player it would take at for_pick, which the
-   * board highlights (player_id, name, position, team, reason: one line on why for this roster)
+   * Dime's pick (a pick note that is not the seat's): the player it would take at for_pick, whom the
+   * board highlights
    */
-  pick: { [key: string]: unknown } | null;
+  pick: DimeDraftPick | null;
   /** A plan note: the plan it set */
   plan: string | null;
   /** A plan note: the room's punts it set */
@@ -2674,8 +2690,49 @@ export interface DimeDraftNote {
   seat: boolean;
   state: "running" | "done" | "failed";
   text: string | null;
-  /** A seat note: the pick it recorded (overall_pick, round, player_id, name, position, team, reason) */
-  took: { [key: string]: unknown } | null;
+  /** A seat note: the pick it recorded */
+  took: DimeDraftTook | null;
+}
+
+/**
+ * The numbers the server read for a note. These are a recap's, of the user's seat (all null when it
+ * wasn't in the recap). A pick's are what the board said: pick, picks_until, on_clock, gone_before
+ * (the pick `gone` is about), top (three recommendations), gone (who won't last), punts, roster and
+ * needs. A plan has none.
+ */
+export interface DimeDraftFacts {
+  /** Picks of the user's that Dime made */
+  by_dime?: number | null;
+  complete?: boolean | null;
+  grade?: string | null;
+  place?: number | null;
+  /** Seats in the draft */
+  seats?: number | null;
+  value_over_slot?: number | null;
+}
+
+/** The player Dime chose for the user. */
+export interface DimeDraftPick {
+  name: string;
+  /** NBA id */
+  player_id: number;
+  position: string | null;
+  /** One line on why, for this roster */
+  reason: string;
+  team: string | null;
+}
+
+/** The pick Dime recorded, holding the seat. */
+export interface DimeDraftTook {
+  name: string;
+  overall_pick: number;
+  /** NBA id */
+  player_id: number;
+  position: string | null;
+  /** One line on why, for this roster */
+  reason: string;
+  round: number | null;
+  team: string | null;
 }
 
 export interface DimeDraftSeat {
@@ -5093,9 +5150,9 @@ export interface LeagueGetResp {
 export interface LeagueDetail {
   categories: CategoryDefResp[];
   category_win_mode: "each_category" | "most_categories" | null;
-  draft_settings: { [key: string]: unknown };
+  draft_settings: LeagueDraftSettings;
   id: number;
-  matchup_periods: { [key: string]: unknown };
+  matchup_periods: MatchupPeriods;
   name: string | null;
   point_weights: { [key: string]: number };
   position_limits: { [key: string]: number };
@@ -5109,6 +5166,38 @@ export interface LeagueDetail {
   settings_synced_at: string | null;
   unsupported: string[];
   warnings: string[];
+}
+
+/** ESPN's draft settings as last synced; empty until then, and for a Yahoo league. */
+export interface LeagueDraftSettings {
+  auction_budget?: number | null;
+  /** When it starts, in milliseconds since 1970 */
+  date?: number | null;
+  keeper_count?: number | null;
+  /** ESPN team ids, by their place in the first round */
+  pick_order?: number[];
+  /** Seconds */
+  time_per_selection?: number | null;
+  type?: string | null;
+}
+
+/** The league's weeks as last synced, which say what the provider does; empty until then. */
+export interface MatchupPeriods {
+  /** Yahoo */
+  end_week?: number | null;
+  /** ESPN: matchups before the playoffs. Yahoo: weeks in the season, the playoffs' too */
+  period_count?: number | null;
+  /** ESPN: weeks in a matchup */
+  period_length?: number | null;
+  /** ESPN: a matchup's scoring weeks, by its number */
+  periods?: { [key: string]: number[] };
+  /** ESPN: weeks in a playoff round */
+  playoff_period_length?: number | null;
+  /** Yahoo */
+  playoff_start_week?: number | null;
+  playoff_team_count?: number | null;
+  /** Yahoo */
+  start_week?: number | null;
 }
 
 /**
@@ -7792,6 +7881,8 @@ export interface components {
     "AiTimelineCall": AiTimelineCall;
     "MoveOutcome": MoveOutcome;
     "MoveOutcomePlayer": MoveOutcomePlayer;
+    "MoveForecast": MoveForecast;
+    "MoveWindows": MoveWindows;
     "AiTurnCommentReq": AiTurnCommentReq;
     "AiTurnCommentResp": AiTurnCommentResp;
     "AiTurnCommentData": AiTurnCommentData;
@@ -7857,6 +7948,9 @@ export interface components {
     "DimeDraftRoomResp": DimeDraftRoomResp;
     "DimeDraftRoom": DimeDraftRoom;
     "DimeDraftNote": DimeDraftNote;
+    "DimeDraftFacts": DimeDraftFacts;
+    "DimeDraftPick": DimeDraftPick;
+    "DimeDraftTook": DimeDraftTook;
     "DimeDraftSeat": DimeDraftSeat;
     "DimeDraftRoomReq": DimeDraftRoomReq;
     "DimeDraftChatReq": DimeDraftChatReq;
@@ -8068,6 +8162,8 @@ export interface components {
     "ApplyHoldsReq": ApplyHoldsReq;
     "LeagueGetResp": LeagueGetResp;
     "LeagueDetail": LeagueDetail;
+    "LeagueDraftSettings": LeagueDraftSettings;
+    "MatchupPeriods": MatchupPeriods;
     "LeagueMoveReq": LeagueMoveReq;
     "LeagueMoveTestResp": LeagueMoveTestResp;
     "LeagueMoveTestData": LeagueMoveTestData;
@@ -10566,7 +10662,8 @@ export interface routes {
   };
   /**
    * Handle Yahoo OAuth callback. This endpoint is called by Yahoo after the user authorizes the app.
-   * It exchanges the authorization code for tokens and redirects to the frontend.
+   * It exchanges the authorization code for tokens and redirects to the frontend. Anybody can call it,
+   * so how it went is measured only with a state that we signed.
    */
   "GET /v1/internal/yahoo/callback": {
     path: undefined;

@@ -67,8 +67,7 @@ export const WINDOW_LABELS: Record<MoveWindowName, string> = {
 };
 
 export function windowOf(move: Pick<MoveOutcome, "windows">, name: MoveWindowName): MoveWindow | null {
-  const w = move.windows?.[name];
-  return w && typeof w === "object" ? (w as MoveWindow) : null;
+  return move.windows[name] ?? null;
 }
 
 export function signed(value: number, digits = 1): string {
@@ -86,7 +85,7 @@ export function toneOf(value: number | null | undefined): Tone {
 /** A window in one cell: its net in points, or its categories won and lost; null when it has neither. */
 export function windowResult(w: MoveWindow | null): { text: string; tone: Tone } | null {
   if (!w) return null;
-  if (typeof w.net === "number") return { text: signed(w.net), tone: toneOf(w.net) };
+  if (w.net != null) return { text: signed(w.net), tone: toneOf(w.net) };
   if (w.edge) {
     const won = w.edge.won.length;
     const lost = w.edge.lost.length;
@@ -99,7 +98,7 @@ export function windowResult(w: MoveWindow | null): { text: string; tone: Tone }
 export function sideText(side: MoveSide | null, startedHere = false): string {
   if (!side) return "";
   const games = `${side.games} ${side.games === 1 ? "game" : "games"}`;
-  const pts = typeof side.points === "number" ? `${side.points.toFixed(1)} pts in ` : "";
+  const pts = side.points != null ? `${side.points.toFixed(1)} pts in ` : "";
   const started = startedHere && side.counted_games != null ? `, ${side.counted_games} started here` : "";
   return `${pts}${games}${started}`;
 }
@@ -116,6 +115,5 @@ export function summaryText(s: MoveSourceSummary): string {
 
 /** A Dime proposal's forecast beside its result: the projected change it was sent on. */
 export function forecastChange(move: Pick<MoveOutcome, "forecast">): number | null {
-  const change = move.forecast?.change;
-  return typeof change === "number" ? change : null;
+  return move.forecast?.change ?? null;
 }

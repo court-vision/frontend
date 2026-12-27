@@ -199,7 +199,7 @@ describe("what a check-in did", () => {
   });
 
   test("a sent move's result: the matchup once there is one, else the day", () => {
-    const move = (windows: Record<string, unknown>) => call({ result: { windows } as AiTimelineCall["result"] });
+    const move = (windows: Record<string, unknown>) => call({ result: { windows } as unknown as AiTimelineCall["result"] });
     const day = { start: "2026-11-20", end: "2026-11-20", complete: true, add: null, drop: null, net: 12.5 };
     const matchup = { start: "2026-11-20", end: "2026-11-23", complete: false, add: null, drop: null, net: -3 };
     expect(callResult(move({ day }))).toEqual({ text: "+12.5", tone: "up", window: "day", open: false });
