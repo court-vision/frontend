@@ -39,7 +39,8 @@ import { staleLineup } from "@/lib/lineup-editor";
 import { settleLineupWrites, writeLineupDay, type SentDay } from "@/components/week/lineup-send";
 import type { TrayDay } from "@/components/week/Tray";
 import type { AiConversation, AiProposalChip } from "@/types/ai";
-import { writeBlockedCopy, type LineupState } from "@/types/lineup-editor";
+import type { LineupState } from "@/types/lineup-editor";
+import { sendBlock, type SendBlock } from "@/lib/send-block";
 
 /** A chip's state written into the cached conversation, so its stored turn shows it at once. */
 function patchConversation(c: AiConversation | undefined, patches: ReadonlyMap<number, ChipPatch>): AiConversation | undefined {
@@ -65,7 +66,9 @@ export interface ChipTray {
   /** The tray's columns; empty when nothing is staged. */
   days: TrayDay[];
   /** Why nothing can be sent (the team's roster writes are blocked, or its board can't be read). */
-  blocked: string | null;
+  blocked: SendBlock | null;
+  /** The board is still being read: sending waits for it. */
+  waiting: string | null;
   sendingDay: number | null;
   busy: boolean;
   stage: (chip: AiProposalChip) => void;
@@ -391,18 +394,17 @@ export function useChipTray(conversationId: number | null): ChipTray {
   const days = useMemo(() => trayDaysOf(staged, now), [staged, now]);
   const stagedIds = useMemo(() => new Set(staged.map((x) => x.chip.proposal_id)), [staged]);
   const b = board.data;
-  const blocked =
-    teamId == null
+  const waiting = teamId != null && !board.isError && b === undefined ? "Reading your roster…" : null;
+  const blocked: SendBlock | null =
+    teamId == null || waiting
       ? null
       : board.isError
-        ? "Your roster couldn't be read"
-        : b === undefined
-          ? "Reading your roster…"
-          : b === null
-            ? "This team has no ESPN board to write to"
-            : b.can_write
-              ? null
-              : writeBlockedCopy(b.write_blocked_reason);
+        ? { title: "Can't send now", why: "Your roster couldn't be read from ESPN.", door: null }
+        : !b
+          ? sendBlock("provider_not_supported", teamId)
+          : b.can_write
+            ? null
+            : sendBlock(b.write_blocked_reason, teamId);
 
   return {
     staged,
@@ -410,6 +412,7 @@ export function useChipTray(conversationId: number | null): ChipTray {
     patches,
     days,
     blocked,
+    waiting,
     sendingDay,
     busy: sendingDay != null,
     stage,

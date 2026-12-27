@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronUp, X } from "lucide-react";
+import Link from "next/link";
+import { Check, ChevronDown, ChevronUp, Lock, X } from "lucide-react";
 import { slotName } from "@/lib/lineup-editor";
+import type { SendBlock } from "@/lib/send-block";
 import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
 import type { MoveRole } from "@/types/week-desk";
 import { shortName, signed } from "./format";
@@ -65,8 +67,10 @@ export interface TrayDay {
 
 interface TrayProps {
   days: TrayDay[];
-  /** Why nothing can be sent (the team's lineup writes are blocked). */
-  blocked: string | null;
+  /** Why nothing here can be sent: said where the slider would be, with the way past it. */
+  blocked: SendBlock | null;
+  /** What sending waits for (the roster is still being read): the slider holds still and says it. */
+  waiting?: string | null;
   /** The day being written right now. */
   sendingDay: number | null;
   onUnstage: (day: number, playerId: number) => void;
@@ -98,7 +102,7 @@ const keyOf = (d: TrayDay) =>
  * end) writes the confirmed days, earliest first, since each day's edit carries
  * into the days after it.
  */
-export function Tray({ days, blocked, sendingDay, onUnstage, onUndrop, onDiscardDay, onDiscardAll, onTiming, onCancelSwap, onSend, onHeight, playerDoor }: TrayProps) {
+export function Tray({ days, blocked, waiting = null, sendingDay, onUnstage, onUndrop, onDiscardDay, onDiscardAll, onTiming, onCancelSwap, onSend, onHeight, playerDoor }: TrayProps) {
   const rootRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = rootRef.current;
@@ -108,7 +112,7 @@ export function Tray({ days, blocked, sendingDay, onUnstage, onUndrop, onDiscard
     return () => ro.disconnect();
   }, [onHeight]);
   const sending = sendingDay != null;
-  const locked = sending || !!blocked;
+  const locked = sending || !!blocked || !!waiting;
   const sendable = useMemo(() => new Set(days.filter((d) => d.problems.length === 0).map((d) => d.day)), [days]);
   // Days ticked by hand (or kept from a slide let go of early), and days the slider has passed.
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
@@ -171,13 +175,13 @@ export function Tray({ days, blocked, sendingDay, onUnstage, onUndrop, onDiscard
           Staged · {what}
           {sending ? <span className={dk.spin} /> : null}
         </button>
-        <span className={dk.sub}>{blocked ?? (confirmedLabel.length ? `${confirmedLabel.join(", ")} confirmed` : "")}</span>
+        <span className={dk.sub}>{blocked?.title ?? waiting ?? (confirmedLabel.length ? `${confirmedLabel.join(", ")} confirmed` : "")}</span>
       </section>
     );
   }
 
   return (
-    <section ref={rootRef} className={s.tray} data-tray aria-label="Staged roster changes">
+    <section ref={rootRef} className={s.tray} data-tray data-blocked={blocked ? true : undefined} aria-label="Staged roster changes">
       <div className={s.trayCols} role="group" aria-label="Days with staged changes">
         {days.map((d) => {
           const ok = sendable.has(d.day);
@@ -359,33 +363,50 @@ export function Tray({ days, blocked, sendingDay, onUnstage, onUndrop, onDiscard
         })}
       </div>
 
-      <SlideToSend
-        stops={days.map((d) => d.day)}
-        anchorOf={(day) => cols.current.get(day)}
-        locked={!!blocked}
-        busy={sending}
-        label={blocked ? blocked : "Slide to confirm each day, then send"}
-        ariaLabel="Confirm days and send"
-        valueNow={confirmed.size}
-        valueMax={days.length + 1}
-        valueText={confirmedLabel.length ? `${confirmedLabel.join(", ")} confirmed` : "No days confirmed"}
-        onPass={(over, latest) => {
-          setPassed(over);
-          reveal(latest);
-        }}
-        onRelease={release}
-        onFinish={finish}
-      />
+      {blocked ? (
+        <div className={s.trayBlocked} role="status">
+          <Lock size={15} aria-hidden />
+          <span className={s.trayBlockedText}>
+            <b>{blocked.title}</b>
+            <span>{blocked.why}</span>
+          </span>
+          {blocked.door ? (
+            <Link href={blocked.door.href} className={`${dk.btn} ${dk.btnSmall} ${dk.btnPrimary}`}>
+              {blocked.door.label}
+            </Link>
+          ) : null}
+        </div>
+      ) : (
+        <SlideToSend
+          stops={days.map((d) => d.day)}
+          anchorOf={(day) => cols.current.get(day)}
+          locked={!!waiting}
+          busy={sending}
+          label={waiting ?? "Slide to confirm each day, then send"}
+          ariaLabel="Confirm days and send"
+          valueNow={confirmed.size}
+          valueMax={days.length + 1}
+          valueText={confirmedLabel.length ? `${confirmedLabel.join(", ")} confirmed` : "No days confirmed"}
+          onPass={(over, latest) => {
+            setPassed(over);
+            reveal(latest);
+          }}
+          onRelease={release}
+          onFinish={finish}
+        />
+      )}
       <div className={s.trayActions}>
-        <button
-          type="button"
-          className={`${dk.btn} ${dk.btnSmall} ${dk.btnPrimary}`}
-          disabled={locked || confirmed.size === 0}
-          onClick={() => void send([...confirmed])}
-          title="Send the days ticked, earliest first: each day's edit carries into later days until one has its own"
-        >
-          {sending ? "Sending…" : confirmed.size === 0 ? "Send" : `Send ${confirmedLabel.join(", ")}`}
-        </button>
+        {blocked ? null : (
+          <button
+            type="button"
+            className={`${dk.btn} ${dk.btnSmall} ${dk.btnPrimary}`}
+            disabled={locked || confirmed.size === 0}
+            onClick={() => void send([...confirmed])}
+            title="Send the days ticked, earliest first: each day's edit carries into later days until one has its own"
+          >
+            {sending ? "Sending…" : confirmed.size === 0 ? "Send" : `Send ${confirmedLabel.join(", ")}`}
+          </button>
+        )}
         <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={onDiscardAll} disabled={sending}>
           Discard all
         </button>

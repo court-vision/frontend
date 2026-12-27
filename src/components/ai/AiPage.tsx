@@ -640,6 +640,7 @@ function AiDesk({ initial, monthUsd, capUsd, model, demo = false }: { initial: A
       <ChipTray
         days={tray.days}
         blocked={tray.blocked}
+        waiting={tray.waiting}
         sendingDay={tray.sendingDay}
         onCancelSwap={tray.cancelSwap}
         onUndrop={tray.undrop}

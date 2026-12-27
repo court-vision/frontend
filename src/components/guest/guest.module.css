@@ -88,11 +88,46 @@
   white-space: nowrap;
 }
 
+/* The bar's word for a guest, and what being one means for every desk: said before a move is staged. */
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.readOnly {
+  padding: 2px 6px;
+  border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent);
+  border-radius: calc(4px * var(--round, 1));
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+  font-family: var(--desk-mono), ui-monospace, monospace;
+  font-size: 10.5px;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--warn);
+}
+
 .menu {
   width: min(280px, calc(100vw - 16px));
 }
 
 @media (max-width: 767.98px) {
+  /* Under one another, so the team's name keeps its room in the bar. */
+  .who {
+    flex-direction: column;
+    gap: 1px;
+    line-height: 1.2;
+  }
+
+  .readOnly {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 9.5px;
+  }
+
   /* Under 16px iOS zooms the page into a field it focuses. */
   .link {
     height: 40px;

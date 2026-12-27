@@ -3197,6 +3197,52 @@ button.marketRow:hover {
   grid-row: 2;
 }
 
+/* Nothing can be sent: why, and the way past it, where the slider would be. */
+.trayBlocked {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 560px;
+  padding: 7px 8px 7px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: calc(8px * var(--round, 1));
+  background: color-mix(in srgb, var(--warn) 9%, var(--bg));
+}
+
+.trayBlocked > svg {
+  flex-shrink: 0;
+  color: var(--warn);
+}
+
+.trayBlocked > a {
+  flex-shrink: 0;
+  text-decoration: none;
+}
+
+.trayBlockedText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+
+.trayBlockedText b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* No day is picked to be sent when none can be. */
+.tray[data-blocked] .trayCheck {
+  display: none;
+}
+
 /* Send, Discard all and the fold, at the bottom right. */
 .trayActions {
   grid-column: 3;
@@ -5068,10 +5114,19 @@ button.marketRow:hover {
     flex-basis: min(300px, calc(100vw - 32px));
   }
 
-  .tray > .slide {
+  .tray > .slide,
+  .trayBlocked {
     grid-column: 1;
     grid-row: 2;
     min-width: 0;
+  }
+
+  .trayBlocked {
+    justify-self: stretch;
+  }
+
+  .trayBlocked > a {
+    margin-left: auto;
   }
 
   .trayActions {

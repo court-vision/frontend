@@ -269,6 +269,10 @@ export interface Tape {
   ties: number;
   firsts: number;
   leagues: number;
+  /** A league's standings are on their way: the next read may have them. */
+  seasonPending: boolean;
+  /** No team here is in a points league, the only kind whose season is read. */
+  noPointsLeague: boolean;
 }
 
 export function tapeOf(data: TeamsOverviewData, now: number): Tape {
@@ -276,6 +280,8 @@ export function tapeOf(data: TeamsOverviewData, now: number): Tape {
     needs: 0, calls: 0, quiet: 0, cantRead: 0, deadlineAt: data.next_deadline_at ? Date.parse(data.next_deadline_at) : null,
     nextLockAt: null, lockSeats: 0, lockPending: false, seats: { total: 0, playing: 0, live: 0, toCome: 0, final: 0 },
     ahead: 0, behind: 0, level: 0, wins: 0, losses: 0, ties: 0, firsts: 0, leagues: 0,
+    seasonPending: data.teams.some((team) => team.season_state === "pending"),
+    noPointsLeague: data.teams.length > 0 && data.teams.every((team) => team.scoring_format === "categories"),
   };
   for (const team of data.teams) {
     t.needs += team.items.filter((i) => i.standing === "needs_you").length;
@@ -314,6 +320,13 @@ export function tapeOf(data: TeamsOverviewData, now: number): Tape {
     }
   }
   return t;
+}
+
+/** Under the Season tile. "Being read" only while a read is on its way: a category league has none coming. */
+export function seasonSay(tape: Tape): string {
+  if (tape.leagues) return tape.firsts ? `${tape.firsts} ${tape.firsts === 1 ? "team" : "teams"} in first place` : "no team in first place";
+  if (tape.seasonPending) return "standings are being read";
+  return tape.noPointsLeague ? "points leagues only for now" : "no standings just now";
 }
 
 // ---- what stands across the teams, most severe first
