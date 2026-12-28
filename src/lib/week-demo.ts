@@ -52,6 +52,12 @@ function gameOn(team: string, day: number): { opp: string; time: string } | null
   return null;
 }
 
+/** When the day's first game starts. */
+function firstTip(day: number): string {
+  const time = SLATE[day].map(([, , tip]) => tip).sort()[0];
+  return new Date(`${DATES[day]}T${time}:00-05:00`).toISOString();
+}
+
 /** Points a player scored on a played day, and today's live state. */
 interface Line {
   mon?: number;
@@ -296,7 +302,7 @@ export function demoTransact(roster: MineSpec[], addId: number | null, dropId: n
 
 /**
  * A pickup the demo team schedules for `day`: first tried at the day before's
- * first tip (7 PM ET here), as the server would have it.
+ * first tip, as the server would have it.
  */
 export function demoScheduledPickup(
   id: number,
@@ -305,7 +311,6 @@ export function demoScheduledPickup(
   day: number,
   now: Date = new Date(`${DATES[TODAY]}T23:30:00Z`)
 ): ScheduledPickup {
-  const firstTip = (date: string) => new Date(`${date}T19:00:00-05:00`).toISOString();
   return {
     id,
     team_id: 1,
@@ -316,8 +321,8 @@ export function demoScheduledPickup(
     detail: null,
     add: { player_id: fa.player_id, name: fa.name, team: fa.team, nba_player_id: fa.nba_player_id ?? null },
     drop: drop ? { player_id: drop.id, name: drop.name, team: drop.team, nba_player_id: drop.nbaId } : null,
-    not_before_at: firstTip(DATES[day - 1]),
-    deadline_at: firstTip(DATES[day]),
+    not_before_at: firstTip(day - 1),
+    deadline_at: firstTip(day),
     next_attempt_at: null,
     attempts: 0,
     audit_id: null,
