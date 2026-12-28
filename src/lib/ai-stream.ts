@@ -15,7 +15,7 @@
  * streams for as long as the agent works (the server bounds it at 150 s).
  */
 import { ApiError } from "./api-error";
-import { CORRELATION_HEADER, type GetTokenFn } from "./http";
+import { CORRELATION_HEADER, deskHeader, type GetTokenFn } from "./http";
 import type { routes } from "@/types/generated/api";
 
 /** An event of the stream, by its name. */
@@ -126,6 +126,7 @@ export async function streamTurn(
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
         ...(correlationId ? { [CORRELATION_HEADER]: correlationId } : {}),
+        ...deskHeader(),
       },
       body: JSON.stringify({ message, build: buildSha(), ...(place ? { place } : {}) }),
       signal,

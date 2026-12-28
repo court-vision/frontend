@@ -51,9 +51,14 @@ export const ALL_DESKS = [...DESKS, DEVELOPER, ACCOUNT] as const;
 
 export type DeskId = (typeof ALL_DESKS)[number]["id"];
 
+/** The desk a path belongs to, whatever is under it (`/draft/12/recap` is the Draft desk's). */
+export function deskOf(pathname: string | null | undefined): DeskId | undefined {
+  if (!pathname) return undefined;
+  return ALL_DESKS.find((d) => pathname === d.href || pathname.startsWith(`${d.href}/`))?.id;
+}
+
 export function isDeskPath(pathname: string | null | undefined): boolean {
-  if (!pathname) return false;
-  return ALL_DESKS.some((d) => pathname === d.href || pathname.startsWith(`${d.href}/`));
+  return deskOf(pathname) !== undefined;
 }
 
 /**

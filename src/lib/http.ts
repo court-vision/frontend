@@ -10,6 +10,7 @@
  * - Throws `ApiError` for non-2xx responses and, unless `raw`, for the
  *   transitional 200-with-error envelope the backend still returns.
  */
+import { deskOf } from "@/components/desk/routes";
 import { ApiError, GUEST_EXPIRED } from "./api-error";
 
 /** Clerk's `useAuth().getToken`. */
@@ -45,6 +46,17 @@ export interface Envelope<T = unknown> {
 }
 
 export const CORRELATION_HEADER = "X-Correlation-ID";
+const DESK_HEADER = "X-Desk";
+
+/**
+ * Which desk a request is made from. The API counts the people who use each
+ * desk in a day by it. Not safelisted either, so it goes only where
+ * `sendsCorrelationId` says that nothing is lost by it.
+ */
+export function deskHeader(): Record<string, string> {
+  const desk = typeof window === "undefined" ? undefined : deskOf(window.location.pathname);
+  return desk ? { [DESK_HEADER]: desk } : {};
+}
 
 /**
  * Whether a request carries our own `X-Correlation-ID`. The API is another
@@ -104,7 +116,10 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
     ? newCorrelationId()
     : undefined;
   const requestHeaders: Record<string, string> = { Accept: "application/json" };
-  if (sentCorrelationId) requestHeaders[CORRELATION_HEADER] = sentCorrelationId;
+  if (sentCorrelationId) {
+    requestHeaders[CORRELATION_HEADER] = sentCorrelationId;
+    Object.assign(requestHeaders, deskHeader());
+  }
   Object.assign(requestHeaders, headers);
   if (body !== undefined) requestHeaders["Content-Type"] = "application/json";
 
