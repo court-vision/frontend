@@ -6180,9 +6180,16 @@ export interface TeamWeekData {
   source: features.WeekSource;
 }
 
-/** `data`: what the command prints, as `typestry.features.TerminalRead` has it. */
-export interface TerminalReadResp {
-  data: { [key: string]: unknown } | null;
+export interface TerminalFreeAgentsResp {
+  data: Omit<features.TerminalReadFreeAgents, "ms"> | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+export interface TerminalGamesResp {
+  data: Omit<features.TerminalReadGames, "ms"> | null;
   error_code: string | null;
   message: string;
   status: ApiStatus;
@@ -6255,6 +6262,22 @@ export interface TerminalMacroResp {
   timestamp: string | null;
 }
 
+export interface TerminalMatchupResp {
+  data: TerminalMatchup | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+/** The matchup, and what the service isn't told of it. */
+export interface TerminalMatchup extends Omit<features.TerminalReadMatchup, "ms"> {
+  /** How many seconds ago its scores were read */
+  age: number;
+  /** The chance you win the week, 0 to 1; none when it can't be told */
+  chance: number | null;
+}
+
 export interface TerminalNewsResp {
   data: TerminalNews | null;
   error_code: string | null;
@@ -6300,6 +6323,14 @@ export interface TerminalVerdict {
   why: string | null;
   /** out, doubtful, questionable, day to day, probable or available */
   word: string;
+}
+
+export interface TerminalPickupsResp {
+  data: Omit<features.TerminalReadPickups, "ms"> | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
 }
 
 /** A write the shell asks to plan. */
@@ -6430,6 +6461,14 @@ export interface TerminalSent {
   /** How long the send took, in milliseconds */
   ms: number;
   ok: boolean;
+}
+
+export interface TerminalRosterResp {
+  data: Omit<features.TerminalReadRoster, "ms"> | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
 }
 
 export interface TerminalTodayResp {
@@ -7824,6 +7863,15 @@ export interface SampleReadReq {
   when?: string | null;
 }
 
+/** `data`: what the command's own route answers. */
+export interface SampleReadResp {
+  data: Omit<features.TerminalReadFreeAgents, "ms"> | Omit<features.TerminalReadRoster, "ms"> | Omit<features.TerminalReadGames, "ms"> | Omit<features.TerminalReadPickups, "ms"> | TerminalMatchup | TerminalToday;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
 /** Every type by the name the API gives it. */
 export interface components {
   schemas: {
@@ -8299,17 +8347,21 @@ export interface components {
     "WeekIncoming": WeekIncoming;
     "TeamWeekResp": TeamWeekResp;
     "TeamWeekData": TeamWeekData;
-    "TerminalReadResp": TerminalReadResp;
+    "TerminalFreeAgentsResp": TerminalFreeAgentsResp;
+    "TerminalGamesResp": TerminalGamesResp;
     "TerminalLogResp": TerminalLogResp;
     "TerminalLog": TerminalLog;
     "TerminalLogEntry": TerminalLogEntry;
     "TerminalLogMove": TerminalLogMove;
     "TerminalMacroResp": TerminalMacroResp;
+    "TerminalMatchupResp": TerminalMatchupResp;
+    "TerminalMatchup": TerminalMatchup;
     "TerminalNewsResp": TerminalNewsResp;
     "TerminalNews": TerminalNews;
     "TerminalNewsItem": TerminalNewsItem;
     "TerminalNewsPlayer": TerminalNewsPlayer;
     "TerminalVerdict": TerminalVerdict;
+    "TerminalPickupsResp": TerminalPickupsResp;
     "TerminalPlanReq": TerminalPlanReq;
     "OpAdd": OpAdd;
     "OpAuto": OpAuto;
@@ -8326,6 +8378,7 @@ export interface components {
     "LockedPlayer": LockedPlayer;
     "TerminalSentResp": TerminalSentResp;
     "TerminalSent": TerminalSent;
+    "TerminalRosterResp": TerminalRosterResp;
     "TerminalTodayResp": TerminalTodayResp;
     "TerminalToday": TerminalToday;
     "TerminalMove": TerminalMove;
@@ -8441,6 +8494,7 @@ export interface components {
     "LockPlan": LockPlan;
     "SampleTerminalWeekReq": SampleTerminalWeekReq;
     "SampleReadReq": SampleReadReq;
+    "SampleReadResp": SampleReadResp;
   };
 }
 
@@ -10453,7 +10507,7 @@ export interface routes {
     };
     security: "HTTPBearer";
     takes: undefined;
-    answers: TerminalReadResp;
+    answers: TerminalFreeAgentsResp;
   };
   /**
    * A night's games, each with who of the team's matchup plays in it when the night is one of the
@@ -10471,7 +10525,7 @@ export interface routes {
     };
     security: "HTTPBearer";
     takes: undefined;
-    answers: TerminalReadResp;
+    answers: TerminalGamesResp;
   };
   /**
    * The changes made to the roster and the lineups in the last two weeks, newest first: by you, by an
@@ -10519,9 +10573,8 @@ export interface routes {
     answers: TerminalMacroResp;
   };
   /**
-   * The score and the projected finish, a category league's categories and record, the chance to win
-   * (`chance`, null when it can't be told) and one day spot against spot (`day`; today without one).
-   * `age` is how many seconds ago the scores were read.
+   * The score and the projected finish, a category league's categories and record, the chance to win,
+   * and one day spot against spot (`day`; today without one).
    */
   "GET /v1/internal/terminal/{team_id}/matchup": {
     path: {
@@ -10535,7 +10588,7 @@ export interface routes {
     };
     security: "HTTPBearer";
     takes: undefined;
-    answers: TerminalReadResp;
+    answers: TerminalMatchupResp;
   };
   /** One player's verdict and latest news items, or without one the latest on the roster. */
   "GET /v1/internal/terminal/{team_id}/news": {
@@ -10567,7 +10620,7 @@ export interface routes {
     };
     security: "HTTPBearer";
     takes: undefined;
-    answers: TerminalReadResp;
+    answers: TerminalPickupsResp;
   };
   /**
    * What one of the terminal's writes would do on the team's week as ESPN holds it, as the shell
@@ -10635,7 +10688,7 @@ export interface routes {
     };
     security: "HTTPBearer";
     takes: undefined;
-    answers: TerminalReadResp;
+    answers: TerminalRosterResp;
   };
   /**
    * Today's moves, as the Week desk lists them (`GET /teams/{team_id}/actions`), each with the
@@ -11212,7 +11265,7 @@ export interface routes {
     };
     security: undefined;
     takes: undefined;
-    answers: TerminalReadResp;
+    answers: TerminalGamesResp;
   };
   /** One player's verdict and latest news items, or without one the league's latest. */
   "GET /v1/terminal/news": {
@@ -11345,6 +11398,6 @@ export interface routes {
     query: undefined;
     security: undefined;
     takes?: SampleReadReq | null;
-    answers: TerminalReadResp;
+    answers: SampleReadResp;
   };
 }
