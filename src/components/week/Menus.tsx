@@ -92,7 +92,8 @@ interface MoveMenuProps extends Anchored {
   /** Why the lineup can't be edited from here, if it can't. */
   blocked: string | null;
   onPick: (slotId: number) => void;
-  onReplace: () => void;
+  /** Replace him with a free agent; omitted where the market isn't (a later week). */
+  onReplace?: () => void;
   /** A later day's spot: replacing him schedules a pickup for that day (its name, "Thu"). */
   scheduleFor?: string | null;
   /** Stream his spot for the rest of the matchup (a stream lane); omitted when it can't be offered. */
@@ -248,7 +249,7 @@ export function MoveMenu({
           )}
           {shielded ? (
             <div className={dk.menuEmpty}>Protected: he can&apos;t be replaced, dropped or streamed over until you unprotect him.</div>
-          ) : (
+          ) : onReplace ? (
             <Command.Item value="replace" className={dk.menuItem} onSelect={onReplace}>
               <Repeat2 size={14} style={{ color: "var(--preview)" }} />
               <span className={dk.grow}>
@@ -256,7 +257,7 @@ export function MoveMenu({
               </span>
               {inline ? null : <span className={dk.kbd}>R</span>}
             </Command.Item>
-          )}
+          ) : null}
           {drop && !staged && !shielded ? (
             drop.note ? (
               <div className={dk.menuEmpty}>{drop.note}</div>

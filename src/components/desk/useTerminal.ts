@@ -24,8 +24,8 @@ export interface PageContext {
    */
   dime?: string;
   /**
-   * The Week desk: its team, and how `nav` turns it to a day (null: the week as a whole). On a
-   * finished week, `back` returns to the week under way first (its days aren't that week's).
+   * The Week desk: its team, and how `nav` turns it to a day (null: the week as a whole). On
+   * another week, `back` returns to the week under way first (its days aren't that week's).
    */
   week?: { teamId: number; setDay: (index: number | null) => void; back?: () => void };
   /** Opens a player in the page's own pane, by his ESPN id; null where the page has none for him. */
@@ -41,7 +41,7 @@ type DropListener = (teamId: number, espnId: number) => void;
 const dropListeners = new Set<DropListener>();
 
 /**
- * Hears every drop the terminal makes: each Week desk on that team (on screen, or behind a finished
+ * Hears every drop the terminal makes: each Week desk on that team (on screen, or behind another
  * week) lets go of what it had staged on the player.
  */
 export function onTerminalDrop(fn: DropListener): () => void {

@@ -1,11 +1,12 @@
 /**
- * The finished weeks of a season, as the Week desk's picker lists them and says how they ended. The
- * week itself is read like the one under way, with its period (`src/types/week-desk.ts`).
+ * The weeks of a team's season, as the Week desk's picker lists them: the finished ones and how they
+ * ended, the one under way, and those still to come. Any of them is read like the one under way, with
+ * its period (`src/types/week-desk.ts`).
  */
-import type { PastWeek, WeekFinal } from "@/types/matchup";
+import type { PastWeek, UpcomingWeek, WeekFinal } from "@/types/matchup";
 import type { DeskSource } from "@/types/week-desk";
 
-/** The week under way, as the picker's first row: its number, first and last day, opponent. */
+/** The week under way, as the picker's row for it: its number, first and last day, opponent. */
 export interface CurrentWeek {
   period: number;
   start: string;
@@ -20,17 +21,28 @@ export function currentWeek(week: Pick<DeskSource, "period" | "days" | "opp">): 
   return { period: week.period, start: days[0].date, end: days[days.length - 1].date, opp: week.opp.name || null };
 }
 
+/** A finished week, the one under way, or one still to come. */
+export type WeekKind = "past" | "current" | "ahead";
+
+/** A week picked in place of the one under way. */
+export interface WeekPick {
+  period: number;
+  kind: Exclude<WeekKind, "current">;
+}
+
 /** One row of the week picker. */
 export interface WeekChoice {
   period: number;
+  kind: WeekKind;
   start: string;
   end: string;
   opp: string | null;
-  /** The week under way (read live), not a finished one. */
-  current: boolean;
+  /** How a finished week ended. */
   result: WeekResult | null;
   /** "5 of 7 days on record": a finished week with days whose lineups were never stored. */
   partial: string | null;
+  /** A later week that is a playoff round. ESPN names its opponent when it seeds the round. */
+  playoffs: boolean;
 }
 
 export interface WeekResult {
@@ -58,30 +70,57 @@ export function weekResult(final: WeekFinal | null | undefined): WeekResult | nu
 }
 
 /**
- * The picker's rows, newest first: the week under way (when known), then each
- * finished week the server lists. A listed week past the current one (a list
- * read before ESPN's rollover) is left out. When the list already holds the
- * current week, the week read is the stale one (from before the rollover): the
- * finished week is listed and the current row waits for the week's next read.
+ * The picker's rows, in the season's order: each finished week the server lists, the week under way
+ * (when known), then the weeks after it. A listed week on the wrong side of the current one (a list
+ * read before ESPN's rollover) is left out. When the finished list already holds the current week, the
+ * week read is the stale one (from before the rollover): the finished week is listed and the current
+ * row waits for the week's next read.
  */
 export function weekChoices(
   current: CurrentWeek | null,
-  past: readonly PastWeek[]
+  past: readonly PastWeek[],
+  ahead: readonly UpcomingWeek[] = []
 ): WeekChoice[] {
   const live = current != null && past.some((w) => w.matchup_period === current.period) ? null : current;
   const done = past
     .filter((w) => current == null || w.matchup_period <= current.period)
     .map<WeekChoice>((w) => ({
       period: w.matchup_period,
+      kind: "past",
       start: w.start_date,
       end: w.end_date,
       opp: w.opponent_team_name ?? w.final?.opponent_team_name ?? null,
-      current: false,
       result: weekResult(w.final),
       partial: w.stored_days < w.days ? `${w.stored_days} of ${w.days} days on record` : null,
-    }))
-    .sort((a, b) => b.period - a.period);
-  return live ? [{ ...live, current: true, result: null, partial: null }, ...done] : done;
+      playoffs: false,
+    }));
+  const coming = ahead
+    .filter((w) => current == null || w.matchup_period > current.period)
+    .map<WeekChoice>((w) => ({
+      period: w.matchup_period,
+      kind: "ahead",
+      start: w.start_date,
+      end: w.end_date,
+      opp: w.opponent_team_name ?? null,
+      result: null,
+      partial: null,
+      playoffs: w.playoffs,
+    }));
+  const now: WeekChoice[] = live ? [{ ...live, kind: "current", result: null, partial: null, playoffs: false }] : [];
+  return [...done, ...now, ...coming].sort((a, b) => a.period - b.period);
+}
+
+/** Whether a row can be opened: a later week with no opponent yet has nothing to show. */
+export const opens = (week: WeekChoice): boolean => week.kind !== "ahead" || week.opp != null;
+
+/** What of a pick still stands: a later week that has become the one under way is no longer a week apart. */
+export function standing(pick: WeekPick | null, current: CurrentWeek | null): WeekPick | null {
+  return pick?.kind === "ahead" && current != null && pick.period <= current.period ? null : pick;
+}
+
+/** Of the later weeks with moves staged on them, those that have become the one under way, or passed. */
+export function begun(staged: ReadonlySet<number>, current: CurrentWeek | null): number[] {
+  return current == null ? [] : [...staged].filter((period) => period <= current.period).sort((a, b) => a - b);
 }
 
 /**

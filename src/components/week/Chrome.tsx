@@ -14,7 +14,7 @@ import { formatRelativeTime } from "@/lib/relative-time";
 import { useDataUpdatedAt } from "@/hooks/useDataUpdatedAt";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import { addsSummary } from "@/lib/matchup-adds";
-import { weekResult } from "@/lib/past-week";
+import { weekResult, type WeekKind } from "@/lib/season-weeks";
 import type { WeekFinal } from "@/types/matchup";
 import type { BarNotice, TeamOption } from "./WeekPage";
 import { monthDay, periodRange, pts, signed, tip } from "./format";
@@ -141,18 +141,96 @@ function AddsTick({ adds }: { adds: MatchupAdds }) {
   );
 }
 
+/** Where the week is headed. */
+function ProjectedTick({ grid }: { grid: WeekGrid }) {
+  return (
+    <div className={s.tick} data-tick="proj">
+      <span className={dk.label}>
+        Projected<span className={dk.wideOnly}> finish</span>
+      </span>
+      <span className={s.tickValue}>
+        {pts(grid.projected.you)}
+        <span className={s.vs}>vs</span>
+        <span className={s.tickSub}>{pts(grid.projected.opp)}</span>
+        <Diff value={grid.projected.you - grid.projected.opp} pin />
+      </span>
+    </div>
+  );
+}
+
+/** The plain edge bar, where the race can't be drawn. */
+function EdgeBar({ grid }: { grid: WeekGrid }) {
+  const share = grid.projected.you + grid.projected.opp > 0 ? grid.projected.you / (grid.projected.you + grid.projected.opp) : 0.5;
+  const shown = Math.min(1, Math.max(0, 0.5 + (share - 0.5) * 4));
+  return (
+    <div className={s.tick} data-tick="edge" style={{ justifyContent: "center" }}>
+      <span className={dk.label}>Edge</span>
+      <span className={s.edgeBar} title={`${Math.round(share * 1000) / 10}% of projected points`}>
+        <span className={s.edgeFill} style={{ width: `${shown * 100}%` }} />
+        <span className={s.edgeMid} />
+      </span>
+    </div>
+  );
+}
+
+function StartsTick({ grid, label }: { grid: WeekGrid; label: string }) {
+  const { you, opp } = grid.startsLeft;
+  return (
+    <div className={s.tick} data-tick="starts">
+      <span className={dk.label}>{label}</span>
+      <span className={s.tickValue}>
+        {you}
+        <span className={s.vs}>vs</span>
+        <span className={s.tickSub}>{opp}</span>
+        <Diff value={you - opp} className={you >= opp ? dk.up : dk.down} pin />
+      </span>
+    </div>
+  );
+}
+
+/** What is staged and what is previewed, each with its change to the week. */
+function PendingTick({ staged, stagedDelta, previewDelta }: { staged: string; stagedDelta: number; previewDelta: number | null }) {
+  return (
+    <div className={s.tick} data-tick="pending">
+      <span className={dk.label}>Pending</span>
+      <span className={s.tickValue} style={{ fontSize: 15 }}>
+        {staged ? (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <span className={s.tickSub}>{staged}</span>
+            <Diff value={stagedDelta} />
+          </span>
+        ) : null}
+        {previewDelta != null ? (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <span className={s.tickSub}>preview</span>
+            <Diff value={previewDelta} className={dk.pv} />
+          </span>
+        ) : null}
+      </span>
+    </div>
+  );
+}
+
+/** The way back from another week. */
+function BackTick({ onBack }: { onBack: () => void }) {
+  return (
+    <div className={`${s.tick} ${s.tickBack}`}>
+      <button type="button" className={dk.btn} onClick={onBack} title="Back to the week under way">
+        <ArrowLeft size={13} />
+        This week
+      </button>
+    </div>
+  );
+}
+
+const movesWord = (n: number) => (n > 0 ? `${n} move${n === 1 ? "" : "s"}` : "");
+
 export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDelta, tonight, today, edge, adds }: TapeProps) {
   const tz = useViewerZone();
-  const pending = [
-    stagedCount > 0 ? `${stagedCount} move${stagedCount === 1 ? "" : "s"}` : "",
-    dropCount > 0 ? `${dropCount} drop${dropCount === 1 ? "" : "s"}` : "",
-  ]
+  const pending = [movesWord(stagedCount), dropCount > 0 ? `${dropCount} drop${dropCount === 1 ? "" : "s"}` : ""]
     .filter(Boolean)
     .join(" · ");
   const nowDiff = grid.now.you - grid.now.opp;
-  const projDiff = grid.projected.you - grid.projected.opp;
-  const share = grid.projected.you + grid.projected.opp > 0 ? grid.projected.you / (grid.projected.you + grid.projected.opp) : 0.5;
-  const shown = Math.min(1, Math.max(0, 0.5 + (share - 0.5) * 4));
   // A phone shows the score now and where it's headed (and today's moves while there are any); the
   // rest of the tape folds under them.
   const [more, setMore] = useState(false);
@@ -168,17 +246,7 @@ export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDel
           <Diff value={nowDiff} pin />
         </span>
       </div>
-      <div className={s.tick} data-tick="proj">
-        <span className={dk.label}>
-          Projected<span className={dk.wideOnly}> finish</span>
-        </span>
-        <span className={s.tickValue}>
-          {pts(grid.projected.you)}
-          <span className={s.vs}>vs</span>
-          <span className={s.tickSub}>{pts(grid.projected.opp)}</span>
-          <Diff value={projDiff} pin />
-        </span>
-      </div>
+      <ProjectedTick grid={grid} />
       <button
         type="button"
         className={s.tapeFold}
@@ -189,24 +257,8 @@ export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDel
       >
         <ChevronDown size={15} />
       </button>
-      {edge ?? (
-        <div className={s.tick} data-tick="edge" style={{ justifyContent: "center" }}>
-          <span className={dk.label}>Edge</span>
-          <span className={s.edgeBar} title={`${Math.round(share * 1000) / 10}% of projected points`}>
-            <span className={s.edgeFill} style={{ width: `${shown * 100}%` }} />
-            <span className={s.edgeMid} />
-          </span>
-        </div>
-      )}
-      <div className={s.tick} data-tick="starts">
-        <span className={dk.label}>Starts left</span>
-        <span className={s.tickValue}>
-          {grid.startsLeft.you}
-          <span className={s.vs}>vs</span>
-          <span className={s.tickSub}>{grid.startsLeft.opp}</span>
-          <Diff value={grid.startsLeft.you - grid.startsLeft.opp} className={grid.startsLeft.you >= grid.startsLeft.opp ? dk.up : dk.down} pin />
-        </span>
-      </div>
+      {edge ?? <EdgeBar grid={grid} />}
+      <StartsTick grid={grid} label="Starts left" />
       {adds ? <AddsTick adds={adds} /> : null}
       <div className={s.tick} data-tick="tonight">
         <span className={dk.label}>Tonight</span>
@@ -222,25 +274,23 @@ export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDel
         </span>
       </div>
       {today}
-      {pending || previewDelta != null ? (
-        <div className={s.tick} data-tick="pending">
-          <span className={dk.label}>Pending</span>
-          <span className={s.tickValue} style={{ fontSize: 15 }}>
-            {pending ? (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                <span className={s.tickSub}>{pending}</span>
-                <Diff value={stagedDelta} />
-              </span>
-            ) : null}
-            {previewDelta != null ? (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                <span className={s.tickSub}>preview</span>
-                <Diff value={previewDelta} className={dk.pv} />
-              </span>
-            ) : null}
-          </span>
-        </div>
-      ) : null}
+      {pending || previewDelta != null ? <PendingTick staged={pending} stagedDelta={stagedDelta} previewDelta={previewDelta} /> : null}
+    </section>
+  );
+}
+
+/**
+ * A later week's tape: nothing has scored and nothing is on tonight, so where it is headed as the
+ * lineups stand, the starts on each side, what is staged, and the way back.
+ */
+export function AheadTape({ grid, stagedDelta, stagedCount, edge, onBack }: { grid: WeekGrid; stagedDelta: number; stagedCount: number; edge?: React.ReactNode; onBack: () => void }) {
+  return (
+    <section className={s.tape} aria-label="Week to come">
+      <ProjectedTick grid={grid} />
+      <StartsTick grid={grid} label="Starts" />
+      {edge ?? <EdgeBar grid={grid} />}
+      {stagedCount > 0 ? <PendingTick staged={movesWord(stagedCount)} stagedDelta={stagedDelta} previewDelta={null} /> : null}
+      <BackTick onBack={onBack} />
     </section>
   );
 }
@@ -279,12 +329,7 @@ export function PastTape({ grid, final, edge, onBack }: { grid: WeekGrid; final:
         </div>
       ) : null}
       {edge}
-      <div className={`${s.tick} ${s.tickBack}`}>
-        <button type="button" className={dk.btn} onClick={onBack} title="Back to the week under way">
-          <ArrowLeft size={13} />
-          This week
-        </button>
-      </div>
+      <BackTick onBack={onBack} />
     </section>
   );
 }
@@ -337,8 +382,8 @@ interface ToolbarProps {
    * drawer's, on the view switch's line. `summary` names what it holds ("24 free agents · 1 open roster spot").
    */
   phoneMarket?: { summary: string } | null;
-  /** A finished week: nothing to change, so no lineup switch, autoslot or market. */
-  past?: boolean;
+  /** A finished week has nothing to change, so no lineup switch, autoslot or market; a later one no market. */
+  kind?: WeekKind;
 }
 
 export function Toolbar({
@@ -364,8 +409,9 @@ export function Toolbar({
   onMarket,
   marketButton = true,
   phoneMarket = null,
-  past = false,
+  kind = "current",
 }: ToolbarProps) {
+  const past = kind === "past";
   // A phone: the view switch across the width, everything else in a drawer under it.
   const [tools, setTools] = useState(false);
   // The day autoslot acts on, named on its button: "Thu 11/12" reads THU.
@@ -409,7 +455,7 @@ export function Toolbar({
       >
         <SlidersHorizontal size={15} />
       </button>
-      {phoneMarket && !past ? (
+      {phoneMarket ? (
         <button
           type="button"
           className={`${dk.iconBtn} ${s.marketIconBtn}`}
@@ -511,7 +557,7 @@ export function Toolbar({
         </button>
       ) : null}
       {note ? <span className={s.note}>{note}</span> : null}
-      {marketButton && !past ? (
+      {marketButton && kind === "current" ? (
         <button type="button" className={`${dk.btn} ${market ? dk.toggleOn : ""}`} onClick={onMarket} aria-pressed={market} title="Free agents, ranked by what they add to your week (P)">
           <Store size={13} />
           Market
@@ -681,23 +727,42 @@ const PAST_WEEK_KEYS: Array<[string, string]> = [
   ["esc", "clear"],
 ];
 
+/** A later week's keys: its lineups can be set, and everything made from today on is this week's. */
+const AHEAD_WEEK_KEYS: Array<[string, string]> = [
+  ["↑↓←→", "move"],
+  ["⏎", "open"],
+  ["M", "move player"],
+  ["I", "stats"],
+  ["A", "autoslot"],
+  ["⇧A", "autoslot week"],
+  ["L", "as set / best"],
+  ["V", "view"],
+  ["[ ]", "day"],
+  ["H", "heat"],
+  ["E", "edge"],
+  ["T", "theme"],
+  ["esc", "clear"],
+];
+
+const KEYS_OF: Record<WeekKind, Array<[string, string]>> = { current: WEEK_KEYS, past: PAST_WEEK_KEYS, ahead: AHEAD_WEEK_KEYS };
+
 /**
  * `watch`: the queries whose last answer "Updated …" reports; the line follows them itself.
  * `note`: something the desk has to say about what is on it right now, ahead of the rest.
- * `past`: a finished week is on screen (its keys, none that change anything).
+ * `week`: which kind of week is on screen, for the keys that work on it.
  */
 export function StatusLine({
   watch,
   demo,
   note = null,
-  past = false,
+  week = "current",
   terminal = true,
 }: {
   watch: readonly QueryKey[];
   demo: boolean;
   note?: string | null;
-  past?: boolean;
-  /** Draw the terminal pane over the line: off for the week kept out of sight behind a finished one. */
+  week?: WeekKind;
+  /** Draw the terminal pane over the line: off for a week kept out of sight behind the one on screen. */
   terminal?: boolean;
 }) {
   const updatedAt = useDataUpdatedAt(watch);
@@ -707,7 +772,7 @@ export function StatusLine({
     return () => clearInterval(t);
   }, []);
   return (
-    <DeskStatus keys={past ? PAST_WEEK_KEYS : WEEK_KEYS} terminal={terminal}>
+    <DeskStatus keys={KEYS_OF[week]} terminal={terminal}>
       {note ? <span className={s.statusNote}>{note}</span> : null}
       {demo ? <span>Demo · sample data · nothing is sent to ESPN</span> : null}
       {!demo && updatedAt ? <span>Updated {formatRelativeTime(updatedAt, now)}</span> : null}
