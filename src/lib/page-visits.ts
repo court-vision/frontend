@@ -62,6 +62,8 @@ interface Opened {
   page: Page;
   /** On the document's clock, as its performance entries are. */
   at: number;
+  /** It came back from the browser's own cache, as it was left. */
+  back?: boolean;
 }
 
 /**
@@ -80,8 +82,9 @@ export function speedOf(metric: Metric, opened: readonly Opened[]): PageSpeed | 
 function pageMeasured({ navigationType, navigationURL, entries }: Metric, opened: readonly Opened[]): Page | undefined {
   const at = entries.at(-1)?.startTime;
   if (at !== undefined) return opened.findLast((o) => o.at <= at)?.page;
-  // Nothing moved, or it came back from the browser's own cache, as it was left
-  if (navigationType === "back-forward-cache" || !navigationURL) return opened.at(-1)?.page;
+  // Nothing moved, or it came back. The URL is then still the one that loaded, and somebody may have gone on to another page since
+  if (navigationType === "back-forward-cache") return opened.findLast((o) => o.back)?.page;
+  if (!navigationURL) return opened.at(-1)?.page;
   const { pathname, searchParams } = new URL(navigationURL);
   return pageOf(pathname, searchParams);
 }
@@ -104,10 +107,10 @@ function send(page: Page | null): void {
 }
 
 /** Somebody opened a page. What was measured since the last beacon goes with it. */
-export function pageOpened(page: Page): void {
+export function pageOpened(page: Page, back = false): void {
   if (navigator.webdriver) return;
   try {
-    opened.push({ page, at: opened.length ? performance.now() : 0 });
+    opened.push({ page, at: opened.length ? performance.now() : 0, back });
     send(page);
   } catch (error) {
     // This runs in an effect of the root layout, where an error would take the whole app down with it
@@ -115,14 +118,17 @@ export function pageOpened(page: Page): void {
   }
 }
 
-/** Back to a page that the browser had kept as it was left: nothing renders again, so nobody else says that it was opened. Returns how to stop. */
+/**
+ * Back to a page that the browser had kept as it was left: nothing renders again, so nobody else says that it was opened.
+ * Call it before `useReportWebVitals`, whose vitals of that page look for it here. Returns how to stop.
+ */
 export function countReturns(): () => void {
   const onShow = (event: PageTransitionEvent) => {
     const left = opened.at(-1);
-    if (event.persisted && left) pageOpened(left.page);
+    if (event.persisted && left) pageOpened(left.page, true);
   };
-  window.addEventListener("pageshow", onShow);
-  return () => window.removeEventListener("pageshow", onShow);
+  window.addEventListener("pageshow", onShow, true);
+  return () => window.removeEventListener("pageshow", onShow, true);
 }
 
 /** For Next's `useReportWebVitals`. */

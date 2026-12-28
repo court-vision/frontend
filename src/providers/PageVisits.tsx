@@ -19,9 +19,9 @@ export function PageVisits() {
 function Visits() {
   const pathname = usePathname();
   const page = pageOf(pathname, useSearchParams());
+  useEffect(countReturns, []);
   useReportWebVitals(speedMeasured);
   useEffect(sendSpeedsOnLeave, []);
-  useEffect(countReturns, []);
   // By its path too: one draft room after another is two pages of one name.
   useEffect(() => pageOpened(page), [pathname, page]);
   return null;

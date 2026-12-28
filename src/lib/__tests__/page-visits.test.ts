@@ -63,7 +63,7 @@ test("a referrer is read in browsers from before URL.canParse", () => {
   }
 });
 
-const OPENED = [{ page: "/", at: 0 }, { page: "/sign-in", at: 5_000 }, { page: "/home", at: 9_000 }] as const;
+const OPENED = [{ page: "/", at: 0 }, { page: "/sign-in", at: 5_000 }, { page: "/home", at: 9_000, back: true }, { page: "/week", at: 12_000 }] as const;
 const vital = (name: string, value: number, startTimes: number[], navigationType = "navigate", path = "/") =>
   speedOf({ name, value, navigationType, navigationURL: `https://www.courtvision.dev${path}`, entries: startTimes.map((startTime) => ({ startTime })) }, OPENED);
 
@@ -76,7 +76,7 @@ test("a vital belongs to the page that was open when it happened", () => {
 test("a vital that nothing happened for belongs to the page that it is about", () => {
   expect(vital("CLS", 0, [])?.page).toBe("/");
   expect(vital("CLS", 0, [], "soft-navigation", "/week?demo")?.page).toBe("/week?demo");
-  // Back from the browser's own cache, it shows what was left open
+  // Back from the browser's own cache it shows what was left open, whatever was opened next
   expect(vital("FCP", 40, [], "back-forward-cache")?.page).toBe("/home");
 });
 
