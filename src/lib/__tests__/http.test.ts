@@ -97,6 +97,23 @@ describe("fetchJson", () => {
     }
   });
 
+  test("a request that is preflighted anyway says which desk it is from, and no other does", async () => {
+    stubFetch(() => json({ status: "success", message: "ok", data: [] }));
+    const from = async (pathname: string, getToken?: () => Promise<string>) => {
+      Object.assign(globalThis, { window: { location: { pathname } } });
+      try {
+        await fetchJson("http://api/x", { getToken });
+      } finally {
+        Reflect.deleteProperty(globalThis, "window");
+      }
+      return headerOf(calls[calls.length - 1], "X-Desk");
+    };
+    expect(await from("/week", async () => "tok")).toBe("week");
+    expect(await from("/draft/12/recap", async () => "tok")).toBe("draft");
+    expect(await from("/cv", async () => "tok")).toBeUndefined(); // no desk
+    expect(await from("/scout")).toBeUndefined();
+  });
+
   test("sendsCorrelationId: only requests the browser preflights anyway", () => {
     expect(sendsCorrelationId("GET", false)).toBe(false);
     expect(sendsCorrelationId("GET", true)).toBe(true);

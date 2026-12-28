@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { isDeskDemo, isDeskPath, withFlagValues } from "@/components/desk/routes";
+import { ALL_DESKS, deskOf, isDeskDemo, isDeskPath, withFlagValues } from "@/components/desk/routes";
+
+test("deskOf: the desk that a path is on, and what is under it", () => {
+  for (const desk of ALL_DESKS) {
+    expect(deskOf(desk.href)).toBe(desk.id);
+    expect(deskOf(`${desk.href}/12`)).toBe(desk.id);
+  }
+  for (const other of ["/", "/cv", "/weekly", "/sign-in", "", null]) expect(deskOf(other)).toBeUndefined();
+});
 
 /** What the proxy asks of a request URL. */
 function opensSignedOut(url: string): boolean {
