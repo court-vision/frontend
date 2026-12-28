@@ -68,13 +68,19 @@ describe("a guest", () => {
   test("is forgotten by the API too, with the key that ends", async () => {
     beGuest(client, GUEST);
     const asked: Array<{ method?: string; path: string; key: string | null }> = [];
+    const signedIn: Array<string | null> = [];
     const spy = spyOn(globalThis, "fetch").mockImplementation((async (url: string, init?: RequestInit) => {
       asked.push({ method: init?.method, path: new URL(url).pathname, key: new Headers(init?.headers).get("Authorization") });
+      signedIn.push(new URL(url).searchParams.get("signed_in"));
       return Response.json({ status: "success", message: "", data: true });
     }) as typeof fetch);
     await forgetGuest(client);
+    beGuest(client, GUEST);
+    await forgetGuest(client, { signedIn: true });
     spy.mockRestore();
-    expect(asked).toEqual([{ method: "DELETE", path: "/v1/internal/guest", key: "Bearer cvg_test" }]);
+    const forgotten = { method: "DELETE", path: "/v1/internal/guest", key: "Bearer cvg_test" };
+    expect(asked).toEqual([forgotten, forgotten]);
+    expect(signedIn).toEqual(["false", "true"]);
   });
 
   test("is gone from this browser when the API can't be reached, and nobody hears of it", async () => {

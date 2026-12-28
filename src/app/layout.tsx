@@ -10,6 +10,7 @@ import { deskFontVariables } from "@/components/desk/fonts";
 import { API_BASE } from "@/endpoints";
 import { QueryProvider } from "@/providers/QueryProvider";
 import { NetworkTiming } from "@/providers/NetworkTiming";
+import { PageVisits } from "@/providers/PageVisits";
 import "./globals.css";
 
 // The wordmark's face (brand/Logo.tsx): Chakra Petch at its boldest, picked 2026-12-20. Outfit is the display
@@ -136,6 +137,7 @@ export default function RootLayout({
         </QueryProvider>
 
         <NetworkTiming />
+        <PageVisits />
         <SpeedInsights />
         <Analytics />
       </body>

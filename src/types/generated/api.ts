@@ -6700,6 +6700,29 @@ export interface TrendingPlayer {
   velocity: number;
 }
 
+/** One beacon: a page that was just opened, or how fast the pages before it were. */
+export interface PagesSeen {
+  /** the host of the page with the link that led here; null when there was none, or it was ours */
+  came_from: string | null;
+  /** two letters, as Vercel's edge says; null when it didn't */
+  country: string | null;
+  device: "phone" | "tablet" | "computer";
+  /** null in a beacon that only has speeds */
+  opened: "/" | "/home" | "/week" | "/draft" | "/draft/room" | "/draft/recap" | "/scout" | "/team" | "/ai" | "/developer" | "/account" | "/sign-in" | "/sign-up" | "/cv" | "/privacy" | "not found" | "/home?demo" | "/week?demo" | "/draft?demo" | "/draft/room?demo" | "/draft/recap?demo" | "/scout?demo" | "/team?demo" | "/ai?demo" | "/developer?demo" | "/account?demo" | null;
+  /** at most 10: any more are dropped */
+  speeds: PageSpeed[];
+  /** signed out, looking at a league without an account, or signed in */
+  who: "visitor" | "guest" | "user";
+}
+
+/** One of the web vitals (https://web.dev/articles/vitals) of one page. */
+export interface PageSpeed {
+  page: "/" | "/home" | "/week" | "/draft" | "/draft/room" | "/draft/recap" | "/scout" | "/team" | "/ai" | "/developer" | "/account" | "/sign-in" | "/sign-up" | "/cv" | "/privacy" | "not found" | "/home?demo" | "/week?demo" | "/draft?demo" | "/draft/room?demo" | "/draft/recap?demo" | "/scout?demo" | "/team?demo" | "/ai?demo" | "/developer?demo" | "/account?demo";
+  /** in milliseconds; for `cls`, the share of the screen that moved times how far it did */
+  value: number;
+  vital: "ttfb" | "fcp" | "lcp" | "inp" | "cls";
+}
+
 /** Response for GET /v1/players. */
 export interface PlayersListResp {
   data: PlayersListData | null;
@@ -8400,6 +8423,8 @@ export interface components {
     "OwnershipTrendingResp": OwnershipTrendingResp;
     "OwnershipTrendingData": OwnershipTrendingData;
     "TrendingPlayer": TrendingPlayer;
+    "PagesSeen": PagesSeen;
+    "PageSpeed": PageSpeed;
     "PlayersListResp": PlayersListResp;
     "PlayersListData": PlayersListData;
     "PlayerListItem": PlayerListItem;
@@ -9433,7 +9458,10 @@ export interface routes {
    */
   "DELETE /v1/internal/guest": {
     path: undefined;
-    query: undefined;
+    query: {
+      /** They are a guest no more because they signed in */
+      signed_in?: boolean;
+    };
     security: "HTTPBearer";
     takes: undefined;
     answers: GuestForgetResp;
@@ -10862,6 +10890,14 @@ export interface routes {
     security: undefined;
     takes: undefined;
     answers: OwnershipTrendingResp;
+  };
+  /** Count a page that was opened, and keep how fast the pages were. Who it was is never kept. */
+  "POST /v1/pages/seen": {
+    path: undefined;
+    query: undefined;
+    security: undefined;
+    takes: PagesSeen;
+    answers: undefined;
   };
   /** List NBA players with optional filters for team, position, games played, and name search. */
   "GET /v1/players/": {
