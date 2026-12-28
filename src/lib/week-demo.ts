@@ -305,7 +305,7 @@ export function demoScheduledPickup(
   day: number,
   now: Date = new Date(`${DATES[TODAY]}T23:30:00Z`)
 ): ScheduledPickup {
-  const prev = DATES[day - 1];
+  const firstTip = (date: string) => new Date(`${date}T19:00:00-05:00`).toISOString();
   return {
     id,
     team_id: 1,
@@ -316,8 +316,8 @@ export function demoScheduledPickup(
     detail: null,
     add: { player_id: fa.player_id, name: fa.name, team: fa.team, nba_player_id: fa.nba_player_id ?? null },
     drop: drop ? { player_id: drop.id, name: drop.name, team: drop.team, nba_player_id: drop.nbaId } : null,
-    not_before_at: `${prev}T23:00:00Z`,
-    deadline_at: `${DATES[day]}T23:00:00Z`,
+    not_before_at: firstTip(DATES[day - 1]),
+    deadline_at: firstTip(DATES[day]),
     next_attempt_at: null,
     attempts: 0,
     audit_id: null,
