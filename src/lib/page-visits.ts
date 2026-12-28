@@ -53,6 +53,8 @@ interface Metric {
   name: string;
   value: number;
   navigationType: string;
+  /** The page it is about, where the browser times going from page to page; elsewhere the one that loaded. */
+  navigationURL?: string;
   entries: readonly { startTime: number }[];
 }
 
@@ -66,13 +68,22 @@ interface Opened {
  * One web vital as the beacon says it, on the page that was open when it happened: a document's slowest click may have been
  * three desks after the one it loaded with. Null when it isn't ours to send.
  */
-export function speedOf({ name, value, navigationType, entries }: Metric, opened: readonly Opened[]): PageSpeed | null {
+export function speedOf(metric: Metric, opened: readonly Opened[]): PageSpeed | null {
+  const { name, value, navigationType } = metric;
   const vital = VITALS[name];
   // Going from desk to desk loads no document. Some browsers time it as if it did, and mixed in it would make the others look slow.
   if (!vital || (navigationType === "soft-navigation" && (vital === "fcp" || vital === "lcp"))) return null;
-  const at = entries.at(-1)?.startTime ?? Infinity;
-  const page = opened.findLast((o) => o.at <= at)?.page;
+  const page = pageMeasured(metric, opened);
   return page && value >= 0 ? { page, vital, value: Math.round(value * 1e4) / 1e4 } : null;
+}
+
+function pageMeasured({ navigationType, navigationURL, entries }: Metric, opened: readonly Opened[]): Page | undefined {
+  const at = entries.at(-1)?.startTime;
+  if (at !== undefined) return opened.findLast((o) => o.at <= at)?.page;
+  // Nothing moved, or it came back from the browser's own cache, as it was left
+  if (navigationType === "back-forward-cache" || !navigationURL) return opened.at(-1)?.page;
+  const { pathname, searchParams } = new URL(navigationURL);
+  return pageOf(pathname, searchParams);
 }
 
 const opened: Opened[] = [];

@@ -53,15 +53,20 @@ test("only another site led somebody here", () => {
 });
 
 const OPENED = [{ page: "/", at: 0 }, { page: "/sign-in", at: 5_000 }, { page: "/home", at: 9_000 }] as const;
-const vital = (name: string, value: number, startTimes: number[], navigationType = "navigate") =>
-  speedOf({ name, value, navigationType, entries: startTimes.map((startTime) => ({ startTime })) }, OPENED);
+const vital = (name: string, value: number, startTimes: number[], navigationType = "navigate", path = "/") =>
+  speedOf({ name, value, navigationType, navigationURL: `https://www.courtvision.dev${path}`, entries: startTimes.map((startTime) => ({ startTime })) }, OPENED);
 
 test("a vital belongs to the page that was open when it happened", () => {
   expect(vital("LCP", 1234.56789, [1234.5])).toEqual({ page: "/", vital: "lcp", value: 1234.5679 });
   expect(vital("INP", 88, [6_000])?.page).toBe("/sign-in");
   expect(vital("CLS", 0.1, [4_000, 9_500])?.page).toBe("/home");
-  // Nothing moved, or the page came back from the browser's cache: the one that is open now
-  expect(vital("CLS", 0, [])?.page).toBe("/home");
+});
+
+test("a vital that nothing happened for belongs to the page that it is about", () => {
+  expect(vital("CLS", 0, [])?.page).toBe("/");
+  expect(vital("CLS", 0, [], "soft-navigation", "/week?demo")?.page).toBe("/week?demo");
+  // Back from the browser's own cache, it shows what was left open
+  expect(vital("FCP", 40, [], "back-forward-cache")?.page).toBe("/home");
 });
 
 test("how long a page took to load is said of a page that loaded", () => {
