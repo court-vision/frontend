@@ -3,8 +3,7 @@
  * opens the alert's page when it is tapped. It caches nothing and handles no requests (no fetch
  * listener), so pages load exactly as they would without it.
  *
- * A push's data is the JSON that cv_core.web_push.notification_payload builds, and gofer's notifier
- * (internal/notify/push.go):
+ * A push's data is the JSON that gofer's notifier builds (internal/notify/push.go), which sends them all:
  *   { "title": "...", "body": "...", "url": "/week?team=12", "tag": "lineup-12" }
  * `url` is a path on this site, or an https address on courtvision.dev (an ops alert opens the ops
  * dashboard); anything else opens the app's start.
