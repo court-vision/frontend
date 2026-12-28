@@ -2332,7 +2332,8 @@
 .menu {
   z-index: 80;
   width: 340px;
-  max-height: min(460px, var(--radix-popover-content-available-height));
+  /* The height is known once the menu is placed: until then it is the tallest it can be, not as tall as its list. */
+  max-height: min(460px, var(--radix-popover-content-available-height, 100vh));
   display: flex;
   flex-direction: column;
   border-radius: calc(9px * var(--round, 1));

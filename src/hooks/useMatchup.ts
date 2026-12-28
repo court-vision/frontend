@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getLiveMatchup, getPastWeeks } from "@/lib/generated/calls";
+import { getLiveMatchup, getPastWeeks, getUpcomingWeeks } from "@/lib/generated/calls";
 import { LIVE_TICK, pipelineWriting } from "@/lib/live-beat";
 import { useLiveWire } from "@/hooks/useLiveWire";
 import { useViewer } from "@/lib/viewer";
@@ -13,6 +13,8 @@ export const matchupKeys = {
   week: (teamId: number) => [...matchupKeys.all, "week", teamId] as const,
   /** The Week desk: everything it draws, from the server. Under the week's key, so what makes the week out of date does it too. */
   desk: (teamId: number) => [...matchupKeys.week(teamId), "desk"] as const,
+  /** A later week's desk. Under the week's key too: what changes a roster or a lineup now changes the weeks ahead. */
+  aheadDesk: (teamId: number, matchupPeriod: number) => [...matchupKeys.week(teamId), "ahead", matchupPeriod] as const,
   /** Its market: the free agents weighed against that week. Read again when the week has been, not beside it. */
   deskMarket: (teamId: number) => [...matchupKeys.all, "desk-market", teamId] as const,
   /** Players' averages over a stat window, under this team's league's scoring. */
@@ -21,6 +23,8 @@ export const matchupKeys = {
   pastDesk: (teamId: number, matchupPeriod: number) => [...matchupKeys.pastWeek(teamId, matchupPeriod), "desk"] as const,
   pastWeeks: (teamId: number, currentPeriod: number | null) =>
     [...matchupKeys.all, "past-weeks", teamId, currentPeriod] as const,
+  upcomingWeeks: (teamId: number, currentPeriod: number | null) =>
+    [...matchupKeys.all, "upcoming-weeks", teamId, currentPeriod] as const,
 };
 
 // Hooks
@@ -67,6 +71,24 @@ export function usePastWeeksQuery(teamId: number | null, currentPeriod: number |
   return useQuery({
     queryKey: matchupKeys.pastWeeks(teamId!, currentPeriod),
     queryFn: ({ signal }) => getPastWeeks({ getToken, signal, path: { team_id: teamId! } }),
+    enabled: enabled && !!teamId && isSignedIn === true,
+    staleTime: 1000 * 60 * 60,
+    refetchOnWindowFocus: false,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[2] === teamId ? previous : undefined,
+    meta: { toast: false },
+  });
+}
+
+/**
+ * The team's weeks still to come, for the same picker, read as the finished ones are. The regular
+ * season's are all known from the start; a playoff round gets its opponent when ESPN seeds it.
+ */
+export function useUpcomingWeeksQuery(teamId: number | null, currentPeriod: number | null, enabled: boolean) {
+  const { getToken, isSignedIn } = useViewer();
+  return useQuery({
+    queryKey: matchupKeys.upcomingWeeks(teamId!, currentPeriod),
+    queryFn: ({ signal }) => getUpcomingWeeks({ getToken, signal, path: { team_id: teamId! } }),
     enabled: enabled && !!teamId && isSignedIn === true,
     staleTime: 1000 * 60 * 60,
     refetchOnWindowFocus: false,

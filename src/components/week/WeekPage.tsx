@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { LayoutGroup } from "motion/react";
 import { keepPreviousData, useQuery, type QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { matchupKeys, usePastWeeksQuery } from "@/hooks/useMatchup";
+import { matchupKeys, usePastWeeksQuery, useUpcomingWeeksQuery } from "@/hooks/useMatchup";
 import { useCancelPickupMutation, useScheduledPickupsQuery } from "@/hooks/useScheduledPickups";
 import { useClearHoldMutation, useTeamHoldsQuery } from "@/hooks/useTeamHolds";
 import { useRosterProtectionsQuery, useSetProtectionMutation } from "@/hooks/useRosterProtections";
@@ -54,9 +55,9 @@ import type { StatWindow } from "@/lib/statWindow";
 import type { WeekDeskData } from "@/types/week-desk";
 import { useBreakoutStreamersQuery } from "@/hooks/useBreakoutStreamers";
 import { useLatestCallback } from "@/hooks/useLatestCallback";
-import { currentWeek } from "@/lib/past-week";
+import { currentWeek, standing, type WeekPick } from "@/lib/season-weeks";
 import { weekAddress, withoutWeekAddress } from "@/lib/week-address";
-import { NO_PROTECTED, type DeskIo } from "@/lib/week-desk-link";
+import { NO_PROTECTED, nothingStaged, type DeskIo } from "@/lib/week-desk-link";
 import { useLineupWrites, useRosterWrites, type LineupWrites, type RosterWrites } from "./useTeamWrites";
 import { DEMO_TEAM, demoSend, useDemoWeek, useDemoWrites } from "./useDemoWeek";
 import { useWeekDesk, type WeekDesk } from "./useWeekDesk";
@@ -152,10 +153,12 @@ export interface TerminalData extends RosterWrites {
   protecting: number | null;
   /** Today's moves (ESPN teams); null where there are none to read. */
   actions: TodayActions | null;
-  /** The bar's week picker (ESPN teams); null where no finished week is kept. */
+  /** The bar's week picker (ESPN teams); null where no other week can be opened. */
   weeks: WeekPickerModel | null;
   /** A finished week is on screen (read-only): how it ended, and the way back to the week under way. */
   past: PastView | null;
+  /** A later week is on screen (its lineups can be set, and nothing else): the way back. */
+  ahead: AheadView | null;
 }
 
 export interface PastView {
@@ -163,6 +166,11 @@ export interface PastView {
   onBack: () => void;
 }
 
+export interface AheadView {
+  onBack: () => void;
+}
+
+const NONE_STAGED: ReadonlySet<number> = new Set();
 /** The demo has no Dime to set holds. */
 const NO_HOLDS: readonly TeamHold[] = [];
 
@@ -171,6 +179,7 @@ const NOTHING_WATCHED: readonly QueryKey[] = [];
 
 const refused = () => Promise.resolve("refused" as const);
 const OVER = "A finished week can't be changed";
+const NOT_YET = "Adds, drops and lanes are made on the week under way";
 /** A finished week has no lineups to write. */
 const NO_LINEUPS: LineupWrites = {
   apply: () => Promise.reject(new Error(OVER)),
@@ -195,26 +204,25 @@ const useCurrentWeek = (data: WeekDeskData | null) => {
 };
 
 /**
- * The desk's data for a finished week: its days as stored, nothing to stage or send. `base` is the
- * week under way's (the team, the bar, the picker).
+ * The desk's data for a week other than the one under way: its own days, and nothing of what is made
+ * from today on (adds, drops, pickups, lanes, today's moves), which is refused with `why`. `base` is
+ * the week under way's (the team, the bar, the picker); `empty` says why a read came back with no days,
+ * rather than the preseason's empty state.
  */
-function pastData(base: TerminalData, desk: WeekDesk, watch: readonly QueryKey[], final: WeekFinal | null, onBack: () => void): TerminalData {
+function apartData(base: TerminalData, desk: WeekDesk, watch: readonly QueryKey[], { why, empty }: { why: string; empty: string }): TerminalData {
   const read = deskStatus(desk);
   return {
     ...base,
-    // Signed out or teamless, the desk says so whichever week was picked. A read with no days (never
-    // sent: a week with nothing stored is refused) says so, rather than the preseason's empty state.
+    // Signed out or teamless, the desk says so whichever week was picked.
     status: base.status === "signed-out" || base.status === "no-team" ? base.status : read.status === "empty" ? "error" : read.status,
-    message: read.status === "empty" ? "No lineups of this week are on record" : read.message,
+    message: read.status === "empty" ? empty : read.message,
     desk,
-    marks: "",
-    lineup: NO_LINEUPS,
     updatedFrom: watch,
     refetch: desk.refetch,
     breakouts: NO_BREAKOUTS,
     breakoutsLoading: false,
     requestBreakouts: () => {},
-    transact: () => Promise.resolve({ status: "refused", message: OVER }),
+    transact: () => Promise.resolve({ status: "refused", message: why }),
     pickups: NO_PICKUPS,
     schedulePickup: refused,
     scheduleError: null,
@@ -222,7 +230,7 @@ function pastData(base: TerminalData, desk: WeekDesk, watch: readonly QueryKey[]
     cancelPickup: () => {},
     cancelling: null,
     lanes: NO_LANES,
-    planLane: () => Promise.reject(new Error(OVER)),
+    planLane: () => Promise.reject(new Error(why)),
     startLane: refused,
     startingLane: false,
     laneError: null,
@@ -230,14 +238,32 @@ function pastData(base: TerminalData, desk: WeekDesk, watch: readonly QueryKey[]
     updateLane: () => {},
     stopLane: refused,
     laneBusy: false,
+    setProtected: refused,
+    protecting: null,
+    actions: null,
+  };
+}
+
+/** A finished week: its days as stored, nothing to stage or send. */
+function pastData(base: TerminalData, desk: WeekDesk, watch: readonly QueryKey[], past: PastView): TerminalData {
+  return {
+    ...apartData(base, desk, watch, { why: OVER, empty: "No lineups of this week are on record" }),
+    marks: "",
+    lineup: NO_LINEUPS,
     holds: NO_HOLDS,
     clearHold: () => {},
     clearingHold: null,
     protectedIds: NO_PROTECTED,
-    setProtected: refused,
-    protecting: null,
-    actions: null,
-    past: { final, onBack },
+    past,
+  };
+}
+
+/** A later week: both rosters as they are now, and its days' lineups to set (`lineup` writes them). */
+function aheadData(base: TerminalData, desk: WeekDesk, watch: readonly QueryKey[], lineup: LineupWrites, ahead: AheadView): TerminalData {
+  return {
+    ...apartData(base, desk, watch, { why: NOT_YET, empty: "This week has no opponent yet" }),
+    lineup,
+    ahead,
   };
 }
 
@@ -269,6 +295,7 @@ const demoIo = (period?: number): DeskIo => ({
   market: (body, signal) => postSampleMarket({ signal, body: { ...body, sent: useDemoWeek.getState().sent } }, null),
 });
 const DEMO_NOW = demoIo();
+const NONE_AHEAD: WeekPickerModel["ahead"] = { weeks: [], error: null, onRetry: () => {} };
 
 function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   // The week and its writes are shared with the terminal: a swap made there shows here.
@@ -349,7 +376,7 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     [desk.data, lanes.open, pickups, send]
   );
 
-  // The week picker: the demo's finished weeks, always at hand.
+  // The week picker: the demo's finished weeks, always at hand. It has none still to come.
   const [pastPick, setPastPick] = useState<number | null>(null);
   const pastIo = useMemo(() => (pastPick != null ? demoIo(pastPick) : null), [pastPick]);
   const pastDesk = useWeekDesk(pastIo);
@@ -359,12 +386,12 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const weeks = useMemo<WeekPickerModel>(
     () => ({
       current,
-      past: pastWeeks,
-      error: pastWeeksError,
-      picked: pastPick,
+      past: { weeks: pastWeeks, error: pastWeeksError, onRetry: () => void readAbout() },
+      ahead: NONE_AHEAD,
+      picked: pastPick != null ? { period: pastPick, kind: "past" } : null,
+      staged: NONE_STAGED,
       onOpen: () => {},
-      onPick: setPastPick,
-      onRetry: () => void readAbout(),
+      onPick: (pick) => setPastPick(pick?.period ?? null),
     }),
     [current, pastWeeks, pastWeeksError, pastPick, readAbout]
   );
@@ -431,6 +458,7 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     },
     weeks,
     past: null,
+    ahead: null,
   };
 
   // A finished week opens beside the week under way, which stays as it was (staged moves and all).
@@ -440,7 +468,7 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
       {pastPick != null ? (
         <WeekTerminal
           key={`past-${pastPick}`}
-          data={pastData(data, pastDesk, NOTHING_WATCHED, finalOf(pastWeeks, pastPick), () => setPastPick(null))}
+          data={pastData(data, pastDesk, NOTHING_WATCHED, { final: finalOf(pastWeeks, pastPick), onBack: () => setPastPick(null) })}
           initialView={lastView.current}
         />
       ) : null}
@@ -455,14 +483,69 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
 const START_PROVIDER: AddStart = { step: "provider" };
 const LOADING = { status: "loading", message: null } as const;
 
-/** A team's desk: the week under way, or a finished one. */
-const teamIo = (getToken: ReturnType<typeof useViewer>["getToken"], teamId: number, period?: number): DeskIo => ({
-  key: period != null ? matchupKeys.pastDesk(teamId, period) : matchupKeys.desk(teamId),
-  still: period != null,
+const deskKey = (teamId: number, pick?: WeekPick) =>
+  !pick
+    ? matchupKeys.desk(teamId)
+    : pick.kind === "past"
+      ? matchupKeys.pastDesk(teamId, pick.period)
+      : matchupKeys.aheadDesk(teamId, pick.period);
+
+/** A team's desk: the week under way, or another one, where nothing moves by itself and no free agent is weighed. */
+const teamIo = (getToken: ReturnType<typeof useViewer>["getToken"], teamId: number, pick?: WeekPick): DeskIo => ({
+  key: deskKey(teamId, pick),
+  still: pick != null,
   desk: (body, signal) =>
-    postWeekDesk({ getToken, signal, path: { team_id: teamId }, body: { ...body, period } }, null),
-  market: (body, signal) => postWeekDeskMarket({ getToken, signal, path: { team_id: teamId }, body }, null),
+    postWeekDesk({ getToken, signal, path: { team_id: teamId }, body: { ...body, period: pick?.period } }, null),
+  market: async (body, signal) =>
+    pick ? null : postWeekDeskMarket({ getToken, signal, path: { team_id: teamId }, body }, null),
 });
+
+/**
+ * A later week, in a terminal of its own: its own line to the server and its own lineup writes, so
+ * what is staged on it stands beside what is staged on the week under way. `onStaged` hears whether
+ * anything is.
+ */
+function AheadWeek({
+  base,
+  teamId,
+  period,
+  getToken,
+  hidden,
+  initialView,
+  onView,
+  onBack,
+  onStaged,
+}: {
+  base: TerminalData;
+  teamId: number;
+  period: number;
+  getToken: ReturnType<typeof useViewer>["getToken"];
+  hidden: boolean;
+  initialView: WeekView;
+  onView: (view: WeekView) => void;
+  onBack: () => void;
+  onStaged: (period: number, staged: boolean) => void;
+}) {
+  const io = useMemo(() => teamIo(getToken, teamId, { period, kind: "ahead" }), [getToken, teamId, period]);
+  const desk = useWeekDesk(io);
+  const periods = desk.data?.periods;
+  const periodOf = useCallback((day: number) => periods?.[day] ?? null, [periods]);
+  const lineup = useLineupWrites(teamId, null, periodOf);
+  const staged = !nothingStaged(desk.choices);
+  useEffect(() => {
+    if (!staged) return;
+    onStaged(period, true);
+    return () => onStaged(period, false);
+  }, [onStaged, period, staged]);
+  const watch = useMemo(() => [io.key], [io]);
+  // Two weeks can be mounted with one of them hidden, and motion pairs elements by their layoutId: without a
+  // group of its own, the hidden week would keep the other's players and leave its rows without names.
+  return (
+    <LayoutGroup id={`week-${period}`}>
+      <WeekTerminal data={aheadData(base, desk, watch, lineup, { onBack })} initialView={initialView} hidden={hidden} onView={onView} />
+    </LayoutGroup>
+  );
+}
 
 // Stable stand-ins for lists not loaded yet: a fresh [] each render would re-rank the market.
 const NO_BREAKOUTS: BreakoutCandidateResp[] = [];
@@ -539,15 +622,47 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const periodOf = useCallback((day: number) => periods?.[day] ?? null, [periods]);
   const lineup = useLineupWrites(teamId, week?.today_day ?? null, periodOf);
   const roster = useRosterWrites(teamId, periodOf);
-  // A finished week picked in the bar (ESPN teams keep them): read from the stored lineups, shown
-  // read-only beside the week under way. It belongs to the team it was picked on.
+  // Another week picked in the bar (ESPN teams): a finished one, read from the stored lineups and
+  // shown read-only, or a later one, its lineups to set. It belongs to the team it was picked on.
   const espn = selected.provider === "espn";
-  const [pastPick, setPastPick] = useState<{ team: number; period: number } | null>(null);
-  const pastPeriod = espn && pastPick && pastPick.team === teamId ? pastPick.period : null;
+  const [pick, setPick] = useState<(WeekPick & { team: number }) | null>(null);
   const current = useCurrentWeek(week);
+  const picked = useMemo(
+    () => (espn && pick?.team === teamId ? standing({ period: pick.period, kind: pick.kind }, current) : null),
+    [espn, pick, teamId, current]
+  );
+  const pastPeriod = picked?.kind === "past" ? picked.period : null;
+  const aheadPeriod = picked?.kind === "ahead" ? picked.period : null;
+  const thisWeek = useCallback(() => setPick(null), []);
+  // The later weeks with something staged stay behind the one on screen, as the week under way does.
+  const [stagedOn, setStagedOn] = useState<{ team: number | null; periods: ReadonlySet<number> }>({ team: null, periods: NONE_STAGED });
+  const staged = stagedOn.team === teamId ? stagedOn.periods : NONE_STAGED;
+  const onStaged = useCallback(
+    (period: number, on: boolean) =>
+      setStagedOn((prev) => {
+        const had = prev.team === teamId ? prev.periods : NONE_STAGED;
+        if (had.has(period) === on) return prev;
+        const periods = new Set(had);
+        if (on) periods.add(period);
+        else periods.delete(period);
+        return { team: teamId, periods };
+      }),
+    [teamId]
+  );
+  const aheadPeriods = useMemo(
+    () =>
+      [...new Set([...staged, ...(aheadPeriod != null ? [aheadPeriod] : [])])]
+        .filter((period) => current == null || period > current.period)
+        .sort((a, b) => a - b),
+    [staged, aheadPeriod, current]
+  );
   const [wantWeeks, setWantWeeks] = useState(false);
   const pastWeeks = usePastWeeksQuery(espn ? teamId : null, current?.period ?? null, wantWeeks);
-  const pastIo = useMemo(() => (reads && pastPeriod != null ? teamIo(token, teamId, pastPeriod) : null), [reads, token, teamId, pastPeriod]);
+  const upcomingWeeks = useUpcomingWeeksQuery(espn ? teamId : null, current?.period ?? null, wantWeeks);
+  const pastIo = useMemo(
+    () => (reads && pastPeriod != null ? teamIo(token, teamId, { period: pastPeriod, kind: "past" }) : null),
+    [reads, token, teamId, pastPeriod]
+  );
   const pastDesk = useWeekDesk(pastIo);
   const lastView = useRef<WeekView>(view ?? "daily");
   const rememberView = useCallback((v: WeekView) => {
@@ -653,27 +768,27 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     () => (teamId != null ? [matchupKeys.desk(teamId)] : NOTHING_WATCHED),
     [teamId]
   );
-  const pastWatch = useMemo(
-    () => (teamId != null && pastPeriod != null ? [matchupKeys.pastDesk(teamId, pastPeriod)] : NOTHING_WATCHED),
-    [teamId, pastPeriod]
-  );
+  const pastWatch = useMemo(() => (pastIo ? [pastIo.key] : NOTHING_WATCHED), [pastIo]);
   const pastList = pastWeeks.data?.weeks ?? null;
   const pastListError = pastWeeks.error ? userMessage(pastWeeks.error, "Couldn't read the finished weeks") : null;
   const refetchPastList = pastWeeks.refetch;
+  const aheadList = upcomingWeeks.data?.weeks ?? null;
+  const aheadListError = upcomingWeeks.error ? userMessage(upcomingWeeks.error, "Couldn't read the weeks ahead") : null;
+  const refetchAheadList = upcomingWeeks.refetch;
   const weeks = useMemo<WeekPickerModel | null>(
     () =>
       espn && teamId != null
         ? {
             current,
-            past: pastList,
-            error: pastListError,
-            picked: pastPeriod,
+            past: { weeks: pastList, error: pastListError, onRetry: () => void refetchPastList() },
+            ahead: { weeks: aheadList, error: aheadListError, onRetry: () => void refetchAheadList() },
+            picked,
+            staged,
             onOpen: () => setWantWeeks(true),
-            onPick: (period) => setPastPick(period != null ? { team: teamId, period } : null),
-            onRetry: () => void refetchPastList(),
+            onPick: (next) => setPick(next && { ...next, team: teamId }),
           }
         : null,
-    [espn, teamId, current, pastList, pastListError, pastPeriod, refetchPastList]
+    [espn, teamId, current, pastList, pastListError, refetchPastList, aheadList, aheadListError, refetchAheadList, picked, staged]
   );
   const shut = todayBoard && !todayBoard.can_write && isReadOnly(todayBoard.write_blocked_reason) ? sendBlock(todayBoard.write_blocked_reason, teamId) : null;
   const readOnly = guest ? GUEST_BLOCK : shut;
@@ -727,7 +842,10 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     autopilot,
     updatedFrom,
     refetch: () => {
-      if (wantWeeks) void pastWeeks.refetch();
+      if (wantWeeks) {
+        void pastWeeks.refetch();
+        void upcomingWeeks.refetch();
+      }
       return desk.refetch();
     },
     breakouts: breakouts.data?.candidates ?? NO_BREAKOUTS,
@@ -758,13 +876,14 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
         : null,
     weeks,
     past: null,
+    ahead: null,
   };
 
   // Everything the terminal holds (staged moves, a picked free agent and its
   // timing, an open confirm, a hovered pickup) is one team's: another team gets
-  // a fresh terminal, so nothing staged for one can be sent for the other. A
-  // finished week opens in a terminal of its own, the week under way's kept
-  // out of sight meanwhile, so nothing staged is lost by looking back.
+  // a fresh terminal, so nothing staged for one can be sent for the other.
+  // Another week opens in a terminal of its own, the week under way's kept
+  // out of sight meanwhile, so nothing staged is lost by looking back or ahead.
   return (
     <>
       <WeekTerminal
@@ -772,16 +891,32 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
         data={data}
         initialView={view}
         initialMarket={market}
-        hidden={pastPeriod != null}
+        hidden={picked != null}
         onView={rememberView}
       />
       {pastPeriod != null ? (
         <WeekTerminal
           key={`past-${teamId}-${pastPeriod}`}
-          data={pastData(data, pastDesk, pastWatch, finalOf(pastList, pastPeriod), () => setPastPick(null))}
+          data={pastData(data, pastDesk, pastWatch, { final: finalOf(pastList, pastPeriod), onBack: thisWeek })}
           initialView={lastView.current}
         />
       ) : null}
+      {reads
+        ? aheadPeriods.map((period) => (
+            <AheadWeek
+              key={`ahead-${teamId}-${period}`}
+              base={data}
+              teamId={teamId}
+              period={period}
+              getToken={token}
+              hidden={period !== aheadPeriod}
+              initialView={lastView.current}
+              onView={rememberView}
+              onBack={thisWeek}
+              onStaged={onStaged}
+            />
+          ))
+        : null}
       <AddTeamTray
         open={add != null}
         onOpenChange={(o) => {

@@ -37,6 +37,8 @@ export type WeeklyMatchupData = S["WeeklyMatchupData"];
 /** How a finished week ended: on a week read by number only, never the current week. */
 export type WeekFinal = S["WeekFinal"];
 
-// ---- Past weeks (the Week desk's week picker) ----
+// ---- The season's other weeks (the Week desk's week picker) ----
 
 export type PastWeek = S["PastWeek"];
+
+export type UpcomingWeek = S["UpcomingWeek"];

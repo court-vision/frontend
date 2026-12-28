@@ -22,6 +22,7 @@ import type {
 } from "@/types/week-desk";
 import { addCopy, addOf, madeNow, moveOnto, movesBySlot, movesOf, openGrid, rowOf, spotsOf, weekRoster, withTrade, type Pick } from "@/lib/week-desk";
 import { nothingStaged, type DeskView } from "@/lib/week-desk-link";
+import type { WeekKind } from "@/lib/season-weeks";
 import { oneDayTarget } from "@/lib/market";
 import { pickupViews } from "@/lib/pickups";
 import { eventLine, laneReason } from "@/lib/lanes";
@@ -29,7 +30,7 @@ import type { LaneNotify } from "@/types/stream-lane";
 import { LaneSheet } from "./LaneSheet";
 import type { LaneRowModel } from "./LaneRow";
 import { boardMismatch, rowButton, sortActions, streamersHint } from "@/lib/daily-actions";
-import { Bar, EmptyState, LoadingGrid, PastTape, StatusLine, Tape, Toolbar, type WeekView } from "./Chrome";
+import { AheadTape, Bar, EmptyState, LoadingGrid, PastTape, StatusLine, Tape, Toolbar, type WeekView } from "./Chrome";
 import { MatchupView, type MatchupScope } from "./MatchupView";
 import { MarketPane, marketSummary, type MarketMode } from "./Market";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -82,8 +83,18 @@ type Hover = Pick & { pickup?: number };
 type Trade = { day: number; from: string; to: string; on: string };
 /** Whose stats are open, by ESPN id; a free agent opened from the market brings his row along. */
 type StatsRef = { id: number; fa?: StreamerPlayer };
-/** A finished week's keys that would change something: none of them do anything there. */
-const PAST_BLOCKED = new Set(["a", "A", "l", "p", "d", "m", "r", "x", "k", "s"]);
+/**
+ * The keys that do nothing on another week. A finished one: all that would change something. A later
+ * one: what is made from today on (adds, drops, lanes, today's moves), and the week's summary of what
+ * has scored.
+ */
+const BLOCKED: Record<WeekKind, ReadonlySet<string>> = {
+  current: new Set(),
+  past: new Set(["a", "A", "l", "p", "d", "m", "r", "x", "k", "s"]),
+  ahead: new Set(["p", "d", "r", "x", "k", "s", "w"]),
+};
+/** What the terminal's head and Dime's place add to another week's number. */
+const KIND_WORD: Record<WeekKind, string> = { current: "", past: " (over)", ahead: " (still to come)" };
 
 const VIEW_WORDS: Record<View, string> = { daily: "daily lineups", players: "players", matchup: "matchup" };
 
@@ -91,10 +102,10 @@ const VIEW_WORDS: Record<View, string> = { daily: "daily lineups", players: "pla
  * Where the Week desk is, for `dime`: the team by id, the week, the day and the view. Where it is,
  * never what it shows: Dime reads the numbers with its own lookups.
  */
-function dimeDetail(o: { teamId: number; team: string; period: number; past: boolean; day: WeekDay | null; view: View; mode: LineupMode }): string {
+function dimeDetail(o: { teamId: number; team: string; period: number; kind: WeekKind; day: WeekDay | null; view: View; mode: LineupMode }): string {
   const day = o.day ? `${o.day.dow} ${o.day.date}${o.day.kind === "today" ? " (today)" : ""}` : "the whole week";
   const lineups = o.mode === "best" ? "lineups shown at their best" : "lineups as set on ESPN";
-  return `the Week desk: team ${o.teamId} (${o.team}), week ${o.period}${o.past ? " (over)" : ""}, ${day}, ${VIEW_WORDS[o.view]} view, ${lineups}`;
+  return `the Week desk: team ${o.teamId} (${o.team}), week ${o.period}${KIND_WORD[o.kind]}, ${day}, ${VIEW_WORDS[o.view]} view, ${lineups}`;
 }
 
 const samePlace = (staged: Staged | undefined) => JSON.stringify(staged ?? {});
@@ -111,16 +122,22 @@ export function WeekTerminal({
   /** Open the market on arrival, in this mode. */
   initialMarket?: MarketMode;
   /**
-   * Kept but out of sight (a finished week is on screen instead): everything staged stays,
+   * Kept but out of sight (another week is on screen instead): everything staged stays,
    * and its keys are off.
    */
   hidden?: boolean;
-  /** The view picked, so a finished week opens in the same one. */
+  /** The view picked, so another week opens in the same one. */
   onView?: (view: View) => void;
 }) {
   const tz = useViewerZone();
   // A finished week: read-only, every day as its lineups stood.
   const past = data.past;
+  // A later one: its lineups can be set. Adds, drops, lanes and pickups are made from today on, so
+  // they are the week under way's.
+  const ahead = data.ahead;
+  const kind: WeekKind = past ? "past" : ahead ? "ahead" : "current";
+  const apart = kind !== "current";
+  const onBack = (past ?? ahead)?.onBack;
   const { desk, lineup } = data;
   const { link, choices, mode, agents } = desk;
   const answer = desk.data?.desk ?? null;
@@ -456,7 +473,7 @@ export function WeekTerminal({
   );
 
   // ---- the terminal: this desk's place (the team, the day turned to), for `nav` and `dime`. The
-  // terminal reads the team itself; the copy kept out of sight behind a finished week registers nothing ----
+  // terminal reads the team itself; a copy kept out of sight behind another week registers nothing ----
   const pageTeam = data.teams.find((tm) => tm.id === data.teamId) ?? null;
   const pageDays = useMemo(() => (source ? shellDays(source.days) : []), [source]);
   const turnToDay = useCallback(
@@ -483,36 +500,36 @@ export function WeekTerminal({
     if (!pageTeam || !source)
       return { label: "Week", path: ["week"], demo: data.demo, dime: "the Week desk, with no team's week on it", pending: data.status === "loading" };
     return {
-      label: `${past ? `Week ${source.period} (over)` : "Week"} · ${pageTeam.name} · ${pageDay ? pageDay.label : `week ${source.period}`}`,
+      label: `${apart ? `Week ${source.period}${KIND_WORD[kind]}` : "Week"} · ${pageTeam.name} · ${pageDay ? pageDay.label : `week ${source.period}`}`,
       path: ["week"],
-      // The shell names the team's folder; the day the desk is turned to (a finished week's aren't folders).
+      // The shell names the team's folder; the day the desk is turned to (another week's aren't folders).
       team: pageTeam.id,
-      day: pageDay && !past ? pageDay.key : undefined,
+      day: pageDay && !apart ? pageDay.key : undefined,
       demo: data.demo,
-      dime: dimeDetail({ teamId: pageTeam.id, team: pageTeam.name, period: source.period, past: past != null, day: shownDay != null ? source.days[shownDay] ?? null : null, view, mode }),
-      // A finished week's days aren't the week under way's: `nav` goes back to that week first.
-      week: { teamId: pageTeam.id, setDay: turnToDay, back: past?.onBack },
+      dime: dimeDetail({ teamId: pageTeam.id, team: pageTeam.name, period: source.period, kind, day: shownDay != null ? source.days[shownDay] ?? null : null, view, mode }),
+      // Another week's days aren't the week under way's: `nav` goes back to that week first.
+      week: { teamId: pageTeam.id, setDay: turnToDay, back: onBack },
       door: (id) => (playerDoor(id) ? () => setStats((cur) => (cur?.id === id ? cur : { id })) : null),
     };
-  }, [hidden, pageTeam, source, past, pageDay, data.demo, data.status, shownDay, view, mode, turnToDay, playerDoor]);
+  }, [hidden, pageTeam, source, kind, apart, onBack, pageDay, data.demo, data.status, shownDay, view, mode, turnToDay, playerDoor]);
   useTerminalPage(terminalPage);
   // A drop the terminal made on this team: the tray lets go of what it had staged on him (a staged
-  // drop, its error, a pinned swap that drops him), on screen or hidden behind a finished week.
+  // drop, its error, a pinned swap that drops him), on screen or hidden behind another week.
   const dropMade = useLatestCallback((id: number) => {
     setDropErrors((prev) => (id in prev ? (({ [id]: _gone, ...rest }) => rest)(prev) : prev));
     if (pinned?.drop === id) void press({ do: "add", pick: null });
     if (pinned?.took === id || drops.includes(id)) void press({ do: "sent", days: [], drops: [id], add: false });
   });
   useEffect(() => {
-    if (past || pageTeamId == null) return;
+    if (apart || pageTeamId == null) return;
     return onTerminalDrop((teamId, id) => {
       if (teamId === pageTeamId) dropMade(id);
     });
-  }, [past, pageTeamId, dropMade]);
+  }, [apart, pageTeamId, dropMade]);
   // A day `nav` asked for before this week was on screen: turn to it once the week is here.
   const pendingDay = useTerminal((st) => st.pendingDay);
   useEffect(() => {
-    if (!pendingDay || hidden || past || !pageTeam || !pageDays.length) return;
+    if (!pendingDay || hidden || apart || !pageTeam || !pageDays.length) return;
     // The demo has one sample team, whichever team the path named.
     if (pendingDay.teamId !== pageTeam.id) return;
     // An address can name a day this week doesn't have: today, then.
@@ -521,16 +538,15 @@ export function WeekTerminal({
       pageDays.find((d) => d.key === key) ?? pageDays.find((d) => d.key.startsWith(`${key}-`)) ?? pageDays.find((d) => d.today);
     useTerminal.getState().setPendingDay(null);
     if (day) turnToDay(day.index);
-  }, [pendingDay, hidden, past, pageTeam, pageDays, turnToDay]);
+  }, [pendingDay, hidden, apart, pageTeam, pageDays, turnToDay]);
   const [trip, setTrip] = useState<{ move: BroughtMove; staged: boolean; alone: boolean } | null>(null);
   const tripTeam = data.demo ? null : data.teamId;
-  const tripPast = past != null;
   useEffect(() => {
-    // Home's move is the week under way's to stage, never a finished week's.
-    if (tripPast || (!data.demo && tripTeam == null)) return;
+    // Home's move is the week under way's to stage, never another week's.
+    if (apart || (!data.demo && tripTeam == null)) return;
     const move = useWeekStage.getState().take(tripTeam);
     if (move) setTrip({ move, staged: false, alone: true });
-  }, [data.demo, tripTeam, tripPast]);
+  }, [data.demo, tripTeam, apart]);
   const arriving = trip && !trip.staged ? trip.move : null;
   const actionsError = data.actions?.error ?? null;
   const hasActions = data.actions != null;
@@ -591,7 +607,8 @@ export function WeekTerminal({
   const stageAllToday = useCallback(() => void press({ do: "rows" }), [press]);
 
   // ---- the edge's race: the margin across the week ----
-  const race = answer?.race ?? null;
+  // A category league's race is its standing after each day played, so a week to come has none.
+  const race = ahead && source?.format === "categories" ? null : answer?.race ?? null;
 
   // ---- cursor and menus ----
   const [cursor, setCursor] = useState<Cursor | null>(null);
@@ -649,7 +666,7 @@ export function WeekTerminal({
     (key: string, el?: HTMLElement | null, day?: number) => {
       const row = rowByKey(key);
       const anchor = el ?? anchorFor(key);
-      if (past || !row?.player || row.kind !== "player" || !anchor) return;
+      if (apart || !row?.player || row.kind !== "player" || !anchor) return;
       if (protectedIds.has(row.player.id)) {
         toast(`${row.player.name} is protected: unprotect him to replace him.`);
         return;
@@ -657,7 +674,7 @@ export function WeekTerminal({
       if (view === "players") setCursor({ key, col: 0 });
       setMenu({ type: "replace", rowKey: key, anchor, day: day ?? gridDay, from: replaceFrom(day) });
     },
-    [rowByKey, anchorFor, view, gridDay, replaceFrom, protectedIds, past]
+    [rowByKey, anchorFor, view, gridDay, replaceFrom, protectedIds, apart]
   );
   const closeMenu = useCallback(() => {
     setMenu(null);
@@ -686,7 +703,8 @@ export function WeekTerminal({
     // instead. Dropped after today's first tip, he still plays today, so today's moves stay open.
     const leaving = drops.includes(menuPlayer.id) && !moves.length;
     if (!leaving) {
-      if (!board) blocked = "Lineup changes from here need an ESPN team.";
+      // Another week is an ESPN team's: without a board, that week's lineups couldn't be read.
+      if (!board && !apart) blocked = "Lineup changes from here need an ESPN team.";
       else if (!editableOn(day)) {
         blocked =
           source?.days[day]?.kind === "past"
@@ -701,7 +719,7 @@ export function WeekTerminal({
       ? []
       : moves.map((m) => ({ slotId: m.slot, partner: m.with != null ? names.get(m.with) ?? null : null, delta: m.gain }));
     return { blocked, targets, moves, day };
-  }, [menu, menuPlayer, grid, answer, drops, boards, board, editableOn, source, mode]);
+  }, [menu, menuPlayer, grid, answer, drops, boards, board, apart, editableOn, source, mode]);
 
   // Free agents for the replace menu, best change to the week first.
   const replacing = menu?.type === "replace" ? menuPlayer?.id ?? null : null;
@@ -862,10 +880,10 @@ export function WeekTerminal({
   );
   // The move menu's Drop item: what dropping him now does to the week, or why he can't be dropped.
   const dropInfo = useMemo(() => {
-    if (!menu || menu.type !== "move" || !menuPlayer) return null;
+    if (apart || !menu || menu.type !== "move" || !menuPlayer) return null;
     const move = rosterMoves.get(menuPlayer.id);
     return { dropped: drops.includes(menuPlayer.id), note: move?.dropRefusal ?? null, delta: move?.dropGain ?? 0 };
-  }, [menu, menuPlayer, drops, rosterMoves]);
+  }, [apart, menu, menuPlayer, drops, rosterMoves]);
 
   // ---- the tray: everything staged, by day, confirmed and sent from there ----
   const [swapError, setSwapError] = useState<string | null>(null);
@@ -1081,7 +1099,7 @@ export function WeekTerminal({
       const target = e.target as HTMLElement | null;
       if (keyStaysIn(target, e.key)) return;
       if ((e.key === "Enter" || e.key === " ") && target?.closest("button, a")) return;
-      if (past && PAST_BLOCKED.has(e.key)) return;
+      if (BLOCKED[kind].has(e.key)) return;
 
       // Keys that work the same in both views.
       switch (e.key) {
@@ -1109,7 +1127,7 @@ export function WeekTerminal({
         case "d":
         case "e": {
           const tick = e.key === "d" ? "moves" : "edge";
-          if (tick === "moves" && !data.actions) return;
+          if (tick === "moves" ? !data.actions : !race) return;
           setTapeBox((b) => (b?.tick === tick && b.how !== "hover" ? null : { tick, how: "keyboard" }));
           return;
         }
@@ -1125,7 +1143,7 @@ export function WeekTerminal({
       if (view === "matchup") {
         // One day at a time: the arrows and [ ] step it, shared with the daily view's expanded day.
         // They walk the day picker as it reads, so before the first day is the week so far (W turns to
-        // it from any day) and on from the week is the first day.
+        // it from any day) and on from the week is the first day. A later week has only its days.
         const lastDay = grid.days.length - 1;
         const at = focusDay ?? defaultFocus;
         const inWeek = matchupScope === "week";
@@ -1135,8 +1153,8 @@ export function WeekTerminal({
         } else if (e.key === "[" || e.key === "ArrowLeft") {
           e.preventDefault();
           if (inWeek) return;
-          if (at <= 0) setMatchupScope("week");
-          else setFocusPick(at - 1);
+          if (at > 0) setFocusPick(at - 1);
+          else if (!ahead) setMatchupScope("week");
         } else if (e.key === "]" || e.key === "ArrowRight") {
           e.preventDefault();
           if (inWeek) {
@@ -1298,7 +1316,7 @@ export function WeekTerminal({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [grid, menu, phoneDaily, closeMenu, confirm, cursor, viewable, viewableList, viewDay, setViewDay, view, matchupScope, focusDay, defaultFocus, root, openMove, openReplace, autoslot, autoslotWeek, toggleTheme, toggleMode, toggleView, toggleMarket, streamable, toggleDrop, toggleProtect, toggleStats, stats, laneFor, tapeBox, data.actions, hidden, past]);
+  }, [grid, menu, phoneDaily, closeMenu, confirm, cursor, viewable, viewableList, viewDay, setViewDay, view, matchupScope, focusDay, defaultFocus, root, openMove, openReplace, autoslot, autoslotWeek, toggleTheme, toggleMode, toggleView, toggleMarket, streamable, toggleDrop, toggleProtect, toggleStats, stats, laneFor, tapeBox, data.actions, race, hidden, kind, ahead]);
 
   // ---- render ----
   const liveMine = grid && todayIndex != null ? grid.rows.filter((r) => r.player && r.cells[todayIndex]?.state === "live").length : 0;
@@ -1375,7 +1393,7 @@ export function WeekTerminal({
             : null
         }
         onStream={
-          streamable(menuPlayer.id) === null
+          !apart && streamable(menuPlayer.id) === null
             ? () => {
                 const who = { id: menuPlayer.id, name: menuPlayer.name };
                 closeMenu();
@@ -1384,7 +1402,7 @@ export function WeekTerminal({
             : undefined
         }
         streamThrough={lastDow}
-        streamNote={streamable(menuPlayer.id)}
+        streamNote={apart ? null : streamable(menuPlayer.id)}
         protect={
           canProtect
             ? {
@@ -1417,13 +1435,17 @@ export function WeekTerminal({
           setStats({ id: menuPlayer.id });
           closeMenu();
         }}
-        onReplace={() => {
-          const key = menu.rowKey;
-          const anchor = menu.anchor;
-          const day = menu.day;
-          closeMenu();
-          openReplace(key, anchor, day);
-        }}
+        onReplace={
+          apart
+            ? undefined
+            : () => {
+                const key = menu.rowKey;
+                const anchor = menu.anchor;
+                const day = menu.day;
+                closeMenu();
+                openReplace(key, anchor, day);
+              }
+        }
       />
     ) : menu?.type === "replace" && menuPlayer && source ? (
       <ReplaceMenu
@@ -1560,6 +1582,8 @@ export function WeekTerminal({
     ) : null;
     const tape = past ? (
       <PastTape grid={grid} final={past.final} edge={edge} onBack={past.onBack} />
+    ) : ahead ? (
+      <AheadTape grid={grid} stagedDelta={answer?.gains.staged ?? 0} stagedCount={moveCount} edge={edge} onBack={ahead.onBack} />
     ) : (
       <Tape
         grid={grid}
@@ -1609,7 +1633,7 @@ export function WeekTerminal({
                     setFocusPick(d);
                     setMatchupScope("day");
                   },
-                  week: { on: matchupScope === "week", onSelect: () => setMatchupScope("week") },
+                  week: ahead ? null : { on: matchupScope === "week", onSelect: () => setMatchupScope("week") },
                 }
               : null
         }
@@ -1633,7 +1657,7 @@ export function WeekTerminal({
         // A phone's daily lineups open the market in place, above the day; its button joins the view switch.
         marketButton={!phoneDaily}
         phoneMarket={
-          phoneDaily && !past
+          phoneDaily && !apart
             ? {
                 summary:
                   marketOpen && market.data
@@ -1642,7 +1666,7 @@ export function WeekTerminal({
               }
             : null
         }
-        past={!!past}
+        kind={kind}
       />
     );
     body = (
@@ -1666,7 +1690,7 @@ export function WeekTerminal({
               todayIndex={todayIndex}
               onDay={(d) => setFocusPick(d)}
               scope={matchupScope}
-              onScope={setMatchupScope}
+              onScope={ahead ? undefined : setMatchupScope}
               onPlayer={toggleStats}
               playerDoor={playerDoor}
             />
@@ -1707,7 +1731,7 @@ export function WeekTerminal({
                   }
                 : null
             }
-            market={past ? null : { open: marketOpen, node: marketPane }}
+            market={apart ? null : { open: marketOpen, node: marketPane }}
             drag={seatDrag}
             onMoved={closeMenu}
           />
@@ -1749,7 +1773,7 @@ export function WeekTerminal({
             oppName={source.opp.name}
             onViewDay={setViewDay}
             onMove={openMove}
-            onReplace={openReplace}
+            onReplace={apart ? undefined : openReplace}
             drag={drag}
             mode={mode}
             onStats={toggleStats}
@@ -1805,6 +1829,16 @@ export function WeekTerminal({
     );
   }
 
+  // What the status line says of the week on screen.
+  const first = source?.days[0] ?? null;
+  const note = past
+    ? source && `Week ${source.period} is over · each day as its lineups stood · read-only`
+    : ahead
+      ? source && first && `Week ${source.period} starts ${first.dow} ${monthDay(first.date)} · both rosters as they are now · adds and drops stay on the week under way`
+      : trip?.staged && trip.alone && !trayEmpty
+        ? "From Home · send this and you go back to your teams"
+        : null;
+
   // Sample data and a finished week never move, and the other states have a way on of their own.
   const rereads = !data.demo && !past && (data.status === "ready" || data.status === "empty");
 
@@ -1838,17 +1872,9 @@ export function WeekTerminal({
       <StatusLine
         watch={data.updatedFrom}
         demo={data.demo}
-        past={!!past}
+        week={kind}
         terminal={!hidden}
-        note={
-          past
-            ? source
-              ? `Week ${source.period} is over · each day as its lineups stood · read-only`
-              : null
-            : trip?.staged && trip.alone && !trayEmpty
-              ? "From Home · send this and you go back to your teams"
-              : null
-        }
+        note={note}
       />
 
       {phoneDaily ? null : playerMenu}

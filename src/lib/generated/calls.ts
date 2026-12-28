@@ -575,6 +575,13 @@ export const getPastWeeks = /* @__PURE__ */ caller("GET /v1/internal/matchups/pa
 export const getSeasonSummary = /* @__PURE__ */ caller("GET /v1/internal/matchups/season-summary/{team_id}");
 
 /**
+ * Every week of the team's season after the one under way (ESPN teams), soonest first: its dates and
+ * opponent, from the league's schedule. The Week desk's week picker. A playoff round has no opponent
+ * until ESPN seeds it.
+ */
+export const getUpcomingWeeks = /* @__PURE__ */ caller("GET /v1/internal/matchups/upcoming-weeks/{team_id}");
+
+/**
  * Get all days in a matchup period in a single request. The current week (no `matchup_period`): one
  * ESPN/Yahoo API call returns per-day player data for every day in the matchup period. Today is ESPN's
  * own current day (the team's lineup board's), so the day ESPN rolled past at 3 AM ET is past at once.

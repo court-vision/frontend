@@ -59,7 +59,8 @@ interface WeekGridProps {
   oppName: string;
   onViewDay: (day: number) => void;
   onMove: (rowKey: string, el: HTMLElement) => void;
-  onReplace: (rowKey: string, el: HTMLElement) => void;
+  /** Offer a free agent in his place; omitted where the market isn't (a later week). */
+  onReplace?: (rowKey: string, el: HTMLElement) => void;
   /** Present when the lineup on screen can be rearranged (today, ESPN board). */
   drag: DragApi | null;
   mode: LineupMode;
@@ -399,7 +400,7 @@ interface GridRowViewProps {
   onCursor: (c: Cursor) => void;
   onHotCol: (col: number) => void;
   onMove: (rowKey: string, el: HTMLElement) => void;
-  onReplace: (rowKey: string, el: HTMLElement) => void;
+  onReplace?: (rowKey: string, el: HTMLElement) => void;
   onStats?: (playerId: number) => void;
   readOnly: boolean;
 }
@@ -449,7 +450,7 @@ function GridRowView({
         cursor={cursor === 0}
         onFocus={() => onCursor({ key: row.key, col: 0 })}
         onMove={(el) => onMove(row.key, el)}
-        onReplace={(el) => onReplace(row.key, el)}
+        onReplace={onReplace && ((el) => onReplace(row.key, el))}
         onStats={onStats && row.player ? () => onStats(row.player!.id) : undefined}
         readOnly={readOnly}
       />
@@ -528,7 +529,7 @@ interface RosterCellProps {
   cursor: boolean;
   onFocus: () => void;
   onMove: (el: HTMLElement) => void;
-  onReplace: (el: HTMLElement) => void;
+  onReplace?: (el: HTMLElement) => void;
   onStats?: () => void;
   readOnly: boolean;
 }
@@ -649,17 +650,19 @@ const RosterCell = memo(function RosterCell({ row, group, board, shielded, isTod
           >
             <ArrowLeftRight size={13} />
           </button>
-          <button
-            type="button"
-            className={dk.iconBtn}
-            style={{ width: 26, height: 26 }}
-            aria-label={`Replace ${p.name} with a free agent`}
-            title="Replace (R)"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => cellRef.current && onReplace(cellRef.current)}
-          >
-            <Repeat2 size={13} />
-          </button>
+          {onReplace ? (
+            <button
+              type="button"
+              className={dk.iconBtn}
+              style={{ width: 26, height: 26 }}
+              aria-label={`Replace ${p.name} with a free agent`}
+              title="Replace (R)"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => cellRef.current && onReplace(cellRef.current)}
+            >
+              <Repeat2 size={13} />
+            </button>
+          ) : null}
           </>
           )}
         </span>

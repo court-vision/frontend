@@ -511,7 +511,7 @@ function nav(a: Record<string, unknown>, deps: HostDeps): null {
   }
   if (teamId == null) return refuse("nav opens a page: a team, a day of its week, or a desk");
   if (day == null) {
-    // The team's finished week on the page: back to the week under way.
+    // Another of the team's weeks on the page: back to the week under way.
     if (week?.teamId === teamId) (week.back ?? (() => week.setDay(null)))();
     // The demo's team is a sample one: the account's own pick stays as it is.
     else if (!deps.demo) deps.setSelectedTeam(teamId);
