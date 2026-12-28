@@ -15,7 +15,7 @@ export function GuestEnds() {
   const guest = useGuest((g) => g.guest);
   useEffect(() => followGuest(queryClient), [queryClient]);
   useEffect(() => {
-    if (isSignedIn && guest) void forgetGuest(queryClient);
+    if (isSignedIn && guest) void forgetGuest(queryClient, { signedIn: true });
   }, [isSignedIn, guest, queryClient]);
   return null;
 }

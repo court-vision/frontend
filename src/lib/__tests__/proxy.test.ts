@@ -70,6 +70,15 @@ async function run(path: string, headers: Record<string, string> = {}, cookie = 
   };
 }
 
+test("a page can read which country it was opened from, wherever Vercel's edge knows", async () => {
+  const said = async (path: string, headers: Record<string, string>) =>
+    (await proxy(new NextRequest(new URL(path, ORIGIN), { headers }), {} as NextFetchEvent))?.headers.get("Server-Timing") ?? null;
+  for (const path of ["/", "/week", "/week?demo", "/privacy", "/sign-in"]) {
+    expect(await said(path, { ...DOCUMENT, "x-vercel-ip-country": "CA" })).toBe("country;desc=CA");
+    expect(await said(path, DOCUMENT)).toBeNull();
+  }
+});
+
 describe("pages Clerk's middleware no longer sees", () => {
   test("a returning signed-in browser loads Week, Scout and Developer without a handshake", async () => {
     for (const path of ["/week", "/week?view=players", "/scout", "/scout?p=203999", "/developer", "/privacy", "/no-such-page"]) {

@@ -7,18 +7,14 @@
  * `Timing-Allow-Origin` for our own pages, so the browser's Resource Timing
  * entry for the call has the request's key, the api's own time and the call's
  * phases. `timingOf` turns one entry into what only the browser saw;
- * `startNetworkTiming` watches for entries and posts them in small batches to
- * the api's beacon as text/plain, which needs no CORS preflight and is still
- * sent while the page closes (keepalive). Nothing but keys and milliseconds
- * leaves the page.
+ * `startNetworkTiming` watches for entries and sends them in small batches as
+ * beacons (src/lib/beacon.ts). Nothing but keys and milliseconds leaves the page.
  */
 
 import { API_BASE } from "@/endpoints";
-import type { BrowserTiming, routes } from "@/types/generated/api";
+import { isBeacon, sendBeacon } from "@/lib/beacon";
+import type { BrowserTiming } from "@/types/generated/api";
 
-/** Posted by hand: a call like the others is labelled JSON, and asks first (CORS). */
-const ROUTE = "POST /v1/timings/browser" satisfies keyof routes;
-export const BEACON = `${API_BASE}${ROUTE.slice("POST ".length)}`;
 /** How often waiting timings are sent while the page is open. */
 export const FLUSH_MS = 10_000;
 /** Timings per beacon: the api keeps at most this many of one. */
@@ -53,7 +49,7 @@ export function timingOf(entry: TimingEntry, apiOrigin: string): BrowserTiming |
   } catch {
     return null;
   }
-  if (url.origin !== apiOrigin || entry.name === BEACON) return null;
+  if (url.origin !== apiOrigin || isBeacon(entry.name)) return null;
   const key = entry.serverTiming.find((t) => t.name === "cv")?.description;
   const app = entry.serverTiming.find((t) => t.name === "app")?.duration;
   if (!key || !KEY.test(key) || app === undefined) return null;
@@ -93,18 +89,7 @@ export function startNetworkTiming(): () => void {
   const pending: BrowserTiming[] = [];
   const seen = new Set<string>();
   const flush = () => {
-    while (pending.length) {
-      const batch = pending.splice(0, MAX_BATCH);
-      fetch(BEACON, {
-        method: "POST",
-        body: JSON.stringify({ timings: batch } satisfies routes[typeof ROUTE]["takes"]),
-        headers: { "Content-Type": "text/plain" },
-        credentials: "omit",
-        keepalive: true,
-      }).catch(() => {
-        // A lost beacon costs the dashboard a few timings, nothing else.
-      });
-    }
+    while (pending.length) sendBeacon("timings", { timings: pending.splice(0, MAX_BATCH) });
   };
   const observer = new PerformanceObserver((list) => {
     for (const entry of list.getEntries() as PerformanceResourceTiming[]) {

@@ -47,6 +47,14 @@ function pageResponse(req: NextRequest): NextResponse | undefined {
     response ??= NextResponse.next();
     response.headers.delete("X-Robots-Tag");
   }
+
+  // Where they are, as Vercel's edge has it, for the page to say when it counts itself (src/lib/page-visits.ts). A
+  // page can read this header of its own document and no other.
+  const country = req.headers.get("x-vercel-ip-country");
+  if (country) {
+    response ??= NextResponse.next();
+    response.headers.set("Server-Timing", `country;desc=${country}`);
+  }
   return response;
 }
 

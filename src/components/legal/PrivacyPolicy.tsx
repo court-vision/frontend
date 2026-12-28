@@ -3,7 +3,7 @@ import { Logo } from "@/components/brand/Logo";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import s from "./legal.module.css";
 
-export const PRIVACY_UPDATED = "December 25, 2026";
+export const PRIVACY_UPDATED = "December 28, 2026";
 
 /**
  * Court Vision's privacy policy, covering the web app and the Draft Tap
@@ -110,6 +110,25 @@ export function PrivacyPolicy() {
               popup. It never opens a connection of its own to ESPN.
             </li>
           </ul>
+        </section>
+
+        <section id="visits">
+          <h2>Visits to the website</h2>
+          <p>
+            We count visits to courtvision.dev ourselves: which page was opened, how fast it loaded, whether it was on a
+            phone, a tablet or a computer, the country, and the kind of site that led to it, such as a search engine. For
+            that, your browser sends us the site&apos;s full host name (www.google.com, say), never the page you were
+            on, and we keep only the kind. We also count how many people open a league as a guest, make an account, add
+            a team, connect ESPN and send a first move. Your browser gets no cookie or id for any of this, and none of
+            it says who you are.
+          </p>
+          <p>
+            To count somebody once a day, we turn their IP address and browser version into a code that only works for
+            that day. Neither the code nor the address is stored with the counts.
+          </p>
+          <p>
+            One count does know an account: which desks it opened each day, kept for 30 days, so we know what gets used.
+          </p>
         </section>
 
         <section>

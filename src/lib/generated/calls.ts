@@ -1062,6 +1062,9 @@ export const getLiveScoreboard = /* @__PURE__ */ caller("GET /v1/live/scoreboard
  */
 export const getOwnershipTrending = /* @__PURE__ */ caller("GET /v1/ownership/trending");
 
+/** Count a page that was opened, and keep how fast the pages were. Who it was is never kept. */
+export const savePagesSeen = /* @__PURE__ */ caller("POST /v1/pages/seen");
+
 /** List NBA players with optional filters for team, position, games played, and name search. */
 export const listPlayers = /* @__PURE__ */ caller("GET /v1/players/");
 

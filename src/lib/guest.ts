@@ -78,9 +78,10 @@ export function followGuest(queryClient: QueryClient): () => void {
 /**
  * End the guest here and delete what the API keeps for them. If that call fails, the key is gone from
  * this browser all the same, and the API deletes a guest nobody has used for 14 days by itself.
+ * `signedIn` says that they end because they signed in, which the API counts.
  */
-export async function forgetGuest(queryClient: QueryClient): Promise<void> {
+export async function forgetGuest(queryClient: QueryClient, { signedIn = false } = {}): Promise<void> {
   const guest = endGuest(queryClient);
   if (!guest) return;
-  await deleteGuest({ getToken: async () => guest.token }, null).catch(() => {});
+  await deleteGuest({ getToken: async () => guest.token, query: { signed_in: signedIn } }, null).catch(() => {});
 }
