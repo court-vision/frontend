@@ -9,6 +9,7 @@
 import { ALL_DESKS, isDeskDemo } from "@/components/desk/routes";
 import { sendBeacon } from "@/lib/beacon";
 import { useGuest } from "@/lib/guest";
+import { captureError } from "@/lib/report-error";
 import { hasSessionHint } from "@/lib/session-hint";
 import type { PagesSeen, PageSpeed } from "@/types/generated/api";
 
@@ -39,8 +40,7 @@ export function deviceOf(finger: boolean, shortSide: number): PagesSeen["device"
 
 /** The site whose link led to this document, or null: a referrer of our own is somebody going around. */
 export function siteBefore(referrer: string, host: string): string | null {
-  if (!URL.canParse(referrer)) return null;
-  const before = new URL(referrer).host;
+  const before = /^[a-z][a-z-]*:\/\/([^/]+)/.exec(referrer)?.[1];
   return before && before !== host ? before : null;
 }
 
@@ -106,12 +106,28 @@ function send(page: Page | null): void {
 /** Somebody opened a page. What was measured since the last beacon goes with it. */
 export function pageOpened(page: Page): void {
   if (navigator.webdriver) return;
-  opened.push({ page, at: opened.length ? performance.now() : 0 });
-  send(page);
+  try {
+    opened.push({ page, at: opened.length ? performance.now() : 0 });
+    send(page);
+  } catch (error) {
+    // This runs in an effect of the root layout, where an error would take the whole app down with it
+    captureError(error);
+  }
+}
+
+/** Back to a page that the browser had kept as it was left: nothing renders again, so nobody else says that it was opened. Returns how to stop. */
+export function countReturns(): () => void {
+  const onShow = (event: PageTransitionEvent) => {
+    const left = opened.at(-1);
+    if (event.persisted && left) pageOpened(left.page);
+  };
+  window.addEventListener("pageshow", onShow);
+  return () => window.removeEventListener("pageshow", onShow);
 }
 
 /** For Next's `useReportWebVitals`. */
 export function speedMeasured(metric: Metric): void {
+  if (navigator.webdriver) return;
   const speed = speedOf(metric, opened);
   if (speed) speeds.push(speed);
 }

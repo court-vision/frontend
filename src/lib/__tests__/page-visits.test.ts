@@ -50,6 +50,17 @@ test("only another site led somebody here", () => {
   expect(before("https://www.courtvision.dev/week")).toBeNull();
   expect(before("")).toBeNull();
   expect(before("about:blank")).toBeNull();
+  expect(before("android-app://com.google.android.gm/")).toBe("com.google.android.gm");
+});
+
+test("a referrer is read in browsers from before URL.canParse", () => {
+  const { canParse } = URL;
+  try {
+    Reflect.deleteProperty(URL, "canParse");
+    expect(siteBefore("https://www.google.com/", "www.courtvision.dev")).toBe("www.google.com");
+  } finally {
+    URL.canParse = canParse;
+  }
 });
 
 const OPENED = [{ page: "/", at: 0 }, { page: "/sign-in", at: 5_000 }, { page: "/home", at: 9_000 }] as const;
