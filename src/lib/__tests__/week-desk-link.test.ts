@@ -20,7 +20,7 @@ const staging = (day: number, player: number, slot: number) => ({ do: "move", da
  * answer holds the choices it was asked with, one more move staged when the ask
  * was a press.
  */
-function server(over: { nowMs?: number; still?: boolean } = {}) {
+function server(over: { nowMs?: number; changes?: DeskIo["changes"] } = {}) {
   let now = over.nowMs ?? 1_000_000;
   let readAt = 1;
   const asks: Array<{ body: WeekDeskRequest; answer: (over?: Partial<WeekDeskData>) => Promise<void>; fail: (e: unknown) => Promise<void> }> = [];
@@ -29,7 +29,7 @@ function server(over: { nowMs?: number; still?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const io: DeskIo = {
     key: KEY,
-    still: over.still,
+    changes: over.changes,
     desk: (body) =>
       new Promise((resolve, reject) => {
         asks.push({
@@ -136,6 +136,26 @@ describe("presses", () => {
     expect(s.staged()).toEqual({});
     await s.asks[2].answer();
     expect(s.staged()).toEqual({ 2: { 12: 5 } });
+  });
+
+  test("one is out until what it staged is on screen, or it is refused", async () => {
+    const s = await opened();
+    // What a watcher would draw at each step: is a press out, and is anything staged?
+    const seen: Array<[boolean, boolean]> = [];
+    s.link.watch(() => seen.push([s.link.pressing, Object.keys(s.staged() ?? {}).length > 0]));
+    void s.link.press(staging(1, 11, 4)!);
+    expect(s.link.pressing).toBe(true);
+    await settle();
+    await s.asks[1].answer();
+    await settle();
+    expect(s.link.pressing).toBe(false);
+    expect(seen).toEqual([[true, false], [false, true]]);
+
+    const refused = s.link.press(staging(1, 12, 5)!).catch(() => "refused");
+    await settle();
+    await s.asks[2].fail(new Error("no"));
+    expect(await refused).toBe("refused");
+    expect(s.link.pressing).toBe(false);
   });
 
   test("the boards come once: an answer without them keeps the ones on screen", async () => {
@@ -392,9 +412,11 @@ describe("reads", () => {
     expect(s.dated()).toBe(read.at);
   });
 
-  test("a finished week, or the demo's, is never read on a timer", async () => {
-    const still = await opened({ still: true });
-    expect(still.link.nextMs()).toBe(false);
+  test("only the week under way is read on a timer: not a later week, a finished one or the demo's", async () => {
+    for (const changes of ["elsewhere", "never"] as const) {
+      const other = await opened({ changes });
+      expect(other.link.nextMs()).toBe(false);
+    }
     const live = await opened();
     expect(live.link.nextMs()).toBeGreaterThanOrEqual(5_000);
   });

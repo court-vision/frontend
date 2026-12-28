@@ -42,8 +42,12 @@ import type {
 /** Where a desk's asks go: a real team's routes, or the demo's. Null: the team has no matchup now. */
 export interface DeskIo {
   key: QueryKey;
-  /** Nothing on it moves by itself (a finished week, the demo's): read once. */
-  still?: boolean;
+  /**
+   * How the week changes without a press here. Left out, it is live: read on a timer too. "elsewhere":
+   * only by a change made somewhere else (a later week's lineups, on ESPN), so opening it and coming
+   * back to the tab read it again. "never" (a finished week, the demo's): read once.
+   */
+  changes?: "elsewhere" | "never";
   desk: (body: WeekDeskRequest, signal?: AbortSignal) => Promise<WeekDeskData | null>;
   market: (body: WeekMarketRequest, signal?: AbortSignal) => Promise<WeekMarketData | null>;
 }
@@ -124,6 +128,8 @@ export class WeekDeskLink {
   private rev = 0;
   /** Asks in line or out, reads left out. */
   private busy = 0;
+  /** Presses whose answer isn't on screen yet. */
+  private presses = 0;
   private queue: Promise<unknown> = Promise.resolve();
   /** The view the user last switched to; every ask carries it. */
   private view: Partial<DeskView> = {};
@@ -166,6 +172,11 @@ export class WeekDeskLink {
   /** The view as the user last switched it, ahead of the answer that shows it. Watched with `watch`. */
   get switched(): Partial<DeskView> {
     return this.view;
+  }
+
+  /** A press is still out: what it stages isn't in the choices yet. Watched with `watch`. */
+  get pressing(): boolean {
+    return this.presses > 0;
   }
 
   watch = (fn: () => void): (() => void) => {
@@ -334,12 +345,19 @@ export class WeekDeskLink {
   /** A press: the desk after it, once that is on screen. Rejects with the API's error, the desk left as it was. */
   async press(act: WeekAct, read: WeekRead = "kept"): Promise<Answer> {
     this.rev++;
-    // One press at a time: what is still owed goes first.
-    if (this.owed && act !== this.owed) await this.settled();
-    const answer = await this.next(() => this.ask(read, act));
-    // The cache tells its watchers in a task of its own, already in line.
-    await new Promise((done) => setTimeout(done, 0));
-    return answer;
+    this.presses++;
+    this.notify();
+    try {
+      // One press at a time: what is still owed goes first.
+      if (this.owed && act !== this.owed) await this.settled();
+      const answer = await this.next(() => this.ask(read, act));
+      // The cache tells its watchers in a task of its own, already in line.
+      await new Promise((done) => setTimeout(done, 0));
+      return answer;
+    } finally {
+      this.presses--;
+      this.notify();
+    }
   }
 
   /**
@@ -426,7 +444,7 @@ export class WeekDeskLink {
   /** The timer: ms to the next read, by whichever part of the week is due first; false for none. */
   nextMs(): number | false {
     const data = this.data;
-    if (!data || this.io.still) return false;
+    if (!data || this.io.changes) return false;
     const now = this.now();
     // The box scores' age counts on from when they were read; the wait, from when they were last asked for.
     const live = this.liveAt + livePaceMs(liveSpan(this.today()), { playing: data.playing, ageMs: data.live_age_ms }, this.liveAt, this.readAt);

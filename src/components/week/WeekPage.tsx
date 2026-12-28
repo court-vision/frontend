@@ -289,7 +289,7 @@ const readSampleLines: TerminalData["readLines"] = (_nbaIds, window, signal) =>
 /** The demo's desk: the week under way, or a finished one. The tray, the lanes and the terminal all send to it. */
 const demoIo = (period?: number): DeskIo => ({
   key: [...DEMO_KEY, "desk", period ?? "now"],
-  still: true,
+  changes: "never",
   desk: (body, signal) =>
     postSampleDesk({ signal, body: { ...body, period, sent: period ? [] : useDemoWeek.getState().sent } }, null),
   market: (body, signal) => postSampleMarket({ signal, body: { ...body, sent: useDemoWeek.getState().sent } }, null),
@@ -490,10 +490,10 @@ const deskKey = (teamId: number, pick?: WeekPick) =>
       ? matchupKeys.pastDesk(teamId, pick.period)
       : matchupKeys.aheadDesk(teamId, pick.period);
 
-/** A team's desk: the week under way, or another one, where nothing moves by itself and no free agent is weighed. */
+/** A team's desk: the week under way, or another one, where nothing is live and no free agent is weighed. */
 const teamIo = (getToken: ReturnType<typeof useViewer>["getToken"], teamId: number, pick?: WeekPick): DeskIo => ({
   key: deskKey(teamId, pick),
-  still: pick != null,
+  changes: !pick ? undefined : pick.kind === "past" ? "never" : "elsewhere",
   desk: (body, signal) =>
     postWeekDesk({ getToken, signal, path: { team_id: teamId }, body: { ...body, period: pick?.period } }, null),
   market: async (body, signal) =>
@@ -503,7 +503,7 @@ const teamIo = (getToken: ReturnType<typeof useViewer>["getToken"], teamId: numb
 /**
  * A later week, in a terminal of its own: its own line to the server and its own lineup writes, so
  * what is staged on it stands beside what is staged on the week under way. `onStaged` hears whether
- * anything is.
+ * anything is, or is about to be: a press still out when the week is left would be lost with it.
  */
 function AheadWeek({
   base,
@@ -531,7 +531,7 @@ function AheadWeek({
   const periods = desk.data?.periods;
   const periodOf = useCallback((day: number) => periods?.[day] ?? null, [periods]);
   const lineup = useLineupWrites(teamId, null, periodOf);
-  const staged = !nothingStaged(desk.choices);
+  const staged = desk.pressing || !nothingStaged(desk.choices);
   useEffect(() => {
     if (!staged) return;
     onStaged(period, true);

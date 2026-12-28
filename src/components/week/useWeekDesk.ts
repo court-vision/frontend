@@ -25,20 +25,21 @@ export function useWeekDesk(io: DeskIo | null) {
     queryKey: to.key,
     queryFn: ({ signal }) => link.read(signal),
     enabled: io != null,
-    staleTime: to.still ? Infinity : LIVE_TICK,
+    staleTime: to.changes === "never" ? Infinity : LIVE_TICK,
     refetchInterval: () => link.nextMs(),
-    refetchOnWindowFocus: () => (to.still ? false : link.wantsAfter(AWAY_MS) ? "always" : true),
+    refetchOnWindowFocus: () => (to.changes === "never" ? false : link.wantsAfter(AWAY_MS) ? "always" : true),
     // The status line says how old the week is; a first read that fails has the desk to itself.
     meta: { toast: false },
   });
   const data = query.data ?? null;
   // While box scores are written, a pushed line of one of its players reads it (src/lib/live-wire.ts).
-  useLiveWire(query.isEnabled && !to.still && pipelineWriting(data?.live_age_ms, query.dataUpdatedAt));
+  useLiveWire(query.isEnabled && !to.changes && pipelineWriting(data?.live_age_ms, query.dataUpdatedAt));
   useEffect(() => {
     link.enter();
     return () => link.leave();
   }, [link]);
   const switched = useSyncExternalStore(link.watch, () => link.switched, () => link.switched);
+  const pressing = useSyncExternalStore(link.watch, () => link.pressing, () => link.pressing);
   const agents = useSyncExternalStore(link.watch, () => link.agents, () => link.agents);
   const choices = data?.desk.choices ?? NO_CHOICES;
   const refetch = useCallback(async () => {
@@ -51,6 +52,8 @@ export function useWeekDesk(io: DeskIo | null) {
     link,
     data,
     choices,
+    /** A press is still out: what it stages isn't in `choices` yet. */
+    pressing,
     /** The view as last switched, before the answer that shows it is here. */
     mode: switched.mode ?? choices.mode,
     viewDay: switched.view_day !== undefined ? switched.view_day : choices.view_day,
