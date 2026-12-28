@@ -265,7 +265,7 @@ A pipe searches the whole game: \`plays spurs | grep dunk\` prints every dunk so
     team: true,
     body: `Picks up a free agent, with the drop that makes room for him when your roster is full. The plan says when he counts from, what he adds to your week and how many adds you have left.
 
-In a later day's folder, or with \`at thu\`, the pickup is scheduled: it is made overnight into that day, once the player you drop has played out the days before it. \`pickups\` lists what is waiting.`,
+In a later day's folder, or with \`at thu\`, the pickup is scheduled: it is made at the first tip-off of the day before, so he counts from that day and the player you drop still plays out the days before it. \`pickups\` lists what is waiting.`,
     takes: [
       ["add ausar thompson", "with a roster spot open"],
       ["add ausar thompson drop kessler", "and who goes"],
