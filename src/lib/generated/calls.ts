@@ -694,8 +694,9 @@ export const getTeamAvailability = /* @__PURE__ */ caller("GET /v1/internal/team
  * the stream lanes, the race. Nothing is sent to ESPN. `read` says how much of the week to read again:
  * `kept` works on the week last read (a press), `live` reads tonight's box scores, `lineup` today's
  * board too, `all` everything. A week not read in the last quarter hour, or before a move was sent, is
- * read whole whatever `read` says. `period` is a finished week, read-only. An ask that names a day the
- * week doesn't have is a 400 WEEK_BAD_ASK; a team with no matchup now answers with no data.
+ * read whole whatever `read` says. `period` is another week: a finished one, read-only, or a later
+ * one, whose lineups can be set. An ask that names a day the week doesn't have is a 400 WEEK_BAD_ASK;
+ * a team with no matchup now answers with no data.
  */
 export const postWeekDesk = /* @__PURE__ */ caller("POST /v1/internal/teams/{team_id}/desk");
 

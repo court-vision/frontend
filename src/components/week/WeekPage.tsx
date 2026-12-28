@@ -55,7 +55,7 @@ import type { StatWindow } from "@/lib/statWindow";
 import type { WeekDeskData } from "@/types/week-desk";
 import { useBreakoutStreamersQuery } from "@/hooks/useBreakoutStreamers";
 import { useLatestCallback } from "@/hooks/useLatestCallback";
-import { currentWeek, standing, type WeekPick } from "@/lib/season-weeks";
+import { begun, currentWeek, standing, type WeekPick } from "@/lib/season-weeks";
 import { weekAddress, withoutWeekAddress } from "@/lib/week-address";
 import { NO_PROTECTED, nothingStaged, type DeskIo } from "@/lib/week-desk-link";
 import { useLineupWrites, useRosterWrites, type LineupWrites, type RosterWrites } from "./useTeamWrites";
@@ -656,6 +656,11 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
         .sort((a, b) => a - b),
     [staged, aheadPeriod, current]
   );
+  // A desk left open while ESPN turned to the next week: that week is the one under way now, on a desk of
+  // its own, and what was staged on it as a later one goes with the desk it was staged on.
+  useEffect(() => {
+    for (const period of begun(staged, current)) toast.info(`Week ${period} has begun. The moves you had staged on it weren't sent, so stage them again.`);
+  }, [staged, current]);
   const [wantWeeks, setWantWeeks] = useState(false);
   const pastWeeks = usePastWeeksQuery(espn ? teamId : null, current?.period ?? null, wantWeeks);
   const upcomingWeeks = useUpcomingWeeksQuery(espn ? teamId : null, current?.period ?? null, wantWeeks);

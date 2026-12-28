@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { currentWeek, opens, standing, unrecordedWeeks, weekChoices, weekResult } from "../season-weeks";
+import { begun, currentWeek, opens, standing, unrecordedWeeks, weekChoices, weekResult } from "../season-weeks";
 import type { PastWeek, UpcomingWeek, WeekFinal } from "../../types/matchup";
 
 const FINAL: WeekFinal = {
@@ -65,6 +65,16 @@ describe("weekChoices", () => {
 
   test("with no current week, only the others", () => {
     expect(weekChoices(null, [listed(1, "A")], [coming(3, "B")]).map((r) => r.period)).toEqual([1, 3]);
+  });
+});
+
+describe("begun", () => {
+  test("names the staged weeks ESPN has turned to, soonest first", () => {
+    const staged = new Set([THIS_WEEK.period + 2, THIS_WEEK.period + 1]);
+    expect(begun(staged, THIS_WEEK)).toEqual([]);
+    expect(begun(staged, null)).toEqual([]);
+    expect(begun(staged, { ...THIS_WEEK, period: THIS_WEEK.period + 1 })).toEqual([THIS_WEEK.period + 1]);
+    expect(begun(staged, { ...THIS_WEEK, period: THIS_WEEK.period + 3 })).toEqual([THIS_WEEK.period + 1, THIS_WEEK.period + 2]);
   });
 });
 

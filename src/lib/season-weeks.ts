@@ -118,6 +118,11 @@ export function standing(pick: WeekPick | null, current: CurrentWeek | null): We
   return pick?.kind === "ahead" && current != null && pick.period <= current.period ? null : pick;
 }
 
+/** Of the later weeks with moves staged on them, those that have become the one under way, or passed. */
+export function begun(staged: ReadonlySet<number>, current: CurrentWeek | null): number[] {
+  return current == null ? [] : [...staged].filter((period) => period <= current.period).sort((a, b) => a - b);
+}
+
 /**
  * The weeks before the current one that have no lineups on record (a league
  * added mid-season), as the picker's footnote says them: "Weeks 1–2", "Week 3",
