@@ -7,7 +7,7 @@ import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { DEVELOPER_DESK } from "@/components/desk/routes";
 import type { AccountModel } from "./model";
 import { Block } from "./blocks";
-import { Terminals } from "./Terminals";
+import { SignedInDevices } from "./SignedInDevices";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
 
@@ -59,7 +59,8 @@ export function AccountSheet({ model }: { model: AccountModel }) {
         {model.openProfile ? <span className={s.fieldHint} style={{ display: "block", marginTop: 10 }}>Email, password, connected sign-ins and sessions live in Clerk&apos;s own dialog.</span> : null}
       </Block>
 
-      <Terminals model={model} />
+      <SignedInDevices title="Phones" note="signed in to the app" one="phone" devices={model.usePhones()} onSignOut={model.revokePhone} />
+      <SignedInDevices title="Terminals" note="signed in with cv login" one="terminal" devices={model.useTerminals()} onSignOut={model.revokeTerminal} />
 
       <Block title="Theme" note="every desk">
         <div className={s.trayOptions} style={{ maxWidth: 520 }}>

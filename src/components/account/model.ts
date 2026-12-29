@@ -5,6 +5,7 @@
  */
 import type { AiActing, AiAutopilotChange, AiAutopilotTeam, AiFeatures } from "@/types/ai";
 import type { EspnAccountTeam, ProviderConnection } from "@/types/connections";
+import type { AppPhone } from "@/types/app-sign-in";
 import type { CvTerminal } from "@/types/cv";
 import type { BrowserPush } from "@/lib/push";
 import type {
@@ -143,6 +144,12 @@ export interface AccountModel extends AddTeamModel {
   useTerminals: () => Loaded<CvTerminal[]>;
   /** Sign one out from here. Throws with the refusal. */
   revokeTerminal: (terminalId: number) => Promise<unknown>;
+
+  // ---- the iPhone app
+  /** The phones signed in to the account. A hook. */
+  usePhones: () => Loaded<AppPhone[]>;
+  /** Sign one out from here. Throws with the refusal. */
+  revokePhone: (phoneId: number) => Promise<unknown>;
 
   // ---- the account itself
   user: AccountUser | null;
