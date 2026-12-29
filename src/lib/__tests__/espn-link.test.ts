@@ -36,8 +36,12 @@ describe("readEspnLink", () => {
     }
   });
 
-  test("another sport's league and a Yahoo team say why they can't be opened", () => {
-    expect(readEspnLink("https://fantasy.espn.com/football/team?leagueId=1&teamId=2")).toEqual({ ok: false, why: expect.stringContaining("NBA") });
-    expect(readEspnLink("https://basketball.fantasysports.yahoo.com/nba/12345/3")).toEqual({ ok: false, why: expect.stringContaining("Yahoo") });
+  test("a football team and a Yahoo team say an account opens them", () => {
+    expect(readEspnLink("https://fantasy.espn.com/football/team?leagueId=1&teamId=2")).toEqual({ ok: false, why: expect.stringContaining("football"), account: true });
+    expect(readEspnLink("https://basketball.fantasysports.yahoo.com/nba/12345/3")).toEqual({ ok: false, why: expect.stringContaining("Yahoo"), account: true });
+  });
+
+  test("a league of a sport nobody plays here says which ones are", () => {
+    expect(readEspnLink("https://fantasy.espn.com/baseball/team?leagueId=1&teamId=2")).toEqual({ ok: false, why: "Court Vision plays basketball or football, and that league is neither." });
   });
 });

@@ -62,6 +62,7 @@ function league(over: Partial<LeagueSummary> = {}): LeagueSummary {
   return {
     id: 1,
     provider: "espn",
+    sport: "nba",
     provider_league_id: "123456789",
     season: 2027,
     name: "The Sunday Run",
@@ -69,6 +70,7 @@ function league(over: Partial<LeagueSummary> = {}): LeagueSummary {
     category_win_mode: null,
     categories: [],
     point_weights: { pts: 1 },
+    position_weights: {},
     settings_synced: true,
     settings_synced_at: "2026-10-01T00:00:00Z",
     scoring_preview: null,
@@ -81,6 +83,7 @@ function team(over: Partial<TeamResponseData> & { info?: Partial<TeamResponseDat
   return {
     team_id: 22,
     league_info: {
+      sport: "nba",
       provider: "espn",
       league_id: 123456789,
       team_name: "Paint Beasts",
@@ -261,6 +264,7 @@ describe("rolling a team over to the season under way", () => {
 
   test("a renewal of last season's team rolls it over; a tracked one opens; the rest add", () => {
     const base: EspnAccountTeam = {
+      sport: "nba",
       espn_team_id: 3,
       league_id: 1,
       league_name: "Goblins",
@@ -298,6 +302,7 @@ describe("adding a team", () => {
 
   test("an account team's line and the list's order", () => {
     const row = (over: Partial<EspnAccountTeam>): EspnAccountTeam => ({
+      sport: "nba",
       espn_team_id: 1,
       league_id: 10,
       league_name: "Goblins",

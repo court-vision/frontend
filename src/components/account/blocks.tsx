@@ -1,5 +1,7 @@
 "use client";
 
+import { teamLine, teamName } from "@/lib/account";
+import type { TeamResponseData } from "@/types/team";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
 
@@ -91,4 +93,21 @@ export function ago(iso: string | null | undefined, now: number): string {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} h ago`;
   return `${Math.floor(hours / 24)} d ago`;
+}
+
+/** A team among others that open, with nothing of its own to set: its name, why, and its league. */
+export function StillTeam({ team, why }: { team: TeamResponseData; why: string }) {
+  return (
+    <div className={s.pilot}>
+      <div className={s.autoHead} data-still="">
+        <span className={s.itemBody}>
+          <span className={s.itemName}>
+            <span>{teamName(team)}</span>
+          </span>
+          <span className={s.itemSub}>{why}</span>
+        </span>
+        <span className={s.autoLeague}>{teamLine(team)}</span>
+      </div>
+    </div>
+  );
 }

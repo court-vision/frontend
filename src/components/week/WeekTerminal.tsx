@@ -10,6 +10,7 @@ import type { LineupState } from "@/types/lineup-editor";
 import { sendBlock } from "@/lib/send-block";
 import type { StreamerPlayer } from "@/types/streamer";
 import type {
+  GridCell,
   LineupMode,
   MoveTarget as Target,
   SourceOpponent,
@@ -30,7 +31,7 @@ import type { LaneNotify } from "@/types/stream-lane";
 import { LaneSheet } from "./LaneSheet";
 import type { LaneRowModel } from "./LaneRow";
 import { boardMismatch, rowButton, sortActions, streamersHint } from "@/lib/daily-actions";
-import { AheadTape, Bar, EmptyState, LoadingGrid, PastTape, StatusLine, Tape, Toolbar, type WeekView } from "./Chrome";
+import { AheadTape, Bar, EmptyState, LoadingGrid, PastTape, StatusLine, Tape, Toolbar, viewsFor, type WeekView } from "./Chrome";
 import { MatchupView, type MatchupScope } from "./MatchupView";
 import { MarketPane, marketSummary, type MarketMode } from "./Market";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -63,6 +64,8 @@ import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { useLatestCallback } from "@/hooks/useLatestCallback";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import { usePhone } from "@/hooks/usePhone";
+import { SportProvider } from "@/components/desk/useSport";
+import { sportOf, type Coverage } from "@/lib/sports";
 
 const NO_BOARDS: Array<LineupState | null> = [];
 const NO_AGENTS: StreamerPlayer[] = [];
@@ -93,6 +96,14 @@ const BLOCKED: Record<WeekKind, ReadonlySet<string>> = {
   past: new Set(["a", "A", "l", "p", "d", "m", "r", "x", "k", "s"]),
   ahead: new Set(["p", "d", "r", "x", "k", "s", "w"]),
 };
+/** The keys of what a sport hasn't got here yet, or of days a matchup hasn't got. */
+const missingKeys = (does: Coverage, oneDay: boolean): ReadonlySet<string> =>
+  new Set([
+    ...(does.market ? [] : ["p", "d", "r", "x", "k", "s"]),
+    ...(does.autoslot ? [] : ["a", "A"]),
+    ...(does.stats ? [] : ["i"]),
+    ...(oneDay ? ["w", "[", "]"] : []),
+  ]);
 /** What the terminal's head and Dime's place add to another week's number. */
 const KIND_WORD: Record<WeekKind, string> = { current: "", past: " (over)", ahead: " (still to come)" };
 
@@ -151,6 +162,9 @@ export function WeekTerminal({
 
   // ---- the week, worked out on the server with everything staged here ----
   const source = answer?.source ?? null;
+  // What the league plays: its slots, its words, and what this desk does for it yet.
+  const sport = sportOf(source?.sport);
+  const { words, does, dayName } = sport;
   // Today's roster and anyone joining it on a later day: the players a move or a later day's lineup can name.
   const roster = useMemo(() => (source ? weekRoster(source) : []), [source]);
   const rosterMoves = useMemo(() => new Map((answer?.roster ?? []).map((m) => [m.id, m])), [answer]);
@@ -191,20 +205,28 @@ export function WeekTerminal({
   const toggleMode = useCallback(() => show({ mode: mode === "espn" ? "best" : "espn" }), [show, mode]);
   // "daily": every day's lineup side by side; "players": one row per player across the week;
   // "matchup": one day, your lineup against the opponent's, box scores live.
-  const [view, setView] = useState<View>(initialView);
-  useEffect(() => onView?.(view), [view, onView]);
+  const [viewPick, setView] = useState<View>(initialView);
   // The matchup view's day (spot against spot) or week (each side's players by the points that counted).
   // A finished week opens on its week: who scored what.
-  const [matchupScope, setMatchupScope] = useState<MatchupScope>(past ? "week" : "day");
-  // At phone width the daily lineups show one day at a time (`PhoneDays`): a player's menu and the
-  // market open in place, under his row and under their own row, rather than beside the grid.
-  const phone = usePhone();
-  const phoneDaily = phone && view === "daily";
+  const [scopePick, setMatchupScope] = useState<MatchupScope>(past ? "week" : "day");
 
   // ---- days ----
   const grid0 = useMemo(() => (answer ? openGrid(answer) : null), [answer]);
   const todayIndex = source?.todayIndex ?? null;
   const dayCount = source?.days.length ?? 0;
+  const oneDay = dayCount === 1;
+  /** What a lineup covers, in a sentence. */
+  const span = sport.weekly ? "week" : "day";
+  // Adds, drops, lanes and pickups are made from here on.
+  const dealing = !apart && does.market;
+  const views = viewsFor(dayCount);
+  const view = views.includes(viewPick) ? viewPick : views[0];
+  useEffect(() => onView?.(view), [view, onView]);
+  const matchupScope = oneDay ? "day" : scopePick;
+  // At phone width the daily lineups show one day at a time (`PhoneDays`): a player's menu and the
+  // market open in place, under his row and under their own row, rather than beside the grid.
+  const phone = usePhone();
+  const phoneDaily = phone && view === "daily";
   const viewableList = useMemo(() => Array.from({ length: dayCount }, (_, i) => i), [dayCount]);
   const viewable = useMemo(() => new Set(viewableList), [viewableList]);
   // The player view's day: today until another is picked; a day already played is read-only.
@@ -219,8 +241,9 @@ export function WeekTerminal({
   const focusDay: number | null =
     focusPick === "none" ? null : focusPick != null && focusPick < dayCount ? focusPick : defaultFocus;
   const onFocusDay = useCallback(
-    (day: number) => setFocusPick(day === focusDay ? "none" : day),
-    [focusDay]
+    // The only day there is stays open.
+    (day: number) => setFocusPick(day === focusDay && !oneDay ? "none" : day),
+    [focusDay, oneDay]
   );
 
   // ---- free-agent preview: a highlighted one (in the menu) wins over a kept one ----
@@ -237,7 +260,7 @@ export function WeekTerminal({
 
   // ---- a player's stats: yours, the opponent's or a free agent's, in a pane beside the grid ----
   const [stats, setStats] = useState<StatsRef | null>(null);
-  const toggleStats = useCallback((id: number) => setStats((cur) => (cur?.id === id ? null : { id })), []);
+  const toggleStats = useCallback((id: number) => does.stats && setStats((cur) => (cur?.id === id ? null : { id })), [does.stats]);
   // Whose stats: yours (on the roster now), else, unless they were opened from the
   // market, one who left your roster or the opponent's; else a free agent, over the week's days.
   const statsWho = useMemo<{ mine: SourcePlayer } | { opp: SourceOpponent } | { fa: number } | null>(() => {
@@ -396,9 +419,9 @@ export function WeekTerminal({
   const dayLabel = useCallback(
     (day: number) => {
       const d = source?.days[day];
-      return d ? `${d.dow} ${monthDay(d.date)}` : `day ${day + 1}`;
+      return d ? dayName(d) : `day ${day + 1}`;
     },
-    [source]
+    [source, dayName]
   );
   const editableOn = useCallback((day: number) => !!grid?.lineups.editable[day], [grid]);
 
@@ -461,6 +484,7 @@ export function WeekTerminal({
   // market's); null otherwise, and his name links to Scout instead, as the pane's own link goes ----
   const playerDoor = useCallback(
     (id: number): (() => void) | null => {
+      if (!does.stats) return null;
       const known =
         roster.some((p) => p.id === id) ||
         agents.has(id) ||
@@ -469,7 +493,7 @@ export function WeekTerminal({
         !!source?.gone?.opp.some((p) => p.id === id);
       return known ? () => toggleStats(id) : null;
     },
-    [roster, agents, source, toggleStats]
+    [roster, agents, source, toggleStats, does.stats]
   );
 
   // ---- the terminal: this desk's place (the team, the day turned to), for `nav` and `dime`. The
@@ -499,8 +523,12 @@ export function WeekTerminal({
     if (hidden) return null;
     if (!pageTeam || !source)
       return { label: "Week", path: ["week"], demo: data.demo, dime: "the Week desk, with no team's week on it", pending: data.status === "loading" };
+    const label = `${apart ? `Week ${source.period}${KIND_WORD[kind]}` : "Week"} · ${pageTeam.name} · ${pageDay ? pageDay.label : `week ${source.period}`}`;
+    // The shell has no folder for a team of a sport it doesn't read yet, and Dime no lookups for one.
+    if (!does.terminal)
+      return { label, path: ["week"], demo: data.demo, dime: `the Week desk, on a ${sport.name.toLowerCase()} team, which no lookup here reads yet` };
     return {
-      label: `${apart ? `Week ${source.period}${KIND_WORD[kind]}` : "Week"} · ${pageTeam.name} · ${pageDay ? pageDay.label : `week ${source.period}`}`,
+      label,
       path: ["week"],
       // The shell names the team's folder; the day the desk is turned to (another week's aren't folders).
       team: pageTeam.id,
@@ -511,7 +539,7 @@ export function WeekTerminal({
       week: { teamId: pageTeam.id, setDay: turnToDay, back: onBack },
       door: (id) => (playerDoor(id) ? () => setStats((cur) => (cur?.id === id ? cur : { id })) : null),
     };
-  }, [hidden, pageTeam, source, kind, apart, onBack, pageDay, data.demo, data.status, shownDay, view, mode, turnToDay, playerDoor]);
+  }, [hidden, pageTeam, source, kind, apart, onBack, pageDay, data.demo, data.status, shownDay, view, mode, turnToDay, playerDoor, sport, does]);
   useTerminalPage(terminalPage);
   // A drop the terminal made on this team: the tray lets go of what it had staged on him (a staged
   // drop, its error, a pinned swap that drops him), on screen or hidden behind another week.
@@ -619,9 +647,9 @@ export function WeekTerminal({
   const [laneFor, setLaneFor] = useState<{ id: number; name: string } | null>(null);
 
   const toggleView = useCallback(() => {
-    setView((v) => (v === "daily" ? "players" : v === "players" ? "matchup" : "daily"));
+    setView(views[(views.indexOf(view) + 1) % views.length]);
     setCursor(null);
-  }, []);
+  }, [views, view]);
   const chooseView = useCallback((v: View) => {
     setView(v);
     setCursor(null);
@@ -666,7 +694,7 @@ export function WeekTerminal({
     (key: string, el?: HTMLElement | null, day?: number) => {
       const row = rowByKey(key);
       const anchor = el ?? anchorFor(key);
-      if (apart || !row?.player || row.kind !== "player" || !anchor) return;
+      if (!dealing || !row?.player || row.kind !== "player" || !anchor) return;
       if (protectedIds.has(row.player.id)) {
         toast(`${row.player.name} is protected: unprotect him to replace him.`);
         return;
@@ -674,7 +702,7 @@ export function WeekTerminal({
       if (view === "players") setCursor({ key, col: 0 });
       setMenu({ type: "replace", rowKey: key, anchor, day: day ?? gridDay, from: replaceFrom(day) });
     },
-    [rowByKey, anchorFor, view, gridDay, replaceFrom, protectedIds, apart]
+    [rowByKey, anchorFor, view, gridDay, replaceFrom, protectedIds, dealing]
   );
   const closeMenu = useCallback(() => {
     setMenu(null);
@@ -708,10 +736,10 @@ export function WeekTerminal({
       else if (!editableOn(day)) {
         blocked =
           source?.days[day]?.kind === "past"
-            ? "That day has been played."
+            ? `That ${span} has been played.`
             : mode === "best"
-              ? "This day shows its best lineup. Switch to “As set on ESPN” to move players."
-              : "This day's ESPN lineup hasn't loaded yet.";
+              ? `This ${span} shows its best lineup. Switch to “As set on ESPN” to move players.`
+              : `This ${span}'s ESPN lineup hasn't loaded yet.`;
       } else if (boards[day]?.players.find((p) => p.player_id === menuPlayer.id)?.locked) blocked = "Locked: his game has started.";
     }
     const names = new Map((boards[day]?.players ?? []).map((p) => [p.player_id, p.name]));
@@ -719,7 +747,7 @@ export function WeekTerminal({
       ? []
       : moves.map((m) => ({ slotId: m.slot, partner: m.with != null ? names.get(m.with) ?? null : null, delta: m.gain }));
     return { blocked, targets, moves, day };
-  }, [menu, menuPlayer, grid, answer, drops, boards, board, apart, editableOn, source, mode]);
+  }, [menu, menuPlayer, grid, answer, drops, boards, board, apart, editableOn, source, mode, span]);
 
   // Free agents for the replace menu, best change to the week first.
   const replacing = menu?.type === "replace" ? menuPlayer?.id ?? null : null;
@@ -867,7 +895,7 @@ export function WeekTerminal({
     [drops, undrop, rosterMoves, press]
   );
   // Protecting is offered where it can be set: an ESPN team (the server checks him on its roster).
-  const canProtect = data.demo || !!todayBoard;
+  const canProtect = does.market && (data.demo || !!todayBoard);
   const { setProtected } = data;
   /** The K key: protect him, or unprotect him. Once he is protected, a drop staged for him is taken back. */
   const toggleProtect = useCallback(
@@ -880,10 +908,10 @@ export function WeekTerminal({
   );
   // The move menu's Drop item: what dropping him now does to the week, or why he can't be dropped.
   const dropInfo = useMemo(() => {
-    if (apart || !menu || menu.type !== "move" || !menuPlayer) return null;
+    if (!dealing || !menu || menu.type !== "move" || !menuPlayer) return null;
     const move = rosterMoves.get(menuPlayer.id);
     return { dropped: drops.includes(menuPlayer.id), note: move?.dropRefusal ?? null, delta: move?.dropGain ?? 0 };
-  }, [apart, menu, menuPlayer, drops, rosterMoves]);
+  }, [dealing, menu, menuPlayer, drops, rosterMoves]);
 
   // ---- the tray: everything staged, by day, confirmed and sent from there ----
   const [swapError, setSwapError] = useState<string | null>(null);
@@ -981,7 +1009,7 @@ export function WeekTerminal({
         {
           day,
           dow: d?.dow ?? "Now",
-          date: d ? monthDay(d.date) : "",
+          date: d && !sport.weekly ? monthDay(d.date) : "",
           moves: moves.map((m) => ({ playerId: m.player.id, name: m.player.name, from: m.from, to: m.to, role: m.role })),
           drops: dropping,
           dropsTiming: dropping.length ? madeNow(source.days, addFrom) : null,
@@ -993,7 +1021,7 @@ export function WeekTerminal({
         },
       ];
     });
-  }, [answer, source, made, dropErrors, dayErrors, addFrom, agents, data.scheduleError, swapError]);
+  }, [answer, source, made, dropErrors, dayErrors, addFrom, agents, data.scheduleError, swapError, sport]);
 
   // Hovering a pending pickup previews it (the pool has to know him first).
   const previewPickup = useCallback(
@@ -1083,6 +1111,7 @@ export function WeekTerminal({
   }, [cursor, playerAt]);
 
   // ---- keyboard ----
+  const missing = useMemo(() => missingKeys(does, oneDay), [does, oneDay]);
   useEffect(() => {
     if (!grid || hidden) return;
     const onKey = (e: KeyboardEvent) => {
@@ -1099,7 +1128,7 @@ export function WeekTerminal({
       const target = e.target as HTMLElement | null;
       if (keyStaysIn(target, e.key)) return;
       if ((e.key === "Enter" || e.key === " ") && target?.closest("button, a")) return;
-      if (BLOCKED[kind].has(e.key)) return;
+      if (BLOCKED[kind].has(e.key) || missing.has(e.key)) return;
 
       // Keys that work the same in both views.
       switch (e.key) {
@@ -1316,19 +1345,23 @@ export function WeekTerminal({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [grid, menu, phoneDaily, closeMenu, confirm, cursor, viewable, viewableList, viewDay, setViewDay, view, matchupScope, focusDay, defaultFocus, root, openMove, openReplace, autoslot, autoslotWeek, toggleTheme, toggleMode, toggleView, toggleMarket, streamable, toggleDrop, toggleProtect, toggleStats, stats, laneFor, tapeBox, data.actions, race, hidden, kind, ahead]);
+  }, [grid, menu, phoneDaily, closeMenu, confirm, cursor, viewable, viewableList, viewDay, setViewDay, view, matchupScope, focusDay, defaultFocus, root, openMove, openReplace, autoslot, autoslotWeek, toggleTheme, toggleMode, toggleView, toggleMarket, streamable, toggleDrop, toggleProtect, toggleStats, stats, laneFor, tapeBox, data.actions, race, hidden, kind, ahead, missing]);
 
   // ---- render ----
   const liveMine = grid && todayIndex != null ? grid.rows.filter((r) => r.player && r.cells[todayIndex]?.state === "live").length : 0;
   const tonight = useMemo(() => {
     if (!grid || todayIndex == null) return { live: 0, toTip: 0, nextTip: null, date: null };
     const cells = grid.rows.filter((r) => r.player && r.kind !== "incoming").map((r) => r.cells[todayIndex]);
-    const tips = cells.filter((c) => c.state === "upcoming" && c.counts && c.note).map((c) => c.note!).sort();
+    const on = (c: GridCell) => c.date ?? grid.days[todayIndex]?.date ?? null;
+    // Soonest first: a lineup's games can be on more than one date.
+    const next = cells
+      .filter((c) => c.state === "upcoming" && c.counts && c.note)
+      .sort((a, b) => `${on(a)} ${a.note}`.localeCompare(`${on(b)} ${b.note}`))[0];
     return {
       live: cells.filter((c) => c.state === "live" && c.counts).length,
       toTip: cells.filter((c) => c.state === "upcoming" && c.counts).length,
-      nextTip: tips[0] ?? null,
-      date: grid.days[todayIndex]?.date ?? null,
+      nextTip: next?.note ?? null,
+      date: next ? on(next) : null,
     };
   }, [grid, todayIndex]);
   const toolbarNote = past
@@ -1336,22 +1369,26 @@ export function WeekTerminal({
       ? matchupScope === "week"
         ? "The week: each side's players by the points that counted · bench points apart"
         : "Spot against spot, as the lineups stood · the leader is underlined"
-      : "Each day as its lineup stood · bench and IR points didn't count"
+      : `${oneDay ? "Your lineup as it" : `Each ${span} as its lineup`} stood · bench and IR points didn't count`
     : view === "matchup"
       ? matchupScope === "week"
         ? "The week so far: each side's players by the points that counted · bench points apart"
         : todayIndex != null && (focusDay ?? defaultFocus) === todayIndex
-        ? "Live box scores, refreshed every 15 s while games are on · the spot's leader is underlined"
+        ? `Live box scores${sport.weekly ? "" : ", refreshed every 15 s"} while games are on · the spot's leader is underlined`
         : "Spot against spot · the leader is underlined"
       : view === "daily"
       ? mode === "best"
-        ? "Each day shows its best lineup for that day's games"
-        : "Each day as set on ESPN · an edit carries into later days until a day has its own"
+        ? oneDay
+          ? `The best lineup for the ${span}'s games`
+          : `Each ${span} shows its best lineup for that ${span}'s games`
+        : oneDay
+          ? "Your lineup as set on ESPN"
+          : `Each ${span} as set on ESPN · an edit carries into later ${span}s until a ${span} has its own`
       : mode === "best"
         ? viewDay !== todayIndex
-          ? "Planned: the best lineup for that day's games"
-          : "Later days show the best lineup for their games"
-        : "Each day as set on ESPN";
+          ? `Planned: the best lineup for that ${span}'s games`
+          : `Later ${span}s show the best lineup for their games`
+        : `Each ${span} as set on ESPN`;
 
   // A player's menu: beside his spot, or (a phone's daily lineups) a drawer under his row. From his
   // moves, Replace opens the free agents in the same place, and Back returns to his moves.
@@ -1393,7 +1430,7 @@ export function WeekTerminal({
             : null
         }
         onStream={
-          !apart && streamable(menuPlayer.id) === null
+          dealing && streamable(menuPlayer.id) === null
             ? () => {
                 const who = { id: menuPlayer.id, name: menuPlayer.name };
                 closeMenu();
@@ -1402,7 +1439,7 @@ export function WeekTerminal({
             : undefined
         }
         streamThrough={lastDow}
-        streamNote={apart ? null : streamable(menuPlayer.id)}
+        streamNote={dealing ? streamable(menuPlayer.id) : null}
         protect={
           canProtect
             ? {
@@ -1431,20 +1468,24 @@ export function WeekTerminal({
           if (target) void makeMove(moveInfo.day, menuPlayer.id, target);
           closeMenu();
         }}
-        onStats={() => {
-          setStats({ id: menuPlayer.id });
-          closeMenu();
-        }}
+        onStats={
+          does.stats
+            ? () => {
+                setStats({ id: menuPlayer.id });
+                closeMenu();
+              }
+            : undefined
+        }
         onReplace={
-          apart
-            ? undefined
-            : () => {
+          dealing
+            ? () => {
                 const key = menu.rowKey;
                 const anchor = menu.anchor;
                 const day = menu.day;
                 closeMenu();
                 openReplace(key, anchor, day);
               }
+            : undefined
         }
       />
     ) : menu?.type === "replace" && menuPlayer && source ? (
@@ -1622,7 +1663,9 @@ export function WeekTerminal({
         days={grid.days}
         todayIndex={todayIndex}
         rail={
-          view === "players"
+          oneDay
+            ? null
+            : view === "players"
             ? { day: viewDay, enabled: viewable, onDay: setViewDay }
             : view === "matchup"
               ? {
@@ -1655,9 +1698,9 @@ export function WeekTerminal({
         market={marketOpen}
         onMarket={toggleMarket}
         // A phone's daily lineups open the market in place, above the day; its button joins the view switch.
-        marketButton={!phoneDaily}
+        marketButton={!phoneDaily && does.market}
         phoneMarket={
-          phoneDaily && !apart
+          phoneDaily && dealing
             ? {
                 summary:
                   marketOpen && market.data
@@ -1691,7 +1734,7 @@ export function WeekTerminal({
               onDay={(d) => setFocusPick(d)}
               scope={matchupScope}
               onScope={ahead ? undefined : setMatchupScope}
-              onPlayer={toggleStats}
+              onPlayer={does.stats ? toggleStats : undefined}
               playerDoor={playerDoor}
             />
           ) : null
@@ -1731,7 +1774,7 @@ export function WeekTerminal({
                   }
                 : null
             }
-            market={apart ? null : { open: marketOpen, node: marketPane }}
+            market={!dealing ? null : { open: marketOpen, node: marketPane }}
             drag={seatDrag}
             onMoved={closeMenu}
           />
@@ -1773,10 +1816,10 @@ export function WeekTerminal({
             oppName={source.opp.name}
             onViewDay={setViewDay}
             onMove={openMove}
-            onReplace={apart ? undefined : openReplace}
+            onReplace={dealing ? openReplace : undefined}
             drag={drag}
             mode={mode}
-            onStats={toggleStats}
+            onStats={does.stats ? toggleStats : undefined}
             protectedIds={protectedIds}
             readOnly={!!past}
           />
@@ -1834,7 +1877,7 @@ export function WeekTerminal({
   const note = past
     ? source && `Week ${source.period} is over · each day as its lineups stood · read-only`
     : ahead
-      ? source && first && `Week ${source.period} starts ${first.dow} ${monthDay(first.date)} · both rosters as they are now · adds and drops stay on the week under way`
+      ? source && first && `Week ${source.period} starts ${dayName(first)} · both rosters as they are now · adds and drops stay on the week under way`
       : trip?.staged && trip.alone && !trayEmpty
         ? "From Home · send this and you go back to your teams"
         : null;
@@ -1843,6 +1886,7 @@ export function WeekTerminal({
   const rereads = !data.demo && !past && (data.status === "ready" || data.status === "empty");
 
   return (
+    <SportProvider sport={sport.key}>
     <div ref={setRoot} className={dk.desk} hidden={hidden} style={hidden ? { display: "none" } : undefined}>
       <Bar
         teams={data.teams}
@@ -1856,7 +1900,7 @@ export function WeekTerminal({
             ? {
                 period: source.period,
                 start: source.days[0].date,
-                end: source.days[source.days.length - 1].date,
+                end: sport.lastDate(source.days[source.days.length - 1].date),
                 opp: source.opp.name || null,
                 final: past?.final ?? null,
               }
@@ -1873,6 +1917,7 @@ export function WeekTerminal({
         watch={data.updatedFrom}
         demo={data.demo}
         week={kind}
+        oneDay={oneDay}
         terminal={!hidden}
         note={note}
       />
@@ -1913,5 +1958,6 @@ export function WeekTerminal({
         }}
       />
     </div>
+    </SportProvider>
   );
 }

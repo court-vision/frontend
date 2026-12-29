@@ -33,6 +33,7 @@ import {
 import { useSelectedTeam } from "@/hooks/useSelectedTeam";
 import { useDraftRoomStore } from "@/stores/useDraftRoomStore";
 import { updateDraftSession } from "@/lib/generated/calls";
+import { notYet, sportOf } from "@/lib/sports";
 import { useQueryClient } from "@tanstack/react-query";
 import { draftKeys } from "@/hooks/useDrafts";
 import type { DraftSession, DraftSessionUpdate } from "@/types/draft";
@@ -140,8 +141,11 @@ export function useLiveRecap(sessionId: number): RecapModel {
   };
 }
 
-function teamChoices(teams: ReturnType<typeof useSelectedTeam>["teams"]): TeamChoice[] {
-  return teams.map((t) => {
+/** The teams a room can be opened for, and a word on the ones whose sport has no drafts here yet. */
+function teamChoices(teams: ReturnType<typeof useSelectedTeam>["teams"]): Pick<LobbyModel, "teams" | "leftOut"> {
+  const sports = teams.map((t) => sportOf(t.league_info?.sport));
+  const without = sports.find((sport) => !sport.does.draft);
+  const choices = teams.filter((_, i) => sports[i].does.draft).map((t) => {
     const provider = t.league_info?.provider ?? "espn";
     const format = t.league?.scoring_type === "categories" ? "CATS" : t.league?.scoring_type === "roto" ? "ROTO" : "PTS";
     return {
@@ -151,6 +155,7 @@ function teamChoices(teams: ReturnType<typeof useSelectedTeam>["teams"]): TeamCh
       espn: provider === "espn",
     };
   });
+  return { teams: choices, leftOut: without ? notYet("The Draft desk", without) : null };
 }
 
 export function useLiveLobby(selectedId: number | null, select: (id: number | null) => void): LobbyModel {
@@ -196,7 +201,7 @@ export function useLiveLobby(selectedId: number | null, select: (id: number | nu
     select,
     selected: detail.data ?? null,
     hrefFor: (id, view = "room") => (view === "recap" ? liveHrefs(id).recap : liveHrefs(id).room),
-    teams: teamChoices(selectedTeam.teams),
+    ...teamChoices(selectedTeam.teams),
     selectedTeamId: selectedTeam.teamId,
     create: createSession.mutateAsync,
     creating: createSession.isPending,
@@ -370,6 +375,7 @@ export function useDemoLobby(selectedId: number | null, select: (id: number | nu
     selected: sessions.find((s) => s.id === selectedId) ?? null,
     hrefFor: (id, view = "room") => (view === "recap" ? demoHrefs(id).recap : demoHrefs(id).room),
     teams: [],
+    leftOut: null,
     selectedTeamId: null,
     create: async (body) => {
       const size = body.pick_order?.length ?? 10;

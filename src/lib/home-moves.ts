@@ -3,8 +3,9 @@
  * Built from the move's own fields (its players, its lineup moves, its pickup) and tonight's
  * seats, never from its sentence, which stays for a screen reader and the status line. Pure.
  */
-import { localTip } from "@/lib/local-time";
+import { localGameTime } from "@/lib/local-time";
 import { gameState, type GameState } from "@/lib/scout";
+import { sportOf, type SportWords } from "@/lib/sports";
 import type { DailyAction } from "@/types/daily-actions";
 import type { GamesOnDateData } from "@/types/games";
 import type { OverviewSeat, TeamOverview } from "@/types/team-overview";
@@ -15,8 +16,9 @@ export type MoveTone = "in" | "out" | "slot";
 export interface MoveGame {
   /** "vs MEM", "@ LAL"; null when only the tip is known. */
   opp: string | null;
-  /** The tip, ET ("19:30"). */
+  /** The tip, ET ("19:30"), and its date where the lineup's doesn't say it. */
   tipEt: string | null;
+  tipDate?: string | null;
   state: GameState;
 }
 
@@ -85,7 +87,7 @@ export function gamesOf(slate: GamesOnDateData | null | undefined): Map<string, 
 function seatGame(seat: OverviewSeat): MoveGame | null {
   if (seat.mark === "idle" || seat.mark === "empty") return null;
   if (!seat.opponent && !seat.game_time_et && seat.mark !== "live" && seat.mark !== "final") return null;
-  return { opp: seat.opponent ?? null, tipEt: seat.game_time_et ?? null, state: seat.mark === "live" || seat.mark === "final" ? seat.mark : "scheduled" };
+  return { opp: seat.opponent ?? null, tipEt: seat.game_time_et ?? null, tipDate: seat.game_date, state: seat.mark === "live" || seat.mark === "final" ? seat.mark : "scheduled" };
 }
 
 const avgOf = (n: number | null | undefined): string | null => (n != null && Number.isFinite(n) ? `${n.toFixed(1)} avg` : null);
@@ -96,6 +98,7 @@ const avgOf = (n: number | null | undefined): string | null => (n != null && Num
  */
 export function moveDiff(action: DailyAction, team: TeamOverview, games?: Map<string, MoveGame> | null): MoveDiff {
   const roster = rosterOf(team);
+  const { during } = sportOf(team.sport).words;
   const known = new Map([action.player, action.counterpart].flatMap((p) => (p ? [[p.player_id, p] as const] : [])));
 
   /** A roster player's row: his seat tonight says his game, the move's own players his team and value. */
@@ -132,9 +135,9 @@ export function moveDiff(action: DailyAction, team: TeamOverview, games?: Map<st
       name: p.name,
       team: p.team || null,
       // The pickup is one who plays tonight: the slate says against whom, the move itself when
-      game: slated ? { ...slated, tipEt: slated.tipEt ?? action.game_time_et ?? null } : action.game_time_et ? { opp: null, tipEt: action.game_time_et, state: "scheduled" } : undefined,
+      game: slated ? { ...slated, tipEt: slated.tipEt ?? action.game_time_et ?? null } : action.game_time_et ? { opp: null, tipEt: action.game_time_et, tipDate: action.game_date, state: "scheduled" } : undefined,
       flag: flagOf(p.injury_status),
-      value: pickup?.live_day != null ? `${pickup.live_day.toFixed(1)} tonight` : avgOf(pickup?.avg_points_last_n ?? p.avg_points),
+      value: pickup?.live_day != null ? `${pickup.live_day.toFixed(1)} ${during}` : avgOf(pickup?.avg_points_last_n ?? p.avg_points),
       from: null,
       to: null,
     });
@@ -174,18 +177,18 @@ export function slotChange(row: Pick<MoveRow, "from" | "to">): string {
 }
 
 /** Tonight's game as a row says it: "vs MEM 4:00 PM" in the viewer's zone, "@ LAL · live", "no game today". Null when it isn't known. */
-export function gameWords(game: MoveGame | null | undefined, date?: string | null, tz?: string): string | null {
+export function gameWords(game: MoveGame | null | undefined, words: SportWords, date?: string | null, tz?: string): string | null {
   if (game === undefined) return null;
-  if (game === null) return "no game today";
+  if (game === null) return `no game ${words.day.toLowerCase()}`;
   if (game.state !== "scheduled") return [game.opp, game.state].filter(Boolean).join(" · ");
-  const tip = localTip(game.tipEt, date, { tz });
-  return [game.opp ?? "plays", tip || (game.opp ? "" : "tonight")].filter(Boolean).join(" ");
+  const tip = localGameTime(game.tipEt, game.tipDate ?? date, { tz, weekday: !!game.tipDate });
+  return [game.opp ?? "plays", tip || (game.opp ? "" : words.during)].filter(Boolean).join(" ");
 }
 
 /** What stands beside a player's name: his team, his game tonight (unless he is out of it), his flag. */
-export function rowFacts(row: MoveRow, date?: string | null, tz?: string): string[] {
+export function rowFacts(row: MoveRow, words: SportWords, date?: string | null, tz?: string): string[] {
   const sits = row.flag === "OUT" || !!row.flag?.startsWith("ruled");
-  return [row.team, sits ? null : gameWords(row.game, date, tz), row.flag].filter((x): x is string => !!x);
+  return [row.team, sits ? null : gameWords(row.game, words, date, tz), row.flag].filter((x): x is string => !!x);
 }
 
 /** What ends a row: the slot change for a lineup move, else what the player is worth. */

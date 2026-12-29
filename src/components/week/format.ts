@@ -1,5 +1,6 @@
 import { localDateTime, localTip, localWeekdayTime, type ClockOpts } from "@/lib/local-time";
 
+export { monthDay } from "@/lib/calendar-day";
 export { shortName } from "@/lib/scout";
 
 /** 1795 → "1,795.0"; null → "—". */
@@ -33,12 +34,6 @@ export function tip(hhmm: string | null | undefined, date?: string | null, opts:
 export function oppShort(opp: string | null | undefined): string {
   if (!opp) return "";
   return opp.replace(/^vs\s+/i, "").replace(/^@\s+/, "@");
-}
-
-/** "2026-11-10" → "11/10". */
-export function monthDay(iso: string): string {
-  const [, m, d] = iso.split("-").map(Number);
-  return `${m}/${d}`;
 }
 
 /** "Nov 9 – 15" for a period. */

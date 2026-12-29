@@ -9,15 +9,16 @@ import { AlertTriangle, ArrowLeft, ChevronDown, Flame, SlidersHorizontal, Store 
 import type { Reread } from "@/components/desk/RefreshButton";
 import { TeamSwitch } from "@/components/desk/TeamSwitch";
 import { AutopilotMark } from "@/components/desk/AutopilotMark";
+import { useGameTime, useSport } from "@/components/desk/useSport";
 import type { LineupMode, MatchupAdds, WeekDay, WeekGrid } from "@/types/week-desk";
+import type { Coverage } from "@/lib/sports";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { useDataUpdatedAt } from "@/hooks/useDataUpdatedAt";
-import { useViewerZone } from "@/hooks/useViewerZone";
 import { addsSummary } from "@/lib/matchup-adds";
 import { weekResult, type WeekKind } from "@/lib/season-weeks";
 import type { WeekFinal } from "@/types/matchup";
 import type { BarNotice, TeamOption } from "./WeekPage";
-import { monthDay, periodRange, pts, signed, tip } from "./format";
+import { periodRange, pts, signed } from "./format";
 import { WeekPicker, type WeekLabel, type WeekPickerModel } from "./WeekPicker";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
@@ -96,7 +97,7 @@ interface TapeProps {
   dropCount?: number;
   /** Projected change from the previewed free agent. */
   previewDelta: number | null;
-  /** `nextTip` is an ET wall time on `date`, today's NBA date; it prints in the viewer's zone. */
+  /** `nextTip` is an ET wall time on `date`; it prints in the viewer's zone. */
   tonight: { live: number; toTip: number; nextTip: string | null; date: string | null };
   /** Today's moves, beside Tonight. */
   today?: React.ReactNode;
@@ -226,7 +227,8 @@ function BackTick({ onBack }: { onBack: () => void }) {
 const movesWord = (n: number) => (n > 0 ? `${n} move${n === 1 ? "" : "s"}` : "");
 
 export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDelta, tonight, today, edge, adds }: TapeProps) {
-  const tz = useViewerZone();
+  const { words } = useSport();
+  const gameTime = useGameTime();
   const pending = [movesWord(stagedCount), dropCount > 0 ? `${dropCount} drop${dropCount === 1 ? "" : "s"}` : ""]
     .filter(Boolean)
     .join(" · ");
@@ -234,7 +236,7 @@ export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDel
   // A phone shows the score now and where it's headed (and today's moves while there are any); the
   // rest of the tape folds under them.
   const [more, setMore] = useState(false);
-  const folded = ["edge", "starts left", adds ? "adds" : "", "tonight", pending || previewDelta != null ? "pending" : ""].filter(Boolean).join(" · ");
+  const folded = ["edge", "starts left", adds ? "adds" : "", words.during, pending || previewDelta != null ? "pending" : ""].filter(Boolean).join(" · ");
   return (
     <section className={s.tape} aria-label="This week" data-fold={more ? "open" : "shut"}>
       <div className={s.tick} data-tick="now">
@@ -261,7 +263,7 @@ export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDel
       <StartsTick grid={grid} label="Starts left" />
       {adds ? <AddsTick adds={adds} /> : null}
       <div className={s.tick} data-tick="tonight">
-        <span className={dk.label}>Tonight</span>
+        <span className={dk.label}>{words.now}</span>
         <span className={s.tickValue} style={{ fontSize: 15 }}>
           {tonight.live > 0 ? (
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -269,7 +271,7 @@ export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDel
             </span>
           ) : null}
           <span className={s.tickSub}>
-            {tonight.toTip > 0 ? `${tonight.toTip} to tip${tonight.nextTip ? ` · next ${tip(tonight.nextTip, tonight.date, { tz, label: true })}` : ""}` : tonight.live ? "" : "no games left"}
+            {tonight.toTip > 0 ? `${tonight.toTip} ${words.toStart}${tonight.nextTip ? ` · next ${gameTime(tonight.nextTip, tonight.date, { label: true })}` : ""}` : tonight.live ? "" : "no games left"}
           </span>
         </span>
       </div>
@@ -340,12 +342,19 @@ export function PastTape({ grid, final, edge, onBack }: { grid: WeekGrid; final:
 
 export type WeekView = "daily" | "players" | "matchup";
 
-const VIEWS: Array<{ id: WeekView; label: string; title: string; more?: string }> = [
-  // A narrow phone keeps the first word: the switch shares its line with two buttons.
-  { id: "daily", label: "DAILY", more: " LINEUPS", title: "Every day's lineup, spot by spot" },
-  { id: "players", label: "PLAYERS", title: "One row per player across the week" },
-  { id: "matchup", label: "MATCHUP", title: "One day, your lineup against theirs, box scores live" },
-];
+/** The views of a matchup of `days` lineup days: one of a single day has no days to lay a player's row across. */
+export const viewsFor = (days: number): readonly WeekView[] => (days === 1 ? ["daily", "matchup"] : ["daily", "players", "matchup"]);
+
+const VIEW_TITLES: Record<WeekView, string> = {
+  daily: "Every day's lineup, spot by spot",
+  players: "One row per player across the week",
+  matchup: "One day, your lineup against theirs, box scores live",
+};
+const ONE_DAY_TITLES: Record<WeekView, string> = {
+  daily: "Your lineup, spot by spot",
+  players: "",
+  matchup: "Your lineup against theirs, box scores live",
+};
 
 interface ToolbarProps {
   days: WeekDay[];
@@ -412,6 +421,10 @@ export function Toolbar({
   kind = "current",
 }: ToolbarProps) {
   const past = kind === "past";
+  const { words, does } = useSport();
+  // A narrow phone keeps the first word: the switch shares its line with two buttons.
+  const labels: Record<WeekView, readonly [string, string]> = { daily: words.lineups, players: ["PLAYERS", ""], matchup: ["MATCHUP", ""] };
+  const titles = days.length === 1 ? ONE_DAY_TITLES : VIEW_TITLES;
   // A phone: the view switch across the width, everything else in a drawer under it.
   const [tools, setTools] = useState(false);
   // The day autoslot acts on, named on its button: "Thu 11/12" reads THU.
@@ -420,23 +433,24 @@ export function Toolbar({
     <div className={s.toolbar} data-tools={tools ? "open" : "shut"} data-market-up={phoneMarket ? true : undefined}>
       <span className={`${dk.label} ${dk.wideOnly}`}>View</span>
       <div className={`${dk.rail} ${s.viewRail}`} role="radiogroup" aria-label="Grid view">
-        {VIEWS.map((v) => {
-          const on = view === v.id;
+        {viewsFor(days.length).map((v) => {
+          const on = view === v;
+          const [label, more] = labels[v];
           return (
             <button
-              key={v.id}
+              key={v}
               type="button"
               role="radio"
               aria-checked={on}
               className={`${dk.seg} ${on ? dk.segOn : ""}`}
-              onClick={() => !on && onView(v.id)}
-              title={v.title}
+              onClick={() => !on && onView(v)}
+              title={titles[v]}
             >
               {on ? <motion.span layoutId="view-pill" className={dk.segPill} transition={{ type: "spring", stiffness: 600, damping: 45 }} /> : null}
               <span className={dk.segLabel}>
                 <span>
-                  {v.label}
-                  {v.more ? <span className={s.viewMore}>{v.more}</span> : null}
+                  {label}
+                  {more ? <span className={s.viewMore}>{more}</span> : null}
                 </span>
               </span>
             </button>
@@ -506,7 +520,7 @@ export function Toolbar({
           <span className={`${dk.divider} ${dk.wideOnly}`} />
         </>
       ) : null}
-      {past ? null : (
+      {past || !does.autoslot ? null : (
       <>
       {/* Two actions under one label, like the switches before them, but buttons: neither holds a pill. */}
       <div className={s.toolGroup}>
@@ -525,7 +539,7 @@ export function Toolbar({
               "PLANNING…"
             ) : (
               <>
-                DAY{autoslotDow ? <span className={dk.segNote}>{autoslotDow}</span> : null}
+                {words.spans[0]}{autoslotDow ? <span className={dk.segNote}>{autoslotDow}</span> : null}
               </>
             )}
             <span className={`${dk.kbd} ${dk.wideOnly}`}>A</span>
@@ -540,7 +554,7 @@ export function Toolbar({
           title={`Fill every day left this week${autoslotWeekLabel ? `, ${autoslotWeekLabel}` : ""}: the best lineup for each day's games, staged in the tray (Shift+A)`}
         >
           <span className={dk.segLabel}>
-            {autoslotting === "week" ? "PLANNING…" : "WEEK"}
+            {autoslotting === "week" ? "PLANNING…" : words.spans[1]}
             <span className={`${dk.kbd} ${dk.wideOnly}`}>⇧A</span>
           </span>
         </button>
@@ -588,6 +602,7 @@ const PILL = { type: "spring", stiffness: 600, damping: 45 } as const;
  * the week, which stays pinned to its left end.
  */
 function DayRail({ days, todayIndex, rail }: DayRailProps) {
+  const { dayTab, words } = useSport();
   const box = useRef<HTMLDivElement>(null);
   const weekOn = !!rail.week?.on;
   const picked = weekOn ? null : rail.day;
@@ -659,7 +674,7 @@ function DayRail({ days, todayIndex, rail }: DayRailProps) {
           title="The week so far: each side's players ranked by the points that counted (W)"
         >
           {weekOn ? <motion.span layoutId="day-pill" className={dk.segPill} transition={PILL} /> : null}
-          <span className={dk.segLabel}>WEEK</span>
+          <span className={dk.segLabel}>{words.spans[1]}</span>
         </button>
       ) : null}
       {days.map((d) => {
@@ -678,7 +693,7 @@ function DayRail({ days, todayIndex, rail }: DayRailProps) {
             {on ? <motion.span layoutId="day-pill" className={dk.segPill} transition={PILL} /> : null}
             <span className={dk.segLabel}>
               {d.index === todayIndex ? <span className={s.todayDot} /> : null}
-              {d.dow.toUpperCase()} {monthDay(d.date).split("/")[1]}
+              {dayTab(d)}
             </span>
           </button>
         );
@@ -746,6 +761,19 @@ const AHEAD_WEEK_KEYS: Array<[string, string]> = [
 
 const KEYS_OF: Record<WeekKind, Array<[string, string]>> = { current: WEEK_KEYS, past: PAST_WEEK_KEYS, ahead: AHEAD_WEEK_KEYS };
 
+/** The keys as the status line lists them that work on something the sport hasn't got here yet, or on days it hasn't got. */
+const KEYS_FOR = { market: ["R", "S", "K", "P", "D"], stats: ["I"], autoslot: ["A", "⇧A"], days: ["W", "[ ]"] } as const;
+
+function keysOf(kind: WeekKind, does: Coverage, oneDay: boolean): Array<[string, string]> {
+  const off = new Set<string>([
+    ...(does.market ? [] : KEYS_FOR.market),
+    ...(does.stats ? [] : KEYS_FOR.stats),
+    ...(does.autoslot ? [] : KEYS_FOR.autoslot),
+    ...(oneDay ? KEYS_FOR.days : []),
+  ]);
+  return off.size ? KEYS_OF[kind].filter(([key]) => !off.has(key)) : KEYS_OF[kind];
+}
+
 /**
  * `watch`: the queries whose last answer "Updated …" reports; the line follows them itself.
  * `note`: something the desk has to say about what is on it right now, ahead of the rest.
@@ -756,23 +784,27 @@ export function StatusLine({
   demo,
   note = null,
   week = "current",
+  oneDay = false,
   terminal = true,
 }: {
   watch: readonly QueryKey[];
   demo: boolean;
   note?: string | null;
   week?: WeekKind;
+  /** The matchup is one lineup day: there is no other to turn to. */
+  oneDay?: boolean;
   /** Draw the terminal pane over the line: off for a week kept out of sight behind the one on screen. */
   terminal?: boolean;
 }) {
   const updatedAt = useDataUpdatedAt(watch);
+  const { does } = useSport();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 5000);
     return () => clearInterval(t);
   }, []);
   return (
-    <DeskStatus keys={KEYS_OF[week]} terminal={terminal}>
+    <DeskStatus keys={keysOf(week, does, oneDay)} terminal={terminal}>
       {note ? <span className={s.statusNote}>{note}</span> : null}
       {demo ? <span>Demo · sample data · nothing is sent to ESPN</span> : null}
       {!demo && updatedAt ? <span>Updated {formatRelativeTime(updatedAt, now)}</span> : null}

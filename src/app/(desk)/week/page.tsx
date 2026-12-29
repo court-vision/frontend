@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { demoSport } from "@/lib/demo-team";
 import { WeekPage } from "@/components/week/WeekPage";
 
 export const metadata: Metadata = {
@@ -14,5 +15,5 @@ export default async function Page({
   const params = await searchParams;
   const view = params.view === "players" || params.view === "matchup" || params.view === "daily" ? params.view : undefined;
   const market = "market" in params ? (params.market === "day" || params.market === "breakouts" ? params.market : "week") : undefined;
-  return <WeekPage demo={"demo" in params} view={view} market={market} />;
+  return <WeekPage demo={demoSport(params.demo)} view={view} market={market} />;
 }

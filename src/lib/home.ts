@@ -6,6 +6,7 @@
  */
 import { etInstant } from "@/lib/local-time";
 import { gameState, type GameState } from "@/lib/scout";
+import { sportOf, wordsOf, type SportWords } from "@/lib/sports";
 import type { AiCheckin } from "@/types/ai";
 import type { GamesOnDateData } from "@/types/games";
 import type { LiveMatchupData, LiveMatchupPlayer } from "@/types/matchup";
@@ -46,13 +47,14 @@ const NEXT_WORD: Record<OverviewNext["kind"], string> = {
   checkin: "check-in",
 };
 
-/** "in 48 min", "in 2 h 5 min", "now" once it is under a minute away, null once it has passed. */
+/** "in 48 min", "in 2 h 5 min", "in 3 days", "now" once it is under a minute away, null once it has passed. */
 export function untilText(ms: number): string | null {
   if (ms < 0) return null;
   const min = Math.floor(ms / MINUTE);
   if (min < 1) return "now";
   if (min < 60) return `in ${min} min`;
   const h = Math.floor(min / 60);
+  if (h >= 48) return `in ${Math.round(h / 24)} days`;
   const m = min % 60;
   return m ? `in ${h} h ${m} min` : `in ${h} h`;
 }
@@ -71,16 +73,17 @@ export function moreItems(team: TeamOverview): number {
 
 /**
  * A move the Home desk can hand to the Week desk's tray: one still the user's to make (nothing
- * is set to make it for them) that the Week desk could stage as it stands.
+ * is set to make it for them) that the Week desk could stage as it stands, on a team whose sport's
+ * moves it deals in.
  */
-export function stageable(item: OverviewItem): boolean {
-  return item.standing !== "covered" && item.action.blocked_reason == null;
+export function stageable(team: TeamOverview, item: OverviewItem): boolean {
+  return sportOf(team.sport).does.market && item.standing !== "covered" && item.action.blocked_reason == null;
 }
 
 /** The move a team's row offers to stage: the one it leads with, when it can be staged. */
 export function leadMove(team: TeamOverview): OverviewItem | null {
   const lead = leadItem(team);
-  return lead && stageable(lead) ? lead : null;
+  return lead && stageable(team, lead) ? lead : null;
 }
 
 /** How many of the starting seats have a game today (on, over or still to come). */
@@ -140,7 +143,8 @@ export function rowHead(team: TeamOverview): RowHead {
   const counts = team.tonight?.counts;
   const total = seatsTotal(counts);
   const playing = seatsPlaying(counts);
-  const lineup = !team.tonight ? "Nothing to do." : playing === 0 ? "No games tonight." : `Lineup is set. ${playing} of ${total} starters play tonight.`;
+  const { during } = sportOf(team.sport).words;
+  const lineup = !team.tonight ? "Nothing to do." : playing === 0 ? `No games ${during}.` : `Lineup is set. ${playing} of ${total} starters play ${during}.`;
   return { ...none, say: team.state === "autopilot" ? `Dime is driving. ${lineup}` : lineup };
 }
 
@@ -200,6 +204,12 @@ export function todayOf(week: readonly OverviewDay[] | null | undefined): Overvi
   return (week ?? []).find((d) => d.kind === "today") ?? null;
 }
 
+/** A seat's game starts at the read's next lock: at its clock, and on its date where the lineup covers more than one. */
+function atNextLock(seat: OverviewSeat, tonight: NonNullable<TeamOverview["tonight"]>): boolean {
+  if (seat.game_date && tonight.next_lock_at) return etInstant(seat.game_date, seat.game_time_et) === Date.parse(tonight.next_lock_at);
+  return seat.game_time_et === tonight.next_lock_et;
+}
+
 /**
  * Starters are still to tip and the read holds no lock ahead for them: its next lock has passed and
  * they tip at another time, or their game has no tip time yet (a seat like that sets no lock at
@@ -212,7 +222,7 @@ export function tipsAfterLock(tonight: TeamOverview["tonight"], now: number): bo
   const toCome = tonight.seats.filter((s) => s.mark === "later" || s.mark === "questionable");
   // With no lock in the read, a starter still to come can only be one whose tip time is not set
   if (lock == null) return toCome.length > 0;
-  return toCome.some((s) => s.game_time_et !== tonight.next_lock_et);
+  return toCome.some((s) => !atNextLock(s, tonight));
 }
 
 // ---- how the week is going, for a row's edge
@@ -273,6 +283,8 @@ export interface Tape {
   seasonPending: boolean;
   /** No team here is in a points league, the only kind whose season is read. */
   noPointsLeague: boolean;
+  /** What to call the lineup day under way and a game's start: the teams' sport's own words, while they share one. */
+  words: SportWords;
 }
 
 export function tapeOf(data: TeamsOverviewData, now: number): Tape {
@@ -282,6 +294,7 @@ export function tapeOf(data: TeamsOverviewData, now: number): Tape {
     ahead: 0, behind: 0, level: 0, wins: 0, losses: 0, ties: 0, firsts: 0, leagues: 0,
     seasonPending: data.teams.some((team) => team.season_state === "pending"),
     noPointsLeague: data.teams.length > 0 && data.teams.every((team) => team.scoring_format === "categories"),
+    words: wordsOf(data.teams.map((team) => team.sport)),
   };
   for (const team of data.teams) {
     t.needs += team.items.filter((i) => i.standing === "needs_you").length;
@@ -315,8 +328,9 @@ export function tapeOf(data: TeamsOverviewData, now: number): Tape {
   }
   if (t.nextLockAt != null) {
     for (const team of data.teams) {
-      const lockEt = team.tonight?.next_lock_at && Date.parse(team.tonight.next_lock_at) === t.nextLockAt ? team.tonight.next_lock_et : null;
-      if (lockEt) t.lockSeats += team.tonight!.seats.filter((s) => s.game_time_et === lockEt && (s.mark === "later" || s.mark === "questionable")).length;
+      const { tonight } = team;
+      if (!tonight?.next_lock_at || !tonight.next_lock_et || Date.parse(tonight.next_lock_at) !== t.nextLockAt) continue;
+      t.lockSeats += tonight.seats.filter((s) => (s.mark === "later" || s.mark === "questionable") && atNextLock(s, tonight)).length;
     }
   }
   return t;
@@ -361,7 +375,7 @@ export function sitsOnIr(item: OverviewItem): boolean {
 /** When a move is lost: the server's deadline for a lineup move; for a player to bring off IR, his own tip. */
 function lostAt(item: OverviewItem, date: string | null | undefined): number | null {
   if (item.deadline_at) return Date.parse(item.deadline_at);
-  return sitsOnIr(item) && date ? etInstant(date, item.action.game_time_et!) : null;
+  return sitsOnIr(item) && date ? etInstant(item.action.game_date ?? date, item.action.game_time_et!) : null;
 }
 
 /** Where a move stands among the tiers: what it is, unless something is set to make it. */
@@ -439,8 +453,9 @@ export interface DuelCell {
   mark: SeatMark;
   /** Tonight's fantasy points, once his game is on (points leagues). */
   points: number | null;
-  /** His tip, ET ("19:30"), while it is still to come. */
+  /** His tip, ET ("19:30"), while it is still to come, and its date where the lineup's doesn't say it. */
   tipEt: string | null;
+  tipDate?: string | null;
 }
 
 export interface DuelRow {
@@ -484,16 +499,19 @@ export function tipsOf(slate: GamesOnDateData | null | undefined): Map<string, T
 
 function youCell(seat: OverviewSeat): DuelCell | null {
   if (seat.player_id == null) return { name: "Empty", nbaId: null, mark: "empty", points: null, tipEt: null };
-  return { name: seat.name ?? "—", nbaId: seat.nba_player_id ?? null, mark: seat.mark, points: seat.points ?? null, tipEt: seat.game_time_et ?? null };
+  return { name: seat.name ?? "—", nbaId: seat.nba_player_id ?? null, mark: seat.mark, points: seat.points ?? null, tipEt: seat.game_time_et ?? null, tipDate: seat.game_date };
 }
 
-/** `line`: his box-score line for this NBA date, null when he has none (or the read is another day's). */
-function oppCell(p: LiveMatchupPlayer, line: LiveMatchupPlayer["live"], tips: Map<string, Tip>): DuelCell {
+/**
+ * `line`: his box-score line for this lineup day, null when he has none (or the read is another day's).
+ * `tips`: null in a sport with no slate to read, where the games he has left say whether he plays.
+ */
+function oppCell(p: LiveMatchupPlayer, line: LiveMatchupPlayer["live"], tips: Map<string, Tip> | null): DuelCell {
   const out = /^(out|o)$/i.test(p.injury_status ?? "") || (p.injured && /out/i.test(p.injury_status ?? ""));
   const status = line?.game_status ?? 0;
   const who = { name: p.name, nbaId: p.nba_player_id ?? null };
   if (line && status >= 2) return { ...who, mark: status >= 3 ? "final" : "live", points: line.live_fpts, tipEt: null };
-  const tip = tips.get(p.team);
+  const tip = tips ? tips.get(p.team) : p.games_remaining > 0 ? ({ tipEt: null, state: "scheduled" } satisfies Tip) : undefined;
   if (!tip) return { ...who, mark: "idle", points: null, tipEt: null };
   if (out) return { ...who, mark: "out", points: null, tipEt: null };
   // No line of his own in a game that is on or over (he has not played in it): not one still to come
@@ -520,7 +538,7 @@ function sumSide(cells: Array<DuelCell | null>): DuelSideSum {
 export function duelOf(team: TeamOverview, live: LiveMatchupData | null | undefined, slate: GamesOnDateData | null | undefined): Duel | null {
   const tonight = team.tonight;
   if (!tonight) return null;
-  const tips = tipsOf(slate);
+  const tips = sportOf(team.sport).does.slate ? tipsOf(slate) : null;
   // The read's box scores are one NBA date's (`game_date`): from the 3 AM ET rollover until the
   // post-game run that is still last night. The roster holds; last night's lines are not tonight's
   const linesToday = !live?.game_date || live.game_date === team.nba_date;

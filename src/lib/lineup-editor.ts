@@ -1,57 +1,26 @@
 /**
- * The lineup slots' names and the few lineup rules the app still keeps:
- * how staged moves become the moves a send carries (`diff`), what kind of
- * move each is, and the fresh board a ROSTER_STALE refusal hands back. Which
- * moves are legal is the server's answer (the Week desk's and the
- * terminal's), never worked out here.
+ * The few lineup rules the app still keeps: how staged moves become the
+ * moves a send carries (`diff`), what kind of move each is, and the fresh
+ * board a ROSTER_STALE refusal hands back. Which moves are legal is the
+ * server's answer (the Week desk's and the terminal's), never worked out
+ * here. A slot id means what the board's sport says (src/lib/sports).
  *
  * `Staged` holds only the players whose slot differs from the board the
  * server sent, keyed by ESPN player id.
  */
 import { toApiError } from "./api-error";
+import { sportOf, type Sport } from "./sports";
 import type { LineupMove, LineupState } from "@/types/lineup-editor";
 import type { MoveRole, Staged } from "@/types/week-desk";
-
-// ---------------------------------------------------------------------------
-// Slots
-// ---------------------------------------------------------------------------
-
-export const SLOT_NAMES: Readonly<Record<number, string>> = {
-  0: "PG",
-  1: "SG",
-  2: "SF",
-  3: "PF",
-  4: "C",
-  5: "G",
-  6: "F",
-  7: "SG/SF",
-  8: "G/F",
-  9: "PF/C",
-  10: "F/C",
-  11: "UT",
-  12: "BE",
-  13: "IR",
-};
-
-export const BENCH_SLOT_ID = 12;
-export const IR_SLOT_ID = 13;
-
-export function slotName(id: number): string {
-  return SLOT_NAMES[id] ?? `Slot ${id}`;
-}
-
-export function isActiveSlot(id: number): boolean {
-  return id >= 0 && id <= 11;
-}
 
 // ---------------------------------------------------------------------------
 // Moves
 // ---------------------------------------------------------------------------
 
 /** start: bench → active; bench: anything → bench; shift: the rest (active ↔ active, IR moves). */
-export function moveRole(move: Pick<LineupMove, "from_slot_id" | "to_slot_id">): MoveRole {
-  if (move.from_slot_id === BENCH_SLOT_ID && isActiveSlot(move.to_slot_id)) return "start";
-  if (move.to_slot_id === BENCH_SLOT_ID) return "bench";
+export function moveRole(move: Pick<LineupMove, "from_slot_id" | "to_slot_id">, sport: Sport): MoveRole {
+  if (move.from_slot_id === sport.bench && sport.isActiveSlot(move.to_slot_id)) return "start";
+  if (move.to_slot_id === sport.bench) return "bench";
   return "shift";
 }
 
@@ -70,7 +39,8 @@ export function diff(state: LineupState, staged: Staged): LineupMove[] {
       moves.push({ player_id: p.player_id, from_slot_id: p.lineup_slot_id, to_slot_id: to });
     }
   }
-  const sorted = [...moves].sort((a, b) => ROLE_ORDER[moveRole(a)] - ROLE_ORDER[moveRole(b)]);
+  const sport = sportOf(state.sport);
+  const sorted = [...moves].sort((a, b) => ROLE_ORDER[moveRole(a, sport)] - ROLE_ORDER[moveRole(b, sport)]);
 
   const out: LineupMove[] = [];
   const emitted = new Set<number>();

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { HOME_DEMO, HOME_DEMO_DATE, HOME_DEMO_SLATE } from "../home-demo";
 import { diffWords, flagOf, gameWords, gamesOf, moveDiff, rosterOf, rowEnd, rowFacts, slotChange, type MoveRow } from "../home-moves";
+import { SPORTS } from "../sports";
 import type { DailyAction } from "@/types/daily-actions";
 import type { TeamOverview } from "@/types/team-overview";
 
@@ -12,7 +13,8 @@ const IR_IN = team(21).items[0].action;
 const DIME_START = team(30).items[0].action;
 const GAMES = gamesOf(HOME_DEMO_SLATE);
 
-const facts = (row: MoveRow) => rowFacts(row, HOME_DEMO_DATE, ET);
+const { words } = SPORTS.nba;
+const facts = (row: MoveRow) => rowFacts(row, words, HOME_DEMO_DATE, ET);
 const lines = (action: DailyAction, on: TeamOverview, games = GAMES) =>
   moveDiff(action, on, games).rows.map((r) => [r.tone, r.name, facts(r).join(" · "), rowEnd(r)]);
 
@@ -37,16 +39,16 @@ describe("the night's games by NBA team", () => {
 
 describe("tonight's game in a row's words", () => {
   test("a game to come says against whom and when, in the viewer's zone", () => {
-    expect(gameWords({ opp: "vs PHI", tipEt: "22:00", state: "scheduled" }, HOME_DEMO_DATE, ET)).toBe("vs PHI 10:00 PM");
-    expect(gameWords({ opp: "vs PHI", tipEt: "22:00", state: "scheduled" }, HOME_DEMO_DATE, "America/Los_Angeles")).toBe("vs PHI 7:00 PM");
-    expect(gameWords({ opp: null, tipEt: "22:00", state: "scheduled" }, HOME_DEMO_DATE, ET)).toBe("plays 10:00 PM");
-    expect(gameWords({ opp: null, tipEt: null, state: "scheduled" }, HOME_DEMO_DATE, ET)).toBe("plays tonight");
+    expect(gameWords({ opp: "vs PHI", tipEt: "22:00", state: "scheduled" }, words, HOME_DEMO_DATE, ET)).toBe("vs PHI 10:00 PM");
+    expect(gameWords({ opp: "vs PHI", tipEt: "22:00", state: "scheduled" }, words, HOME_DEMO_DATE, "America/Los_Angeles")).toBe("vs PHI 7:00 PM");
+    expect(gameWords({ opp: null, tipEt: "22:00", state: "scheduled" }, words, HOME_DEMO_DATE, ET)).toBe("plays 10:00 PM");
+    expect(gameWords({ opp: null, tipEt: null, state: "scheduled" }, words, HOME_DEMO_DATE, ET)).toBe("plays tonight");
   });
   test("a game under way or over says so, and no game is said plainly", () => {
-    expect(gameWords({ opp: "@ LAL", tipEt: "22:00", state: "live" }, HOME_DEMO_DATE, ET)).toBe("@ LAL · live");
-    expect(gameWords({ opp: "@ LAL", tipEt: "22:00", state: "final" }, HOME_DEMO_DATE, ET)).toBe("@ LAL · final");
-    expect(gameWords(null)).toBe("no game today");
-    expect(gameWords(undefined)).toBeNull();
+    expect(gameWords({ opp: "@ LAL", tipEt: "22:00", state: "live" }, words, HOME_DEMO_DATE, ET)).toBe("@ LAL · live");
+    expect(gameWords({ opp: "@ LAL", tipEt: "22:00", state: "final" }, words, HOME_DEMO_DATE, ET)).toBe("@ LAL · final");
+    expect(gameWords(null, words)).toBe("no game today");
+    expect(gameWords(undefined, words)).toBeNull();
   });
 });
 

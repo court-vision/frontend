@@ -5,35 +5,26 @@ import { motion } from "motion/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
+import { useGameTime, useSport } from "@/components/desk/useSport";
 import dk from "@/components/desk/desk.module.css";
 import { healthOf } from "@/lib/week-grid";
-import type { DeskSource, DuelDay, DuelRow, DuelView, Fighter, StatBar, StatLine, WeekScorer, WeekSide, WeekSummary } from "@/types/week-desk";
-import { useViewerZone } from "@/hooks/useViewerZone";
-import { monthDay, oppShort, periodRange, pts, tip } from "./format";
+import type { DeskSource, DuelDay, DuelRow, DuelView, Fighter, StatBar, WeekScorer, WeekSide, WeekSummary } from "@/types/week-desk";
+import type { StatColumn } from "@/lib/sports";
+import { oppShort, periodRange, pts } from "./format";
 import s from "./week.module.css";
 
-/** The box score columns, read outward from the middle on the opponent's side. */
-const STATS: Array<{ key: string; label: string; width: number; get: (l: StatLine) => string }> = [
-  { key: "min", label: "MIN", width: 36, get: (l) => (l.min != null ? String(l.min) : "—") },
-  { key: "pts", label: "P", width: 32, get: (l) => String(l.pts) },
-  { key: "reb", label: "R", width: 32, get: (l) => String(l.reb) },
-  { key: "ast", label: "A", width: 32, get: (l) => String(l.ast) },
-  { key: "stl", label: "STL", width: 34, get: (l) => String(l.stl) },
-  { key: "blk", label: "BLK", width: 34, get: (l) => String(l.blk) },
-  { key: "fg", label: "FG", width: 46, get: (l) => `${l.fgm}/${l.fga}` },
-  { key: "ft", label: "FT", width: 42, get: (l) => `${l.ftm}/${l.fta}` },
-  { key: "3pm", label: "3PM", width: 36, get: (l) => String(l.fg3m) },
-  { key: "tov", label: "TO", width: 32, get: (l) => String(l.tov) },
-];
 const NAME = "minmax(190px, 1fr)";
 const FPTS = 60;
 const SPINE = 54;
-const statTracks = (cols: typeof STATS) => cols.map((c) => `minmax(${c.width}px, ${c.width / 34}fr)`).join(" ");
-const MIRROR = [...STATS].reverse();
-const TEMPLATE = [NAME, statTracks(STATS), `${FPTS}px`, `${SPINE}px`, `${FPTS}px`, statTracks(MIRROR), NAME].join(" ");
-const MIN_WIDTH = 2 * (190 + STATS.reduce((a, c) => a + c.width, 0) + FPTS) + SPINE;
+const statTracks = (cols: readonly StatColumn[]) => cols.map((c) => `minmax(${c.width}px, ${c.width / 34}fr)`).join(" ");
+/** The box score's columns read outward from the middle on the opponent's side. */
+const mirrorOf = (cols: readonly StatColumn[]) => [...cols].reverse();
 /** The table's tracks for its rows. A phone keeps only the duel: name, points, the spot, points, name. */
-const TABLE_VARS = { ["--mu-cols" as string]: TEMPLATE, ["--mu-min" as string]: `${MIN_WIDTH}px` } as React.CSSProperties;
+const tableVars = (cols: readonly StatColumn[]) =>
+  ({
+    ["--mu-cols" as string]: [NAME, statTracks(cols), `${FPTS}px`, `${SPINE}px`, `${FPTS}px`, statTracks(mirrorOf(cols)), NAME].join(" "),
+    ["--mu-min" as string]: `${2 * (190 + cols.reduce((a, c) => a + c.width, 0) + FPTS) + SPINE}px`,
+  }) as React.CSSProperties;
 
 /** One day, spot against spot; or the week so far, each side's players ranked by the points that counted. */
 export type MatchupScope = "day" | "week";
@@ -53,11 +44,17 @@ interface MatchupViewProps {
   playerDoor?: PlayerDoor;
 }
 
-export function MatchupView({ view, source, day, todayIndex, onDay, scope = "day", onScope, onPlayer, playerDoor }: MatchupViewProps) {
+export function MatchupView({ view, source, day, todayIndex, onDay, scope: picked = "day", onScope, onPlayer, playerDoor }: MatchupViewProps) {
+  const { box, words, weekly, dayName } = useSport();
+  const columns = box.matchup;
   const { days } = view;
   const md = days[day] ?? days[0];
-  const [barScope, setBarScope] = useState<"day" | "week">("day");
+  const [barPick, setBarPick] = useState<"day" | "week">("day");
   if (!md) return null;
+  // A matchup of one lineup day is that day: there is no whole to tell apart from it.
+  const oneDay = source.days.length === 1;
+  const scope = oneDay ? "day" : picked;
+  const barScope = oneDay ? "day" : barPick;
   const bars = barScope === "day" ? md.bars : view.bars;
   // The week's summary, its scoreboard included, reads what ESPN holds: the days carry any staging or preview.
   const summary = scope === "week" ? view.week : null;
@@ -68,7 +65,7 @@ export function MatchupView({ view, source, day, todayIndex, onDay, scope = "day
   const bench = filled.filter((r) => r.group === "bench");
   const ir = filled.filter((r) => r.group === "ir");
   const drop = filled.filter((r) => r.group === "drop");
-  const label = d.kind === "today" ? "Today" : d.kind === "past" ? "Final" : "Ahead";
+  const label = d.kind === "today" ? (weekly ? words.now : "Today") : d.kind === "past" ? "Final" : "Ahead";
   // A finished week (every day played): its scores are finals, with nothing left to project.
   const over = source.days.length > 0 && source.days.every((x) => x.kind === "past");
 
@@ -82,7 +79,7 @@ export function MatchupView({ view, source, day, todayIndex, onDay, scope = "day
         )}
         <div className={s.muCenter}>
           {/* A phone's toolbar scrolls its day picker out of sight; elsewhere the picker carries WEEK. */}
-          {onScope ? <ScopeRail scope={scope} onScope={onScope} /> : null}
+          {onScope && !oneDay ? <ScopeRail scope={scope} onScope={onScope} /> : null}
           {summary ? (
             <span className={s.muDayText}>
               <span className={s.muDayName}>Week {source.period}</span>
@@ -90,20 +87,22 @@ export function MatchupView({ view, source, day, todayIndex, onDay, scope = "day
             </span>
           ) : (
             <div className={s.muDay}>
-              <button type="button" className={dk.iconBtn} disabled={md.day === 0} onClick={() => onDay(md.day - 1)} aria-label="Previous day" title="Previous day ([)">
-                <ChevronLeft size={15} />
-              </button>
+              {oneDay ? null : (
+                <button type="button" className={dk.iconBtn} disabled={md.day === 0} onClick={() => onDay(md.day - 1)} aria-label="Previous day" title="Previous day ([)">
+                  <ChevronLeft size={15} />
+                </button>
+              )}
               <span className={s.muDayText}>
-                <span className={s.muDayName}>
-                  {d.dow} {monthDay(d.date)}
-                </span>
+                <span className={s.muDayName}>{dayName(d)}</span>
                 <span className={dk.label} style={d.kind === "today" ? { color: "var(--accent)" } : undefined}>
-                  {d.index === todayIndex && d.kind === "today" ? "Live · today" : label}
+                  {d.index === todayIndex && d.kind === "today" ? `Live · ${label.toLowerCase()}` : label}
                 </span>
               </span>
-              <button type="button" className={dk.iconBtn} disabled={md.day === source.days.length - 1} onClick={() => onDay(md.day + 1)} aria-label="Next day" title="Next day (])">
-                <ChevronRight size={15} />
-              </button>
+              {oneDay ? null : (
+                <button type="button" className={dk.iconBtn} disabled={md.day === source.days.length - 1} onClick={() => onDay(md.day + 1)} aria-label="Next day" title="Next day (])">
+                  <ChevronRight size={15} />
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -118,19 +117,19 @@ export function MatchupView({ view, source, day, todayIndex, onDay, scope = "day
         <WeekBoard summary={summary} source={source} now={view.now} playerDoor={playerDoor} />
       ) : (
         <>
-          <div className={s.muTable} style={TABLE_VARS}>
+          <div className={s.muTable} style={tableVars(columns)}>
             <div className={`${s.muRow} ${s.muHead}`}>
               <span className={s.muHeadName}>{source.you.name}</span>
-              {STATS.map((c) => (
-                <span key={c.key} className={`${s.muHeadCell} ${s.muHeadStat}`}>
+              {columns.map((c) => (
+                <span key={c.key} className={`${s.muHeadCell} ${s.muHeadStat}`} data-words={c.words}>
                   {c.label}
                 </span>
               ))}
               <span className={s.muHeadCell}>FPTS</span>
               <span className={s.muHeadCell} />
               <span className={s.muHeadCell}>FPTS</span>
-              {MIRROR.map((c) => (
-                <span key={c.key} className={`${s.muHeadCell} ${s.muHeadStat}`}>
+              {mirrorOf(columns).map((c) => (
+                <span key={c.key} className={`${s.muHeadCell} ${s.muHeadStat}`} data-words={c.words} data-mirror>
                   {c.label}
                 </span>
               ))}
@@ -169,17 +168,19 @@ export function MatchupView({ view, source, day, todayIndex, onDay, scope = "day
           <section className={s.muBars} aria-label="Who's winning">
             <div className={s.muBarsHead}>
               <span className={dk.label}>Who&apos;s winning</span>
+              {oneDay ? null : (
               <div className={dk.rail} role="radiogroup" aria-label="Scope">
                 {(["day", "week"] as const).map((x) => {
                   const on = barScope === x;
                   return (
-                    <button key={x} type="button" role="radio" aria-checked={on} className={`${dk.seg} ${on ? dk.segOn : ""}`} onClick={() => setBarScope(x)}>
+                    <button key={x} type="button" role="radio" aria-checked={on} className={`${dk.seg} ${on ? dk.segOn : ""}`} onClick={() => setBarPick(x)}>
                       {on ? <motion.span layoutId="scope-pill" className={dk.segPill} transition={{ type: "spring", stiffness: 600, damping: 45 }} /> : null}
-                      <span className={dk.segLabel}>{x === "day" ? `${d.dow.toUpperCase()} ${monthDay(d.date)}` : `WEEK ${source.period}`}</span>
+                      <span className={dk.segLabel}>{x === "day" ? dayName(d).toUpperCase() : weekly ? words.spans[1] : `WEEK ${source.period}`}</span>
                     </button>
                   );
                 })}
               </div>
+              )}
               <span className={dk.spacer} />
               <span className={s.muLegend}>
                 <span className={s.muSwatchYou} /> {source.you.name}
@@ -208,6 +209,7 @@ export function MatchupView({ view, source, day, todayIndex, onDay, scope = "day
 
 /** Day or week: one day spot against spot, or the week so far player by player. */
 function ScopeRail({ scope, onScope }: { scope: MatchupScope; onScope: (scope: MatchupScope) => void }) {
+  const { spans } = useSport().words;
   return (
     <div className={`${dk.rail} ${s.muScope}`} role="radiogroup" aria-label="Matchup view">
       {(["day", "week"] as const).map((x) => {
@@ -223,7 +225,7 @@ function ScopeRail({ scope, onScope }: { scope: MatchupScope; onScope: (scope: M
             title={x === "day" ? "One day, your lineup against theirs, spot by spot (W)" : "The week so far: each side's players ranked by the points that counted (W)"}
           >
             {on ? <motion.span layoutId="mu-scope-pill" className={dk.segPill} transition={{ type: "spring", stiffness: 600, damping: 45 }} /> : null}
-            <span className={dk.segLabel}>{x === "day" ? "DAY" : "WEEK"}</span>
+            <span className={dk.segLabel}>{x === "day" ? spans[0] : spans[1]}</span>
           </button>
         );
       })}
@@ -257,16 +259,17 @@ function WeekBoard({
   now: { you: number; opp: number };
   playerDoor?: PlayerDoor;
 }) {
+  const sport = useSport();
   if (!summary.started) {
     const first = source.days[0];
-    return <div className={s.muNote}>{first ? `The week starts ${first.dow} ${monthDay(first.date)}: nothing has scored yet.` : "Nothing has scored yet."}</div>;
+    return <div className={s.muNote}>{first ? `The week starts ${sport.dayName(first)}: nothing has scored yet.` : "Nothing has scored yet."}</div>;
   }
   // Every bar is a share of the week's best counted total, on either side.
   const top = Math.max(1, ...summary.you.players.map((p) => p.counted), ...summary.opp.players.map((p) => p.counted));
   const cats = source.format === "categories";
   const dayName = (i: number) => {
     const x = source.days[i];
-    return x ? `${x.dow} ${monthDay(x.date)}` : "";
+    return x ? sport.dayName(x) : "";
   };
   // Points the players add up to that aren't ESPN's score: a day with no lineup on record, or a stat correction.
   const off = (side: WeekSide, espn: number) => !cats && Math.abs(side.counted - espn) >= 0.5;
@@ -420,20 +423,21 @@ function Side({
   side: Fighter | null;
   edge: boolean;
   past: boolean;
-  /** The day's NBA date, which a tip is on. */
+  /** The lineup day's date, which a game is on where it carries none of its own. */
   date?: string;
   mirror?: boolean;
   /** No spot to fill on this side (the drop row's opponent side): leave it unlabelled. */
   blank?: boolean;
   onPlayer?: (id: number) => void;
 }) {
-  const tz = useViewerZone();
+  const columns = useSport().box.matchup;
+  const gameTime = useGameTime();
   if (!side) {
     const blank = [
       <span key="name" className={s.muName} data-mirror={mirror}>
         {quiet ? null : <span className={dk.sub}>empty</span>}
       </span>,
-      <span key="stats" className={s.muSpan} style={{ gridColumn: `span ${STATS.length}` }} />,
+      <span key="stats" className={s.muSpan} style={{ gridColumn: `span ${columns.length}` }} />,
       <span key="fpts" className={s.muFpts} />,
     ];
     return <>{mirror ? blank.reverse() : blank}</>;
@@ -458,7 +462,7 @@ function Side({
       ? g.clock ?? "live"
       : g.status === "final"
         ? `final ${oppShort(g.opp)}`.trim()
-        : `${oppShort(g.opp)}${g.time ? ` · ${tip(g.time, date, { tz })}` : ""}`;
+        : `${oppShort(g.opp)}${g.time ? ` · ${gameTime(g.time, g.date ?? date)}` : ""}`;
   const name = (
     <span
       key="name"
@@ -500,13 +504,13 @@ function Side({
   );
   const line = g?.line ?? null;
   const stats = line ? (
-    STATS.map((c) => (
-      <span key={c.key} className={s.muStat} data-counts={side.counts} data-incoming={side.incoming} data-outgoing={side.outgoing || undefined}>
+    columns.map((c) => (
+      <span key={c.key} className={s.muStat} data-words={c.words} data-mirror={mirror} data-counts={side.counts} data-incoming={side.incoming} data-outgoing={side.outgoing || undefined}>
         {c.get(line)}
       </span>
     ))
   ) : (
-    <span key="span" className={s.muSpan} style={{ gridColumn: `span ${STATS.length}` }} data-counts={side.counts} data-incoming={side.incoming} data-outgoing={side.outgoing || undefined}>
+    <span key="span" className={s.muSpan} style={{ gridColumn: `span ${columns.length}` }} data-counts={side.counts} data-incoming={side.incoming} data-outgoing={side.outgoing || undefined}>
       {status === "dnp" ? "did not play" : status === "out" ? "ruled out" : ""}
     </span>
   );
@@ -520,6 +524,7 @@ function Side({
 }
 
 function TotalRow({ md }: { md: DuelDay }) {
+  const columns = useSport().box.matchup;
   const future = md.kind === "future";
   const side = (x: DuelDay["you"], mirror: boolean) => {
     const cells = [
@@ -527,12 +532,12 @@ function TotalRow({ md }: { md: DuelDay }) {
         <span className={dk.label}>{future ? "Projected" : "Counted"}</span>
       </span>,
       ...(x.hasLine
-        ? STATS.map((c) => (
+        ? columns.map((c) => (
             <span key={c.key} className={s.muStat} data-total>
-              {c.get(x.line)}
+              {c.words ? null : c.get(x.line)}
             </span>
           ))
-        : [<span key="span" className={s.muSpan} style={{ gridColumn: `span ${STATS.length}` }} />]),
+        : [<span key="span" className={s.muSpan} style={{ gridColumn: `span ${columns.length}` }} />]),
       <span key="fpts" className={`${s.muFpts} ${s.muFptsTotal}`}>
         {pts(future ? x.projected : x.actual)}
       </span>,

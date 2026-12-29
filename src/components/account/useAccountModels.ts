@@ -38,6 +38,8 @@ import { withPick } from "@/lib/alert-channels";
 import { browserEnv, deviceLabel, pushSupport, subscribeBrowser, unsubscribeBrowser, type BrowserPush } from "@/lib/push";
 import {
   DEMO_ACCOUNT_TEAMS,
+  DEMO_CAPS,
+  DEMO_LEAGUES,
   DEMO_CONNECTIONS,
   DEMO_PREFS,
   DEMO_PUSH_DEVICES,
@@ -57,6 +59,7 @@ import {
   demoLeagueDetail,
   type DemoDime,
 } from "@/lib/account-demo";
+import { sportOf } from "@/lib/sports";
 import { useUIStore } from "@/stores/useUIStore";
 import type { AiFeatures } from "@/types/ai";
 import type { EspnAccountTeam, ProviderConnection } from "@/types/connections";
@@ -139,7 +142,7 @@ export function useLiveAddTeam(): AddTeamModel {
       await queryClient.invalidateQueries({ queryKey: teamsKeys.lists() });
       const league = res.data?.league ?? null;
       if (res.already_exists) toast.info(`${body.team_name} is already here.`);
-      else if (res.moved_from_season != null) toast.success(`${body.team_name} rolled over to ${seasonLabel("espn", body.year)}.`);
+      else if (res.moved_from_season != null) toast.success(`${body.team_name} rolled over to ${seasonLabel("espn", body.year, body.sport)}.`);
       else toast.success(league?.settings_synced ? `${body.team_name} added: ${scoringLabel(league)}.` : `${body.team_name} added.`);
       return { teamId };
     },
@@ -225,6 +228,7 @@ export function useLiveAccount(): AccountModel {
         teamId: team.team_id,
         teamData: {
           provider: info.provider,
+          sport: info.sport,
           league_id: info.league_id,
           team_name: info.team_name,
           league_name: info.league_name ?? undefined,
@@ -487,11 +491,11 @@ function trackOnAccount(list: EspnAccountTeam[], leagueId: number, teamName: str
 
 function demoTeam(id: number, body: LeagueInfoRequest, connectionId: number | null): TeamResponseData {
   const yahoo = body.provider === "yahoo";
-  const base = DEMO_TEAMS[yahoo ? 2 : 0];
   return {
     team_id: id,
     league_info: {
       provider: yahoo ? "yahoo" : "espn",
+      sport: body.sport ?? "nba",
       league_id: body.league_id,
       team_name: body.team_name,
       league_name: body.league_name ?? null,
@@ -503,7 +507,7 @@ function demoTeam(id: number, body: LeagueInfoRequest, connectionId: number | nu
       has_yahoo_credentials: yahoo,
     },
     league: null,
-    capabilities: base.capabilities,
+    capabilities: yahoo ? DEMO_TEAMS[2].capabilities : DEMO_CAPS[sportOf(body.sport).key],
   };
 }
 
@@ -603,7 +607,7 @@ export function useDemoAccount(): AccountModel {
                 ...t,
                 league: t.league
                   ? { ...t.league, settings_synced: true, settings_synced_at: new Date().toISOString() }
-                  : { ...DEMO_TEAMS[0].league!, id: 90 + teamId, provider: t.league_info.provider, provider_league_id: String(t.league_info.league_id), season: t.league_info.year, name: t.league_info.league_name, settings_synced_at: new Date().toISOString() },
+                  : { ...DEMO_LEAGUES[sportOf(t.league_info.sport).key], id: 90 + teamId, provider: t.league_info.provider, provider_league_id: String(t.league_info.league_id), season: t.league_info.year, name: t.league_info.league_name, settings_synced_at: new Date().toISOString() },
               }
             : t
         ),
@@ -639,7 +643,7 @@ export function useDemoAccount(): AccountModel {
         ),
         connections: s.connections.map((c) => ({ ...c, teams: c.teams.map((x) => (x.team_id === team.team_id ? { ...x, year } : x)) })),
       }));
-      toast.success(`${team.league_info.team_name} rolled over to ${seasonLabel("espn", year)} (demo)`);
+      toast.success(`${team.league_info.team_name} rolled over to ${seasonLabel("espn", year, team.league_info.sport)} (demo)`);
     },
     removeTeam: async (teamId) => {
       await wait(400);

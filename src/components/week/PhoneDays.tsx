@@ -20,7 +20,7 @@ import type { TeamHold } from "@/types/team-hold";
 import { pinsByDay, rowHolds } from "@/lib/steering";
 import type { PlayerDoor } from "@/components/desk/PlayerLink";
 import type { LineupState } from "@/types/lineup-editor";
-import { slotName } from "@/lib/lineup-editor";
+import { useSport } from "@/components/desk/useSport";
 import { HoldRow, PickupRow, SeatPair, parseId, type SeatDragApi } from "./DailyGrid";
 import type { DropTarget } from "./WeekGrid";
 import { LaneGroupRow, LaneRow, type LaneRowModel } from "./LaneRow";
@@ -153,6 +153,7 @@ export function PhoneDays({
   drag = null,
   onMoved,
 }: PhoneDaysProps) {
+  const sport = useSport();
   const { slots, seats } = grid.lineups;
   const days = grid.days;
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -405,35 +406,38 @@ export function PhoneDays({
       </AnimatePresence>
 
       <div ref={barRef} className={s.phoneDayBar}>
-        <div className={s.phoneTabs} role="tablist" aria-label="Days of the matchup">
-          {days.map((d, i) => {
-            const on = i === day;
-            return (
-              <button
-                key={d.date}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                aria-label={`${d.dow} ${monthDay(d.date)}${d.index === todayIndex ? ", today" : ""}`}
-                className={s.phoneTab}
-                data-today={d.index === todayIndex}
-                data-past={d.kind === "past"}
-                onClick={() => onDay(i)}
-              >
-                {on ? <motion.span layoutId="phone-day" className={s.phoneTabPill} transition={{ type: "spring", stiffness: 600, damping: 45 }} /> : null}
-                <span className={s.phoneTabDow}>{d.dow.slice(0, 3).toUpperCase()}</span>
-                <span className={s.phoneTabDate}>{d.index === todayIndex ? "TODAY" : monthDay(d.date)}</span>
-              </button>
-            );
-          })}
-        </div>
+        {/* A matchup of one lineup day has no other to turn to. */}
+        {days.length > 1 ? (
+          <div className={s.phoneTabs} role="tablist" aria-label="Days of the matchup">
+            {days.map((d, i) => {
+              const on = i === day;
+              return (
+                <button
+                  key={d.date}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  aria-label={`${sport.dayName(d)}${d.index === todayIndex ? `, ${sport.weekly ? sport.words.during : "today"}` : ""}`}
+                  className={s.phoneTab}
+                  data-today={d.index === todayIndex}
+                  data-past={d.kind === "past"}
+                  onClick={() => onDay(i)}
+                >
+                  {on ? <motion.span layoutId="phone-day" className={s.phoneTabPill} transition={{ type: "spring", stiffness: 600, damping: 45 }} /> : null}
+                  <span className={s.phoneTabDow}>{(sport.weekly ? d.dow : d.dow.slice(0, 3)).toUpperCase()}</span>
+                  <span className={s.phoneTabDate}>{d.index === todayIndex ? sport.words.tag : monthDay(d.date)}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
         <div className={s.phoneDayLine} data-drag={dragAt ? true : undefined}>
           {/* A drag says here who is in hand and the move under the finger, and the move's change to the week. */}
           <span className={`${s.headSub} ${s.phoneDayStats}`}>
             {!dragAt
               ? stats(day)
               : overTarget
-                ? `${shortName(dragAt.name)} → ${slotName(overTarget.slotId)}${
+                ? `${shortName(dragAt.name)} → ${sport.slotName(overTarget.slotId)}${
                     overTarget.swapWith ? ` · ${shortName(overTarget.swapWith)} → ${dragAt.slot}` : ""
                   }`
                 : `${shortName(dragAt.name)} · ${
@@ -476,7 +480,7 @@ export function PhoneDays({
           onPointerDown={takeOver}
         >
           {days.map((d, i) => (
-            <div key={d.date} className={s.page} role="grid" aria-label={`${d.dow} ${monthDay(d.date)}`} inert={i !== day}>
+            <div key={d.date} className={s.page} role="grid" aria-label={sport.dayName(d)} inert={i !== day}>
               {pickups.length || lanes.length || listed.length ? (
                 <div className={s.pickupLane}>
                   {lanes.map((lane, k) => (

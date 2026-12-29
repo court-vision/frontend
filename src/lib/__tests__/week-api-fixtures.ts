@@ -80,6 +80,7 @@ function lineupPlayer(s: Spec, day: number, now: string | null): LineupPlayer {
     has_game_today: tip != null,
     opponent: tip != null ? "@ LAL" : null,
     game_time_et: tip,
+    game_date: null,
     game_started: started,
     locked: started,
     playable: tip != null && s.injury !== "OUT",
@@ -98,6 +99,7 @@ function lineupPlayer(s: Spec, day: number, now: string | null): LineupPlayer {
 export function espnBoard(day: number = TODAY, opts: { now?: string | null; first?: string | null; canWrite?: boolean; roster?: Spec[] } = {}): LineupState {
   const roster = opts.roster ?? MINE;
   return {
+    sport: "nba",
     provider: "espn",
     team_name: "Sample Points Team",
     espn_team_id: 3,
@@ -107,6 +109,7 @@ export function espnBoard(day: number = TODAY, opts: { now?: string | null; firs
     final_scoring_period_id: 167,
     scoring_period_source: "provider",
     first_game_time_et: opts.first === undefined ? "19:00" : opts.first,
+    first_game_date: null,
     slot_counts: Object.fromEntries(SLOT_DEFS.map((d) => [String(d.slot_id), d.count])),
     position_limits: {},
     slots: SLOT_DEFS,
@@ -158,6 +161,7 @@ export function liveStats(nbaId: number, status: number, fpts: number): PlayerLi
     live_fta: 4,
     live_fg3m: 2,
     live_fg3a: 5,
+    stats: {},
   };
 }
 
@@ -182,6 +186,7 @@ const NINE_CAT: CategoryComparison = {
 export function current(opts: { categories?: boolean; mine?: Spec[]; theirs?: Spec[] } = {}): MatchupData {
   const cats = !!opts.categories;
   return {
+    sport: "nba",
     matchup_period: PERIOD,
     matchup_period_start: DATES[0],
     matchup_period_end: DATES[6],
@@ -219,6 +224,7 @@ export function live(
 ): LiveMatchupData {
   const overlay = (p: MatchupPlayer): LiveMatchupPlayer => ({ ...p, live: boxes[p.player_id] ?? null });
   return {
+    sport: from.sport,
     live_age_ms: opts.liveAgeMs ?? null,
     provider_read_ms: opts.providerReadMs ?? null,
     matchup_period: from.matchup_period,
@@ -243,11 +249,12 @@ function dayRow(s: Spec, day: number, past: boolean): DailyMatchupPlayerStats {
   const played = past && tip != null && s.injury !== "OUT";
   return {
       player_id: s.id, nba_player_id: s.nbaId, name: s.name, team: s.team, position: s.position,
-      had_game: tip != null, opponent: tip != null ? "vs MIA" : null, game_time_et: tip, lineup_slot: null, lineup_slot_id: null, injury_status: s.injury ?? null,
+      had_game: tip != null, opponent: tip != null ? "vs MIA" : null, game_time_et: tip, game_date: null, lineup_slot: null, lineup_slot_id: null, injury_status: s.injury ?? null,
       fpts: played ? Math.round(s.avg * 10) / 10 : null,
       pts: played ? 24 : null, reb: played ? 9 : null, ast: played ? 6 : null, stl: played ? 1 : null, blk: played ? 1 : null,
       tov: played ? 3 : null, min: played ? 34 : null, fgm: played ? 9 : null, fga: played ? 17 : null,
     fg3m: played ? 2 : null, fg3a: played ? 5 : null, ftm: played ? 4 : null, fta: played ? 5 : null,
+    stats: {},
   };
 }
 
@@ -257,6 +264,7 @@ export function weekOf(opts: { today?: number; mine?: Spec[]; theirs?: Spec[]; c
   const mine = opts.mine ?? MINE;
   const theirs = opts.theirs ?? THEIRS;
   return {
+    sport: "nba",
     matchup_period: PERIOD,
     final: null,
     days: DATES.map((date, i) => {
@@ -290,7 +298,7 @@ function futureRow(s: Spec, day: number): DailyMatchupFuturePlayer {
   const tip = s.tips[day];
   return {
     player_id: s.id, nba_player_id: s.nbaId, name: s.name, team: s.team, position: s.position,
-    has_game: tip != null, opponent: tip != null ? "vs MIA" : null, game_time_et: tip,
+    has_game: tip != null, opponent: tip != null ? "vs MIA" : null, game_time_et: tip, game_date: null,
     injured: s.injury === "OUT", injury_status: s.injury ?? null,
   };
 }

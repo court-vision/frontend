@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, ChevronUp, Lock, X } from "lucide-react";
-import { slotName } from "@/lib/lineup-editor";
 import type { SendBlock } from "@/lib/send-block";
 import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
+import { useSport } from "@/components/desk/useSport";
 import type { MoveRole } from "@/types/week-desk";
 import { shortName, signed } from "./format";
 import { SlideToSend } from "./SlideToSend";
@@ -103,6 +103,7 @@ const keyOf = (d: TrayDay) =>
  * into the days after it.
  */
 export function Tray({ days, blocked, waiting = null, sendingDay, onUnstage, onUndrop, onDiscardDay, onDiscardAll, onTiming, onCancelSwap, onSend, onHeight, playerDoor }: TrayProps) {
+  const { slotName } = useSport();
   const rootRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = rootRef.current;

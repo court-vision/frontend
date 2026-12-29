@@ -7,13 +7,19 @@
  * Nothing here is real and nothing is sent anywhere: the page
  * opens signed out, so team, league and opponent names are invented too (the first team carries
  * the Week demo's names).
+ *
+ * `/home?demo=nfl` puts a football team among them, on the same Thursday: its week has begun and
+ * nobody of its has kicked off.
  */
 import type { DailyAction, DailyActionPlayer } from "@/types/daily-actions";
 import type { GamesOnDateData } from "@/types/games";
 import type { LineupMoveResult } from "@/types/lineup-editor";
 import type { LiveMatchupData, LiveMatchupPlayer } from "@/types/matchup";
 import type { OverviewDay, OverviewItem, OverviewSeat, SeatMark, TeamOverview, TeamsOverviewData } from "@/types/team-overview";
+import { DEMO_TEAMS } from "./demo-team";
 import { etInstant } from "./local-time";
+import { SPORT_TABLES } from "./generated/sports";
+import { SPORTS, type SportKey } from "./sports";
 
 export const HOME_DEMO_DATE = "2026-11-19";
 /** Thursday 7:42 PM ET. */
@@ -34,10 +40,40 @@ const GAMES: Array<[string, string, string, boolean]> = [
   ["PHI", "POR", "22:00", false],
   ["OKC", "LAL", "22:00", false],
 ];
-const TIP = new Map<string, { tip: string; on: boolean; opp: string }>();
-for (const [away, home, tip, on] of GAMES) {
-  TIP.set(away, { tip, on, opp: `@ ${home}` });
-  TIP.set(home, { tip, on, opp: `vs ${away}` });
+
+/** The football week's, which nobody has kicked off yet: [away, home, date, kickoff ET]. */
+const KICKOFFS: Array<[string, string, string, string]> = [
+  ["IND", "HOU", "2026-11-19", "20:15"],
+  ["MIA", "BUF", "2026-11-22", "13:00"],
+  ["NO", "CHI", "2026-11-22", "13:00"],
+  ["TEN", "DAL", "2026-11-22", "13:00"],
+  ["TB", "DET", "2026-11-22", "13:00"],
+  ["ARI", "KC", "2026-11-22", "13:00"],
+  ["PIT", "PHI", "2026-11-22", "13:00"],
+  ["BAL", "CAR", "2026-11-22", "13:00"],
+  ["NYJ", "LAC", "2026-11-22", "16:05"],
+  ["LV", "DEN", "2026-11-22", "16:25"],
+  ["JAX", "NYG", "2026-11-22", "16:25"],
+  ["MIN", "SF", "2026-11-22", "20:20"],
+  ["CIN", "WSH", "2026-11-23", "20:15"],
+];
+
+interface DemoGame {
+  tip: string;
+  on: boolean;
+  opp: string;
+  /** Its date, where the lineup covers more than the one. */
+  date: string | null;
+}
+
+/** Both teams of each game → the game as each sees it. */
+function byTeam(games: Array<{ away: string; home: string; tip: string; on: boolean; date: string | null }>): Map<string, DemoGame> {
+  return new Map(
+    games.flatMap(({ away, home, ...g }) => [
+      [away, { ...g, opp: `@ ${home}` }],
+      [home, { ...g, opp: `vs ${away}` }],
+    ])
+  );
 }
 
 export const HOME_DEMO_SLATE: GamesOnDateData = {
@@ -62,10 +98,6 @@ export const HOME_DEMO_SLATE: GamesOnDateData = {
 // ---- players: [name, NBA team, tonight's points if his game is on, status]
 
 type P = [name: string, team: string, points?: number, status?: "OUT" | "Q"];
-
-let nextId = 9000;
-const ids = new Map<string, number>();
-const idOf = (name: string) => ids.get(name) ?? (ids.set(name, ++nextId), nextId);
 
 /** The NBA ids the demo's players go by, for their portraits and their Scout sheets (one has none, as a player can). */
 const NBA_ID: Record<string, number> = {
@@ -139,47 +171,124 @@ const NBA_ID: Record<string, number> = {
 };
 const nbaOf = (name: string): number | null => NBA_ID[name] ?? null;
 
-function markOf([, team, , status]: P): SeatMark {
-  const g = TIP.get(team);
+let nextId = 9000;
+const ids = new Map<string, number>();
+const idOf = (name: string) => ids.get(name) ?? (ids.set(name, ++nextId), nextId);
+
+/** The football players', who go by ESPN's id everywhere. */
+const NFL_ID: Record<string, number> = {
+  "Amon-Ra St. Brown": 4374302,
+  "Bijan Robinson": 4430807,
+  "Bo Nix": 4426338,
+  "Brandon Aubrey": 3953687,
+  "Brock Bowers": 4432665,
+  "Cameron Dicker": 4362081,
+  "CeeDee Lamb": 4241389,
+  "Chase Brown": 4362238,
+  "Chris Olave": 4361370,
+  "Christian McCaffrey": 3117251,
+  "Derrick Henry": 3043078,
+  "DeVonta Smith": 4241478,
+  "Ja'Marr Chase": 4362628,
+  "Jahmyr Gibbs": 4429795,
+  "James Cook III": 4379399,
+  "Jameson Williams": 4426388,
+  "Joe Burrow": 3915511,
+  "Josh Allen": 3918298,
+  "Justin Jefferson": 4262921,
+  "Kyren Williams": 4430737,
+  "Nico Collins": 4258173,
+  "Omarion Hampton": 4685382,
+  "Rome Odunze": 4431299,
+  "Steelers D/ST": -16023,
+  "Texans D/ST": -16034,
+  "Tony Pollard": 3916148,
+  "Trey McBride": 4361307,
+  "Tucker Kraft": 4572680,
+  "Zay Flowers": 4429615,
+};
+
+/** What the demo's teams of a sport play in: their games, their seats, and who a name is. */
+interface League {
+  sport: SportKey;
+  /** The lineup day under way, and the matchup it is in. */
+  day: string;
+  matchup: { period: number; start: string; end: string };
+  games: Map<string, DemoGame>;
+  /** The starting seats, by slot id. */
+  seats: number[];
+  idOf: (name: string) => number;
+  /** The id his picture goes by. */
+  photoOf: (name: string) => number | null;
+}
+
+const LEAGUES: Record<SportKey, League> = {
+  nba: {
+    sport: "nba",
+    day: HOME_DEMO_DATE,
+    matchup: { period: 5, start: "2026-11-16", end: "2026-11-22" },
+    games: byTeam(GAMES.map(([away, home, tip, on]) => ({ away, home, tip, on, date: null }))),
+    seats: [0, 1, 2, 3, 4, 5, 6, 11, 11, 11],
+    idOf,
+    photoOf: nbaOf,
+  },
+  nfl: {
+    sport: "nfl",
+    day: "2026-11-17",
+    matchup: { period: 11, start: "2026-11-17", end: "2026-11-23" },
+    games: byTeam(KICKOFFS.map(([away, home, date, tip]) => ({ away, home, tip, on: false, date }))),
+    seats: [0, 2, 2, 4, 4, 6, 23, 16, 17],
+    idOf: (name) => NFL_ID[name],
+    photoOf: (name) => NFL_ID[name],
+  },
+};
+
+const STATUS = { OUT: "OUT", Q: "QUESTIONABLE" } as const;
+
+function markOf(league: League, [, team, , status]: P): SeatMark {
+  const g = league.games.get(team);
   if (!g) return "idle";
   if (status === "OUT") return "out";
   if (g.on) return "live";
   return status === "Q" ? "questionable" : "later";
 }
 
-function seat(slot: string, slotId: number, p: P | null): OverviewSeat {
-  if (!p) return { slot, slot_id: slotId, mark: "empty", player_id: null, nba_player_id: null, name: null, team: null, injury_status: null, opponent: null, game_time_et: null, points: null };
-  const g = TIP.get(p[1]);
-  const mark = markOf(p);
+function seat(league: League, slotId: number, p: P | null): OverviewSeat {
+  const slot = SPORTS[league.sport].slotName(slotId);
+  if (!p) return { slot, slot_id: slotId, mark: "empty", player_id: null, nba_player_id: null, name: null, team: null, injury_status: null, opponent: null, game_time_et: null, game_date: null, points: null };
+  const g = league.games.get(p[1]);
+  const mark = markOf(league, p);
   return {
     slot,
     slot_id: slotId,
     mark,
-    player_id: idOf(p[0]),
-    nba_player_id: nbaOf(p[0]),
+    player_id: league.idOf(p[0]),
+    nba_player_id: league.photoOf(p[0]),
     name: p[0],
     team: p[1],
-    injury_status: p[3] === "OUT" ? "OUT" : p[3] === "Q" ? "QUESTIONABLE" : null,
+    injury_status: p[3] ? STATUS[p[3]] : null,
     opponent: g?.opp ?? null,
     game_time_et: g?.tip ?? null,
+    game_date: g?.date ?? null,
     points: mark === "live" ? (p[2] ?? 0) : null,
   };
 }
 
-function rosterPlayer(slot: string, p: P): LiveMatchupPlayer {
-  const mark = markOf(p);
+function rosterPlayer(league: League, slotId: number, p: P): LiveMatchupPlayer {
+  const mark = markOf(league, p);
+  const slot = SPORTS[league.sport].slotName(slotId);
   return {
-    player_id: idOf(p[0]),
-    nba_player_id: nbaOf(p[0]),
+    player_id: league.idOf(p[0]),
+    nba_player_id: league.photoOf(p[0]),
     name: p[0],
     team: p[1],
     position: slot,
     lineup_slot: slot,
     avg_points: 34,
     projected_points: 102,
-    games_remaining: 2,
+    games_remaining: league.games.has(p[1]) ? (SPORTS[league.sport].weekly ? 1 : 2) : 0,
     injured: p[3] === "OUT",
-    injury_status: p[3] === "OUT" ? "OUT" : p[3] === "Q" ? "QUESTIONABLE" : null,
+    injury_status: p[3] ? STATUS[p[3]] : null,
     live:
       mark === "live"
         ? ({ nba_player_id: 0, game_status: 2, period: 2, game_clock: "6:12", last_updated: null, live_fpts: p[2] ?? 0, live_min: 14, live_pts: 8, live_reb: 3, live_ast: 2, live_stl: 0, live_blk: 0, live_tov: 1, live_fgm: 3, live_fga: 7, live_fg3m: 1, live_fg3a: 3, live_ftm: 1, live_fta: 2 } as LiveMatchupPlayer["live"])
@@ -187,42 +296,44 @@ function rosterPlayer(slot: string, p: P): LiveMatchupPlayer {
   };
 }
 
-const SLOTS: Array<[string, number]> = [["PG", 0], ["SG", 1], ["SF", 2], ["PF", 3], ["C", 4], ["G", 5], ["F", 6], ["UT", 11], ["UT", 11], ["UT", 11]];
-
 interface Side {
   starters: Array<P | null>;
   bench: P[];
+  ir?: P[];
 }
 
-function tonightOf(side: Side): NonNullable<TeamOverview["tonight"]> {
-  const seats = SLOTS.map(([slot, id], i) => seat(slot, id, side.starters[i] ?? null));
+function tonightOf(league: League, side: Side): NonNullable<TeamOverview["tonight"]> {
+  const { bench, ir } = SPORTS[league.sport];
+  const seats = league.seats.map((id, i) => seat(league, id, side.starters[i] ?? null));
   const counts: Record<string, number> = { live: 0, later: 0, final: 0, questionable: 0, out: 0, idle: 0, empty: 0 };
   for (const s of seats) counts[s.mark] += 1;
-  const tips = seats.filter((s) => s.mark === "later" || s.mark === "questionable").map((s) => s.game_time_et!).sort();
-  const all = seats.filter((s) => s.game_time_et).map((s) => s.game_time_et!).sort();
+  const startsAt = (s: OverviewSeat) => etInstant(s.game_date ?? league.day, s.game_time_et)!;
+  const all = seats.filter((s) => s.game_time_et).sort((a, b) => startsAt(a) - startsAt(b));
+  const next = all.find((s) => s.mark === "later" || s.mark === "questionable");
   const points = seats.reduce((a, s) => a + (s.points ?? 0), 0);
   return {
-    first_tip_et: all[0] ?? null,
-    next_lock_et: tips[0] ?? null,
-    next_lock_at: tips[0] ? at(tips[0]) : null,
+    first_tip_et: all[0]?.game_time_et ?? null,
+    next_lock_et: next?.game_time_et ?? null,
+    next_lock_at: next ? new Date(startsAt(next)).toISOString() : null,
     seats,
-    bench: side.bench.map((p) => seat("BE", 12, p)),
-    ir: [],
+    bench: side.bench.map((p) => seat(league, bench, p)),
+    ir: (side.ir ?? []).map((p) => seat(league, ir, p)),
     counts,
     points: counts.live ? points : null,
   };
 }
 
-function liveOf(teamId: number, name: string, mine: Side, oppName: string, theirs: Side): LiveMatchupData {
+function liveOf(league: League, teamId: number, name: string, mine: Side, oppName: string, theirs: Side): LiveMatchupData {
   const roster = (side: Side) => [
-    ...side.starters.flatMap((p, i) => (p ? [rosterPlayer(SLOTS[i][0], p)] : [])),
-    ...side.bench.map((p) => rosterPlayer("BE", p)),
+    ...side.starters.flatMap((p, i) => (p ? [rosterPlayer(league, league.seats[i], p)] : [])),
+    ...side.bench.map((p) => rosterPlayer(league, SPORTS[league.sport].bench, p)),
   ];
   return {
-    matchup_period: 5,
-    matchup_period_start: "2026-11-16",
-    matchup_period_end: "2026-11-22",
-    game_date: HOME_DEMO_DATE,
+    sport: league.sport,
+    matchup_period: league.matchup.period,
+    matchup_period_start: league.matchup.start,
+    matchup_period_end: league.matchup.end,
+    game_date: league.day,
     scoring_format: "points",
     settings_synced: true,
     projection_available: true,
@@ -253,26 +364,27 @@ function weekOf(past: Array<[number, number]>, today: [number, number], ahead: A
 
 // ---- today's moves, in the shapes the server sends them
 
-const SLOT_ID: Record<string, number> = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4, G: 5, F: 6, UT: 11, BE: 12, IR: 13 };
+const slotIds = (key: SportKey): Record<string, number> => Object.fromEntries(SPORT_TABLES[key].slots.map((s) => [s.name, s.id]));
+const SLOT_ID: Record<SportKey, Record<string, number>> = { nba: slotIds("nba"), nfl: slotIds("nfl") };
 
-const playerOf = (p: P, slot: string | null, avg: number): DailyActionPlayer => ({
-  player_id: idOf(p[0]),
-  nba_player_id: nbaOf(p[0]),
+const playerOf = (p: P, slot: string | null, avg: number, league: League = LEAGUES.nba): DailyActionPlayer => ({
+  player_id: league.idOf(p[0]),
+  nba_player_id: league.photoOf(p[0]),
   name: p[0],
   team: p[1],
   lineup_slot: slot,
-  lineup_slot_id: slot ? SLOT_ID[slot] : null,
+  lineup_slot_id: slot ? SLOT_ID[league.sport][slot] : null,
   avg_points: avg,
   injury_status: p[3] === "OUT" ? "OUT" : p[3] === "Q" ? "QUESTIONABLE" : null,
 });
 
-const move = (p: P, from: string, to: string, role: LineupMoveResult["role"], note: string | null): LineupMoveResult => ({
-  player_id: idOf(p[0]),
+const move = (p: P, from: string, to: string, role: LineupMoveResult["role"], note: string | null, league: League = LEAGUES.nba): LineupMoveResult => ({
+  player_id: league.idOf(p[0]),
   name: p[0],
   from_slot: from,
-  from_slot_id: SLOT_ID[from],
+  from_slot_id: SLOT_ID[league.sport][from],
   to_slot: to,
-  to_slot_id: SLOT_ID[to],
+  to_slot_id: SLOT_ID[league.sport][to],
   role,
   note,
 });
@@ -280,17 +392,18 @@ const move = (p: P, from: string, to: string, role: LineupMoveResult["role"], no
 const action = (a: Pick<DailyAction, "id" | "kind" | "title" | "detail" | "player"> & Partial<DailyAction>): DailyAction => ({
   blocked_reason: null,
   game_time_et: null,
+  game_date: null,
   counterpart: null,
   transaction: null,
   moves: [],
   ...a,
 });
 
-const item = (standing: OverviewItem["standing"], a: DailyAction, deadline: string | null = null, coveredBy: OverviewItem["covered_by"] = null): OverviewItem => ({
+const item = (standing: OverviewItem["standing"], a: DailyAction, deadline: string | null = null, coveredBy: OverviewItem["covered_by"] = null, date?: string): OverviewItem => ({
   standing,
   covered_by: coveredBy,
   deadline_et: deadline,
-  deadline_at: deadline ? at(deadline) : null,
+  deadline_at: deadline ? at(deadline, date) : null,
   action: a,
 });
 
@@ -404,7 +517,39 @@ const DIME_START = action({
   game_time_et: "21:00",
 });
 
+// ---- the football team, on its Thursday: a flex who won't play, and his swap days before his game
+
+const BROWN: P = ["Chase Brown", "CIN", 0, "OUT"];
+const FLOWERS: P = ["Zay Flowers", "BAL"];
+const LONG: Side = {
+  starters: [
+    ["Josh Allen", "BUF"], ["Jahmyr Gibbs", "DET"], ["Derrick Henry", "BAL"], ["Justin Jefferson", "MIN"], ["CeeDee Lamb", "DAL"],
+    ["Brock Bowers", "LV"], BROWN, ["Texans D/ST", "HOU"], ["Cameron Dicker", "LAC"],
+  ],
+  bench: [["Bo Nix", "DEN"], ["Tony Pollard", "TEN"], ["Kyren Williams", "LAR"], FLOWERS, ["Rome Odunze", "CHI"], ["Jameson Williams", "DET", 0, "Q"]],
+  ir: [["Tucker Kraft", "GB", 0, "OUT"]],
+};
+const BLITZ: Side = {
+  starters: [
+    ["Joe Burrow", "CIN"], ["Bijan Robinson", "ATL"], ["Christian McCaffrey", "SF"], ["Ja'Marr Chase", "CIN"], ["Amon-Ra St. Brown", "DET"],
+    ["Trey McBride", "ARI", 0, "Q"], ["Nico Collins", "HOU"], ["Steelers D/ST", "PIT"], ["Brandon Aubrey", "DAL"],
+  ],
+  bench: [["James Cook III", "BUF"], ["Chris Olave", "NO"], ["DeVonta Smith", "PHI"], ["Omarion Hampton", "LAC"]],
+};
+const FLEX_SWAP = action({
+  id: `start:${LEAGUES.nfl.idOf(FLOWERS[0])}`,
+  kind: "start",
+  title: "Start Zay Flowers",
+  detail: "@ CAR · 1:00 PM · FLEX over Chase Brown (OUT)",
+  player: playerOf(FLOWERS, "BE", 13.4, LEAGUES.nfl),
+  counterpart: playerOf(BROWN, "FLEX", 15.3, LEAGUES.nfl),
+  moves: [move(FLOWERS, "BE", "FLEX", "start", "@ CAR · 1:00 PM", LEAGUES.nfl), move(BROWN, "FLEX", "BE", "bench", "OUT", LEAGUES.nfl)],
+  game_time_et: "13:00",
+  game_date: "2026-11-22",
+});
+
 const SIDES: Record<number, { mine: Side; theirs: Side }> = {
+  [DEMO_TEAMS.nfl.id]: { mine: LONG, theirs: BLITZ },
   25: { mine: BEASTS, theirs: SPLASH },
   21: { mine: { starters: pick([0, 1, 16, 18, 4, 6, 7, 30, 31, 34]), bench: [POOL[26], POOL[33], HARRIS] }, theirs: { starters: pick([2, 3, 15, 19, 20, 8, 9, 32, 33, 30]), bench: [POOL[10], POOL[27]] } },
   23: { mine: { starters: pick([17, 3, 15, 5, 20, 8, 39, 11, 12, 13]), bench: [POOL[22], POOL[31]] }, theirs: { starters: pick([0, 36, 16, 7, 21, 9, 25, 28, 14, 34]), bench: [POOL[29], POOL[32]] } },
@@ -415,6 +560,8 @@ const SIDES: Record<number, { mine: Side; theirs: Side }> = {
 const AUTOMATION = { autopilot: false, dime: false, lineup: "act", daily_actions: "notify", lanes: "act", late_scratch: "notify" } as const;
 
 interface Spec {
+  /** What it plays in; the basketball night when left out. */
+  plays?: League;
   id: number;
   name: string;
   league: string;
@@ -433,15 +580,17 @@ interface Spec {
 
 function team(s: Spec): TeamOverview {
   const cats = s.categories;
-  const tonight = tonightOf(SIDES[s.id].mine);
+  const league = s.plays ?? LEAGUES.nba;
+  const tonight = tonightOf(league, SIDES[s.id].mine);
   // Today's line of the week is tonight's two lineups so far, as it is on the server
-  const theirs = SIDES[s.id].theirs.starters.reduce((a, p) => a + (p ? (rosterPlayer("UT", p).live?.live_fpts ?? 0) : 0), 0);
+  const theirs = SIDES[s.id].theirs.starters.reduce((a, p) => a + (p ? (rosterPlayer(league, league.seats[0], p).live?.live_fpts ?? 0) : 0), 0);
   const week = cats ? s.week : s.week.map((d) => (d.kind === "today" ? { ...d, your_points: tonight.points ?? 0, opponent_points: theirs } : d));
   return {
     team_id: s.id,
     team_name: s.name,
     league_name: s.league,
     provider: "espn",
+    sport: league.sport,
     scoring_format: cats ? "categories" : "points",
     state: s.state,
     error: null,
@@ -449,9 +598,9 @@ function team(s: Spec): TeamOverview {
     automation: { ...AUTOMATION, ...s.automation },
     tonight,
     matchup: {
-      matchup_period: 5,
-      start: "2026-11-16",
-      end: "2026-11-22",
+      matchup_period: league.matchup.period,
+      start: league.matchup.start,
+      end: league.matchup.end,
       opponent_name: s.opp,
       your_score: s.score[0],
       opponent_score: s.score[1],
@@ -465,7 +614,7 @@ function team(s: Spec): TeamOverview {
     season: s.season ? { wins: s.season[0], losses: s.season[1], ties: 0, standing: s.season[2], teams: s.season[3], playoff_teams: 4, playoff_odds: s.season[4], as_of: at("19:20") } : null,
     season_state: s.season && !cats ? "ready" : "unavailable",
     next: s.next,
-    nba_date: HOME_DEMO_DATE,
+    nba_date: league.day,
     roster_version: "demo",
     scoring_period_id: 31,
     can_write: true,
@@ -516,19 +665,38 @@ const TEAMS: TeamOverview[] = [
   }),
 ];
 
-export const HOME_DEMO: TeamsOverviewData = {
-  as_of: new Date(HOME_DEMO_NOW).toISOString(),
-  counts: { needs_you: 1, your_call: 1, set: 2, autopilot: 1, cant_read: 0 },
-  next_deadline_at: at("20:00"),
-  teams: TEAMS,
+/** The team of each sport the demo shows among the basketball ones (`/home?demo=nfl`). */
+const GUESTS: Partial<Record<SportKey, TeamOverview>> = {
+  nfl: team({
+    plays: LEAGUES.nfl,
+    id: DEMO_TEAMS.nfl.id, name: DEMO_TEAMS.nfl.name, league: "Tailgate League · 12 teams", state: "needs_you", opp: "Blitz Brigade",
+    score: [0, 0], proj: [131.4, 126.2], win: 0.56, season: [7, 3, 2, 12, 0.93],
+    week: [{ date: LEAGUES.nfl.day, kind: "today", your_points: 0, opponent_points: 0, your_games: 8, opponent_games: 8, estimated: false }],
+    items: [item("needs_you", FLEX_SWAP, "13:00", null, "2026-11-22")],
+    next: null,
+  }),
 };
+
+function overviewOf(teams: TeamOverview[]): TeamsOverviewData {
+  const counts = { needs_you: 0, your_call: 0, set: 0, autopilot: 0, cant_read: 0 };
+  for (const t of teams) counts[t.state] += 1;
+  return { as_of: new Date(HOME_DEMO_NOW).toISOString(), counts, next_deadline_at: at("20:00"), teams };
+}
+
+export const HOME_DEMO: TeamsOverviewData = overviewOf(TEAMS);
+
+/** The demo's teams, with one of `sport` after the first where they aren't of it already. */
+export function homeDemo(sport: SportKey): TeamsOverviewData {
+  const guest = GUESTS[sport];
+  return guest ? overviewOf([TEAMS[0], guest, ...TEAMS.slice(1)]) : HOME_DEMO;
+}
 
 /** Tonight's two rosters for one demo team, as the live matchup read returns them. */
 export function demoLiveMatchup(teamId: number | null): LiveMatchupData | null {
-  const t = TEAMS.find((x) => x.team_id === teamId);
+  const t = [...TEAMS, ...Object.values(GUESTS)].find((x) => x.team_id === teamId);
   const sides = teamId != null ? SIDES[teamId] : undefined;
   if (!t || !sides) return null;
-  return liveOf(t.team_id, t.team_name, sides.mine, t.matchup!.opponent_name, sides.theirs);
+  return liveOf(LEAGUES[t.sport], t.team_id, t.team_name, sides.mine, t.matchup!.opponent_name, sides.theirs);
 }
 
 /** Dime's last check-in on the demo's autopilot team. */

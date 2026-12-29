@@ -465,10 +465,10 @@ describe("the overview's place among the queries", () => {
 describe("the move a row offers to stage in the Week desk", () => {
   const blocked = (i: OverviewItem): OverviewItem => ({ ...i, action: { ...i.action, blocked_reason: "roster_full" } });
   test("is one still the user's to make that the Week desk can stage as it stands", () => {
-    expect(stageable(item("needs_you", "a"))).toBe(true);
-    expect(stageable(item("your_call", "b"))).toBe(true);
-    expect(stageable(item("covered", "c", null, "auto_lineup"))).toBe(false);
-    expect(stageable(blocked(item("your_call", "d")))).toBe(false);
+    expect(stageable(NEEDS_YOU, item("needs_you", "a"))).toBe(true);
+    expect(stageable(NEEDS_YOU, item("your_call", "b"))).toBe(true);
+    expect(stageable(NEEDS_YOU, item("covered", "c", null, "auto_lineup"))).toBe(false);
+    expect(stageable(NEEDS_YOU, blocked(item("your_call", "d")))).toBe(false);
   });
   test("is the one the row leads with", () => {
     expect(leadMove(NEEDS_YOU)?.action.id).toBe(NEEDS_YOU.items[0].action.id);

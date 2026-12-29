@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CalendarDays, ChevronRight, MessagesSquare } from "lucide-react";
 import dk from "@/components/desk/desk.module.css";
 import { ACCOUNT } from "@/components/desk/routes";
+import { SportProvider, useSport } from "@/components/desk/useSport";
 import { pts, signed } from "@/components/week/format";
 import {
   STATE_WORD,
@@ -35,7 +36,8 @@ import {
 } from "@/lib/home";
 import { ordinal } from "@/lib/draft-recap";
 import { diffWords, moveDiff, type MoveDiff, type MoveGame } from "@/lib/home-moves";
-import { localClock, localizeEtClocks, localizeProseClocks, localWeekdayTime } from "@/lib/local-time";
+import { localClock, localClockAhead, localizeEtClocks, localizeProseClocks, localWeekdayTime } from "@/lib/local-time";
+import { sportOf, type SportWords } from "@/lib/sports";
 import type { TeamOverview, TeamsOverviewData } from "@/types/team-overview";
 import { MoveRows } from "./MoveRows";
 import { DoorMarks, Parts, stageHint, type Doors } from "./TeamSide";
@@ -86,7 +88,7 @@ function rowSay(team: TeamOverview, last: LastCheckin | undefined, now: number, 
   if (team.state === "cant_read") return { say, detail, when: null, whenText: "", open: false, diff: null };
   if (open) {
     if (head.deadlineAt != null) {
-      const before = `before ${localClock(head.deadlineAt, { tz })}`;
+      const before = `before ${localClockAhead(head.deadlineAt, now, { tz })}`;
       // A cutoff that has gone by since the read stays named, as passed, until the next read
       const until = untilText(head.deadlineAt - now) ?? "passed";
       return {
@@ -167,8 +169,9 @@ function WinBar({ chance, width = 84 }: { chance: number; width?: number }) {
 const TIER_LABEL: Record<Tier, string> = { lineup: "Lineup", cant_read: "Can't read", pickup: "Pickups", ir: "IR moves", covered: "Covered" };
 
 /** What a tier counts, for the status line. */
+const tierHint = (tier: Tier, words: SportWords): string => TIER_HINT[tier].replace("{during}", words.during);
 const TIER_HINT: Record<Tier, string> = {
-  lineup: "Lineup fixes nothing is set to make: a starter who sits tonight, a bench player who plays, or a healthy player on IR who plays.",
+  lineup: "Lineup fixes nothing is set to make: a starter who sits {during}, a bench player who plays, or a healthy player on IR who plays.",
   cant_read: "Teams whose board could not be read, so nothing is known about them.",
   pickup: "Free agents worth picking up today. Yours to make or skip.",
   ir: "Players to move onto IR, or off it on a night they don't play. Yours to make or skip.",
@@ -176,16 +179,17 @@ const TIER_HINT: Record<Tier, string> = {
 };
 
 /** The line under a box's number. Short: the boxes share one tile's width. */
-function tierSub(t: TierCount, tz: string): string {
+function tierSub(t: TierCount, now: number, tz: string): string {
   if (!t.n) return "none";
   if (t.tier === "cant_read") return t.n === 1 ? "team" : "teams";
-  if (t.tier === "lineup" && t.deadlineAt != null) return `by ${localClock(t.deadlineAt, { tz })}`;
+  if (t.tier === "lineup" && t.deadlineAt != null) return `by ${localClockAhead(t.deadlineAt, now, { tz })}`;
   if (t.tier === "covered") return "automatic";
   return `on ${plural(t.teamIds.length, "team", "teams")}`;
 }
 
 interface SeverityProps {
   data: TeamsOverviewData;
+  words: SportWords;
   picked: number | null;
   now: number;
   tz: string;
@@ -194,13 +198,13 @@ interface SeverityProps {
   hint: (text: string | null) => void;
 }
 
-function Severity({ data, picked, now, tz, onJump, hint }: SeverityProps) {
+function Severity({ data, words, picked, now, tz, onJump, hint }: SeverityProps) {
   const tiers = tiersOf(data, now);
   return (
     <div className={s.sev} role="group" aria-label="What stands across your teams, most severe first">
       {tiers.map((t) => {
-        const sub = tierSub(t, tz);
-        const say = t.n ? `${TIER_HINT[t.tier]} A press picks the next team with one.` : TIER_HINT[t.tier];
+        const sub = tierSub(t, now, tz);
+        const say = `${tierHint(t.tier, words)}${t.n ? " A press picks the next team with one." : ""}`;
         return (
           <button
             key={t.tier}
@@ -243,7 +247,8 @@ function Tile({ label, value, small, sub }: { label: string; value: React.ReactN
   );
 }
 
-function TapeStrip({ data, tape, now, tz, severity }: { data: TeamsOverviewData; tape: Tape; now: number; tz: string; severity: Omit<SeverityProps, "data" | "now" | "tz"> }) {
+function TapeStrip({ data, tape, now, tz, severity }: { data: TeamsOverviewData; tape: Tape; now: number; tz: string; severity: Omit<SeverityProps, "data" | "words" | "now" | "tz"> }) {
+  const { words } = tape;
   const tonight: string[] = [];
   if (tape.seats.live) tonight.push(`${tape.seats.live} live`);
   if (tape.seats.toCome) tonight.push(`${tape.seats.toCome} to come`);
@@ -260,24 +265,24 @@ function TapeStrip({ data, tape, now, tz, severity }: { data: TeamsOverviewData;
 
   return (
     <div className={s.tape}>
-      <Severity data={data} now={now} tz={tz} {...severity} />
+      <Severity data={data} words={words} now={now} tz={tz} {...severity} />
       <Tile
         label="Next lock"
-        value={tape.nextLockAt != null ? localClock(tape.nextLockAt, { tz }) : "—"}
+        value={tape.nextLockAt != null ? localClockAhead(tape.nextLockAt, now, { tz }) : "—"}
         small={tape.nextLockAt != null ? untilText(tape.nextLockAt - now) : null}
         sub={
           tape.nextLockAt != null
             ? tape.lockSeats
-              ? `${tape.lockSeats} of your starters ${tape.lockSeats === 1 ? "tips" : "tip"} then`
-              : "none of your starters tip then"
+              ? `${tape.lockSeats} of your starters ${tape.lockSeats === 1 ? words.starts : words.start} then`
+              : `none of your starters ${words.start} then`
             : tape.lockPending
-              ? "more of your starters tip later"
+              ? `more of your starters ${words.start} later`
               : tape.seats.playing
-                ? "every game of yours has tipped"
-                : "no games tonight"
+                ? `every game of yours has ${words.started}`
+                : `no games ${words.during}`
         }
       />
-      <Tile label="Tonight" value={`${tape.seats.playing} of ${tape.seats.total}`} small="starters" sub={tonight.join(" · ") || "no games tonight"} />
+      <Tile label={words.now} value={`${tape.seats.playing} of ${tape.seats.total}`} small="starters" sub={tonight.join(" · ") || `no games ${words.during}`} />
       <Tile
         label="Matchups"
         value={matchups.length ? `${tape.ahead} ahead` : "—"}
@@ -333,6 +338,7 @@ function edgeStyle(team: TeamOverview): React.CSSProperties | undefined {
 }
 
 function TeamRow({ team, demo, guest, picked, last, now, tz, games, doors, onPick }: RowProps) {
+  const { words } = useSport();
   const row = rowSay(team, last, now, tz, games);
   const move = leadMove(team);
   const more = moreItems(team);
@@ -407,15 +413,18 @@ function TeamRow({ team, demo, guest, picked, last, now, tz, games, doors, onPic
             </span>
           ) : null}
         </div>
-        <div className={s.ln}>
-          <span id={`home-week-${team.team_id}`} className={s.wk}>
-            {cells.map((c) => (
-              <i key={c.date} data-tone={c.tone ?? undefined} data-kind={c.kind} title={c.title}>
-                {c.text}
-              </i>
-            ))}
-          </span>
-        </div>
+        {/* A matchup of one lineup day has no days to tell apart: its line goes to the next */}
+        {cells.length !== 1 ? (
+          <div className={s.ln}>
+            <span id={`home-week-${team.team_id}`} className={s.wk}>
+              {cells.map((c) => (
+                <i key={c.date} data-tone={c.tone ?? undefined} data-kind={c.kind} title={c.title}>
+                  {c.text}
+                </i>
+              ))}
+            </span>
+          </div>
+        ) : null}
         <div className={`${s.ln} ${s.m}`}>
           <span className={s.el}>{m ? `vs ${m.opponent_name}` : ""}</span>
         </div>
@@ -532,17 +541,18 @@ function TeamRow({ team, demo, guest, picked, last, now, tz, games, doors, onPic
             </div>
             <div className={`${s.ln} ${s.m}`}>
               <span className={s.el}>
-                <Parts parts={seatParts(tonight.counts)} empty="no games tonight" />
+                <Parts parts={seatParts(tonight.counts)} empty={`no games ${words.during}`} />
               </span>
             </div>
             <div className={`${s.ln} ${s.m}`}>
-              {cats || !today || today.your_points == null || today.opponent_points == null ? (
+              {/* A matchup of one lineup day has no score of the day's own: the row has it already */}
+              {cats || !today || cells.length === 1 || today.your_points == null || today.opponent_points == null ? (
                 <span>
                   <b>{seatsPlaying(tonight.counts)}</b> of {seatsTotal(tonight.counts)} seats play
                 </span>
               ) : (
                 <span>
-                  today{" "}
+                  {words.day.toLowerCase()}{" "}
                   <b>
                     {today.your_points.toFixed(1)} – {today.opponent_points.toFixed(1)}
                   </b>{" "}
@@ -554,12 +564,12 @@ function TeamRow({ team, demo, guest, picked, last, now, tz, games, doors, onPic
               <span className={s.el}>
                 {lock != null && lock > now ? (
                   <>
-                    next lock <b>{localClock(lock, { tz })}</b>
+                    next lock <b>{localClockAhead(lock, now, { tz })}</b>
                   </>
                 ) : tipsAfterLock(tonight, now) ? (
-                  "more starters tip later"
+                  `more starters ${words.start} later`
                 ) : seatsPlaying(tonight.counts) ? (
-                  "every game has tipped"
+                  `every game has ${words.started}`
                 ) : (
                   ""
                 )}
@@ -568,7 +578,7 @@ function TeamRow({ team, demo, guest, picked, last, now, tz, games, doors, onPic
           </>
         ) : (
           <div className={`${s.ln} ${s.m}`}>
-            <span className={s.el}>tonight could not be read</span>
+            <span className={s.el}>{words.during} could not be read</span>
           </div>
         )}
       </div>
@@ -586,6 +596,9 @@ const SLIDE_OPEN = 76;
 const SLIDE_MAX = 112;
 
 function TeamCard({ team, last, now, tz, games, doors, onPick }: Omit<RowProps, "picked" | "demo" | "guest">) {
+  const { dime } = useSport().does;
+  // Left is Dime's door, on a team it runs
+  const reachOf = (x: number) => Math.max(dime ? -SLIDE_MAX : 0, Math.min(SLIDE_MAX, x));
   const row = rowSay(team, last, now, tz, games);
   const m = team.matchup;
   const cats = team.scoring_format === "categories";
@@ -603,7 +616,7 @@ function TeamCard({ team, last, now, tz, games, doors, onPick }: Omit<RowProps, 
     if (!d.sliding) return;
     slid.current = true;
     setSettling(true);
-    const reach = Math.max(-SLIDE_MAX, Math.min(SLIDE_MAX, e.clientX - d.x));
+    const reach = reachOf(e.clientX - d.x);
     setDx(0);
     if (!commit) return;
     if (reach >= SLIDE_OPEN) doors.week(team, card.current);
@@ -626,7 +639,7 @@ function TeamCard({ team, last, now, tz, games, doors, onPick }: Omit<RowProps, 
         data-state={team.state}
         data-settling={settling}
         style={{ ...edgeStyle(team), transform: dx ? `translateX(${dx}px)` : undefined }}
-        aria-label={`${team.team_name}: ${STATE_WORD[team.state]}. ${row.say}${row.diff ? ` (${diffWords(row.diff)})` : ""} Opens the team. Slide right for its Week desk, left for Dime.`}
+        aria-label={`${team.team_name}: ${STATE_WORD[team.state]}. ${row.say}${row.diff ? ` (${diffWords(row.diff)})` : ""} Opens the team. Slide right for its Week desk${dime ? ", left for Dime" : ""}.`}
         onPointerDown={(e) => {
           if (e.pointerType === "mouse" && e.button !== 0) return;
           // A second finger does not take over a slide under way
@@ -645,7 +658,7 @@ function TeamCard({ team, last, now, tz, games, doors, onPick }: Omit<RowProps, 
             d.sliding = true;
             e.currentTarget.setPointerCapture(e.pointerId);
           }
-          setDx(Math.max(-SLIDE_MAX, Math.min(SLIDE_MAX, mx)));
+          setDx(reachOf(mx));
         }}
         onPointerUp={(e) => end(e, true)}
         onPointerCancel={(e) => end(e, false)}
@@ -710,7 +723,7 @@ interface BoardProps {
 }
 
 /** The strip of what stands across the teams. Outside the body, above the rows and the picked team's page. */
-export function HomeTape({ data, now, tz, ...severity }: { data: TeamsOverviewData; now: number; tz: string } & Omit<SeverityProps, "data" | "now" | "tz">) {
+export function HomeTape({ data, now, tz, ...severity }: { data: TeamsOverviewData; now: number; tz: string } & Omit<SeverityProps, "data" | "words" | "now" | "tz">) {
   return <TapeStrip data={data} tape={tapeOf(data, now)} now={now} tz={tz} severity={severity} />;
 }
 
@@ -718,7 +731,7 @@ export function Board({ data, picked, lasts, now, tz, demo, guest, games, doors,
   const tape = tapeOf(data, now);
   const line: string[] = [];
   if (tape.ahead || tape.behind) line.push(`${tape.ahead} ahead`, `${tape.behind} behind`);
-  if (tape.nextLockAt != null) line.push(`next lock ${localClock(tape.nextLockAt, { tz })}`);
+  if (tape.nextLockAt != null) line.push(`next lock ${localClockAhead(tape.nextLockAt, now, { tz })}`);
   const addHref = guest ? "/sign-up" : demo ? `${ACCOUNT.href}?demo` : `${ACCOUNT.href}?add`;
   return (
     <section className={s.board} aria-label="Your teams">
@@ -728,10 +741,12 @@ export function Board({ data, picked, lasts, now, tz, demo, guest, games, doors,
         <span className={dk.label}>
           Status <span className={s.headNote}>most pressing first</span>
         </span>
-        <span className={`${dk.label} ${s.headTonight}`}>Tonight</span>
+        <span className={`${dk.label} ${s.headTonight}`}>{tape.words.now}</span>
       </div>
       {data.teams.map((team) => (
-        <TeamRow key={team.team_id} team={team} demo={demo} guest={guest} picked={team.team_id === picked} last={lasts.get(team.team_id)} now={now} tz={tz} games={games} doors={doors} onPick={onPick} />
+        <SportProvider key={team.team_id} sport={team.sport}>
+          <TeamRow team={team} demo={demo} guest={guest} picked={team.team_id === picked} last={lasts.get(team.team_id)} now={now} tz={tz} games={games} doors={doors} onPick={onPick} />
+        </SportProvider>
       ))}
       <div className={s.addRow}>
         <Link href={addHref}>
@@ -768,7 +783,7 @@ export function Board({ data, picked, lasts, now, tz, demo, guest, games, doors,
       <div className={s.cards}>
         <div className={s.verdictCard}>
           <span className={dk.label}>Right now · {localWeekdayTime(now, { tz })}</span>
-          <Severity data={data} picked={picked} now={now} tz={tz} onJump={(t) => onPick(t, true)} hint={doors.hint} />
+          <Severity data={data} words={tape.words} picked={picked} now={now} tz={tz} onJump={(t) => onPick(t, true)} hint={doors.hint} />
           {line.length ? (
             <div className={s.m} style={{ marginTop: 7 }}>
               {line.join(" · ")}
@@ -776,10 +791,12 @@ export function Board({ data, picked, lasts, now, tz, demo, guest, games, doors,
           ) : null}
         </div>
         {data.teams.map((team) => (
-          <TeamCard key={team.team_id} team={team} last={lasts.get(team.team_id)} now={now} tz={tz} games={games} doors={doors} onPick={onPick} />
+          <SportProvider key={team.team_id} sport={team.sport}>
+            <TeamCard team={team} last={lasts.get(team.team_id)} now={now} tz={tz} games={games} doors={doors} onPick={onPick} />
+          </SportProvider>
         ))}
         <div className={s.quiet} style={{ padding: "12px 16px" }}>
-          Tap a team for its page. Slide it right for its Week desk, left for Dime.
+          Tap a team for its page. Slide it right for its Week desk{data.teams.some((t) => sportOf(t.sport).does.dime) ? ", left for Dime" : ""}.
         </div>
         <Link href={addHref} className={s.cardAdd}>
           <span className={dk.mono}>+</span> {guest ? "Make an account to add a team" : "Add a team"}

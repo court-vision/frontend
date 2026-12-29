@@ -3,15 +3,16 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, MessagesSquare } from "lucide-react";
 import dk from "@/components/desk/desk.module.css";
-import { pts, shortName, signed, tip } from "@/components/week/format";
+import { pts, shortName, signed } from "@/components/week/format";
 import { ordinal } from "@/lib/draft-recap";
 import { COVER_WORD, STATE_WORD, benchPlaying, nextWord, stageable, untilText, type CountPart, type Duel, type DuelCell, type LastCheckin } from "@/lib/home";
 import { ACTIVITY_DAYS_OPEN, activityDays, linesIn } from "@/lib/home-activity";
 import { diffWords, moveDiff, type MoveGame } from "@/lib/home-moves";
-import { localClock, localDate, localizeProseClocks, localWeekdayTime } from "@/lib/local-time";
+import { localClock, localClockAhead, localDate, localizeProseClocks, localWeekdayTime } from "@/lib/local-time";
 import type { TeamActivityData } from "@/types/team-activity";
 import type { AutomationLevel, OverviewItem, TeamOverview } from "@/types/team-overview";
 import { PlayerLink } from "@/components/desk/PlayerLink";
+import { useGameTime, useSport } from "@/components/desk/useSport";
 import { MoveRows } from "./MoveRows";
 import s from "./home.module.css";
 
@@ -27,7 +28,7 @@ export interface Doors {
 
 const LEVEL_WORD: Record<AutomationLevel, string> = { off: "Off", notify: "Notify", act: "Act", ai: "AI" };
 
-/** The Week and Dime marks: at a row's end, and in the header of a team's page on a phone. */
+/** The Week and Dime marks (Dime's on a team whose sport it does): at a row's end, and in the header of a team's page on a phone. */
 export function DoorMarks({
   team,
   doors,
@@ -63,10 +64,11 @@ export function DoorMarks({
     </button>
   );
   const size = large ? 16 : 13;
+  const { dime } = useSport().does;
   return (
     <>
       {mark(`Opens ${team.team_name} in the Week desk`, () => doors.week(team, from()), <CalendarDays size={size} />)}
-      {mark(`Opens Dime on ${team.team_name}`, () => doors.dime(team, dimeFrom()), <MessagesSquare size={size} />)}
+      {dime ? mark(`Opens Dime on ${team.team_name}`, () => doors.dime(team, dimeFrom()), <MessagesSquare size={size} />) : null}
     </>
   );
 }
@@ -87,15 +89,18 @@ export function Parts({ parts, empty }: { parts: CountPart[]; empty: string }) {
   );
 }
 
-function cellValue(c: DuelCell | null, date: string | null, tz: string): string {
+function cellValue(c: DuelCell | null, date: string | null, gameTime: ReturnType<typeof useGameTime>): string {
   if (!c) return "";
   if (c.mark === "live" || c.mark === "final") return c.points != null ? c.points.toFixed(1) : c.mark;
   if (c.mark === "out") return "OUT";
-  if (c.mark === "later" || c.mark === "questionable") return c.tipEt ? tip(c.tipEt, date, { tz }) : "plays";
+  if (c.mark === "later" || c.mark === "questionable") return c.tipEt ? gameTime(c.tipEt, c.tipDate ?? date) : "plays";
   return "–";
 }
 
-function DuelView({ team, duel, loading, tz, hint }: { team: TeamOverview; duel: Duel; loading: boolean; tz: string; hint: (text: string | null) => void }) {
+function DuelView({ team, duel, loading, hint }: { team: TeamOverview; duel: Duel; loading: boolean; hint: (text: string | null) => void }) {
+  const sport = useSport();
+  const { during } = sport.words;
+  const gameTime = useGameTime();
   const points = team.scoring_format !== "categories";
   const opp = duel.opp;
   const d = opp ? duel.you.points - opp.points : 0;
@@ -122,11 +127,11 @@ function DuelView({ team, duel, loading, tz, hint }: { team: TeamOverview; duel:
         </div>
       </div>
       <div className={`${s.dparts} ${s.m}`}>
-        <Parts parts={duel.you.parts} empty="no games tonight" />
-        <span>{opp ? <Parts parts={opp.parts} empty="no games tonight" /> : loading ? "reading their lineup…" : "their lineup could not be read"}</span>
+        <Parts parts={duel.you.parts} empty={`no games ${during}`} />
+        <span>{opp ? <Parts parts={opp.parts} empty={`no games ${during}`} /> : loading ? "reading their lineup…" : "their lineup could not be read"}</span>
       </div>
       {duel.rows.map((r) => (
-        <div key={r.key} className={s.du}>
+        <div key={r.key} className={s.du} data-weekly={sport.weekly ? "true" : undefined}>
           {r.you && r.you.mark !== "empty" ? (
             <PlayerLink nbaId={r.you.nbaId} className={s.dn} data-mark={r.you.mark} name={r.you.name} hint={hint}>
               {shortName(r.you.name)}
@@ -137,13 +142,13 @@ function DuelView({ team, duel, loading, tz, hint }: { team: TeamOverview; duel:
             </span>
           )}
           <span className={s.dv} data-mark={r.you?.mark}>
-            {cellValue(r.you, team.nba_date, tz)}
+            {cellValue(r.you, team.nba_date, gameTime)}
           </span>
           <span className={s.dsp}>
             <span className={s.slot}>{r.slot}</span>
           </span>
           <span className={s.dv} data-mirror="true" data-mark={r.opp?.mark}>
-            {cellValue(r.opp, team.nba_date, tz)}
+            {cellValue(r.opp, team.nba_date, gameTime)}
           </span>
           {r.opp ? (
             <PlayerLink nbaId={r.opp.nbaId} className={s.dn} data-mirror="true" data-mark={r.opp.mark} name={r.opp.name} hint={hint}>
@@ -159,7 +164,7 @@ function DuelView({ team, duel, loading, tz, hint }: { team: TeamOverview; duel:
         <b>{duel.bench.you.length}</b>
         {first ? (
           <span className={s.accentText}>
-            · {shortName(first.name).replace(/^.\. /, "")} {first.mark === "live" || first.mark === "final" ? first.mark : `plays ${first.tipEt ? tip(first.tipEt, team.nba_date, { tz }) : "tonight"}`}
+            · {shortName(first.name).replace(/^.\. /, "")} {first.mark === "live" || first.mark === "final" ? first.mark : `plays ${first.tipEt ? gameTime(first.tipEt, first.tipDate ?? team.nba_date) : during}`}
             {playing.length > 1 ? `, +${playing.length - 1}` : ""}
           </span>
         ) : duel.bench.you.length ? (
@@ -197,7 +202,7 @@ function ItemRow({ team, item, now, tz, games, doors, from }: { team: TeamOvervi
         <div className={`${s.itemTop} ${s.m}`}>{COVER_WORD[item.covered_by]} is set to make it</div>
       ) : deadline != null ? (
         <div className={`${s.itemTop} ${s.m}`} data-standing={item.standing}>
-          <b>before {localClock(deadline, { tz })}</b>
+          <b>before {localClockAhead(deadline, now, { tz })}</b>
           {` · ${until ?? "passed"}`}
         </div>
       ) : null}
@@ -210,7 +215,7 @@ function ItemRow({ team, item, now, tz, games, doors, from }: { team: TeamOvervi
         // A move with no player to show: its sentence is all there is
         <span className={s.itemSay}>{item.action.title}</span>
       )}
-      {stageable(item) ? (
+      {stageable(team, item) ? (
         <button
           type="button"
           className={`${s.door} ${s.itemDoor}`}
@@ -315,8 +320,9 @@ interface TeamSideProps {
 
 /** The picked team's own page: tonight's matchup roster against roster, its automations, and today's moves. */
 export function TeamSide({ team, duel, duelLoading, activity, last, now, tz, guest, games, doors, onBack }: TeamSideProps) {
-  // What an account's team starts out with would show here, but nothing runs for a guest
-  const a = guest ? null : team.automation;
+  const { words, does } = useSport();
+  // What an account's team starts out with would show here, but nothing runs for a guest, nor in a sport with no automations yet
+  const a = guest || !does.automation ? null : team.automation;
   const m = team.matchup;
   const cats = team.scoring_format === "categories";
   const margin = m ? m.your_score - m.opponent_score : 0;
@@ -368,12 +374,12 @@ export function TeamSide({ team, duel, duelLoading, activity, last, now, tz, gue
 
       <div className={s.sec}>
         <div className={s.secHead}>
-          <span className={dk.label}>Matchup · tonight</span>
+          <span className={dk.label}>Matchup · {words.during}</span>
           {team.tonight?.next_lock_at && Date.parse(team.tonight.next_lock_at) > now ? (
-            <span className={dk.sub}>next lock {localClock(Date.parse(team.tonight.next_lock_at), { tz })}</span>
+            <span className={dk.sub}>next lock {localClockAhead(Date.parse(team.tonight.next_lock_at), now, { tz })}</span>
           ) : null}
         </div>
-        {duel ? <DuelView team={team} duel={duel} loading={duelLoading} tz={tz} hint={doors.hint} /> : <span className={s.quiet}>{team.error?.message ?? "Tonight's lineup could not be read."}</span>}
+        {duel ? <DuelView team={team} duel={duel} loading={duelLoading} hint={doors.hint} /> : <span className={s.quiet}>{team.error?.message ?? `${words.now}'s lineup could not be read.`}</span>}
         {levels.length ? (
           <div className={s.chips}>
             {a?.autopilot ? (
@@ -395,7 +401,7 @@ export function TeamSide({ team, duel, duelLoading, activity, last, now, tz, gue
 
       <div className={s.sec}>
         <div className={s.secHead}>
-          <span className={dk.label}>Today</span>
+          <span className={dk.label}>{words.day}</span>
           <span className={dk.sub}>what stands on this team</span>
         </div>
         {team.items.length ? (

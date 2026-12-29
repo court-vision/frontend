@@ -5,8 +5,9 @@ import Link from "next/link";
 import { AlertTriangle, Check, Loader2, Minus, RefreshCw, Trash2 } from "lucide-react";
 import { DeskDialog } from "@/components/desk/DeskDialog";
 import { useNow } from "@/hooks/useNow";
-import { polarityGlyph, statLabel, winModeLabel } from "@/lib/category-format";
+import { polarityGlyph, winModeLabel } from "@/lib/category-format";
 import { userMessage } from "@/lib/api-error";
+import { sportOf } from "@/lib/sports";
 import {
   capabilityRows,
   connectionLine,
@@ -102,7 +103,7 @@ export function TeamSheet({ model, team, settings, onOpen, onRemoved }: TeamShee
             <span className={`${dk.chip} ${team.league?.settings_synced ? dk.pv : dk.flat}`}>{formatLabel(team.league)}</span>
             <span className={`${dk.chip} ${team.capabilities?.lineup_write ? dk.up : dk.flat}`}>{writeSummary(team.capabilities)}</span>
             {creds.kind === "connection" && creds.connection.status === "expired" ? <span className={`${dk.chip} ${dk.warnChip}`}>account expired</span> : null}
-            {rollTo != null ? <span className={`${dk.chip} ${dk.warnChip}`}>{seasonLabel(info.provider, info.year)} season</span> : null}
+            {rollTo != null ? <span className={`${dk.chip} ${dk.warnChip}`}>{seasonLabel(info.provider, info.year, info.sport)} season</span> : null}
             {selected ? <span className={`${dk.chip} ${dk.flat}`}>on the Week desk</span> : null}
           </span>
         </div>
@@ -138,14 +139,14 @@ export function TeamSheet({ model, team, settings, onOpen, onRemoved }: TeamShee
       ) : null}
 
       {rollTo != null ? (
-        <Block title="Season" note={`${seasonLabel(info.provider, info.year)}, not ${seasonLabel(info.provider, rollTo)}`}>
+        <Block title="Season" note={`${seasonLabel(info.provider, info.year, info.sport)}, not ${seasonLabel(info.provider, rollTo, info.sport)}`}>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <div className={s.formNote} data-tone="warn">
-              This team is still saved for {providerLabel(info.provider)}&apos;s {seasonLabel(info.provider, info.year)} season, so its roster, matchups and settings are last season&apos;s. Rolling it over moves it to the league&apos;s {seasonLabel(info.provider, rollTo)} season and keeps everything set up for it here. A new team name on {providerLabel(info.provider)} comes along with it.
+              This team is still saved for {providerLabel(info.provider)}&apos;s {seasonLabel(info.provider, info.year, info.sport)} season, so its roster, matchups and settings are last season&apos;s. Rolling it over moves it to the league&apos;s {seasonLabel(info.provider, rollTo, info.sport)} season and keeps everything set up for it here. A new team name on {providerLabel(info.provider)} comes along with it.
             </div>
             <div className={s.row2}>
               <button type="button" className={`${dk.btn} ${dk.btnPrimary}`} disabled={busy === "rollover"} onClick={() => void run("rollover", () => model.rollOver(team, rollTo))}>
-                {busy === "rollover" ? <Loader2 size={13} className={dk.spin} /> : <RefreshCw size={13} />} Roll over to {seasonLabel(info.provider, rollTo)}
+                {busy === "rollover" ? <Loader2 size={13} className={dk.spin} /> : <RefreshCw size={13} />} Roll over to {seasonLabel(info.provider, rollTo, info.sport)}
               </button>
             </div>
           </div>
@@ -323,6 +324,7 @@ function scheduleFacts(periods: LeagueDetail["matchup_periods"]): Array<[string,
 }
 
 function LeagueFacts({ league }: { league: LeagueDetail }) {
+  const sport = sportOf(league.sport);
   const winMode = winModeLabel(league.category_win_mode);
   const weights = Object.entries(league.point_weights ?? {})
     .filter(([, w]) => typeof w === "number" && w !== 0)
@@ -335,7 +337,7 @@ function LeagueFacts({ league }: { league: LeagueDetail }) {
       <Facts
         items={[
           ["Format", `${formatLabel(league)}${winMode ? ` · ${winMode.toLowerCase()}` : ""}`],
-          ["Season", seasonLabel(league.provider, league.season) ?? String(league.season)],
+          ["Season", seasonLabel(league.provider, league.season, league.sport) ?? String(league.season)],
           ["League", `${league.name ?? "—"} · ${league.provider.toUpperCase()} ${league.provider_league_id}`],
         ]}
       />
@@ -363,7 +365,7 @@ function LeagueFacts({ league }: { league: LeagueDetail }) {
           <div className={s.weights}>
             {weights.map(([key, w]) => (
               <div key={key} className={s.weight}>
-                <span>{statLabel(key)}</span>
+                <span>{sport.statLabel(key)}</span>
                 <span className={w < 0 ? s.neg : undefined}>{formatWeight(w)}</span>
               </div>
             ))}
@@ -411,7 +413,7 @@ function LeagueFacts({ league }: { league: LeagueDetail }) {
           </ul>
         </div>
       ) : null}
-      {league.unsupported.length ? <span className={s.fieldHint}>Not used by Court Vision: {league.unsupported.map(statLabel).join(", ")}.</span> : null}
+      {league.unsupported.length ? <span className={s.fieldHint}>Not used by Court Vision: {league.unsupported.map(sport.statLabel).join(", ")}.</span> : null}
     </div>
   );
 }

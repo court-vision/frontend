@@ -10,13 +10,14 @@ import { BarTrim, SnowYard, StringLights, useChristmas } from "./Christmas";
 import { PaletteBar } from "./CommandPalette";
 import { CrustLeaves } from "./FallLeaves";
 import { RefreshButton, type Reread } from "./RefreshButton";
-import { ACCOUNT, DESKS, DEVELOPER, type DeskId } from "./routes";
+import { ACCOUNT, DESKS, DEVELOPER, deskHref, type DeskId } from "./routes";
 import { TERMINAL_KEY, TERMINAL_KEYS, TERMINAL_VIEW_KEYS, TerminalPane, terminalKeys } from "./Terminal";
 import { ThemePicker } from "./ThemePicker";
 import { themeLeaves } from "./themes";
 import { useDeskTheme } from "./useDeskTheme";
 import { usePalette } from "./usePalette";
 import { useTerminal, useTerminalSide } from "./useTerminal";
+import type { SportKey } from "@/lib/sports";
 import dk from "./desk.module.css";
 
 /** The command palette's key, the same on every desk, listed after the desk's own. Nothing else of it is on screen until pressed. */
@@ -24,8 +25,8 @@ const PALETTE_KEY: [string, string] = ["⌘K", "commands"];
 
 interface DeskBarProps {
   desk: DeskId;
-  /** Sample data: the desk tabs stay in the demo, and a badge says so. */
-  demo?: boolean;
+  /** Sample data (of a sport, where the page names one): the desk tabs stay in the demo, and a badge says so. */
+  demo?: boolean | SportKey | null;
   /** The desk's context: which team, which room. */
   children?: React.ReactNode;
   /** Desk-specific status on the right, before refresh and theme. */
@@ -48,7 +49,7 @@ interface DeskBarProps {
  * the command palette (no ⌘K on a phone), and the Developer desk is reached
  * through the palette.
  */
-export function DeskBar({ desk, demo = false, children, right, onRefresh }: DeskBarProps) {
+export function DeskBar({ desk, demo = null, children, right, onRefresh }: DeskBarProps) {
   const paletteOpen = usePalette((s) => s.open);
   const openPalette = usePalette((s) => s.setOpen);
   const leaves = useDeskTheme((s) => themeLeaves(s.theme));
@@ -71,7 +72,7 @@ export function DeskBar({ desk, demo = false, children, right, onRefresh }: Desk
             {DESKS.map((x) => (
               <Link
                 key={x.id}
-                href={demo ? `${x.href}?demo` : x.href}
+                href={deskHref(x.href, demo)}
                 className={dk.tab}
                 aria-current={x.id === desk ? "page" : undefined}
               >
@@ -93,7 +94,7 @@ export function DeskBar({ desk, demo = false, children, right, onRefresh }: Desk
           {onRefresh ? <RefreshButton onRefresh={onRefresh} /> : null}
           <ThemePicker />
           <Link
-            href={demo ? `${DEVELOPER.href}?demo` : DEVELOPER.href}
+            href={deskHref(DEVELOPER.href, demo)}
             className={`${dk.iconBtn} ${dk.iconLink} ${dk.wideOnly}`}
             aria-label="Developer desk"
             aria-current={desk === DEVELOPER.id ? "page" : undefined}
@@ -121,11 +122,11 @@ export function DeskBar({ desk, demo = false, children, right, onRefresh }: Desk
  * same mark as in the top bar, on the edge it sits against. Hidden on wider
  * screens, where the tabs stay in the top bar.
  */
-function PhoneTabs({ desk, demo }: { desk: DeskId; demo: boolean }) {
+function PhoneTabs({ desk, demo }: { desk: DeskId; demo: DeskBarProps["demo"] }) {
   return (
     <nav className={dk.phoneTabs} aria-label="Desks">
       {DESKS.map((x) => (
-        <Link key={x.id} href={demo ? `${x.href}?demo` : x.href} className={dk.tab} aria-current={x.id === desk ? "page" : undefined}>
+        <Link key={x.id} href={deskHref(x.href, demo)} className={dk.tab} aria-current={x.id === desk ? "page" : undefined}>
           {x.label}
         </Link>
       ))}
@@ -137,14 +138,14 @@ function PhoneTabs({ desk, demo }: { desk: DeskId; demo: boolean }) {
  * The Account desk's door: your avatar, last on the bar. Signed out it is a
  * plain figure; the desk behind it asks you to sign in.
  */
-function AccountDoor({ desk, demo }: { desk: DeskId; demo: boolean }) {
+function AccountDoor({ desk, demo }: { desk: DeskId; demo: DeskBarProps["demo"] }) {
   const { user, isSignedIn } = useUser();
   const initials = (user?.firstName?.[0] ?? "") + (user?.lastName?.[0] ?? "");
   const email = user?.primaryEmailAddress?.emailAddress;
   const fallback = initials || (email ? email[0].toUpperCase() : "");
   return (
     <Link
-      href={demo ? `${ACCOUNT.href}?demo` : ACCOUNT.href}
+      href={deskHref(ACCOUNT.href, demo)}
       className={`${dk.iconBtn} ${dk.iconLink}`}
       aria-label="Account desk"
       aria-current={desk === ACCOUNT.id ? "page" : undefined}

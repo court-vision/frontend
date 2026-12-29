@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import type { Reread } from "@/components/desk/RefreshButton";
-import { ACCOUNT, AI_DESK, HOME_DESK, WEEK_DESK } from "@/components/desk/routes";
+import { ACCOUNT, AI_DESK, HOME_DESK, WEEK_DESK, deskHref } from "@/components/desk/routes";
+import { SportProvider } from "@/components/desk/useSport";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { SignedOut } from "@/components/guest/SignedOut";
 import { useAiCheckinsQuery, useAiUsageQuery } from "@/hooks/useAi";
@@ -20,8 +21,10 @@ import { zoomTo } from "@/lib/desk-zoom";
 import { duelOf, latestCheckins, leadMove, nextNeeding, type Duel, type LastCheckin } from "@/lib/home";
 import { gamesOf, type MoveGame } from "@/lib/home-moves";
 import { demoActivity } from "@/lib/home-activity-demo";
-import { HOME_DEMO, HOME_DEMO_CHECKINS, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "@/lib/home-demo";
+import { HOME_DEMO_CHECKINS, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup, homeDemo } from "@/lib/home-demo";
 import { localClock } from "@/lib/local-time";
+import { DEMO_TEAMS } from "@/lib/demo-team";
+import { sportOf, type SportKey } from "@/lib/sports";
 import { useViewer } from "@/lib/viewer";
 import { useDimeAsk } from "@/stores/useDimeAsk";
 import { useUIStore } from "@/stores/useUIStore";
@@ -33,10 +36,12 @@ import { TeamSide, type ActivityRead, type Doors } from "./TeamSide";
 import dk from "@/components/desk/desk.module.css";
 import s from "./home.module.css";
 
+/** Not on a team whose sport Dime doesn't do yet. */
+const DIME_KEY: [string, string] = ["D", "ask Dime"];
 const KEYS: Array<[string, string]> = [
   ["↑↓", "team"],
   ["⏎", "open its Week"],
-  ["D", "ask Dime"],
+  DIME_KEY,
   ["N", "next that needs you"],
   ["T", "theme"],
 ];
@@ -77,7 +82,8 @@ interface DuelRead {
 }
 
 interface HomeModel {
-  demo: boolean;
+  /** The sport the sample teams were opened on; null for the account's own. */
+  demo: SportKey | null;
   /** Looking without an account: one team, nothing on it runs by itself, and there is no Account desk to send them to. */
   guest: boolean;
   status: "signed-out" | "loading" | "error" | "ready";
@@ -104,10 +110,13 @@ interface HomeModel {
   useGames: (date: string) => Map<string, MoveGame> | null;
 }
 
+/** The day's games are read by date: one the team's own lineup day names, in a sport that has them. */
+const hasSlate = (team: TeamOverview): boolean => sportOf(team.sport).does.slate;
+
 /** The picked team's opponent comes from the Week desk's live matchup read, the tips from the day's slate. */
 function useLiveDuel(team: TeamOverview | null): DuelRead {
   const live = useLiveMatchupQuery(team?.tonight && team.matchup ? team.team_id : null);
-  const slate = useGamesOnDateQuery(team?.nba_date ?? "");
+  const slate = useGamesOnDateQuery(team && hasSlate(team) ? (team.nba_date ?? "") : "");
   const duel = useMemo(() => (team ? duelOf(team, live.data, slate.data) : null), [team, live.data, slate.data]);
   return { duel, loading: live.isLoading };
 }
@@ -142,7 +151,7 @@ function useLiveHome(): HomeModel {
   const teams = data?.teams;
   const picked = teams?.length ? (teams.some((t) => t.team_id === selected) ? selected : teams[0].team_id) : null;
   return {
-    demo: false,
+    demo: null,
     guest,
     status: !isLoaded ? "loading" : !isSignedIn ? "signed-out" : data ? "ready" : error ? "error" : "loading",
     message: error ? userMessage(error, "Your teams could not be read.") : null,
@@ -173,20 +182,24 @@ const DEMO_GAMES = gamesOf(HOME_DEMO_SLATE);
 const useDemoGames = () => DEMO_GAMES;
 
 /** The demo's picked team, kept for the visit so coming back from a desk lands on the same row. */
-let demoPicked: number | null = HOME_DEMO.teams[0]?.team_id ?? null;
+let demoPicked: number | null = null;
 
-function useDemoHome(): HomeModel {
-  const [picked, setPicked] = useState<number | null>(() => demoPicked);
+function useDemoHome(sport: SportKey): HomeModel {
+  const data = homeDemo(sport);
+  const [kept, setPicked] = useState<number | null>(() => demoPicked);
+  // The page opens on the sport it was asked for
+  const opens = data.teams.find((t) => t.team_id === DEMO_TEAMS[sport].id) ?? data.teams[0];
+  const picked = data.teams.some((t) => t.team_id === kept) ? kept : opens.team_id;
   const pick = useCallback((teamId: number) => {
     demoPicked = teamId;
     setPicked(teamId);
   }, []);
   return {
-    demo: true,
+    demo: sport,
     guest: false,
     status: "ready",
     message: null,
-    data: HOME_DEMO,
+    data,
     fetching: false,
     stale: false,
     refetch: async () => ({ error: null }),
@@ -205,16 +218,17 @@ function useDemoHome(): HomeModel {
 // The desk
 // ---------------------------------------------------------------------------
 
-export function HomePage({ demo }: { demo: boolean }) {
-  return demo ? <DemoHome /> : <LiveHome />;
+/** `demo`: sample teams, with one of this sport among them, or null for the account's own. */
+export function HomePage({ demo }: { demo: SportKey | null }) {
+  return demo ? <DemoHome sport={demo} /> : <LiveHome />;
 }
 
 function LiveHome() {
   return <HomeDesk model={useLiveHome()} />;
 }
 
-function DemoHome() {
-  return <HomeDesk model={useDemoHome()} />;
+function DemoHome({ sport }: { sport: SportKey }) {
+  return <HomeDesk model={useDemoHome(sport)} />;
 }
 
 function HomeDesk({ model }: { model: HomeModel }) {
@@ -228,7 +242,8 @@ function HomeDesk({ model }: { model: HomeModel }) {
   const [askFor, setAskFor] = useState<number | null>(null);
   const [question, setQuestion] = useState("");
   const askInput = useRef<HTMLInputElement>(null);
-  const { demo, guest, data, now, pick, picked } = model;
+  const { guest, data, now, pick, picked } = model;
+  const demo = model.demo != null;
   const teams = data?.teams ?? NO_TEAMS;
   const team = teams.find((t) => t.team_id === picked) ?? null;
   const askTeam = askFor != null ? (teams.find((t) => t.team_id === askFor) ?? null) : null;
@@ -245,8 +260,8 @@ function HomeDesk({ model }: { model: HomeModel }) {
   useTerminalPage(terminalPage);
   const { duel, loading: duelLoading } = model.useDuel(team);
   const activity = model.useActivity(team);
-  // Every team is on the same NBA date; the first that has one names it
-  const games = model.useGames(teams.find((t) => t.nba_date)?.nba_date ?? "");
+  // Every basketball team is on the same NBA date; the first that has one names it
+  const games = model.useGames(teams.find((t) => t.nba_date && hasSlate(t))?.nba_date ?? "");
 
   // ---- the doors: a team's Week desk (as it is, or with a move in its tray) and its Dime. The team
   // picked here is the team every desk is on
@@ -255,21 +270,21 @@ function HomeDesk({ model }: { model: HomeModel }) {
     () => ({
       week: (t, from) => {
         pick(t.team_id);
-        zoomTo(from, () => router.push(demo ? `${WEEK_DESK}?demo` : WEEK_DESK));
+        zoomTo(from, () => router.push(deskHref(WEEK_DESK, demo && t.sport)));
       },
       stage: (t, item, from) => {
         pick(t.team_id);
         // Handed to the Week desk, which stages its own row for it. Home itself sends nothing anywhere.
         useWeekStage.getState().put(demo ? null : t.team_id, { id: item.action.id, kind: item.action.kind, title: item.action.title });
-        zoomTo(from, () => router.push(demo ? `${WEEK_DESK}?demo` : WEEK_DESK));
+        zoomTo(from, () => router.push(deskHref(WEEK_DESK, demo && t.sport)));
       },
       dime: (t, from, conversationId) => {
         pick(t.team_id);
-        zoomTo(from, () => router.push(demo ? `${AI_DESK}?demo` : conversationId ? `${AI_DESK}?c=${conversationId}` : AI_DESK));
+        zoomTo(from, () => router.push(demo ? deskHref(AI_DESK, model.demo) : conversationId ? `${AI_DESK}?c=${conversationId}` : AI_DESK));
       },
       hint: setHint,
     }),
-    [demo, pick, router]
+    [demo, model.demo, pick, router]
   );
 
   // ---- the team's page where it takes the screen: opening it is a step Back undoes
@@ -339,7 +354,7 @@ function HomeDesk({ model }: { model: HomeModel }) {
       askInput.current?.focus();
       return;
     }
-    if (!team) return;
+    if (!team || !sportOf(team.sport).does.dime) return;
     // Without Dime on the account there is nothing to ask: its desk says why
     if (model.dime) {
       setQuestion("");
@@ -477,7 +492,9 @@ function HomeDesk({ model }: { model: HomeModel }) {
         <div className={s.body} data-pane={pane}>
           <Board data={data} picked={picked} lasts={model.lasts} now={now} tz={tz} demo={demo} guest={guest} games={games} doors={doors} onPick={onPick} />
           {team ? (
-            <TeamSide key={team.team_id} team={team} duel={duel} duelLoading={duelLoading} activity={activity} last={model.lasts.get(team.team_id)} now={now} tz={tz} guest={guest} games={games} doors={doors} onBack={back} />
+            <SportProvider key={team.team_id} sport={team.sport}>
+              <TeamSide team={team} duel={duel} duelLoading={duelLoading} activity={activity} last={model.lasts.get(team.team_id)} now={now} tz={tz} guest={guest} games={games} doors={doors} onBack={back} />
+            </SportProvider>
           ) : null}
         </div>
       </>
@@ -485,16 +502,17 @@ function HomeDesk({ model }: { model: HomeModel }) {
   }
 
   const canStage = team != null && leadMove(team) != null;
+  const canAsk = team == null || sportOf(team.sport).does.dime;
   const keys = useMemo(() => {
-    const base = narrow ? KEYS_NARROW : KEYS;
+    const base = (narrow ? KEYS_NARROW : KEYS).filter((k) => canAsk || k !== DIME_KEY);
     return canStage ? withStage(base) : base;
-  }, [narrow, canStage]);
+  }, [narrow, canStage, canAsk]);
   const read = data ? localClock(Date.parse(data.as_of), { tz }) : null;
   const report = hint ?? (model.stale ? `couldn't be read again · showing ${read}` : model.fetching && data ? "reading again…" : read ? `read ${read}` : "");
 
   return (
     <div className={dk.desk}>
-      <DeskBar desk="home" demo={demo} onRefresh={demo || model.status !== "ready" ? undefined : model.refetch}>
+      <DeskBar desk="home" demo={model.demo} onRefresh={demo || model.status !== "ready" ? undefined : model.refetch}>
         {askTeam ? (
           <form className={s.ask} onSubmit={onAsk}>
             <span className={dk.sub} style={{ whiteSpace: "nowrap" }}>

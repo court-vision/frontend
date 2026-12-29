@@ -11,7 +11,7 @@ import type { LineupPlayer, LineupState } from "@/types/lineup-editor";
 import type { StreamerPlayer } from "@/types/streamer";
 import type { ScheduledPickup } from "@/types/scheduled-pickup";
 import type { WeekDay } from "@/types/week-desk";
-import { SLOT_NAMES } from "./lineup-editor";
+import { NBA } from "./sports/nba";
 
 const PG = 0, SG = 1, SF = 2, PF = 3, C = 4, G = 5, F = 6, UT = 11, BE = 12, IR = 13;
 
@@ -92,9 +92,9 @@ function lineupPlayer(s: MineSpec, slot: number = s.slot, day: number = TODAY): 
     name: s.name,
     team: s.team,
     lineup_slot_id: slot,
-    lineup_slot: SLOT_NAMES[slot],
+    lineup_slot: NBA.slotName(slot),
     eligible_slot_ids: eligible,
-    eligible_slots: eligible.map((x) => SLOT_NAMES[x]),
+    eligible_slots: eligible.map(NBA.slotName),
     injured: out,
     injury_status: s.injury ?? null,
     default_position_id: null,
@@ -102,6 +102,7 @@ function lineupPlayer(s: MineSpec, slot: number = s.slot, day: number = TODAY): 
     has_game_today: !!g,
     opponent: g?.opp ?? null,
     game_time_et: g?.time ?? null,
+    game_date: null,
     game_started: started,
     locked: started,
     playable: !!g && !out,
@@ -130,6 +131,7 @@ export function demoBoard(
   adds = 0
 ): LineupState {
   return {
+    sport: "nba",
     provider: "espn",
     team_name: "Paint Beasts",
     espn_team_id: 1,
@@ -139,6 +141,7 @@ export function demoBoard(
     final_scoring_period_id: 167,
     scoring_period_source: "provider",
     first_game_time_et: "19:00",
+    first_game_date: null,
     slot_counts: { "0": 1, "1": 1, "2": 1, "3": 1, "4": 1, "5": 1, "6": 1, "7": 0, "8": 0, "9": 0, "10": 0, "11": 3, "12": 3, "13": 1 },
     position_limits: {},
     slots: [

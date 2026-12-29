@@ -463,11 +463,7 @@ export const aiBill = /* @__PURE__ */ caller("GET /v1/internal/jobs/ai/bill");
  */
 export const aiCap = /* @__PURE__ */ caller("PUT /v1/internal/jobs/ai/caps");
 
-/**
- * gofer's question-retention job, once a day: the text and context of AI questions older than 90 days
- * are nulled (services/ai/questions.py). A sweep that fails answers 500, so the job is reported
- * failed; the next day's tries again.
- */
+/** Gone: the calendar's flow redacts old questions. @deprecated It is going away. */
 export const redactQuestions = /* @__PURE__ */ caller("POST /v1/internal/jobs/ai/questions/redact");
 
 /**
@@ -496,18 +492,7 @@ export const analystRead = /* @__PURE__ */ caller("POST /v1/internal/jobs/analys
  */
 export const analystSpend = /* @__PURE__ */ caller("GET /v1/internal/jobs/analyst/spend");
 
-/**
- * Dime's check-in schedule (services/ai/checkins.py): start what is due on the teams named. gofer's
- * dime-checkins job calls it with due events (migration 0070): checkin.due {teams} when a switched-on
- * team's next look comes (a check-in opening, or one due once the team's running check-in is through),
- * checkin.stale {checkins} when a running check-in outlives its turn (its process died: it is failed,
- * which frees its team), and schedule.changed, which looks at every team. Each team looked at gets at
- * most one check-in, one at a time; a window that closed before its check-in could run is recorded as
- * missed, and its next look is written. A hand call with no body looks at every switched-on team. The
- * check-ins run on here after the response, as detached turns, so this answers in a second or two.
- * (Until the trigger runner's step 4 the job ticked every quarter hour, and until step 3 through the
- * data platform.)
- */
+/** Gone: a team's flow starts Dime's check-ins. @deprecated It is going away. */
 export const runCheckins = /* @__PURE__ */ caller("POST /v1/internal/jobs/checkins/run");
 
 /**
@@ -519,18 +504,10 @@ export const runCheckins = /* @__PURE__ */ caller("POST /v1/internal/jobs/checki
  */
 export const runDailyActions = /* @__PURE__ */ caller("POST /v1/internal/jobs/daily-actions/run");
 
-/**
- * gofer's dime-events job: news.stored and verdict.reaction events become Dime's events
- * (services/event_jobs.py). An event sent twice records nothing new.
- */
+/** Gone: a source's flow tells Dime's teams what changed. @deprecated It is going away. */
 export const dimeEvents = /* @__PURE__ */ caller("POST /v1/internal/jobs/events/dime");
 
-/**
- * gofer's late-scratch job: each change a verdict.reaction event carries is answered on every team at
- * notify or act, in the order the verdicts changed, and the owner emailed what it did or suggests
- * (services/event_jobs.py). Each change is answered once, however often the event is sent. Answers 500
- * when a change's answer raised, so the events are sent again; the rest stay answered.
- */
+/** Gone: a late scratch is a flow of its own. @deprecated It is going away. */
 export const lateScratchEvents = /* @__PURE__ */ caller("POST /v1/internal/jobs/events/late-scratch");
 
 /**
@@ -1172,6 +1149,9 @@ export const getLivePlayerRanking = /* @__PURE__ */ caller("GET /v1/rankings/liv
  * `season` block (key, dates, phase).
  */
 export const getScheduleWeeks = /* @__PURE__ */ caller("GET /v1/schedule/weeks");
+
+/** Every sport a league here can play. It changes only with a release, so it may be kept a while. */
+export const listSports = /* @__PURE__ */ caller("GET /v1/sports");
 
 export const runQuery = /* @__PURE__ */ caller("POST /v1/sqlmate/query");
 

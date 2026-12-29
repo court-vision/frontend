@@ -10,6 +10,7 @@ import { useTeamsQuery } from "@/hooks/useTeams";
 import { useDeskAuth } from "@/lib/demo-auth";
 import { DEMO_TEAM } from "@/lib/demo-team";
 import { teamName, teamTag } from "@/lib/account";
+import { sportOf } from "@/lib/sports";
 import { DESK_DIRS } from "@/lib/terminal";
 import { useUIStore } from "@/stores/useUIStore";
 import { ALL_DESKS, isDeskDemo } from "./routes";
@@ -120,11 +121,11 @@ function Pane() {
   const setSelectedTeam = useUIStore((s) => s.setSelectedTeam);
 
   // Your teams, as the shell names them (it makes their folders): the demo's one sample team on a
-  // demo page, none for a visitor signed out, and unknown until they are read.
+  // demo page, none for a visitor signed out, and unknown until they are read. Only of the sports it reads.
   const teams = useMemo(() => {
     if (demo) return [{ id: DEMO_TEAM.id, name: DEMO_TEAM.name, note: DEMO_TEAM.tag }];
     if (isLoaded && !isSignedIn) return [];
-    return teamsQuery.data ? teamsQuery.data.map((tm) => ({ id: tm.team_id, name: teamName(tm), note: teamTag(tm) })) : null;
+    return teamsQuery.data ? teamsQuery.data.filter((tm) => sportOf(tm.league_info?.sport).does.terminal).map((tm) => ({ id: tm.team_id, name: teamName(tm), note: teamTag(tm) })) : null;
   }, [demo, isLoaded, isSignedIn, teamsQuery.data]);
   const world = useMemo(
     () =>
