@@ -504,19 +504,19 @@ function youCell(seat: OverviewSeat): DuelCell | null {
 
 /**
  * `line`: his box-score line for this lineup day, null when he has none (or the read is another day's).
- * `tips`: null in a sport with no slate to read, where the games he has left say whether he plays.
+ * `tips`: null in a sport with no slate to read, where the read says whom he plays and when.
  */
 function oppCell(p: LiveMatchupPlayer, line: LiveMatchupPlayer["live"], tips: Map<string, Tip> | null): DuelCell {
   const out = /^(out|o)$/i.test(p.injury_status ?? "") || (p.injured && /out/i.test(p.injury_status ?? ""));
   const status = line?.game_status ?? 0;
   const who = { name: p.name, nbaId: p.nba_player_id ?? null };
   if (line && status >= 2) return { ...who, mark: status >= 3 ? "final" : "live", points: line.live_fpts, tipEt: null };
-  const tip = tips ? tips.get(p.team) : p.games_remaining > 0 ? ({ tipEt: null, state: "scheduled" } satisfies Tip) : undefined;
+  const tip = tips ? tips.get(p.team) : p.opponent ? ({ tipEt: p.game_time_et ?? null, state: "scheduled" } satisfies Tip) : undefined;
   if (!tip) return { ...who, mark: "idle", points: null, tipEt: null };
   if (out) return { ...who, mark: "out", points: null, tipEt: null };
   // No line of his own in a game that is on or over (he has not played in it): not one still to come
   if (tip.state !== "scheduled") return { ...who, mark: tip.state, points: null, tipEt: null };
-  return { ...who, mark: "later", points: null, tipEt: tip.tipEt };
+  return { ...who, mark: "later", points: null, tipEt: tip.tipEt, tipDate: p.game_date };
 }
 
 function sumSide(cells: Array<DuelCell | null>): DuelSideSum {

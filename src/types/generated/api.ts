@@ -3885,6 +3885,8 @@ export interface LiveMatchupTeam {
 /** MatchupPlayerResp extended with live game stats (None if no game today). */
 export interface LiveMatchupPlayer {
   avg_points: number;
+  game_date: string | null;
+  game_time_et: string | null;
   games_remaining: number;
   injured: boolean;
   injury_status: string | null;
@@ -3892,6 +3894,7 @@ export interface LiveMatchupPlayer {
   live: PlayerLiveStats | null;
   name: string;
   nba_player_id: number | null;
+  opponent: string | null;
   player_id: number;
   position: string;
   projected_points: number;

@@ -23,6 +23,11 @@ describe("why nothing staged can be sent", () => {
     }
   });
 
+  test("a sport nothing is sent for yet is read only, and no setting changes that", () => {
+    expect(isReadOnly("sport_not_supported")).toBe(true);
+    expect(sendBlock("sport_not_supported", 5)).toMatchObject({ title: "Read only", door: null });
+  });
+
   test("every reason says its own sentence, never the stand-in for one nobody knows", () => {
     const unknown = sendBlock(null, 5).why;
     for (const reason of Object.keys(WRITE_BLOCKED_COPY) as WriteBlockedReason[]) {

@@ -163,7 +163,9 @@ function useLiveTeam(window: ValueWindowKey, pick: PartnerPickState | null): Tea
 
 function useDemoTeam(asked: SportKey, window: ValueWindowKey, pick: PartnerPickState | null): TeamModel {
   const sport = sportOf(asked);
-  const [demo, setDemo] = useState<TeamDemo | null>(null);
+  const [sample, setDemo] = useState<TeamDemo | null>(null);
+  // The sample league is basketball's
+  const demo = sport.does.team ? sample : null;
   const [team, setTeam] = useState<DeskTeam | null>(null);
   useEffect(() => {
     let live = true;
@@ -184,7 +186,7 @@ function useDemoTeam(asked: SportKey, window: ValueWindowKey, pick: PartnerPickS
   const shown = sport.does.team ? team : DEMO_TEAMS[asked];
   return {
     demo: asked,
-    status: demo ? "ready" : "loading",
+    status: sample ? "ready" : "loading",
     message: null,
     teams: shown ? [shown] : [],
     teamId: shown?.id ?? null,

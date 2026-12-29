@@ -4,6 +4,8 @@ import {
   AUTOMATION_FIELDS,
   NOTIFICATION_FIELDS,
   accountTeamLine,
+  accountTeamRequest,
+  accountTeamKey,
   clearPatch,
   effectivePrefs,
   hasOwn,
@@ -22,6 +24,7 @@ import {
   issues,
   leagueName,
   providerEnabled,
+  quietTeam,
   accountTeamAction,
   returnPath,
   rolloverSeason,
@@ -300,6 +303,20 @@ describe("adding a team", () => {
     expect(espnSeasonId("2026-27")).toBe(2027);
   });
 
+  test("football's season is one year, on ESPN and here", () => {
+    expect(espnSeasonId("2026-27", "nfl")).toBe(2026);
+    expect(seasonLabel("espn", 2026, "nfl")).toBe("2026");
+    expect(seasonLabel("espn", 2027)).toBe("2026–27");
+    // This autumn's football team has nothing to move to; last autumn's does
+    const football = (year: number) => ({ ...team(), league_info: { ...team().league_info, sport: "nfl", year } }) as TeamResponseData;
+    expect(rolloverSeason(football(2026), "2026-27")).toBeNull();
+    expect(rolloverSeason(football(2025), "2026-27")).toBe(2026);
+    expect(teamTag(football(2026))).toBe("ESPN · NFL · PTS");
+    // Nothing runs on it yet, and its rows in Account say so
+    expect(quietTeam(football(2026))?.automation).toBe("Nothing runs by itself on a football team yet.");
+    expect(quietTeam(team())).toBeNull();
+  });
+
   test("an account team's line and the list's order", () => {
     const row = (over: Partial<EspnAccountTeam>): EspnAccountTeam => ({
       sport: "nba",
@@ -323,6 +340,14 @@ describe("adding a team", () => {
       row({ team_name: "C", season: 2027 }),
     ]);
     expect(sorted.map((t) => t.team_name)).toEqual(["C", "A", "B"]);
+
+    // Football's 2026 is this autumn's, as basketball's 2027 is
+    const football = row({ sport: "nfl", team_name: "D", season: 2026, league_name: "Tailgate" });
+    expect(sortAccountTeams([row({ season: 2026 }), football, row({ season: 2027, tracked_team_id: 22 })]).map((t) => t.team_name)).toEqual(["D", "Soap", "Soap"]);
+    expect(accountTeamLine(football)).toBe("NFL · Tailgate · 12 teams · H2H points · 2026");
+    expect(accountTeamRequest(football, 7)).toMatchObject({ sport: "nfl", league_id: 10, year: 2026, espn_connection_id: 7 });
+    // Each sport numbers its leagues on its own
+    expect(accountTeamKey(football)).not.toBe(accountTeamKey(row({})));
   });
 });
 

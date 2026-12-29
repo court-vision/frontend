@@ -1432,7 +1432,7 @@ button.item:hover:not(:disabled) {
 }
 
 /* a team with nothing to open: no arrow, and not a button */
-.autoHead[data-still] {
+.autoHead[data-quiet] {
   grid-template-columns: minmax(0, 1fr) auto;
   background: transparent;
   cursor: default;

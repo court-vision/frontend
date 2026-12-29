@@ -277,6 +277,8 @@ function seat(league: League, slotId: number, p: P | null): OverviewSeat {
 function rosterPlayer(league: League, slotId: number, p: P): LiveMatchupPlayer {
   const mark = markOf(league, p);
   const slot = SPORTS[league.sport].slotName(slotId);
+  // As the live read has it: a basketball player's game is on the night's slate
+  const g = SPORTS[league.sport].does.slate ? undefined : league.games.get(p[1]);
   return {
     player_id: league.idOf(p[0]),
     nba_player_id: league.photoOf(p[0]),
@@ -289,6 +291,9 @@ function rosterPlayer(league: League, slotId: number, p: P): LiveMatchupPlayer {
     games_remaining: league.games.has(p[1]) ? (SPORTS[league.sport].weekly ? 1 : 2) : 0,
     injured: p[3] === "OUT",
     injury_status: p[3] ? STATUS[p[3]] : null,
+    opponent: g?.opp ?? null,
+    game_time_et: g?.tip ?? null,
+    game_date: g?.date ?? null,
     live:
       mark === "live"
         ? ({ nba_player_id: 0, game_status: 2, period: 2, game_clock: "6:12", last_updated: null, live_fpts: p[2] ?? 0, live_min: 14, live_pts: 8, live_reb: 3, live_ast: 2, live_stl: 0, live_blk: 0, live_tov: 1, live_fgm: 3, live_fga: 7, live_fg3m: 1, live_fg3a: 3, live_ftm: 1, live_fta: 2 } as LiveMatchupPlayer["live"])

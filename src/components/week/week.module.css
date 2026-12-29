@@ -1759,6 +1759,10 @@ button.dayHead:hover {
   color: var(--live);
 }
 
+.muVs {
+  display: none;
+}
+
 .muStat {
   display: flex;
   align-items: center;
@@ -2337,6 +2341,14 @@ button.dayHead:hover {
 
   .muMeta > .inj {
     flex-shrink: 0;
+  }
+
+  .muMeta[data-dated] > .muOwn {
+    display: none;
+  }
+
+  .muMeta[data-dated] .muVs {
+    display: inline;
   }
 
   /* Who's winning: the legend takes a line under the label and the day-or-week switch. */

@@ -15,6 +15,7 @@ import {
   connectionTitle,
   formatLabel,
   providerLabel,
+  quietTeam,
   rolloverSeason,
   seasonLabel,
   teamCredentials,
@@ -65,6 +66,7 @@ export function TeamSheet({ model, team, settings, onOpen, onRemoved }: TeamShee
   const selected = team.team_id === model.selectedTeamId;
   const preview = (info.scoring_preview ?? "") as ScoringPreview | "";
   const rollTo = rolloverSeason(team, model.seasonKey);
+  const quiet = quietTeam(team);
 
   const run = async (key: string, fn: () => Promise<void>) => {
     setBusy(key);
@@ -172,26 +174,28 @@ export function TeamSheet({ model, team, settings, onOpen, onRemoved }: TeamShee
         )}
       </Block>
 
-      <Block title="Show as" note="how this team is scored on the desks">
-        <div className={dk.rail} style={{ display: "inline-flex" }}>
-          {PREVIEWS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className={`${dk.seg} ${preview === p.id ? dk.segOn : ""}`}
-              disabled={busy === "preview"}
-              title={p.help}
-              onClick={() => (preview === p.id ? undefined : void run("preview", () => model.setPreview(team, p.id || null)))}
-            >
-              {preview === p.id ? <span className={dk.segPill} /> : null}
-              <span className={dk.segLabel}>{p.label}</span>
-            </button>
-          ))}
-        </div>
-        <div className={s.fieldHint} style={{ marginTop: 8 }}>
-          {preview ? `Shown as a ${preview} league whatever the provider reports; the real settings stay synced underneath.` : "The format the league's synced settings report."}
-        </div>
-      </Block>
+      {sportOf(info.sport).does.preview ? (
+        <Block title="Show as" note="how this team is scored on the desks">
+          <div className={dk.rail} style={{ display: "inline-flex" }}>
+            {PREVIEWS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={`${dk.seg} ${preview === p.id ? dk.segOn : ""}`}
+                disabled={busy === "preview"}
+                title={p.help}
+                onClick={() => (preview === p.id ? undefined : void run("preview", () => model.setPreview(team, p.id || null)))}
+              >
+                {preview === p.id ? <span className={dk.segPill} /> : null}
+                <span className={dk.segLabel}>{p.label}</span>
+              </button>
+            ))}
+          </div>
+          <div className={s.fieldHint} style={{ marginTop: 8 }}>
+            {preview ? `Shown as a ${preview} league whatever the provider reports; the real settings stay synced underneath.` : "The format the league's synced settings report."}
+          </div>
+        </Block>
+      ) : null}
 
       <Block title="Account" note={creds.kind === "connection" ? connectionState(creds.connection).label.toLowerCase() : creds.kind === "inline" ? "cookies on the team" : "none"}>
         {creds.kind === "connection" ? (
@@ -262,33 +266,43 @@ export function TeamSheet({ model, team, settings, onOpen, onRemoved }: TeamShee
         </div>
       </Block>
 
-      <Block title="Notifications" note={settings ? (settings.notifyCustom ? "custom for this team" : "the account's settings") : undefined}>
-        <div className={s.row2}>
-          <span className={s.prose}>
-            {settings == null
-              ? "How each alert about this team reaches you, set for the account or for this team alone."
-              : `Alerts about this team: ${settings.alerts}.`}
-          </span>
-          <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={() => onOpen({ kind: "alerts" })}>
-            Open notifications
-          </button>
-        </div>
-      </Block>
+      {quiet ? (
+        <Block title="Alerts and automation">
+          <div className={s.prose}>
+            {quiet.automation} {quiet.alerts}
+          </div>
+        </Block>
+      ) : (
+        <>
+          <Block title="Notifications" note={settings ? (settings.notifyCustom ? "custom for this team" : "the account's settings") : undefined}>
+            <div className={s.row2}>
+              <span className={s.prose}>
+                {settings == null
+                  ? "How each alert about this team reaches you, set for the account or for this team alone."
+                  : `Alerts about this team: ${settings.alerts}.`}
+              </span>
+              <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={() => onOpen({ kind: "alerts" })}>
+                Open notifications
+              </button>
+            </div>
+          </Block>
 
-      <Block title="AI and automation" note={settings?.autopilot ? <span className={dk.spectrumText}>Autopilot</span> : undefined}>
-        <div className={s.row2}>
-          <span className={s.prose}>
-            {settings == null
-              ? "What Court Vision does on this team by itself: the lineup before tip-off, late scratches, and Dime."
-              : settings.autopilot
-                ? "Dime Autopilot runs this team: every automation is at AI."
-                : `On this team: ${settings.automation}.`}
-          </span>
-          <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={() => onOpen({ kind: "automation", team: team.team_id })}>
-            Open automation
-          </button>
-        </div>
-      </Block>
+          <Block title="AI and automation" note={settings?.autopilot ? <span className={dk.spectrumText}>Autopilot</span> : undefined}>
+            <div className={s.row2}>
+              <span className={s.prose}>
+                {settings == null
+                  ? "What Court Vision does on this team by itself: the lineup before tip-off, late scratches, and Dime."
+                  : settings.autopilot
+                    ? "Dime Autopilot runs this team: every automation is at AI."
+                    : `On this team: ${settings.automation}.`}
+              </span>
+              <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={() => onOpen({ kind: "automation", team: team.team_id })}>
+                Open automation
+              </button>
+            </div>
+          </Block>
+        </>
+      )}
 
       <DeskDialog
         open={confirm}

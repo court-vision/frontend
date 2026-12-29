@@ -222,7 +222,7 @@ export function live(
   boxes: Record<number, PlayerLiveStats> = {},
   opts: { liveAgeMs?: number | null; providerReadMs?: number | null } = {}
 ): LiveMatchupData {
-  const overlay = (p: MatchupPlayer): LiveMatchupPlayer => ({ ...p, live: boxes[p.player_id] ?? null });
+  const overlay = (p: MatchupPlayer): LiveMatchupPlayer => ({ ...p, live: boxes[p.player_id] ?? null, opponent: null, game_time_et: null, game_date: null });
   return {
     sport: from.sport,
     live_age_ms: opts.liveAgeMs ?? null,

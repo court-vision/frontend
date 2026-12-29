@@ -43,5 +43,5 @@ export const NBA = sportFrom(SPORT_TABLES.nba, {
   headshot: (id) => `https://cdn.nba.com/headshots/nba/latest/260x190/${id}.png`,
   logo: teamLogoUrl,
   twoYearSeason: true,
-  does: { scout: true, slate: true, stats: true, market: true, autoslot: true, weeks: true, team: true, draft: true, dime: true, terminal: true, automation: true },
+  does: { scout: true, slate: true, stats: true, market: true, autoslot: true, weeks: true, team: true, draft: true, dime: true, terminal: true, preview: true, automation: true },
 });

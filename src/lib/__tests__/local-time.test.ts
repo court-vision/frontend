@@ -3,6 +3,7 @@ import {
   ET_ZONE,
   etInstant,
   localClock,
+  localClockAhead,
   localDate,
   localDateTime,
   localStamp,
@@ -112,6 +113,13 @@ describe("instants", () => {
     expect(localWeekdayTime(at, { tz: ET_ZONE })).toBe("Wed 7:00 PM");
     expect(localWeekdayTime(at, { tz: LA, label: true })).toBe("Wed 4:00 PM PDT");
     expect(localWeekdayTime(at, { tz: TOKYO })).toBe("Thu 8:00 AM");
+  });
+
+  test("what is still to come has its weekday once it is past tonight", () => {
+    const hours = (n: number) => at - n * 3_600_000;
+    expect(localClockAhead(at, hours(2), { tz: ET_ZONE })).toBe("7:00 PM");
+    expect(localClockAhead(at, hours(19), { tz: ET_ZONE })).toBe("7:00 PM");
+    expect(localClockAhead(at, hours(24), { tz: ET_ZONE })).toBe("Wed 7:00 PM");
   });
 
   test("with the date", () => {

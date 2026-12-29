@@ -74,6 +74,8 @@ export interface Coverage {
   draft: boolean;
   dime: boolean;
   terminal: boolean;
+  /** A league shown as the other format, points or categories, whatever its own. */
+  preview: boolean;
   /** What runs by itself: the lineup before the first game, late scratches, daily actions. */
   automation: boolean;
 }

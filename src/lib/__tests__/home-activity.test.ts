@@ -499,7 +499,8 @@ describe("the demo's logs", () => {
       expect(activityDays(data.entries, today, ET)[0].label.startsWith("Today")).toBe(true);
     }
     expect(demoActivity(null)).toBeNull();
-    expect(demoActivity(999)).toBeNull();
+    // A team nothing was done on has an empty log, not an unread one
+    expect(demoActivity(999)!.entries).toEqual([]);
   });
 
   test("the autopilot team's log is Dime's, and its sent move opens its check-in", () => {

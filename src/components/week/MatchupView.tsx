@@ -430,7 +430,8 @@ function Side({
   blank?: boolean;
   onPlayer?: (id: number) => void;
 }) {
-  const columns = useSport().box.matchup;
+  const { weekly, box } = useSport();
+  const columns = box.matchup;
   const gameTime = useGameTime();
   if (!side) {
     const blank = [
@@ -456,13 +457,15 @@ function Side({
             ? "dnp"
             : "final"
           : "upcoming";
+  // Its start says the day too where a lineup covers a week: a phone leaves his own team out to make room
+  const dated = weekly && status === "upcoming";
   const gameNote = !g
     ? "no game"
     : g.status === "live"
       ? g.clock ?? "live"
       : g.status === "final"
         ? `final ${oppShort(g.opp)}`.trim()
-        : `${oppShort(g.opp)}${g.time ? ` · ${gameTime(g.time, g.date ?? date)}` : ""}`;
+        : `${oppShort(g.opp)}${g.time ? `${dated ? " " : " · "}${gameTime(g.time, g.date ?? date)}` : ""}`;
   const name = (
     <span
       key="name"
@@ -491,10 +494,13 @@ function Side({
       <Headshot nbaId={side.nbaId} name={side.name} size={28} />
       <span className={s.muWho}>
         <span className={s.muPlayer}>{side.name}</span>
-        <span className={s.muMeta}>
-          {side.team || "—"}
-          {" · "}
+        <span className={s.muMeta} data-dated={dated || undefined}>
+          <span className={s.muOwn}>
+            {side.team || "—"}
+            {" ·"}
+          </span>
           <span data-status={status} className={s.muGameNote}>
+            {dated && !g?.opp?.startsWith("@") ? <span className={s.muVs}>vs </span> : null}
             {gameNote}
           </span>
           {(g?.out && !past) || health === "out" ? <span className={`${s.inj}`}>OUT</span> : health === "dtd" ? <span className={`${s.inj} ${s.injSoft}`}>DTD</span> : null}

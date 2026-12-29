@@ -253,6 +253,14 @@ export function teamLine(team: TeamResponseData): string {
   return [leagueName(team.league?.name ?? info?.league_name, info?.league_id), season, providerLabel(info?.provider)].filter(Boolean).join(" · ");
 }
 
+/** What stands for the alerts and the automations of a team whose sport has none yet, or null where they run. */
+export function quietTeam(team: TeamResponseData): { automation: string; alerts: string } | null {
+  const sport = sportOf(team.league_info?.sport);
+  if (sport.does.automation) return null;
+  const name = sport.name.toLowerCase();
+  return { automation: `Nothing runs by itself on a ${name} team yet.`, alerts: `No alerts about a ${name} team yet.` };
+}
+
 export interface CapabilityRow {
   key: keyof Capabilities;
   label: string;

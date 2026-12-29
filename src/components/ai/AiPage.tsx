@@ -260,8 +260,8 @@ function AiDesk({ initial, monthUsd, capUsd, model, demo = false }: { initial: A
   const sport = sportOf(demo ? null : selected.teams.find((t) => t.team_id === teamId)?.league_info?.sport);
   const refusal = current == null && !sport.does.dime ? notYet("Dime", sport) : null;
   const dimeTeam = checkins.data?.teams.find((t) => t.team_id === teamId);
-  // No timeline when the team's check-ins are off; while that is still loading, keep the split
-  const hasTimeline = !checkins.data || showsTimeline(dimeTeam);
+  // No timeline when Dime doesn't do the team's sport or its check-ins are off; while that is still loading, keep the split
+  const hasTimeline = sport.does.dime && (!checkins.data || showsTimeline(dimeTeam));
   // Without one the left pane opens only for the Notebook or the results
   const leftShown = hasTimeline || loc.view !== "timeline";
   const autopilot = autopilotLive(dimeTeam, checkins.data?.acting ?? null);
@@ -609,7 +609,7 @@ function AiDesk({ initial, monthUsd, capUsd, model, demo = false }: { initial: A
         ) : null}
       </header>
       {chatsOpen ? <ChatList conversations={conversations} loading={list.isLoading} current={current} onOpen={(id) => showChat(id)} /> : null}
-      {!hasTimeline && teamId != null ? <ScheduledStrip teamId={teamId} onOpen={(id) => showChat(id)} /> : null}
+      {!hasTimeline && teamId != null && sport.does.dime ? <ScheduledStrip teamId={teamId} onOpen={(id) => showChat(id)} /> : null}
       <div
         ref={threadEl}
         className={s.thread}

@@ -93,5 +93,5 @@ export const NFL = sportFrom(SPORT_TABLES.nfl, {
   },
   logo,
   twoYearSeason: false,
-  does: { scout: false, slate: false, stats: false, market: false, autoslot: false, weeks: false, team: false, draft: false, dime: false, terminal: false, automation: false },
+  does: { scout: false, slate: false, stats: false, market: false, autoslot: false, weeks: false, team: false, draft: false, dime: false, terminal: false, preview: false, automation: false },
 });

@@ -408,6 +408,13 @@ describe("the pool's league score", () => {
     expect(choices[0].team).toBe("Team 1 name");
   });
 
+  test("a football team's league scores no basketball player", () => {
+    const football = team(6, 100);
+    football.league_info.sport = "nfl";
+    expect(leagueChoices([football, team(1, 100)]).map((c) => c.teamId)).toEqual([1]);
+    expect(leagueChoiceFor([football], 6)).toBeNull();
+  });
+
   test("the synced league's id keys it, and its type tags it", () => {
     const league = { id: 9, name: "Cats League", scoring_type: "categories", settings_synced: true } as TeamResponseData["league"];
     const [c] = leagueChoices([team(5, 300, { league })]);

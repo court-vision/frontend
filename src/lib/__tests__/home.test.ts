@@ -31,7 +31,7 @@ import {
   untilText,
   weekCells,
 } from "../home";
-import { HOME_DEMO, HOME_DEMO_DATE, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "../home-demo";
+import { HOME_DEMO, HOME_DEMO_DATE, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup, homeDemo } from "../home-demo";
 import { etInstant } from "../local-time";
 import type { AiCheckin } from "@/types/ai";
 import type { OverviewDay, OverviewItem, TeamOverview, TeamsOverviewData } from "@/types/team-overview";
@@ -51,6 +51,11 @@ describe("untilText", () => {
     expect(untilText(48 * MIN + 20_000)).toBe("in 48 min");
     expect(untilText(125 * MIN)).toBe("in 2 h 5 min");
     expect(untilText(120 * MIN)).toBe("in 2 h");
+  });
+  test("and in days once two of them are left", () => {
+    expect(untilText(47 * 60 * MIN)).toBe("in 47 h");
+    expect(untilText(48 * 60 * MIN)).toBe("in 2 days");
+    expect(untilText(71 * 60 * MIN)).toBe("in 3 days");
   });
   test("is now inside the last minute and nothing once it has passed", () => {
     expect(untilText(30_000)).toBe("now");
@@ -478,5 +483,52 @@ describe("the move a row offers to stage in the Week desk", () => {
     expect(leadMove(ALL_SET)).toBeNull();
     expect(leadMove({ ...NEEDS_YOU, items: [item("covered", "c", null, "auto_lineup")] })).toBeNull();
     expect(leadMove({ ...NEEDS_YOU, items: [blocked(item("needs_you", "a")), item("your_call", "b")] })).toBeNull();
+  });
+});
+
+describe("a football team among them", () => {
+  const both = homeDemo("nfl");
+  const football = both.teams.find((t) => t.sport === "nfl")!;
+  const live = demoLiveMatchup(football.team_id)!;
+
+  test("the plain demo has none, and the football one adds it to the same teams", () => {
+    expect(HOME_DEMO.teams.some((t) => t.sport === "nfl")).toBe(false);
+    expect(both.teams.filter((t) => t !== football)).toEqual(HOME_DEMO.teams);
+  });
+
+  test("the strip above speaks of no sport once there are two, and counts the seats of the next lock alone", () => {
+    const plain = tapeOf(HOME_DEMO, HOME_DEMO_NOW);
+    const tape = tapeOf(both, HOME_DEMO_NOW);
+    expect([plain.words.now, tape.words.now]).toEqual(["Tonight", "Now"]);
+    // Basketball's 8:00 PM is sooner than Thursday's kickoff
+    expect([tape.nextLockAt, tape.lockSeats]).toEqual([plain.nextLockAt, plain.lockSeats]);
+    // On its own, the next kickoff locks one defense and not the players of the same clock on Monday
+    const alone = tapeOf({ ...both, teams: [football] }, HOME_DEMO_NOW);
+    expect(alone.nextLockAt).toBe(etInstant("2026-11-19", "20:15"));
+    expect([alone.lockSeats, alone.words.now]).toEqual([1, "This week"]);
+  });
+
+  test("a kickoff on a later date is still to come after the lock at the same clock", () => {
+    const after = etInstant("2026-11-19", "20:16")!;
+    expect(tipsAfterLock(football.tonight, HOME_DEMO_NOW)).toBe(false);
+    expect(tipsAfterLock(football.tonight, after)).toBe(true);
+    const monday = football.tonight!.seats.map((s) => (s.mark === "later" ? { ...s, game_time_et: "20:15", game_date: "2026-11-23" } : s));
+    expect(tipsAfterLock({ ...football.tonight!, seats: monday }, after)).toBe(true);
+  });
+
+  test("its move is looked at in Week, not staged", () => {
+    expect(football.items.length).toBeGreaterThan(0);
+    for (const i of football.items) expect(stageable(football, i)).toBe(false);
+    expect(stageable({ ...football, sport: "nba" }, football.items[0])).toBe(true);
+  });
+
+  test("seat against seat, by each player's own game: no slate is read", () => {
+    const duel = duelOf(football, live, HOME_DEMO_SLATE)!;
+    expect(duel).toEqual(duelOf(football, live, null)!);
+    const at = (name: string) => duel.rows.flatMap((r) => [r.you, r.opp]).find((c) => c?.name === name);
+    expect(at("Josh Allen")).toMatchObject({ mark: "later", tipEt: "13:00", tipDate: "2026-11-22" });
+    expect(at("Joe Burrow")).toMatchObject({ mark: "later", tipEt: "20:15", tipDate: "2026-11-23" });
+    // Atlanta's bye
+    expect(at("Bijan Robinson")).toMatchObject({ mark: "idle", tipEt: null });
   });
 });

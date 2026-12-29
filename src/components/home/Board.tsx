@@ -413,7 +413,7 @@ function TeamRow({ team, demo, guest, picked, last, now, tz, games, doors, onPic
             </span>
           ) : null}
         </div>
-        {/* A matchup of one lineup day has no days to tell apart: its line goes to the next */}
+        {/* A matchup of one lineup day has no days to tell apart: its line stays empty, under the rest */}
         {cells.length !== 1 ? (
           <div className={s.ln}>
             <span id={`home-week-${team.team_id}`} className={s.wk}>
@@ -428,6 +428,7 @@ function TeamRow({ team, demo, guest, picked, last, now, tz, games, doors, onPic
         <div className={`${s.ln} ${s.m}`}>
           <span className={s.el}>{m ? `vs ${m.opponent_name}` : ""}</span>
         </div>
+        {cells.length === 1 ? <div className={s.ln} /> : null}
       </div>
 
       <div className={`${s.col} ${s.colStatus}`}>

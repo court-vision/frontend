@@ -48,7 +48,7 @@ const YAHOO_CAPS: Capabilities = {
 };
 
 /** What a football team can do here for now: be read. */
-const FOOTBALL_CAPS: Capabilities = { ...ESPN_CAPS, draft_import: false, draft_sync: false, lineup_write: false, transactions: false, write_scope: false };
+const FOOTBALL_CAPS: Capabilities = { ...ESPN_CAPS, draft_import: false, draft_sync: false, lineup_write: false, transactions: false, daily_lineups: false };
 
 /** What an ESPN team of each sport can do in the demo. */
 export const DEMO_CAPS: Record<SportKey, Capabilities> = { nba: ESPN_CAPS, nfl: FOOTBALL_CAPS };
@@ -95,6 +95,7 @@ export const DEMO_LEAGUES: Record<SportKey, LeagueSummary> = {
   nfl: {
     ...SUNDAY_RUN,
     sport: "nfl",
+    season: 2026,
     point_weights: { pass_yds: 0.04, pass_td: 4, pass_int: -2, rush_yds: 0.1, rush_td: 6, rec: 1, rec_yds: 0.1, rec_td: 6, fum_lost: -2 },
   },
 };

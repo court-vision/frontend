@@ -96,10 +96,10 @@ export function ago(iso: string | null | undefined, now: number): string {
 }
 
 /** A team among others that open, with nothing of its own to set: its name, why, and its league. */
-export function StillTeam({ team, why }: { team: TeamResponseData; why: string }) {
+export function QuietTeam({ team, why }: { team: TeamResponseData; why: string }) {
   return (
     <div className={s.pilot}>
-      <div className={s.autoHead} data-still="">
+      <div className={s.autoHead} data-quiet="">
         <span className={s.itemBody}>
           <span className={s.itemName}>
             <span>{teamName(team)}</span>
