@@ -8,6 +8,8 @@ export type { BoxScore, Coverage, Sport, SportWords, StatColumn } from "./base";
 
 export const SPORTS: Readonly<Record<SportKey, Sport>> = { nba: NBA, nfl: NFL };
 
+export const SPORT_KEYS = Object.keys(SPORTS) as SportKey[];
+
 /** A league's sport by the word on it. What says none was saved before there were two: basketball. */
 export const sportOf = (key: string | null | undefined): Sport => SPORTS[key as SportKey] ?? NBA;
 

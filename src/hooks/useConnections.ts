@@ -9,6 +9,7 @@ import {
   verifyConnection,
 } from "@/lib/generated/calls";
 import { teamsKeys } from "@/hooks/useTeams";
+import { SPORT_KEYS } from "@/lib/sports";
 import type { EspnConnectRequest } from "@/types/connections";
 
 // Keyed by the Clerk user too: the QueryClient outlives a sign-out that keeps
@@ -40,7 +41,8 @@ export function useEspnAccountTeamsQuery(connectionId: number | null) {
 
   return useQuery({
     queryKey: connectionKeys.espnTeams(userId, connectionId ?? 0),
-    queryFn: () => espnAccountTeams({ getToken, path: { connection_id: connectionId! } }, []),
+    // Of every sport a team can be added of here
+    queryFn: () => espnAccountTeams({ getToken, path: { connection_id: connectionId! }, query: { sports: SPORT_KEYS } }, []),
     enabled: connectionId !== null && isSignedIn === true,
     staleTime: 1000 * 60 * 2,
     // The picker renders its own error state

@@ -204,8 +204,8 @@ export const connectEspn = /* @__PURE__ */ caller("POST /v1/internal/connections
 export const deleteConnection = /* @__PURE__ */ caller("DELETE /v1/internal/connections/{connection_id}");
 
 /**
- * The fantasy basketball teams on a connected ESPN account, as ESPN lists them, each marked with the
- * Court Vision team already tracking it.
+ * The fantasy teams on a connected ESPN account, as ESPN lists them, each marked with the Court Vision
+ * team already tracking it.
  */
 export const espnAccountTeams = /* @__PURE__ */ caller("GET /v1/internal/connections/{connection_id}/espn/teams");
 

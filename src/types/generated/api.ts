@@ -9100,14 +9100,20 @@ export interface routes {
     answers: ProviderConnectionDeleteResp;
   };
   /**
-   * The fantasy basketball teams on a connected ESPN account, as ESPN lists them, each marked with the
-   * Court Vision team already tracking it.
+   * The fantasy teams on a connected ESPN account, as ESPN lists them, each marked with the Court
+   * Vision team already tracking it.
    */
   "GET /v1/internal/connections/{connection_id}/espn/teams": {
     path: {
       connection_id: number;
     };
-    query: undefined;
+    query: {
+      /**
+       * Whose teams to list: a page names the sports it can add a team of. Left out, it reads as
+       * ["nba"].
+       */
+      sports?: ("nba" | "nfl")[];
+    };
     security: "HTTPBearer";
     takes: undefined;
     answers: EspnAccountTeamsResp;
