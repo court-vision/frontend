@@ -19,7 +19,7 @@ import {
   usableConnections,
   type AddStep,
 } from "@/lib/account";
-import { SPORTS, type SportKey } from "@/lib/sports";
+import { OPEN_SPORTS, type SportKey } from "@/lib/sports";
 import type { ProviderConnection } from "@/types/connections";
 import type { FantasyProvider, LeagueInfoRequest, ScoringPreview } from "@/types/team";
 import type { YahooLeague } from "@/types/yahoo";
@@ -456,13 +456,15 @@ export function AddTeamTray({ open, onOpenChange, model, start, returnTo, onAdde
               </div>
             ) : flow.provider === "espn" ? (
               <div className={s.trayStack}>
-                <div className={s.miniRail} role="group" aria-label="Sport" style={{ alignSelf: "flex-start" }}>
-                  {Object.values(SPORTS).map((of) => (
-                    <button key={of.key} type="button" className={`${s.miniSeg} ${sport === of.key ? s.miniSegOn : ""}`} aria-pressed={sport === of.key} onClick={() => pickSport(of.key)}>
-                      {of.name}
-                    </button>
-                  ))}
-                </div>
+                {OPEN_SPORTS.length > 1 ? (
+                  <div className={s.miniRail} role="group" aria-label="Sport" style={{ alignSelf: "flex-start" }}>
+                    {OPEN_SPORTS.map((of) => (
+                      <button key={of.key} type="button" className={`${s.miniSeg} ${sport === of.key ? s.miniSegOn : ""}`} aria-pressed={sport === of.key} onClick={() => pickSport(of.key)}>
+                        {of.name}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
                 <div className={s.form}>
                   <label className={s.field}>
                     <span className={s.fieldLabel}>League id</span>

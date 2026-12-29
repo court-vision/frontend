@@ -8,7 +8,23 @@ export type { BoxScore, Coverage, Sport, SportWords, StatColumn } from "./base";
 
 export const SPORTS: Readonly<Record<SportKey, Sport>> = { nba: NBA, nfl: NFL };
 
-export const SPORT_KEYS = Object.keys(SPORTS) as SportKey[];
+/**
+ * The sports users see. One that isn't here is in the code and nowhere on screen: no team of it can be added,
+ * a saved one is left out of every list, its demo opens basketball's, and nothing names it. Turning a sport on
+ * is adding it here. To look at one before then, run the site with NEXT_PUBLIC_OPEN_SPORTS=nfl.
+ */
+const OPEN: readonly SportKey[] = ["nba"];
+
+/** The open sports in the order of `SPORTS`, with those `also` names ("nfl,mlb"). */
+export function openSports(also: string | undefined): Sport[] {
+  const keys = new Set<string>([...OPEN, ...(also ?? "").split(",").map((key) => key.trim())]);
+  return Object.values(SPORTS).filter((sport) => keys.has(sport.key));
+}
+
+export const OPEN_SPORTS: readonly Sport[] = openSports(process.env.NEXT_PUBLIC_OPEN_SPORTS);
+
+/** Whether users see the sport a league is of. One this build has never heard of is not open. */
+export const isOpen = (key: string | null | undefined): boolean => !key || OPEN_SPORTS.some((sport) => sport.key === key);
 
 /** A league's sport by the word on it. What says none was saved before there were two: basketball. */
 export const sportOf = (key: string | null | undefined): Sport => (key != null && Object.hasOwn(SPORTS, key) ? SPORTS[key as SportKey] : NBA);
@@ -19,10 +35,8 @@ export function leagueTag(key: string | null | undefined): string | null {
   return sport === NBA ? null : sport.league;
 }
 
-/** "basketball or football": every sport a team can be of. */
-export const SPORT_NAMES = Object.values(SPORTS)
-  .map((s) => s.name.toLowerCase())
-  .join(" or ");
+/** "basketball", or "basketball or football": every sport a team can be of. */
+export const SPORT_NAMES = OPEN_SPORTS.map((s) => s.name.toLowerCase()).join(" or ");
 
 /** What a desk says of a team whose sport it doesn't do: "The Team desk does basketball for now. Football comes later." */
 export const notYet = (who: string, sport: Sport): string => `${who} does basketball for now. ${sport.name} comes later.`;

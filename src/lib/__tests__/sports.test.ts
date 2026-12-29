@@ -5,7 +5,7 @@ import type { StatLine } from "@/types/week-desk";
 import { statLabel } from "../category-format";
 import { demoSport } from "../demo-team";
 import { SPORT_TABLES, type SportKey } from "../generated/sports";
-import { leagueTag, notYet, SPORT_NAMES, sportOf, SPORTS, wordsOf } from "../sports";
+import { isOpen, leagueTag, notYet, OPEN_SPORTS, openSports, SPORT_NAMES, sportOf, SPORTS, wordsOf } from "../sports";
 import { sayLine } from "../sports/nfl";
 
 const { nba, nfl } = SPORTS;
@@ -27,7 +27,20 @@ describe("a league's sport", () => {
 
   test("what a desk says of a sport it doesn't do", () => {
     expect(notYet("The Team desk", nfl)).toBe("The Team desk does basketball for now. Football comes later.");
-    expect(SPORT_NAMES).toBe("basketball or football");
+  });
+});
+
+describe("the sports users see", () => {
+  test("basketball alone, until another is opened", () => {
+    expect(OPEN_SPORTS).toEqual([nba]);
+    expect(SPORT_NAMES).toBe("basketball");
+    expect([isOpen("nba"), isOpen(null), isOpen("nfl"), isOpen("mlb")]).toEqual([true, true, false, false]);
+  });
+
+  test("a site can be run with one that isn't open yet, and with none we don't know", () => {
+    expect(openSports(undefined)).toEqual([nba]);
+    expect(openSports("nfl")).toEqual([nba, nfl]);
+    expect(openSports(" nfl , mlb,toString")).toEqual([nba, nfl]);
   });
 });
 
@@ -98,8 +111,11 @@ describe("the pictures", () => {
 });
 
 describe("the demo's sport", () => {
-  test("a page's ?demo names it, and its links keep it", () => {
-    expect([demoSport(undefined), demoSport(""), demoSport("1"), demoSport("nfl"), demoSport(["nfl", "nfl"]), demoSport("toString")]).toEqual([null, "nba", "nba", "nfl", "nfl", "nba"]);
+  test("a page's ?demo names it, and one that isn't open is basketball's", () => {
+    expect([demoSport(undefined), demoSport(""), demoSport("1"), demoSport("nba"), demoSport("nfl"), demoSport(["nfl", "nfl"]), demoSport("toString")]).toEqual([null, "nba", "nba", "nba", "nba", "nba", "nba"]);
+  });
+
+  test("the desks' links keep it", () => {
     expect([deskHref("/week", null), deskHref("/week", true), deskHref("/week", "nba"), deskHref("/week", "nfl")]).toEqual(["/week", "/week?demo", "/week?demo", "/week?demo=nfl"]);
   });
 });

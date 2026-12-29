@@ -32,7 +32,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePlayerSearchQuery } from "@/hooks/useScout";
 import { useTeamsQuery } from "@/hooks/useTeams";
 import { leagueName, teamName, teamTag } from "@/lib/account";
-import { sportOf } from "@/lib/sports";
+import { demoSport } from "@/lib/demo-team";
 import { groupMatches, type PaletteGroup } from "@/lib/palette";
 import { directoryMatches, focusToSearch, LENSES, matchTeams, type Lens } from "@/lib/scout";
 import { useUIStore } from "@/stores/useUIStore";
@@ -143,7 +143,7 @@ function PaletteBody({ close }: { close: () => void }) {
   // The body mounts on open, in the browser: the demo flag is read off the URL once, as the bar's links use it.
   const [demo] = useState(() => {
     const search = new URLSearchParams(window.location.search);
-    return isDeskDemo(window.location.pathname, search) && sportOf(search.get("demo")).key;
+    return isDeskDemo(window.location.pathname, search) && demoSport(search.get("demo"));
   });
   const { isSignedIn } = useAuth();
   const { signOut } = useClerk();

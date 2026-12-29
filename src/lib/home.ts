@@ -6,7 +6,7 @@
  */
 import { etInstant } from "@/lib/local-time";
 import { gameState, type GameState } from "@/lib/scout";
-import { sportOf, wordsOf, type SportWords } from "@/lib/sports";
+import { isOpen, sportOf, wordsOf, type SportWords } from "@/lib/sports";
 import type { AiCheckin } from "@/types/ai";
 import type { GamesOnDateData } from "@/types/games";
 import type { LiveMatchupData, LiveMatchupPlayer } from "@/types/matchup";
@@ -420,6 +420,15 @@ export function nextInTier(tier: TierCount, teams: readonly TeamOverview[], pick
 /** "covered by Auto-lineup", "covered by the late-scratch swap": which automation is set to make a move. */
 export function coveredWords(by: CoveredBy | null | undefined): string {
   return by ? `covered by ${COVER_WORD[by].replace(/^The /, "the ")}` : "covered for you";
+}
+
+// ---- the sports that are open
+
+/** The overview without the teams of a sport that isn't open: they are on no desk (`lib/sports`). */
+export function ofOpenSports(data: TeamsOverviewData): TeamsOverviewData {
+  const teams = data.teams.filter((t) => isOpen(t.sport));
+  if (teams.length === data.teams.length) return data;
+  return { ...data, teams, counts: Object.fromEntries(Object.keys(data.counts).map((state) => [state, teams.filter((t) => t.state === state).length])) };
 }
 
 // ---- when to read again

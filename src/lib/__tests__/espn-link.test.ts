@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readEspnLink } from "../espn-link";
+import { openSports } from "../sports";
 
 describe("readEspnLink", () => {
   test("a team's page names the league and the team", () => {
@@ -36,12 +37,19 @@ describe("readEspnLink", () => {
     }
   });
 
-  test("a football team and a Yahoo team say an account opens them", () => {
-    expect(readEspnLink("https://fantasy.espn.com/football/team?leagueId=1&teamId=2")).toEqual({ ok: false, why: expect.stringContaining("football"), account: true });
+  test("a Yahoo team says an account opens it", () => {
     expect(readEspnLink("https://basketball.fantasysports.yahoo.com/nba/12345/3")).toEqual({ ok: false, why: expect.stringContaining("Yahoo"), account: true });
   });
 
-  test("a league of a sport nobody plays here says which ones are", () => {
-    expect(readEspnLink("https://fantasy.espn.com/baseball/team?leagueId=1&teamId=2")).toEqual({ ok: false, why: "Court Vision plays basketball or football, and that league is neither." });
+  test("a league of another sport says which one is played here", () => {
+    for (const page of ["football", "baseball", "hockey", "womens-basketball"]) {
+      expect(readEspnLink(`https://fantasy.espn.com/${page}/team?leagueId=1&teamId=2`)).toEqual({ ok: false, why: "That league isn't NBA basketball, the only game Court Vision plays." });
+    }
+  });
+
+  test("once football is open, its team says an account opens it", () => {
+    const open = openSports("nfl");
+    expect(readEspnLink("https://fantasy.espn.com/football/team?leagueId=1&teamId=2", open)).toEqual({ ok: false, why: "A football team needs an account for now.", account: true });
+    expect(readEspnLink("https://fantasy.espn.com/baseball/team?leagueId=1&teamId=2", open)).toEqual({ ok: false, why: "That league isn't NBA basketball or NFL football, the only games Court Vision plays." });
   });
 });

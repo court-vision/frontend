@@ -58,7 +58,7 @@ export interface AccountInitial {
   add: boolean;
 }
 
-/** `demo`: the sport the demo was opened on, which its links keep (the sample account has teams of both), or null for the account's own. */
+/** `demo`: the sport the demo was opened on, which its links keep, or null for the account's own. */
 export function AccountPage({ demo, initial }: { demo: SportKey | null; initial: AccountInitial }) {
   return demo ? <DemoAccount sport={demo} initial={initial} /> : <LiveAccount initial={initial} />;
 }

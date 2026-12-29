@@ -16,6 +16,7 @@ import {
   moreItems,
   nextInTier,
   nextNeeding,
+  ofOpenSports,
   overviewPollMs,
   rowHead,
   seatParts,
@@ -494,6 +495,11 @@ describe("a football team among them", () => {
   test("the plain demo has none, and the football one adds it to the same teams", () => {
     expect(HOME_DEMO.teams.some((t) => t.sport === "nfl")).toBe(false);
     expect(both.teams.filter((t) => t !== football)).toEqual(HOME_DEMO.teams);
+  });
+
+  test("none of it reaches a desk while football isn't open, not even in the counts", () => {
+    expect(ofOpenSports(both)).toEqual(HOME_DEMO);
+    expect(ofOpenSports(HOME_DEMO)).toBe(HOME_DEMO);
   });
 
   test("the strip above speaks of no sport once there are two, and counts the seats of the next lock alone", () => {
