@@ -36,6 +36,12 @@ describe("timingOf", () => {
     });
   });
 
+  test("the route goes back in the api's own words", () => {
+    const route = "a1b2 GET /v1/internal/teams/{team_id}/lineup";
+    const told = [...entry().serverTiming, { name: "route", duration: 0, description: route }];
+    expect(timingOf(entry({ serverTiming: told }), API)?.route).toBe(route);
+  });
+
   test("a new connection's DNS, TCP and TLS are its setup, not its queue", () => {
     const timing = timingOf(
       entry({ domainLookupStart: 101, connectEnd: 161.25, requestStart: 162, responseEnd: 260 }),
