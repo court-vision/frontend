@@ -37,7 +37,7 @@ import { MarketPane, marketSummary, type MarketMode } from "./Market";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Tray, type TrayDay } from "./Tray";
 import { TodayStrip, type TodayRow } from "./TodayStrip";
-import { HOME_DESK, WEEK_DESK } from "@/components/desk/routes";
+import { deskHref, HOME_DESK, WEEK_DESK } from "@/components/desk/routes";
 import { SignedOut } from "@/components/guest/SignedOut";
 import { afterSend, arrivalOf, leavesTrip, type BroughtMove } from "@/lib/week-trip";
 import { useWeekStage } from "@/stores/useWeekStage";
@@ -992,8 +992,8 @@ export function WeekTerminal({
     const next = afterSend(trip, sent, sent.empty);
     if (next === "wait") return;
     setTrip(null);
-    if (next === "home") router.push(data.demo ? `${HOME_DESK}?demo` : HOME_DESK);
-  }, [sent, trip, router, data.demo]);
+    if (next === "home") router.push(deskHref(HOME_DESK, data.demo && sport.key));
+  }, [sent, trip, router, data.demo, sport.key]);
   const trayDays = useMemo<TrayDay[]>(() => {
     if (!answer || !source) return [];
     return answer.tray.flatMap((c) => {
@@ -1908,7 +1908,7 @@ export function WeekTerminal({
         }
         weeks={data.weeks}
         liveGames={liveMine}
-        demo={data.demo}
+        demo={data.demo ? sport.key : null}
         onRefresh={rereads ? data.refetch : null}
         container={root}
       />

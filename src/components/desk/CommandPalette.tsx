@@ -32,12 +32,13 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePlayerSearchQuery } from "@/hooks/useScout";
 import { useTeamsQuery } from "@/hooks/useTeams";
 import { leagueName, teamName, teamTag } from "@/lib/account";
+import { sportOf } from "@/lib/sports";
 import { groupMatches, type PaletteGroup } from "@/lib/palette";
 import { directoryMatches, focusToSearch, LENSES, matchTeams, type Lens } from "@/lib/scout";
 import { useUIStore } from "@/stores/useUIStore";
 import { Headshot } from "./Headshot";
 import { TeamLogo } from "./TeamLogo";
-import { ACCOUNT_DESK, ALL_DESKS, isDeskDemo, SCOUT_DESK, WEEK_DESK, type DeskId } from "./routes";
+import { ACCOUNT_DESK, ALL_DESKS, deskHref, isDeskDemo, SCOUT_DESK, WEEK_DESK, type DeskId } from "./routes";
 import { DESK_THEMES, themePair } from "./themes";
 import { useDeskTheme } from "./useDeskTheme";
 import { usePalette, type PaletteCommand } from "./usePalette";
@@ -140,7 +141,10 @@ function PaletteBody({ close }: { close: () => void }) {
   const router = useRouter();
   const pathname = usePathname();
   // The body mounts on open, in the browser: the demo flag is read off the URL once, as the bar's links use it.
-  const [demo] = useState(() => isDeskDemo(window.location.pathname, new URLSearchParams(window.location.search)));
+  const [demo] = useState(() => {
+    const search = new URLSearchParams(window.location.search);
+    return isDeskDemo(window.location.pathname, search) && sportOf(search.get("demo")).key;
+  });
   const { isSignedIn } = useAuth();
   const { signOut } = useClerk();
   const theme = useDeskTheme((s) => s.theme);
@@ -161,13 +165,12 @@ function PaletteBody({ close }: { close: () => void }) {
 
   const commands = useMemo<PaletteCommand[]>(() => {
     const here = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
-    const deskHref = (href: string) => (demo ? `${href}?demo` : href);
     const go = (href: string) => () => router.push(href);
     const out: PaletteCommand[] = Object.values(deskCommands).flat();
 
     for (const d of ALL_DESKS) {
       const Icon = DESK_ICONS[d.id];
-      out.push({ id: `desk-${d.id}`, label: d.label, note: d.note, icon: <Icon size={14} />, group: "Desks", keywords: d.keywords, on: here(d.href), run: go(deskHref(d.href)) });
+      out.push({ id: `desk-${d.id}`, label: d.label, note: d.note, icon: <Icon size={14} />, group: "Desks", keywords: d.keywords, on: here(d.href), run: go(deskHref(d.href, demo)) });
     }
     for (const l of LENSES) {
       const Icon = LENS_ICONS[l.id];

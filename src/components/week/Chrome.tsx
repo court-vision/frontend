@@ -12,7 +12,7 @@ import { TeamSwitch } from "@/components/desk/TeamSwitch";
 import { AutopilotMark } from "@/components/desk/AutopilotMark";
 import { useGameTime, useSport } from "@/components/desk/useSport";
 import type { LineupMode, MatchupAdds, WeekDay, WeekGrid } from "@/types/week-desk";
-import type { Coverage } from "@/lib/sports";
+import type { Coverage, SportKey } from "@/lib/sports";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { useDataUpdatedAt } from "@/hooks/useDataUpdatedAt";
 import { addsSummary } from "@/lib/matchup-adds";
@@ -43,7 +43,8 @@ interface BarProps {
   /** The week picker (ESPN teams): the label becomes its button. Without it the label is plain. */
   weeks: WeekPickerModel | null;
   liveGames: number;
-  demo: boolean;
+  /** The sport whose made-up week is shown, which the desks' links keep; null for a team's own. */
+  demo: SportKey | null;
   /** Null: nothing on screen that could have moved. */
   onRefresh: Reread | null;
   container: HTMLElement | null;
@@ -68,11 +69,11 @@ export function Bar({ teams, teamId, onTeam, onAdd, notice, autopilot = false, w
               {liveGames} live
             </span>
           ) : null}
-          {autopilot ? <AutopilotMark team={teams.find((t) => t.id === teamId)?.name} teamId={teamId} demo={demo} /> : null}
+          {autopilot ? <AutopilotMark team={teams.find((t) => t.id === teamId)?.name} teamId={teamId} demo={!!demo} /> : null}
         </>
       }
     >
-      <TeamSwitch teams={teams} teamId={teamId} onTeam={onTeam} onAdd={onAdd} demo={demo} container={container} />
+      <TeamSwitch teams={teams} teamId={teamId} onTeam={onTeam} onAdd={onAdd} demo={!!demo} container={container} />
       {weeks ? (
         <WeekPicker label={week} model={weeks} container={container} />
       ) : week ? (
