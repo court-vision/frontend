@@ -10,4 +10,4 @@ export const DEMO_TEAMS = {
 } as const satisfies Record<SportKey, { id: number; name: string; tag: string }>;
 
 /** The sport of a desk page's `?demo` (basketball's when it names none), or null off the demo. */
-export const demoSport = (flag: string | string[] | null | undefined): SportKey | null => (flag == null ? null : sportOf(String(flag)).key);
+export const demoSport = (flag: string | string[] | null | undefined): SportKey | null => (flag == null ? null : sportOf([flag].flat()[0]).key);

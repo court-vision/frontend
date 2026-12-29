@@ -484,9 +484,13 @@ function upsertTeamPrefs(list: NotificationTeamPreference[], teamId: number, pat
   return found ? list.map((p) => (p.team_id === teamId ? { ...p, ...write, has_override: true } : p)) : [...list, { ...blank, ...write }];
 }
 
+/** The team a request names: ESPN numbers each sport's leagues apart, so the sport is part of it. */
+const sameTeam = (body: LeagueInfoRequest, of: { sport?: string | null; league_id: number; team_name: string }): boolean =>
+  of.league_id === body.league_id && of.team_name === body.team_name && sportOf(of.sport) === sportOf(body.sport);
+
 /** A connected ESPN account's teams, with one of them now tracked. */
-function trackOnAccount(list: EspnAccountTeam[], leagueId: number, teamName: string, teamId: number): EspnAccountTeam[] {
-  return list.map((t) => (t.league_id === leagueId && t.team_name === teamName ? { ...t, tracked_team_id: teamId } : t));
+function trackOnAccount(list: EspnAccountTeam[], body: LeagueInfoRequest, teamId: number): EspnAccountTeam[] {
+  return list.map((t) => (sameTeam(body, t) ? { ...t, tracked_team_id: teamId } : t));
 }
 
 function demoTeam(id: number, body: LeagueInfoRequest, connectionId: number | null): TeamResponseData {
@@ -538,7 +542,7 @@ export function useDemoAddTeam(): AddTeamModel {
   const addTeam = useCallback(async (body: LeagueInfoRequest) => {
     await wait(500);
     const s = useDemoStore.getState();
-    const dup = s.teams.find((t) => t.league_info.league_id === body.league_id && t.league_info.team_name === body.team_name);
+    const dup = s.teams.find((t) => sameTeam(body, t.league_info));
     if (dup) return { teamId: dup.team_id };
     if (body.provider !== "yahoo" && body.espn_connection_id == null && !body.espn_s2 && body.team_name.toLowerCase().includes("private")) {
       throw new Error("This ESPN league is private and no credentials were sent — connect the ESPN account first (demo)");
@@ -551,7 +555,7 @@ export function useDemoAddTeam(): AddTeamModel {
       nextTeamId: s.nextTeamId + 1,
       selectedTeamId: team.team_id,
       connections: s.connections.map((c) => (c.id === connectionId ? { ...c, teams: [...c.teams, row] } : c)),
-      accountTeams: connectionId === 1 ? trackOnAccount(s.accountTeams, body.league_id, body.team_name, team.team_id) : s.accountTeams,
+      accountTeams: connectionId === 1 ? trackOnAccount(s.accountTeams, body, team.team_id) : s.accountTeams,
       teamPrefs: [...s.teamPrefs, { team_id: team.team_id, has_override: false, lineup_alerts_enabled: null, alert_minutes_before: null, auto_lineup_enabled: null, late_scratch_level: null, daily_actions_level: null, email: null, channels: null }],
     });
     toast.success(`${body.team_name} added (demo)`);

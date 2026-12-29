@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { LayoutList } from "lucide-react";
 import { toast } from "sonner";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
+import { deskHref } from "@/components/desk/routes";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { autopilotLive, prefsTable, tableLine } from "@/lib/ai-autonomy";
 import { accountChannel, alertKinds, alertsGlance, channelsLine } from "@/lib/alert-channels";
@@ -25,6 +26,7 @@ import {
   type IssueTarget,
   type YahooReturn,
 } from "@/lib/account";
+import type { SportKey } from "@/lib/sports";
 import { yahooConnectErrorMessage } from "@/lib/yahoo-connect";
 import { AccountSheet } from "./AccountSheet";
 import { AddTeamTray, type AddStart } from "./AddTeamTray";
@@ -56,19 +58,20 @@ export interface AccountInitial {
   add: boolean;
 }
 
-export function AccountPage({ demo, initial }: { demo: boolean; initial: AccountInitial }) {
-  return demo ? <DemoAccount initial={initial} /> : <LiveAccount initial={initial} />;
+/** `demo`: the sport the demo was opened on, which its links keep (the sample account has teams of both), or null for the account's own. */
+export function AccountPage({ demo, initial }: { demo: SportKey | null; initial: AccountInitial }) {
+  return demo ? <DemoAccount sport={demo} initial={initial} /> : <LiveAccount initial={initial} />;
 }
 
 function LiveAccount({ initial }: { initial: AccountInitial }) {
   return <AccountDesk model={useLiveAccount()} initial={initial} />;
 }
 
-function DemoAccount({ initial }: { initial: AccountInitial }) {
-  return <AccountDesk model={useDemoAccount()} initial={initial} />;
+function DemoAccount({ sport, initial }: { sport: SportKey; initial: AccountInitial }) {
+  return <AccountDesk model={useDemoAccount()} sample={sport} initial={initial} />;
 }
 
-function AccountDesk({ model, initial }: { model: AccountModel; initial: AccountInitial }) {
+function AccountDesk({ model, sample = null, initial }: { model: AccountModel; sample?: SportKey | null; initial: AccountInitial }) {
   const pathname = usePathname();
   const demo = model.demo;
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
@@ -97,15 +100,13 @@ function AccountDesk({ model, initial }: { model: AccountModel; initial: Account
 
   const sync = useCallback(
     (next: AccountFocus, mode: "push" | "replace") => {
-      const q = new URLSearchParams(focusToSearch(next));
-      if (demo) q.set("demo", "");
-      const qs = q.toString().replace(/=(&|$)/g, "$1");
+      const qs = [new URLSearchParams(focusToSearch(next)).toString(), deskHref("", sample).slice(1)].filter(Boolean).join("&");
       const url = `${pathname}${qs ? `?${qs}` : ""}`;
       if (`${window.location.pathname}${window.location.search}` === url) return;
       if (mode === "push") window.history.pushState(null, "", url);
       else window.history.replaceState(null, "", url);
     },
-    [pathname, demo]
+    [pathname, sample]
   );
 
   const open = useCallback(
@@ -321,7 +322,7 @@ function AccountDesk({ model, initial }: { model: AccountModel; initial: Account
 
   return (
     <div ref={setRoot} className={dk.desk}>
-      <DeskBar desk="account" demo={demo}>
+      <DeskBar desk="account" demo={sample}>
         <button type="button" className={`${dk.iconBtn} ${s.listToggle}`} aria-label={pane === "list" ? "Show the page" : "Show the list"} onClick={() => setPane((p) => (p === "list" ? "sheet" : "list"))}>
           <LayoutList size={14} />
         </button>

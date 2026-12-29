@@ -11,7 +11,7 @@ export const SPORTS: Readonly<Record<SportKey, Sport>> = { nba: NBA, nfl: NFL };
 export const SPORT_KEYS = Object.keys(SPORTS) as SportKey[];
 
 /** A league's sport by the word on it. What says none was saved before there were two: basketball. */
-export const sportOf = (key: string | null | undefined): Sport => SPORTS[key as SportKey] ?? NBA;
+export const sportOf = (key: string | null | undefined): Sport => (key != null && Object.hasOwn(SPORTS, key) ? SPORTS[key as SportKey] : NBA);
 
 /** The sport's league, for what stands for a team among others ("NFL"). Basketball, which most teams are, goes without saying. */
 export function leagueTag(key: string | null | undefined): string | null {

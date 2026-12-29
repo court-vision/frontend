@@ -803,8 +803,8 @@ export function Board({ data, picked, lasts, now, tz, demo, guest, games, doors,
         <Link href={addHref} className={s.cardAdd}>
           <span className={dk.mono}>+</span> {guest ? "Make an account to add a team" : "Add a team"}
         </Link>
-        <Credit sports={data.teams.map((t) => t.sport)} under />
       </div>
+      <Credit sports={data.teams.map((t) => t.sport)} under />
     </section>
   );
 }

@@ -362,7 +362,9 @@ export function WeekTerminal({
   );
 
   // ---- the market: free agents ranked by what they add to this week ----
-  const [marketOpen, setMarketOpen] = useState(initialMarket != null);
+  const [marketAsked, setMarketOpen] = useState(initialMarket != null);
+  // The address can ask for it (`?market`), whatever the team's sport.
+  const marketOpen = marketAsked && does.market;
   // Closing the market lets go of any hover; a free agent picked in it is staged in the tray and stays.
   const closeMarket = useCallback(() => {
     setMarketOpen(false);
@@ -379,10 +381,10 @@ export function WeekTerminal({
   const [poolWanted, setPoolWanted] = useState(false);
   const wantPool = useCallback(() => setPoolWanted(true), []);
   const weekAsk = useMemo<WeekMarketAsk | null>(
-    () => ((marketOpen && marketMode !== "day") || (poolWanted && !link.pool) ? { ask: "week" } : null),
+    () => ((marketOpen && marketMode !== "day") || (poolWanted && does.market && !link.pool) ? { ask: "week" } : null),
     // `agents` moves on when the pool is in
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [marketOpen, marketMode, poolWanted, link, agents]
+    [marketOpen, marketMode, poolWanted, does.market, link, agents]
   );
   const dayAsk = useMemo<WeekMarketAsk | null>(
     () => (marketOpen && marketMode === "day" && searchDay != null ? { ask: "day", day: searchDay } : null),

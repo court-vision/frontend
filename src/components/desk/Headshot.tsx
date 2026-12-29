@@ -14,7 +14,7 @@ import dk from "@/components/desk/desk.module.css";
  * steps down a little so the hat clears the edge above.
  */
 export function Headshot({ nbaId, name, size = 30, hat = false }: { nbaId: number | null | undefined; name: string; size?: number; hat?: boolean }) {
-  const [failed, setFailed] = useState<number | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const img = useRef<HTMLImageElement>(null);
   const hatted = useChristmas() && hat;
   const sport = useSport();
@@ -23,8 +23,8 @@ export function Headshot({ nbaId, name, size = 30, hat = false }: { nbaId: numbe
   // An image that failed before hydration never fires React's onError.
   useEffect(() => {
     const el = img.current;
-    if (el && el.complete && el.naturalWidth === 0 && nbaId != null) setFailed(nbaId);
-  }, [nbaId]);
+    if (el && el.complete && el.naturalWidth === 0 && src) setFailed(src);
+  }, [src]);
 
   const initials = name
     .split(" ")
@@ -34,7 +34,7 @@ export function Headshot({ nbaId, name, size = 30, hat = false }: { nbaId: numbe
     .join("");
   const face = (
     <span className={dk.face} style={{ width: size, height: size }} data-face aria-hidden>
-      {nbaId != null && src && failed !== nbaId ? (
+      {nbaId != null && src && failed !== src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           ref={img}
@@ -43,7 +43,7 @@ export function Headshot({ nbaId, name, size = 30, hat = false }: { nbaId: numbe
           loading="lazy"
           decoding="async"
           draggable={false}
-          onError={() => setFailed(nbaId)}
+          onError={() => setFailed(src)}
         />
       ) : (
         <span className={dk.faceInitials}>{initials}</span>

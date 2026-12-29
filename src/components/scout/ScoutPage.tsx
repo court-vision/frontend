@@ -18,6 +18,7 @@ import { useUIStore } from "@/stores/useUIStore";
 import { userMessage } from "@/lib/api-error";
 import { DEFAULT_9CAT } from "@/lib/category-format";
 import { LENSES, dayName, flipNeighbours, flipTarget, focusFromSearch, focusKey, focusToSearch, leagueChoiceFor, leagueChoices, lensInfo, lensOf, nextLens, nextWindow, poolScore, sameFocus, scoredBy, teamInfo, windowLabel, type Focus, type Window } from "@/lib/scout";
+import { notYet, sportOf } from "@/lib/sports";
 import type { RankingsParams } from "@/types/rankings";
 import { Bench } from "./Bench";
 import { BoardSheet } from "./BoardSheet";
@@ -128,7 +129,9 @@ export function ScoutPage({ initialFocus }: { initialFocus: Focus | null }) {
       ? "Sign in to score the pool by your league."
       : teamsQuery.error
         ? "Couldn't load your teams."
-        : "Add a team to score the pool by its league.";
+        : teams.length
+          ? notYet("Scout", sportOf(teams[0].league_info?.sport))
+          : "Add a team to score the pool by its league.";
 
   // The pool: every ranked player, scored the way the rankings board says.
   // A league decides its own format, so the format stays out of its params (and its cache key).

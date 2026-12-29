@@ -99,7 +99,7 @@ describe("the pictures", () => {
 
 describe("the demo's sport", () => {
   test("a page's ?demo names it, and its links keep it", () => {
-    expect([demoSport(undefined), demoSport(""), demoSport("1"), demoSport("nfl")]).toEqual([null, "nba", "nba", "nfl"]);
+    expect([demoSport(undefined), demoSport(""), demoSport("1"), demoSport("nfl"), demoSport(["nfl", "nfl"]), demoSport("toString")]).toEqual([null, "nba", "nba", "nfl", "nfl", "nba"]);
     expect([deskHref("/week", null), deskHref("/week", true), deskHref("/week", "nba"), deskHref("/week", "nfl")]).toEqual(["/week", "/week?demo", "/week?demo", "/week?demo=nfl"]);
   });
 });

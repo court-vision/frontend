@@ -11,6 +11,7 @@ import { diffWords, moveDiff, type MoveGame } from "@/lib/home-moves";
 import { localClock, localClockAhead, localDate, localizeProseClocks, localWeekdayTime } from "@/lib/local-time";
 import type { TeamActivityData } from "@/types/team-activity";
 import type { AutomationLevel, OverviewItem, TeamOverview } from "@/types/team-overview";
+import { Credit } from "@/components/desk/Credit";
 import { PlayerLink } from "@/components/desk/PlayerLink";
 import { useGameTime, useSport } from "@/components/desk/useSport";
 import { MoveRows } from "./MoveRows";
@@ -431,6 +432,7 @@ export function TeamSide({ team, duel, duelLoading, activity, last, now, tz, gue
       </div>
 
       {activity ? <Activity team={team} activity={activity} now={now} tz={tz} doors={doors} from={self} /> : null}
+      <Credit under />
     </aside>
   );
 }
