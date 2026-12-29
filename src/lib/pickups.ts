@@ -4,8 +4,8 @@
  *
  * The server's timing rule (backend `attempt_window`): a pickup for ESPN day D
  * is first tried at D-1's first tip-off, after which an acquisition counts for
- * D; when the player to drop plays on D-1 it waits for the rollover into D, so
- * his game still counts. D's own first tip-off is the deadline.
+ * D and the player to drop still plays out D-1; a D-1 without games means the
+ * rollover into D-1. D's own first tip-off is the deadline.
  */
 import type { ScheduledPickup, ScheduledPickupList } from "@/types/scheduled-pickup";
 import { SCHEDULED_PICKUP_NOT_PENDING, dataString, toApiError, userMessage } from "./api-error";

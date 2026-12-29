@@ -9,6 +9,13 @@ const daniels = DEMO_STREAMERS.find((s) => s.name === "Dyson Daniels")!;
 const pending = demoScheduledPickup(1, camara, null, 5);
 const settled = (over: Partial<ScheduledPickup>): ScheduledPickup => ({ ...demoScheduledPickup(9, daniels, null, 4), ...over });
 
+test("the demo's pickups are timed by the first tips of its own games", () => {
+  const thursday = "2026-11-13T00:30:00.000Z"; // 7:30 PM ET
+  const friday = "2026-11-14T00:00:00.000Z"; // 7 PM ET
+  expect([settled({}).not_before_at, settled({}).deadline_at]).toEqual([thursday, friday]);
+  expect(pending.not_before_at).toBe(friday);
+});
+
 describe("pickupViews", () => {
   test("pending first, then those that didn't go through for a day of this week; made and cancelled ones left out", () => {
     const views = pickupViews(
