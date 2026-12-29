@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { QueryKey } from "@tanstack/react-query";
+import { Credit } from "@/components/desk/Credit";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import { motion } from "motion/react";
 import { AlertTriangle, ArrowLeft, ChevronDown, Flame, SlidersHorizontal, Store } from "lucide-react";
@@ -805,6 +806,7 @@ export function StatusLine({
   }, []);
   return (
     <DeskStatus keys={keysOf(week, does, oneDay)} terminal={terminal}>
+      <Credit />
       {note ? <span className={s.statusNote}>{note}</span> : null}
       {demo ? <span>Demo · sample data · nothing is sent to ESPN</span> : null}
       {!demo && updatedAt ? <span>Updated {formatRelativeTime(updatedAt, now)}</span> : null}

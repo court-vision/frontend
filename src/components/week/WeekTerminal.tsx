@@ -163,7 +163,7 @@ export function WeekTerminal({
   // ---- the week, worked out on the server with everything staged here ----
   const source = answer?.source ?? null;
   // What the league plays: its slots, its words, and what this desk does for it yet.
-  const sport = sportOf(source?.sport);
+  const sport = sportOf(source?.sport ?? data.sport);
   const { words, does, dayName } = sport;
   // Today's roster and anyone joining it on a later day: the players a move or a later day's lineup can name.
   const roster = useMemo(() => (source ? weekRoster(source) : []), [source]);

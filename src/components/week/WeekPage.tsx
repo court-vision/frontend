@@ -94,6 +94,8 @@ export interface TerminalData extends RosterWrites {
   status: TerminalStatus;
   message: string | null;
   teamId: number | null;
+  /** What the team's league plays, for the desk to go by until the week is in and says so itself. */
+  sport?: SportKey;
   /** The week and everything staged on it, worked out on the server. */
   desk: WeekDesk;
   /** Where its market's answers are cached. */
@@ -513,6 +515,7 @@ function DemoLook({ sport, view }: { sport: SportKey; view?: WeekView }) {
         demo: true,
         ...deskStatus(desk),
         teamId: team.id,
+        sport,
         desk,
         marketKey: DEMO_MARKET,
         linesKey: DEMO_LINES,
@@ -885,6 +888,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     status,
     message,
     teamId,
+    sport: selected.sport.key,
     desk,
     marketKey: matchupKeys.deskMarket(teamId ?? 0),
     linesKey: matchupKeys.playerLines(teamId ?? 0),

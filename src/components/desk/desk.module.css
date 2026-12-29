@@ -1309,6 +1309,22 @@
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
+/* Whose data a sport's numbers are (Credit.tsx): in the status line, and on a phone under what is on screen. */
+.credit a,
+.creditUnder a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.credit {
+  flex-shrink: 0;
+}
+
+.creditUnder {
+  display: none;
+}
+
 /*
  * The frame on a phone. The desk tabs leave the top bar for a bar of their own
  * along the bottom edge (.phoneTabs; phones have no status line), so the top bar's
@@ -1350,6 +1366,13 @@
 
   .phoneOnly {
     display: inline-flex;
+  }
+
+  .creditUnder {
+    display: block;
+    padding: 12px 16px 16px;
+    font-size: 11px;
+    color: var(--text-3);
   }
 
   /* The palette's field takes the row's place, between the mark and the account door. */

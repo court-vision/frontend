@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
+import { Credit } from "@/components/desk/Credit";
 import { useGameTime, useSport } from "@/components/desk/useSport";
 import dk from "@/components/desk/desk.module.css";
 import { healthOf } from "@/lib/week-grid";
@@ -201,6 +202,7 @@ export function MatchupView({ view, source, day, todayIndex, onDay, scope: picke
               </div>
             ) : null}
           </section>
+          <Credit under />
         </>
       )}
     </div>

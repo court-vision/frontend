@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import type { Reread } from "@/components/desk/RefreshButton";
 import { ACCOUNT, AI_DESK, HOME_DESK, WEEK_DESK, deskHref } from "@/components/desk/routes";
+import { Credit } from "@/components/desk/Credit";
 import { SportProvider } from "@/components/desk/useSport";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { SignedOut } from "@/components/guest/SignedOut";
@@ -562,6 +563,7 @@ function HomeDesk({ model }: { model: HomeModel }) {
       {body}
 
       <DeskStatus keys={keys}>
+        <Credit sports={data?.teams.map((t) => t.sport) ?? []} />
         <span className={hint ? s.hint : undefined}>{report}</span>
       </DeskStatus>
     </div>

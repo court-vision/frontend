@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CalendarDays, ChevronRight, MessagesSquare } from "lucide-react";
 import dk from "@/components/desk/desk.module.css";
 import { ACCOUNT } from "@/components/desk/routes";
+import { Credit } from "@/components/desk/Credit";
 import { SportProvider, useSport } from "@/components/desk/useSport";
 import { pts, signed } from "@/components/week/format";
 import {
@@ -802,6 +803,7 @@ export function Board({ data, picked, lasts, now, tz, demo, guest, games, doors,
         <Link href={addHref} className={s.cardAdd}>
           <span className={dk.mono}>+</span> {guest ? "Make an account to add a team" : "Add a team"}
         </Link>
+        <Credit sports={data.teams.map((t) => t.sport)} under />
       </div>
     </section>
   );

@@ -20,6 +20,7 @@ import type { TeamHold } from "@/types/team-hold";
 import { pinsByDay, rowHolds } from "@/lib/steering";
 import type { PlayerDoor } from "@/components/desk/PlayerLink";
 import type { LineupState } from "@/types/lineup-editor";
+import { Credit } from "@/components/desk/Credit";
 import { useSport } from "@/components/desk/useSport";
 import { HoldRow, PickupRow, SeatPair, parseId, type SeatDragApi } from "./DailyGrid";
 import type { DropTarget } from "./WeekGrid";
@@ -554,6 +555,7 @@ export function PhoneDays({
           ))}
         </div>
       </DndContext>
+      <Credit under />
     </div>
   );
 }

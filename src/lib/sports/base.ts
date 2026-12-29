@@ -93,6 +93,8 @@ export interface Look {
   /** The picture of a player by our id for him, and a team's mark for a dark or light ground. Null: none to show. */
   headshot: (id: number, ground: Ground) => string | null;
   logo: (team: string, ground: Ground) => string | null;
+  /** Whose data the numbers are, where its licence asks for that to be said beside them. */
+  credit: { name: string; href: string; licence: string; licenceHref: string } | null;
   /** A season is named by two years ("2026–27") and ESPN numbers it by the second, rather than by one ("2026"). */
   twoYearSeason: boolean;
   does: Coverage;

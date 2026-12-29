@@ -92,6 +92,7 @@ export const NFL = sportFrom(SPORT_TABLES.nfl, {
     return team ? logo(team, ground) : null;
   },
   logo,
+  credit: { name: "nflverse", href: "https://github.com/nflverse/nflverse-data", licence: "CC BY 4.0", licenceHref: "https://creativecommons.org/licenses/by/4.0/" },
   twoYearSeason: false,
   does: { scout: false, slate: false, stats: false, market: false, autoslot: false, weeks: false, team: false, draft: false, dime: false, terminal: false, preview: false, automation: false },
 });
