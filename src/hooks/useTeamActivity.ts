@@ -15,8 +15,8 @@ export const activityKeys = {
 /**
  * One team's activity log, for the team's page on Home. The server reads rows it already keeps
  * and ESPN's own list of the team's moves, which it keeps for a minute, so it stays cheap: read
- * when a team's page opens, again every two minutes while it stays open, and when the tab
- * comes back.
+ * when a team's page opens, again when the league has changed (`useLeagueWire`) and when the tab
+ * comes back, and every five minutes while it stays open.
  */
 export function useTeamActivityQuery(teamId: number | null) {
   const { getToken, isSignedIn, userId } = useViewer();
@@ -25,7 +25,7 @@ export function useTeamActivityQuery(teamId: number | null) {
     queryFn: ({ signal }) => teamActivity({ getToken, signal, path: { team_id: teamId! }, query: { espn: true } }),
     enabled: isSignedIn === true && teamId != null,
     staleTime: 30_000,
-    refetchInterval: 120_000,
+    refetchInterval: 5 * 60_000,
     refetchOnWindowFocus: true,
     retry: false,
     // The team's page says so in place.

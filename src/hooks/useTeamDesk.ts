@@ -23,10 +23,12 @@ export const teamDeskKeys = {
 };
 
 /**
- * The Team desk's reads. Each one reads the whole league from ESPN (about a second, the line a
- * second or two more per matchup) and none of it moves faster than the night's games, so they are
- * kept for minutes, not polled, and not read again when the tab comes back. A window change keeps
- * the last window's answer on screen until the new one lands.
+ * The Team desk's reads. Each one works out the whole league (about a second, the line a second or
+ * two more per matchup) and none of it moves faster than the night's games, so they are kept for
+ * minutes and not read again when the tab comes back. A league that has changed reads what is on
+ * screen again (`useLeagueWire`), and the server hears of a change at once only while somebody has
+ * the league open: so the projections, which the desk always has, are read every five minutes. A
+ * window change keeps the last window's answer on screen until the new one lands.
  */
 const KEEP_MS = 10 * 60_000;
 
@@ -37,6 +39,7 @@ export function useLeagueProjectionsQuery(teamId: number | null, enabled = true)
     queryFn: ({ signal }) => getTeamLeagueProjections({ getToken, signal, path: { team_id: teamId! } }),
     enabled: enabled && !!teamId && isSignedIn === true,
     staleTime: 5 * 60_000,
+    refetchInterval: 5 * 60_000,
     gcTime: KEEP_MS,
     // The desk shows its own failure in place.
     meta: { toast: false },
