@@ -5,7 +5,7 @@ import { ChevronRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { SegRail } from "@/components/desk/SegRail";
 import { userMessage } from "@/lib/api-error";
-import { alertMinutes, clearPatch, effectivePrefs, hasOwn, NOTIFICATION_FIELDS, teamAlertsLine, teamLine, teamName } from "@/lib/account";
+import { alertMinutes, clearPatch, effectivePrefs, hasOwn, NOTIFICATION_FIELDS, quietTeam, teamAlertsLine, teamLine, teamName } from "@/lib/account";
 import {
   CHANNEL_LABEL,
   DELIVERIES,
@@ -27,7 +27,7 @@ import {
 import type { AlertChannel, Delivery, NotificationPreference, NotificationTeamPreference } from "@/types/notifications";
 import type { TeamResponseData } from "@/types/team";
 import type { AccountModel } from "./model";
-import { Block, Skeleton } from "./blocks";
+import { Block, Skeleton, QuietTeam } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
 
@@ -353,19 +353,24 @@ export function TeamAlerts({ model }: { model: AccountModel }) {
         <div className={s.blockEmpty}>No teams yet.</div>
       ) : (
         <div className={s.autoTeams}>
-          {model.teams.map((team) => (
-            <TeamAlertCard
-              key={team.team_id}
-              model={model}
-              team={team}
-              base={base}
-              override={overrides.find((p) => p.team_id === team.team_id)}
-              kinds={kinds}
-              reach={reach}
-              open={open.has(team.team_id)}
-              onToggle={() => toggle(team.team_id)}
-            />
-          ))}
+          {model.teams.map((team) => {
+            // What an alert tells of is an automation's work
+            const quiet = quietTeam(team);
+            if (quiet) return <QuietTeam key={team.team_id} team={team} why={quiet.alerts} />;
+            return (
+              <TeamAlertCard
+                key={team.team_id}
+                model={model}
+                team={team}
+                base={base}
+                override={overrides.find((p) => p.team_id === team.team_id)}
+                kinds={kinds}
+                reach={reach}
+                open={open.has(team.team_id)}
+                onToggle={() => toggle(team.team_id)}
+              />
+            );
+          })}
         </div>
       )}
     </Block>

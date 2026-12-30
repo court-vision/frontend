@@ -15,6 +15,7 @@ import type { Capabilities } from "./account";
 import type { BrowserPush } from "./push";
 import { AI_ROWS, ROW_LABEL, LEVEL_LABEL, lineupLevel, lineupPrefs, offersAi, tableOf } from "./ai-autonomy";
 import { DEFAULT_9CAT } from "./category-format";
+import { sportOf, type SportKey } from "./sports";
 
 export const DEMO_NOW = Date.parse("2026-10-09T15:00:00Z");
 const h = (hours: number) => new Date(DEMO_NOW - hours * 3600_000).toISOString();
@@ -47,11 +48,18 @@ const YAHOO_CAPS: Capabilities = {
   write_scope: false,
 };
 
+/** What a football team can do here for now: be read. */
+const FOOTBALL_CAPS: Capabilities = { ...ESPN_CAPS, draft_import: false, draft_sync: false, lineup_write: false, transactions: false, daily_lineups: false };
+
+/** What an ESPN team of each sport can do in the demo. */
+export const DEMO_CAPS: Record<SportKey, Capabilities> = { nba: ESPN_CAPS, nfl: FOOTBALL_CAPS };
+
 const POINT_WEIGHTS = { pts: 1, reb: 1, ast: 2, stl: 4, blk: 4, tov: -2, fg3m: 1, fgm: 2, fga: -1, ftm: 1, fta: -1 };
 
 const SUNDAY_RUN: LeagueSummary = {
   id: 1,
   provider: "espn",
+  sport: "nba",
   provider_league_id: "123456789",
   season: 2027,
   name: "The Sunday Run",
@@ -59,6 +67,7 @@ const SUNDAY_RUN: LeagueSummary = {
   category_win_mode: null,
   categories: [],
   point_weights: POINT_WEIGHTS,
+  position_weights: {},
   settings_synced: true,
   settings_synced_at: h(30),
   scoring_preview: null,
@@ -67,6 +76,7 @@ const SUNDAY_RUN: LeagueSummary = {
 const CATS: LeagueSummary = {
   id: 2,
   provider: "espn",
+  sport: "nba",
   provider_league_id: "1180204011",
   season: 2027,
   name: "Hardwood Nine",
@@ -74,15 +84,43 @@ const CATS: LeagueSummary = {
   category_win_mode: "each_category",
   categories: DEFAULT_9CAT,
   point_weights: {},
+  position_weights: {},
   settings_synced: true,
   settings_synced_at: h(54),
   scoring_preview: null,
+};
+
+/** What a league reads as once its settings are synced: ESPN's usual points league of its sport. */
+export const DEMO_LEAGUES: Record<SportKey, LeagueSummary> = {
+  nba: SUNDAY_RUN,
+  nfl: {
+    ...SUNDAY_RUN,
+    sport: "nfl",
+    season: 2026,
+    point_weights: { pass_yds: 0.04, pass_td: 4, pass_int: -2, rush_yds: 0.1, rush_td: 6, rec: 1, rec_yds: 0.1, rec_td: 6, fum_lost: -2 },
+  },
+};
+
+const ROSTERS: Record<SportKey, Pick<LeagueDetail, "roster_slots" | "position_limits" | "matchup_periods" | "unsupported">> = {
+  nba: {
+    roster_slots: { PG: 1, SG: 1, SF: 1, PF: 1, C: 1, G: 1, F: 1, UTIL: 3, BE: 3, IR: 1 },
+    position_limits: { C: 4 },
+    matchup_periods: { period_count: 19, period_length: 1, start_week: 1, end_week: 19, playoff_start_week: 20, playoff_team_count: 6, playoff_period_length: 1 },
+    unsupported: ["dq", "ejct"],
+  },
+  nfl: {
+    roster_slots: { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, "D/ST": 1, K: 1, BE: 7, IR: 1 },
+    position_limits: {},
+    matchup_periods: { period_count: 14, period_length: 1, start_week: 1, end_week: 14, playoff_start_week: 15, playoff_team_count: 4, playoff_period_length: 1 },
+    unsupported: [],
+  },
 };
 
 export const DEMO_TEAMS: TeamResponseData[] = [
   {
     team_id: 1,
     league_info: {
+      sport: "nba",
       provider: "espn",
       league_id: 123456789,
       team_name: "Paint Beasts",
@@ -100,6 +138,7 @@ export const DEMO_TEAMS: TeamResponseData[] = [
   {
     team_id: 2,
     league_info: {
+      sport: "nba",
       provider: "espn",
       league_id: 1180204011,
       team_name: "Corner Three Co.",
@@ -117,6 +156,7 @@ export const DEMO_TEAMS: TeamResponseData[] = [
   {
     team_id: 3,
     league_info: {
+      sport: "nba",
       provider: "yahoo",
       league_id: 41822,
       team_name: "Night Shift",
@@ -163,11 +203,11 @@ export const DEMO_CONNECTIONS: ProviderConnection[] = [
 
 /** What ESPN lists on the connected account: the two tracked teams, a renewal and an old season. */
 export const DEMO_ACCOUNT_TEAMS: EspnAccountTeam[] = [
-  { espn_team_id: 4, league_id: 123456789, league_name: "The Sunday Run", league_size: 12, scoring_type: "H2H_POINTS", season: 2027, team_abbrev: "PB", team_name: "Paint Beasts", tracked_team_id: 1, previous_season_team_id: null },
-  { espn_team_id: 7, league_id: 1180204011, league_name: "Hardwood Nine", league_size: 10, scoring_type: "H2H_CATEGORY", season: 2027, team_abbrev: "C3", team_name: "Corner Three Co.", tracked_team_id: 2, previous_season_team_id: null },
-  { espn_team_id: 2, league_id: 2048811, league_name: "Sunday Dynasty", league_size: 14, scoring_type: "H2H_CATEGORY", season: 2027, team_abbrev: "SD", team_name: "Sixth Man Syndicate", tracked_team_id: null, previous_season_team_id: null },
-  { espn_team_id: 9, league_id: 77120, league_name: "Public Lobby 77120", league_size: 10, scoring_type: "H2H_POINTS", season: 2027, team_abbrev: "FB", team_name: "Free Throw Line", tracked_team_id: null, previous_season_team_id: null },
-  { espn_team_id: 4, league_id: 123456789, league_name: "The Sunday Run", league_size: 12, scoring_type: "H2H_POINTS", season: 2026, team_abbrev: "PB", team_name: "Paint Beasts", tracked_team_id: null, previous_season_team_id: null },
+  { sport: "nba", espn_team_id: 4, league_id: 123456789, league_name: "The Sunday Run", league_size: 12, scoring_type: "H2H_POINTS", season: 2027, team_abbrev: "PB", team_name: "Paint Beasts", tracked_team_id: 1, previous_season_team_id: null },
+  { sport: "nba", espn_team_id: 7, league_id: 1180204011, league_name: "Hardwood Nine", league_size: 10, scoring_type: "H2H_CATEGORY", season: 2027, team_abbrev: "C3", team_name: "Corner Three Co.", tracked_team_id: 2, previous_season_team_id: null },
+  { sport: "nba", espn_team_id: 2, league_id: 2048811, league_name: "Sunday Dynasty", league_size: 14, scoring_type: "H2H_CATEGORY", season: 2027, team_abbrev: "SD", team_name: "Sixth Man Syndicate", tracked_team_id: null, previous_season_team_id: null },
+  { sport: "nba", espn_team_id: 9, league_id: 77120, league_name: "Public Lobby 77120", league_size: 10, scoring_type: "H2H_POINTS", season: 2027, team_abbrev: "FB", team_name: "Free Throw Line", tracked_team_id: null, previous_season_team_id: null },
+  { sport: "nba", espn_team_id: 4, league_id: 123456789, league_name: "The Sunday Run", league_size: 12, scoring_type: "H2H_POINTS", season: 2026, team_abbrev: "PB", team_name: "Paint Beasts", tracked_team_id: null, previous_season_team_id: null },
 ];
 
 export const DEMO_YAHOO_LEAGUES: YahooLeague[] = [
@@ -192,13 +232,12 @@ export function demoLeagueDetail(teamId: number, teams: readonly TeamResponseDat
   if (!team?.league) return null;
   const l = team.league;
   const nine = l.scoring_type === "categories";
+  const shape = ROSTERS[sportOf(l.sport).key];
   return {
     ...l,
     draft_settings: { type: "SNAKE" },
-    matchup_periods: { period_count: 19, period_length: 1, start_week: 1, end_week: 19, playoff_start_week: 20, playoff_team_count: nine ? 4 : 6, playoff_period_length: 1 },
-    position_limits: nine ? {} : { C: 4 },
-    roster_slots: { PG: 1, SG: 1, SF: 1, PF: 1, C: 1, G: 1, F: 1, UTIL: 3, BE: 3, IR: 1 },
-    unsupported: nine ? [] : ["dq", "ejct"],
+    ...shape,
+    ...(nine ? { matchup_periods: { ...shape.matchup_periods, playoff_team_count: 4 }, position_limits: {}, unsupported: [] } : {}),
     warnings: nine ? ["ESPN counts the turnovers category as lower-is-better; the league page agrees."] : [],
   };
 }

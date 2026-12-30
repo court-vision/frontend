@@ -56,7 +56,7 @@ export function SignedOut({ title, sub, desk }: { title: string; sub: string; de
     e.preventDefault();
     if (busy) return;
     const link = readEspnLink(pasted);
-    setRefusal(link.ok ? null : { why: link.why, account: false });
+    setRefusal(link.ok ? null : { why: link.why, account: link.account ?? false });
     if (!link.ok) return;
     if (link.teamId != null) start.mutate({ leagueId: link.leagueId, teamId: link.teamId });
     else look.mutate(link.leagueId);

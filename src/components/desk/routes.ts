@@ -1,3 +1,5 @@
+import type { SportKey } from "@/lib/generated/sports";
+
 /**
  * The desks: full-screen workspaces that share one frame. Each owns one
  * subject end to end — Home every team you have at a glance, Week your team's matchup week, Draft a draft room, Scout
@@ -72,6 +74,15 @@ export function isDeskDemo(pathname: string, search: URLSearchParams): boolean {
   const path = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
   if (search.has("demo") && ALL_DESKS.some((d) => d.href === path)) return true;
   return path.startsWith(`${DRAFT_DESK}/`) && /^demo-\d+(\/recap)?$/.test(path.slice(DRAFT_DESK.length + 1));
+}
+
+/**
+ * A desk's address, on the sample data when `demo` says so. The demo keeps the sport it was opened on
+ * (`?demo=nfl`); plain `?demo` is basketball's.
+ */
+export function deskHref(href: string, demo: boolean | SportKey | null | undefined): string {
+  if (!demo) return href;
+  return demo === true || demo === "nba" ? `${href}?demo` : `${href}?demo=${demo}`;
 }
 
 /**

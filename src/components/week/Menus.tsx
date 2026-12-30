@@ -4,10 +4,10 @@ import { useEffect, useRef } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import { BarChart3, ChevronLeft, PinOff, Radio, Repeat2, Shield, ShieldOff, Undo2, UserMinus, X } from "lucide-react";
-import { slotName } from "@/lib/lineup-editor";
 import type { MarketRow, SourcePlayer, WeekDay } from "@/types/week-desk";
 import type { StreamerPlayer } from "@/types/streamer";
 import { Headshot } from "@/components/desk/Headshot";
+import { useSport } from "@/components/desk/useSport";
 import { monthDay, pts, shortName, signed } from "./format";
 import dk from "@/components/desk/desk.module.css";
 import type { MarketFailed } from "./useWeekDesk";
@@ -159,6 +159,7 @@ export function MoveMenu({
   pin = null,
   ...shell
 }: MoveMenuProps) {
+  const { slotName } = useSport();
   const staged = !!drop?.staged;
   // Protected, he can't be replaced, dropped or streamed over: one line says so in place of the three.
   const shielded = !!protect?.on && !staged;

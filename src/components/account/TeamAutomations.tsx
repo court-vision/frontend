@@ -19,12 +19,12 @@ import {
   prefsTable,
   tableLine,
 } from "@/lib/ai-autonomy";
-import { effectivePrefs, teamLine, teamName } from "@/lib/account";
+import { effectivePrefs, quietTeam, teamLine, teamName } from "@/lib/account";
 import type { AiActing, AiAutomationRow, AiAutopilotChange, AiAutopilotTeam, AiFeatures, AiLevel } from "@/types/ai";
 import type { DailyActionsLevel, LateScratchLevel, NotificationPreference } from "@/types/notifications";
 import type { TeamResponseData } from "@/types/team";
 import type { AccountModel } from "./model";
-import { Block, Skeleton, Toggle } from "./blocks";
+import { Block, Skeleton, QuietTeam, Toggle } from "./blocks";
 import { LevelRail } from "./LevelRail";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
@@ -105,18 +105,22 @@ export function TeamAutomations({
           <div className={s.blockEmpty}>No teams yet. Add one and its automations show here.</div>
         ) : (
           <div className={s.autoTeams}>
-            {model.teams.map((team) => (
-              <TeamAutomation
-                key={team.team_id}
-                model={model}
-                team={team}
-                prefs={effectivePrefs(base, overrides.find((p) => p.team_id === team.team_id))}
-                pilot={pilots.find((p) => p.team_id === team.team_id) ?? null}
-                acting={acting}
-                open={open.has(team.team_id)}
-                onToggle={() => toggle(team.team_id)}
-              />
-            ))}
+            {model.teams.map((team) => {
+              const quiet = quietTeam(team);
+              if (quiet) return <QuietTeam key={team.team_id} team={team} why={quiet.automation} />;
+              return (
+                <TeamAutomation
+                  key={team.team_id}
+                  model={model}
+                  team={team}
+                  prefs={effectivePrefs(base, overrides.find((p) => p.team_id === team.team_id))}
+                  pilot={pilots.find((p) => p.team_id === team.team_id) ?? null}
+                  acting={acting}
+                  open={open.has(team.team_id)}
+                  onToggle={() => toggle(team.team_id)}
+                />
+              );
+            })}
           </div>
         )}
       </Block>

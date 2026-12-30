@@ -7,6 +7,8 @@ import { toApiError, userMessage } from "@/lib/api-error";
 import {
   YAHOO_ENABLED,
   YAHOO_SOON,
+  accountTeamKey,
+  accountTeamRequest,
   connectionLine,
   connectionState,
   connectionTitle,
@@ -17,6 +19,7 @@ import {
   usableConnections,
   type AddStep,
 } from "@/lib/account";
+import { OPEN_SPORTS, type SportKey } from "@/lib/sports";
 import type { ProviderConnection } from "@/types/connections";
 import type { FantasyProvider, LeagueInfoRequest, ScoringPreview } from "@/types/team";
 import type { YahooLeague } from "@/types/yahoo";
@@ -102,6 +105,7 @@ export function AddTeamTray({ open, onOpenChange, model, start, returnTo, onAdde
   const [league, setLeague] = useState<YahooLeague | null>(null);
   const [nameChoices, setNameChoices] = useState<string[]>([]);
   // The manual form
+  const [sport, setSport] = useState<SportKey>("nba");
   const [leagueId, setLeagueId] = useState("");
   const [year, setYear] = useState(() => String(espnSeasonId(model.seasonKey)));
   const [teamName, setTeamName] = useState("");
@@ -205,14 +209,22 @@ export function AddTeamTray({ open, onOpenChange, model, start, returnTo, onAdde
     }
   };
 
+  const season = espnSeasonId(model.seasonKey, sport);
+  const seasonName = seasonLabel("espn", season, sport);
+  const pickSport = (key: SportKey) => {
+    setSport(key);
+    setYear(String(espnSeasonId(model.seasonKey, key)));
+  };
+
   const addManual = (name = teamName) => {
     const id = Number(leagueId);
     if (!Number.isInteger(id) || id < 1) return setTeamError("The league id is the number in the league's ESPN URL.");
     const y = Number(year);
-    if (!Number.isInteger(y) || y < 2020 || y > 2030) return setTeamError("The season is ESPN's year for it: 2027 for 2026–27.");
+    if (!Number.isInteger(y) || y < 2020 || y > 2030) return setTeamError(`The season is ESPN's year for it: ${season} for ${seasonName}.`);
     if (!name.trim()) return setTeamError("The team name, exactly as ESPN shows it.");
     const body: LeagueInfoRequest = {
       provider: "espn",
+      sport,
       league_id: id,
       year: y,
       team_name: name.trim(),
@@ -434,16 +446,7 @@ export function AddTeamTray({ open, onOpenChange, model, start, returnTo, onAdde
                   error={accountTeams.error}
                   teams={accountTeams.data ?? []}
                   busy={busy}
-                  onAdd={(t) =>
-                    void add(`espn:${t.league_id}:${t.espn_team_id}`, {
-                      provider: "espn",
-                      league_id: t.league_id,
-                      team_name: t.team_name,
-                      league_name: t.league_name ?? undefined,
-                      year: t.season,
-                      espn_connection_id: account.id,
-                    })
-                  }
+                  onAdd={(t) => void add(accountTeamKey(t), accountTeamRequest(t, account.id))}
                   onTracked={(teamId) => {
                     onAdded?.({ teamId });
                     close();
@@ -453,6 +456,15 @@ export function AddTeamTray({ open, onOpenChange, model, start, returnTo, onAdde
               </div>
             ) : flow.provider === "espn" ? (
               <div className={s.trayStack}>
+                {OPEN_SPORTS.length > 1 ? (
+                  <div className={s.miniRail} role="group" aria-label="Sport" style={{ alignSelf: "flex-start" }}>
+                    {OPEN_SPORTS.map((of) => (
+                      <button key={of.key} type="button" className={`${s.miniSeg} ${sport === of.key ? s.miniSegOn : ""}`} aria-pressed={sport === of.key} onClick={() => pickSport(of.key)}>
+                        {of.name}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
                 <div className={s.form}>
                   <label className={s.field}>
                     <span className={s.fieldLabel}>League id</span>
@@ -498,7 +510,7 @@ export function AddTeamTray({ open, onOpenChange, model, start, returnTo, onAdde
                   ) : null}
                 </div>
                 <span className={s.fieldHint}>
-                  The league id is the number after leagueId= in the league&apos;s ESPN URL. The season is ESPN&apos;s year for it: {espnSeasonId(model.seasonKey)} is {seasonLabel("espn", espnSeasonId(model.seasonKey))}.
+                  The league id is the number after leagueId= in the league&apos;s ESPN URL. The season is ESPN&apos;s year for it: {season} is {seasonName}.
                   {account && !flow.noAccount ? ` Reads through the ${connectionTitle(account)}.` : ""}
                 </span>
                 {teamError ? (

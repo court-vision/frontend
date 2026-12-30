@@ -138,7 +138,7 @@ export function Overview({ model, alerts, autoTeams, onOpen, onAdd, onTarget }: 
                         ) : null}
                       </td>
                       <td>{leagueName(t.league?.name ?? t.league_info.league_name, t.league_info.league_id)}</td>
-                      <td className={s.tableMono}>{seasonLabel(t.league_info.provider, t.league?.season ?? t.league_info.year) ?? "—"}</td>
+                      <td className={s.tableMono}>{seasonLabel(t.league_info.provider, t.league?.season ?? t.league_info.year, t.league_info.sport) ?? "—"}</td>
                       <td>{formatLabel(t.league)}</td>
                       <td className={c?.status === "expired" ? "" : s.tableMuted} style={c?.status === "expired" ? { color: "var(--warn)" } : undefined}>
                         {c ? `${connectionTitle(c)}${c.status === "expired" ? " · expired" : ""}` : t.league_info.has_espn_credentials || t.league_info.has_yahoo_credentials ? "its own cookies" : `${providerLabel(t.league_info.provider)}, no credentials`}

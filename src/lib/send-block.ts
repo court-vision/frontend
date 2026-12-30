@@ -24,6 +24,7 @@ const READ_ONLY: ReadonlySet<string> = new Set<WriteBlockedReason>([
   "team_id_unresolved",
   "provider_not_supported",
   "provider_read_only",
+  "sport_not_supported",
 ]);
 
 /** Whether this holds the team read only until the user does something about it. */

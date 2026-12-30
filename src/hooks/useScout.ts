@@ -13,7 +13,7 @@ import {
 import { getTodayDate } from "@/hooks/useGames";
 import { onLiveBeat, pipelineWriting } from "@/lib/live-beat";
 import { useLiveWire } from "@/hooks/useLiveWire";
-import { addDays } from "@/lib/scout";
+import { addDays } from "@/lib/calendar-day";
 import type { ESPNMarketPlayer, MarketDirection, MarketSort } from "@/types/scout";
 
 /**

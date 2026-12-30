@@ -1431,6 +1431,13 @@ button.item:hover:not(:disabled) {
   background: var(--hover);
 }
 
+/* a team with nothing to open: no arrow, and not a button */
+.autoHead[data-quiet] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  background: transparent;
+  cursor: default;
+}
+
 .autoHead:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;

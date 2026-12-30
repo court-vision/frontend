@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { TeamPage } from "@/components/team/TeamPage";
+import { demoSport } from "@/lib/demo-team";
 
 export const metadata: Metadata = {
   title: "Team",
@@ -14,5 +15,5 @@ export default async function Page({
 }) {
   const params = await searchParams;
   const w = params.w;
-  return <TeamPage demo={"demo" in params} initialWindow={typeof w === "string" ? w : null} />;
+  return <TeamPage demo={demoSport(params.demo)} initialWindow={typeof w === "string" ? w : null} />;
 }

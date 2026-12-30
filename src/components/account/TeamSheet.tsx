@@ -5,8 +5,9 @@ import Link from "next/link";
 import { AlertTriangle, Check, Loader2, Minus, RefreshCw, Trash2 } from "lucide-react";
 import { DeskDialog } from "@/components/desk/DeskDialog";
 import { useNow } from "@/hooks/useNow";
-import { polarityGlyph, statLabel, winModeLabel } from "@/lib/category-format";
+import { polarityGlyph, winModeLabel } from "@/lib/category-format";
 import { userMessage } from "@/lib/api-error";
+import { sportOf } from "@/lib/sports";
 import {
   capabilityRows,
   connectionLine,
@@ -14,6 +15,7 @@ import {
   connectionTitle,
   formatLabel,
   providerLabel,
+  quietTeam,
   rolloverSeason,
   seasonLabel,
   teamCredentials,
@@ -64,6 +66,7 @@ export function TeamSheet({ model, team, settings, onOpen, onRemoved }: TeamShee
   const selected = team.team_id === model.selectedTeamId;
   const preview = (info.scoring_preview ?? "") as ScoringPreview | "";
   const rollTo = rolloverSeason(team, model.seasonKey);
+  const quiet = quietTeam(team);
 
   const run = async (key: string, fn: () => Promise<void>) => {
     setBusy(key);
@@ -102,7 +105,7 @@ export function TeamSheet({ model, team, settings, onOpen, onRemoved }: TeamShee
             <span className={`${dk.chip} ${team.league?.settings_synced ? dk.pv : dk.flat}`}>{formatLabel(team.league)}</span>
             <span className={`${dk.chip} ${team.capabilities?.lineup_write ? dk.up : dk.flat}`}>{writeSummary(team.capabilities)}</span>
             {creds.kind === "connection" && creds.connection.status === "expired" ? <span className={`${dk.chip} ${dk.warnChip}`}>account expired</span> : null}
-            {rollTo != null ? <span className={`${dk.chip} ${dk.warnChip}`}>{seasonLabel(info.provider, info.year)} season</span> : null}
+            {rollTo != null ? <span className={`${dk.chip} ${dk.warnChip}`}>{seasonLabel(info.provider, info.year, info.sport)} season</span> : null}
             {selected ? <span className={`${dk.chip} ${dk.flat}`}>on the Week desk</span> : null}
           </span>
         </div>
@@ -138,14 +141,14 @@ export function TeamSheet({ model, team, settings, onOpen, onRemoved }: TeamShee
       ) : null}
 
       {rollTo != null ? (
-        <Block title="Season" note={`${seasonLabel(info.provider, info.year)}, not ${seasonLabel(info.provider, rollTo)}`}>
+        <Block title="Season" note={`${seasonLabel(info.provider, info.year, info.sport)}, not ${seasonLabel(info.provider, rollTo, info.sport)}`}>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <div className={s.formNote} data-tone="warn">
-              This team is still saved for {providerLabel(info.provider)}&apos;s {seasonLabel(info.provider, info.year)} season, so its roster, matchups and settings are last season&apos;s. Rolling it over moves it to the league&apos;s {seasonLabel(info.provider, rollTo)} season and keeps everything set up for it here. A new team name on {providerLabel(info.provider)} comes along with it.
+              This team is still saved for {providerLabel(info.provider)}&apos;s {seasonLabel(info.provider, info.year, info.sport)} season, so its roster, matchups and settings are last season&apos;s. Rolling it over moves it to the league&apos;s {seasonLabel(info.provider, rollTo, info.sport)} season and keeps everything set up for it here. A new team name on {providerLabel(info.provider)} comes along with it.
             </div>
             <div className={s.row2}>
               <button type="button" className={`${dk.btn} ${dk.btnPrimary}`} disabled={busy === "rollover"} onClick={() => void run("rollover", () => model.rollOver(team, rollTo))}>
-                {busy === "rollover" ? <Loader2 size={13} className={dk.spin} /> : <RefreshCw size={13} />} Roll over to {seasonLabel(info.provider, rollTo)}
+                {busy === "rollover" ? <Loader2 size={13} className={dk.spin} /> : <RefreshCw size={13} />} Roll over to {seasonLabel(info.provider, rollTo, info.sport)}
               </button>
             </div>
           </div>
@@ -171,26 +174,28 @@ export function TeamSheet({ model, team, settings, onOpen, onRemoved }: TeamShee
         )}
       </Block>
 
-      <Block title="Show as" note="how this team is scored on the desks">
-        <div className={dk.rail} style={{ display: "inline-flex" }}>
-          {PREVIEWS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className={`${dk.seg} ${preview === p.id ? dk.segOn : ""}`}
-              disabled={busy === "preview"}
-              title={p.help}
-              onClick={() => (preview === p.id ? undefined : void run("preview", () => model.setPreview(team, p.id || null)))}
-            >
-              {preview === p.id ? <span className={dk.segPill} /> : null}
-              <span className={dk.segLabel}>{p.label}</span>
-            </button>
-          ))}
-        </div>
-        <div className={s.fieldHint} style={{ marginTop: 8 }}>
-          {preview ? `Shown as a ${preview} league whatever the provider reports; the real settings stay synced underneath.` : "The format the league's synced settings report."}
-        </div>
-      </Block>
+      {sportOf(info.sport).does.preview ? (
+        <Block title="Show as" note="how this team is scored on the desks">
+          <div className={dk.rail} style={{ display: "inline-flex" }}>
+            {PREVIEWS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={`${dk.seg} ${preview === p.id ? dk.segOn : ""}`}
+                disabled={busy === "preview"}
+                title={p.help}
+                onClick={() => (preview === p.id ? undefined : void run("preview", () => model.setPreview(team, p.id || null)))}
+              >
+                {preview === p.id ? <span className={dk.segPill} /> : null}
+                <span className={dk.segLabel}>{p.label}</span>
+              </button>
+            ))}
+          </div>
+          <div className={s.fieldHint} style={{ marginTop: 8 }}>
+            {preview ? `Shown as a ${preview} league whatever the provider reports; the real settings stay synced underneath.` : "The format the league's synced settings report."}
+          </div>
+        </Block>
+      ) : null}
 
       <Block title="Account" note={creds.kind === "connection" ? connectionState(creds.connection).label.toLowerCase() : creds.kind === "inline" ? "cookies on the team" : "none"}>
         {creds.kind === "connection" ? (
@@ -261,33 +266,43 @@ export function TeamSheet({ model, team, settings, onOpen, onRemoved }: TeamShee
         </div>
       </Block>
 
-      <Block title="Notifications" note={settings ? (settings.notifyCustom ? "custom for this team" : "the account's settings") : undefined}>
-        <div className={s.row2}>
-          <span className={s.prose}>
-            {settings == null
-              ? "How each alert about this team reaches you, set for the account or for this team alone."
-              : `Alerts about this team: ${settings.alerts}.`}
-          </span>
-          <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={() => onOpen({ kind: "alerts" })}>
-            Open notifications
-          </button>
-        </div>
-      </Block>
+      {quiet ? (
+        <Block title="Alerts and automation">
+          <div className={s.prose}>
+            {quiet.automation} {quiet.alerts}
+          </div>
+        </Block>
+      ) : (
+        <>
+          <Block title="Notifications" note={settings ? (settings.notifyCustom ? "custom for this team" : "the account's settings") : undefined}>
+            <div className={s.row2}>
+              <span className={s.prose}>
+                {settings == null
+                  ? "How each alert about this team reaches you, set for the account or for this team alone."
+                  : `Alerts about this team: ${settings.alerts}.`}
+              </span>
+              <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={() => onOpen({ kind: "alerts" })}>
+                Open notifications
+              </button>
+            </div>
+          </Block>
 
-      <Block title="AI and automation" note={settings?.autopilot ? <span className={dk.spectrumText}>Autopilot</span> : undefined}>
-        <div className={s.row2}>
-          <span className={s.prose}>
-            {settings == null
-              ? "What Court Vision does on this team by itself: the lineup before tip-off, late scratches, and Dime."
-              : settings.autopilot
-                ? "Dime Autopilot runs this team: every automation is at AI."
-                : `On this team: ${settings.automation}.`}
-          </span>
-          <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={() => onOpen({ kind: "automation", team: team.team_id })}>
-            Open automation
-          </button>
-        </div>
-      </Block>
+          <Block title="AI and automation" note={settings?.autopilot ? <span className={dk.spectrumText}>Autopilot</span> : undefined}>
+            <div className={s.row2}>
+              <span className={s.prose}>
+                {settings == null
+                  ? "What Court Vision does on this team by itself: the lineup before tip-off, late scratches, and Dime."
+                  : settings.autopilot
+                    ? "Dime Autopilot runs this team: every automation is at AI."
+                    : `On this team: ${settings.automation}.`}
+              </span>
+              <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={() => onOpen({ kind: "automation", team: team.team_id })}>
+                Open automation
+              </button>
+            </div>
+          </Block>
+        </>
+      )}
 
       <DeskDialog
         open={confirm}
@@ -323,6 +338,7 @@ function scheduleFacts(periods: LeagueDetail["matchup_periods"]): Array<[string,
 }
 
 function LeagueFacts({ league }: { league: LeagueDetail }) {
+  const sport = sportOf(league.sport);
   const winMode = winModeLabel(league.category_win_mode);
   const weights = Object.entries(league.point_weights ?? {})
     .filter(([, w]) => typeof w === "number" && w !== 0)
@@ -335,7 +351,7 @@ function LeagueFacts({ league }: { league: LeagueDetail }) {
       <Facts
         items={[
           ["Format", `${formatLabel(league)}${winMode ? ` · ${winMode.toLowerCase()}` : ""}`],
-          ["Season", seasonLabel(league.provider, league.season) ?? String(league.season)],
+          ["Season", seasonLabel(league.provider, league.season, league.sport) ?? String(league.season)],
           ["League", `${league.name ?? "—"} · ${league.provider.toUpperCase()} ${league.provider_league_id}`],
         ]}
       />
@@ -363,7 +379,7 @@ function LeagueFacts({ league }: { league: LeagueDetail }) {
           <div className={s.weights}>
             {weights.map(([key, w]) => (
               <div key={key} className={s.weight}>
-                <span>{statLabel(key)}</span>
+                <span>{sport.statLabel(key)}</span>
                 <span className={w < 0 ? s.neg : undefined}>{formatWeight(w)}</span>
               </div>
             ))}
@@ -411,7 +427,7 @@ function LeagueFacts({ league }: { league: LeagueDetail }) {
           </ul>
         </div>
       ) : null}
-      {league.unsupported.length ? <span className={s.fieldHint}>Not used by Court Vision: {league.unsupported.map(statLabel).join(", ")}.</span> : null}
+      {league.unsupported.length ? <span className={s.fieldHint}>Not used by Court Vision: {league.unsupported.map(sport.statLabel).join(", ")}.</span> : null}
     </div>
   );
 }

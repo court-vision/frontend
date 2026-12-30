@@ -72,6 +72,8 @@ export interface LobbyModel {
   selected: DraftSession | null;
   hrefFor: (id: number, view?: "room" | "recap") => string;
   teams: TeamChoice[];
+  /** Why some of your teams aren't among them; null when all are. */
+  leftOut: string | null;
   selectedTeamId: number | null;
   create: (body: DraftSessionCreate) => Promise<DraftSession>;
   creating: boolean;

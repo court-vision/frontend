@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { HomePage } from "@/components/home/HomePage";
+import { demoSport } from "@/lib/demo-team";
 
 export const metadata: Metadata = {
   title: "Home",
@@ -13,5 +14,5 @@ export default async function Page({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  return <HomePage demo={"demo" in params} />;
+  return <HomePage demo={demoSport(params.demo)} />;
 }

@@ -38,6 +38,7 @@ import { DEMO_REFUSAL, DemoAuth, useDeskAuth } from "@/lib/demo-auth";
 import { pausedLine, showsTimeline } from "@/lib/ai-timeline";
 import { toApiError, userMessage } from "@/lib/api-error";
 import { teamName, teamTag } from "@/lib/account";
+import { notYet, sportOf } from "@/lib/sports";
 import { turnToReopen, useAiLive } from "@/stores/useAiLive";
 import { useDimeAsk } from "@/stores/useDimeAsk";
 import { useUIStore } from "@/stores/useUIStore";
@@ -255,9 +256,12 @@ function AiDesk({ initial, monthUsd, capUsd, model, demo = false }: { initial: A
   const teams = demo ? AI_DEMO_TEAMS : accountTeams;
   // The desk reads one team: the bar's, or the first while none is picked (what the switch shows)
   const teamId = demo ? demoTeam : (selected.teamId ?? teams[0]?.id ?? null);
+  // A new conversation is about the desk's team; one already begun keeps its own
+  const sport = sportOf(demo ? null : selected.teams.find((t) => t.team_id === teamId)?.league_info?.sport);
+  const refusal = current == null && !sport.does.dime ? notYet("Dime", sport) : null;
   const dimeTeam = checkins.data?.teams.find((t) => t.team_id === teamId);
-  // No timeline when the team's check-ins are off; while that is still loading, keep the split
-  const hasTimeline = !checkins.data || showsTimeline(dimeTeam);
+  // No timeline when Dime doesn't do the team's sport or its check-ins are off; while that is still loading, keep the split
+  const hasTimeline = sport.does.dime && (!checkins.data || showsTimeline(dimeTeam));
   // Without one the left pane opens only for the Notebook or the results
   const leftShown = hasTimeline || loc.view !== "timeline";
   const autopilot = autopilotLive(dimeTeam, checkins.data?.acting ?? null);
@@ -440,10 +444,10 @@ function AiDesk({ initial, monthUsd, capUsd, model, demo = false }: { initial: A
 
   // A question typed on the Home desk for this team: asked here, in a new conversation
   useEffect(() => {
-    if (teamId == null || current != null) return;
+    if (teamId == null || current != null || refusal) return;
     const asked = useDimeAsk.getState().take(teamId);
     if (asked) void onSend(asked);
-  }, [teamId, current, onSend]);
+  }, [teamId, current, refusal, onSend]);
 
   const onVote = useCallback(
     (turnId: number, value: AiFeedback | null) => {
@@ -554,7 +558,7 @@ function AiDesk({ initial, monthUsd, capUsd, model, demo = false }: { initial: A
         </span>
         {pinnedTeam && pinnedTeam.team_id !== teamId ? <span className={dk.sub}>{teamName(pinnedTeam)}</span> : null}
         <span className={dk.spacer} />
-        {!hasTimeline && teamId != null ? (
+        {!hasTimeline && teamId != null && sport.does.dime ? (
           <span className={`${s.paneNote} ${s.wideOnly}`}>
             Check-ins are off on this team, so there&apos;s no timeline.{" "}
             <Link href={settingsHref} className={dk.link}>
@@ -605,7 +609,7 @@ function AiDesk({ initial, monthUsd, capUsd, model, demo = false }: { initial: A
         ) : null}
       </header>
       {chatsOpen ? <ChatList conversations={conversations} loading={list.isLoading} current={current} onOpen={(id) => showChat(id)} /> : null}
-      {!hasTimeline && teamId != null ? <ScheduledStrip teamId={teamId} onOpen={(id) => showChat(id)} /> : null}
+      {!hasTimeline && teamId != null && sport.does.dime ? <ScheduledStrip teamId={teamId} onOpen={(id) => showChat(id)} /> : null}
       <div
         ref={threadEl}
         className={s.thread}
@@ -622,7 +626,7 @@ function AiDesk({ initial, monthUsd, capUsd, model, demo = false }: { initial: A
               <span className={dk.skel} style={{ width: "70%" }} />
             </div>
           ) : turns.length === 0 && !showLive ? (
-            <Empty onPick={(q) => void onSend(q)} disabled={running} />
+            <Empty refusal={refusal} onPick={(q) => void onSend(q)} disabled={running} />
           ) : (
             <Thread
               turns={turns}
@@ -651,18 +655,20 @@ function AiDesk({ initial, monthUsd, capUsd, model, demo = false }: { initial: A
       />
       <Composer
         ref={composer}
-        disabled={full}
+        disabled={full || refusal != null}
         busy={running || create.isPending}
         placeholder={
           running
             ? "Answering…"
-            : current == null
-              ? "Ask about your team, a player, or the free-agent pool"
-              : isCheckin
-                ? "Ask Dime about this check-in"
-                : isDraft || isRoom
-                  ? "Ask Dime about this draft"
-                  : "Ask a follow-up"
+            : refusal
+              ? "Pick a basketball team to ask about it"
+              : current == null
+                ? "Ask about your team, a player, or the free-agent pool"
+                : isCheckin
+                  ? "Ask Dime about this check-in"
+                  : isDraft || isRoom
+                    ? "Ask Dime about this draft"
+                    : "Ask a follow-up"
         }
         banner={banner}
         draftKey={draftKey(userId, current)}
@@ -754,7 +760,16 @@ function AiDesk({ initial, monthUsd, capUsd, model, demo = false }: { initial: A
   );
 }
 
-function Empty({ onPick, disabled }: { onPick: (q: string) => void; disabled: boolean }) {
+/** `refusal`: why the desk's team can't be asked about, in the questions' place. */
+function Empty({ refusal, onPick, disabled }: { refusal: string | null; onPick: (q: string) => void; disabled: boolean }) {
+  if (refusal) {
+    return (
+      <div className={s.empty}>
+        <span className={s.emptyTitle}>Dime can&apos;t read this team yet</span>
+        <span className={s.emptySub}>{refusal}</span>
+      </div>
+    );
+  }
   return (
     <div className={s.empty}>
       <span className={s.emptyTitle}>What do you want to know?</span>

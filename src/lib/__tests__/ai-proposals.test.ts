@@ -57,6 +57,7 @@ function board(players: [id: number, slot: number][]): LineupState {
   const player = (id: number, slot: number) =>
     lineupPlayer({ player_id: id, name: id === 4594268 ? "Anthony Edwards" : "Nikola Jokic", lineup_slot_id: slot, eligible_slot_ids: [0, 11, 12], avg_points: 40 });
   return {
+    sport: "nba",
     provider: "espn",
     team_name: "Test",
     espn_team_id: 1,
@@ -66,6 +67,7 @@ function board(players: [id: number, slot: number][]): LineupState {
     current_scoring_period_id: 2,
     final_scoring_period_id: 167,
     first_game_time_et: "19:00",
+    first_game_date: null,
     slot_counts: { "0": 1, "11": 2, "12": 2 },
     slots: [],
     position_limits: {},

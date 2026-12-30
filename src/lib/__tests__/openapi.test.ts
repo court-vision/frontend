@@ -6,6 +6,7 @@ import {
   fmtBytes,
   groupByTag,
   matchOps,
+  ofOpenSportsDoc,
   paramDefaults,
   publicOps,
   pythonSnippet,
@@ -122,6 +123,24 @@ describe("publicOps", () => {
     expect(matchOps("lineup", ops)[0].id).toBe("post:/v1/analytics/generate-lineup");
     expect(matchOps("sqlmate", ops)[0].tag).toBe("SQLMate");
     expect(matchOps("", ops).length).toBe(4);
+  });
+});
+
+describe("the sports that aren't open", () => {
+  const sport = { type: "string", enum: ["nba", "nfl"], default: "nba" };
+  const league = { type: "object", properties: { name: { type: "string" }, sport } };
+  const withSports: OpenApiDoc = { paths: { ...doc.paths, "/v1/sports": { get: {} } }, components: { schemas: { ...doc.components?.schemas, League: league } } };
+  const fieldsWith = (open: string[]) => ofOpenSportsDoc(withSports, open.map((key) => ({ key }))).components?.schemas?.League.properties;
+
+  test("a field that says which sport goes while there is one, and names only the open ones after", () => {
+    expect(fieldsWith(["nba"])).toEqual({ name: { type: "string" } });
+    expect(fieldsWith(["nba", "nfl"])).toEqual(league.properties);
+    expect(fieldsWith(["nba", "mlb"])?.sport).toEqual({ ...sport, enum: ["nba"] });
+    expect(ofOpenSportsDoc(doc)).toEqual(doc);
+  });
+
+  test("the table of sports is not listed", () => {
+    expect(publicOps(withSports).map((o) => o.path)).not.toContain("/v1/sports");
   });
 });
 

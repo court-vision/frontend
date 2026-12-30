@@ -11,7 +11,9 @@ import type { ProjectionStats } from "@/types/scout";
 import type { CategoryDef, ScoringFormat } from "@/types/scoring";
 import type { TeamResponseData } from "@/types/team";
 import { localTip, type ClockOpts } from "@/lib/local-time";
+import { addDays } from "@/lib/calendar-day";
 import { NBA_TEAMS, NBA_TEAM_BY_ABBREV, type NBATeamInfo } from "@/lib/nbaTeams";
+import { sportOf } from "@/lib/sports";
 import { lastGames, type StatWindow } from "@/lib/statWindow";
 
 // ---------------------------------------------------------------------------
@@ -426,16 +428,6 @@ function utc(iso: string): Date {
   return new Date(`${iso}T00:00:00Z`);
 }
 
-function toIso(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
-
-export function addDays(iso: string, days: number): string {
-  const d = utc(iso);
-  d.setUTCDate(d.getUTCDate() + days);
-  return toIso(d);
-}
-
 export function daysBetween(from: string, to: string): number {
   return Math.round((utc(to).getTime() - utc(from).getTime()) / 86_400_000);
 }
@@ -786,13 +778,14 @@ function choiceOf(t: TeamResponseData, key: string): LeagueChoice {
 }
 
 /**
- * One choice per league among the user's teams, in the teams' order. A league
+ * One choice per league among the user's teams of the sport Scout covers, in the teams' order. A league
  * asks through its first team, or through the selected team when that is one
  * of its own, so picking it doesn't move the Week desk to another team.
  */
 export function leagueChoices(teams: readonly TeamResponseData[], selected: number | null = null): LeagueChoice[] {
   const out: LeagueChoice[] = [];
   for (const t of teams) {
+    if (!sportOf(t.league_info?.sport).does.scout) continue;
     const key = leagueKey(t);
     const at = out.findIndex((c) => c.key === key);
     if (at < 0) out.push(choiceOf(t, key));
@@ -868,6 +861,8 @@ export function scoringWarning(
 export function shortName(name: string): string {
   const suffixes = new Set(["JR", "JR.", "SR", "SR.", "II", "III", "IV", "V"]);
   const parts = name.split(" ").filter(Boolean);
+  // A football team's defense goes by its team's: "Bears D/ST".
+  if (parts[parts.length - 1] === "D/ST") return name;
   while (parts.length > 2 && suffixes.has(parts[parts.length - 1].toUpperCase())) parts.pop();
   if (parts.length < 2) return name;
   return `${parts[0][0]}. ${parts.slice(1).join(" ")}`;

@@ -4,6 +4,7 @@
  * sheet can draw, sample values for a request, and the snippets that call
  * it. Pure: no React, no fetching.
  */
+import { OPEN_SPORTS } from "@/lib/sports";
 
 export interface Schema {
   $ref?: string;
@@ -93,8 +94,8 @@ const METHODS: Method[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 /** The order the reference lists tags in; anything else follows alphabetically. */
 const TAG_ORDER = ["Players", "Rankings", "Teams", "Games", "Schedule", "Live", "Ownership", "Analytics", "SQLMate", "Meta"];
 
-/** Not for anybody else to call: what the host checks, and the browser's own beacon. */
-const HIDDEN_PATHS = new Set(["/", "/ping", "/v1/timings/browser"]);
+/** Not for anybody else to call: what the host checks, the browser's own beacon, and what this site is built from. */
+const HIDDEN_PATHS = new Set(["/", "/ping", "/v1/timings/browser", "/v1/sports"]);
 
 export function opId(method: string, path: string): string {
   return `${method.toLowerCase()}:${path}`;
@@ -111,6 +112,18 @@ export function rateLimitFor(path: string, auth: "none" | "api-key"): string {
 export function scopeFor(description: string | null | undefined): string | null {
   const m = /['"]([a-z_]+)['"] scope/i.exec(description ?? "");
   return m ? m[1] : null;
+}
+
+/** The document as the open sports have it: a field that says which sport names only those, and goes while there is one. */
+export function ofOpenSportsDoc(doc: OpenApiDoc, open: readonly { key: string }[] = OPEN_SPORTS): OpenApiDoc {
+  const keys = open.map((s) => s.key);
+  const schemas = Object.entries(doc.components?.schemas ?? {}).map(([name, schema]) => {
+    const { sport, ...others } = schema.properties ?? {};
+    if (!sport?.enum) return [name, schema];
+    const left = keys.length > 1 ? { sport: { ...sport, enum: sport.enum.filter((key) => keys.includes(String(key))) } } : {};
+    return [name, { ...schema, properties: { ...others, ...left } }];
+  });
+  return { ...doc, components: { ...doc.components, schemas: Object.fromEntries(schemas) } };
 }
 
 /** Every public operation in the document, grouped order by tag then path. */

@@ -254,6 +254,7 @@ export function Lobby({ model }: { model: LobbyModel }) {
           open={importing}
           onOpenChange={setImporting}
           teams={model.teams.filter((t) => t.espn)}
+          leftOut={model.leftOut}
           otherTeams={model.teams.filter((t) => !t.espn).length}
           selectedTeamId={model.selectedTeamId}
           onImport={model.importDraft}

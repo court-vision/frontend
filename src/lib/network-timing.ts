@@ -3,12 +3,13 @@
  * data.courtvision.dev can show the trip between the browser and the api
  * ("Network (ours)"), which no server sees.
  *
- * Every api answer carries `Server-Timing: cv;desc="<key>", app;dur=<ms>`, and
- * `Timing-Allow-Origin` for our own pages, so the browser's Resource Timing
- * entry for the call has the request's key, the api's own time and the call's
- * phases. `timingOf` turns one entry into what only the browser saw;
- * `startNetworkTiming` watches for entries and sends them in small batches as
- * beacons (src/lib/beacon.ts). Nothing but keys and milliseconds leaves the page.
+ * Every api answer carries `Server-Timing: cv;desc="<key>", route;desc="<route>",
+ * app;dur=<ms>`, and `Timing-Allow-Origin` for our own pages, so the browser's
+ * Resource Timing entry for the call has the request's key, its route in the api's
+ * own words, the api's own time and the call's phases. `timingOf` turns one entry
+ * into what only the browser saw; `startNetworkTiming` watches for entries and
+ * sends them in small batches as beacons (src/lib/beacon.ts). Nothing but keys,
+ * routes and milliseconds leaves the page.
  */
 
 import { API_BASE } from "@/endpoints";
@@ -51,6 +52,7 @@ export function timingOf(entry: TimingEntry, apiOrigin: string): BrowserTiming |
   }
   if (url.origin !== apiOrigin || isBeacon(entry.name)) return null;
   const key = entry.serverTiming.find((t) => t.name === "cv")?.description;
+  const route = entry.serverTiming.find((t) => t.name === "route")?.description;
   const app = entry.serverTiming.find((t) => t.name === "app")?.duration;
   if (!key || !KEY.test(key) || app === undefined) return null;
   // Phases read 0 when the api did not allow this page to see them, and a copy from
@@ -62,6 +64,7 @@ export function timingOf(entry: TimingEntry, apiOrigin: string): BrowserTiming |
   if ([setup, transit, queued].some((ms) => !Number.isFinite(ms) || ms > MAX_MS)) return null;
   return {
     key,
+    ...(route && { route }),
     setup_ms: round(setup),
     transit_ms: round(transit),
     queued_ms: round(queued),

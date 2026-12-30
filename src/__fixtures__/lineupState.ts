@@ -6,7 +6,7 @@
  * with a game, a DTD starter, two bench players with games, and an IR player.
  */
 import type { LineupPlayer, LineupState } from "@/types/lineup-editor";
-import { SLOT_NAMES, slotName } from "@/lib/lineup-editor";
+import { NBA } from "@/lib/sports/nba";
 
 const PG = 0, SG = 1, SF = 2, PF = 3, C = 4, G = 5, F = 6, UT = 11, BE = 12, IR = 13;
 
@@ -36,9 +36,9 @@ function player(
     name,
     team,
     lineup_slot_id: slot,
-    lineup_slot: SLOT_NAMES[slot],
+    lineup_slot: NBA.slotName(slot),
     eligible_slot_ids: eligible,
-    eligible_slots: eligible.map((s) => SLOT_NAMES[s]),
+    eligible_slots: eligible.map(NBA.slotName),
     injured: extra.injured ?? isInjured,
     injury_status: injury,
     default_position_id: extra.default_position_id ?? null,
@@ -46,6 +46,7 @@ function player(
     has_game_today: hasGame,
     opponent: extra.opponent ?? null,
     game_time_et: extra.game_time_et ?? null,
+    game_date: null,
     game_started: gameStarted,
     locked: lineupLocked || gameStarted,
     playable: hasGame && !isOut,
@@ -104,6 +105,7 @@ const PLAYERS: LineupPlayer[] = [
 ];
 
 export const MOCK_LINEUP_STATE: LineupState = {
+  sport: "nba",
   provider: "espn",
   team_name: "Nuggets of Wisdom",
   espn_team_id: 3,
@@ -113,6 +115,7 @@ export const MOCK_LINEUP_STATE: LineupState = {
   current_scoring_period_id: 1,
   final_scoring_period_id: 167,
   first_game_time_et: "19:00",
+  first_game_date: null,
   slot_counts: {
     "0": 1, "1": 1, "2": 1, "3": 1, "4": 1, "5": 1, "6": 1,
     "7": 0, "8": 0, "9": 0, "10": 0, "11": 3, "12": 3, "13": 1,
@@ -151,8 +154,8 @@ export function lineupPlayer(
     nba_player_id: null,
     name: `P${overrides.player_id}`,
     team: "DEN",
-    lineup_slot: slotName(overrides.lineup_slot_id),
-    eligible_slots: overrides.eligible_slot_ids.map(slotName),
+    lineup_slot: NBA.slotName(overrides.lineup_slot_id),
+    eligible_slots: overrides.eligible_slot_ids.map(NBA.slotName),
     injured: false,
     injury_status: null,
     default_position_id: null,
@@ -160,6 +163,7 @@ export function lineupPlayer(
     has_game_today: true,
     opponent: "vs LAL",
     game_time_et: "19:30",
+    game_date: null,
     game_started: false,
     locked: false,
     playable: true,

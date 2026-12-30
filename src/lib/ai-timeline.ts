@@ -9,7 +9,7 @@
 import { anyAtAi, pauseLine } from "@/lib/ai-autonomy";
 import { KIND_LABEL, reasonWords, STATE_LABEL } from "@/lib/ai-checkins";
 import { windowOf, windowResult, type Tone } from "@/lib/dime";
-import { addDays } from "@/lib/scout";
+import { addDays } from "@/lib/calendar-day";
 import type {
   AiAsk,
   AiAutopilotTeam,

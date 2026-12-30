@@ -175,11 +175,28 @@ export function localTip(hhmm: string | null | undefined, date?: string | null, 
   return withLabel(text, at, tz, opts.label);
 }
 
+/**
+ * A game's start as a lineup that may cover several days needs it: `localTip`, or with `weekday` the
+ * viewer's own day before the clock ("Sun 12:00P"), where the lineup's date doesn't say the game's.
+ */
+export function localGameTime(hhmm: string | null | undefined, date: string | null | undefined, { weekday = false, ...opts }: ClockOpts & { weekday?: boolean } = {}): string {
+  const at = weekday && readDate(date) ? etInstant(date, hhmm) : null;
+  return at == null ? localTip(hhmm, date, opts) : localWeekdayTime(at, opts);
+}
+
 /** An instant with its local weekday: "Wed 7:00 PM". */
 export function localWeekdayTime(ms: number, opts: ClockOpts = {}): string {
   const tz = opts.tz ?? viewerZone();
   const w = wallAt(ms, tz);
   return withLabel(`${w.weekday} ${clock(w.hour, w.minute, opts.compact)}`, ms, tz, opts.label);
+}
+
+/** How far ahead an instant's clock needs its weekday: past the night under way. */
+const SAME_NIGHT = 20 * 60 * MINUTE;
+
+/** An instant to come as its clock, with its weekday once it is further off than tonight: "7:30 PM", "Sun 12:00 PM". */
+export function localClockAhead(ms: number, now: number, opts: ClockOpts = {}): string {
+  return ms - now < SAME_NIGHT ? localClock(ms, opts) : localWeekdayTime(ms, opts);
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
