@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { CvLogin } from "@/types/cv";
 import { ApiError } from "../api-error";
-import { cvCode, cvLoginAskAgain, cvLoginGone, cvPagePath, terminalSub } from "../cv";
+import { cvCode, cvLoginAskAgain, cvLoginGone, cvPagePath, deviceSub } from "../cv";
 
 describe("cvCode", () => {
   test("reads the code however it was typed", () => {
@@ -41,16 +41,16 @@ describe("cvLoginAskAgain", () => {
   });
 });
 
-describe("terminalSub", () => {
+describe("deviceSub", () => {
   const now = Date.parse("2026-12-23T18:00:00Z");
 
   test("says since when and when it was last used", () => {
     const terminal = { id: 1, name: "macbook (macOS)", signed_in_at: "2026-12-20T18:00:00Z", last_used_at: "2026-12-23T15:00:00Z" };
-    expect(terminalSub(terminal, now, "America/New_York")).toBe("Signed in Dec 20 · last used 3 h ago");
+    expect(deviceSub(terminal, now, "America/New_York")).toBe("Signed in Dec 20 · last used 3 h ago");
   });
 
   test("the day is the viewer's", () => {
     const terminal = { id: 1, name: "x", signed_in_at: "2026-12-20T03:00:00Z", last_used_at: "2026-12-23T18:00:00Z" };
-    expect(terminalSub(terminal, now, "America/Los_Angeles")).toBe("Signed in Dec 19 · last used just now");
+    expect(deviceSub(terminal, now, "America/Los_Angeles")).toBe("Signed in Dec 19 · last used just now");
   });
 });

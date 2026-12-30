@@ -6,6 +6,7 @@
  */
 import type { AiActing, AiAutomationName, AiAutopilotChange, AiAutopilotTeam, AiFeatures, AiLevel } from "@/types/ai";
 import type { EspnAccountTeam, ProviderConnection } from "@/types/connections";
+import type { AppPhone } from "@/types/app-sign-in";
 import type { CvTerminal } from "@/types/cv";
 import type { DailyActionsLevel, LateScratchLevel, NotificationPreference, NotificationTeamPreference, PushDevice } from "@/types/notifications";
 import type { LeagueDetail, LeagueSummary, TeamResponseData } from "@/types/team";
@@ -238,6 +239,8 @@ export const DEMO_THIS_BROWSER: BrowserPush & { demoEndpoint: string } = {
 };
 
 /** The demo account's terminal, signed in with `cv login`. */
+export const DEMO_PHONES: AppPhone[] = [{ id: 1, name: "iPhone", signed_in_at: daysAgo(2), last_used_at: daysAgo(0.02) }];
+
 export const DEMO_TERMINALS: CvTerminal[] = [{ id: 1, name: "macbook (macOS)", signed_in_at: daysAgo(3), last_used_at: daysAgo(0.1) }];
 
 export const DEMO_USER = { name: "Demo Manager", email: "demo@courtvision.dev", imageUrl: null as string | null };

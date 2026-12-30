@@ -214,6 +214,26 @@ export interface BreakoutSignals {
   projected_min_boost: number;
 }
 
+export interface AppKeyReq {
+  /** The code the page came back with. */
+  code: string;
+  /** What the app made before it opened the page. */
+  secret: string;
+}
+
+export interface AppKeyResp {
+  data: AppKey | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+export interface AppKey {
+  /** The app's key, once. It goes in the phone's Keychain. */
+  key: string;
+}
+
 export interface CvLoginStartReq {
   /** What the terminal calls its computer. The approve page shows it. */
   name?: string;
@@ -1720,6 +1740,62 @@ export interface AppMapSignInResp {
 export interface AppMapSignInData {
   expires_in_seconds: number;
   ticket: string;
+}
+
+export interface AppMeResp {
+  data: AppMe | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+/** The account a phone is signed in to. */
+export interface AppMe {
+  email: string;
+  /** What this phone is called in the account's list. */
+  name: string;
+  /** (RFC 3339) */
+  signed_in_at: string;
+  user_id: number;
+}
+
+export interface AppPhonesResp {
+  data: AppPhone[] | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+/** A phone signed in to the account. Never its key, which nobody can read back. */
+export interface AppPhone {
+  id: number;
+  /** (RFC 3339) */
+  last_used_at: string;
+  name: string;
+  /** (RFC 3339) */
+  signed_in_at: string;
+}
+
+export interface AppSignInReq {
+  /** The app's secret as RFC 7636 hashes it (S256). */
+  challenge: string;
+  /** What the app calls its phone. The page and the account's list show it. */
+  name?: string;
+}
+
+export interface AppSignInAllowedResp {
+  data: AppSignInAllowed | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+export interface AppSignInAllowed {
+  /** The app's own address with the code in it, for the page to go to at once. */
+  return_to: string;
 }
 
 export interface ProviderConnectionListResp {
@@ -3548,7 +3624,6 @@ export interface AnalystSpendData {
   read_max_micros: number;
 }
 
-/** POST body of an event job. gofer sends at most 200 events a call. */
 export interface EventsReq {
   events?: EventIn[];
   /** Left out, it reads as "event". */
@@ -6730,7 +6805,7 @@ export interface PagesSeen {
   country: string | null;
   device: "phone" | "tablet" | "computer";
   /** null in a beacon that only has speeds */
-  opened: "/" | "/home" | "/week" | "/draft" | "/draft/room" | "/draft/recap" | "/scout" | "/team" | "/ai" | "/developer" | "/account" | "/sign-in" | "/sign-up" | "/cv" | "/privacy" | "not found" | "/home?demo" | "/week?demo" | "/draft?demo" | "/draft/room?demo" | "/draft/recap?demo" | "/scout?demo" | "/team?demo" | "/ai?demo" | "/developer?demo" | "/account?demo" | null;
+  opened: "/" | "/home" | "/week" | "/draft" | "/draft/room" | "/draft/recap" | "/scout" | "/team" | "/ai" | "/developer" | "/account" | "/sign-in" | "/sign-up" | "/cv" | "/app/sign-in" | "/privacy" | "not found" | "/home?demo" | "/week?demo" | "/draft?demo" | "/draft/room?demo" | "/draft/recap?demo" | "/scout?demo" | "/team?demo" | "/ai?demo" | "/developer?demo" | "/account?demo" | null;
   /** at most 10: any more are dropped */
   speeds: PageSpeed[];
   /** signed out, looking at a league without an account, or signed in */
@@ -6739,7 +6814,7 @@ export interface PagesSeen {
 
 /** One of the web vitals (https://web.dev/articles/vitals) of one page. */
 export interface PageSpeed {
-  page: "/" | "/home" | "/week" | "/draft" | "/draft/room" | "/draft/recap" | "/scout" | "/team" | "/ai" | "/developer" | "/account" | "/sign-in" | "/sign-up" | "/cv" | "/privacy" | "not found" | "/home?demo" | "/week?demo" | "/draft?demo" | "/draft/room?demo" | "/draft/recap?demo" | "/scout?demo" | "/team?demo" | "/ai?demo" | "/developer?demo" | "/account?demo";
+  page: "/" | "/home" | "/week" | "/draft" | "/draft/room" | "/draft/recap" | "/scout" | "/team" | "/ai" | "/developer" | "/account" | "/sign-in" | "/sign-up" | "/cv" | "/app/sign-in" | "/privacy" | "not found" | "/home?demo" | "/week?demo" | "/draft?demo" | "/draft/room?demo" | "/draft/recap?demo" | "/scout?demo" | "/team?demo" | "/ai?demo" | "/developer?demo" | "/account?demo";
   /** in milliseconds; for `cls`, the share of the screen that moved times how far it did */
   value: number;
   vital: "ttfb" | "fcp" | "lcp" | "inp" | "cls";
@@ -7927,6 +8002,9 @@ export interface components {
     "BreakoutInjuredPlayer": BreakoutInjuredPlayer;
     "BreakoutSignals": BreakoutSignals;
     "ApiStatus": ApiStatus;
+    "AppKeyReq": AppKeyReq;
+    "AppKeyResp": AppKeyResp;
+    "AppKey": AppKey;
     "CvLoginStartReq": CvLoginStartReq;
     "CvLoginStartResp": CvLoginStartResp;
     "CvLoginStarted": CvLoginStarted;
@@ -8044,6 +8122,13 @@ export interface components {
     "AppMapStats": AppMapStats;
     "AppMapSignInResp": AppMapSignInResp;
     "AppMapSignInData": AppMapSignInData;
+    "AppMeResp": AppMeResp;
+    "AppMe": AppMe;
+    "AppPhonesResp": AppPhonesResp;
+    "AppPhone": AppPhone;
+    "AppSignInReq": AppSignInReq;
+    "AppSignInAllowedResp": AppSignInAllowedResp;
+    "AppSignInAllowed": AppSignInAllowed;
     "ProviderConnectionListResp": ProviderConnectionListResp;
     "ProviderConnectionInfo": ProviderConnectionInfo;
     "FantasyProvider": FantasyProvider;
@@ -8590,6 +8675,14 @@ export interface routes {
     takes: undefined;
     answers: BreakoutResp;
   };
+  /** The app's key, once. The code is spent by this call whatever the answer. */
+  "POST /v1/app/key": {
+    path: undefined;
+    query: undefined;
+    security: undefined;
+    takes: AppKeyReq;
+    answers: AppKeyResp;
+  };
   /** A code to show the person, the page where they approve it, and the terminal's own secret. */
   "POST /v1/cv/login": {
     path: undefined;
@@ -9003,6 +9096,48 @@ export interface routes {
     security: "HTTPBearer";
     takes: undefined;
     answers: AppMapSignInResp;
+  };
+  /** The account this phone is signed in to. */
+  "GET /v1/internal/app/me": {
+    path: undefined;
+    query: undefined;
+    security: "HTTPBearer";
+    takes: undefined;
+    answers: AppMeResp;
+  };
+  /** Sign this phone out. */
+  "DELETE /v1/internal/app/me": {
+    path: undefined;
+    query: undefined;
+    security: "HTTPBearer";
+    takes: undefined;
+    answers: BaseResponse;
+  };
+  /** The phones signed in to the caller's account, the newest first. */
+  "GET /v1/internal/app/phones": {
+    path: undefined;
+    query: undefined;
+    security: "HTTPBearer";
+    takes: undefined;
+    answers: AppPhonesResp;
+  };
+  /** Sign a phone out. Its next call is refused. */
+  "DELETE /v1/internal/app/phones/{phone_id}": {
+    path: {
+      phone_id: number;
+    };
+    query: undefined;
+    security: "HTTPBearer";
+    takes: undefined;
+    answers: BaseResponse;
+  };
+  /** Let the app that made this challenge in to the caller's account. */
+  "POST /v1/internal/app/sign-ins": {
+    path: undefined;
+    query: undefined;
+    security: "HTTPBearer";
+    takes: AppSignInReq;
+    answers: AppSignInAllowedResp;
   };
   "GET /v1/internal/connections/": {
     path: undefined;
@@ -9516,11 +9651,7 @@ export interface routes {
     takes: AiCapReq;
     answers: AiCapResp;
   };
-  /**
-   * gofer's question-retention job, once a day: the text and context of AI questions older than 90
-   * days are nulled (services/ai/questions.py). A sweep that fails answers 500, so the job is reported
-   * failed; the next day's tries again.
-   */
+  /** Gone: the calendar's flow redacts old questions. @deprecated It is going away. */
   "POST /v1/internal/jobs/ai/questions/redact": {
     path: undefined;
     query: undefined;
@@ -9572,18 +9703,7 @@ export interface routes {
     takes: undefined;
     answers: AnalystSpendResp;
   };
-  /**
-   * Dime's check-in schedule (services/ai/checkins.py): start what is due on the teams named. gofer's
-   * dime-checkins job calls it with due events (migration 0070): checkin.due {teams} when a
-   * switched-on team's next look comes (a check-in opening, or one due once the team's running
-   * check-in is through), checkin.stale {checkins} when a running check-in outlives its turn (its
-   * process died: it is failed, which frees its team), and schedule.changed, which looks at every
-   * team. Each team looked at gets at most one check-in, one at a time; a window that closed before
-   * its check-in could run is recorded as missed, and its next look is written. A hand call with no
-   * body looks at every switched-on team. The check-ins run on here after the response, as detached
-   * turns, so this answers in a second or two. (Until the trigger runner's step 4 the job ticked every
-   * quarter hour, and until step 3 through the data platform.)
-   */
+  /** Gone: a team's flow starts Dime's check-ins. @deprecated It is going away. */
   "POST /v1/internal/jobs/checkins/run": {
     path: undefined;
     query: undefined;
@@ -9605,10 +9725,7 @@ export interface routes {
     takes: DailyActionsRunReq;
     answers: DailyActionsRunResp;
   };
-  /**
-   * gofer's dime-events job: news.stored and verdict.reaction events become Dime's events
-   * (services/event_jobs.py). An event sent twice records nothing new.
-   */
+  /** Gone: a source's flow tells Dime's teams what changed. @deprecated It is going away. */
   "POST /v1/internal/jobs/events/dime": {
     path: undefined;
     query: undefined;
@@ -9616,12 +9733,7 @@ export interface routes {
     takes: EventsReq;
     answers: DimeEventsResp;
   };
-  /**
-   * gofer's late-scratch job: each change a verdict.reaction event carries is answered on every team
-   * at notify or act, in the order the verdicts changed, and the owner emailed what it did or suggests
-   * (services/event_jobs.py). Each change is answered once, however often the event is sent. Answers
-   * 500 when a change's answer raised, so the events are sent again; the rest stay answered.
-   */
+  /** Gone: a late scratch is a flow of its own. @deprecated It is going away. */
   "POST /v1/internal/jobs/events/late-scratch": {
     path: undefined;
     query: undefined;
@@ -10423,9 +10535,10 @@ export interface routes {
    * Pick up and/or release one player as a single ESPN transaction, then return the re-read board.
    * Failures keep the lineup editor's statuses — 403 ROSTER_WRITE_DISABLED, 409 ROSTER_WRITE_BLOCKED /
    * ROSTER_STALE (with the fresh board) / ROSTER_WRITE_REJECTED (ESPN's own sentence), 503
-   * ROSTER_WRITE_UNAVAILABLE — plus 422 ROSTER_TRANSACTION_INVALID with `data.reason` when the board
-   * or the player pool refuses the request before ESPN is asked (a locked drop, a player on waivers,
-   * one already rostered, ...). Roster limits are ESPN's call.
+   * ROSTER_WRITE_UNAVAILABLE or ROSTER_WRITE_UNKNOWN (no answer, and ESPN can't be read to see) — plus
+   * 422 ROSTER_TRANSACTION_INVALID with `data.reason` when the board or the player pool refuses the
+   * request before ESPN is asked (a locked drop, a player on waivers, one already rostered, ...).
+   * Roster limits are ESPN's call.
    */
   "POST /v1/internal/teams/{team_id}/roster/transactions": {
     path: {

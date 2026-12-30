@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: ["/", "/scout", "/developer", "/sign-in", "/sign-up", "/privacy"],
-        disallow: ["/home", "/week", "/team", "/draft", "/account", "/cv"],
+        disallow: ["/home", "/week", "/team", "/draft", "/account", "/cv", "/app/sign-in"],
       },
     ],
     sitemap: "https://www.courtvision.dev/sitemap.xml",

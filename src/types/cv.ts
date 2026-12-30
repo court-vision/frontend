@@ -13,3 +13,5 @@ type S = components["schemas"];
 export type CvLogin = S["CvLoginWaiting"];
 /** A terminal signed in to the account. */
 export type CvTerminal = S["CvTerminal"];
+/** What the account lists: a terminal, or a phone with the app, which look the same there. */
+export type SignedInDevice = CvTerminal | S["AppPhone"];

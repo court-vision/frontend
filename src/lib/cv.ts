@@ -1,11 +1,11 @@
 /**
  * The approve page's code (`cv login` prints it and puts it in the page's address), and the words on
- * a signed-in terminal's row. Pure, so they test without a browser.
+ * a signed-in device's row. Pure, so they test without a browser.
  */
 import { ApiError } from "./api-error";
 import { shortDay } from "./push-copy";
 import { formatRelativeTime } from "./relative-time";
-import type { CvLogin, CvTerminal } from "@/types/cv";
+import type { CvLogin, SignedInDevice } from "@/types/cv";
 
 /** Where `cv login` sends its person. */
 export const CV_PAGE = "/cv";
@@ -36,8 +36,8 @@ export function cvLoginAskAgain(login: CvLogin | undefined, error: unknown): num
   return login?.state === "pending" && !cvLoginGone(error) ? ASK_AGAIN_MS : false;
 }
 
-/** A signed-in terminal's line: since when, and when it last asked for something. */
-export function terminalSub(terminal: CvTerminal, now: number, tz?: string): string {
-  const since = shortDay(terminal.signed_in_at, tz);
-  return `${since ? `Signed in ${since} · ` : ""}last used ${formatRelativeTime(Date.parse(terminal.last_used_at), now)}`;
+/** A signed-in terminal's or phone's line: since when, and when it last asked for something. */
+export function deviceSub(device: SignedInDevice, now: number, tz?: string): string {
+  const since = shortDay(device.signed_in_at, tz);
+  return `${since ? `Signed in ${since} · ` : ""}last used ${formatRelativeTime(Date.parse(device.last_used_at), now)}`;
 }
