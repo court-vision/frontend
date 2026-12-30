@@ -118,9 +118,10 @@ export function PrivacyPolicy() {
             We count visits to courtvision.dev ourselves: which page was opened, how fast it loaded, whether it was on a
             phone, a tablet or a computer, the country, and the kind of site that led to it, such as a search engine. For
             that, your browser sends us the site&apos;s full host name (www.google.com, say), never the page you were
-            on, and we keep only the kind. We also count how many people open a league as a guest, make an account, add
-            a team, connect ESPN and send a first move. Your browser gets no cookie or id for any of this, and none of
-            it says who you are.
+            on, and we keep only the kind. For a site that isn&apos;t one of the well-known ones on our list, or is one
+            of the smaller search engines, we also keep that name with the visit for 30 days. We also count how many
+            people open a league as a guest, make an account, add a team, connect ESPN and send a first move. Your
+            browser gets no cookie or id for any of this, and none of it says who you are.
           </p>
           <p>
             To count somebody once a day, we turn their IP address and browser version into a code that only works for
