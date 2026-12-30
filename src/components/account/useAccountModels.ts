@@ -19,6 +19,7 @@ import {
   useUpsertTeamPreferenceMutation,
 } from "@/hooks/useNotificationPreferences";
 import { useSeason } from "@/hooks/useSeason";
+import { useSignOut } from "@/hooks/useSignOut";
 import { teamsKeys, useAddTeamMutation, useDeleteTeamMutation, useSyncTeamLeagueMutation, useTeamLeagueQuery, useTeamsQuery, useUpdateTeamMutation } from "@/hooks/useTeams";
 import { useYahooLeagues, useYahooTeams } from "@/hooks/useYahoo";
 import {
@@ -182,6 +183,7 @@ export function useLiveAccount(): AccountModel {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const { user } = useUser();
   const clerk = useClerk();
+  const signOut = useSignOut();
   const queryClient = useQueryClient();
   const selectedTeamId = useUIStore((s) => s.selectedTeam);
   const setSelectedTeam = useUIStore((s) => s.setSelectedTeam);
@@ -365,7 +367,7 @@ export function useLiveAccount(): AccountModel {
           imageUrl: user?.hasImage ? (user.imageUrl ?? null) : null,
         }
       : null,
-    signOut: () => void clerk.signOut({ redirectUrl: "/" }),
+    signOut: () => signOut("/"),
     openProfile: isSignedIn ? () => clerk.openUserProfile() : null,
   };
   return model;

@@ -1513,6 +1513,12 @@
   animation: pulse 2s ease-out infinite;
 }
 
+/* What was live when the numbers on screen were read, which was a visit ago (Home). */
+[data-kept] .liveDot {
+  animation: none;
+  background: var(--text-3);
+}
+
 @keyframes pulse {
   0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--live) 60%, transparent); }
   70% { box-shadow: 0 0 0 6px transparent; }

@@ -199,6 +199,11 @@ export function localClockAhead(ms: number, now: number, opts: ClockOpts = {}): 
   return ms - now < SAME_NIGHT ? localClock(ms, opts) : localWeekdayTime(ms, opts);
 }
 
+/** An instant gone by as its clock, with its weekday once it was on another day than now: "2:04 PM", "Tue 9:41 PM". */
+export function localClockBack(ms: number, now: number, opts: ClockOpts = {}): string {
+  return localDate(ms, opts.tz) === localDate(now, opts.tz) ? localClock(ms, opts) : localWeekdayTime(ms, opts);
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** An instant with its local date: "Wed Oct 21, 7:00 PM". */

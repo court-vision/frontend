@@ -26,6 +26,16 @@ export function hasSessionHint(cookies: Iterable<{ name: string; value: string }
   return false;
 }
 
+/** The same question asked of the page's own cookies, before Clerk has loaded. */
+export function pageSessionHint(cookie: string = document.cookie): boolean {
+  return hasSessionHint(
+    cookie.split("; ").map((pair) => {
+      const at = pair.indexOf("=");
+      return { name: pair.slice(0, at), value: pair.slice(at + 1) };
+    })
+  );
+}
+
 /**
  * Whether a request is the client router's: a prefetch, or a navigation or
  * refresh inside an open page, not a document load. Next strips its own

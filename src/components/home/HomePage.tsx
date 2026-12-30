@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { RotateCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import type { Reread } from "@/components/desk/RefreshButton";
@@ -12,6 +13,7 @@ import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { SignedOut } from "@/components/guest/SignedOut";
 import { useAiCheckinsQuery, useAiUsageQuery } from "@/hooks/useAi";
 import { useGamesOnDateQuery } from "@/hooks/useGames";
+import { useLastVisitHome } from "@/hooks/useLastVisit";
 import { useLiveMatchupQuery } from "@/hooks/useMatchup";
 import { useNow } from "@/hooks/useNow";
 import { useTeamActivityQuery } from "@/hooks/useTeamActivity";
@@ -23,7 +25,8 @@ import { duelOf, latestCheckins, leadMove, nextNeeding, type Duel, type LastChec
 import { gamesOf, type MoveGame } from "@/lib/home-moves";
 import { demoActivity } from "@/lib/home-activity-demo";
 import { HOME_DEMO_CHECKINS, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup, homeDemo } from "@/lib/home-demo";
-import { localClock } from "@/lib/local-time";
+import { isOld } from "@/lib/last-visit";
+import { localClockBack } from "@/lib/local-time";
 import { DEMO_TEAMS } from "@/lib/demo-team";
 import { sportOf, type SportKey } from "@/lib/sports";
 import { useViewer } from "@/lib/viewer";
@@ -33,6 +36,7 @@ import { useWeekStage } from "@/stores/useWeekStage";
 import type { TeamOverview, TeamsOverviewData } from "@/types/team-overview";
 import { Board, HomeTape, rowEl, teamEl, weekEl } from "./Board";
 import { useTerminalPage, type PageContext } from "@/components/desk/useTerminal";
+import { LastVisitGuard } from "./LastVisit";
 import { TeamSide, type ActivityRead, type Doors } from "./TeamSide";
 import dk from "@/components/desk/desk.module.css";
 import s from "./home.module.css";
@@ -90,8 +94,12 @@ interface HomeModel {
   status: "signed-out" | "loading" | "error" | "ready";
   message: string | null;
   data: TeamsOverviewData | null;
+  /** What is shown is the last visit's: this one's first read isn't in yet. */
+  kept: boolean;
   /** A read is under way behind what is shown. */
   fetching: boolean;
+  /** What is shown is old enough to say so while it is read again: the last visit's, or a tab's that was left alone. */
+  syncing: boolean;
   /** The last read failed; what is shown is the one before it. */
   stale: boolean;
   refetch: Reread;
@@ -119,7 +127,8 @@ function useLiveDuel(team: TeamOverview | null): DuelRead {
   const live = useLiveMatchupQuery(team?.tonight && team.matchup ? team.team_id : null);
   const slate = useGamesOnDateQuery(team && hasSlate(team) ? (team.nba_date ?? "") : "");
   const duel = useMemo(() => (team ? duelOf(team, live.data, slate.data) : null), [team, live.data, slate.data]);
-  return { duel, loading: live.isLoading };
+  // Pending, not loading: with the last visit's teams on screen the read waits for Clerk before it starts
+  return { duel, loading: live.isPending && !!team?.tonight && !!team.matchup };
 }
 
 /**
@@ -129,7 +138,7 @@ function useLiveDuel(team: TeamOverview | null): DuelRead {
 function useLiveActivity(team: TeamOverview | null): ActivityRead | null {
   const read = useTeamActivityQuery(team?.team_id ?? null);
   if (!read.data && read.error && toApiError(read.error).status === 404) return null;
-  return { data: read.data ?? null, loading: read.isLoading };
+  return { data: read.data ?? null, loading: read.isPending };
 }
 
 /** The same slate the picked team's matchup reads: one request between them. */
@@ -148,16 +157,20 @@ function useLiveHome(): HomeModel {
   const now = useNow(30_000);
   const selected = useUIStore((st) => st.selectedTeam);
   const pick = useUIStore((st) => st.setSelectedTeam);
-  const { data, error, isFetching, refetch } = overview;
+  const { data: fresh, error, isFetching, refetch } = overview;
+  const last = useLastVisitHome(fresh, now);
+  const data = fresh ?? last?.data;
   const teams = data?.teams;
   const picked = teams?.length ? (teams.some((t) => t.team_id === selected) ? selected : teams[0].team_id) : null;
   return {
     demo: null,
-    guest,
-    status: !isLoaded ? "loading" : !isSignedIn ? "signed-out" : data ? "ready" : error ? "error" : "loading",
+    guest: guest || last?.guest === true,
+    status: !isLoaded ? (data ? "ready" : "loading") : !isSignedIn ? "signed-out" : data ? "ready" : error ? "error" : "loading",
     message: error ? userMessage(error, "Your teams could not be read.") : null,
     data: data ?? null,
+    kept: last != null,
     fetching: isFetching,
+    syncing: last ? !error : !!data && isFetching && isOld(data, now),
     stale: !!error && !!data,
     refetch: () => refetch(),
     now,
@@ -201,7 +214,9 @@ function useDemoHome(sport: SportKey): HomeModel {
     status: "ready",
     message: null,
     data,
+    kept: false,
     fetching: false,
+    syncing: false,
     stale: false,
     refetch: async () => ({ error: null }),
     now: HOME_DEMO_NOW,
@@ -225,6 +240,14 @@ export function HomePage({ demo }: { demo: SportKey | null }) {
 }
 
 function LiveHome() {
+  return (
+    <LastVisitGuard>
+      <LiveHomeDesk />
+    </LastVisitGuard>
+  );
+}
+
+function LiveHomeDesk() {
   return <HomeDesk model={useLiveHome()} />;
 }
 
@@ -243,7 +266,7 @@ function HomeDesk({ model }: { model: HomeModel }) {
   const [askFor, setAskFor] = useState<number | null>(null);
   const [question, setQuestion] = useState("");
   const askInput = useRef<HTMLInputElement>(null);
-  const { guest, data, now, pick, picked } = model;
+  const { guest, data, now, pick, picked, kept, syncing } = model;
   const demo = model.demo != null;
   const teams = data?.teams ?? NO_TEAMS;
   const team = teams.find((t) => t.team_id === picked) ?? null;
@@ -273,20 +296,25 @@ function HomeDesk({ model }: { model: HomeModel }) {
         pick(t.team_id);
         zoomTo(from, () => router.push(deskHref(WEEK_DESK, demo && t.sport)));
       },
-      stage: (t, item, from) => {
-        pick(t.team_id);
-        // Handed to the Week desk, which stages its own row for it. Home itself sends nothing anywhere.
-        useWeekStage.getState().put(demo ? null : t.team_id, { id: item.action.id, kind: item.action.kind, title: item.action.title });
-        zoomTo(from, () => router.push(deskHref(WEEK_DESK, demo && t.sport)));
-      },
+      stage: kept
+        ? null
+        : (t, item, from) => {
+            pick(t.team_id);
+            // Handed to the Week desk, which stages its own row for it. Home itself sends nothing anywhere.
+            useWeekStage.getState().put(demo ? null : t.team_id, { id: item.action.id, kind: item.action.kind, title: item.action.title });
+            zoomTo(from, () => router.push(deskHref(WEEK_DESK, demo && t.sport)));
+          },
       dime: (t, from, conversationId) => {
         pick(t.team_id);
         zoomTo(from, () => router.push(demo ? deskHref(AI_DESK, model.demo) : conversationId ? `${AI_DESK}?c=${conversationId}` : AI_DESK));
       },
       hint: setHint,
     }),
-    [demo, model.demo, pick, router]
+    [demo, kept, model.demo, pick, router]
   );
+
+  // A door under the pointer when the current numbers come in no longer waits for them
+  useEffect(() => setHint(null), [kept]);
 
   // ---- the team's page where it takes the screen: opening it is a step Back undoes
 
@@ -420,7 +448,7 @@ function HomeDesk({ model }: { model: HomeModel }) {
       } else if (e.key === "s" || e.key === "S") {
         const t = L.teams[i];
         const move = t ? leadMove(t) : null;
-        if (!t || !move) return;
+        if (!t || !move || !L.doors.stage) return;
         e.preventDefault();
         L.doors.stage(t, move, L.pane === "team" ? document.getElementById("home-team-page") : weekEl(t.team_id));
       } else if (e.key === "d" || e.key === "D") {
@@ -440,6 +468,18 @@ function HomeDesk({ model }: { model: HomeModel }) {
   }, [pick, toggleTheme]);
 
   // ---- the body
+
+  const read = data ? localClockBack(Date.parse(data.as_of), now, { tz }) : null;
+  const asOf = syncing ? (
+    <span className={s.asOf}>
+      <RotateCw size={10} className={dk.spin} aria-hidden />
+      <span>
+        as of {read} · syncing<span className={s.syncWhat}> your {teams.length === 1 ? "league" : "leagues"}</span>…
+      </span>
+    </span>
+  ) : (
+    `as of ${read}`
+  );
 
   let body: React.ReactNode;
   if (model.status === "signed-out") {
@@ -491,7 +531,7 @@ function HomeDesk({ model }: { model: HomeModel }) {
       <>
         <HomeTape data={data} now={now} tz={tz} picked={picked} onJump={(t) => onPick(t, true)} hint={doors.hint} />
         <div className={s.body} data-pane={pane}>
-          <Board data={data} picked={picked} lasts={model.lasts} now={now} tz={tz} demo={demo} guest={guest} games={games} doors={doors} onPick={onPick} />
+          <Board data={data} picked={picked} lasts={model.lasts} now={now} tz={tz} demo={demo} guest={guest} games={games} doors={doors} asOf={asOf} onPick={onPick} />
           {team ? (
             <SportProvider key={team.team_id} sport={team.sport}>
               <TeamSide team={team} duel={duel} duelLoading={duelLoading} activity={activity} last={model.lasts.get(team.team_id)} now={now} tz={tz} guest={guest} games={games} doors={doors} onBack={back} />
@@ -502,18 +542,18 @@ function HomeDesk({ model }: { model: HomeModel }) {
     );
   }
 
-  const canStage = team != null && leadMove(team) != null;
+  const canStage = !kept && team != null && leadMove(team) != null;
   const canAsk = team == null || sportOf(team.sport).does.dime;
   const keys = useMemo(() => {
     const base = (narrow ? KEYS_NARROW : KEYS).filter((k) => canAsk || k !== DIME_KEY);
     return canStage ? withStage(base) : base;
   }, [narrow, canStage, canAsk]);
-  const read = data ? localClock(Date.parse(data.as_of), { tz }) : null;
-  const report = hint ?? (model.stale ? `couldn't be read again · showing ${read}` : model.fetching && data ? "reading again…" : read ? `read ${read}` : "");
+  // While the bar says that old numbers are being read again, this line has nothing to add
+  const report = hint ?? (model.stale ? `couldn't be read again · showing ${read}` : syncing ? "" : model.fetching && data ? "reading again…" : read ? `as of ${read}` : "");
 
   return (
-    <div className={dk.desk}>
-      <DeskBar desk="home" demo={model.demo} onRefresh={demo || model.status !== "ready" ? undefined : model.refetch}>
+    <div className={dk.desk} data-kept={kept ? "" : undefined}>
+      <DeskBar desk="home" demo={model.demo} onRefresh={demo || model.status !== "ready" || (kept && syncing) ? undefined : model.refetch}>
         {askTeam ? (
           <form className={s.ask} onSubmit={onAsk}>
             <span className={dk.sub} style={{ whiteSpace: "nowrap" }}>
@@ -544,8 +584,15 @@ function HomeDesk({ model }: { model: HomeModel }) {
           </form>
         ) : (
           <>
-            <span style={{ fontWeight: 600 }}>Your teams</span>
-            <span className={dk.sub}>{data ? `${teams.length} ${teams.length === 1 ? "team" : "teams"}` : ""}</span>
+            <span className={s.barTitle} data-under={syncing && pane === "team" ? "" : undefined} style={{ fontWeight: 600 }}>
+              Your teams
+            </span>
+            <span className={`${dk.sub} ${s.barTitle}`} data-under={syncing && pane === "team" ? "" : undefined}>
+              {data ? `${teams.length} ${teams.length === 1 ? "team" : "teams"}` : ""}
+            </span>
+            <span className={`${dk.sub} ${s.barSync}`} data-pane={pane} role="status">
+              {syncing ? asOf : null}
+            </span>
           </>
         )}
       </DeskBar>

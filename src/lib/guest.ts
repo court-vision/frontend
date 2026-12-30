@@ -15,6 +15,9 @@ export interface Guest {
   teamId: number;
 }
 
+/** Who a guest is to whatever tells viewers apart: the caches here, and what Home keeps between visits. */
+export const guestViewer = (guest: Guest): string => `guest:${guest.teamId}`;
+
 interface GuestStore {
   guest: Guest | null;
   setGuest: (guest: Guest | null) => void;
