@@ -414,7 +414,8 @@ export class WeekDeskLink {
     const state = this.client.getQueryState(this.io.key);
     if (!state?.data || state.isInvalidated) return "all";
     if (this.want) return this.want;
-    return this.lineupDue() <= this.now() ? "lineup" : "live";
+    // Both timers may run out together: a lineup about to be due comes with this read, not a moment after it.
+    return this.lineupDue() <= this.now() + MIN_WAIT ? "lineup" : "live";
   }
 
   // ---- when to read ----
@@ -437,7 +438,7 @@ export class WeekDeskLink {
   }
 
   private lineupDue(): number {
-    const pace = lineupPollMs(this.today(), this.now());
+    const pace = lineupPollMs(this.today());
     return pace === false ? Infinity : this.lineupAt + pace;
   }
 
