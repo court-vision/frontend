@@ -222,8 +222,8 @@ export const connectEspn = /* @__PURE__ */ caller("POST /v1/internal/connections
 export const deleteConnection = /* @__PURE__ */ caller("DELETE /v1/internal/connections/{connection_id}");
 
 /**
- * The fantasy basketball teams on a connected ESPN account, as ESPN lists them, each marked with the
- * Court Vision team already tracking it.
+ * The fantasy teams on a connected ESPN account, as ESPN lists them, each marked with the Court Vision
+ * team already tracking it.
  */
 export const espnAccountTeams = /* @__PURE__ */ caller("GET /v1/internal/connections/{connection_id}/espn/teams");
 
@@ -1168,6 +1168,9 @@ export const getLivePlayerRanking = /* @__PURE__ */ caller("GET /v1/rankings/liv
  * `season` block (key, dates, phase).
  */
 export const getScheduleWeeks = /* @__PURE__ */ caller("GET /v1/schedule/weeks");
+
+/** Every sport a league here can play. It changes only with a release, so it may be kept a while. */
+export const listSports = /* @__PURE__ */ caller("GET /v1/sports");
 
 export const runQuery = /* @__PURE__ */ caller("POST /v1/sqlmate/query");
 

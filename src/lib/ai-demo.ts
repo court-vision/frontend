@@ -31,7 +31,7 @@ import type {
 } from "@/types/ai";
 import type { DeskTeam } from "@/components/desk/TeamSwitch";
 import { etInstant } from "./local-time";
-import { addDays } from "./scout";
+import { addDays } from "./calendar-day";
 
 export const AI_DEMO_DATE = "2026-11-19";
 const YESTERDAY = "2026-11-18";

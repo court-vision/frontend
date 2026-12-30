@@ -1,7 +1,8 @@
 "use client";
 
 import { Check, Loader2 } from "lucide-react";
-import { accountTeamAction, accountTeamLine, seasonLabel, sortAccountTeams } from "@/lib/account";
+import { accountTeamAction, accountTeamKey, accountTeamLine, seasonLabel, sortAccountTeams } from "@/lib/account";
+import { SPORT_NAMES } from "@/lib/sports";
 import type { EspnAccountTeam } from "@/types/connections";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
@@ -45,16 +46,16 @@ export function AccountTeamList({
   return (
     <div className={s.list}>
       {rows.map((t) => {
-        const key = `espn:${t.league_id}:${t.espn_team_id}`;
+        const key = accountTeamKey(t);
         const action = accountTeamAction(t);
         const tracked = action === "tracked";
         return (
           <button
-            key={`${t.league_id}:${t.espn_team_id}:${t.season}`}
+            key={`${key}:${t.season}`}
             type="button"
             className={s.item}
             disabled={busy != null || (tracked && !onTracked)}
-            title={action === "rollover" ? `Moves the team you saved for an earlier season to ${seasonLabel("espn", t.season)}` : undefined}
+            title={action === "rollover" ? `Moves the team you saved for an earlier season to ${seasonLabel("espn", t.season, t.sport)}` : undefined}
             onClick={() => (tracked ? onTracked?.(t.tracked_team_id!) : onAdd(t))}
           >
             <span className={s.itemBody}>
@@ -80,7 +81,7 @@ export function AccountTeamList({
       })}
       {rows.length === 0 ? (
         <div className={s.listEmpty}>
-          {only === "untracked" ? "Every basketball team ESPN lists on this account is already here." : "ESPN lists no basketball team on this account. A league it does not list can be added by its id."}
+          {only === "untracked" ? `Every ${SPORT_NAMES} team ESPN lists on this account is already here.` : `ESPN lists no ${SPORT_NAMES} team on this account. A league it does not list can be added by its id.`}
         </div>
       ) : null}
     </div>

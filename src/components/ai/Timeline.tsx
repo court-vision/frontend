@@ -28,7 +28,7 @@ import {
 } from "@/lib/ai-timeline";
 import { WINDOW_LABELS, kindLabel } from "@/lib/dime";
 import { localClock, localizeProseClocks } from "@/lib/local-time";
-import { addDays } from "@/lib/scout";
+import { addDays } from "@/lib/calendar-day";
 import type { AiAsk, AiCheckinKind, AiCheckinSlot, AiNote, AiTimelineCall, AiTimelineCheckin, AiVerdict } from "@/types/ai";
 import { ASK_SPEND, AskActions, AskStateChip } from "./Asks";
 import { DimeMemory } from "./DimeNotes";

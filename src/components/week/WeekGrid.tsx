@@ -16,14 +16,15 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { ArrowLeftRight, BarChart3, Lock, Repeat2, Shield } from "lucide-react";
-import { BENCH_SLOT_ID, IR_SLOT_ID, isActiveSlot, slotName } from "@/lib/lineup-editor";
 import { healthOf } from "@/lib/week-grid";
 import type { GridCell, GridRow, LineupMode, WeekGrid as Grid } from "@/types/week-desk";
 import type { LineupPlayer } from "@/types/lineup-editor";
 import { Headshot } from "@/components/desk/Headshot";
+import { useGameTime, useSport } from "@/components/desk/useSport";
 import { useViewerZone } from "@/hooks/useViewerZone";
 import { gridCellTitle } from "@/lib/availability";
-import { monthDay, oppShort, pts, signed, tip } from "./format";
+import type { Sport } from "@/lib/sports";
+import { oppShort, pts, signed } from "./format";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 
@@ -78,9 +79,9 @@ type Group = "active" | "bench" | "ir" | "drop" | "later";
 
 const ROW_SPRING = { type: "spring", stiffness: 520, damping: 44, mass: 0.7 } as const;
 
-function slotGroup(slotId: number | null): Group {
-  if (slotId === BENCH_SLOT_ID) return "bench";
-  if (slotId === IR_SLOT_ID) return "ir";
+function slotGroup(slotId: number | null, sport: Sport): Group {
+  if (slotId === sport.bench) return "bench";
+  if (slotId === sport.ir) return "ir";
   return "active";
 }
 
@@ -89,8 +90,8 @@ function slotGroup(slotId: number | null): Group {
  * previewed add's drop, staged drops) have their own, last; on a past day,
  * players added since sit in theirs, below its lineup.
  */
-function rowGroups(rows: GridRow[]): Group[] {
-  return rows.map((r) => (r.outgoing ? "drop" : r.later ? "later" : slotGroup(r.slotId)));
+function rowGroups(rows: GridRow[], sport: Sport): Group[] {
+  return rows.map((r) => (r.outgoing ? "drop" : r.later ? "later" : slotGroup(r.slotId, sport)));
 }
 
 export function WeekGrid({
@@ -119,7 +120,8 @@ export function WeekGrid({
   // A phone: a narrow name column (no portrait), so two or three days show beside it.
   const phoneCols = `136px repeat(${n}, 72px) 76px`;
   const peak = Math.max(1, ...grid.rows.flatMap((r) => r.cells.map((c) => (c.counts ? c.value ?? 0 : 0))));
-  const groups = rowGroups(grid.rows);
+  const sport = useSport();
+  const groups = rowGroups(grid.rows, sport);
   const isToday = grid.viewDay === todayIndex;
   const viewing = grid.days[grid.viewDay];
   // A played day sits as it stood when it's on record; without one it shows today's spots, every game counted.
@@ -225,10 +227,10 @@ export function WeekGrid({
             <div className={s.rosterCell} role="columnheader">
               <span className={dk.label}>
                 {played
-                  ? `${grid.lineups.asItStood[grid.viewDay] ? "As it stood" : "Today's spots"} · ${viewing.dow} ${monthDay(viewing.date)}`
+                  ? `${grid.lineups.asItStood[grid.viewDay] ? "As it stood" : "Today's spots"} · ${sport.dayName(viewing)}`
                   : onBoard
                     ? "ESPN lineup"
-                    : `Best lineup · ${viewing ? `${viewing.dow} ${monthDay(viewing.date)}` : ""}`}
+                    : `Best lineup · ${viewing ? `${sport.dayName(viewing)}` : ""}`}
               </span>
               {drag ? <span className={`${dk.sub} ${dk.wideOnly}`} style={{ marginLeft: "auto" }}>drag to rearrange</span> : null}
             </div>
@@ -238,8 +240,8 @@ export function WeekGrid({
               const inner = (
                 <>
                   <span className={s.headDow}>
-                    {d.index === todayIndex ? <span className={s.todayTag}>TODAY </span> : null}
-                    {d.dow.toUpperCase()} {monthDay(d.date)}
+                    {d.index === todayIndex ? <span className={s.todayTag}>{sport.words.tag} </span> : null}
+                    {sport.dayName(d).toUpperCase()}
                   </span>
                   <span className={s.headSub}>
                     {d.kind === "past"
@@ -268,7 +270,7 @@ export function WeekGrid({
                   key={d.date}
                   type="button"
                   {...common}
-                  title={`Show the lineup for ${d.dow} ${monthDay(d.date)}${d.kind === "past" ? " (played, read-only)" : ""}`}
+                  title={`Show the lineup for ${sport.dayName(d)}${d.kind === "past" ? " (played, read-only)" : ""}`}
                   onClick={() => onViewDay(d.index)}
                 >
                   {inner}
@@ -325,7 +327,7 @@ export function WeekGrid({
               <span className={s.name}>{dragRow.player.name}</span>
               <span className={s.dropHint}>
                 {overTarget
-                  ? `→ ${slotName(overTarget.slotId)}${overTarget.swapWith ? ` · swap with ${overTarget.swapWith}` : ""}`
+                  ? `→ ${sport.slotName(overTarget.slotId)}${overTarget.swapWith ? ` · swap with ${overTarget.swapWith}` : ""}`
                   : targets && targets.size > 0
                     ? `${targets.size} place${targets.size === 1 ? "" : "s"} he can go`
                     : "nowhere he can go today"}
@@ -536,6 +538,7 @@ interface RosterCellProps {
 
 const RosterCell = memo(function RosterCell({ row, group, board, shielded, isToday, draggable, cursor, onFocus, onMove, onReplace, onStats, readOnly }: RosterCellProps) {
   const p = row.player;
+  const sport = useSport();
   const cellRef = useRef<HTMLDivElement | null>(null);
   const { setNodeRef, listeners, attributes } = useDraggable({
     id: row.key,
@@ -562,7 +565,7 @@ const RosterCell = memo(function RosterCell({ row, group, board, shielded, isTod
   );
 
   if (!p) {
-    const ir = row.slotId === IR_SLOT_ID;
+    const ir = row.slotId === sport.ir;
     return (
       <div ref={ref} {...attributes} className={s.rosterCell} data-col={0} data-cursor={cursor} onClick={onFocus}>
         {chip}
@@ -578,10 +581,7 @@ const RosterCell = memo(function RosterCell({ row, group, board, shielded, isTod
     );
   }
 
-  const positions = (board ? board.eligible_slot_ids.filter(isActiveSlot) : p.eligible)
-    .filter((id) => id <= 4)
-    .map(slotName)
-    .join("/");
+  const positions = (board ? board.eligible_slot_ids : p.eligible).map(sport.slotName).filter(sport.isPosition).join("/");
   const locked = isToday && !!board?.locked;
 
   return (
@@ -708,6 +708,7 @@ export const DayCell = memo(function DayCell({
   const prev = useRef(cell.value);
   const [flash, setFlash] = useState(0);
   const tz = useViewerZone();
+  const gameTime = useGameTime();
   useEffect(() => {
     if (cell.state === "live" && prev.current != null && cell.value != null && cell.value !== prev.current) {
       setFlash((f) => f + 1);
@@ -737,7 +738,7 @@ export const DayCell = memo(function DayCell({
         {cell.note}
       </span>
     );
-  else if (cell.state === "upcoming") right = <span>{tip(cell.note, cell.date, { tz })}</span>;
+  else if (cell.state === "upcoming") right = <span>{gameTime(cell.note, cell.date)}</span>;
   else if (cell.state === "final" && today) right = <span>F</span>;
 
   return (

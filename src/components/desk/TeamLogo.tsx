@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { teamLogoUrl } from "@/lib/nbaTeams";
 import { useDeskScheme } from "./useDeskTheme";
+import { useSport } from "./useSport";
 import dk from "./desk.module.css";
 
 /**
- * An NBA team's logo from cdn.nba.com, in the variant drawn for the desk's
- * ground (dark or light). An abbreviation the table does not know, or a
+ * A team's logo, in its sport's variant for the desk's ground (dark or
+ * light). An abbreviation the sport does not know, or a
  * network failure, shows the abbreviation instead. Loaded eagerly: they are
  * small, few, and a lazy one never arrives while the page is hidden.
  */
@@ -16,7 +16,8 @@ export function TeamLogo({ abbrev, size = 20, className }: { abbrev: string | nu
   const [failed, setFailed] = useState<string | null>(null);
   const img = useRef<HTMLImageElement>(null);
   const key = abbrev ? `${abbrev.toUpperCase()}:${scheme}` : null;
-  const url = abbrev ? teamLogoUrl(abbrev, scheme) : null;
+  const { logo } = useSport();
+  const url = abbrev ? logo(abbrev, scheme) : null;
 
   // An image that failed before hydration never fires React's onError.
   useEffect(() => {

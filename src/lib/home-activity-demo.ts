@@ -194,8 +194,8 @@ const ENTRIES: Record<number, ActivityEntry[]> = {
 
 /** One demo team's log, as the activity read returns it. */
 export function demoActivity(teamId: number | null): TeamActivityData | null {
-  const entries = teamId != null ? ENTRIES[teamId] : undefined;
-  if (teamId == null || !entries) return null;
+  if (teamId == null) return null;
+  const entries = ENTRIES[teamId] ?? [];
   return {
     team_id: teamId,
     as_of: new Date(HOME_DEMO_NOW).toISOString(),

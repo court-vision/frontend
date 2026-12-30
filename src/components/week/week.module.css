@@ -1155,6 +1155,12 @@ button.headCell:hover {
   overflow: hidden;
 }
 
+.seatSaid {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .seatName[data-staged="true"] .seatNameText {
   color: var(--warn);
 }
@@ -1276,6 +1282,15 @@ button.dayHead:hover {
   font-size: 10px;
   letter-spacing: 0.06em;
   color: var(--text-3);
+}
+
+/* A line said in words ("24/35 281 YD 2 TD") reads from the left, and is cut where the column ends. */
+.statRow > [data-words] {
+  justify-self: stretch;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .statCell {
@@ -1744,6 +1759,10 @@ button.dayHead:hover {
   color: var(--live);
 }
 
+.muVs {
+  display: none;
+}
+
 .muStat {
   display: flex;
   align-items: center;
@@ -1752,6 +1771,28 @@ button.dayHead:hover {
   font-variant-numeric: tabular-nums;
   font-size: 12px;
   color: var(--text-2);
+}
+
+.muStat[data-words] {
+  display: block;
+  align-self: center;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.muStat[data-words][data-mirror="true"] {
+  text-align: right;
+}
+
+.muHeadStat[data-words] {
+  justify-content: flex-start;
+}
+
+.muHeadStat[data-words][data-mirror] {
+  justify-content: flex-end;
 }
 
 .muStat[data-total] {
@@ -2300,6 +2341,14 @@ button.dayHead:hover {
 
   .muMeta > .inj {
     flex-shrink: 0;
+  }
+
+  .muMeta[data-dated] > .muOwn {
+    display: none;
+  }
+
+  .muMeta[data-dated] .muVs {
+    display: inline;
   }
 
   /* Who's winning: the legend takes a line under the label and the day-or-week switch. */

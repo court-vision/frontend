@@ -7,8 +7,8 @@ import { useUIStore } from "@/stores/useUIStore";
 import { connectionKeys } from "@/hooks/useConnections";
 import { matchupKeys } from "@/hooks/useMatchup";
 import { rankingsKeys } from "@/hooks/useRankings";
-import type { LeagueInfoRequest } from "@/types/team";
-
+import { isOpen } from "@/lib/sports";
+import type { LeagueInfoRequest, TeamResponseData } from "@/types/team";
 
 // Query keys
 export const teamsKeys = {
@@ -17,13 +17,17 @@ export const teamsKeys = {
   league: (teamId: number) => [...teamsKeys.all, "league", teamId] as const,
 };
 
+const openTeams = (teams: TeamResponseData[]) => teams.filter((t) => isOpen(t.league_info?.sport));
+
 // Hooks
+/** The user's teams, of the sports that are open. */
 export function useTeamsQuery() {
   const { getToken, isSignedIn } = useViewer();
 
   return useQuery({
     queryKey: teamsKeys.lists(),
     queryFn: () => getTeams({ getToken }, []),
+    select: openTeams,
     enabled: isSignedIn === true,
     staleTime: 1000 * 60 * 5, // 5 minutes
   });

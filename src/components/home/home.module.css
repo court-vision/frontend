@@ -759,6 +759,10 @@
   font-size: 12px;
   white-space: nowrap;
 }
+/* a start with its day ("Sun 12:00P"), where the lineup covers a week of games */
+.du[data-weekly="true"] {
+  grid-template-columns: minmax(0, 1fr) 72px 42px 72px minmax(0, 1fr);
+}
 .dn {
   overflow: hidden;
   text-overflow: ellipsis;

@@ -38,6 +38,8 @@ import { useSelectedTeam } from "@/hooks/useSelectedTeam";
 import { useUIStore } from "@/stores/useUIStore";
 import { userMessage } from "@/lib/api-error";
 import { connectionForTeam, connectionTitle, providerLabel, returnPath, teamName, teamTag, withoutYahooReturn, yahooReturn, type YahooReturn } from "@/lib/account";
+import { DEMO_TEAMS } from "@/lib/demo-team";
+import { sportOf, type SportKey } from "@/lib/sports";
 import { yahooConnectErrorMessage } from "@/lib/yahoo-connect";
 import { AddTeamTray, type AddStart } from "@/components/account/AddTeamTray";
 import type { Reread } from "@/components/desk/RefreshButton";
@@ -92,6 +94,8 @@ export interface TerminalData extends RosterWrites {
   status: TerminalStatus;
   message: string | null;
   teamId: number | null;
+  /** What the team's league plays, for the desk to go by until the week is in and says so itself. */
+  sport?: SportKey;
   /** The week and everything staged on it, worked out on the server. */
   desk: WeekDesk;
   /** Where its market's answers are cached. */
@@ -180,14 +184,53 @@ const NOTHING_WATCHED: readonly QueryKey[] = [];
 const refused = () => Promise.resolve("refused" as const);
 const OVER = "A finished week can't be changed";
 const NOT_YET = "Adds, drops and lanes are made on the week under way";
-/** A finished week has no lineups to write. */
-const NO_LINEUPS: LineupWrites = {
-  apply: () => Promise.reject(new Error(OVER)),
-  settle: () => {},
-  refresh: async () => null,
-};
 const NO_PICKUPS: ScheduledPickupList = { pending: [], recent: [] };
 const NO_LANES: StreamLaneList = { open: [], recent: [] };
+
+/** A week whose lineups take no changes. */
+const noLineups = (why: string): LineupWrites => ({
+  apply: () => Promise.reject(new Error(why)),
+  settle: () => {},
+  refresh: async () => null,
+});
+
+/** Nothing is made of free agents here (adds, drops, pickups, lanes, today's moves): each is refused with `why`. */
+const undealt = (why: string) =>
+  ({
+    breakouts: NO_BREAKOUTS,
+    breakoutsLoading: false,
+    requestBreakouts: () => {},
+    transact: () => Promise.resolve({ status: "refused", message: why }),
+    pickups: NO_PICKUPS,
+    schedulePickup: refused,
+    scheduleError: null,
+    clearScheduleError: () => {},
+    cancelPickup: () => {},
+    cancelling: null,
+    lanes: NO_LANES,
+    planLane: () => Promise.reject(new Error(why)),
+    startLane: refused,
+    startingLane: false,
+    laneError: null,
+    clearLaneError: () => {},
+    updateLane: () => {},
+    stopLane: refused,
+    laneBusy: false,
+    setProtected: refused,
+    protecting: null,
+    actions: null,
+  }) satisfies Partial<TerminalData>;
+
+/** Nothing that changes a week is on: no lineups to write, nobody held or protected. */
+const settled = (why: string) =>
+  ({
+    marks: "",
+    lineup: noLineups(why),
+    holds: NO_HOLDS,
+    clearHold: () => {},
+    clearingHold: null,
+    protectedIds: NO_PROTECTED,
+  }) satisfies Partial<TerminalData>;
 
 /** Where a desk's first read stands, once there is a team to read. */
 function deskStatus(desk: WeekDesk): Pick<TerminalData, "status" | "message"> {
@@ -213,34 +256,13 @@ function apartData(base: TerminalData, desk: WeekDesk, watch: readonly QueryKey[
   const read = deskStatus(desk);
   return {
     ...base,
+    ...undealt(why),
     // Signed out or teamless, the desk says so whichever week was picked.
     status: base.status === "signed-out" || base.status === "no-team" ? base.status : read.status === "empty" ? "error" : read.status,
     message: read.status === "empty" ? empty : read.message,
     desk,
     updatedFrom: watch,
     refetch: desk.refetch,
-    breakouts: NO_BREAKOUTS,
-    breakoutsLoading: false,
-    requestBreakouts: () => {},
-    transact: () => Promise.resolve({ status: "refused", message: why }),
-    pickups: NO_PICKUPS,
-    schedulePickup: refused,
-    scheduleError: null,
-    clearScheduleError: () => {},
-    cancelPickup: () => {},
-    cancelling: null,
-    lanes: NO_LANES,
-    planLane: () => Promise.reject(new Error(why)),
-    startLane: refused,
-    startingLane: false,
-    laneError: null,
-    clearLaneError: () => {},
-    updateLane: () => {},
-    stopLane: refused,
-    laneBusy: false,
-    setProtected: refused,
-    protecting: null,
-    actions: null,
   };
 }
 
@@ -248,12 +270,7 @@ function apartData(base: TerminalData, desk: WeekDesk, watch: readonly QueryKey[
 function pastData(base: TerminalData, desk: WeekDesk, watch: readonly QueryKey[], past: PastView): TerminalData {
   return {
     ...apartData(base, desk, watch, { why: OVER, empty: "No lineups of this week are on record" }),
-    marks: "",
-    lineup: NO_LINEUPS,
-    holds: NO_HOLDS,
-    clearHold: () => {},
-    clearingHold: null,
-    protectedIds: NO_PROTECTED,
+    ...settled(OVER),
     past,
   };
 }
@@ -271,8 +288,10 @@ function aheadData(base: TerminalData, desk: WeekDesk, watch: readonly QueryKey[
 const finalOf = (weeks: readonly PastWeek[] | null, period: number | null): WeekFinal | null =>
   weeks?.find((w) => w.matchup_period === period)?.final ?? null;
 
-export function WeekPage({ demo, view, market }: { demo: boolean; view?: WeekView; market?: MarketMode }) {
-  return demo ? <DemoWeek view={view} market={market} /> : <LiveWeek view={view} market={market} />;
+/** `demo`: the sport whose made-up week is shown, or null for the team's own. */
+export function WeekPage({ demo, view, market }: { demo: SportKey | null; view?: WeekView; market?: MarketMode }) {
+  if (!demo) return <LiveWeek view={view} market={market} />;
+  return sportOf(demo).does.market ? <DemoWeek view={view} market={market} /> : <DemoLook sport={demo} view={view} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -476,6 +495,50 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   );
 }
 
+/** The demo of a sport whose leagues take no sends yet: a week to look at. */
+function DemoLook({ sport, view }: { sport: SportKey; view?: WeekView }) {
+  const team = DEMO_TEAMS[sport];
+  const io = useMemo<DeskIo>(
+    () => ({
+      key: [...DEMO_KEY, "desk", sport],
+      changes: "never",
+      desk: (body, signal) => postSampleDesk({ signal, body: { ...body, sport } }, null),
+      market: async () => null,
+    }),
+    [sport]
+  );
+  const desk = useWeekDesk(io);
+  const block = sendBlock("sport_not_supported", team.id);
+  return (
+    <WeekTerminal
+      data={{
+        demo: true,
+        ...deskStatus(desk),
+        teamId: team.id,
+        sport,
+        desk,
+        marketKey: DEMO_MARKET,
+        linesKey: DEMO_LINES,
+        readLines: readSampleLines,
+        ...settled(block.why),
+        ...undealt(block.why),
+        teams: [team],
+        selectTeam: () => {},
+        addTeam: null,
+        notice: null,
+        readOnly: block,
+        autopilot: false,
+        updatedFrom: NOTHING_WATCHED,
+        refetch: desk.refetch,
+        weeks: null,
+        past: null,
+        ahead: null,
+      }}
+      initialView={view}
+    />
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Live: the selected team's week from the API
 // ---------------------------------------------------------------------------
@@ -622,14 +685,19 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const periodOf = useCallback((day: number) => periods?.[day] ?? null, [periods]);
   const lineup = useLineupWrites(teamId, week?.today_day ?? null, periodOf);
   const roster = useRosterWrites(teamId, periodOf);
-  // Another week picked in the bar (ESPN teams): a finished one, read from the stored lineups and
-  // shown read-only, or a later one, its lineups to set. It belongs to the team it was picked on.
+  // What the desk reads beside the week goes by the provider and by the sport: another week, and what is
+  // made of free agents (pickups, lanes, protections, holds, today's moves).
+  const { does } = selected.sport;
   const espn = selected.provider === "espn";
+  const browses = espn && does.weeks;
+  const deals = espn && does.market;
+  // Another week picked in the bar: a finished one, read from the stored lineups and shown read-only,
+  // or a later one, its lineups to set. It belongs to the team it was picked on.
   const [pick, setPick] = useState<(WeekPick & { team: number }) | null>(null);
   const current = useCurrentWeek(week);
   const picked = useMemo(
-    () => (espn && pick?.team === teamId ? standing({ period: pick.period, kind: pick.kind }, current) : null),
-    [espn, pick, teamId, current]
+    () => (browses && pick?.team === teamId ? standing({ period: pick.period, kind: pick.kind }, current) : null),
+    [browses, pick, teamId, current]
   );
   const pastPeriod = picked?.kind === "past" ? picked.period : null;
   const aheadPeriod = picked?.kind === "ahead" ? picked.period : null;
@@ -662,8 +730,8 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     for (const period of begun(staged, current)) toast.info(`Week ${period} has begun. The moves you had staged on it weren't sent, so stage them again.`);
   }, [staged, current]);
   const [wantWeeks, setWantWeeks] = useState(false);
-  const pastWeeks = usePastWeeksQuery(espn ? teamId : null, current?.period ?? null, wantWeeks);
-  const upcomingWeeks = useUpcomingWeeksQuery(espn ? teamId : null, current?.period ?? null, wantWeeks);
+  const pastWeeks = usePastWeeksQuery(browses ? teamId : null, current?.period ?? null, wantWeeks);
+  const upcomingWeeks = useUpcomingWeeksQuery(browses ? teamId : null, current?.period ?? null, wantWeeks);
   const pastIo = useMemo(
     () => (reads && pastPeriod != null ? teamIo(token, teamId, { period: pastPeriod, kind: "past" }) : null),
     [reads, token, teamId, pastPeriod]
@@ -677,13 +745,13 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const breakouts = useBreakoutStreamersQuery(30, wantBreakouts);
   // Today's moves wait for the week: it is what the desk paints first, and this is the heaviest read.
   const todayBoard = week?.today_day != null ? week.boards?.[week.today_day] ?? null : null;
-  const actions = useDailyActionsQuery(teamId, selected.provider, { enabled: week != null, board: todayBoard });
-  const pickups = useScheduledPickupsQuery(espn ? teamId : null).data;
-  const lanes = useStreamLanesQuery(espn ? teamId : null).data;
-  const protectedPlayers = useRosterProtectionsQuery(espn ? teamId : null).data.players;
+  const actions = useDailyActionsQuery(teamId, selected.provider, { enabled: week != null && deals, board: todayBoard });
+  const pickups = useScheduledPickupsQuery(deals ? teamId : null).data;
+  const lanes = useStreamLanesQuery(deals ? teamId : null).data;
+  const protectedPlayers = useRosterProtectionsQuery(deals ? teamId : null).data.players;
   const protectedIds = useMemo(
-    () => (espn && protectedPlayers.length ? new Set(protectedPlayers.map((p) => p.espn_id)) : NO_PROTECTED),
-    [espn, protectedPlayers]
+    () => (deals && protectedPlayers.length ? new Set(protectedPlayers.map((p) => p.espn_id)) : NO_PROTECTED),
+    [deals, protectedPlayers]
   );
   const marks = useMemo(
     () =>
@@ -695,7 +763,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     [protectedIds, pickups, lanes]
   );
   const pickupCancel = useCancelPickupMutation(teamId ?? 0);
-  const holds = useTeamHoldsQuery(selected.provider === "espn" ? teamId : null);
+  const holds = useTeamHoldsQuery(deals ? teamId : null);
   // Dime's teams, read only for an account on the AI desk (the holds say whether this one is), so nobody
   // else's desk asks: the bar carries autopilot's mark while it runs the team in view.
   const dime = useAiCheckinsQuery(holds.data.enabled);
@@ -782,7 +850,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const refetchAheadList = upcomingWeeks.refetch;
   const weeks = useMemo<WeekPickerModel | null>(
     () =>
-      espn && teamId != null
+      browses && teamId != null
         ? {
             current,
             past: { weeks: pastList, error: pastListError, onRetry: () => void refetchPastList() },
@@ -793,7 +861,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
             onPick: (next) => setPick(next && { ...next, team: teamId }),
           }
         : null,
-    [espn, teamId, current, pastList, pastListError, refetchPastList, aheadList, aheadListError, refetchAheadList, picked, staged]
+    [browses, teamId, current, pastList, pastListError, refetchPastList, aheadList, aheadListError, refetchAheadList, picked, staged]
   );
   const shut = todayBoard && !todayBoard.can_write && isReadOnly(todayBoard.write_blocked_reason) ? sendBlock(todayBoard.write_blocked_reason, teamId) : null;
   const readOnly = guest ? GUEST_BLOCK : shut;
@@ -820,6 +888,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     status,
     message,
     teamId,
+    sport: selected.sport.key,
     desk,
     marketKey: matchupKeys.deskMarket(teamId ?? 0),
     linesKey: matchupKeys.playerLines(teamId ?? 0),
@@ -872,7 +941,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     setProtected,
     protecting: protect.isPending ? protect.variables?.playerId ?? null : null,
     actions:
-      selected.provider === "espn"
+      deals
         ? {
             data: actions.data ?? null,
             error: actions.error ? userMessage(actions.error, "Couldn't work out today's moves") : null,

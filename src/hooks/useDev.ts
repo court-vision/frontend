@@ -4,7 +4,7 @@ import { API_BASE } from "@/endpoints";
 import { toApiError } from "@/lib/api-error";
 import type { HealthBody } from "@/lib/health";
 import { fetchJson } from "@/lib/http";
-import type { OpenApiDoc } from "@/lib/openapi";
+import { ofOpenSportsDoc, type OpenApiDoc } from "@/lib/openapi";
 import { deleteTables, getSchema, getTableData, getTables, runVisualQuery, savedTables, saveTable } from "@/lib/sqlmateClient";
 import type { QueryRequest, QueryResponse, SaveTableRequest, SchemaTable, UserTable } from "typestry/sqlmate";
 
@@ -26,6 +26,7 @@ export function useOpenApiQuery() {
   return useQuery<OpenApiDoc>({
     queryKey: devKeys.openapi,
     queryFn: ({ signal }) => fetchJson<OpenApiDoc>(`${API_BASE}/openapi.json`, { raw: true, signal, timeoutMs: 20_000 }),
+    select: ofOpenSportsDoc,
     staleTime: 1000 * 60 * 60,
     gcTime: 1000 * 60 * 60 * 24,
     meta: { toast: false },

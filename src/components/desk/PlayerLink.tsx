@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 import { SCOUT_DESK } from "./routes";
+import { useSport } from "./useSport";
 import dk from "./desk.module.css";
 
 /** A player's sheet on the Scout desk, by his NBA id (`nba.players.id`). */
@@ -46,10 +47,11 @@ interface PlayerLinkProps extends DataAttributes {
  * A player's name as the door to him, wherever a desk shows a player: his sheet on the Scout desk,
  * or the desk's own pane where it has one (`onOpen`). It stands in for the name's own element, so
  * the name looks as it did until the pointer or the keyboard is on it. A click on it is the
- * player's, never the row's or the control's it sits in. With neither an NBA id nor a pane to
- * open, the name stays plain text.
+ * player's, never the row's or the control's it sits in. With no pane, and no NBA id or a sport
+ * Scout has no sheets of, the name stays plain text.
  */
 export function PlayerLink({ nbaId, onOpen, className, newTab = false, title, style, hint, name, children, ...data }: PlayerLinkProps) {
+  const { does } = useSport();
   const cls = `${dk.plink} ${className ?? ""}`;
   if (onOpen) {
     return (
@@ -68,7 +70,7 @@ export function PlayerLink({ nbaId, onOpen, className, newTab = false, title, st
       </button>
     );
   }
-  const id = sheetId(nbaId);
+  const id = does.scout ? sheetId(nbaId) : null;
   if (id == null) {
     return (
       <span className={className} title={title} style={style} {...data}>

@@ -15,6 +15,7 @@ import type {
   SourcePlayer,
   WeekGrid as WireGrid,
 } from "typestry/features";
+import type { Sport } from "@/lib/sports";
 import type { components } from "@/types/generated/api";
 
 type S = components["schemas"];
@@ -84,4 +85,5 @@ export type SampleSent = NonNullable<S["SampleDeskReq"]["sent"]>[number];
 export type GridRow = Omit<WireRow, "playerId"> & { player: SourcePlayer | null };
 export type Seat = Omit<WireSeat, "playerId"> & { player: SourcePlayer };
 export type DailyLineups = Omit<WireLineups, "seats"> & { seats: Array<Array<Seat | null>> };
-export type WeekGrid = Omit<WireGrid, "rows" | "lineups"> & { rows: GridRow[]; lineups: DailyLineups };
+/** `sport` says what the slot ids in it mean. */
+export type WeekGrid = Omit<WireGrid, "rows" | "lineups"> & { sport: Sport; rows: GridRow[]; lineups: DailyLineups };

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { teamsKeys } from "@/hooks/useTeams";
 import { getTeamsOverview } from "@/lib/generated/calls";
-import { overviewPollMs } from "@/lib/home";
+import { ofOpenSports, overviewPollMs } from "@/lib/home";
 import { useViewer } from "@/lib/viewer";
 import type { TeamsOverviewData } from "@/types/team-overview";
 
@@ -26,6 +26,7 @@ export function useTeamsOverviewQuery() {
   return useQuery<TeamsOverviewData>({
     queryKey: overviewKeys.mine(userId),
     queryFn: ({ signal }) => getTeamsOverview({ getToken, signal }),
+    select: ofOpenSports,
     enabled: isSignedIn === true,
     staleTime: 20_000,
     refetchInterval: (query) => overviewPollMs(query.state.data, Date.now()),

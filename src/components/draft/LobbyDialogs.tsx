@@ -186,6 +186,7 @@ export function CreateRoomDialog({
               : kind === "live"
                 ? "Placeholders until the Draft Tap connects: the ESPN league's own teams, scoring and rounds take over."
                 : "Say how many teams and how the league scores."}
+            {model.leftOut ? ` ${model.leftOut}` : null}
           </span>
         </div>
       ) : null}
@@ -281,6 +282,7 @@ export function ImportDialog({
   open,
   onOpenChange,
   teams,
+  leftOut,
   otherTeams,
   selectedTeamId,
   onImport,
@@ -290,6 +292,7 @@ export function ImportDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   teams: TeamChoice[];
+  leftOut: string | null;
   otherTeams: number;
   selectedTeamId: number | null;
   onImport: (teamId: number, name: string | null) => Promise<DraftSession>;
@@ -341,7 +344,7 @@ export function ImportDialog({
       }
     >
       {teams.length === 0 ? (
-        <span className={s.fieldHelp}>Only ESPN drafts can be imported, and none of your teams is in an ESPN league.</span>
+        <span className={s.fieldHelp}>Only ESPN drafts can be imported, and none of your teams is in an ESPN league{leftOut ? " it reads" : ""}.{leftOut ? ` ${leftOut}` : null}</span>
       ) : (
         <>
           <div className={s.field}>
@@ -354,6 +357,7 @@ export function ImportDialog({
               ))}
             </select>
             {otherTeams > 0 ? <span className={s.fieldHelp}>Yahoo drafts cannot be imported yet.</span> : null}
+            {leftOut ? <span className={s.fieldHelp}>{leftOut}</span> : null}
           </div>
           <div className={s.field}>
             <span className={s.fieldLabel}>Name</span>

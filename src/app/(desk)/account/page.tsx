@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AccountPage } from "@/components/account/AccountPage";
 import { focusFromSearch, yahooReturn } from "@/lib/account";
+import { demoSport } from "@/lib/demo-team";
 
 export const metadata: Metadata = {
   title: "Account",
@@ -21,5 +22,5 @@ export default async function Page({
     const v = params[key];
     if (typeof v === "string") p.set(key, v);
   }
-  return <AccountPage demo={"demo" in params} initial={{ focus: focusFromSearch(p), yahoo: yahooReturn(p), add: "add" in params }} />;
+  return <AccountPage demo={demoSport(params.demo)} initial={{ focus: focusFromSearch(p), yahoo: yahooReturn(p), add: "add" in params }} />;
 }

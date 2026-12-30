@@ -38,6 +38,7 @@ import {
 import { toApiError, userMessage } from "@/lib/api-error";
 import { StreamCut, streamTurn } from "@/lib/ai-stream";
 import { catchUp, catchUpDelays } from "@/lib/catch-up-reads";
+import { ofOpenSports } from "@/lib/home";
 import type { GetTokenFn } from "@/lib/http";
 import { viewerZone } from "@/lib/local-time";
 import { getTodayDate } from "@/lib/nba-date";
@@ -183,7 +184,7 @@ async function perform(kind: string, a: Record<string, unknown>, deps: HostDeps)
     case "terminal":
       return terminalRead(a, deps);
     case "overview":
-      return getTeamsOverview({ getToken });
+      return ofOpenSports(await getTeamsOverview({ getToken }));
     case "stats":
       return a.nbaId != null ? readPlayerStats(a.nbaId as number, "nba") : readPlayerStats(a.espnId as number, "espn");
     case "search":

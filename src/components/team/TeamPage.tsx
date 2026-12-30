@@ -27,6 +27,8 @@ import {
   windowDef,
   windowFromParam,
 } from "@/lib/team-desk";
+import { DEMO_TEAMS } from "@/lib/demo-team";
+import { notYet, sportOf, type SportKey } from "@/lib/sports";
 import type { TeamDemo } from "@/lib/team-desk-demo";
 import { useViewer } from "@/lib/viewer";
 import { useUIStore } from "@/stores/useUIStore";
@@ -58,7 +60,8 @@ interface Read<T> {
 }
 
 interface TeamModel {
-  demo: boolean;
+  /** The sport whose sample team is shown; null for the account's own. */
+  demo: SportKey | null;
   status: "signed-out" | "loading" | "error" | "no-team" | "ready";
   message: string | null;
   teams: DeskTeam[];
@@ -112,8 +115,10 @@ function useLiveTeam(window: ValueWindowKey, pick: PartnerPickState | null): Tea
   }, [teamId, selected.teamId, setSelectedTeam]);
 
   const provider = team?.league_info?.provider ?? null;
-  const known =
-    team && provider && provider !== "espn"
+  const sport = sportOf(team?.league_info?.sport);
+  const known = !sport.does.team
+    ? notYet("The Team desk", sport)
+    : team && provider && provider !== "espn"
       ? "The Team desk reads ESPN leagues for now. Yahoo leagues come later."
       : team && toScoringFormat(team.league?.scoring_type, team.league?.settings_synced ?? false) === "categories"
         ? "The Team desk reads points leagues for now. Category leagues come later."
@@ -140,7 +145,7 @@ function useLiveTeam(window: ValueWindowKey, pick: PartnerPickState | null): Tea
             ? "no-team"
             : "ready";
   return {
-    demo: false,
+    demo: null,
     status,
     message: selected.teamsError ? userMessage(selected.teamsError, "Your teams could not be read.") : null,
     teams,
@@ -156,8 +161,11 @@ function useLiveTeam(window: ValueWindowKey, pick: PartnerPickState | null): Tea
   };
 }
 
-function useDemoTeam(window: ValueWindowKey, pick: PartnerPickState | null): TeamModel {
-  const [demo, setDemo] = useState<TeamDemo | null>(null);
+function useDemoTeam(asked: SportKey, window: ValueWindowKey, pick: PartnerPickState | null): TeamModel {
+  const sport = sportOf(asked);
+  const [sample, setDemo] = useState<TeamDemo | null>(null);
+  // The sample league is basketball's
+  const demo = sport.does.team ? sample : null;
   const [team, setTeam] = useState<DeskTeam | null>(null);
   useEffect(() => {
     let live = true;
@@ -175,14 +183,15 @@ function useDemoTeam(window: ValueWindowKey, pick: PartnerPickState | null): Tea
   const line = useMemo(() => demo?.line(lineKey) ?? undefined, [demo, lineKey]);
   const partner = pickedPartner(pick, team?.id ?? null, demo?.projections);
   const trades = useMemo(() => demo?.trades(window, partner), [demo, window, partner]);
+  const shown = sport.does.team ? team : DEMO_TEAMS[asked];
   return {
-    demo: true,
-    status: demo ? "ready" : "loading",
+    demo: asked,
+    status: sample ? "ready" : "loading",
     message: null,
-    teams: team ? [team] : [],
-    teamId: team?.id ?? null,
+    teams: shown ? [shown] : [],
+    teamId: shown?.id ?? null,
     onTeam: NOTHING,
-    unsupported: null,
+    unsupported: sport.does.team ? null : notYet("The Team desk", sport),
     projections: idle(demo?.projections),
     values: idle(values),
     line: idle(line),
@@ -196,7 +205,8 @@ function useDemoTeam(window: ValueWindowKey, pick: PartnerPickState | null): Tea
 // The desk
 // ---------------------------------------------------------------------------
 
-export function TeamPage({ demo, initialWindow }: { demo: boolean; initialWindow: string | null }) {
+/** `demo`: the sport whose sample team is shown, or null for the account's own. */
+export function TeamPage({ demo, initialWindow }: { demo: SportKey | null; initialWindow: string | null }) {
   const [window, setWindow] = useState<ValueWindowKey>(() => windowFromParam(initialWindow));
   const onWindow = useCallback((w: ValueWindowKey) => {
     setWindow(w);
@@ -208,7 +218,7 @@ export function TeamPage({ demo, initialWindow }: { demo: boolean; initialWindow
   }, []);
   const [pick, setPick] = useState<PartnerPickState | null>(null);
   const props = { window, onWindow, pick, onPick: setPick };
-  return demo ? <DemoTeam {...props} /> : <LiveTeam {...props} />;
+  return demo ? <DemoTeam sport={demo} {...props} /> : <LiveTeam {...props} />;
 }
 
 interface DeskProps {
@@ -222,8 +232,8 @@ function LiveTeam(props: DeskProps) {
   return <TeamDesk model={useLiveTeam(props.window, props.pick)} {...props} />;
 }
 
-function DemoTeam(props: DeskProps) {
-  return <TeamDesk model={useDemoTeam(props.window, props.pick)} {...props} />;
+function DemoTeam({ sport, ...props }: DeskProps & { sport: SportKey }) {
+  return <TeamDesk model={useDemoTeam(sport, props.window, props.pick)} {...props} />;
 }
 
 /** The reads' notes, each said once: two reads note the calendar's gap in their own words, so the first word of it stands. */
@@ -251,7 +261,8 @@ function TeamDesk({ model, window, onWindow, onPick }: { model: TeamModel } & De
   const router = useRouter();
   const toggleTheme = useDeskTheme((st) => st.toggle);
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
-  const { demo, projections, values, line, trades } = model;
+  const { projections, values, line, trades } = model;
+  const demo = model.demo != null;
   const p = projections.data;
   const v = values.data;
   const def = windowDef(window);
@@ -458,7 +469,7 @@ function TeamDesk({ model, window, onWindow, onPick }: { model: TeamModel } & De
     <div ref={setRoot} className={dk.desk}>
       <DeskBar
         desk="team"
-        demo={demo}
+        demo={model.demo}
         onRefresh={demo || model.status !== "ready" || model.unsupported ? undefined : refetch}
         right={
           p ? (

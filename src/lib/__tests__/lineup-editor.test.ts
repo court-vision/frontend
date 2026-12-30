@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { diff, formatNbaDate, moveRole } from "../lineup-editor";
+import { NBA } from "../sports/nba";
 import type { LineupPlayer, LineupState } from "../../types/lineup-editor";
 import type { Staged } from "../../types/week-desk";
 import { lineupPlayer as player } from "../../__fixtures__/lineupState";
@@ -9,6 +10,7 @@ const PG = 0, SG = 1, G = 5, UT = 11, BE = 12, IR = 13;
 /** A small league: PG, SG, G, 2 UT, 2 BE, 1 IR. */
 function board(players: LineupPlayer[], overrides: Partial<LineupState> = {}): LineupState {
   return {
+    sport: "nba",
     provider: "espn",
     team_name: "Test",
     espn_team_id: 1,
@@ -18,6 +20,7 @@ function board(players: LineupPlayer[], overrides: Partial<LineupState> = {}): L
     current_scoring_period_id: 1,
     final_scoring_period_id: 167,
     first_game_time_et: "19:00",
+    first_game_date: null,
     position_limits: {},
     slot_counts: { "0": 1, "1": 1, "5": 1, "11": 2, "12": 2, "13": 1 },
     slots: [
@@ -64,14 +67,14 @@ describe("diff ordering", () => {
     const staged: Staged = { 4: BE, 6: UT, 5: BE };
     const moves = diff(STATE, staged);
     expect(moves.map((m) => m.player_id)).toEqual([6, 4, 5]);
-    expect(moveRole(moves[0])).toBe("start");
-    expect(moveRole(moves[1])).toBe("bench");
+    expect(moveRole(moves[0], NBA)).toBe("start");
+    expect(moveRole(moves[1], NBA)).toBe("bench");
   });
 
   test("moveRole classifies IR moves as shifts", () => {
-    expect(moveRole({ from_slot_id: IR, to_slot_id: BE })).toBe("bench");
-    expect(moveRole({ from_slot_id: BE, to_slot_id: IR })).toBe("shift");
-    expect(moveRole({ from_slot_id: PG, to_slot_id: G })).toBe("shift");
+    expect(moveRole({ from_slot_id: IR, to_slot_id: BE }, NBA)).toBe("bench");
+    expect(moveRole({ from_slot_id: BE, to_slot_id: IR }, NBA)).toBe("shift");
+    expect(moveRole({ from_slot_id: PG, to_slot_id: G }, NBA)).toBe("shift");
   });
 });
 

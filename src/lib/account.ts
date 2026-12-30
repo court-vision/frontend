@@ -8,8 +8,9 @@ import type { EspnAccountTeam, ProviderConnection } from "@/types/connections";
 import type { components } from "@/types/generated/api";
 import type { NotificationPreference, NotificationTeamPreference, NotificationTeamPreferenceRequest } from "@/types/notifications";
 import { cleanPicks, ownPicksLine, type AlertKindInfo } from "./alert-channels";
-import type { FantasyProvider, LeagueSummary, TeamResponseData } from "@/types/team";
+import type { FantasyProvider, LeagueInfoRequest, LeagueSummary, TeamResponseData } from "@/types/team";
 import { formatRelativeTime } from "./relative-time";
+import { leagueTag, sportOf } from "./sports";
 
 export type Capabilities = components["schemas"]["ProviderCapabilitiesResp"];
 
@@ -190,10 +191,11 @@ export function providerEnabled(provider: FantasyProvider): boolean {
 /**
  * The season a provider's year means, as "2026–27". ESPN names a season by the
  * year it ends in (its `seasonId` 2027 is 2026–27); Yahoo by the year it
- * starts in (its `season` 2026 is the same one).
+ * starts in (its `season` 2026 is the same one). Football's is one year to all.
  */
-export function seasonLabel(provider: FantasyProvider | null | undefined, year: number | null | undefined): string | null {
+export function seasonLabel(provider: FantasyProvider | null | undefined, year: number | null | undefined, sport?: string | null): string | null {
   if (year == null || !Number.isFinite(year)) return null;
+  if (!sportOf(sport).twoYearSeason) return String(year);
   const start = provider === "yahoo" ? year : year - 1;
   return `${start}–${String(start + 1).slice(-2)}`;
 }
@@ -228,9 +230,9 @@ export function formatLabel(league: LeagueSummary | null | undefined): string {
   }
 }
 
-/** "ESPN · PTS": the tag beside a team's name in the switcher. */
+/** "ESPN · PTS", or "ESPN · NFL · PTS": the tag beside a team's name in the switcher. */
 export function teamTag(team: TeamResponseData): string {
-  return `${providerLabel(team.league_info?.provider).toUpperCase()} · ${formatTag(team.league)}`;
+  return [providerLabel(team.league_info?.provider).toUpperCase(), leagueTag(team.league_info?.sport), formatTag(team.league)].filter(Boolean).join(" · ");
 }
 
 export function teamName(team: TeamResponseData): string {
@@ -244,11 +246,19 @@ export function leagueName(name: string | null | undefined, leagueId: number | n
   return leagueId != null ? `League ${leagueId}` : "League";
 }
 
-/** "The Sunday Run · 2026–27 · ESPN": the line under a team's name. */
+/** "The Sunday Run · 2026–27 · ESPN", or "The Office · NFL 2026 · ESPN": the line under a team's name. */
 export function teamLine(team: TeamResponseData): string {
   const info = team.league_info;
-  const season = seasonLabel(info?.provider, team.league?.season ?? info?.year);
+  const season = [leagueTag(info?.sport), seasonLabel(info?.provider, team.league?.season ?? info?.year, info?.sport)].filter(Boolean).join(" ");
   return [leagueName(team.league?.name ?? info?.league_name, info?.league_id), season, providerLabel(info?.provider)].filter(Boolean).join(" · ");
+}
+
+/** What stands for the alerts and the automations of a team whose sport has none yet, or null where they run. */
+export function quietTeam(team: TeamResponseData): { automation: string; alerts: string } | null {
+  const sport = sportOf(team.league_info?.sport);
+  if (sport.does.automation) return null;
+  const name = sport.name.toLowerCase();
+  return { automation: `Nothing runs by itself on a ${name} team yet.`, alerts: `No alerts about a ${name} team yet.` };
 }
 
 export interface CapabilityRow {
@@ -381,9 +391,10 @@ export function issues(teams: readonly TeamResponseData[], connections: readonly
     const name = teamName(team);
     const rollTo = seasonKey ? rolloverSeason(team, seasonKey) : null;
     if (rollTo != null) {
+      const { year, sport } = team.league_info;
       out.push({
         id: `team-last-season-${team.team_id}`,
-        text: `${name} is still on ESPN's ${seasonLabel("espn", team.league_info.year)} season, so it shows last season's league. Roll it over to ${seasonLabel("espn", rollTo)}.`,
+        text: `${name} is still on ESPN's ${seasonLabel("espn", year, sport)} season, so it shows last season's league. Roll it over to ${seasonLabel("espn", rollTo, sport)}.`,
         action: "Roll over",
         target: { kind: "team", id: team.team_id },
         level: "warn",
@@ -456,10 +467,10 @@ export function teamNamesFromMessage(message: string | null | undefined): string
     .filter(Boolean);
 }
 
-/** ESPN's season id for a season key: "2026-27" → 2027 (ESPN names a season by the year it ends in). */
-export function espnSeasonId(seasonKey: string): number {
+/** ESPN's season id for a season key: "2026-27" → 2027 (ESPN names a season by the year it ends in), and football's 2026. */
+export function espnSeasonId(seasonKey: string, sport?: string | null): number {
   const start = parseInt(seasonKey.slice(0, 4), 10);
-  return Number.isNaN(start) ? new Date().getFullYear() : start + 1;
+  return Number.isNaN(start) ? new Date().getFullYear() : start + (sportOf(sport).twoYearSeason ? 1 : 0);
 }
 
 /**
@@ -470,7 +481,7 @@ export function espnSeasonId(seasonKey: string): number {
 export function rolloverSeason(team: TeamResponseData, seasonKey: string): number | null {
   const info = team.league_info;
   if (info?.provider !== "espn" || info.year == null) return null;
-  const current = espnSeasonId(seasonKey);
+  const current = espnSeasonId(seasonKey, info.sport);
   return info.year < current ? current : null;
 }
 
@@ -481,6 +492,22 @@ export function rolloverSeason(team: TeamResponseData, seasonKey: string): numbe
 export function accountTeamAction(t: EspnAccountTeam): "tracked" | "rollover" | "add" {
   if (t.tracked_team_id != null) return "tracked";
   return t.previous_season_team_id != null ? "rollover" : "add";
+}
+
+/** One of ESPN's teams on an account, told from the others: each sport numbers its leagues on its own. */
+export const accountTeamKey = (t: EspnAccountTeam): string => `espn:${t.sport}:${t.league_id}:${t.espn_team_id}`;
+
+/** What adding (or rolling over) a team off the account's list sends. */
+export function accountTeamRequest(t: EspnAccountTeam, connectionId: number): LeagueInfoRequest {
+  return {
+    provider: "espn",
+    sport: t.sport,
+    league_id: t.league_id,
+    team_name: t.team_name,
+    league_name: t.league_name ?? undefined,
+    year: t.season,
+    espn_connection_id: connectionId,
+  };
 }
 
 /** ESPN's format name ("H2H_POINTS", "H2H_CATEGORY", "ROTO") as the desk labels it. */
@@ -496,10 +523,11 @@ export function espnFormatLabel(raw: string | null | undefined): string | null {
 /** "The Sunday Run · 12 teams · H2H points · 2026–27" for a team ESPN lists on the account. */
 export function accountTeamLine(t: EspnAccountTeam): string {
   return [
+    leagueTag(t.sport),
     t.league_name ?? `League ${t.league_id}`,
     t.league_size ? `${t.league_size} teams` : null,
     espnFormatLabel(t.scoring_type),
-    seasonLabel("espn", t.season),
+    seasonLabel("espn", t.season, t.sport),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -507,8 +535,10 @@ export function accountTeamLine(t: EspnAccountTeam): string {
 
 /** The teams ESPN lists, newest season first, the ones already tracked last within a season. */
 export function sortAccountTeams(teams: readonly EspnAccountTeam[]): EspnAccountTeam[] {
+  // By the year a season starts in: football's 2026 is the same autumn as basketball's 2027
+  const starts = (t: EspnAccountTeam) => t.season - (sportOf(t.sport).twoYearSeason ? 1 : 0);
   return [...teams].sort(
-    (a, b) => b.season - a.season || Number(a.tracked_team_id != null) - Number(b.tracked_team_id != null) || a.team_name.localeCompare(b.team_name)
+    (a, b) => starts(b) - starts(a) || Number(a.tracked_team_id != null) - Number(b.tracked_team_id != null) || a.team_name.localeCompare(b.team_name)
   );
 }
 

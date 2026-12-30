@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Headshot } from "@/components/desk/Headshot";
 import { scoutHint, scoutPlayerHref } from "@/components/desk/PlayerLink";
+import { useSport } from "@/components/desk/useSport";
 import { rowEnd, rowFacts, type MoveRow, type MoveTone } from "@/lib/home-moves";
 import s from "./home.module.css";
 
@@ -36,6 +37,7 @@ interface MoveRowsProps {
  * the row ends, the slot he moves between or what he is worth.
  */
 export function MoveRows({ rows, date, tz, size, start = 0, max, counted = true, linked = true, hint }: MoveRowsProps) {
+  const { words, does } = useSport();
   const from = rows.slice(start);
   const shown = max != null && from.length > max ? from.slice(0, max) : from;
   const hidden = counted ? from.length - shown.length : 0;
@@ -45,7 +47,7 @@ export function MoveRows({ rows, date, tz, size, start = 0, max, counted = true,
   return (
     <>
       {shown.map((row, i) => {
-        const told = rowFacts(row, date, tz);
+        const told = rowFacts(row, words, date, tz);
         const facts = told.join(" · ");
         const end = rowEnd(row);
         const quiet = row.tone === "slot" && mixed ? "true" : undefined;
@@ -65,7 +67,7 @@ export function MoveRows({ rows, date, tz, size, start = 0, max, counted = true,
           </>
         );
         // His Scout sheet goes by his NBA id; a player without one has a row that opens nothing
-        if (!linked || row.nbaId == null) {
+        if (!linked || row.nbaId == null || !does.scout) {
           return (
             <span key={row.key} className={s.mv} data-tone={row.tone} data-size={size} data-quiet={quiet}>
               {body}

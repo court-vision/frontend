@@ -6,7 +6,7 @@
  * or a menu names among those the answer lists, and says the tray and the lanes in words. Pure.
  */
 import { laneReason } from "./lanes";
-import { BENCH_SLOT_ID } from "./lineup-editor";
+import { sportOf, type Sport } from "./sports";
 import type { DailyAction } from "@/types/daily-actions";
 import type { LineupMove, LineupPlayer, LineupState } from "@/types/lineup-editor";
 import type { StreamerPlayer } from "@/types/streamer";
@@ -46,6 +46,7 @@ export function openGrid(desk: DeskView): WeekGrid {
   const who = (id: number, incoming: boolean) => (incoming ? coming.get(id) ?? yours.get(id) : yours.get(id) ?? coming.get(id)) ?? null;
   return {
     ...grid,
+    sport: sportOf(source.sport),
     rows: grid.rows.map(({ playerId, ...row }) => ({ ...row, player: playerId == null ? null : who(playerId, row.kind === "incoming") })),
     lineups: {
       ...grid.lineups,
@@ -83,14 +84,14 @@ export function moveOnto(targets: readonly MoveTarget[], slot: number, other: nu
 }
 
 /** The bench takes anyone with a place to spare on the roster, more than it has rows drawn: the row after its last. */
-function nextBenchRow(slots: readonly SlotRowDef[]): SlotRowDef {
-  return { key: `${BENCH_SLOT_ID}-${slots.filter((s) => s.slotId === BENCH_SLOT_ID).length}`, slotId: BENCH_SLOT_ID, slot: "BE", group: "bench" };
+function nextBenchRow(slots: readonly SlotRowDef[], { bench, slotName }: Sport): SlotRowDef {
+  return { key: `${bench}-${slots.filter((s) => s.slotId === bench).length}`, slotId: bench, slot: slotName(bench), group: "bench" };
 }
 
-function withBenchRow(lineups: DailyLineups): DailyLineups {
+function withBenchRow(lineups: DailyLineups, sport: Sport): DailyLineups {
   const at = lineups.slots.findLastIndex((s) => s.group === "active" || s.group === "bench") + 1;
   const row = <T>(rows: readonly T[], added: T): T[] => [...rows.slice(0, at), added, ...rows.slice(at)];
-  return { ...lineups, slots: row(lineups.slots, nextBenchRow(lineups.slots)), seats: lineups.seats.map((day) => row<Seat | null>(day, null)) };
+  return { ...lineups, slots: row(lineups.slots, nextBenchRow(lineups.slots, sport)), seats: lineups.seats.map((day) => row<Seat | null>(day, null)) };
 }
 
 /** The two spots a move trades on a day's lineup; null when the lineup drawn has no such pair. */
@@ -100,7 +101,7 @@ export function spotsOf(grid: WeekGrid, day: number, player: number, target: Mov
   const from = sits.findIndex((seat) => seat?.player.id === player);
   const to = slots.findIndex((def, i) => def.slotId === target.slot && (target.with == null ? !sits[i] : sits[i]?.player.id === target.with));
   if (from < 0) return null;
-  if (to < 0 && target.slot === BENCH_SLOT_ID && target.with == null) return { from: slots[from].key, to: nextBenchRow(slots).key };
+  if (to < 0 && target.slot === grid.sport.bench && target.with == null) return { from: slots[from].key, to: nextBenchRow(slots, grid.sport).key };
   return to >= 0 ? { from: slots[from].key, to: slots[to].key } : null;
 }
 
@@ -110,7 +111,7 @@ export function spotsOf(grid: WeekGrid, day: number, player: number, target: Mov
  * A move made stands the same way until its answer is in.
  */
 export function withTrade(grid: WeekGrid, day: number, from: string, to: string): WeekGrid {
-  const lineups = to === nextBenchRow(grid.lineups.slots).key ? withBenchRow(grid.lineups) : grid.lineups;
+  const lineups = to === nextBenchRow(grid.lineups.slots, grid.sport).key ? withBenchRow(grid.lineups, grid.sport) : grid.lineups;
   const { slots, seats } = lineups;
   const a = slots.findIndex((d) => d.key === from);
   const b = slots.findIndex((d) => d.key === to);

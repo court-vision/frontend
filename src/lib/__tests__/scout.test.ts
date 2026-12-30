@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { addDays } from "../calendar-day";
 import type { GameDetailData } from "@/types/games";
 import type { GameLog } from "@/types/player";
 import type { RankingsPlayer, RankingsScoring } from "@/types/rankings";
@@ -6,7 +7,6 @@ import type { CategoryDef } from "@/types/scoring";
 import type { TeamResponseData } from "@/types/team";
 import { DEFAULT_9CAT } from "@/lib/category-format";
 import {
-  addDays,
   ageOn,
   averageLine,
   basisLabel,
@@ -406,6 +406,13 @@ describe("the pool's league score", () => {
     ]);
     expect(choices[0].tag).toBe("PTS?");
     expect(choices[0].team).toBe("Team 1 name");
+  });
+
+  test("a football team's league scores no basketball player", () => {
+    const football = team(6, 100);
+    football.league_info.sport = "nfl";
+    expect(leagueChoices([football, team(1, 100)]).map((c) => c.teamId)).toEqual([1]);
+    expect(leagueChoiceFor([football], 6)).toBeNull();
   });
 
   test("the synced league's id keys it, and its type tags it", () => {

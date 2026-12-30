@@ -5,7 +5,7 @@ import { KeyRound, Loader2, RefreshCw, ShieldCheck, Unplug } from "lucide-react"
 import { DeskDialog } from "@/components/desk/DeskDialog";
 import { useNow } from "@/hooks/useNow";
 import { userMessage } from "@/lib/api-error";
-import { YAHOO_ENABLED, YAHOO_SOON, connectionLine, connectionState, connectionTitle, leagueName, providerLabel, seasonLabel, type AccountFocus } from "@/lib/account";
+import { YAHOO_ENABLED, YAHOO_SOON, accountTeamKey, accountTeamRequest, connectionLine, connectionState, connectionTitle, leagueName, providerLabel, seasonLabel, type AccountFocus } from "@/lib/account";
 import type { ProviderConnection } from "@/types/connections";
 import { AccountTeamList } from "./AccountTeams";
 import type { AccountModel } from "./model";
@@ -73,18 +73,10 @@ export function ConnectionSheet({ model, connection, onOpen, onRefresh, onAddYah
   };
 
   const addFromAccount = async (t: import("@/types/connections").EspnAccountTeam) => {
-    const key = `espn:${t.league_id}:${t.espn_team_id}`;
-    setBusy(key);
+    setBusy(accountTeamKey(t));
     setError(null);
     try {
-      await model.addTeam({
-        provider: "espn",
-        league_id: t.league_id,
-        team_name: t.team_name,
-        league_name: t.league_name ?? undefined,
-        year: t.season,
-        espn_connection_id: connection.id,
-      });
+      await model.addTeam(accountTeamRequest(t, connection.id));
     } catch (e) {
       setError(userMessage(e, "The team was not added"));
     } finally {
@@ -184,7 +176,7 @@ export function ConnectionSheet({ model, connection, onOpen, onRefresh, onAddYah
                   <span className={s.itemName}>
                     <span>{t.team_name}</span>
                   </span>
-                  <span className={s.itemSub}>{[leagueName(t.league_name, t.league_id), seasonLabel(connection.provider, t.year)].filter(Boolean).join(" · ")}</span>
+                  <span className={s.itemSub}>{[leagueName(t.league_name, t.league_id), seasonLabel(connection.provider, t.year, model.teams.find((x) => x.team_id === t.team_id)?.league_info.sport)].filter(Boolean).join(" · ")}</span>
                 </span>
                 <span className={s.itemRight}>
                   <span className={dk.sub}>open</span>
