@@ -8,7 +8,7 @@
  * `url` is a path on this site, or an https address on courtvision.dev (an ops alert opens the ops
  * dashboard); anything else opens the app's start.
  *
- * The Account desk registers it (src/lib/push.ts) when push alerts are turned on in a browser.
+ * The Account desk registers it (packages/core/src/platform/device-push.ts) when push alerts are turned on in a browser.
  */
 
 self.addEventListener("install", () => {

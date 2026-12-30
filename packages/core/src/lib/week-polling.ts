@@ -6,7 +6,8 @@
  * read, and today's moves two ESPN reads and three valuations. Polled all day
  * at full speed, one open tab made ~120 live, ~60 lineup and ~12 moves reads an
  * hour, preseason included, while nothing they show can change between games
- * but a move made on ESPN (and coming back to the tab reads those again).
+ * but a move made on ESPN. That one is pushed: a league that has changed is read
+ * again at once (packages/core/src/hooks/useLeagueWire.ts), and these are the reads in between.
  *
  * So each poll runs at full speed only around the games it is about:
  *
@@ -15,12 +16,12 @@
  *           repeated only every other time (`readLiveMatchup`); with no write
  *           to read by, every 30 s from 15 min before your first tip until
  *           30 min after your last and whenever a rostered player's box score
- *           (either side) says his game is on; 5 min otherwise (opponent moves
- *           and ESPN's overnight settlement still show up);
- *   lineup  from 15 min before your first tip until just after your last one
- *           locks, while the board is writable; 10 min otherwise, so a board
- *           left open past ESPN's 2 AM rollover still moves to the new day;
- *   moves   that same window at 5 min; 15 min otherwise.
+ *           (either side) says his game is on; 5 min otherwise;
+ *   lineup  every 5 min, while the board is writable. A lock, a move and ESPN's
+ *           day turning are changes of the league, so they are pushed: this is
+ *           for a tab the push doesn't reach;
+ *   moves   from 15 min before your first tip until just after your last one
+ *           locks at 5 min; 15 min otherwise.
  *
  * Off-window delays never overshoot a window: the read before one is timed to
  * land as it opens. Tip times are ET wall times on the board's NBA date.
@@ -47,15 +48,14 @@ export { etInstant };
 /** The live poll around rostered games while no box score write is there to read by (`liveReadMs`). */
 export const LIVE_FAST = 30_000;
 export const LIVE_SLOW = 5 * MINUTE;
-export const LINEUP_FAST = MINUTE;
-export const LINEUP_SLOW = 10 * MINUTE;
+export const LINEUP = 5 * MINUTE;
 export const ACTIONS_FAST = 5 * MINUTE;
 export const ACTIONS_SLOW = 15 * MINUTE;
 /** Polling speeds up this long before a tip. */
 export const TIP_LEAD = 15 * MINUTE;
 /** The live poll stays fast this long after the last tip it knows; live box scores carry it after that. */
 export const TIP_TAIL = 30 * MINUTE;
-/** A lineup is read once more after the last lock (each player locks at his tip). */
+/** Today's moves are read once more after the last lock (each player locks at his tip). */
 export const LOCK_TAIL = 2 * MINUTE;
 /** Never schedule a read sooner than this, for a window that is about to open. */
 const MIN_WAIT = 5_000;
@@ -164,9 +164,8 @@ export async function readLiveMatchup(
 }
 
 /** Today's lineup's next read, in ms; false for a board that can't be written (nothing to keep current). */
-export function lineupPollMs(board: LineupState | null | undefined, now: number): number | false {
-  if (!board?.can_write) return false;
-  return pace(lockSpan(board), now, LINEUP_FAST, LINEUP_SLOW);
+export function lineupPollMs(board: LineupState | null | undefined): number | false {
+  return board?.can_write ? LINEUP : false;
 }
 
 /** Today's moves' next read, in ms. */

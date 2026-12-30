@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { NO_CHOICES, WeekDeskLink, namedAgent, nothingStaged, type DeskIo } from "@cv/core/lib/week-desk-link";
+import type { LineupState } from "@cv/core/types/lineup-editor";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
 import type { WeekChoices, WeekDeskData, WeekDeskRequest, WeekMarketData, WeekMarketRequest } from "@cv/core/types/week-desk";
 
@@ -382,6 +383,26 @@ describe("reads", () => {
     s.refetch();
     await settle();
     expect(s.asks[1].body.read).toBe("all");
+  });
+
+  test("a lineup due a moment after the scores is read with them, not on its own right after", async () => {
+    const board = { today: "2026-10-28", can_write: true, players: [] } as unknown as LineupState;
+    const s = server();
+    s.open();
+    await settle();
+    await s.asks[0].answer({ today_day: 0, boards: [board] });
+    const due = 5 * 60_000;
+    expect(s.link.nextMs()).toBe(due);
+    s.later(due - 5_000);
+    s.refetch();
+    await settle();
+    expect(s.asks[1].body.read).toBe("lineup");
+    await s.asks[1].answer({ today_day: 0, boards: [board] });
+    expect(s.link.nextMs()).toBe(due);
+    s.later(due - 6_000);
+    s.refetch();
+    await settle();
+    expect(s.asks[2].body.read).toBe("live");
   });
 
   test("one the provider failed waits its turn like any other, and the week stays as old as it was", async () => {
