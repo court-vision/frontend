@@ -7,8 +7,9 @@
  * it. What changed is read from the API, as the pages do anyway (src/hooks/useLeagueWire.ts).
  *
  *   league        it has just moved to this version: news;
- *   league_held   as the stream opens, where each league stands: news only to a tab that knew
- *                 another version, which was hidden or cut off when it changed.
+ *   league_held   as the stream opens, where each league stands: news to a tab that knew another
+ *                 version, which was hidden or cut off when it changed, and to one that knew none
+ *                 because it was in the background until now, long after its pages may have been read.
  *
  * One stream a tab, on all of the account's leagues, open while the tab is shown.
  */
@@ -29,6 +30,8 @@ export interface LeagueWireDeps extends StreamDeps {
 export class LeagueWire {
   /** The version each league was last said to be at. Kept while the tab is hidden. */
   private readonly at = new Map<number, number>();
+  /** The tab has been hidden, so its stream may open long after what it shows was read. */
+  private late = false;
   private readonly stream: WireStream;
 
   constructor(private readonly deps: LeagueWireDeps) {
@@ -51,6 +54,7 @@ export class LeagueWire {
 
   /** The tab was shown or hidden. */
   visibilityChanged(): void {
+    this.late = true;
     this.stream.visibilityChanged();
   }
 
@@ -65,6 +69,6 @@ export class LeagueWire {
     const known = this.at.get(said.league_id);
     if (known === said.version) return;
     this.at.set(said.league_id, said.version);
-    if (news || known !== undefined) this.deps.changed(said.league_id);
+    if (news || known !== undefined || this.late) this.deps.changed(said.league_id);
   }
 }

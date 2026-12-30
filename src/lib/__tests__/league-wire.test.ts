@@ -13,10 +13,10 @@ import { FakeSource } from "../../__fixtures__/fakeSource";
 const at = (league_id: number, version: number) => ({ league_id, version });
 
 /** A tab on leagues 4 and 5, and which of them it was told had changed. */
-function tab() {
+function tab(shown = true) {
   const sources: FakeSource[] = [];
   const timers: { fn: () => void; ms: number }[] = [];
-  const h = { sources, timers, told: [] as number[], visible: true, last: () => sources[sources.length - 1] };
+  const h = { sources, timers, told: [] as number[], visible: shown, last: () => sources[sources.length - 1] };
   const wire = new LeagueWire({
     url: "https://wire.test",
     leagues: [4, 5],
@@ -31,7 +31,7 @@ function tab() {
     clearTimer: () => {},
   });
   wire.start();
-  h.last().open();
+  if (shown) h.last().open();
   const show = (visible: boolean) => {
     h.visible = visible;
     wire.visibilityChanged();
@@ -76,6 +76,18 @@ describe("LeagueWire", () => {
     t.last().open();
     t.last().emit("league_held", at(4, 15));
     expect(t.told).toEqual([4, 4]);
+  });
+
+  test("a tab opened in the background reads again once it is shown: its pages may be old by then", () => {
+    const t = tab(false);
+    expect(t.sources).toEqual([]);
+    t.show(true);
+    t.last().emit("league_held", at(4, 9));
+    expect(t.told).toEqual([4]);
+    t.show(false);
+    t.show(true);
+    t.last().emit("league_held", at(4, 9)); // as it was
+    expect(t.told).toEqual([4]);
   });
 
   test("what can't be read is let go", () => {
