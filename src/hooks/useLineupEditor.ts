@@ -19,10 +19,9 @@ export const lineupKeys = {
 
 /**
  * Today's ESPN board for a team. Only ESPN teams have one (Yahoo answers
- * `null`), so the query is off for every other provider. While the board is
- * writable it re-polls every minute from just before your first tip until your
- * last player has locked (tip-offs lock players as the evening goes), and every
- * ten minutes otherwise; see `lineupPollMs`. A read that only re-stamps its
+ * `null`), so the query is off for every other provider. A move and a player
+ * locking are pushed (`useLeagueWire`), and while the board is writable it is
+ * read every five minutes besides (`lineupPollMs`). A read that only re-stamps its
  * read time keeps the cached board (`shareLineup`), so an unchanged poll
  * leaves the desk as it was.
  */
@@ -39,7 +38,7 @@ export function useTeamLineupQuery(
     enabled: (opts.enabled ?? true) && !!teamId && isSignedIn === true && provider === "espn",
     staleTime: 30_000,
     refetchOnWindowFocus: true,
-    refetchInterval: (query) => lineupPollMs(query.state.data, Date.now()),
+    refetchInterval: (query) => lineupPollMs(query.state.data),
     structuralSharing: shareLineup,
   });
 }

@@ -4,8 +4,7 @@ import { LIVE_TICK } from "../live-beat";
 import {
   ACTIONS_FAST,
   ACTIONS_SLOW,
-  LINEUP_FAST,
-  LINEUP_SLOW,
+  LINEUP,
   LIVE_FAST,
   LIVE_SLOW,
   actionsPollMs,
@@ -248,25 +247,14 @@ describe("readLiveMatchup", () => {
 });
 
 describe("lineupPollMs", () => {
-  const board = F.espnBoard();
-
-  test("every minute from 15 min before your first tip until your last player has locked", () => {
-    expect(lineupPollMs(board, et("18:45"))).toBe(LINEUP_FAST);
-    expect(lineupPollMs(board, et("20:31"))).toBe(LINEUP_FAST);
-    expect(lineupPollMs(board, et("20:33"))).toBe(LINEUP_SLOW);
-  });
-
-  test("slow otherwise, the read before the window landing as it opens", () => {
-    expect(lineupPollMs(board, et("09:00"))).toBe(LINEUP_SLOW);
-    expect(et("18:38") + (lineupPollMs(board, et("18:38")) as number)).toBe(et("18:45"));
-    const idle = F.espnBoard(F.TODAY, { roster: F.MINE.map((s) => ({ ...s, tips: s.tips.map(() => null) })) });
-    expect(lineupPollMs(idle, et("19:30"))).toBe(LINEUP_SLOW);
+  test("every 5 min: a lock or a move is pushed", () => {
+    expect(lineupPollMs(F.espnBoard())).toBe(LINEUP);
   });
 
   test("a board that can't be written isn't polled", () => {
-    expect(lineupPollMs(F.espnBoard(F.TODAY, { canWrite: false }), et("19:30"))).toBe(false);
-    expect(lineupPollMs(null, et("19:30"))).toBe(false);
-    expect(lineupPollMs(undefined, et("19:30"))).toBe(false);
+    expect(lineupPollMs(F.espnBoard(F.TODAY, { canWrite: false }))).toBe(false);
+    expect(lineupPollMs(null)).toBe(false);
+    expect(lineupPollMs(undefined)).toBe(false);
   });
 });
 
@@ -284,11 +272,11 @@ describe("actionsPollMs", () => {
 
 describe("what a quiet hour costs", () => {
   // Reads per visible hour away from games: 120 live, 60 lineup and 12 moves before.
-  test("live 12, lineup 6, moves 4", () => {
+  test("live 12, lineup 12, moves 4", () => {
     const board = F.espnBoard();
     const hour = 60 * MIN;
     expect(hour / livePollMs(null, F.live(F.current()), et("11:00"))).toBe(12);
-    expect(hour / (lineupPollMs(board, et("11:00")) as number)).toBe(6);
+    expect(hour / (lineupPollMs(board) as number)).toBe(12);
     expect(hour / actionsPollMs(board, et("11:00"))).toBe(4);
   });
 });
