@@ -127,7 +127,7 @@ export function livePaceMs(
   now: number,
   readAt: number = 0
 ): number {
-  // While the live wire is up, a pushed line of this matchup's reads it (src/lib/live-wire.ts).
+  // While the live wire is up, a pushed line of this matchup's reads it (packages/core/src/lib/live-wire.ts).
   const beat = wireLive() ? null : liveReadMs(live.ageMs, readAt, now);
   if (beat != null) return beat;
   if (live.playing) return LIVE_FAST;

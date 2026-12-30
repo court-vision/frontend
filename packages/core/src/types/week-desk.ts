@@ -5,7 +5,7 @@
  * press that changes it (`WeekAct`) and what is on screen (`WeekLook`). The answer is everything the
  * desk draws. The backend hands it on from the features service, whose contract its types are from
  * (typestry). What is written out here is only how the browser lays that out to draw it: with the
- * players in the grid, where the answer names them by id (`openGrid`, src/lib/week-desk.ts).
+ * players in the grid, where the answer names them by id (`openGrid`, packages/core/src/lib/week-desk.ts).
  */
 import type {
   Choices,

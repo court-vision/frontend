@@ -27,7 +27,7 @@
  * read back instead of repeating it: `readLiveMatchup`), so a late write costs
  * three small requests, not three ESPN reads.
  *
- * While the live wire is up (`wireLive`, src/lib/live-wire.ts) the writes are
+ * While the live wire is up (`wireLive`, packages/core/src/lib/live-wire.ts) the writes are
  * pushed to the tab instead, and the screens keep only their slow timers.
  */
 import { wireLive } from "@cv/core/lib/live-wire";

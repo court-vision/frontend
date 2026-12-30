@@ -1,5 +1,5 @@
 /**
- * How the Team desk words and lays out its reads (src/types/team-desk.ts): your team against the
+ * How the Team desk words and lays out its reads (packages/core/src/types/team-desk.ts): your team against the
  * league's other rosters, projected the same way. The numbers are the server's; everything here is
  * pure over them, so the desk and its tests share it.
  */

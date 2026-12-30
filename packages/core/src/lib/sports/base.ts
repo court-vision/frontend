@@ -2,9 +2,9 @@
  * What a desk asks of a league's sport, so that one set of components draws them all.
  *
  * Two things make a `Sport`: the table the server keeps (slots, positions, stats, how long a lineup
- * counts for: `src/lib/generated/sports.ts`), and what only a screen needs (`Look`: its words, how a
+ * counts for: `packages/core/src/lib/generated/sports.ts`), and what only a screen needs (`Look`: its words, how a
  * box score reads, where faces and logos come from, which desks do it yet). A component never names a
- * sport. It asks `useSport()` (src/components/desk/useSport.tsx), and a new sport is one more file
+ * sport. It asks `useSport()` (packages/core/src/desks/desk/useSport.tsx), and a new sport is one more file
  * beside `nba.ts` and `nfl.ts`.
  */
 import type { SportKey, SportTable } from "@cv/core/lib/generated/sports";

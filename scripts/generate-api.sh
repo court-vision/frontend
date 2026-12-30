@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Writes the API's types, src/types/generated/api.ts, and a function for each of its routes,
-# src/lib/generated/calls.ts, with typestry's generator (the devDependency). And the table of sports the
-# API answers `GET /v1/sports` with, src/lib/generated/sports.ts: a league's slots, positions and stats by
+# Writes the API's types, packages/core/src/types/generated/api.ts, and a function for each of its routes,
+# packages/core/src/lib/generated/calls.ts, with typestry's generator (the devDependency). And the table of sports the
+# API answers `GET /v1/sports` with, packages/core/src/lib/generated/sports.ts: a league's slots, positions and stats by
 # its `sport`, named once in cv-core.
 #
 #   bun run generate:api                from the backend's checkout beside this one, as its code is now.
@@ -33,8 +33,8 @@ case "${1:-}" in
     fi
     [ -x "$python" ] || python=python3
     "$python" "$backend/scripts/export_openapi.py" > "$document"
-    "$python" -m cv_core.sports | python3 scripts/write-sports.py > src/lib/generated/sports.ts.new
-    mv src/lib/generated/sports.ts.new src/lib/generated/sports.ts
+    "$python" -m cv_core.sports | python3 scripts/write-sports.py > packages/core/src/lib/generated/sports.ts.new
+    mv packages/core/src/lib/generated/sports.ts.new packages/core/src/lib/generated/sports.ts
     ;;
   *)
     echo "usage: bun run generate:api [--published]" >&2
@@ -43,4 +43,4 @@ case "${1:-}" in
 esac
 
 PYTHONPATH=node_modules/typestry python3 -m gen types "$document" --service backend-api \
-  --to src/types/generated/api.ts --calls src/lib/generated/calls.ts --caller @/lib/api
+  --to packages/core/src/types/generated/api.ts --calls packages/core/src/lib/generated/calls.ts --caller @cv/core/lib/api

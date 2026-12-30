@@ -1,7 +1,7 @@
 /**
  * One game's plays pushed to the sheet that shows it: a stream of its own on
  * the live wire's topic `plays:<game id>`, held only while that sheet is open
- * and the game isn't settled (src/hooks/useGamePlays.ts).
+ * and the game isn't settled (packages/core/src/hooks/useGamePlays.ts).
  *
  * The screen reads the game's plays from the API once. Each event is one
  * change (typestry's PlaysChange) from the revision before its own, so the

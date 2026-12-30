@@ -32,7 +32,7 @@ export function useWeekDesk(io: DeskIo | null) {
     meta: { toast: false },
   });
   const data = query.data ?? null;
-  // While box scores are written, a pushed line of one of its players reads it (src/lib/live-wire.ts).
+  // While box scores are written, a pushed line of one of its players reads it (packages/core/src/lib/live-wire.ts).
   useLiveWire(query.isEnabled && !to.changes && pipelineWriting(data?.live_age_ms, query.dataUpdatedAt));
   useEffect(() => {
     link.enter();

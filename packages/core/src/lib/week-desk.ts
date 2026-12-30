@@ -1,5 +1,5 @@
 /**
- * The Week desk's answer, opened for drawing (`src/types/week-desk.ts`).
+ * The Week desk's answer, opened for drawing (`packages/core/src/types/week-desk.ts`).
  *
  * Nothing here works out what a lineup, a move or an add is worth: the server did, for the choices it
  * was asked with. This puts the players back where the answer names them by id, finds the move a drag

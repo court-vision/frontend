@@ -10,7 +10,7 @@ export interface SendBlock {
   door: { label: string; href: string } | null;
 }
 
-/** A guest looks at a league without an account (src/lib/guest.ts): everything reads, nothing is sent. */
+/** A guest looks at a league without an account (packages/core/src/lib/guest.ts): everything reads, nothing is sent. */
 export const GUEST_BLOCK: SendBlock = {
   title: "Read only",
   why: "As a guest you can try moves, but not send them to ESPN.",

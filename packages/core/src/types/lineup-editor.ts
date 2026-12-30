@@ -3,7 +3,7 @@
  * OpenAPI schemas (`bun run generate:api`), plus the user-facing copy for the
  * reasons a board is read-only.
  *
- * Slot ids are ESPN's, and mean what the board's `sport` says (src/lib/sports).
+ * Slot ids are ESPN's, and mean what the board's `sport` says (packages/core/src/lib/sports).
  * `LineupPlayer.player_id` is the ESPN id (same id space as the matchup and
  * roster responses); `nba_player_id` is for headshots and Scout.
  */

@@ -1,7 +1,7 @@
 /**
  * Provider connections — generated from the backend's OpenAPI schema.
  *
- * Shim over `src/types/generated/api.ts`; regenerate with `bun run
+ * Shim over `packages/core/src/types/generated/api.ts`; regenerate with `bun run
  * generate:api`.
  *
  * A connection is one provider account's stored credentials, shared by every

@@ -56,7 +56,7 @@ export function useLiveMatchupQuery(teamId: number | null, span: Span | null = n
     retry: false,
     meta: { toast: false },
   });
-  // While box scores are written, a pushed line of one of its players reads it (src/lib/live-wire.ts).
+  // While box scores are written, a pushed line of one of its players reads it (packages/core/src/lib/live-wire.ts).
   useLiveWire(query.isEnabled && pipelineWriting(query.data?.live_age_ms, query.dataUpdatedAt));
   return query;
 }

@@ -2,7 +2,7 @@
  * Scoring-format primitives shared by team, matchup, rankings, and insights types.
  *
  * Wire types are generated from the backend's OpenAPI schema (shim over
- * `src/types/generated/api.ts`; regenerate with `bun run generate:api`).
+ * `packages/core/src/types/generated/api.ts`; regenerate with `bun run generate:api`).
  * Rates (FG%, FT%) are always 0–1 fractions on the wire.
  *
  * `ScoringFormat` is client-side vocabulary with no backend schema to generate

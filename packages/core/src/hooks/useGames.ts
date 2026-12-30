@@ -36,7 +36,7 @@ export function useGamesOnDateQuery(date: string) {
     // Live polling: the next poll is the retry, and the panel shows its own badge
     ...(isToday ? { retry: false, meta: { toast: false } } : {}),
   });
-  // While the pipeline writes, the live wire pushes the scores here instead (src/lib/live-wire.ts).
+  // While the pipeline writes, the live wire pushes the scores here instead (packages/core/src/lib/live-wire.ts).
   useLiveWire(isToday && pipelineWriting(query.data?.live_age_ms, query.dataUpdatedAt));
   return query;
 }

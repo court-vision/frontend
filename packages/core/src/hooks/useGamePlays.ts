@@ -14,7 +14,7 @@ const PUSHED_POLL = 60 * 1000;
 /**
  * Every play of one game. A game of tonight's that has tipped (`tonight`) is
  * followed until its plays are read to the end: pushed by the live wire
- * (src/lib/plays-wire.ts), and read every 15 s whenever no push comes. Any
+ * (packages/core/src/lib/plays-wire.ts), and read every 15 s whenever no push comes. Any
  * other game is read once. Null when there is no such game, and `rev` 0 when
  * none of its plays has been read yet.
  */

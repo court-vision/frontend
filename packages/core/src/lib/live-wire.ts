@@ -4,7 +4,7 @@
  * gofer hands each live run's sheet (every game's score, every player's
  * line) to the live wire, a small service of its own (gofer's
  * cmd/live-wire), which streams what changed to every open tab as server-sent
- * events (src/lib/wire-stream.ts holds one). One stream per tab, opened while a
+ * events (packages/core/src/lib/wire-stream.ts holds one). One stream per tab, opened while a
  * screen that shows live stats is up and the pipeline is writing (the same
  * moments the 15 s beat would run: `liveReadMs`), closed when the tab is hidden.
  * Every event carries a sheet:
@@ -25,7 +25,7 @@
  *                          is one of its players, its provider read handed back
  *                          as on the beat (`readLiveMatchup`);
  *   the Week desk          read again when a pushed line is one of its players
- *                          (tonight's box scores only: src/lib/week-desk-link.ts).
+ *                          (tonight's box scores only: packages/core/src/lib/week-desk-link.ts).
  *
  * While the stream is up those screens drop the beat for their slow timers,
  * which every push re-arms, so they read on their own only when pushes stop

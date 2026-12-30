@@ -1,6 +1,6 @@
 /**
  * Schedule types — generated from the backend's OpenAPI schema. Shim over
- * `src/types/generated/api.ts`; regenerate with `bun run generate:api`.
+ * `packages/core/src/types/generated/api.ts`; regenerate with `bun run generate:api`.
  * (The saved-lineup types that lived here went with the backend's
  * `/lineups` routes.)
  */

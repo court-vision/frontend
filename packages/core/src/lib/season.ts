@@ -1,6 +1,6 @@
 /**
  * Which season it is. The server is the source of truth (`GET /schedule/weeks`
- * → `season`, see `@/hooks/useSeason`); `SEASON_FALLBACK` covers loading,
+ * → `season`, see `@cv/core/hooks/useSeason`); `SEASON_FALLBACK` covers loading,
  * SSR/static output, and an API build that predates the `season` block.
  * Bump the fallback at rollover.
  *

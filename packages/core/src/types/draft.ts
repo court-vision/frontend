@@ -2,7 +2,7 @@
  * Draft Lab types.
  *
  * Wire types are generated from the backend's OpenAPI schema (shim over
- * `src/types/generated/api.ts`; regenerate with `bun run generate:api`).
+ * `packages/core/src/types/generated/api.ts`; regenerate with `bun run generate:api`).
  *
  * Note the nullable value columns on a board row: a player ESPN ranks that
  * neither a projection nor last season's baseline can value (a rookie, before

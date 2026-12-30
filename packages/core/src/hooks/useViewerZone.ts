@@ -10,7 +10,7 @@ const subscribe = () => () => {};
  * it has no viewer, so it prints in `serverZone`. Through hydration this hook
  * answers the same, then React renders again with the browser's own zone. A
  * component that prints a time calls it and passes the zone to the formatters
- * in `@/lib/local-time`, which otherwise can't tell a hydrating render from a
+ * in `@cv/core/lib/local-time`, which otherwise can't tell a hydrating render from a
  * later one.
  */
 export function useViewerZone(serverZone: string = ET_ZONE): string {

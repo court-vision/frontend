@@ -1,7 +1,7 @@
 /**
  * Team & league types — generated from the backend's OpenAPI schema.
  *
- * Shim over `src/types/generated/api.ts`; regenerate with `bun run
+ * Shim over `packages/core/src/types/generated/api.ts`; regenerate with `bun run
  * generate:api`.
  *
  * Credentials are structurally absent on the read side (`LeagueInfoPublic`)

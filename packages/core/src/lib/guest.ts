@@ -7,7 +7,7 @@ import { useUIStore } from "@cv/core/stores/useUIStore";
 /**
  * A guest: somebody looking at their own public ESPN league without an account. The API keeps their
  * team like anybody's and hands this browser a key to read it with (backend services/guests.py).
- * `useViewer` (src/lib/viewer.ts) sends the key where a signed-in user's token would go.
+ * `useViewer` (packages/core/src/lib/viewer.ts) sends the key where a signed-in user's token would go.
  */
 export interface Guest {
   token: string;

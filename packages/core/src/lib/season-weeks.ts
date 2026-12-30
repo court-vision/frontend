@@ -1,7 +1,7 @@
 /**
  * The weeks of a team's season, as the Week desk's picker lists them: the finished ones and how they
  * ended, the one under way, and those still to come. Any of them is read like the one under way, with
- * its period (`src/types/week-desk.ts`).
+ * its period (`packages/core/src/types/week-desk.ts`).
  */
 import type { PastWeek, UpcomingWeek, WeekFinal } from "@cv/core/types/matchup";
 import type { DeskSource } from "@cv/core/types/week-desk";

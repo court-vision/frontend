@@ -1,5 +1,5 @@
 /**
- * How the Week desk asks the server for what it draws (`src/types/week-desk.ts`).
+ * How the Week desk asks the server for what it draws (`packages/core/src/types/week-desk.ts`).
  *
  * The server answers an ask with the whole desk after it, so the latest answer is the desk's state:
  * it lives in the query cache under the desk's key, with the choices in it. Two kinds of ask change it.

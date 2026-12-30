@@ -5,8 +5,8 @@
  * reconnects a stream that drops; one the wire refused it gives up on, so that
  * one is asked for again here.
  *
- * Two things ride on it: the tab's live box scores (src/lib/live-wire.ts) and
- * the plays of the game an open sheet shows (src/lib/plays-wire.ts).
+ * Two things ride on it: the tab's live box scores (packages/core/src/lib/live-wire.ts) and
+ * the plays of the game an open sheet shows (packages/core/src/lib/plays-wire.ts).
  */
 
 /** The wire's origin; empty = no stream. */

@@ -1,7 +1,7 @@
 /**
  * Yahoo Fantasy API types — generated from the backend's OpenAPI schema.
  *
- * Shim over `src/types/generated/api.ts`; regenerate with `bun run
+ * Shim over `packages/core/src/types/generated/api.ts`; regenerate with `bun run
  * generate:api`.
  */
 import type { components } from "@cv/core/types/generated/api";

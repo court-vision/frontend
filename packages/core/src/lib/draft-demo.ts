@@ -2,7 +2,7 @@
  * The Draft desk's demo: a whole draft run in the browser.
  *
  * The pool is a real board snapshot (a league-less 10-team room on the dev
- * database, `src/__fixtures__/draft-demo/`); everything that moves with a pick
+ * database, `packages/core/src/__fixtures__/draft-demo/`); everything that moves with a pick
  * — availability, the room-aware score, category need, fit, the autopicker,
  * the recap's grades — is computed here, approximately. It exists so the desk
  * can be seen and exercised without an account, and nothing in it is sent

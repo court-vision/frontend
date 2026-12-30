@@ -2,7 +2,7 @@
  * Rankings types.
  *
  * Wire types are generated from the backend's OpenAPI schema (shim over
- * `src/types/generated/api.ts`; regenerate with `bun run generate:api`).
+ * `packages/core/src/types/generated/api.ts`; regenerate with `bun run generate:api`).
  * The params/scope types below are client-side only — they configure which
  * endpoint and query string the hooks build, and have no backend mirror.
  *

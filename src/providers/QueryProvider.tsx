@@ -42,7 +42,7 @@ function notifyError(error: unknown) {
 }
 
 /**
- * What only a guest is refused (src/lib/guest.ts), said here for every desk, whatever the read or write
+ * What only a guest is refused (packages/core/src/lib/guest.ts), said here for every desk, whatever the read or write
  * says of its own failures. True when that was it.
  */
 function guestRefused(error: unknown, queryClient: QueryClient): boolean {
@@ -119,7 +119,7 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
       })
   );
 
-  // The tab's live wire, which writes pushed box scores into this cache (src/lib/live-wire.ts).
+  // The tab's live wire, which writes pushed box scores into this cache (packages/core/src/lib/live-wire.ts).
   useEffect(() => startLiveWire(queryClient), [queryClient]);
 
   return (

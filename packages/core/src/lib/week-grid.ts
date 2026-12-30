@@ -1,5 +1,5 @@
 /**
- * What the desks read off the week's grid (`src/types/week-desk.ts`), which the server works out
+ * What the desks read off the week's grid (`packages/core/src/types/week-desk.ts`), which the server works out
  * (`fantasy::week` and `fantasy::desk` in features): whose name opens a menu, and how a player's
  * status is coloured.
  */

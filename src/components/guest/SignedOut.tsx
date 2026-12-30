@@ -20,7 +20,7 @@ interface Refusal {
 
 /**
  * A desk that reads a team, with nobody signed in: paste a public ESPN league or team link and it opens
- * on that team, read only (src/lib/guest.ts). A team's own link opens at once; a league's asks which
+ * on that team, read only (packages/core/src/lib/guest.ts). A team's own link opens at once; a league's asks which
  * team is yours. The sign-in and the demo stay one step away.
  */
 export function SignedOut({ title, sub, desk }: { title: string; sub: string; desk: string }) {

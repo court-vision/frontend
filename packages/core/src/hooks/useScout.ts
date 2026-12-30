@@ -173,7 +173,7 @@ export function useLiveLeadersQuery(enabled: boolean = true) {
     retry: false,
     meta: { toast: false },
   });
-  // While the pipeline writes, the live wire pushes the lines here instead (src/lib/live-wire.ts).
+  // While the pipeline writes, the live wire pushes the lines here instead (packages/core/src/lib/live-wire.ts).
   useLiveWire(enabled && pipelineWriting(query.data?.liveAgeMs, query.dataUpdatedAt));
   return query;
 }

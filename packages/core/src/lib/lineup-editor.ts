@@ -3,7 +3,7 @@
  * moves a send carries (`diff`), what kind of move each is, and the fresh
  * board a ROSTER_STALE refusal hands back. Which moves are legal is the
  * server's answer (the Week desk's and the terminal's), never worked out
- * here. A slot id means what the board's sport says (src/lib/sports).
+ * here. A slot id means what the board's sport says (packages/core/src/lib/sports).
  *
  * `Staged` holds only the players whose slot differs from the board the
  * server sent, keyed by ESPN player id.

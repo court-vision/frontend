@@ -267,7 +267,7 @@ function AiDesk({ initial, monthUsd, capUsd, model, demo = false }: { initial: A
   const autopilot = autopilotLive(dimeTeam, checkins.data?.acting ?? null);
   const settingsHref = demo ? `${ACCOUNT_DESK}?demo&v=automation` : `${ACCOUNT_DESK}?v=automation${teamId != null ? `&team=${teamId}` : ""}`;
 
-  // ---- URL: ?v= the left pane, ?d= the day, ?c= the conversation in the chat (src/lib/ai-desk.ts)
+  // ---- URL: ?v= the left pane, ?d= the day, ?c= the conversation in the chat (packages/core/src/lib/ai-desk.ts)
 
   const locRef = useRef(loc);
   useEffect(() => {

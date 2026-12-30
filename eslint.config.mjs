@@ -3,7 +3,7 @@ import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
 const config = [
   ...nextCoreWebVitals,
   {
-    ignores: [".claude/**", "src/types/generated/**", "src/lib/generated/**", "src/lib/cv-terminal/cv_terminal.*"],
+    ignores: [".claude/**", "packages/core/src/types/generated/**", "packages/core/src/lib/generated/**", "src/lib/cv-terminal/cv_terminal.*"],
   },
   {
     rules: {
@@ -17,7 +17,7 @@ const config = [
     // The browser loads @sentry/nextjs lazily (src/lib/report-error.ts): one
     // static import of it in client code puts the whole SDK back in every
     // route's first load. Type imports cost nothing.
-    files: ["src/**/*.{ts,tsx}"],
+    files: ["{src,packages/core/src}/**/*.{ts,tsx}"],
     ignores: ["src/lib/sentry-client.ts", "src/instrumentation.ts"],
     rules: {
       "@typescript-eslint/no-restricted-imports": [

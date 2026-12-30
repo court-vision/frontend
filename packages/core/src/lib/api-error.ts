@@ -25,7 +25,7 @@ export type ApiErrorKind =
 export const PROVIDER_AUTH_EXPIRED = "PROVIDER_AUTH_EXPIRED";
 export const LINEUP_SERVICE_UNAVAILABLE = "LINEUP_SERVICE_UNAVAILABLE";
 /**
- * A guest's key (src/lib/guest.ts): 401 EXPIRED once it was forgotten or went unused for too long, 403
+ * A guest's key (packages/core/src/lib/guest.ts): 401 EXPIRED once it was forgotten or went unused for too long, 403
  * NEEDS_ACCOUNT for anything past reading their own team. Each `message` is written for the user.
  */
 export const GUEST_EXPIRED = "GUEST_EXPIRED";
