@@ -7780,6 +7780,8 @@ export interface BrowserTiming {
   protocol: string | null;
   /** the fetch starting to the request leaving, less setup: the browser's queue and any CORS preflight */
   queued_ms: number;
+  /** what the `route` entry of that header says, as it is; left out when there is none */
+  route?: string | null;
   /** DNS, TCP and TLS for a new connection; 0 on a reused one */
   setup_ms: number;
   /** the request leaving to the reply's last byte, less the api's own time: the trip both ways */
