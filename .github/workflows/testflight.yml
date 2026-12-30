@@ -1,0 +1,91 @@
+name: TestFlight
+
+# Builds the iPhone app as people get it (mobile/.env: production) and sends it to TestFlight. Started by hand, on main.
+#
+# The key to the Apple account is in a job of its own: whatever the first one installs could take it from there. So the
+# second checks nothing out and installs nothing. Apple signs what is sent with a certificate that it keeps itself, which
+# only a key with the Admin role may ask for, so no certificate is kept here. mobile/README.md has how it is set up.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.14"
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Make the Xcode project
+        run: |
+          npx expo prebuild --platform ios --no-install
+          # Apple takes each number once
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" ios/CourtVision/Info.plist
+          cd ios && pod install
+
+      # Signed by nobody ("-"), which keeps what the app asks iOS for (its entitlements) in it for the real signature.
+      # Without this Xcode makes a developer certificate on each run, and Apple allows only a few
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/CourtVision.xcworkspace -scheme CourtVision -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath out/CourtVision.xcarchive \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            COMPILER_INDEX_STORE_ENABLE=NO archive | tee /tmp/xcodebuild.log | (xcbeautify --quiet || cat)
+          ditto -c -k --keepParent out/CourtVision.xcarchive out/archive.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive
+          path: mobile/out/archive.zip
+          retention-days: 7
+
+  send:
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 20
+    environment: testflight
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: archive
+
+      - name: Sign it and send it
+        env:
+          KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          KEY_ID: ${{ vars.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER: ${{ vars.APP_STORE_CONNECT_ISSUER_ID }}
+          TEAM: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          ditto -x -k archive.zip .
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.p8"
+          trap 'rm -f "$RUNNER_TEMP/key.p8"' EXIT
+          plutil -create xml1 options.plist
+          plutil -insert method -string app-store-connect options.plist
+          plutil -insert destination -string upload options.plist
+          plutil -insert signingStyle -string automatic options.plist
+          plutil -insert teamID -string "$TEAM" options.plist
+          plutil -insert manageAppVersionAndBuildNumber -bool false options.plist
+          xcodebuild -exportArchive -archivePath CourtVision.xcarchive -exportOptionsPlist options.plist -exportPath out \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"

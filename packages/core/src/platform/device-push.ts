@@ -7,13 +7,9 @@
  * has no PushManager, so the Account desk says how to add it instead.
  */
 
-export type PushSupport =
-  /** Push works here. */
-  | "ok"
-  /** An iPhone or iPad outside the Home Screen app: push comes only to that app. */
-  | "add-to-home-screen"
-  /** No push in this browser (or not over https). */
-  | "unsupported";
+import type { BrowserPush, PushSupport } from "./push-kinds";
+
+export type { BrowserPush, PushSupport };
 
 /** What this browser offers, read once from `window` (plain data, so the rules test without a browser). */
 export interface BrowserEnv {
@@ -75,7 +71,7 @@ export function deviceLabel(userAgent: string, maxTouchPoints: number, standalon
 }
 
 /** The server's key (base64url, no padding) as the bytes `pushManager.subscribe` takes. */
-export function applicationServerKey(base64url: string): Uint8Array {
+export function applicationServerKey(base64url: string) {
   const padded = base64url.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (base64url.length % 4)) % 4);
   const raw = atob(padded);
   const out = new Uint8Array(raw.length);
@@ -104,17 +100,6 @@ export function browserEnv(): BrowserEnv {
     notification: "Notification" in window,
     secure: window.isSecureContext,
   };
-}
-
-/** This browser, as the This device card reads it. */
-export interface BrowserPush {
-  support: PushSupport;
-  /** The site's notification permission; null where there are no notifications. */
-  permission: NotificationPermission | null;
-  /** This browser's push subscription endpoint, null without one. */
-  endpoint: string | null;
-  /** What to call this device. */
-  label: string;
 }
 
 const SW_URL = "/sw.js";

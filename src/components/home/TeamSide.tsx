@@ -3,14 +3,15 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, MessagesSquare } from "lucide-react";
 import dk from "@/components/desk/desk.module.css";
-import { pts, shortName, signed } from "@cv/core/desks/week/format";
+import { shortName, signed } from "@cv/core/desks/week/format";
+import type { ActivityRead } from "@cv/core/desks/home/model";
+import { LEVEL_WORD, benchSay, cellValue, itemWhen, levelsOf, matchupLine, scoreParts } from "@cv/core/desks/home/say";
 import { ordinal } from "@cv/core/lib/draft-recap";
-import { COVER_WORD, STATE_WORD, benchPlaying, nextWord, stageable, untilText, type CountPart, type Duel, type DuelCell, type LastCheckin } from "@cv/core/lib/home";
+import { STATE_WORD, benchPlaying, nextWord, stageable, type CountPart, type Duel, type LastCheckin } from "@cv/core/lib/home";
 import { ACTIVITY_DAYS_OPEN, activityDays, linesIn } from "@cv/core/lib/home-activity";
 import { diffWords, moveDiff, type MoveGame } from "@cv/core/lib/home-moves";
 import { localClock, localClockAhead, localDate, localizeProseClocks, localWeekdayTime } from "@cv/core/lib/local-time";
-import type { TeamActivityData } from "@cv/core/types/team-activity";
-import type { AutomationLevel, OverviewItem, TeamOverview } from "@cv/core/types/team-overview";
+import type { OverviewItem, TeamOverview } from "@cv/core/types/team-overview";
 import { Credit } from "@/components/desk/Credit";
 import { PlayerLink } from "@/components/desk/PlayerLink";
 import { useGameTime, useSport } from "@cv/core/desks/desk/useSport";
@@ -26,8 +27,6 @@ export interface Doors {
   /** What the mark under the pointer opens, for the status line; null when the pointer leaves. */
   hint: (text: string | null) => void;
 }
-
-const LEVEL_WORD: Record<AutomationLevel, string> = { off: "Off", notify: "Notify", act: "Act", ai: "AI" };
 
 /** The Week and Dime marks (Dime's on a team whose sport it does): at a row's end, and in the header of a team's page on a phone. */
 export function DoorMarks({
@@ -90,14 +89,6 @@ export function Parts({ parts, empty }: { parts: CountPart[]; empty: string }) {
   );
 }
 
-function cellValue(c: DuelCell | null, date: string | null, gameTime: ReturnType<typeof useGameTime>): string {
-  if (!c) return "";
-  if (c.mark === "live" || c.mark === "final") return c.points != null ? c.points.toFixed(1) : c.mark;
-  if (c.mark === "out") return "OUT";
-  if (c.mark === "later" || c.mark === "questionable") return c.tipEt ? gameTime(c.tipEt, c.tipDate ?? date) : "plays";
-  return "–";
-}
-
 function DuelView({ team, duel, loading, hint }: { team: TeamOverview; duel: Duel; loading: boolean; hint: (text: string | null) => void }) {
   const sport = useSport();
   const { during } = sport.words;
@@ -105,8 +96,7 @@ function DuelView({ team, duel, loading, hint }: { team: TeamOverview; duel: Due
   const points = team.scoring_format !== "categories";
   const opp = duel.opp;
   const d = opp ? duel.you.points - opp.points : 0;
-  const playing = benchPlaying(duel.bench.you);
-  const first = playing[0];
+  const bench = benchSay(duel.bench.you, team.nba_date, during, gameTime);
   const oppPlaying = benchPlaying(duel.bench.opp).length;
   return (
     <>
@@ -163,14 +153,7 @@ function DuelView({ team, duel, loading, hint }: { team: TeamOverview; duel: Due
       <div className={s.dbe}>
         <span>Bench</span>
         <b>{duel.bench.you.length}</b>
-        {first ? (
-          <span className={s.accentText}>
-            · {shortName(first.name).replace(/^.\. /, "")} {first.mark === "live" || first.mark === "final" ? first.mark : `plays ${first.tipEt ? gameTime(first.tipEt, first.tipDate ?? team.nba_date) : during}`}
-            {playing.length > 1 ? `, +${playing.length - 1}` : ""}
-          </span>
-        ) : duel.bench.you.length ? (
-          <span>· none play</span>
-        ) : null}
+        {bench ? <span className={bench.playing ? s.accentText : undefined}>· {bench.say}</span> : null}
         <span className={s.push}>
           {opp ? (
             <>
@@ -192,19 +175,15 @@ export const stageHint = (team: TeamOverview) => `Opens ${team.team_name} in the
  * make it. The move's own sentence stays for a screen reader.
  */
 function ItemRow({ team, item, now, tz, games, doors, from }: { team: TeamOverview; item: OverviewItem; now: number; tz: string; games: Map<string, MoveGame> | null; doors: Doors; from: () => HTMLElement | null }) {
-  const deadline = item.deadline_at ? Date.parse(item.deadline_at) : null;
-  const until = deadline != null ? untilText(deadline - now) : null;
+  const when = itemWhen(item, now, tz);
   const diff = useMemo(() => moveDiff(item.action, team, games), [item.action, team, games]);
-  const covered = item.standing === "covered";
   const standing = item.standing === "covered" ? "Covered" : STATE_WORD[item.standing];
   return (
     <div className={s.item} role="group" aria-label={`${standing}: ${item.action.title}${diff.rows.length ? ` (${diffWords(diff)})` : ""}`}>
-      {covered && item.covered_by ? (
-        <div className={`${s.itemTop} ${s.m}`}>{COVER_WORD[item.covered_by]} is set to make it</div>
-      ) : deadline != null ? (
-        <div className={`${s.itemTop} ${s.m}`} data-standing={item.standing}>
-          <b>before {localClockAhead(deadline, now, { tz })}</b>
-          {` · ${until ?? "passed"}`}
+      {when ? (
+        <div className={`${s.itemTop} ${s.m}`} data-standing={when.rest ? item.standing : undefined}>
+          {when.rest ? <b>{when.lead}</b> : when.lead}
+          {when.rest ? ` · ${when.rest}` : null}
         </div>
       ) : null}
       {diff.rows.length ? (
@@ -231,13 +210,6 @@ function ItemRow({ team, item, now, tz, games, doors, from }: { team: TeamOvervi
       ) : null}
     </div>
   );
-}
-
-/** A team's activity log as the page has it: the read, or why there is none to show. */
-export interface ActivityRead {
-  data: TeamActivityData | null;
-  /** The first read is still out. */
-  loading: boolean;
 }
 
 /**
@@ -326,15 +298,9 @@ export function TeamSide({ team, duel, duelLoading, activity, last, now, tz, gue
   const a = guest || !does.automation ? null : team.automation;
   const m = team.matchup;
   const cats = team.scoring_format === "categories";
+  const score = scoreParts(team);
   const margin = m ? m.your_score - m.opponent_score : 0;
-  const levels: Array<[string, AutomationLevel]> = a
-    ? [
-        ["Lineup", a.lineup],
-        ["Late scratches", a.late_scratch],
-        ["Lanes", a.lanes],
-        ["Daily actions", a.daily_actions],
-      ]
-    : [];
+  const levels = a ? levelsOf(a) : [];
   const self = () => document.getElementById("home-team-page");
   return (
     <aside id="home-team-page" className={s.side} aria-label={team.team_name} tabIndex={-1}>
@@ -349,12 +315,10 @@ export function TeamSide({ team, duel, duelLoading, activity, last, now, tz, gue
         </span>
       </div>
 
-      {m ? (
+      {m && score ? (
         <div className={s.tscore}>
           <div className={s.tbig}>
-            {cats
-              ? `${m.categories?.wins ?? 0} – ${m.categories?.losses ?? 0}${m.categories?.ties ? ` – ${m.categories.ties}` : ""}`
-              : `${pts(m.your_score)} – ${pts(m.opponent_score)}`}
+            {[score.you, score.opp, score.ties].filter(Boolean).join(" – ")}
             {!cats ? (
               <span className={s.margin} data-tone={Math.abs(margin) < 0.05 ? "even" : margin > 0 ? "up" : "down"}>
                 {signed(margin)}
@@ -362,13 +326,7 @@ export function TeamSide({ team, duel, duelLoading, activity, last, now, tz, gue
             ) : null}
           </div>
           <div className={s.m} style={{ marginTop: 6 }}>
-            {m.win_chance != null ? `${Math.round(m.win_chance * 100)}% · ` : ""}
-            {cats
-              ? "categories · "
-              : m.your_projected != null && m.opponent_projected != null
-                ? `proj ${Math.round(m.your_projected).toLocaleString("en-US")}–${Math.round(m.opponent_projected).toLocaleString("en-US")} · `
-                : ""}
-            vs {m.opponent_name}
+            {matchupLine(team)}
           </div>
         </div>
       ) : null}

@@ -2,15 +2,12 @@
 
 import Link from "next/link";
 import { Headshot } from "@/components/desk/Headshot";
-import { scoutHint, scoutPlayerHref } from "@/components/desk/PlayerLink";
+import { scoutHint } from "@/components/desk/PlayerLink";
+import { scoutPlayerHref } from "@cv/core/desks/desk/routes";
 import { useSport } from "@cv/core/desks/desk/useSport";
-import { rowEnd, rowFacts, type MoveRow, type MoveTone } from "@cv/core/lib/home-moves";
+import { SAID, SIGN } from "@cv/core/desks/home/say";
+import { rowEnd, rowFacts, type MoveRow } from "@cv/core/lib/home-moves";
 import s from "./home.module.css";
-
-/** A diff's own marks: in, out, and a slot that only changed. */
-const SIGN: Record<MoveTone, string> = { in: "+", out: "−", slot: "~" };
-/** The marks in words, for a screen reader. */
-const SAID: Record<MoveTone, string> = { in: "In", out: "Out", slot: "Moves" };
 
 interface MoveRowsProps {
   rows: MoveRow[];

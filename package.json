@@ -55,6 +55,7 @@
     "@sentry/cli"
   ],
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "mobile"
   ]
 }

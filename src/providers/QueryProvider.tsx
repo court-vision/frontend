@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import { ApiError, GUEST_EXPIRED, isEmptyResult, needsAccount, toApiError, userMessage } from "@cv/core/lib/api-error";
 import { endGuest } from "@cv/core/lib/guest";
 import { startLiveWire } from "@cv/core/lib/live-wire";
+import { QUERY_DEFAULTS } from "@cv/core/lib/query-defaults";
 import { captureError, recordBreadcrumb } from "@/lib/report-error";
 
 const SIGN_IN_URL = process.env.NEXT_PUBLIC_CLERK_SIGN_IN_URL ?? "/sign-in";
@@ -98,24 +99,7 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
             notifyError(error);
           },
         }),
-        defaultOptions: {
-          queries: {
-            // Data is considered fresh for 5 minutes
-            staleTime: 1000 * 60 * 5,
-            // Data is cached for 10 minutes
-            gcTime: 1000 * 60 * 10,
-            // Only transient failures are worth retrying (network, timeout, provider, 429, 503)
-            retry: (failureCount, error) => toApiError(error).retryable && failureCount < 2,
-            retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
-            // Don't refetch on window focus by default
-            refetchOnWindowFocus: false,
-            refetchOnReconnect: true,
-          },
-          mutations: {
-            // Mutations are not idempotent; the user re-submits
-            retry: false,
-          },
-        },
+        defaultOptions: QUERY_DEFAULTS,
       })
   );
 

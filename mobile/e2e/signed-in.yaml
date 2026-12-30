@@ -1,0 +1,68 @@
+# A sign-in through the system's sheet, the teams, a score that moves, the other tabs, and a start that stays signed in
+appId: dev.jlkendrick.vision
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Look around with sample teams"
+    timeout: 90000
+- tapOn: "Sign in"
+# "Court Vision" Wants to Use "localhost" to Sign In
+- tapOn:
+    text: "Continue"
+    optional: true
+- extendedWaitUntil:
+    visible: "Allow this phone"
+    timeout: 90000
+- takeScreenshot: 4-sign-in-page
+- tapOn: "Allow this phone"
+# Maestro can hang for a minute and a half on the sheet as it closes, with the teams already there behind it
+- extendedWaitUntil:
+    visible: "Paint Beasts.*"
+    timeout: 180000
+- takeScreenshot: 5-home
+- tapOn: "Paint Beasts: .*"
+- extendedWaitUntil:
+    visible: "Daniel Jenkins, .*"
+    timeout: 60000
+- takeScreenshot: 6-team
+# Pushed by the live wire: his points at the start are 11.5
+- extendedWaitUntil:
+    notVisible: "Daniel Jenkins, 11.5"
+    timeout: 60000
+- swipe:
+    direction: UP
+- takeScreenshot: 7-team-moves
+- swipe:
+    direction: DOWN
+- tapOn: "Devin Booker, .*"
+- extendedWaitUntil:
+    visible: "The website's /scout"
+    timeout: 60000
+- takeScreenshot: 8-scout
+- tapOn: "Week"
+- extendedWaitUntil:
+    visible: "Open in the browser"
+    timeout: 30000
+- takeScreenshot: 9-week
+- tapOn: "Home"
+- extendedWaitUntil:
+    visible: "Daniel Jenkins, .*"
+    timeout: 30000
+# Back, as a thumb does it
+- swipe:
+    start: 1%, 50%
+    end: 90%, 50%
+- tapOn: "Account and appearance"
+- extendedWaitUntil:
+    visible: "fan@example.com, .*"
+    timeout: 30000
+- tapOn: "Paper and Ember"
+- takeScreenshot: 10-account
+- tapOn: "Done"
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Paint Beasts: .*"
+    timeout: 90000
+- takeScreenshot: 11-started-again

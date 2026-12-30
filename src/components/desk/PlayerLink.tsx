@@ -3,12 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback } from "react";
-import { SCOUT_DESK } from "@cv/core/desks/desk/routes";
+import { scoutPlayerHref } from "@cv/core/desks/desk/routes";
 import { useSport } from "@cv/core/desks/desk/useSport";
 import dk from "./desk.module.css";
-
-/** A player's sheet on the Scout desk, by his NBA id (`nba.players.id`). */
-export const scoutPlayerHref = (nbaId: number) => `${SCOUT_DESK}?p=${nbaId}`;
 
 /**
  * What a player shown in a desk opens in the desk's own pane, by his provider (ESPN) id: a function

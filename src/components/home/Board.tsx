@@ -7,18 +7,16 @@ import dk from "@/components/desk/desk.module.css";
 import { ACCOUNT } from "@cv/core/desks/desk/routes";
 import { Credit } from "@/components/desk/Credit";
 import { SportProvider, useSport } from "@cv/core/desks/desk/useSport";
-import { pts, signed } from "@cv/core/desks/week/format";
+import { ROW_LINES, TIER_LABEL, checkinWhen, plural, rowSay, scoreParts, seasonLines, tierHint, tierSub, whole, type RowSay } from "@cv/core/desks/home/say";
+import { signed } from "@cv/core/desks/week/format";
 import {
   STATE_WORD,
   chanceText,
-  coveredWords,
   edgeColor,
   edgeOf,
-  leadItem,
   leadMove,
   moreItems,
   nextWord,
-  rowHead,
   seatParts,
   seatsPlaying,
   seatsTotal,
@@ -32,19 +30,14 @@ import {
   type LastCheckin,
   seasonSay,
   type Tape,
-  type Tier,
-  type TierCount,
 } from "@cv/core/lib/home";
-import { ordinal } from "@cv/core/lib/draft-recap";
-import { diffWords, moveDiff, type MoveDiff, type MoveGame } from "@cv/core/lib/home-moves";
-import { localClock, localClockAhead, localizeEtClocks, localizeProseClocks, localWeekdayTime } from "@cv/core/lib/local-time";
+import { diffWords, type MoveGame } from "@cv/core/lib/home-moves";
+import { localClockAhead, localWeekdayTime } from "@cv/core/lib/local-time";
 import { sportOf, type SportWords } from "@cv/core/lib/sports";
 import type { TeamOverview, TeamsOverviewData } from "@cv/core/types/team-overview";
 import { MoveRows } from "./MoveRows";
 import { DoorMarks, Parts, stageHint, type Doors } from "./TeamSide";
 import s from "./home.module.css";
-
-const HOUR = 3_600_000;
 
 /** A team's row, and the week strip in it: what grows into the desk the row opens. */
 export const rowEl = (teamId: number) => document.getElementById(`home-row-${teamId}`);
@@ -55,70 +48,16 @@ export const teamEl = (teamId: number) => {
   return card && card.getClientRects().length ? card : rowEl(teamId);
 };
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-/** 1339.4 → "1,339": a projection, which is not known to the decimal. */
-const whole = (n: number) => Math.round(n).toLocaleString("en-US");
-
-// ---- what a row says, shared by the row and the phone card
-
-interface RowSay {
-  say: string;
-  detail: string | null;
-  /** "before 5:30 PM" and "in 48 min", or the quiet words for a team that needs nothing. Nothing for a move with no deadline. */
-  when: React.ReactNode;
-  whenText: string;
-  /** The team has a move the user could make (the row offers its Week desk). */
-  open: boolean;
-  /** The move the row leads with, as player rows; null when it leads with words (no move, or a team that can't be read). */
-  diff: MoveDiff | null;
-}
-
-function rowSay(team: TeamOverview, last: LastCheckin | undefined, now: number, tz: string, games: Map<string, MoveGame> | null): RowSay {
-  const head = rowHead(team);
-  const lead = leadItem(team);
-  const open = lead != null && lead.standing !== "covered";
-  const made = lead && team.state !== "cant_read" ? moveDiff(lead.action, team, games) : null;
-  const diff = made?.rows.length ? made : null;
-  let say = head.say;
-  let detail = localizeEtClocks(head.detail, team.nba_date, { tz }) ?? null;
-  // A team Dime drives with nothing open leads with Dime's own last word on it
-  if (team.state === "autopilot" && !lead && last) {
-    detail = say.replace(/^Dime is driving\. /, "");
-    say = localizeProseClocks(last.title, team.nba_date, { tz });
+/** When its move has to be made, "before 5:30 PM in 48 min", or the quiet words of a team that needs nothing. */
+function When({ row }: { row: RowSay }) {
+  if (row.before) {
+    return (
+      <span className={s.el}>
+        <b className={s.t1}>{row.before}</b> <span>{row.until}</span>
+      </span>
+    );
   }
-  if (team.state === "cant_read") return { say, detail, when: null, whenText: "", open: false, diff: null };
-  if (open) {
-    if (head.deadlineAt != null) {
-      const before = `before ${localClockAhead(head.deadlineAt, now, { tz })}`;
-      // A cutoff that has gone by since the read stays named, as passed, until the next read
-      const until = untilText(head.deadlineAt - now) ?? "passed";
-      return {
-        say,
-        detail,
-        open,
-        diff,
-        whenText: before,
-        when: (
-          <>
-            <b className={s.t1}>{before}</b> <span>{until}</span>
-          </>
-        ),
-      };
-    }
-    // A move with no deadline says nothing about when: it can be made any time today
-    return { say, detail, open, diff, whenText: "", when: null };
-  }
-  const quiet = team.state === "autopilot" ? "Dime is driving" : lead ? coveredWords(lead.covered_by) : "nothing to do";
-  return { say, detail, open, diff, whenText: quiet, when: <span>{quiet}</span> };
-}
-
-/** The lead move's player rows in a team's row or card: two lines of it, the rest counted. */
-const ROW_LINES = 2;
-
-/** "5:10 PM" for a check-in in the last day, "Wed 5:10 PM" for an older one. */
-function checkinWhen(last: LastCheckin, now: number, tz: string): string {
-  const at = Date.parse(last.at);
-  return now - at < 20 * HOUR ? localClock(at, { tz }) : localWeekdayTime(at, { tz });
+  return row.quiet ? <span className={s.el}>{row.quiet}</span> : null;
 }
 
 function StateChip({ team }: { team: TeamOverview }) {
@@ -130,27 +69,19 @@ function StateChip({ team }: { team: TeamOverview }) {
 }
 
 function Score({ team }: { team: TeamOverview }) {
-  const m = team.matchup;
-  if (!m) return <span className={s.t3}>no matchup</span>;
+  const score = scoreParts(team);
+  if (!score) return <span className={s.t3}>no matchup</span>;
   const live = (team.tonight?.counts.live ?? 0) > 0;
-  if (team.scoring_format === "categories") {
-    return (
-      <span className={s.score}>
-        {live ? <span className={dk.liveDot} /> : null}
-        <b>{m.categories?.wins ?? 0}</b> <span className={s.t3}>–</span> {m.categories?.losses ?? 0}
-        {m.categories?.ties ? (
-          <>
-            {" "}
-            <span className={s.t3}>–</span> {m.categories.ties}
-          </>
-        ) : null}
-      </span>
-    );
-  }
   return (
     <span className={s.score}>
       {live ? <span className={dk.liveDot} /> : null}
-      <b>{pts(m.your_score)}</b> <span className={s.t3}>–</span> {pts(m.opponent_score)}
+      <b>{score.you}</b> <span className={s.t3}>–</span> {score.opp}
+      {score.ties ? (
+        <>
+          {" "}
+          <span className={s.t3}>–</span> {score.ties}
+        </>
+      ) : null}
     </span>
   );
 }
@@ -166,27 +97,6 @@ function WinBar({ chance, width = 84 }: { chance: number; width?: number }) {
 // ---- the strip above the rows
 
 // ---- what stands across the teams: a box a tier, most severe first, its count the big number
-
-const TIER_LABEL: Record<Tier, string> = { lineup: "Lineup", cant_read: "Can't read", pickup: "Pickups", ir: "IR moves", covered: "Covered" };
-
-/** What a tier counts, for the status line. */
-const tierHint = (tier: Tier, words: SportWords): string => TIER_HINT[tier].replace("{during}", words.during);
-const TIER_HINT: Record<Tier, string> = {
-  lineup: "Lineup fixes nothing is set to make: a starter who sits {during}, a bench player who plays, or a healthy player on IR who plays.",
-  cant_read: "Teams whose board could not be read, so nothing is known about them.",
-  pickup: "Free agents worth picking up today. Yours to make or skip.",
-  ir: "Players to move onto IR, or off it on a night they don't play. Yours to make or skip.",
-  covered: "Moves an automation is set to make today without you.",
-};
-
-/** The line under a box's number. Short: the boxes share one tile's width. */
-function tierSub(t: TierCount, now: number, tz: string): string {
-  if (!t.n) return "none";
-  if (t.tier === "cant_read") return t.n === 1 ? "team" : "teams";
-  if (t.tier === "lineup" && t.deadlineAt != null) return `by ${localClockAhead(t.deadlineAt, now, { tz })}`;
-  if (t.tier === "covered") return "automatic";
-  return `on ${plural(t.teamIds.length, "team", "teams")}`;
-}
 
 interface SeverityProps {
   data: TeamsOverviewData;
@@ -316,22 +226,6 @@ interface RowProps {
   onPick: (team: TeamOverview, open: boolean) => void;
 }
 
-function seasonLines(team: TeamOverview): [string, string] {
-  const se = team.season;
-  if (!se) return [team.season_state === "pending" ? "reading the standings…" : "", ""];
-  const record = `${se.wins}–${se.losses}${se.ties ? `–${se.ties}` : ""}`;
-  const place = se.standing ? ` · ${ordinal(se.standing)} of ${se.teams}` : "";
-  const odds =
-    se.playoff_odds != null
-      ? se.playoff_odds >= 0.995
-        ? "all but in the playoffs"
-        : `${Math.round(se.playoff_odds * 100)}% to make the playoffs`
-      : team.season_state === "pending"
-        ? "projecting the season…"
-        : "";
-  return [`${record}${place}`, odds];
-}
-
 /** The row's edge: how the week is going, red through yellow to green. Nothing without a chance to go on. */
 function edgeStyle(team: TeamOverview): React.CSSProperties | undefined {
   const color = edgeColor(edgeOf(team.matchup?.win_chance));
@@ -436,7 +330,7 @@ function TeamRow({ team, demo, guest, picked, last, now, tz, games, doors, onPic
         <div className={`${s.ln} ${s.m}`}>
           <StateChip team={team} />
           {/* the words give way first: the count of what else is open and Dime's check-in stay whole */}
-          {row.when ? <span className={s.el}>{row.when}</span> : null}
+          <When row={row} />
           {more ? <span className={`${s.more} ${s.push}`}>+{more} more</span> : null}
           {last ? (
             <button
@@ -681,7 +575,7 @@ function TeamCard({ team, last, now, tz, games, doors, onPick }: Omit<RowProps, 
         </div>
         <div className={s.r2}>
           <StateChip team={team} />
-          {row.whenText ? <span className={s.el}>{row.whenText}</span> : null}
+          {row.before ?? row.quiet ? <span className={s.el}>{row.before ?? row.quiet}</span> : null}
           {m?.win_chance != null ? (
             <span className={s.push} style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
               <WinBar chance={m.win_chance} width={50} />

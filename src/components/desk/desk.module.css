@@ -1349,6 +1349,11 @@
     --desk-toast-bottom: calc(var(--desk-tabs-h) + 12px);
   }
 
+  /* Inside the iPhone app (mobile/src/screens/Site.tsx says so) the tabs are the app's own, over the page: their room is kept, empty. */
+  :global(html[data-in-app]) .root {
+    --desk-tabs-h: env(safe-area-inset-bottom, 0px);
+  }
+
   .bar {
     height: calc(46px + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
@@ -1394,6 +1399,12 @@
     padding: 0 max(4px, env(safe-area-inset-right, 0px)) var(--desk-tabs-inset) max(4px, env(safe-area-inset-left, 0px));
     border-top: 1px solid var(--line);
     background: var(--bar-bg, var(--surface));
+  }
+
+  :global(html[data-in-app]) .phoneTabs {
+    visibility: hidden;
+    padding: 0;
+    border: 0;
   }
 
   .phoneTabs .tab {

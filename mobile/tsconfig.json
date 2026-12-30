@@ -1,0 +1,12 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "moduleSuffixes": [".ios", ".native", ""],
+    "allowImportingTsExtensions": true,
+    "paths": { "@cv/core/*": ["../packages/core/src/*"], "~/*": ["./src/*"], "typestry/*": ["../node_modules/typestry/ts/*"],
+      "react-native": ["./node_modules/react-native/types_generated/index.d.ts"], "expo/fetch": ["./node_modules/expo/fetch.d.ts"] },
+    "types": ["react", "node", "bun"]
+  },
+  "include": ["src", "e2e", ".expo/types/**/*.ts", "expo-env.d.ts"]
+}

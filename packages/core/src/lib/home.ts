@@ -506,9 +506,13 @@ export function tipsOf(slate: GamesOnDateData | null | undefined): Map<string, T
   return tips;
 }
 
-function youCell(seat: OverviewSeat): DuelCell | null {
+/** `line`: his box-score line off the live matchup, which is read far more often than the board his seat is from. */
+function youCell(seat: OverviewSeat, line: LiveMatchupPlayer["live"] | undefined): DuelCell | null {
   if (seat.player_id == null) return { name: "Empty", nbaId: null, mark: "empty", points: null, tipEt: null };
-  return { name: seat.name ?? "—", nbaId: seat.nba_player_id ?? null, mark: seat.mark, points: seat.points ?? null, tipEt: seat.game_time_et ?? null, tipDate: seat.game_date };
+  const who = { name: seat.name ?? "—", nbaId: seat.nba_player_id ?? null };
+  // A game over on the board is not on again in a line written before it ended
+  if (line && line.game_status >= 2 && seat.mark !== "final") return { ...who, mark: line.game_status >= 3 ? "final" : "live", points: line.live_fpts, tipEt: null };
+  return { ...who, mark: seat.mark, points: seat.points ?? null, tipEt: seat.game_time_et ?? null, tipDate: seat.game_date };
 }
 
 /**
@@ -552,6 +556,9 @@ export function duelOf(team: TeamOverview, live: LiveMatchupData | null | undefi
   // post-game run that is still last night. The roster holds; last night's lines are not tonight's
   const linesToday = !live?.game_date || live.game_date === team.nba_date;
   const cell = (p: LiveMatchupPlayer) => oppCell(p, linesToday ? p.live : null, tips);
+  // A category league's seats carry no points, so there is nothing to bring up to date
+  const lines = new Map(linesToday && team.scoring_format !== "categories" ? live?.your_team.roster.map((p) => [p.player_id, p.live]) : []);
+  const mine = (seat: OverviewSeat) => youCell(seat, seat.player_id != null ? lines.get(seat.player_id) : null);
   const theirs = live ? [...live.opponent_team.roster] : [];
   const used = new Set<number>();
   const take = (slot: string): LiveMatchupPlayer | null => {
@@ -562,7 +569,7 @@ export function duelOf(team: TeamOverview, live: LiveMatchupData | null | undefi
   };
   const rows: DuelRow[] = tonight.seats.map((seat, i) => {
     const o = take(seat.slot);
-    return { key: `${seat.slot_id}-${i}`, slot: seat.slot, you: youCell(seat), opp: o ? cell(o) : null };
+    return { key: `${seat.slot_id}-${i}`, slot: seat.slot, you: mine(seat), opp: o ? cell(o) : null };
   });
   // Starters of theirs in a slot yours has no seat left for: still counted, still shown
   theirs.forEach((p, k) => {
@@ -571,9 +578,10 @@ export function duelOf(team: TeamOverview, live: LiveMatchupData | null | undefi
     rows.push({ key: `opp-${p.player_id}`, slot: p.lineup_slot, you: null, opp: cell(p) });
   });
   const you = sumSide(rows.map((r) => r.you));
-  if (tonight.points != null) you.points = tonight.points;
+  // The board's total, moved by what its starters have scored since it was read
+  if (tonight.points != null) you.points = tonight.points + rows.reduce((sum, r, i) => sum + (r.you?.points ?? 0) - (tonight.seats[i]?.points ?? 0), 0);
   const benchOpp = theirs.filter((p) => BENCH.has(p.lineup_slot.toUpperCase())).map(cell);
-  const benchYou = tonight.bench.map(youCell).filter((c): c is DuelCell => c != null && c.mark !== "empty");
+  const benchYou = tonight.bench.map(mine).filter((c): c is DuelCell => c != null && c.mark !== "empty");
   return { rows, you, opp: live ? sumSide(rows.map((r) => r.opp)) : null, bench: { you: benchYou, opp: benchOpp } };
 }
 
