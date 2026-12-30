@@ -1,6 +1,6 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
-import { HOME_DESK, isDeskDemo, isDeskPath, withFlagValues } from "@/components/desk/routes";
+import { HOME_DESK, isDeskDemo, isDeskPath, withFlagValues } from "@cv/core/desks/desk/routes";
 import { hasSessionHint, isRouterRequest } from "@/lib/session-hint";
 
 // Desks that need an account. Home, Week, Team and AI show their own sign-in prompt

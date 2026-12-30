@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { AccountPage } from "@/components/account/AccountPage";
-import { focusFromSearch, yahooReturn } from "@/lib/account";
-import { demoSport } from "@/lib/demo-team";
+import { focusFromSearch, yahooReturn } from "@cv/core/lib/account";
+import { demoSport } from "@cv/core/lib/demo-team";
 
 export const metadata: Metadata = {
   title: "Account",

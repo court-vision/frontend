@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { eventLine, laneMarks, laneMovedRoster, laneReason } from "../lanes";
-import type { LanePlayer, LaneProjection, StreamLane, StreamLaneEvent } from "@/types/stream-lane";
-import type { WeekDay } from "@/types/week-desk";
+import { eventLine, laneMarks, laneMovedRoster, laneReason } from "@cv/core/lib/lanes";
+import type { LanePlayer, LaneProjection, StreamLane, StreamLaneEvent } from "@cv/core/types/stream-lane";
+import type { WeekDay } from "@cv/core/types/week-desk";
 
 const DATES = ["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21", "2026-11-22"];
 const DAYS: WeekDay[] = DATES.map((date, index) => ({

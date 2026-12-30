@@ -2,12 +2,12 @@
 
 import { memo, useState } from "react";
 import { MessageSquarePlus, ThumbsDown, ThumbsUp } from "lucide-react";
-import { prose } from "@/lib/ai-prose";
-import { localizeProseClocks } from "@/lib/local-time";
-import { getTodayDate } from "@/lib/nba-date";
-import { useViewerZone } from "@/hooks/useViewerZone";
-import { writing as stillWriting, type LivePart, type LiveTurn } from "@/lib/ai-live";
-import type { AiFeedback, AiPart, AiTurn, AiVerdict } from "@/types/ai";
+import { prose } from "@cv/core/lib/ai-prose";
+import { localizeProseClocks } from "@cv/core/lib/local-time";
+import { getTodayDate } from "@cv/core/lib/nba-date";
+import { useViewerZone } from "@cv/core/hooks/useViewerZone";
+import { writing as stillWriting, type LivePart, type LiveTurn } from "@cv/core/lib/ai-live";
+import type { AiFeedback, AiPart, AiTurn, AiVerdict } from "@cv/core/types/ai";
 import dk from "@/components/desk/desk.module.css";
 import { AskBlock } from "./Asks";
 import { ChartBlock, PlaceBlock, TableBlock } from "./Blocks";

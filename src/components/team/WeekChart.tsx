@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { chartRange, clearsLine, matchupSpan, ordinal, pct, pts, shortDay, signedPts, dayRange, type WeekBar } from "@/lib/team-desk";
+import { chartRange, clearsLine, matchupSpan, ordinal, pct, pts, shortDay, signedPts, dayRange, type WeekBar } from "@cv/core/lib/team-desk";
 import s from "./team.module.css";
 
 const LEFT = 62;

@@ -23,8 +23,8 @@ import {
   widestGap,
   type LiveRow,
   type RankPoint,
-} from "@/lib/live-rankings";
-import type { LiveBoardPlace, LiveRankDay, LiveRankingsPlayer } from "@/types/scout";
+} from "@cv/core/lib/live-rankings";
+import type { LiveBoardPlace, LiveRankDay, LiveRankingsPlayer } from "@cv/core/types/scout";
 
 function place(rank: number, over: Partial<LiveBoardPlace> = {}): LiveBoardPlace {
   return { rank, value: 40 - rank, move_1d: null, move_7d: null, espn_rank: null, ...over };

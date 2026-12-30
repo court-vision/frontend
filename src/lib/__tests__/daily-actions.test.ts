@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { boardMismatch, isLineupAction, isTransactionAction, moveLine, rowButton, sortActions, streamersHint, emptyMovesCopy, surname } from "../daily-actions";
-import type { DailyAction, DailyActionKind } from "../../types/daily-actions";
+import { boardMismatch, isLineupAction, isTransactionAction, moveLine, rowButton, sortActions, streamersHint, emptyMovesCopy, surname } from "@cv/core/lib/daily-actions";
+import type { DailyAction, DailyActionKind } from "@cv/core/types/daily-actions";
 
 const UT = 11, BE = 12, IR = 13, C = 4;
 

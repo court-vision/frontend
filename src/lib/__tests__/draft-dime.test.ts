@@ -22,8 +22,8 @@ import {
   seatPicks,
   seatReason,
   shouldPoll,
-} from "../draft-dime";
-import type { DimeDraftNote, DimeDraftRoom, DraftSession } from "../../types/draft";
+} from "@cv/core/lib/draft-dime";
+import type { DimeDraftNote, DimeDraftRoom, DraftSession } from "@cv/core/types/draft";
 
 const PICK = { player_id: 1, name: "Mock 001", position: "PG", team: "BOS", reason: "No guard yet" };
 

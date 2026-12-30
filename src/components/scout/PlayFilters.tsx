@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { TeamLogo } from "@/components/desk/TeamLogo";
-import { kindCounts, PLAY_KINDS, playersIn, type PlayKind, type PlaysFilter } from "@/lib/game-plays";
-import type { GamePlay } from "@/types/games";
+import { kindCounts, PLAY_KINDS, playersIn, type PlayKind, type PlaysFilter } from "@cv/core/lib/game-plays";
+import type { GamePlay } from "@cv/core/types/games";
 import s from "./scout.module.css";
 import p from "./plays.module.css";
 

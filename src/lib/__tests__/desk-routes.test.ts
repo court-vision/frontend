@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ALL_DESKS, deskOf, isDeskDemo, isDeskPath, withFlagValues } from "@/components/desk/routes";
+import { ALL_DESKS, deskOf, isDeskDemo, isDeskPath, withFlagValues } from "@cv/core/desks/desk/routes";
 
 test("deskOf: the desk that a path is on, and what is under it", () => {
   for (const desk of ALL_DESKS) {

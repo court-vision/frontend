@@ -16,7 +16,7 @@ import {
   scopeFor,
   typeLabel,
   type OpenApiDoc,
-} from "@/lib/openapi";
+} from "@cv/core/lib/openapi";
 
 const doc: OpenApiDoc = {
   info: { title: "Court Vision API", version: "1.0.0" },
@@ -221,7 +221,7 @@ describe("requests", () => {
 
 describe("python literals", () => {
   test("booleans and nulls become Python's, strings stay quoted", async () => {
-    const { pythonLiteral, pythonSnippet } = await import("@/lib/openapi");
+    const { pythonLiteral, pythonSnippet } = await import("@cv/core/lib/openapi");
     expect(pythonLiteral('{"team_id": 1, "use_recent_stats": false, "note": null, "tags": ["a"]}')).toBe('{\n  "team_id": 1,\n  "use_recent_stats": False,\n  "note": None,\n  "tags": [\n    "a"\n  ]\n}');
     expect(pythonLiteral("not json")).toBe("not json");
     expect(pythonSnippet("u", "POST", null, '{"ok": true}')).toContain('json={\n  "ok": True\n}');

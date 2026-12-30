@@ -1,7 +1,7 @@
 "use client";
 
-import { teamLine, teamName } from "@/lib/account";
-import type { TeamResponseData } from "@/types/team";
+import { teamLine, teamName } from "@cv/core/lib/account";
+import type { TeamResponseData } from "@cv/core/types/team";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
 

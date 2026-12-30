@@ -7,7 +7,7 @@ import "@xterm/xterm/css/xterm.css";
 import { toast } from "sonner";
 import type { WebShell } from "@/lib/cv-terminal/cv_terminal";
 import { CV_TERMINAL_WASM } from "@/lib/cv-terminal/wasm";
-import { zoneName } from "@/lib/local-time";
+import { zoneName } from "@cv/core/lib/local-time";
 import { answer, openPlayer, type PageDeps } from "./terminal-host";
 import { useTerminal } from "./useTerminal";
 import t from "./terminal.module.css";

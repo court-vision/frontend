@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { PlaysChange } from "typestry/data-platform";
 import { followPlays, type PlaysEvent } from "../terminal-plays";
-import { WIRE_GRACE, WIRE_RETRY, type WireSource } from "../wire-stream";
+import { WIRE_GRACE, WIRE_RETRY, type WireSource } from "@cv/core/lib/wire-stream";
 
 const SPURS = "0022600400";
 const HEAT = "0022600401";

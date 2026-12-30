@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { Braces, Check, LogOut, UserRoundCog } from "lucide-react";
-import { DESK_THEMES } from "@/components/desk/themes";
+import { DESK_THEMES } from "@cv/core/desks/desk/themes";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
-import { DEVELOPER_DESK } from "@/components/desk/routes";
-import type { AccountModel } from "./model";
+import { DEVELOPER_DESK } from "@cv/core/desks/desk/routes";
+import type { AccountModel } from "@cv/core/desks/account/model";
 import { Block } from "./blocks";
 import { SignedInDevices } from "./SignedInDevices";
 import dk from "@/components/desk/desk.module.css";

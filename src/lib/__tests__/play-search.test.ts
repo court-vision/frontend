@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { GamePlay } from "@/types/games";
-import { finds, marked, searchWords } from "../play-search";
+import type { GamePlay } from "@cv/core/types/games";
+import { finds, marked, searchWords } from "@cv/core/lib/play-search";
 
 const WEMBY = 1641705;
 const FOX = 1628368;

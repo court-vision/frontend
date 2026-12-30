@@ -1,11 +1,11 @@
 "use client";
 
 import { Check, X } from "lucide-react";
-import { actionLine } from "@/lib/ai-autonomy";
-import { decisionKicker } from "@/lib/ai-checkins";
-import { localizeProseClocks } from "@/lib/local-time";
-import { useViewerZone } from "@/hooks/useViewerZone";
-import type { AiDecisionBlock, AiVerdict } from "@/types/ai";
+import { actionLine } from "@cv/core/lib/ai-autonomy";
+import { decisionKicker } from "@cv/core/lib/ai-checkins";
+import { localizeProseClocks } from "@cv/core/lib/local-time";
+import { useViewerZone } from "@cv/core/hooks/useViewerZone";
+import type { AiDecisionBlock, AiVerdict } from "@cv/core/types/ai";
 import dk from "@/components/desk/desk.module.css";
 import s from "./ai.module.css";
 

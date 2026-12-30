@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { NO_TEAM, createFormStart, importFormStart, recapExit, type TeamChoice } from "@/components/draft/model";
+import { NO_TEAM, createFormStart, importFormStart, recapExit, type TeamChoice } from "@cv/core/desks/draft/model";
 
 const HOME: TeamChoice = { id: 22, name: "The Sunday Run", tag: "ESPN · PTS", espn: true };
 const WORK: TeamChoice = { id: 40, name: "Office League", tag: "ESPN · CATS", espn: true };

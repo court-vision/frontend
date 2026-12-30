@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { TeamPage } from "@/components/team/TeamPage";
-import { demoSport } from "@/lib/demo-team";
+import { demoSport } from "@cv/core/lib/demo-team";
 
 export const metadata: Metadata = {
   title: "Team",

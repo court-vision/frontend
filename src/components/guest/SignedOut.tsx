@@ -4,11 +4,11 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { GUEST_LEAGUE_PRIVATE, GUEST_TEAM_NOT_FOUND, toApiError, userMessage } from "@/lib/api-error";
-import { readEspnLink } from "@/lib/espn-link";
-import { lookAtLeague, startGuest } from "@/lib/generated/calls";
-import { beGuest } from "@/lib/guest";
-import type { GuestLeague } from "@/types/generated/api";
+import { GUEST_LEAGUE_PRIVATE, GUEST_TEAM_NOT_FOUND, toApiError, userMessage } from "@cv/core/lib/api-error";
+import { readEspnLink } from "@cv/core/lib/espn-link";
+import { lookAtLeague, startGuest } from "@cv/core/lib/generated/calls";
+import { beGuest } from "@cv/core/lib/guest";
+import type { GuestLeague } from "@cv/core/types/generated/api";
 import dk from "@/components/desk/desk.module.css";
 import s from "./guest.module.css";
 

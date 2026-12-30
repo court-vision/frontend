@@ -4,10 +4,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { AuthFrame } from "@/components/auth/AuthFrame";
-import { useAnswerCvLogin, useCvLoginQuery } from "@/hooks/useCv";
-import { userMessage } from "@/lib/api-error";
-import { cvCode, cvLoginGone, cvPagePath } from "@/lib/cv";
-import type { CvLogin } from "@/types/cv";
+import { useAnswerCvLogin, useCvLoginQuery } from "@cv/core/hooks/useCv";
+import { userMessage } from "@cv/core/lib/api-error";
+import { cvCode, cvLoginGone, cvPagePath } from "@cv/core/lib/cv";
+import type { CvLogin } from "@cv/core/types/cv";
 import { CvApprove, type CvView } from "./CvApprove";
 
 /**

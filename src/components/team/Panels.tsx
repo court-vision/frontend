@@ -17,7 +17,7 @@ import {
   type TierRow,
   type Track,
   type TradePartner,
-} from "@/lib/team-desk";
+} from "@cv/core/lib/team-desk";
 import type {
   FoundTrade,
   FreeAgentMove,
@@ -29,7 +29,7 @@ import type {
   StreamingLineData,
   TierEdge,
   ValueWindowKey,
-} from "@/types/team-desk";
+} from "@cv/core/types/team-desk";
 import { PlayerLink, usePlayerRow } from "@/components/desk/PlayerLink";
 import dk from "@/components/desk/desk.module.css";
 import s from "./team.module.css";

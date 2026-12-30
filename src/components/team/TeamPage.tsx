@@ -5,15 +5,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import type { Reread } from "@/components/desk/RefreshButton";
-import { ACCOUNT_DESK, TEAM_DESK } from "@/components/desk/routes";
+import { ACCOUNT_DESK, TEAM_DESK } from "@cv/core/desks/desk/routes";
 import { SegRail } from "@/components/desk/SegRail";
 import { TeamSwitch, type DeskTeam } from "@/components/desk/TeamSwitch";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { SignedOut } from "@/components/guest/SignedOut";
-import { useSelectedTeam } from "@/hooks/useSelectedTeam";
-import { useLeagueProjectionsQuery, useLeagueTradesQuery, useLeagueValuesQuery, useStreamingLineQuery } from "@/hooks/useTeamDesk";
-import { teamName, teamTag } from "@/lib/account";
-import { isEmptyResult, toApiError, userMessage } from "@/lib/api-error";
+import { useSelectedTeam } from "@cv/core/hooks/useSelectedTeam";
+import { useLeagueProjectionsQuery, useLeagueTradesQuery, useLeagueValuesQuery, useStreamingLineQuery } from "@cv/core/hooks/useTeamDesk";
+import { teamName, teamTag } from "@cv/core/lib/account";
+import { isEmptyResult, toApiError, userMessage } from "@cv/core/lib/api-error";
 import {
   WINDOWS,
   dayRange,
@@ -26,14 +26,14 @@ import {
   weekBars,
   windowDef,
   windowFromParam,
-} from "@/lib/team-desk";
-import { DEMO_TEAMS } from "@/lib/demo-team";
-import { notYet, sportOf, type SportKey } from "@/lib/sports";
-import type { TeamDemo } from "@/lib/team-desk-demo";
-import { useViewer } from "@/lib/viewer";
-import { useUIStore } from "@/stores/useUIStore";
-import { toScoringFormat } from "@/types/scoring";
-import type { LeagueProjectionData, LeagueTradesData, LeagueValuesData, StreamingLineData, ValueWindowKey } from "@/types/team-desk";
+} from "@cv/core/lib/team-desk";
+import { DEMO_TEAMS } from "@cv/core/lib/demo-team";
+import { notYet, sportOf, type SportKey } from "@cv/core/lib/sports";
+import type { TeamDemo } from "@cv/core/lib/team-desk-demo";
+import { useViewer } from "@cv/core/lib/viewer";
+import { useUIStore } from "@cv/core/stores/useUIStore";
+import { toScoringFormat } from "@cv/core/types/scoring";
+import type { LeagueProjectionData, LeagueTradesData, LeagueValuesData, StreamingLineData, ValueWindowKey } from "@cv/core/types/team-desk";
 import { Pane, PaneError, PaneSkeleton, PartnerPick, StreamLine, Tape, Tiers, Trades, Tracks } from "./Panels";
 import { WeekChart } from "./WeekChart";
 import dk from "@/components/desk/desk.module.css";
@@ -169,7 +169,7 @@ function useDemoTeam(asked: SportKey, window: ValueWindowKey, pick: PartnerPickS
   const [team, setTeam] = useState<DeskTeam | null>(null);
   useEffect(() => {
     let live = true;
-    void import("@/lib/team-desk-demo").then((m) => {
+    void import("@cv/core/lib/team-desk-demo").then((m) => {
       if (!live) return;
       setDemo(m.TEAM_DEMO);
       setTeam(m.TEAM_DEMO_TEAM);

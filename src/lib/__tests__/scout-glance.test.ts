@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { GameLog } from "@/types/player";
-import { DEFAULT_DAYS, MESH, dayAt, dayAtX, dayIndex, gameResult, gamesIn, meshParts, meshRange, moveSpan, nearerHandle, niceStep, rangeOf, spanDays, spanOf, startFor } from "@/lib/scout-glance";
+import type { GameLog } from "@cv/core/types/player";
+import { DEFAULT_DAYS, MESH, dayAt, dayAtX, dayIndex, gameResult, gamesIn, meshParts, meshRange, moveSpan, nearerHandle, niceStep, rangeOf, spanDays, spanOf, startFor } from "@cv/core/lib/scout-glance";
 
 function log(date: string, over: Partial<GameLog> = {}): GameLog {
   return {

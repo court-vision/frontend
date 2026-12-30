@@ -16,21 +16,21 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { Lock, Pin, Shield, X } from "lucide-react";
-import { healthOf, menuSeated } from "@/lib/week-grid";
-import type { GridCell, Seat, SlotRowDef, WeekGrid as Grid } from "@/types/week-desk";
-import type { PickupView } from "@/lib/pickups";
-import { daySpan, holdDays, holdTag, pinTitle, pinsByDay, rowHolds } from "@/lib/steering";
-import type { TeamHold } from "@/types/team-hold";
+import { healthOf, menuSeated } from "@cv/core/lib/week-grid";
+import type { GridCell, Seat, SlotRowDef, WeekGrid as Grid } from "@cv/core/types/week-desk";
+import type { PickupView } from "@cv/core/lib/pickups";
+import { daySpan, holdDays, holdTag, pinTitle, pinsByDay, rowHolds } from "@cv/core/lib/steering";
+import type { TeamHold } from "@cv/core/types/team-hold";
 import { LaneGroupRow, LaneRow, type LaneRowModel } from "./LaneRow";
-import type { LineupState } from "@/types/lineup-editor";
+import type { LineupState } from "@cv/core/types/lineup-editor";
 import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
-import { useGameTime, useSport } from "@/components/desk/useSport";
-import { useViewerZone } from "@/hooks/useViewerZone";
-import { gridCellTitle } from "@/lib/availability";
-import type { Sport } from "@/lib/sports";
+import { useGameTime, useSport } from "@cv/core/desks/desk/useSport";
+import { useViewerZone } from "@cv/core/hooks/useViewerZone";
+import { gridCellTitle } from "@cv/core/lib/availability";
+import type { Sport } from "@cv/core/lib/sports";
 import { type Cursor, type DropTarget } from "./WeekGrid";
-import { monthDay, oppShort, pts, shortName, signed, weekdayTime } from "./format";
+import { monthDay, oppShort, pts, shortName, signed, weekdayTime } from "@cv/core/desks/week/format";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 

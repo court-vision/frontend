@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
-import { useNow } from "@/hooks/useNow";
-import { toApiError, userMessage } from "@/lib/api-error";
+import { useNow } from "@cv/core/hooks/useNow";
+import { toApiError, userMessage } from "@cv/core/lib/api-error";
 import {
   YAHOO_ENABLED,
   YAHOO_SOON,
@@ -18,14 +18,14 @@ import {
   teamNamesFromMessage,
   usableConnections,
   type AddStep,
-} from "@/lib/account";
-import { OPEN_SPORTS, type SportKey } from "@/lib/sports";
-import type { ProviderConnection } from "@/types/connections";
-import type { FantasyProvider, LeagueInfoRequest, ScoringPreview } from "@/types/team";
-import type { YahooLeague } from "@/types/yahoo";
+} from "@cv/core/lib/account";
+import { OPEN_SPORTS, type SportKey } from "@cv/core/lib/sports";
+import type { ProviderConnection } from "@cv/core/types/connections";
+import type { FantasyProvider, LeagueInfoRequest, ScoringPreview } from "@cv/core/types/team";
+import type { YahooLeague } from "@cv/core/types/yahoo";
 import { AccountTeamList, Rows } from "./AccountTeams";
 import { EspnConnectForm } from "./EspnConnectForm";
-import type { AddTeamModel, AddedTeam } from "./model";
+import type { AddTeamModel, AddedTeam } from "@cv/core/desks/account/model";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
 

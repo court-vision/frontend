@@ -13,7 +13,7 @@ import {
   localizeProseClocks,
   viewerZone,
   zoneName,
-} from "../local-time";
+} from "@cv/core/lib/local-time";
 
 const CHI = "America/Chicago";
 const LA = "America/Los_Angeles";

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { demoSport } from "@/lib/demo-team";
+import { demoSport } from "@cv/core/lib/demo-team";
 import { WeekPage } from "@/components/week/WeekPage";
 
 export const metadata: Metadata = {

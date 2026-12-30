@@ -10,8 +10,8 @@ import {
   seatedRoster,
   type RosterPlayer,
   weekSpan,
-} from "../draft-roster";
-import type { DraftCongestion, DraftKeeperOut, DraftLineup, DraftPick, DraftRosterEntry } from "../../types/draft";
+} from "@cv/core/lib/draft-roster";
+import type { DraftCongestion, DraftKeeperOut, DraftLineup, DraftPick, DraftRosterEntry } from "@cv/core/types/draft";
 
 const ESPN_SLOTS = { PG: 1, SG: 1, SF: 1, PF: 1, C: 1, G: 1, F: 1, UT: 3, BE: 3, IR: 1 };
 

@@ -1,9 +1,9 @@
 "use client";
 
 import { Check, Loader2 } from "lucide-react";
-import { accountTeamAction, accountTeamKey, accountTeamLine, seasonLabel, sortAccountTeams } from "@/lib/account";
-import { SPORT_NAMES } from "@/lib/sports";
-import type { EspnAccountTeam } from "@/types/connections";
+import { accountTeamAction, accountTeamKey, accountTeamLine, seasonLabel, sortAccountTeams } from "@cv/core/lib/account";
+import { SPORT_NAMES } from "@cv/core/lib/sports";
+import type { EspnAccountTeam } from "@cv/core/types/connections";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
 

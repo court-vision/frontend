@@ -4,13 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DeskDialog } from "@/components/desk/DeskDialog";
 import dk from "@/components/desk/desk.module.css";
-import { toApiError } from "@/lib/api-error";
-import { importFailure, type ImportFailure } from "@/lib/draft-import";
-import { DEMO_POOL } from "@/lib/draft-demo";
-import { DEFAULT_ROUNDS, draftableSpots } from "@/lib/draft-roster";
-import { useTeamLeagueQuery } from "@/hooks/useTeams";
-import type { DraftKind, DraftSession, DraftType, ScoringFormat } from "@/types/draft";
-import { NO_TEAM, createFormStart, importFormStart, type LobbyModel, type TeamChoice } from "./model";
+import { toApiError } from "@cv/core/lib/api-error";
+import { importFailure, type ImportFailure } from "@cv/core/lib/draft-import";
+import { DEMO_POOL } from "@cv/core/lib/draft-demo";
+import { DEFAULT_ROUNDS, draftableSpots } from "@cv/core/lib/draft-roster";
+import { useTeamLeagueQuery } from "@cv/core/hooks/useTeams";
+import type { DraftKind, DraftSession, DraftType, ScoringFormat } from "@cv/core/types/draft";
+import { NO_TEAM, createFormStart, importFormStart, type LobbyModel, type TeamChoice } from "@cv/core/desks/draft/model";
 import s from "./draft.module.css";
 
 /** Where the picks come from — the one choice that shapes everything else about a room. */

@@ -3,7 +3,7 @@ import { CommandPalette } from "@/components/desk/CommandPalette";
 import { TerminalKeys } from "@/components/desk/Terminal";
 import { ZoomArrival } from "@/components/desk/ZoomArrival";
 import { GuestEnds } from "@/components/guest/GuestEnds";
-import { ACCOUNT_DESK, HOME_DESK } from "@/components/desk/routes";
+import { ACCOUNT_DESK, HOME_DESK } from "@cv/core/desks/desk/routes";
 
 /**
  * Clerk, for the pages that use it: the desks, and the sign-in and sign-up

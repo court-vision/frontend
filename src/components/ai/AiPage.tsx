@@ -11,7 +11,7 @@ import { AutopilotMark } from "@/components/desk/AutopilotMark";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import { DeskDialog } from "@/components/desk/DeskDialog";
 import { TeamSwitch, type DeskTeam } from "@/components/desk/TeamSwitch";
-import { ACCOUNT_DESK, AI_DESK, DRAFT_DESK } from "@/components/desk/routes";
+import { ACCOUNT_DESK, AI_DESK, DRAFT_DESK } from "@cv/core/desks/desk/routes";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import {
   useAiCheckinsQuery,
@@ -26,23 +26,23 @@ import {
   aiMessage,
   useCreateAiConversation,
   useDeleteAiConversation,
-} from "@/hooks/useAi";
-import { useChipTray } from "@/hooks/useAiProposals";
-import { useSelectedTeam } from "@/hooks/useSelectedTeam";
-import { autopilotLive, checkinBanner } from "@/lib/ai-autonomy";
-import { AI_DEMO_CAP_USD, AI_DEMO_CONVERSATION, AI_DEMO_MONTH_USD, AI_DEMO_TEAM, AI_DEMO_TEAMS, seedAiDemo } from "@/lib/ai-demo";
-import { aiLocation, aiSearch, modelLabel, nextExpand, type AiExpand, type AiLocation, type AiPaneView } from "@/lib/ai-desk";
-import { draftKey, loadDraft, saveDraft } from "@/lib/ai-drafts";
-import { askForDimeLink, CONTACT_EMAIL } from "@/lib/contact";
-import { DEMO_REFUSAL, DemoAuth, useDeskAuth } from "@/lib/demo-auth";
-import { pausedLine, showsTimeline } from "@/lib/ai-timeline";
-import { toApiError, userMessage } from "@/lib/api-error";
-import { teamName, teamTag } from "@/lib/account";
-import { notYet, sportOf } from "@/lib/sports";
-import { turnToReopen, useAiLive } from "@/stores/useAiLive";
-import { useDimeAsk } from "@/stores/useDimeAsk";
-import { useUIStore } from "@/stores/useUIStore";
-import type { AiConversationSummary, AiFeedback, AiVerdict } from "@/types/ai";
+} from "@cv/core/hooks/useAi";
+import { useChipTray } from "@cv/core/hooks/useAiProposals";
+import { useSelectedTeam } from "@cv/core/hooks/useSelectedTeam";
+import { autopilotLive, checkinBanner } from "@cv/core/lib/ai-autonomy";
+import { AI_DEMO_CAP_USD, AI_DEMO_CONVERSATION, AI_DEMO_MONTH_USD, AI_DEMO_TEAM, AI_DEMO_TEAMS, seedAiDemo } from "@cv/core/lib/ai-demo";
+import { aiLocation, aiSearch, modelLabel, nextExpand, type AiExpand, type AiLocation, type AiPaneView } from "@cv/core/lib/ai-desk";
+import { draftKey, loadDraft, saveDraft } from "@cv/core/lib/ai-drafts";
+import { askForDimeLink, CONTACT_EMAIL } from "@cv/core/lib/contact";
+import { DEMO_REFUSAL, DemoAuth, useDeskAuth } from "@cv/core/lib/demo-auth";
+import { pausedLine, showsTimeline } from "@cv/core/lib/ai-timeline";
+import { toApiError, userMessage } from "@cv/core/lib/api-error";
+import { teamName, teamTag } from "@cv/core/lib/account";
+import { notYet, sportOf } from "@cv/core/lib/sports";
+import { turnToReopen, useAiLive } from "@cv/core/stores/useAiLive";
+import { useDimeAsk } from "@cv/core/stores/useDimeAsk";
+import { useUIStore } from "@cv/core/stores/useUIStore";
+import type { AiConversationSummary, AiFeedback, AiVerdict } from "@cv/core/types/ai";
 import { ScheduledStrip } from "./Asks";
 import { ChipTray, type ChipActions } from "./Chips";
 import { Composer, type ComposerHandle } from "./Composer";

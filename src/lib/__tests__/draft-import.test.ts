@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { ApiError, PROVIDER_AUTH_EXPIRED } from "../api-error";
-import { importFailure } from "../draft-import";
+import { ApiError, PROVIDER_AUTH_EXPIRED } from "@cv/core/lib/api-error";
+import { importFailure } from "@cv/core/lib/draft-import";
 
 describe("importFailure", () => {
   test("an unfinished draft says when picks will appear", () => {

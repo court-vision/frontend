@@ -6,12 +6,12 @@
  * comes from a short list, so a draft room's number or a search never leaves the browser.
  */
 
-import { ALL_DESKS, isDeskDemo } from "@/components/desk/routes";
+import { ALL_DESKS, isDeskDemo } from "@cv/core/desks/desk/routes";
 import { sendBeacon } from "@/lib/beacon";
-import { useGuest } from "@/lib/guest";
+import { useGuest } from "@cv/core/lib/guest";
 import { captureError } from "@/lib/report-error";
 import { hasSessionHint } from "@/lib/session-hint";
-import type { PagesSeen, PageSpeed } from "@/types/generated/api";
+import type { PagesSeen, PageSpeed } from "@cv/core/types/generated/api";
 
 type Page = PageSpeed["page"];
 

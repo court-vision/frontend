@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { Clock, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { aiMessage, useAiAsksQuery, useCancelAiAsk } from "@/hooks/useAi";
-import { useViewerZone } from "@/hooks/useViewerZone";
-import { ASK_STATE_LABEL, askClosedLine, askTone } from "@/lib/ai-timeline";
-import { localDateTime } from "@/lib/local-time";
-import type { AiAsk, AiAskBlock as AskBlockData, AiAskState } from "@/types/ai";
+import { aiMessage, useAiAsksQuery, useCancelAiAsk } from "@cv/core/hooks/useAi";
+import { useViewerZone } from "@cv/core/hooks/useViewerZone";
+import { ASK_STATE_LABEL, askClosedLine, askTone } from "@cv/core/lib/ai-timeline";
+import { localDateTime } from "@cv/core/lib/local-time";
+import type { AiAsk, AiAskBlock as AskBlockData, AiAskState } from "@cv/core/types/ai";
 import dk from "@/components/desk/desk.module.css";
 import s from "./ai.module.css";
 

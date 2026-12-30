@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, LayoutDashboard } from "lucide-react";
 import { TeamLogo } from "@/components/desk/TeamLogo";
-import { useGamesOnDateQuery } from "@/hooks/useGames";
-import { useViewerZone } from "@/hooks/useViewerZone";
-import { NBA_TEAMS } from "@/lib/nbaTeams";
+import { useGamesOnDateQuery } from "@cv/core/hooks/useGames";
+import { useViewerZone } from "@cv/core/hooks/useViewerZone";
+import { NBA_TEAMS } from "@cv/core/lib/nbaTeams";
 import {
   MARKET_SECTIONS,
   dayName,
@@ -22,8 +22,8 @@ import {
   slateDates,
   type Focus,
   type Lens,
-} from "@/lib/scout";
-import type { RankingsPlayer } from "@/types/rankings";
+} from "@cv/core/lib/scout";
+import type { RankingsPlayer } from "@cv/core/types/rankings";
 import { Skeleton } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
 import s from "./scout.module.css";

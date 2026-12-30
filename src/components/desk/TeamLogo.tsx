@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useDeskScheme } from "./useDeskTheme";
-import { useSport } from "./useSport";
+import { useSport } from "@cv/core/desks/desk/useSport";
 import dk from "./desk.module.css";
 
 /**

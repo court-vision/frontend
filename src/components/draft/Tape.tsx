@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { TapeCell } from "@/lib/draft-tape";
-import type { DraftSession } from "@/types/draft";
-import { seatName, shortName } from "./format";
+import type { TapeCell } from "@cv/core/lib/draft-tape";
+import type { DraftSession } from "@cv/core/types/draft";
+import { seatName, shortName } from "@cv/core/desks/draft/format";
 import s from "./draft.module.css";
 
 /**

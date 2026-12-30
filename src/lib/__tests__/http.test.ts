@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { ApiError } from "../api-error";
-import { fetchJson, nullOn404, sendsCorrelationId, unwrap, unwrapWithMessage } from "../http";
+import { ApiError } from "@cv/core/lib/api-error";
+import { fetchJson, nullOn404, sendsCorrelationId, unwrap, unwrapWithMessage } from "@cv/core/lib/http";
 
 type Call = { url: string; init: RequestInit };
 const realFetch = globalThis.fetch;

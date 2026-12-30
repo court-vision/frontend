@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { SignIn, SignUp } from "@clerk/nextjs";
-import { ACCOUNT_DESK, HOME_DESK } from "@/components/desk/routes";
+import { ACCOUNT_DESK, HOME_DESK } from "@cv/core/desks/desk/routes";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { AuthFrame } from "./AuthFrame";
 import s from "./auth.module.css";

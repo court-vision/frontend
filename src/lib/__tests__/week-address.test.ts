@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { weekAddress, withoutWeekAddress } from "@/lib/week-address";
+import { weekAddress, withoutWeekAddress } from "@cv/core/lib/week-address";
 
 const read = (query: string, mine = [21, 24]) => weekAddress(new URLSearchParams(query), mine);
 

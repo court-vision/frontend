@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { cancelCatchUp, catchUp, catchUpPending } from "@/lib/catch-up-reads";
+import { cancelCatchUp, catchUp, catchUpPending } from "@cv/core/lib/catch-up-reads";
 
 const TEAM = 7;
 const KEY = ["lineup", "state", TEAM] as const;

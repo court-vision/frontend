@@ -7,7 +7,7 @@
  * point all three runtimes at another project, or at a local fake ingest.
  */
 import type { ErrorEvent, Event, EventHint } from "@sentry/nextjs";
-import { ApiError } from "./api-error";
+import { ApiError } from "@cv/core/lib/api-error";
 
 const PROJECT_DSN =
   "https://113f1fb150c5bff0e89966c7d9adea21@o4511164601139200.ingest.us.sentry.io/4511979052728320";

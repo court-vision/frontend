@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
-import { themeScheme } from "@/components/desk/themes";
+import { themeScheme } from "@cv/core/desks/desk/themes";
 import { arcPoint, BALL_RADIUS, buildField, type Field } from "./court-field";
 
 /**

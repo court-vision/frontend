@@ -20,8 +20,8 @@ import {
   updateConstraint,
   validate,
   valuePlaceholder,
-} from "@/lib/sqlmate-query";
-import { DEMO_SCHEMA, demoRows, demoSavedTable, runDemoQuery } from "@/lib/dev-demo";
+} from "@cv/core/lib/sqlmate-query";
+import { DEMO_SCHEMA, demoRows, demoSavedTable, runDemoQuery } from "@cv/core/lib/dev-demo";
 
 const players = DEMO_SCHEMA[0];
 const season = DEMO_SCHEMA[2];
@@ -156,7 +156,7 @@ describe("demo evaluator", () => {
 
 describe("csv and chained joins", () => {
   test("csv reads array rows by position and quotes what needs it", async () => {
-    const { tableToCsv } = await import("@/lib/sqlmate-query");
+    const { tableToCsv } = await import("@cv/core/lib/sqlmate-query");
     const csv = tableToCsv({ query: "", created_at: null, columns: ["name", "pts"], rows: [["Nikola Jokić", 27.7], ['Say "hi", Luka', null]] });
     expect(csv).toBe('name,pts\nNikola Jokić,27.7\n"Say ""hi"", Luka",');
   });

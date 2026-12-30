@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
-import { teamsKeys } from "@/hooks/useTeams";
-import { overviewKeys } from "@/hooks/useTeamsOverview";
+import { teamsKeys } from "@cv/core/hooks/useTeams";
+import { overviewKeys } from "@cv/core/hooks/useTeamsOverview";
 import { insetOf } from "../desk-zoom";
 import {
   benchPlaying,
@@ -31,11 +31,11 @@ import {
   todayOf,
   untilText,
   weekCells,
-} from "../home";
-import { HOME_DEMO, HOME_DEMO_DATE, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup, homeDemo } from "../home-demo";
-import { etInstant } from "../local-time";
-import type { AiCheckin } from "@/types/ai";
-import type { OverviewDay, OverviewItem, TeamOverview, TeamsOverviewData } from "@/types/team-overview";
+} from "@cv/core/lib/home";
+import { HOME_DEMO, HOME_DEMO_DATE, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup, homeDemo } from "@cv/core/lib/home-demo";
+import { etInstant } from "@cv/core/lib/local-time";
+import type { AiCheckin } from "@cv/core/types/ai";
+import type { OverviewDay, OverviewItem, TeamOverview, TeamsOverviewData } from "@cv/core/types/team-overview";
 
 const MIN = 60_000;
 const team = (id: number): TeamOverview => HOME_DEMO.teams.find((t) => t.team_id === id)!;

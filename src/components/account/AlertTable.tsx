@@ -4,8 +4,8 @@ import { useState } from "react";
 import { ChevronRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { SegRail } from "@/components/desk/SegRail";
-import { userMessage } from "@/lib/api-error";
-import { alertMinutes, clearPatch, effectivePrefs, hasOwn, NOTIFICATION_FIELDS, quietTeam, teamAlertsLine, teamLine, teamName } from "@/lib/account";
+import { userMessage } from "@cv/core/lib/api-error";
+import { alertMinutes, clearPatch, effectivePrefs, hasOwn, NOTIFICATION_FIELDS, quietTeam, teamAlertsLine, teamLine, teamName } from "@cv/core/lib/account";
 import {
   CHANNEL_LABEL,
   DELIVERIES,
@@ -23,10 +23,10 @@ import {
   type AlertKindInfo,
   type ChannelOption,
   type PushRead,
-} from "@/lib/alert-channels";
-import type { AlertChannel, Delivery, NotificationPreference, NotificationTeamPreference } from "@/types/notifications";
-import type { TeamResponseData } from "@/types/team";
-import type { AccountModel } from "./model";
+} from "@cv/core/lib/alert-channels";
+import type { AlertChannel, Delivery, NotificationPreference, NotificationTeamPreference } from "@cv/core/types/notifications";
+import type { TeamResponseData } from "@cv/core/types/team";
+import type { AccountModel } from "@cv/core/desks/account/model";
 import { Block, Skeleton, QuietTeam } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";

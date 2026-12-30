@@ -9,9 +9,9 @@ import {
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
-import { ApiError, GUEST_EXPIRED, isEmptyResult, needsAccount, toApiError, userMessage } from "@/lib/api-error";
-import { endGuest } from "@/lib/guest";
-import { startLiveWire } from "@/lib/live-wire";
+import { ApiError, GUEST_EXPIRED, isEmptyResult, needsAccount, toApiError, userMessage } from "@cv/core/lib/api-error";
+import { endGuest } from "@cv/core/lib/guest";
+import { startLiveWire } from "@cv/core/lib/live-wire";
 import { captureError, recordBreadcrumb } from "@/lib/report-error";
 
 const SIGN_IN_URL = process.env.NEXT_PUBLIC_CLERK_SIGN_IN_URL ?? "/sign-in";

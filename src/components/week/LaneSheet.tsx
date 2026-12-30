@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { userMessage } from "@/lib/api-error";
-import type { LaneNotify, StreamLanePlan } from "@/types/stream-lane";
+import { userMessage } from "@cv/core/lib/api-error";
+import type { LaneNotify, StreamLanePlan } from "@cv/core/types/stream-lane";
 import { Headshot } from "@/components/desk/Headshot";
-import { useViewerZone } from "@/hooks/useViewerZone";
-import { monthDay, pts, shortName, signed, whenTime } from "./format";
+import { useViewerZone } from "@cv/core/hooks/useViewerZone";
+import { monthDay, pts, shortName, signed, whenTime } from "@cv/core/desks/week/format";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 

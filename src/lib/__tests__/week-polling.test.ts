@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { LIVE_TICK } from "../live-beat";
+import { LIVE_TICK } from "@cv/core/lib/live-beat";
 import {
   ACTIONS_FAST,
   ACTIONS_SLOW,
@@ -17,8 +17,8 @@ import {
   lockSpan,
   lockTimes,
   readLiveMatchup,
-} from "../week-polling";
-import type { LiveMatchupData } from "@/types/matchup";
+} from "@cv/core/lib/week-polling";
+import type { LiveMatchupData } from "@cv/core/types/matchup";
 import * as F from "./week-api-fixtures";
 
 const MIN = 60_000;

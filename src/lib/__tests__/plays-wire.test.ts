@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import type { PlaysChange } from "typestry/data-platform";
-import type { GamePlaysData } from "@/types/games";
-import { PlaysWire } from "../plays-wire";
-import { WIRE_GRACE, WIRE_RETRY } from "../wire-stream";
-import { FakeSource } from "../../__fixtures__/fakeSource";
+import type { GamePlaysData } from "@cv/core/types/games";
+import { PlaysWire } from "@cv/core/lib/plays-wire";
+import { WIRE_GRACE, WIRE_RETRY } from "@cv/core/lib/wire-stream";
+import { FakeSource } from "@cv/core/__fixtures__/fakeSource";
 
 const SPURS = "0022600400";
 const KEY = ["games", "plays", "2026-12-22", SPURS];

@@ -12,9 +12,9 @@
  * routes and milliseconds leaves the page.
  */
 
-import { API_BASE } from "@/endpoints";
+import { API_BASE } from "@cv/core/endpoints";
 import { isBeacon, sendBeacon } from "@/lib/beacon";
-import type { BrowserTiming } from "@/types/generated/api";
+import type { BrowserTiming } from "@cv/core/types/generated/api";
 
 /** How often waiting timings are sent while the page is open. */
 export const FLUSH_MS = 10_000;

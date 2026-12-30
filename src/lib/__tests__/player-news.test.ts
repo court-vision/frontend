@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { FRESH_MS, kindLabel, newsAge, newsStories, sourceLabel, trimHeadline } from "../player-news";
-import type { NewsItem } from "@/types/news";
+import { FRESH_MS, kindLabel, newsAge, newsStories, sourceLabel, trimHeadline } from "@cv/core/lib/player-news";
+import type { NewsItem } from "@cv/core/types/news";
 
 const GRANT = 203924;
 const MARA = 1643530;

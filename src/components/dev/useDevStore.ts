@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { EMPTY_CANVAS, type Canvas } from "@/lib/sqlmate-query";
+import { EMPTY_CANVAS, type Canvas } from "@cv/core/lib/sqlmate-query";
 
 export interface HistoryEntry {
   id: number;

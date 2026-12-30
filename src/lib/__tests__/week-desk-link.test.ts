@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { NO_CHOICES, WeekDeskLink, namedAgent, nothingStaged, type DeskIo } from "../week-desk-link";
-import type { StreamerPlayer } from "@/types/streamer";
-import type { WeekChoices, WeekDeskData, WeekDeskRequest, WeekMarketData, WeekMarketRequest } from "@/types/week-desk";
+import { NO_CHOICES, WeekDeskLink, namedAgent, nothingStaged, type DeskIo } from "@cv/core/lib/week-desk-link";
+import type { StreamerPlayer } from "@cv/core/types/streamer";
+import type { WeekChoices, WeekDeskData, WeekDeskRequest, WeekMarketData, WeekMarketRequest } from "@cv/core/types/week-desk";
 
 const KEY = ["desk", 7];
 const tick = () => new Promise((r) => setTimeout(r, 0));

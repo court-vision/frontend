@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { KIND_LABEL, VerdictSaves, decisionKicker, eventsShown, reasonWords, verdictOf, withVerdict } from "../ai-checkins";
-import { stateLine } from "../ai-timeline";
-import { chipState, stageProblem } from "../ai-proposals";
-import type { AiCheckin, AiConversation, AiProposalChip } from "@/types/ai";
+import { KIND_LABEL, VerdictSaves, decisionKicker, eventsShown, reasonWords, verdictOf, withVerdict } from "@cv/core/lib/ai-checkins";
+import { stateLine } from "@cv/core/lib/ai-timeline";
+import { chipState, stageProblem } from "@cv/core/lib/ai-proposals";
+import type { AiCheckin, AiConversation, AiProposalChip } from "@cv/core/types/ai";
 
 function checkin(over: Partial<AiCheckin> = {}): AiCheckin {
   return {

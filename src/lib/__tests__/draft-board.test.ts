@@ -24,9 +24,9 @@ import {
   visibleRows,
   yieldsNeeded,
   type BoardView,
-} from "../draft-board";
-import type { BoardSortKey, CategoryNeed, DraftBoardMeta, DraftBoardRow, DraftLiveRanks, DraftPlayoffs } from "../../types/draft";
-import { DEFAULT_9CAT } from "../category-format";
+} from "@cv/core/lib/draft-board";
+import type { BoardSortKey, CategoryNeed, DraftBoardMeta, DraftBoardRow, DraftLiveRanks, DraftPlayoffs } from "@cv/core/types/draft";
+import { DEFAULT_9CAT } from "@cv/core/lib/category-format";
 
 function row(overrides: Partial<DraftBoardRow> & { player_id: number }): DraftBoardRow {
   return {

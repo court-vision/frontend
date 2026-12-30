@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseCookieString } from "../espn-cookies";
+import { parseCookieString } from "@cv/core/lib/espn-cookies";
 
 const SWID = "{3F2A9C1E-1B2C-4D5E-8F90-A1B2C3D4E5F6}";
 

@@ -1,5 +1,5 @@
 import { preconnect, preload } from "react-dom";
-import { isDeskPath } from "@/components/desk/routes";
+import { isDeskPath } from "@cv/core/desks/desk/routes";
 
 /**
  * Warming Clerk from the pages that don't run it (the landing): a sign-in or

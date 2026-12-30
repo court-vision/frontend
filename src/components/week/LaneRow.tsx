@@ -3,12 +3,12 @@
 import { Fragment } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Bell, History, MonitorSmartphone, Pause, Play, Square } from "lucide-react";
-import { laneNote } from "@/lib/week-desk";
-import type { LaneCell, WeekDay } from "@/types/week-desk";
-import type { StreamLane } from "@/types/stream-lane";
+import { laneNote } from "@cv/core/lib/week-desk";
+import type { LaneCell, WeekDay } from "@cv/core/types/week-desk";
+import type { StreamLane } from "@cv/core/types/stream-lane";
 import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
-import { pts, shortName } from "./format";
+import { pts, shortName } from "@cv/core/desks/week/format";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 

@@ -5,11 +5,11 @@ import { Command } from "cmdk";
 import { CalendarDays, Clock, Search } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { TeamLogo } from "@/components/desk/TeamLogo";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useDebouncedValue } from "@cv/core/hooks/useDebouncedValue";
 import { usePhone } from "@/hooks/usePhone";
-import { usePlayerSearchQuery } from "@/hooks/useScout";
-import { dayName, directoryMatches, matchPool, matchTeams, parseDateQuery, teamInfo, type Focus } from "@/lib/scout";
-import type { RankingsPlayer } from "@/types/rankings";
+import { usePlayerSearchQuery } from "@cv/core/hooks/useScout";
+import { dayName, directoryMatches, matchPool, matchTeams, parseDateQuery, teamInfo, type Focus } from "@cv/core/lib/scout";
+import type { RankingsPlayer } from "@cv/core/types/rankings";
 import dk from "@/components/desk/desk.module.css";
 import s from "./scout.module.css";
 

@@ -9,8 +9,8 @@ import {
   mockBlocker,
   mockMyTurnBlocker,
   needsSeatConfirm,
-} from "../draft-mock";
-import type { DraftSession, MockAdvance } from "../../types/draft";
+} from "@cv/core/lib/draft-mock";
+import type { DraftSession, MockAdvance } from "@cv/core/types/draft";
 
 function session(overrides: Partial<DraftSession> = {}): DraftSession {
   return {

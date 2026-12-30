@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { KeyRound, Loader2, RefreshCw, ShieldCheck, Unplug } from "lucide-react";
 import { DeskDialog } from "@/components/desk/DeskDialog";
-import { useNow } from "@/hooks/useNow";
-import { userMessage } from "@/lib/api-error";
-import { YAHOO_ENABLED, YAHOO_SOON, accountTeamKey, accountTeamRequest, connectionLine, connectionState, connectionTitle, leagueName, providerLabel, seasonLabel, type AccountFocus } from "@/lib/account";
-import type { ProviderConnection } from "@/types/connections";
+import { useNow } from "@cv/core/hooks/useNow";
+import { userMessage } from "@cv/core/lib/api-error";
+import { YAHOO_ENABLED, YAHOO_SOON, accountTeamKey, accountTeamRequest, connectionLine, connectionState, connectionTitle, leagueName, providerLabel, seasonLabel, type AccountFocus } from "@cv/core/lib/account";
+import type { ProviderConnection } from "@cv/core/types/connections";
 import { AccountTeamList } from "./AccountTeams";
-import type { AccountModel } from "./model";
+import type { AccountModel } from "@cv/core/desks/account/model";
 import { Block, Facts, ago } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
@@ -72,7 +72,7 @@ export function ConnectionSheet({ model, connection, onOpen, onRefresh, onAddYah
     }
   };
 
-  const addFromAccount = async (t: import("@/types/connections").EspnAccountTeam) => {
+  const addFromAccount = async (t: import("@cv/core/types/connections").EspnAccountTeam) => {
     setBusy(accountTeamKey(t));
     setError(null);
     try {

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SantaHat, useChristmas } from "@/components/desk/Christmas";
 import { useDeskScheme } from "@/components/desk/useDeskTheme";
-import { useSport } from "@/components/desk/useSport";
+import { useSport } from "@cv/core/desks/desk/useSport";
 import dk from "@/components/desk/desk.module.css";
 
 /**

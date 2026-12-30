@@ -12,8 +12,8 @@ import {
   sourcesOf,
   spreadLabels,
   xTickIndexes,
-} from "@/lib/ai-chart";
-import type { AiChart } from "@/types/ai";
+} from "@cv/core/lib/ai-chart";
+import type { AiChart } from "@cv/core/types/ai";
 
 const CHART: AiChart = {
   type: "chart",

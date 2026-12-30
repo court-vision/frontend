@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { LATE_FOR, LATE_RETRY, LIVE_QUIET, LIVE_TICK, WRITE_MARGIN, liveReadMs, onLiveBeat } from "../live-beat";
+import { LATE_FOR, LATE_RETRY, LIVE_QUIET, LIVE_TICK, WRITE_MARGIN, liveReadMs, onLiveBeat } from "@cv/core/lib/live-beat";
 
 /** Any moment on this clock: an answer that arrived then. */
 const AT = 1_763_256_616_000;

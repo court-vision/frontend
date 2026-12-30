@@ -4,13 +4,13 @@ import { useEffect, useRef } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import { BarChart3, ChevronLeft, PinOff, Radio, Repeat2, Shield, ShieldOff, Undo2, UserMinus, X } from "lucide-react";
-import type { MarketRow, SourcePlayer, WeekDay } from "@/types/week-desk";
-import type { StreamerPlayer } from "@/types/streamer";
+import type { MarketRow, SourcePlayer, WeekDay } from "@cv/core/types/week-desk";
+import type { StreamerPlayer } from "@cv/core/types/streamer";
 import { Headshot } from "@/components/desk/Headshot";
-import { useSport } from "@/components/desk/useSport";
-import { monthDay, pts, shortName, signed } from "./format";
+import { useSport } from "@cv/core/desks/desk/useSport";
+import { monthDay, pts, shortName, signed } from "@cv/core/desks/week/format";
 import dk from "@/components/desk/desk.module.css";
-import type { MarketFailed } from "./useWeekDesk";
+import type { MarketFailed } from "@cv/core/desks/week/useWeekDesk";
 import s from "./week.module.css";
 
 interface Anchored {

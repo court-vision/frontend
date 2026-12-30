@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { BOX_HEADS, BY_FPTS, sortBy, sortLines, sortSays, type BoxCol, type NightNumbers } from "../box-sort";
+import { BOX_HEADS, BY_FPTS, sortBy, sortLines, sortSays, type BoxCol, type NightNumbers } from "@cv/core/lib/box-sort";
 
 const line = (player_name: string, n: Partial<NightNumbers>): NightNumbers => ({
   player_id: 0,

@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { usePlayerNewsQuery } from "@/hooks/usePlayerNews";
-import { useViewerZone } from "@/hooks/useViewerZone";
-import { userMessage } from "@/lib/api-error";
-import { localDateTime } from "@/lib/local-time";
-import { LONG_BODY, NEWS_DAYS, NEWS_SHOWN, kindLabel, newsAge, newsStories, type NewsStory } from "@/lib/player-news";
-import type { Focus } from "@/lib/scout";
+import { usePlayerNewsQuery } from "@cv/core/hooks/usePlayerNews";
+import { useViewerZone } from "@cv/core/hooks/useViewerZone";
+import { userMessage } from "@cv/core/lib/api-error";
+import { localDateTime } from "@cv/core/lib/local-time";
+import { LONG_BODY, NEWS_DAYS, NEWS_SHOWN, kindLabel, newsAge, newsStories, type NewsStory } from "@cv/core/lib/player-news";
+import type { Focus } from "@cv/core/lib/scout";
 import { Block, Skeleton } from "./blocks";
 import s from "./scout.module.css";
 import n from "./news.module.css";

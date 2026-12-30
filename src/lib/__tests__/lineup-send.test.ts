@@ -6,15 +6,15 @@ import {
   writeLineupDay,
   type SendResult,
   type SendStep,
-} from "@/components/week/lineup-send";
-import { lineupKeys } from "@/hooks/useLineupEditor";
-import { matchupKeys } from "@/hooks/useMatchup";
-import { ApiError, ROSTER_STALE, ROSTER_WRITE_REJECTED } from "@/lib/api-error";
-import { cancelCatchUp, catchUp, catchUpDelays, catchUpPending } from "@/lib/catch-up-reads";
-import { diff } from "@/lib/lineup-editor";
-import type { ApplyLineupMovesData, ApplyLineupMovesRequest, LineupState } from "@/types/lineup-editor";
-import type { Staged } from "@/types/week-desk";
-import { MOCK_LINEUP_STATE } from "../../__fixtures__/lineupState";
+} from "@cv/core/desks/week/lineup-send";
+import { lineupKeys } from "@cv/core/hooks/useLineupEditor";
+import { matchupKeys } from "@cv/core/hooks/useMatchup";
+import { ApiError, ROSTER_STALE, ROSTER_WRITE_REJECTED } from "@cv/core/lib/api-error";
+import { cancelCatchUp, catchUp, catchUpDelays, catchUpPending } from "@cv/core/lib/catch-up-reads";
+import { diff } from "@cv/core/lib/lineup-editor";
+import type { ApplyLineupMovesData, ApplyLineupMovesRequest, LineupState } from "@cv/core/types/lineup-editor";
+import type { Staged } from "@cv/core/types/week-desk";
+import { MOCK_LINEUP_STATE } from "@cv/core/__fixtures__/lineupState";
 
 // The week: day 0 is ESPN's today (scoring period 20), days 1-6 are the later days the desk reads.
 const TEAM = 7;

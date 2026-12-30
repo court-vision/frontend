@@ -11,7 +11,7 @@ import {
   type DemoFixture,
   type DemoFormat,
   type DemoRoom,
-} from "@/lib/draft-demo";
+} from "@cv/core/lib/draft-demo";
 
 // ---------------------------------------------------------------------------
 // The pool: a real board snapshot, loaded only when a demo needs it
@@ -24,8 +24,8 @@ async function loadFixture(format: DemoFormat): Promise<DemoFixture> {
   if (cached) return cached;
   const mod =
     format === "points"
-      ? await import("@/__fixtures__/draft-demo/points.json")
-      : await import("@/__fixtures__/draft-demo/categories.json");
+      ? await import("@cv/core/__fixtures__/draft-demo/points.json")
+      : await import("@cv/core/__fixtures__/draft-demo/categories.json");
   const fixture = mod.default as unknown as DemoFixture;
   loaded[format] = fixture;
   return fixture;

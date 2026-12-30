@@ -1,9 +1,9 @@
 "use client";
 
 import { Bell, Bot, LayoutDashboard, Plus, UserRound } from "lucide-react";
-import { YAHOO_ENABLED, YAHOO_SOON, connectionForTeam, connectionState, connectionTitle, focusKey, leagueName, teamName, teamTag, type AccountFocus } from "@/lib/account";
-import type { ProviderConnection } from "@/types/connections";
-import type { TeamResponseData } from "@/types/team";
+import { YAHOO_ENABLED, YAHOO_SOON, connectionForTeam, connectionState, connectionTitle, focusKey, leagueName, teamName, teamTag, type AccountFocus } from "@cv/core/lib/account";
+import type { ProviderConnection } from "@cv/core/types/connections";
+import type { TeamResponseData } from "@cv/core/types/team";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
 

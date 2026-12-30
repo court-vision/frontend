@@ -1,0 +1,11 @@
+/**
+ * News items as the public news route sends them (`GET /v1/players/{id}/news`;
+ * backend `schemas/news.py`). Shims over the generated OpenAPI schema; regenerate
+ * with `bun run generate:api`.
+ */
+import type { components } from "@cv/core/types/generated/api";
+
+type S = components["schemas"];
+
+export type NewsItem = S["NewsItemResp"];
+export type NewsKind = NewsItem["kind"];

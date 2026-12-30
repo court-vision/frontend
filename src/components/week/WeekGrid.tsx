@@ -16,15 +16,15 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { ArrowLeftRight, BarChart3, Lock, Repeat2, Shield } from "lucide-react";
-import { healthOf } from "@/lib/week-grid";
-import type { GridCell, GridRow, LineupMode, WeekGrid as Grid } from "@/types/week-desk";
-import type { LineupPlayer } from "@/types/lineup-editor";
+import { healthOf } from "@cv/core/lib/week-grid";
+import type { GridCell, GridRow, LineupMode, WeekGrid as Grid } from "@cv/core/types/week-desk";
+import type { LineupPlayer } from "@cv/core/types/lineup-editor";
 import { Headshot } from "@/components/desk/Headshot";
-import { useGameTime, useSport } from "@/components/desk/useSport";
-import { useViewerZone } from "@/hooks/useViewerZone";
-import { gridCellTitle } from "@/lib/availability";
-import type { Sport } from "@/lib/sports";
-import { oppShort, pts, signed } from "./format";
+import { useGameTime, useSport } from "@cv/core/desks/desk/useSport";
+import { useViewerZone } from "@cv/core/hooks/useViewerZone";
+import { gridCellTitle } from "@cv/core/lib/availability";
+import type { Sport } from "@cv/core/lib/sports";
+import { oppShort, pts, signed } from "@cv/core/desks/week/format";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 

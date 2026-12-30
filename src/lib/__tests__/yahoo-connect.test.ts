@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { MAX_RAW_ERROR_LENGTH, yahooConnectErrorMessage } from "../yahoo-connect";
+import { MAX_RAW_ERROR_LENGTH, yahooConnectErrorMessage } from "@cv/core/lib/yahoo-connect";
 
 describe("yahooConnectErrorMessage", () => {
   test("a Fantasy refusal after a good login points at the developer console", () => {

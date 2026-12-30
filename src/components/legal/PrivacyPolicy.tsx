@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
-import { CONTACT_EMAIL } from "@/lib/contact";
+import { CONTACT_EMAIL } from "@cv/core/lib/contact";
 import s from "./legal.module.css";
 
 export const PRIVACY_UPDATED = "December 30, 2026";

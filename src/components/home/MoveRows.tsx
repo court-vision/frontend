@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { Headshot } from "@/components/desk/Headshot";
 import { scoutHint, scoutPlayerHref } from "@/components/desk/PlayerLink";
-import { useSport } from "@/components/desk/useSport";
-import { rowEnd, rowFacts, type MoveRow, type MoveTone } from "@/lib/home-moves";
+import { useSport } from "@cv/core/desks/desk/useSport";
+import { rowEnd, rowFacts, type MoveRow, type MoveTone } from "@cv/core/lib/home-moves";
 import s from "./home.module.css";
 
 /** A diff's own marks: in, out, and a slot that only changed. */

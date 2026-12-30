@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { SCOUT_DESK } from "@/components/desk/routes";
+import { SCOUT_DESK } from "@cv/core/desks/desk/routes";
 import { SegRail } from "@/components/desk/SegRail";
 import type { DeskTeam } from "@/components/desk/TeamSwitch";
-import { aiMessage, useMoveOutcomesQuery } from "@/hooks/useAi";
-import { toApiError } from "@/lib/api-error";
-import { statLabel } from "@/lib/category-format";
+import { aiMessage, useMoveOutcomesQuery } from "@cv/core/hooks/useAi";
+import { toApiError } from "@cv/core/lib/api-error";
+import { statLabel } from "@cv/core/lib/category-format";
 import {
   forecastChange,
   sideText,
@@ -17,9 +17,9 @@ import {
   WINDOW_LABELS,
   windowOf,
   windowResult,
-} from "@/lib/dime";
-import { focusToSearch } from "@/lib/scout";
-import type { MoveOutcome, MoveOutcomePlayer, MoveScope, MoveWindowName } from "@/types/ai";
+} from "@cv/core/lib/dime";
+import { focusToSearch } from "@cv/core/lib/scout";
+import type { MoveOutcome, MoveOutcomePlayer, MoveScope, MoveWindowName } from "@cv/core/types/ai";
 import { DimeView, ViewLoading, shortDate } from "./DimeView";
 import dk from "@/components/desk/desk.module.css";
 import s from "./ai.module.css";

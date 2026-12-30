@@ -4,10 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Check, Loader2, Minus, RefreshCw, Trash2 } from "lucide-react";
 import { DeskDialog } from "@/components/desk/DeskDialog";
-import { useNow } from "@/hooks/useNow";
-import { polarityGlyph, winModeLabel } from "@/lib/category-format";
-import { userMessage } from "@/lib/api-error";
-import { sportOf } from "@/lib/sports";
+import { useNow } from "@cv/core/hooks/useNow";
+import { polarityGlyph, winModeLabel } from "@cv/core/lib/category-format";
+import { userMessage } from "@cv/core/lib/api-error";
+import { sportOf } from "@cv/core/lib/sports";
 import {
   capabilityRows,
   connectionLine,
@@ -24,10 +24,10 @@ import {
   usableConnections,
   writeSummary,
   type AccountFocus,
-} from "@/lib/account";
-import type { NotificationPreference } from "@/types/notifications";
-import type { LeagueDetail, ScoringPreview, TeamResponseData } from "@/types/team";
-import type { AccountModel } from "./model";
+} from "@cv/core/lib/account";
+import type { NotificationPreference } from "@cv/core/types/notifications";
+import type { LeagueDetail, ScoringPreview, TeamResponseData } from "@cv/core/types/team";
+import type { AccountModel } from "@cv/core/desks/account/model";
 import { Block, Facts, Skeleton, ago } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
