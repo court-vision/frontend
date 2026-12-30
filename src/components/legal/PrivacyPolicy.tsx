@@ -3,7 +3,7 @@ import { Logo } from "@/components/brand/Logo";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import s from "./legal.module.css";
 
-export const PRIVACY_UPDATED = "December 28, 2026";
+export const PRIVACY_UPDATED = "December 30, 2026";
 
 /**
  * Court Vision's privacy policy, covering the web app and the Draft Tap
@@ -136,9 +136,7 @@ export function PrivacyPolicy() {
           <p>Court Vision runs on a few services that process data on our behalf:</p>
           <ul>
             <li>
-              <b>Clerk</b> for sign-in; <b>Vercel</b> hosts the website and measures page views and load speed
-              (Vercel Analytics and Speed Insights, which don&apos;t use cookies); <b>Railway</b> hosts our servers and
-              database.
+              <b>Clerk</b> for sign-in; <b>Vercel</b> hosts the website; <b>Railway</b> hosts our servers and database.
             </li>
             <li>
               <b>Sentry</b> receives error reports when something breaks, configured not to send personal
