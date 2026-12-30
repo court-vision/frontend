@@ -16,7 +16,9 @@ export function appSignInAsked(params: Record<string, string | string[] | undefi
   const { challenge, name } = params;
   if (typeof challenge !== "string" || !/^[\w-]{43}$/.test(challenge)) return null;
   // One plain line, as the server keeps it: what would break it or print it backwards is dropped
-  const plain = typeof name === "string" ? name.replace(/[\p{C}\p{Z}]+/gu, " ").trim().slice(0, 60).trim() : "";
+  const line = typeof name === "string" ? name.replace(/[\p{C}\p{Z}]+/gu, " ").trim() : "";
+  // Cut between characters: half an emoji is a name the server can't keep
+  const plain = [...line].slice(0, 60).join("").trim();
   return { challenge, name: plain || "iPhone" };
 }
 

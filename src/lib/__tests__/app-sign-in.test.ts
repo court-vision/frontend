@@ -8,6 +8,7 @@ describe("what the app asked", () => {
     expect(appSignInAsked({ challenge, name: "iPhone" })).toEqual({ challenge, name: "iPhone" });
     expect(appSignInAsked({ challenge, name: " Wemby's\n\u202eiPhone " })?.name).toBe("Wemby's iPhone");
     expect(appSignInAsked({ challenge, name: "x".repeat(90) })?.name).toBe("x".repeat(60));
+    expect(appSignInAsked({ challenge, name: `${"x".repeat(59)}🏀🏀` })?.name).toBe(`${"x".repeat(59)}🏀`);
     for (const name of [undefined, "", "\u202e", ["a", "b"]]) expect(appSignInAsked({ challenge, name })?.name).toBe("iPhone");
   });
 

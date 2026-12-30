@@ -67,6 +67,7 @@ function Body({ view, busy, error, onAllow, onOtherAccount }: Props) {
               </>
             ) : null}
           </dl>
+          <p className={s.text}>Only continue if you just tapped &ldquo;Sign in&rdquo; in the Court Vision app.</p>
           <p className={s.text}>
             The app stays signed in on this phone until you sign it out, there or on your <span className={s.whole}>Account desk</span>.
           </p>
