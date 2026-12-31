@@ -7,10 +7,17 @@
  * sport. It asks `useSport()` (packages/core/src/desks/desk/useSport.tsx), and a new sport is one more file
  * beside `nba.ts` and `nfl.ts`.
  */
-import type { SportKey, SportTable } from "@cv/core/lib/generated/sports";
+import { SPORT_TABLES, type SportTable } from "@cv/core/lib/generated/sports";
 import { addDays } from "@cv/core/lib/calendar-day";
 import { statLabel } from "@cv/core/lib/category-format";
 import type { StatLine } from "@cv/core/types/week-desk";
+
+/**
+ * The sports the app can draw. The server may know one more (`SportTable["key"]`), because its facts and prices
+ * are built before its screens. Until it is added here the app reads it as a sport it has never heard of, which is
+ * on no screen (`isOpen`). Once it is, the compiler lists what it still needs: a look, and a team for the demo.
+ */
+export type SportKey = "nba" | "nfl";
 
 /** The words a desk says of the lineup day under way and of a game starting. */
 export interface SportWords {
@@ -121,14 +128,15 @@ export interface Sport extends Look {
   statLabel: (key: string) => string;
 }
 
-export function sportFrom(table: SportTable, look: Look): Sport {
+export function sportFrom(key: SportKey, look: Look): Sport {
+  const table: SportTable = SPORT_TABLES[key];
   const slots = new Map(table.slots.map((s) => [s.id, s]));
   const only = (kind: "bench" | "ir") => table.slots.find((s) => s.kind === kind)!.id;
   const positions = new Set(table.positions);
   const stats = new Map(table.stats.map((s) => [s.key, s.label]));
   return {
     ...look,
-    key: table.key,
+    key,
     name: table.name,
     league: table.league,
     weekly: table.lineup_period === "week",

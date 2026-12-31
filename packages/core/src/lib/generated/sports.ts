@@ -5,9 +5,8 @@
 import type { components } from "@cv/core/types/generated/api";
 
 export type SportTable = components["schemas"]["SportTable"];
-export type SportKey = SportTable["key"];
 
-export const SPORT_TABLES: Record<SportKey, SportTable> = {
+export const SPORT_TABLES: Record<"nba" | "nfl", SportTable> = {
   nba: {
     key: "nba",
     name: "Basketball",

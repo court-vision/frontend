@@ -2,7 +2,6 @@
  * Football: a lineup covers a week, whose games each have a date of their own, and what a player's
  * line holds goes by his position. A player's id is ESPN's, and a defense's is made of its team's.
  */
-import { SPORT_TABLES } from "@cv/core/lib/generated/sports";
 import type { StatLine } from "@cv/core/types/week-desk";
 import { sportFrom, type StatColumn } from "@cv/core/lib/sports/base";
 
@@ -69,7 +68,7 @@ export function sayLine(line: StatLine): string {
 
 const LINE: readonly StatColumn[] = [{ key: "line", label: "Line", width: 220, get: sayLine, words: true }];
 
-export const NFL = sportFrom(SPORT_TABLES.nfl, {
+export const NFL = sportFrom("nfl", {
   words: {
     now: "This week",
     during: "this week",

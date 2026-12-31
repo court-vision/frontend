@@ -1,10 +1,8 @@
-import type { SportKey } from "@cv/core/lib/generated/sports";
-import type { Sport, SportWords } from "@cv/core/lib/sports/base";
+import type { Sport, SportKey, SportWords } from "@cv/core/lib/sports/base";
 import { NBA } from "@cv/core/lib/sports/nba";
 import { NFL } from "@cv/core/lib/sports/nfl";
 
-export type { SportKey } from "@cv/core/lib/generated/sports";
-export type { BoxScore, Coverage, Sport, SportWords, StatColumn } from "@cv/core/lib/sports/base";
+export type { BoxScore, Coverage, Sport, SportKey, SportWords, StatColumn } from "@cv/core/lib/sports/base";
 
 export const SPORTS: Readonly<Record<SportKey, Sport>> = { nba: NBA, nfl: NFL };
 

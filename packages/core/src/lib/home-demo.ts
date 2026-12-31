@@ -19,7 +19,7 @@ import type { OverviewDay, OverviewItem, OverviewSeat, SeatMark, TeamOverview, T
 import { DEMO_TEAMS } from "@cv/core/lib/demo-team";
 import { etInstant } from "@cv/core/lib/local-time";
 import { SPORT_TABLES } from "@cv/core/lib/generated/sports";
-import { SPORTS, type SportKey } from "@cv/core/lib/sports";
+import { SPORTS, sportOf, type SportKey } from "@cv/core/lib/sports";
 
 export const HOME_DEMO_DATE = "2026-11-19";
 /** Thursday 7:42 PM ET. */
@@ -701,7 +701,7 @@ export function demoLiveMatchup(teamId: number | null): LiveMatchupData | null {
   const t = [...TEAMS, ...Object.values(GUESTS)].find((x) => x.team_id === teamId);
   const sides = teamId != null ? SIDES[teamId] : undefined;
   if (!t || !sides) return null;
-  return liveOf(LEAGUES[t.sport], t.team_id, t.team_name, sides.mine, t.matchup!.opponent_name, sides.theirs);
+  return liveOf(LEAGUES[sportOf(t.sport).key], t.team_id, t.team_name, sides.mine, t.matchup!.opponent_name, sides.theirs);
 }
 
 /** Dime's last check-in on the demo's autopilot team. */

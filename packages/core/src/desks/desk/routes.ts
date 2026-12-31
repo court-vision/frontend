@@ -1,4 +1,4 @@
-import type { SportKey } from "@cv/core/lib/generated/sports";
+import type { SportKey } from "@cv/core/lib/sports/base";
 
 /**
  * The desks: full-screen workspaces that share one frame. Each owns one
