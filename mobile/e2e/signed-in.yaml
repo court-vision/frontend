@@ -67,23 +67,6 @@ appId: dev.jlkendrick.vision
 - extendedWaitUntil:
     visible: "Start D. White, .*"
     timeout: 60000
-# The slide sends it: the tray goes, and he starts
-- tapOn: "Start D. White, .*"
-- extendedWaitUntil:
-    visible: "Slide to send: .*"
-    timeout: 60000
-- waitForAnimationToEnd
-- swipe:
-    from: "Slide to send: .*"
-    direction: RIGHT
-    duration: 1200
-- extendedWaitUntil:
-    notVisible: "Slide to send: .*"
-    timeout: 60000
-- extendedWaitUntil:
-    visible: "PG, Derrick White, .*"
-    timeout: 60000
-- takeScreenshot: 11-week-sent
 # Pulled in by their name, the other side takes half of the table and stops there
 - swipe:
     from: "Splash Dept., your opponent, .*"
@@ -130,16 +113,25 @@ appId: dev.jlkendrick.vision
 - swipe:
     start: 1%, 50%
     end: 90%, 50%
-# Home's button goes to Week with the move staged there, and nothing sent
+# Home's button goes to Week with the move staged there
 - tapOn: ".*, Start D. White"
 - extendedWaitUntil:
     visible: "D. White in.*"
     timeout: 60000
 - takeScreenshot: 14b-from-home
-- tapOn: "Undo the last change"
+# The slide sends it: the tray goes, and he starts
+- waitForAnimationToEnd
+- swipe:
+    from: "Slide to send: .*"
+    direction: RIGHT
+    duration: 1200
 - extendedWaitUntil:
-    visible: "Start White, .*"
+    notVisible: "Slide to send: .*"
     timeout: 60000
+- extendedWaitUntil:
+    visible: "PG, Derrick White, .*"
+    timeout: 60000
+- takeScreenshot: 14c-sent
 - tapOn: "Home"
 - extendedWaitUntil:
     visible: "Paint Beasts 5.*"
