@@ -2,7 +2,7 @@
  * Account's one table as a screen uses it: every team's column, and the picks. A pick shows at once and is
  * saved behind it, one after another; one that is refused goes back to what is stored, and says so.
  */
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@cv/core/platform/auth";
 import { toast } from "@cv/core/platform/toast";
@@ -10,6 +10,7 @@ import { appKeys } from "@cv/core/hooks/useAppSignIn";
 import { useConnectionsQuery } from "@cv/core/hooks/useConnections";
 import { useTeamsQuery } from "@cv/core/hooks/useTeams";
 import type { AccountModel, Loaded, SettingsModel } from "@cv/core/desks/account/model";
+import { saveQueue, type Save } from "@cv/core/desks/account/saves";
 import { DEMO_SETTINGS_SILENT, loaded, ready, useDemoStore, useLiveSettings } from "@cv/core/desks/account/settings";
 import {
   accountPick,
@@ -48,6 +49,8 @@ export interface AccountSource extends SettingsModel, Pick<AccountModel, "demo">
   teams: Loaded<TeamResponseData[]>;
   connections: Loaded<ProviderConnection[]>;
   me: Loaded<ThisPhone>;
+  /** Whether who it was drawn for is still signed in. */
+  still: () => Promise<boolean>;
 }
 
 export function useLiveAccount(): AccountSource {
@@ -66,13 +69,13 @@ export function useLiveAccount(): AccountSource {
       meta: { toast: false },
     })
   );
-  return { ...settings, demo: false, teams, connections, me };
+  return { ...settings, demo: false, teams, connections, me, still: async () => (await getToken()) != null };
 }
 
 export function useDemoAccount(): AccountSource {
   const teams = useDemoStore((s) => s.teams);
   const connections = useDemoStore((s) => s.connections);
-  return { ...DEMO_SETTINGS_SILENT, demo: true, teams: ready(teams), connections: ready(connections), me: ready({ email: DEMO_USER.email, name: null, signedInAt: "" }) };
+  return { ...DEMO_SETTINGS_SILENT, demo: true, teams: ready(teams), connections: ready(connections), me: ready({ email: DEMO_USER.email, name: null, signedInAt: "" }), still: async () => true };
 }
 
 /** A team's column. */
@@ -110,40 +113,25 @@ export interface AccountTable {
 }
 
 /** A save on its way: what it changes in a column, till the server's own answer is read. */
-interface Job {
-  id: number;
-  /** Null: the account's own settings, which every team without its own follows. */
-  teamId: number | null;
+interface Job extends Save {
   lay: (t: TeamSettings) => TeamSettings;
-  save: () => Promise<void>;
   /** Whose save it was, when it fails. */
   whose: string;
 }
 
-/** Shows each save at once, and makes them one after another: a later one may build on an earlier. */
-function useJobs() {
+/** Shows each save at once, and makes them one after another. */
+function useJobs(still: () => Promise<boolean>) {
   const [jobs, setJobs] = useState<readonly Job[]>([]);
-  const last = useRef(0);
-  const tail = useRef<Promise<void>>(Promise.resolve());
-  // After a refusal: the jobs up to this id that built on it, by team (null: every team's)
-  const off = useRef(new Map<number | null, number>());
-  const add = useCallback((asked: ReadonlyArray<Omit<Job, "id">>) => {
-    const added = asked.map((j) => ({ ...j, id: ++last.current }));
+  const [send] = useState(() => saveQueue<Job>());
+  const add = (added: readonly Job[]) => {
     if (!added.length) return;
     setJobs((now) => [...now, ...added]);
-    for (const job of added) {
-      tail.current = tail.current.then(async () => {
-        const stale = Math.max(off.current.get(job.teamId) ?? 0, off.current.get(null) ?? 0) >= job.id;
-        try {
-          if (!stale) await job.save();
-        } catch (error) {
-          off.current.set(job.teamId, last.current);
-          toast.error(`${job.whose} didn't change`, { description: userMessage(error, "Try again in a moment.") });
-        }
-        setJobs((now) => now.filter((j) => j !== job));
-      });
-    }
-  }, []);
+    send(added, {
+      still,
+      over: (job) => setJobs((now) => now.filter((j) => j !== job)),
+      refused: (job, error) => toast.error(`${job.whose} didn't change`, { description: userMessage(error, "Try again in a moment.") }),
+    });
+  };
   return { jobs, add };
 }
 
@@ -153,7 +141,7 @@ export function useTable(source: AccountSource): AccountTable {
   const teamPrefs = source.useTeamPrefs();
   const dimeRead = source.useDime();
   const push = source.usePush();
-  const { jobs, add } = useJobs();
+  const { jobs, add } = useJobs(source.still);
 
   // A column is a team's real settings only once all of them are in: nothing is shown, or set, on a guess
   const reads = [teams, prefs, teamPrefs, dimeRead];
@@ -190,7 +178,7 @@ export function useTable(source: AccountSource): AccountTable {
   }, [isReady, list, stored, overrides, dimeState, linked, jobs]);
 
   const asked = (teamId: number | null) => columns.filter((c) => !c.quiet && (teamId == null || c.teamId === teamId));
-  const teamJob = ({ teamId, name }: Column, write: TeamWrite): Omit<Job, "id"> => ({ teamId, whose: name, lay: (t) => afterWrite(t, write), save: () => changeTeam(teamId, write) });
+  const teamJob = ({ teamId, name }: Column, write: TeamWrite): Job => ({ teamId, whose: name, lay: (t) => afterWrite(t, write), save: () => changeTeam(teamId, write) });
 
   return {
     status: error ? "error" : isReady ? "ready" : "loading",
@@ -209,7 +197,7 @@ export function useTable(source: AccountSource): AccountTable {
         })
       ),
     setAlert: (teamId, row, way) => {
-      const next: Array<Omit<Job, "id">> = [];
+      const next: Array<Job> = [];
       let after = (t: TeamSettings) => t;
       if (teamId == null && base) {
         // Every team: the account's own pick, which a team added later starts from, and then the teams that go their own way
