@@ -250,6 +250,13 @@ describe("a pick for every team", () => {
     expect(ROWS.map((r) => levelOf(r, after))).toEqual(["off", "ai", "act", "act", "ai"]);
   });
 
+  test("starts no team's lineup that hung on the account's alert", () => {
+    const before = plain({ auto_lineup_enabled: true }, { ...BASE, lineup_alerts_enabled: false });
+    expect(levelOf("lineup", before)).toBe("off");
+    const after = afterAccount(before, accountPick("lineup", "push", false)(before.base));
+    expect([levelOf("lineup", after), alertOf("lineup", after).way]).toEqual(["off", "push"]);
+  });
+
   test("how early goes the same way", () => {
     const [plainOne, own] = [plain(), afterEarly(plain({ late_scratch_level: "act" }), 120)];
     expect(earlyLine([plainOne], BASE)).toBe("90 min before the first game");

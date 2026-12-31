@@ -24,7 +24,7 @@ import type { AiActing, AiAutomationRow, AiAutopilotTeam, AiFeatures } from "@cv
 import type { NotificationPreference, NotificationTeamPreference } from "@cv/core/types/notifications";
 import type { TeamResponseData } from "@cv/core/types/team";
 import type { AccountModel } from "@cv/core/desks/account/model";
-import { autoBandPick, autoPick, type TeamSettings, type TeamWrite } from "@cv/core/desks/account/table";
+import { autoBandPick, autoPick, type TeamPick, type TeamSettings } from "@cv/core/desks/account/table";
 import { Block, Skeleton, QuietTeam, Toggle } from "./blocks";
 import { LevelRail } from "./LevelRail";
 import dk from "@/components/desk/desk.module.css";
@@ -195,11 +195,11 @@ function TeamAutomation({
   const settings: TeamSettings = { teamId: team.team_id, base, override, pilot };
   const rows: AiAutomationRow[] = pilot ? pilot.rows : prefsTable(effectivePrefs(base, override));
 
-  const change = (write: TeamWrite | null, done?: string) => {
-    if (!write) return;
+  const change = (pick: TeamPick, done?: string) => {
+    if (!pick(settings)) return;
     setPending(true);
     model
-      .changeTeam(team.team_id, write)
+      .changeTeam(team.team_id, pick)
       .then(() => (done ? toast.success(model.demo ? `${done} (demo)` : done) : undefined))
       .catch((err: unknown) => toast.error(aiMessage(err, "Couldn't change that")))
       .finally(() => setPending(false));
@@ -210,7 +210,7 @@ function TeamAutomation({
       r.row === "checkins"
         ? level === "ai" ? `Check-ins on for ${name}` : `Check-ins off on ${name}`
         : pilot?.autopilot ? `Autopilot is off on ${name}; the other automations stay at AI` : undefined;
-    change(autoPick(r.row, level, settings), said);
+    change((t) => autoPick(r.row, level, t), said);
   };
   const labels = pilot ? checkinsLabels(pilot) : undefined;
 
@@ -248,7 +248,7 @@ function TeamAutomation({
           checked={pilot.autopilot}
           disabled={pending}
           onChange={(on) =>
-            change(on ? autoBandPick("ai", settings) : { dime: { autopilot: false } }, on ? `Autopilot on for ${name}: every automation at AI` : `Autopilot off on ${name}: the automations are back where they were`)
+            change((t) => (on ? autoBandPick("ai", t) : { dime: { autopilot: false } }), on ? `Autopilot on for ${name}: every automation at AI` : `Autopilot off on ${name}: the automations are back where they were`)
           }
         />
       ) : null}

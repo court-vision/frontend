@@ -5,7 +5,7 @@ import { ChevronRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { SegRail } from "@/components/desk/SegRail";
 import { userMessage } from "@cv/core/lib/api-error";
-import { EARLY_MINUTES, alertMinutes, alertsBack, effectivePrefs, ownAlerts, quietTeam, teamAlertsLine, teamLine, teamName } from "@cv/core/lib/account";
+import { EARLY_MINUTES, alertMinutes, effectivePrefs, ownAlerts, quietTeam, teamAlertsLine, teamLine, teamName } from "@cv/core/lib/account";
 import {
   CHANNEL_LABEL,
   DELIVERIES,
@@ -30,7 +30,7 @@ import {
 import type { AlertChannel, Delivery, NotificationPreference, NotificationTeamPreference } from "@cv/core/types/notifications";
 import type { TeamResponseData } from "@cv/core/types/team";
 import type { AccountModel } from "@cv/core/desks/account/model";
-import { alertOf, levelOf, reachOf, type TeamSettings } from "@cv/core/desks/account/table";
+import { alertOf, alertRuns, reachOf, type TeamSettings } from "@cv/core/desks/account/table";
 import type { AiAutopilotTeam } from "@cv/core/types/ai";
 import { Block, Skeleton, QuietTeam } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
@@ -416,15 +416,8 @@ function TeamAlertCard({
   const id = team.team_id;
 
   const settings: TeamSettings = { teamId: id, base, override, pilot };
-  /** The automation the alert tells of runs here (Act, or Dime): then an alert is only a way, and nothing asks for it. */
-  const runs = ({ row }: AlertRowInfo) => (row === "lineup" || row === "late_scratch" ? levelOf(row, settings) !== "off" : true);
-  const pick = (info: AlertRowInfo, channel: AlertChannel | null) =>
-    run(info.row, () => model.changeTeam(id, channel ? teamAlertWrite(info.row, channel, runs(info)) : teamAlertHandBack(info.row, runs(info))));
-  const backToAccount = () =>
-    run("clear", () => {
-      const patch = alertsBack(base, override);
-      return patch ? model.saveTeamPrefs(id, patch) : model.clearTeamPrefs(id);
-    });
+  const pick = ({ row }: AlertRowInfo, channel: AlertChannel | null) =>
+    run(row, () => model.changeTeam(id, (t) => (channel ? teamAlertWrite(row, channel, alertRuns(row, t)) : teamAlertHandBack(row, alertRuns(row, t)))));
 
   return (
     <div className={s.pilot}>
@@ -460,7 +453,7 @@ function TeamAlertCard({
                         <span className={s.alertOwn}>this team&apos;s own</span>
                         {" · "}
                         <button type="button" className={s.textLink} disabled={pending != null} onClick={() => pick(info, null)}>
-                          use the account&apos;s ({CHANNEL_LABEL[alertWay(info.row, base, runs(info))].toLowerCase()})
+                          use the account&apos;s ({CHANNEL_LABEL[alertWay(info.row, base, alertRuns(info.row, settings))].toLowerCase()})
                         </button>
                       </>
                     ) : (
@@ -492,7 +485,7 @@ function TeamAlertCard({
                 <div className={s.toggleBody}>
                   <span className={s.toggleHelp}>This team has settings of its own here. Handing them back makes it follow the account&apos;s table again.</span>
                 </div>
-                <button type="button" className={`${dk.btn} ${dk.btnSmall}`} disabled={pending != null} onClick={backToAccount}>
+                <button type="button" className={`${dk.btn} ${dk.btnSmall}`} disabled={pending != null} onClick={() => run("clear", () => model.clearTeamAlerts(id))}>
                   {pending === "clear" ? <Loader2 size={12} className={dk.spin} /> : null} Use the account&apos;s
                 </button>
               </div>
