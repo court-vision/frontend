@@ -90,10 +90,10 @@ appId: dev.jlkendrick.vision
 - extendedWaitUntil:
     visible: "C, Nikola Joki.*protected.*"
     timeout: 60000
-- scrollUntilVisible:
-    element: "Add a player"
-    direction: DOWN
-    centerElement: true
+# To the end of the page, where its last rows stand clear of the tabs
+- swipe:
+    direction: UP
+- waitForAnimationToEnd
 - tapOn: "Add a player"
 - extendedWaitUntil:
     visible: "Dyson Daniels, .*"
