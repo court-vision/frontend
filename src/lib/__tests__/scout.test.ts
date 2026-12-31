@@ -17,6 +17,7 @@ import {
   filterPool,
   fmtDelta,
   fmtPctDot,
+  fmtTotal,
   focusFromSearch,
   focusToSearch,
   gameDetailPollMs,
@@ -312,6 +313,15 @@ describe("finder matching", () => {
     expect(filterPool(pool, "", "F", "rank").map((p) => p.id)).toEqual([1, 3]);
     expect(filterPool(pool, "", "ALL", "gp").map((p) => p.id)).toEqual([2, 1, 3]);
     expect(filterPool(pool, "b", "ALL", "rank").map((p) => p.id)).toEqual([2]);
+  });
+
+  test("total points order the pool apart from the average, ties by rank", () => {
+    const pool = [row(1, "A", { avg_fpts: 60, total_fpts: 600 }), row(2, "B", { avg_fpts: 45, total_fpts: 1350 }), row(3, "C", { avg_fpts: 50, total_fpts: 600 })];
+    expect(filterPool(pool, "", "ALL", "total").map((p) => p.id)).toEqual([2, 1, 3]);
+    expect(filterPool(pool, "", "ALL", "fpts").map((p) => p.id)).toEqual([1, 3, 2]);
+    expect(fmtTotal(1842.4)).toBe("1,842");
+    expect(fmtTotal(0)).toBe("0");
+    expect(fmtTotal(null)).toBe("—");
   });
 });
 

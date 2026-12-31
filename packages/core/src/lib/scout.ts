@@ -368,6 +368,12 @@ export function fmtStat(value: number | null | undefined, digits: number = 1): s
   return value.toFixed(digits);
 }
 
+/** "1,842": fantasy points added up over games, where a decimal says nothing. */
+export function fmtTotal(value: number | null | undefined): string {
+  if (value == null || Number.isNaN(value)) return "—";
+  return Math.round(value).toLocaleString("en-US");
+}
+
 /** "+2.4" / "−1.1" / "0.0": a change in a per-game number. */
 export function fmtDelta(value: number | null | undefined, digits: number = 1): string {
   if (value == null || Number.isNaN(value)) return "—";
@@ -692,7 +698,7 @@ export function projectionRows(projection: ProjectionStats, actual: StatLine | n
 // Pool
 // ---------------------------------------------------------------------------
 
-export type PoolSort = "rank" | "fpts" | "gp" | "change" | "name";
+export type PoolSort = "rank" | "fpts" | "total" | "gp" | "change" | "name";
 
 /** Positions a pool row can be filtered by; "G-F" counts as both. */
 export type PosFilter = "ALL" | "G" | "F" | "C";
@@ -708,6 +714,8 @@ export function sortPool(rows: readonly RankingsPlayer[], sort: PoolSort): Ranki
   switch (sort) {
     case "fpts":
       return out.sort((a, b) => b.avg_fpts - a.avg_fpts || a.rank - b.rank);
+    case "total":
+      return out.sort((a, b) => b.total_fpts - a.total_fpts || a.rank - b.rank);
     case "gp":
       return out.sort((a, b) => (b.gp ?? 0) - (a.gp ?? 0) || a.rank - b.rank);
     case "change":
