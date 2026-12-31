@@ -41,7 +41,10 @@ export function Staged({ model }: { model: WeekModel }) {
   if (view && view !== last) setLast(view);
 
   const ready = sendableDays(days);
-  const ask = askFirst(days.filter((d) => ready.includes(d.day)));
+  const going = days.filter((d) => ready.includes(d.day));
+  const ask = askFirst(going);
+  // The question is the last thing read before a pickup goes, so its box is there too: the list may never have been open
+  const start = going.find((d) => d.swap?.start)?.swap?.start;
   const blocked = model.readOnly ?? stagedBlock(desk.data, team?.id ?? null);
   const wrong = days.find((d) => d.error || d.problems.length);
   const close = () => setView(null);
@@ -103,7 +106,12 @@ export function Staged({ model }: { model: WeekModel }) {
           )
         }
       >
-        {last === "list" ? days.map((d, i) => <Day key={d.day} of={d} model={model} first={i === 0} />) : last === "ask" ? <T size={16} ink="text2" style={{ padding: 16, lineHeight: 23 }}>{ask?.say}</T> : null}
+        {last === "list" ? days.map((d, i) => <Day key={d.day} of={d} model={model} first={i === 0} />) : last === "ask" ? (
+          <View style={{ paddingVertical: 12, gap: 6 }}>
+            <T size={16} ink="text2" style={{ paddingHorizontal: 16, paddingVertical: 4, lineHeight: 23 }}>{ask?.say}</T>
+            {start ? <StartBox of={start} onChange={tray.startScheduled} /> : null}
+          </View>
+        ) : null}
       </Tray>
     </>
   );
@@ -123,7 +131,7 @@ function Day({ of: d, model, first }: { of: TrayDay; model: WeekModel; first: bo
     <View style={{ paddingBottom: 12, borderTopWidth: first ? 0 : 1, borderColor: c.line }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 16, paddingRight: 6, minHeight: 48 }}>
         <T size={15} face="semi" style={{ flex: 1 }}>{d.dow} <T size={14} ink="text2">{d.date}</T></T>
-        <Gain of={d.delta} size={16} />
+        {d.delta == null ? null : <Gain of={d.delta} size={16} />}
         <Pressable accessibilityRole="button" accessibilityLabel={`Undo ${d.dow}'s changes`} onPress={() => tray.clearDay(d.day)} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
           <T size={14.5} face="medium" ink="text2">Undo</T>
         </Pressable>

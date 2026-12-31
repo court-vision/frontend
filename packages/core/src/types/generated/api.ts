@@ -5956,10 +5956,10 @@ export interface SchedulePickupReq {
   proposal_id?: number | null;
   scoring_period_id: number;
   /**
-   * On a full lineup he starts over a starter with no game that day; false: he joins the bench, as
-   * when it is left out, but for a chip's pickup, which then goes as the chip says
+   * On a full lineup he starts over a starter with no game that day; false: he joins the bench. Sent
+   * true only by what showed the user who sits, a chip's pickup too
    */
-  start_over_idle?: boolean | null;
+  start_over_idle?: boolean;
 }
 
 export interface ScheduledPickupResp {
@@ -6483,6 +6483,12 @@ export interface OpCancel {
  * later day, a day's lineup), planned on the chip's own day as the terminal's other writes are.
  */
 export interface OpChip {
+  /**
+   * As an add's: a pickup for a day with a full lineup joins the bench. False: as Dime proposed it,
+   * and the plan says who sits. A `cv` too old to show who sits leaves it out. Left out, it reads as
+   * true.
+   */
+  bench?: boolean;
   kind: "chip";
   /** The chip's proposal_id */
   proposal: number;

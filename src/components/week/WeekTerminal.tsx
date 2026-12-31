@@ -1593,6 +1593,7 @@ export function WeekTerminal({
           <Tray
             days={tray.days}
             blocked={blocked}
+            pressing={desk.pressing}
             sendingDay={tray.sendingDay}
             onUnstage={(day, player) => void press({ do: "unmove", day, player })}
             onUndrop={(id) => void tray.undrop(id)}
