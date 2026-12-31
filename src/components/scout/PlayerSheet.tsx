@@ -304,7 +304,7 @@ export function PlayerSheet(props: PlayerSheetProps) {
       </div>
 
       {live ? (
-        <Block title="On the floor" note={live.game_status >= 3 ? "final" : `${periodName(live.period)} ${clockText(live.game_clock)}`} right={<span className={`${s.live} ${dk.sub}`}>live</span>}>
+        <Block title="Tonight's line" note={live.game_status >= 3 ? "final" : `${periodName(live.period)} ${clockText(live.game_clock)}${live.on_court ? " · on the court" : ""}`} right={<span className={`${s.live} ${dk.sub}`}>live</span>}>
           <div className={s.line}>
             <StatTile label="FPTS" value={live.fpts} lead />
             <StatTile label="MIN" value={live.min} digits={0} />

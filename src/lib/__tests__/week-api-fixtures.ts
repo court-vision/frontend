@@ -146,6 +146,7 @@ export function liveStats(nbaId: number, status: number, fpts: number): PlayerLi
     game_status: status,
     period: status === 2 ? 3 : status === 3 ? 4 : null,
     game_clock: status === 2 ? "PT05M12.00S" : null,
+    on_court: status === 2,
     last_updated: "2026-10-28T23:40:00Z",
     live_fpts: fpts,
     live_pts: Math.round(fpts / 2),

@@ -3963,6 +3963,7 @@ export interface PlayerLiveStats {
   live_stl: number;
   live_tov: number;
   nba_player_id: number;
+  on_court: boolean;
   period: number | null;
   stats: { [key: string]: number } | null;
 }
@@ -6738,6 +6739,7 @@ export interface LivePlayerItem {
   game_status: number;
   last_updated: string | null;
   min: number;
+  on_court: boolean;
   period: number | null;
   player_id: number;
   player_name: string;

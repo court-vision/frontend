@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { SantaHat, useChristmas } from "@/components/desk/Christmas";
+import { CourtDot } from "@/components/desk/CourtDot";
 import { useDeskScheme } from "@/components/desk/useDeskTheme";
 import { useSport } from "@cv/core/desks/desk/useSport";
 import dk from "@/components/desk/desk.module.css";
@@ -11,9 +12,22 @@ import dk from "@/components/desk/desk.module.css";
  * basketball, ESPN's in football, where a defense has its team's mark). Initials stand in where
  * there is no picture, when it doesn't load, and when there is no id at all. `hat` is for the one portrait
  * a panel is about: the Christmas themes put a Santa hat on it, and the portrait
- * steps down a little so the hat clears the edge above.
+ * steps down a little so the hat clears the edge above. `onCourt` puts a dot on its corner while he is on the
+ * court; a screen that can say so passes it either way, so the portrait stays the same element as he comes and goes.
  */
-export function Headshot({ nbaId, name, size = 30, hat = false }: { nbaId: number | null | undefined; name: string; size?: number; hat?: boolean }) {
+export function Headshot({
+  nbaId,
+  name,
+  size = 30,
+  hat = false,
+  onCourt,
+}: {
+  nbaId: number | null | undefined;
+  name: string;
+  size?: number;
+  hat?: boolean;
+  onCourt?: boolean;
+}) {
   const [failed, setFailed] = useState<string | null>(null);
   const img = useRef<HTMLImageElement>(null);
   const hatted = useChristmas() && hat;
@@ -50,7 +64,15 @@ export function Headshot({ nbaId, name, size = 30, hat = false }: { nbaId: numbe
       )}
     </span>
   );
-  if (!hat) return face;
+  if (!hat && onCourt == null) return face;
+  if (!hat) {
+    return (
+      <span className={dk.faceCourt} data-court-face>
+        {face}
+        {onCourt ? <CourtDot corner /> : null}
+      </span>
+    );
+  }
   return (
     <span className={dk.faceHat} style={{ width: size, height: size, marginTop: hatted ? size * 0.12 : undefined }}>
       {face}
