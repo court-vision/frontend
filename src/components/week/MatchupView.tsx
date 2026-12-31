@@ -13,7 +13,7 @@ import type { DeskSource, DuelDay, DuelRow, DuelView, Fighter, StatBar, StatLine
 import type { BoxScore, StatColumn } from "@cv/core/lib/sports";
 import { scoreOf, type CategoryScore } from "@cv/core/desks/week/categories";
 import { marginText, periodRange, pts } from "@cv/core/desks/week/format";
-import { barShare, barText, daySide, gameNote, gameState, scorerFacts, spotsNote, weekNote, weekSide } from "@cv/core/desks/week/say";
+import { barShare, barText, daySide, gameNote, gameState, scorerFacts, spotsNote, weekNote, weekScopeTitle, weekSide } from "@cv/core/desks/week/say";
 import s from "./week.module.css";
 
 const NAME = "minmax(190px, 1fr)";
@@ -94,7 +94,7 @@ export function MatchupView({ view, source, day, todayIndex, onDay, scope: picke
         )}
         <div className={s.muCenter}>
           {/* A phone's toolbar scrolls its day picker out of sight; elsewhere the picker carries WEEK. */}
-          {onScope && !oneDay ? <ScopeRail scope={scope} onScope={onScope} /> : null}
+          {onScope && !oneDay ? <ScopeRail scope={scope} byStats={byStats} onScope={onScope} /> : null}
           {summary ? (
             <span className={s.muDayText}>
               <span className={s.muDayName}>Week {source.period}</span>
@@ -222,7 +222,7 @@ function PointsHead({ byStats }: { byStats: boolean }) {
 }
 
 /** Day or week: one day spot against spot, or the week so far player by player. */
-function ScopeRail({ scope, onScope }: { scope: MatchupScope; onScope: (scope: MatchupScope) => void }) {
+function ScopeRail({ scope, byStats, onScope }: { scope: MatchupScope; byStats: boolean; onScope: (scope: MatchupScope) => void }) {
   const { spans } = useSport().words;
   return (
     <div className={`${dk.rail} ${s.muScope}`} role="radiogroup" aria-label="Matchup view">
@@ -236,7 +236,7 @@ function ScopeRail({ scope, onScope }: { scope: MatchupScope; onScope: (scope: M
             aria-checked={on}
             className={`${dk.seg} ${on ? dk.segOn : ""}`}
             onClick={() => !on && onScope(x)}
-            title={x === "day" ? "One day, your lineup against theirs, spot by spot (W)" : "The week so far: each side's players ranked by the points that counted (W)"}
+            title={x === "day" ? "One day, your lineup against theirs, spot by spot (W)" : weekScopeTitle(byStats)}
           >
             {on ? <motion.span layoutId="mu-scope-pill" className={dk.segPill} transition={{ type: "spring", stiffness: 600, damping: 45 }} /> : null}
             <span className={dk.segLabel}>{x === "day" ? spans[0] : spans[1]}</span>

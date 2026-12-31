@@ -5,7 +5,8 @@ import * as Dialog from "@radix-ui/react-dialog";
 import type { LaneNotify, StreamLanePlan } from "@cv/core/types/stream-lane";
 import { Headshot } from "@/components/desk/Headshot";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
-import { monthDay, pts, shortName, signed } from "@cv/core/desks/week/format";
+import { gainText } from "@cv/core/desks/week/categories";
+import { monthDay, pts, shortName } from "@cv/core/desks/week/format";
 import { LANE_SAY, laneDow, useLanePlan } from "@cv/core/desks/week/lane-plan";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
@@ -15,6 +16,8 @@ interface LaneSheetProps {
   player: { id: number; name: string } | null;
   container: HTMLElement | null;
   demo: boolean;
+  /** A category league: what the lane adds is value over its categories. */
+  byStats: boolean;
   onClose: () => void;
   /** The projection for his spot (a dry run). */
   load: (player: number) => Promise<StreamLanePlan>;
@@ -29,7 +32,7 @@ interface LaneSheetProps {
  * When the team's other lanes decide the same days, it is planned with them
  * (they share the adds), and their projections then are shown too.
  */
-export function LaneSheet({ player, container, demo, onClose, load, onStart, starting, error }: LaneSheetProps) {
+export function LaneSheet({ player, container, demo, byStats, onClose, load, onStart, starting, error }: LaneSheetProps) {
   const open = player != null;
   const tz = useViewerZone();
   const [notify, setNotify] = useState<LaneNotify>("email");
@@ -76,7 +79,7 @@ export function LaneSheet({ player, container, demo, onClose, load, onStart, sta
                   ))}
                 </div>
                 <div className={s.laneSheetSum}>
-                  <span className={`${dk.chip} ${proj.gain > 0.05 ? dk.up : dk.flat}`}>{signed(proj.gain)}</span>
+                  <span className={`${dk.chip} ${proj.gain > 0.05 ? dk.up : dk.flat}`}>{gainText(proj.gain, byStats)}</span>
                   <span className={dk.sub}>
                     {LANE_SAY.sum(plan!, player?.name ?? "", tz)}
                     {demo ? " · demo: planned on a sample week" : ""}
@@ -91,7 +94,7 @@ export function LaneSheet({ player, container, demo, onClose, load, onStart, sta
                         <span className={dk.sub}>
                           {LANE_SAY.adds(o.projection.adds)}
                         </span>
-                        <span className={`${dk.chip} ${o.projection.gain > 0.05 ? dk.up : dk.flat}`}>{signed(o.projection.gain)}</span>
+                        <span className={`${dk.chip} ${o.projection.gain > 0.05 ? dk.up : dk.flat}`}>{gainText(o.projection.gain, byStats)}</span>
                       </div>
                     ))}
                   </div>

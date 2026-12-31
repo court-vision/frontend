@@ -54,7 +54,8 @@ import { WeekGrid, type Cursor, type DragApi, type DropTarget } from "./WeekGrid
 import { DailyGrid, type SeatDragApi } from "./DailyGrid";
 import { PhoneDays } from "./PhoneDays";
 import type { TerminalData } from "./WeekPage";
-import { monthDay, shortName, signed, whenTime } from "@cv/core/desks/week/format";
+import { gainText } from "@cv/core/desks/week/categories";
+import { monthDay, shortName, whenTime } from "@cv/core/desks/week/format";
 import { laneSummary, tonightOf } from "@cv/core/desks/week/say";
 import { shellDays } from "@/lib/terminal";
 import { onTerminalDrop, useTerminal, useTerminalPage, type PageContext } from "@/components/desk/useTerminal";
@@ -885,7 +886,7 @@ export function WeekTerminal({
         {
           lane,
           cells,
-          summary: laneSummary(lane, tz),
+          summary: laneSummary(lane, tz, byStats),
           history: [...lane.events].sort((a, b) => b.id - a.id).map((e) => eventLine(e, label)),
           busy: data.laneBusy,
           container: root,
@@ -901,7 +902,7 @@ export function WeekTerminal({
         },
       ];
     });
-  }, [openLanes, source, lanesDrawn, data.laneBusy, root, wantPool, updateLane, tz, playerDoor]);
+  }, [openLanes, source, lanesDrawn, data.laneBusy, root, wantPool, updateLane, tz, byStats, playerDoor]);
   const stoppingLane = confirm ? openLanes.find((l) => l.id === confirm.stopLane) ?? null : null;
   // A poll can end the lane under its dialog, which closes without onOpenChange: let go of the
   // confirmation so the desk keys work again.
@@ -1176,7 +1177,7 @@ export function WeekTerminal({
           ? "The week: each side's players and their stats in the games that counted"
           : "The week: each side's players by the points that counted · bench points apart"
         : `Spot against spot, as the lineups stood${byStats ? "" : " · the leader is underlined"}`
-      : `${oneDay ? "Your lineup as it" : `Each ${span} as its lineup`} stood · bench and IR points didn't count`
+      : `${oneDay ? "Your lineup as it" : `Each ${span} as its lineup`} stood · ${byStats ? "stats on the bench and IR" : "bench and IR points"} didn't count`
     : view === "matchup"
       ? matchupScope === "week"
         ? byStats
@@ -1250,6 +1251,7 @@ export function WeekTerminal({
       />
     ) : menu?.type === "replace" && menuPlayer && source ? (
       <ReplaceMenu
+        byStats={byStats}
         anchor={menu.anchor}
         inline={phoneDaily}
         onBack={
@@ -1599,6 +1601,7 @@ export function WeekTerminal({
             onCancelSwap={() => void pin(null)}
             onSend={tray.send}
             onHeight={setTrayHeight}
+            byStats={byStats}
             playerDoor={playerDoor}
           />
         ) : null}
@@ -1677,6 +1680,7 @@ export function WeekTerminal({
         player={laneFor}
         container={root}
         demo={data.demo}
+        byStats={byStats}
         onClose={closeLaneSheet}
         load={data.planLane}
         onStart={(notify, plan) => data.startLane(laneFor!.id, notify, plan)}
@@ -1695,7 +1699,7 @@ export function WeekTerminal({
         }
         lines={
           stoppingLane?.projection
-            ? [{ key: "gain", left: <span className={dk.sub}>Its projection for the rest of the matchup</span>, right: <span className={`${dk.chip} ${dk.pv}`}>{signed(stoppingLane.projection.gain)}</span> }]
+            ? [{ key: "gain", left: <span className={dk.sub}>Its projection for the rest of the matchup</span>, right: <span className={`${dk.chip} ${dk.pv}`}>{gainText(stoppingLane.projection.gain, byStats)}</span> }]
             : []
         }
         confirmLabel="Stop the lane"

@@ -14,11 +14,15 @@ import {
   scoreOf,
   shortLine,
 } from "@cv/core/desks/week/categories";
-import { daySide, seatSay, weekSide } from "@cv/core/desks/week/say";
+import { agentFacts, breakoutSignals, dropFacts, worthTitle } from "@cv/core/desks/week/market";
+import { daySide, laneSummary, seatSay, weekScopeTitle, weekSide } from "@cv/core/desks/week/say";
 import { NBA } from "@cv/core/lib/sports/nba";
 import { openGrid } from "@cv/core/lib/week-desk";
 import { peaksOf } from "@cv/core/lib/week-grid";
-import type { CategoryFinish, DeskView, DuelDay, GridCell, MatchupCategory, StatBar, StatLine, WeekSummary } from "@cv/core/types/week-desk";
+import type { BreakoutCandidateResp } from "@cv/core/types/breakout";
+import type { StreamLane } from "@cv/core/types/stream-lane";
+import type { StreamerPlayer } from "@cv/core/types/streamer";
+import type { CategoryFinish, DeskView, DuelDay, GridCell, MarketRow, MatchupCategory, StatBar, StatLine, WeekSummary } from "@cv/core/types/week-desk";
 
 const line = (over: Partial<StatLine> = {}) =>
   ({ min: 34, pts: 28, reb: 11, ast: 4, stl: 1, blk: 4, tov: 2, fgm: 10, fga: 19, ftm: 6, fta: 7, fg3m: 2, fg3a: 5, ...over }) as StatLine;
@@ -97,6 +101,27 @@ describe("a player's game", () => {
   test("a gain and a price are named for what they are", () => {
     expect([gainText(8.4, true, "wk"), gainText(8.4, false, "wk"), gainText(8.4, false)]).toEqual(["+8.4 value", "+8.4 wk", "+8.4"]);
     expect([priceText(91.2, true), priceText(48, false)]).toEqual(["91.2 value", "48.0 proj"]);
+  });
+
+  test("a free agent and whom to drop for him are priced in value, never points", () => {
+    const fa = { team: "ATL", valid_positions: ["PG", "SG"] } as StreamerPlayer;
+    const row = (live: boolean) => ({ worth: { value: 31.4, live } }) as MarketRow;
+    expect([agentFacts(fa, row(true), true), agentFacts(fa, row(false), true)]).toEqual(["ATL · PG/SG · 31.4 val", "ATL · PG/SG · 31.4 val"]);
+    expect([agentFacts(fa, row(true)), agentFacts(fa, row(false))]).toEqual(["ATL · PG/SG · 31.4 exp", "ATL · PG/SG · 31.4/g"]);
+    expect([dropFacts({ season: 24.1, avg: 30 }, true), dropFacts({ season: null, avg: 30 }, true)]).toEqual(["24.1 value ROS", "30.0 value"]);
+    expect([dropFacts({ season: 24.1, avg: 30 }, false), dropFacts({ season: null, avg: 30 }, false)]).toEqual(["24.1 ROS", "30.0/g"]);
+    for (const { worth } of [row(true), row(false)]) {
+      expect(worthTitle(worth, "that day", true)).not.toContain("oints");
+      expect(worthTitle(worth, "that day", false)).toContain("oints");
+    }
+  });
+
+  test("the lanes, the breakouts and the week's button leave points out too", () => {
+    const lane = { status: "active", next_decision_at: null, projection: { gain: 18.4, adds: 1, adds_left: 4, lanes: 1, as_of: "2026-11-10T21:05:00Z", days: [] } } as unknown as StreamLane;
+    expect(laneSummary(lane, "UTC", true)).toStartWith("+18.4 value projected · 1 add planned of 4 left · ");
+    const breakout = { signals: { depth_rank: 2, projected_min_boost: 6.1, opp_fpts_avg: 24, opp_game_count: 5 } } as BreakoutCandidateResp;
+    expect([breakoutSignals(breakout, true), breakoutSignals(breakout)]).toEqual(["#2 on the depth chart · +6.1 min", "#2 on the depth chart · +6.1 min · 24.0 FP/g in 5 games without him"]);
+    expect([weekScopeTitle(true).includes("points"), weekScopeTitle(false).includes("points")]).toEqual([false, true]);
   });
 
   test("a value ahead isn't shaded against points played", () => {

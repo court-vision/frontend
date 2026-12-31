@@ -20,6 +20,7 @@ import { weekResult, type WeekKind } from "@cv/core/lib/season-weeks";
 import type { WeekFinal } from "@cv/core/types/matchup";
 import type { BarNotice, TeamOption } from "./WeekPage";
 import { gainText, scoreAtEnd, scoreNote, scoreNow, type CategoryScore } from "@cv/core/desks/week/categories";
+import { weekScopeTitle } from "@cv/core/desks/week/say";
 import { marginText, periodRange, pts, signed } from "@cv/core/desks/week/format";
 import { WeekPicker, type WeekLabel, type WeekPickerModel } from "./WeekPicker";
 import dk from "@/components/desk/desk.module.css";
@@ -551,7 +552,7 @@ export function Toolbar({
       {rail ? (
         <>
           <span className={`${dk.label} ${dk.wideOnly}`}>Day</span>
-          <DayRail days={days} todayIndex={todayIndex} rail={rail} />
+          <DayRail days={days} todayIndex={todayIndex} byStats={byStats} rail={rail} />
           <span className={`${dk.divider} ${dk.wideOnly}`} />
         </>
       ) : null}
@@ -620,6 +621,8 @@ export function Toolbar({
 interface DayRailProps {
   days: WeekDay[];
   todayIndex: number | null;
+  /** A category league: a week is each player's stats, not his points. */
+  byStats: boolean;
   rail: {
     day: number;
     enabled: ReadonlySet<number> | null;
@@ -636,7 +639,7 @@ const PILL = { type: "spring", stiffness: 600, damping: 45 } as const;
  * toolbar is short of room (a long matchup, a narrow window) the days scroll inside the rail, behind
  * the week, which stays pinned to its left end.
  */
-function DayRail({ days, todayIndex, rail }: DayRailProps) {
+function DayRail({ days, todayIndex, byStats, rail }: DayRailProps) {
   const { dayTab, words } = useSport();
   const box = useRef<HTMLDivElement>(null);
   const weekOn = !!rail.week?.on;
@@ -706,7 +709,7 @@ function DayRail({ days, todayIndex, rail }: DayRailProps) {
           data-pinned
           className={`${dk.seg} ${weekOn ? dk.segOn : ""} ${s.dayRailWeek}`}
           onClick={() => !weekOn && rail.week!.onSelect()}
-          title="The week so far: each side's players ranked by the points that counted (W)"
+          title={weekScopeTitle(byStats)}
         >
           {weekOn ? <motion.span layoutId="day-pill" className={dk.segPill} transition={PILL} /> : null}
           <span className={dk.segLabel}>{words.spans[1]}</span>

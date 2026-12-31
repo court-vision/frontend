@@ -1,6 +1,6 @@
 /** What the Week desk says of its lineups and its matchup, in words: the website and the app both print these. Pure. */
-import { lineOf } from "@cv/core/desks/week/categories";
-import { oppShort, pts, shortName, signed, whenTime } from "@cv/core/desks/week/format";
+import { gainText, lineOf } from "@cv/core/desks/week/categories";
+import { oppShort, pts, shortName, whenTime } from "@cv/core/desks/week/format";
 import { laneReason } from "@cv/core/lib/lanes";
 import type { PickupView } from "@cv/core/lib/pickups";
 import type { BoxScore, Sport } from "@cv/core/lib/sports";
@@ -107,8 +107,8 @@ export const LANE_TAG: Record<LaneCell["state"], string> = {
   projected: "",
 };
 
-/** Where a lane stands: "+18.4 projected · 3 adds planned of 4 left · as of Tue 3:05 PM", or why it is paused. */
-export function laneSummary(lane: StreamLane, tz: string): string {
+/** Where a lane stands: "+18.4 projected · 3 adds planned of 4 left · as of Tue 3:05 PM", or why it is paused. A category league's (`byStats`) is "+18.4 value projected". */
+export function laneSummary(lane: StreamLane, tz: string, byStats: boolean = false): string {
   if (lane.status === "paused") return `paused: ${laneReason(lane.reason) ?? "paused"}`;
   const proj = lane.projection;
   if (!proj) return "waiting for its first decision";
@@ -118,7 +118,7 @@ export function laneSummary(lane: StreamLane, tz: string): string {
   const adds = `${proj.adds} add${proj.adds === 1 ? "" : "s"} planned${proj.adds_left != null ? ` of ${proj.adds_left} left${shared}` : ""}`;
   // One zone label for the line, on its last clock.
   const next = lane.next_decision_at ? ` · next decision ${whenTime(lane.next_decision_at, undefined, { tz, label: true })}` : "";
-  return `${signed(proj.gain)} projected · ${adds} · as of ${whenTime(proj.as_of, undefined, { tz, label: !next })}${next} · re-planned before each day`;
+  return `${gainText(proj.gain, byStats)} projected · ${adds} · as of ${whenTime(proj.as_of, undefined, { tz, label: !next })}${next} · re-planned before each day`;
 }
 
 // ---- a day's matchup ----
@@ -183,6 +183,10 @@ export function scorerFacts(p: WeekScorer): string {
     joined([p.games > 0 && `${p.games} ${p.games === 1 ? "game" : "games"}`, p.benchGames > 0 && `${p.benchGames} on bench`], " · ") || "no games"
   );
 }
+
+/** The matchup's whole week, the choice beside its days. */
+export const weekScopeTitle = (byStats: boolean): string =>
+  `The week so far: each side's players ${byStats ? "and their stats in the games that counted" : "ranked by the points that counted"} (W)`;
 
 /** What the week's list can't say exactly, and why; null when it can. */
 export function weekNote(summary: WeekSummary, source: DeskSource, now: { you: number; opp: number }, dayName: Sport["dayName"]): string | null {
