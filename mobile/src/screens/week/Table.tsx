@@ -305,8 +305,7 @@ export function Table({ seam, rows, duel, total, kind, width, word, peek, mark, 
         ) : null}
         <Sum seam={seam} top={topOf(active, active + 1)} sums={sums} duel={duel} kind={kind} width={width} peek={peek} k={k} />
       </View>
-      <Doors seam={seam} {...column} width={width} total={totals} says={says} away={away} onYours={onYours} onTheirs={onTheirs} />
-      <Ends seam={seam} {...column} width={width} end={end} right={8 + peek} own={own} />
+      <Doors seam={seam} {...column} width={width} total={totals} says={says} away={away} onYours={onYours} onTheirs={onTheirs} end={end} right={8 + peek} own={own} />
       {children}
     </Animated.View>
   );
@@ -322,8 +321,12 @@ export function Reach({ points, most, live, half, right }: { points: number; mos
   );
 }
 
-/** What is pressed: the whole row of a roster, and either half of the matchup's. */
-function Doors({ seam, rows, active, width, total, says, away, onYours, onTheirs }: Pick<TableProps, "seam" | "rows" | "width" | "says" | "away" | "onYours" | "onTheirs"> & { active: number; total: readonly [string, string, string] }) {
+/**
+ * What is pressed: the whole row of a roster, and either half of the matchup's. What stands in place of stats on your
+ * roster (`end`) is beside its row's press, not over it: iOS leaves out of its screen reader what lies in a box with no
+ * height of its own. It is gone before anything passes over it.
+ */
+function Doors({ seam, rows, active, width, total, says, away, onYours, onTheirs, end, right, own }: Pick<TableProps, "seam" | "rows" | "width" | "says" | "away" | "onYours" | "onTheirs" | "end"> & { active: number; total: readonly [string, string, string]; right: number; own: Place }) {
   const side = useSide(seam);
   const label = useSpotLabel();
   const door = (spot: Spot | null, press: (() => void) | undefined, more: ReadonlyArray<string | null | false | undefined>) => (
@@ -336,33 +339,29 @@ function Doors({ seam, rows, active, width, total, says, away, onYours, onTheirs
       style={({ pressed }) => ({ flex: 1, height: ROW, backgroundColor: pressed ? "rgba(128,128,128,0.22)" : "transparent" })}
     />
   );
+  const on = side === 0;
   return (
     <View pointerEvents="box-none" style={[LAID, { width }]}>
       <Column
         rows={rows}
         active={active}
-        of={(r) => (
-          <View style={{ flexDirection: "row" }}>
-            {side < 2 && r.key !== away ? door(r.you, onYours(r), says(r)) : null}
-            {side > 0 ? door(r.opp, onTheirs(r), []) : null}
-          </View>
-        )}
+        of={(r, i) => {
+          const it = end(r, i);
+          return (
+            <View style={{ flexDirection: "row", height: ROW }}>
+              {side < 2 && r.key !== away ? door(r.you, onYours(r), says(r)) : <View style={{ flex: side < 2 ? 1 : 0 }} />}
+              {side > 0 ? door(r.opp, onTheirs(r), []) : null}
+              {it ? (
+                <Animated.View pointerEvents={on ? "box-none" : "none"} accessibilityElementsHidden={!on} style={[{ height: ROW, justifyContent: "center", paddingRight: right }, on ? null : { position: "absolute", right: 0, top: 0 }, own]}>
+                  {it}
+                </Animated.View>
+              ) : null}
+            </View>
+          );
+        }}
       />
       <View accessible accessibilityLabel={total[side]} pointerEvents="none" style={{ position: "absolute", left: 0, top: topOf(active, active + 1), width, height: SUM }} />
     </View>
-  );
-}
-
-/** What stands in place of stats on your roster. It is gone before anything passes over it. */
-function Ends({ seam, rows, active, width, end, right, own }: Pick<TableProps, "seam" | "rows" | "width" | "end"> & { active: number; right: number; own: Place }) {
-  const on = useSide(seam) === 0;
-  return (
-    <Animated.View pointerEvents={on ? "box-none" : "none"} accessibilityElementsHidden={!on} style={[LAID, { width }, own]}>
-      {rows.map((r, i) => {
-        const it = end(r, i);
-        return it ? <View key={r.key} pointerEvents="box-none" style={{ position: "absolute", right, top: topOf(i, active), height: ROW, justifyContent: "center" }}>{it}</View> : null;
-      })}
-    </Animated.View>
   );
 }
 
