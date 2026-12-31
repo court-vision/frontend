@@ -593,6 +593,11 @@ describe("a board read in season", () => {
     const day = columnsFor(points({ live_ranks: liveRanks({ week: null }) })).find((c) => c.key === "move_1d");
     expect(day?.label).toBe("1D");
     expect(day?.title).toContain("since Nov 22, the previous stored morning");
+    // ADP stops at opening night, and its column says what stands in for it
+    const adp = (ranks: ReturnType<typeof liveRanks> | null) =>
+      columnsFor(points({ live_ranks: ranks })).find((c) => c.key === "adp")?.title;
+    expect(adp(liveRanks())).toContain("goes by ESPN's rank instead");
+    expect(adp(null)).toBe("Average draft position across real ESPN drafts");
     // Nothing to measure from yet: no column of dashes.
     const first = columnsFor(points({ live_ranks: liveRanks({ week: null, day: null }) })).map((c) => c.key);
     expect(first).not.toContain("move_7d");

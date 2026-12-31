@@ -382,7 +382,9 @@ function baseColumns(
       title: "Per-game value under this league's scoring" },
     ...rankColumns(basis, live),
     { key: "adp", label: "ADP", align: "right", sortable: true,
-      title: "Average draft position across real ESPN drafts" },
+      title: live?.espn_as_of
+        ? "Average draft position across real ESPN drafts before the season. Who lasts to your pick goes by ESPN's rank instead"
+        : "Average draft position across real ESPN drafts" },
     { key: "market_delta", label: "Δ", align: "right", sortable: true,
       title: "ESPN rank − CV rank; positive means CV likes him more than ESPN does" },
     { key: "projected_gp", label: "GP", align: "right", sortable: true,

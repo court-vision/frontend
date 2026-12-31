@@ -93,7 +93,7 @@ export function mockAdvanceToast(result: MockAdvance): { title: string; descript
   const source = result.fallback
     ? " Seats drafted by CV value: no ESPN market snapshot for this season yet."
     : result.market_as_of
-      ? ` Seats drafted by ADP as of ${result.market_as_of}.`
+      ? ` Seats drafted by ${result.drafted_by === "espn_rank" ? "ESPN's ranks" : "ADP"} as of ${result.market_as_of}.`
       : "";
 
   if (made === 0) {
