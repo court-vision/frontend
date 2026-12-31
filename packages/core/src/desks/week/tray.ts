@@ -73,8 +73,8 @@ export interface TrayDay {
   /** When those drops count, in words, once today's first tip has passed (they play out today). */
   dropsTiming?: string | null;
   swap: TraySwap | null;
-  /** What this day's moves add to the week. */
-  delta: number;
+  /** What this day's moves add to the week; null: nobody worked it out as they stand. */
+  delta: number | null;
   /** Why ESPN would refuse them as they stand: the day can't be confirmed. */
   problems: string[];
   /** Why the last send of this day failed. */

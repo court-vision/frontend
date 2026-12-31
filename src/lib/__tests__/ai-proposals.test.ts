@@ -260,6 +260,10 @@ describe("the box of a scheduled chip", () => {
     expect(swap({ start: false })).toMatchObject({ start: { bench: true }, timing: "Made for you before Thursday's games · he joins your bench" });
     expect(startWords(later(false))).toBe("starts over N. Jokic, who has no game");
     expect(startWords(later(true))).toBe("joins your bench that day");
+    // The projection counts his game that day, which the bench doesn't score
+    const gain = (item: Partial<StagedChip>, bench = false) => trayDaysOf([staged({ ...later(bench), change: 4.5, scoring: "points" }, item)], NOW)[0].delta;
+    expect([gain({}), gain({ start: false }), gain({}, true), gain({ start: true }, true)]).toEqual([4.5, null, null, 4.5]);
+    expect([changeLabel({ ...later(false), change: 4.5, scoring: "points" }), changeLabel({ ...later(true), change: 4.5, scoring: "points" })]).toEqual(["+4.5", null]);
     expect(startWords(chip({ start: { over: null, bench: false } }))).toBe("starts: the others shift to make room");
     expect(startWords(chip())).toBeNull();
   });

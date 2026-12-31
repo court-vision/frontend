@@ -146,9 +146,10 @@ export function liveMoves(chip: Pick<AiProposalChip, "moves">, board: LineupStat
   return { moves: gone ? [] : diff(board, staged), gone };
 }
 
-/** The projected change, in the league's terms: "+4.5" for points, "+1 cat" for categories; null when the server had none. */
-export function changeLabel(chip: Pick<AiProposalChip, "change" | "scoring">): string | null {
-  if (chip.change == null) return null;
+/** The projected change, in the league's terms: "+4.5" for points, "+1 cat" for categories; null when the server had
+ *  none, and for a pickup proposed for the bench, whose game that day the projection counts. */
+export function changeLabel(chip: Pick<AiProposalChip, "change" | "scoring"> & Partial<Pick<AiProposalChip, "start">>): string | null {
+  if (chip.change == null || chip.start?.bench) return null;
   if (chip.scoring === "categories") {
     const n = Math.round(chip.change);
     const sign = n > 0 ? "+" : n < 0 ? "−" : "";
@@ -200,7 +201,8 @@ export function trayDaysOf(staged: readonly StagedChip[], now: number = Date.now
     } else if (c.drop) {
       col.drops = [...col.drops, { id: c.drop.espn_id, name: c.drop.name }];
     }
-    col.delta += c.change ?? 0;
+    // Dime's projection counts a pickup's game that day, so with his box unticked the day has no gain to show
+    col.delta = col.delta == null || (c.change != null && startOf(item)?.bench) ? null : col.delta + (c.change ?? 0);
     col.problems = [...col.problems, ...problems];
     col.error = col.error ?? item.error;
     columns.set(c.day, col);

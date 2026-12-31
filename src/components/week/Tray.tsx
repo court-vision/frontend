@@ -158,9 +158,11 @@ export function Tray({ days, blocked, waiting = null, sendingDay, onUnstage, onU
                   <span className={s.trayDow}>{d.dow}</span>
                   <span className={dk.sub}>{d.date}</span>
                 </button>
-                <span className={`${dk.chip} ${d.delta > 0.05 ? dk.up : d.delta < -0.05 ? dk.down : dk.flat}`} title={byStats ? "Change to your week, over all of your league's categories at once" : "Change to your week"}>
-                  {gainText(d.delta, byStats)}
-                </span>
+                {d.delta == null ? null : (
+                  <span className={`${dk.chip} ${d.delta > 0.05 ? dk.up : d.delta < -0.05 ? dk.down : dk.flat}`} title={byStats ? "Change to your week, over all of your league's categories at once" : "Change to your week"}>
+                    {gainText(d.delta, byStats)}
+                  </span>
+                )}
                 <button
                   type="button"
                   className={s.trayX}
