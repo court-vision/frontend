@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Check, ChevronDown } from "lucide-react";
 import type { PastWeek, UpcomingWeek, WeekFinal } from "@cv/core/types/matchup";
-import { opens, unrecordedWeeks, weekChoices, weekResult, type CurrentWeek, type WeekChoice, type WeekPick } from "@cv/core/lib/season-weeks";
+import { opens, unrecordedWeeks, weekChoices, weekOpp, weekResult, type CurrentWeek, type WeekChoice, type WeekPick } from "@cv/core/lib/season-weeks";
 import { periodRange } from "@cv/core/desks/week/format";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
@@ -194,7 +194,6 @@ function Unread({ list, what }: { list: WeekList<unknown>; what: string }) {
 }
 
 function WeekRow({ choice: c, on, sep, staged, onPick }: { choice: WeekChoice; on: boolean; sep: boolean; staged: boolean; onPick: () => void }) {
-  const opp = c.opp ? `vs ${c.opp}` : c.kind !== "ahead" ? "Opponent not on record" : c.playoffs ? "Opponent known once ESPN seeds the playoffs" : "No opponent yet";
   return (
     <>
       {sep ? <div className={dk.menuSep} /> : null}
@@ -207,7 +206,7 @@ function WeekRow({ choice: c, on, sep, staged, onPick }: { choice: WeekChoice; o
             {c.playoffs ? <span className={`${dk.chip} ${dk.flat}`}>Playoffs</span> : null}
           </span>
           <span className={dk.sub} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {opp}
+            {weekOpp(c)}
             {c.partial ? ` · ${c.partial}` : ""}
           </span>
         </span>

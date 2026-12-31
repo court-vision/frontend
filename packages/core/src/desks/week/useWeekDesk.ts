@@ -15,16 +15,22 @@ const NOWHERE: DeskIo = { key: ["matchups", "week", null, "desk"], desk: async (
 
 /**
  * The Week desk's line to the server (`WeekDeskLink`): what it last answered, and the presses that
- * change it. `io` null: signed out, or no team.
+ * change it. `io` null: signed out, or no team. `seen` false: mounted behind another screen, where it
+ * keeps what it has and reads nothing until it is back in front.
  */
-export function useWeekDesk(io: DeskIo | null) {
+export function useWeekDesk(io: DeskIo | null, seen = true) {
   const client = useQueryClient();
   const to = io ?? NOWHERE;
   const link = useMemo(() => new WeekDeskLink(client, to), [client, to]);
+  // In front again after a while: the whole week, as on coming back to the tab. It stands before the query, whose own read then takes it.
+  useEffect(() => {
+    if (seen && to.changes !== "never") link.wantsAfter(AWAY_MS);
+  }, [seen, link, to]);
   const query = useQuery<WeekDeskData | null>({
     queryKey: to.key,
     queryFn: ({ signal }) => link.read(signal),
     enabled: io != null,
+    subscribed: seen,
     staleTime: to.changes === "never" ? Infinity : LIVE_TICK,
     refetchInterval: () => link.nextMs(),
     refetchOnWindowFocus: () => (to.changes === "never" ? false : link.wantsAfter(AWAY_MS) ? "always" : true),
@@ -33,13 +39,14 @@ export function useWeekDesk(io: DeskIo | null) {
   });
   const data = query.data ?? null;
   // While box scores are written, a pushed line of one of its players reads it (packages/core/src/lib/live-wire.ts).
-  useLiveWire(query.isEnabled && !to.changes && pipelineWriting(data?.live_age_ms, query.dataUpdatedAt));
+  useLiveWire(seen && query.isEnabled && !to.changes && pipelineWriting(data?.live_age_ms, query.dataUpdatedAt));
   useEffect(() => {
     link.enter();
     return () => link.leave();
   }, [link]);
   const switched = useSyncExternalStore(link.watch, () => link.switched, () => link.switched);
   const pressing = useSyncExternalStore(link.watch, () => link.pressing, () => link.pressing);
+  const undrawn = useSyncExternalStore(link.watch, () => link.undrawn, () => link.undrawn);
   const agents = useSyncExternalStore(link.watch, () => link.agents, () => link.agents);
   const choices = data?.desk.choices ?? NO_CHOICES;
   const refetch = useCallback(async () => {
@@ -62,11 +69,20 @@ export function useWeekDesk(io: DeskIo | null) {
     /** There is no answer yet, good or bad. */
     loading: io != null && query.isPending,
     error: query.data === undefined ? query.error : null,
+    /** Why what is looked at now isn't in the answer: drawing it failed. `link.redraw()` tries again. */
+    undrawn,
     refetch,
   };
 }
 
 export type WeekDesk = ReturnType<typeof useWeekDesk>;
+
+/** Where a desk's first read stands, once there is a team to read; "empty": the team has no week to show. */
+export function deskStatus(desk: WeekDesk): { status: "loading" | "error" | "empty" | "ready"; message: string | null } {
+  if (desk.loading) return { status: "loading", message: null };
+  if (desk.error) return { status: "error", message: userMessage(desk.error, "Couldn't load this week") };
+  return { status: desk.data?.desk.source.days.length ? "ready" : "empty", message: null };
+}
 
 /** An ask of the market that failed, and how to make it again. */
 export interface MarketFailed {

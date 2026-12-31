@@ -34,34 +34,16 @@ export const useKeyEnded = create<{ ended: boolean }>()(
 /** On the phone while the Keychain holds a session that somebody signed out of and it didn't let go of. */
 const LEFT = "cv.app.signed-out";
 
-/** What a phone keeps beside the Keychain, which a full one refuses: no reason to stop a sign-in or a sign-out halfway. */
-function note(write: () => void): void {
-  try {
-    write();
-  } catch {
-    // not kept
-  }
-}
-
-/** Whether what the Keychain holds is marked so. A phone whose notes can't be read has no mark: the app has to open there too. */
-function isLeft(): boolean {
-  try {
-    return localStorage.getItem(LEFT) != null;
-  } catch {
-    return false;
-  }
-}
-
 /** Takes the session out of the Keychain. One that stays there is marked as nobody's. */
 const dropKept = () =>
   SecureStore.deleteItemAsync(KEPT_AS, HOW).then(
-    () => note(() => localStorage.removeItem(LEFT)),
-    () => note(() => localStorage.setItem(LEFT, "1"))
+    () => localStorage.removeItem(LEFT),
+    () => localStorage.setItem(LEFT, "1")
   );
 
 /** Reads who is signed in, once, as the app starts. A Keychain that can't be read is nobody. */
 export async function openSession(): Promise<void> {
-  const left = isLeft();
+  const left = localStorage.getItem(LEFT) != null;
   if (left) await dropKept();
   const kept = left ? null : await SecureStore.getItemAsync(KEPT_AS, HOW).then(keptSession, () => null);
   setSession(kept ?? { key: null, userId: null });
@@ -81,9 +63,9 @@ export async function signIn(): Promise<boolean> {
     const me = await whoIsSignedIn({ getToken });
     const kept: Kept = { key, userId: String(me.user_id) };
     await SecureStore.setItemAsync(KEPT_AS, JSON.stringify(kept), HOW);
-    note(() => localStorage.removeItem(LEFT));
+    localStorage.removeItem(LEFT);
     setSession(kept);
-    note(() => useKeyEnded.setState({ ended: false }));
+    useKeyEnded.setState({ ended: false });
   } catch (error) {
     // A key that was given but not kept: ended, so the account's list doesn't name a phone that isn't signed in
     await signOutApp.whole({ getToken }).catch(() => {});
@@ -101,7 +83,7 @@ export async function forgetSession(queryClient: QueryClient): Promise<void> {
 
 /** The server says this phone's key was ended. */
 export async function sessionEnded(queryClient: QueryClient): Promise<void> {
-  note(() => useKeyEnded.setState({ ended: true }));
+  useKeyEnded.setState({ ended: true });
   await forgetSession(queryClient);
 }
 

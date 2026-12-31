@@ -8,6 +8,7 @@ on:
       - "mobile/**"
       - "packages/core/src/platform/**"
       - "packages/core/src/desks/home/**"
+      - "packages/core/src/desks/week/**"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
 

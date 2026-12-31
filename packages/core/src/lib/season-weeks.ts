@@ -113,6 +113,10 @@ export function weekChoices(
 /** Whether a row can be opened: a later week with no opponent yet has nothing to show. */
 export const opens = (week: WeekChoice): boolean => week.kind !== "ahead" || week.opp != null;
 
+/** Whom a week is against, or why nobody is named. */
+export const weekOpp = ({ opp, kind, playoffs }: WeekChoice): string =>
+  opp ? `vs ${opp}` : kind !== "ahead" ? "Opponent not on record" : playoffs ? "Opponent known once ESPN seeds the playoffs" : "No opponent yet";
+
 /** What of a pick still stands: a later week that has become the one under way is no longer a week apart. */
 export function standing(pick: WeekPick | null, current: CurrentWeek | null): WeekPick | null {
   return pick?.kind === "ahead" && current != null && pick.period <= current.period ? null : pick;

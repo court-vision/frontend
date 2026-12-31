@@ -11,7 +11,8 @@ import dk from "@/components/desk/desk.module.css";
 import { healthOf } from "@cv/core/lib/week-grid";
 import type { DeskSource, DuelDay, DuelRow, DuelView, Fighter, StatBar, WeekScorer, WeekSide, WeekSummary } from "@cv/core/types/week-desk";
 import type { StatColumn } from "@cv/core/lib/sports";
-import { oppShort, periodRange, pts } from "@cv/core/desks/week/format";
+import { periodRange, pts } from "@cv/core/desks/week/format";
+import { barShare, barText, daySide, gameNote, gameState, scorerFacts, spotsNote, weekNote, weekSide } from "@cv/core/desks/week/say";
 import s from "./week.module.css";
 
 const NAME = "minmax(190px, 1fr)";
@@ -69,12 +70,13 @@ export function MatchupView({ view, source, day, todayIndex, onDay, scope: picke
   const label = d.kind === "today" ? (weekly ? words.now : "Today") : d.kind === "past" ? "Final" : "Ahead";
   // A finished week (every day played): its scores are finals, with nothing left to project.
   const over = source.days.length > 0 && source.days.every((x) => x.kind === "past");
+  const spots = spotsNote(md);
 
   return (
     <div className={s.mu}>
       <div className={s.muScore}>
         {summary ? (
-          <WeekScoreSide name={source.you.name} now={view.now.you} projected={over ? null : view.projected.you} live={liveCount(summary.you)} />
+          <WeekScoreSide name={source.you.name} now={view.now.you} facts={weekSide(summary.you, over ? null : view.projected.you)} />
         ) : (
           <ScoreSide name={source.you.name} side={md.you} kind={md.kind} />
         )}
@@ -108,7 +110,7 @@ export function MatchupView({ view, source, day, todayIndex, onDay, scope: picke
           )}
         </div>
         {summary ? (
-          <WeekScoreSide name={source.opp.name} now={view.now.opp} projected={over ? null : view.projected.opp} live={liveCount(summary.opp)} mirror />
+          <WeekScoreSide name={source.opp.name} now={view.now.opp} facts={weekSide(summary.opp, over ? null : view.projected.opp)} mirror />
         ) : (
           <ScoreSide name={source.opp.name} side={md.opp} kind={md.kind} mirror />
         )}
@@ -156,15 +158,7 @@ export function MatchupView({ view, source, day, todayIndex, onDay, scope: picke
             ))}
           </div>
 
-          {md.spotsAsToday.you || md.spotsAsToday.opp ? (
-            <div className={s.muNote}>
-              {md.kind !== "past"
-                ? "The opponent's spots are today's, carried forward as ESPN does unless they set this day themselves."
-                : md.spotsAsToday.you && md.spotsAsToday.opp
-                  ? "No lineup is on record for this day: both sides sit in today's spots, so stat totals are approximate. Point totals are ESPN's."
-                  : `No lineup is on record for ${md.spotsAsToday.you ? "your side" : "their side"} this day: it sits in today's spots, so its stat totals are approximate. Point totals are ESPN's.`}
-            </div>
-          ) : null}
+          {spots ? <div className={s.muNote}>{spots}</div> : null}
 
           <section className={s.muBars} aria-label="Who's winning">
             <div className={s.muBarsHead}>
@@ -235,16 +229,13 @@ function ScopeRail({ scope, onScope }: { scope: MatchupScope; onScope: (scope: M
   );
 }
 
-const liveCount = (side: WeekSide) => side.players.filter((p) => p.live).length;
-
-/** A side's score for the week: ESPN's so far, and where it is headed (`projected` null: the week is over). */
-function WeekScoreSide({ name, now, projected, live, mirror = false }: { name: string; now: number; projected: number | null; live: number; mirror?: boolean }) {
-  const parts = [projected == null ? "final" : `proj ${pts(projected)}`, live ? `${live} live` : null].filter(Boolean);
+/** A side's score for the week: ESPN's so far, and where it is headed. */
+function WeekScoreSide({ name, now, facts, mirror = false }: { name: string; now: number; facts: string; mirror?: boolean }) {
   return (
     <div className={s.muSide} data-mirror={mirror}>
       <span className={dk.label}>{name}</span>
       <span className={s.muBig}>{pts(now)}</span>
-      <span className={dk.sub}>{parts.join(" · ")}</span>
+      <span className={dk.sub}>{facts}</span>
     </div>
   );
 }
@@ -268,34 +259,14 @@ function WeekBoard({
   }
   // Every bar is a share of the week's best counted total, on either side.
   const top = Math.max(1, ...summary.you.players.map((p) => p.counted), ...summary.opp.players.map((p) => p.counted));
-  const cats = source.format === "categories";
-  const dayName = (i: number) => {
-    const x = source.days[i];
-    return x ? sport.dayName(x) : "";
-  };
-  // Points the players add up to that aren't ESPN's score: a day with no lineup on record, or a stat correction.
-  const off = (side: WeekSide, espn: number) => !cats && Math.abs(side.counted - espn) >= 0.5;
+  const note = weekNote(summary, source, now, sport.dayName);
   return (
     <>
       <div className={s.mw}>
         <WeekList name={source.you.name} side={summary.you} top={top} who="you" playerDoor={playerDoor} />
         <WeekList name={source.opp.name} side={summary.opp} top={top} who="opp" playerDoor={playerDoor} />
       </div>
-      {summary.approximate.length || cats || off(summary.you, now.you) || off(summary.opp, now.opp) ? (
-        <div className={s.muNote}>
-          {[
-            cats ? "Your league scores categories: players are ranked by fantasy points." : null,
-            summary.approximate.length
-              ? `No lineup is on record for ${summary.approximate.map(dayName).join(", ")}, so who counted ${summary.approximate.length > 1 ? "those days" : "that day"} is approximate.`
-              : null,
-            off(summary.you, now.you) || off(summary.opp, now.opp)
-              ? `Players' counted points add up to ${pts(summary.you.counted)} and ${pts(summary.opp.counted)}; ESPN's score is ${pts(now.you)} to ${pts(now.opp)}.`
-              : null,
-          ]
-            .filter(Boolean)
-            .join(" ")}
-        </div>
-      ) : null}
+      {note ? <div className={s.muNote}>{note}</div> : null}
     </>
   );
 }
@@ -332,11 +303,6 @@ function WeekList({ name, side, top, who, playerDoor }: { name: string; side: We
 
 function WeekRow({ p, rank, top, playerDoor }: { p: WeekScorer; rank: number; top: number; playerDoor?: PlayerDoor }) {
   const played = p.games + p.benchGames > 0;
-  const meta = [
-    p.games ? `${p.games} ${p.games === 1 ? "game" : "games"}` : null,
-    p.benchGames ? `${p.benchGames} on bench` : null,
-    played ? null : "no games",
-  ].filter(Boolean);
   return (
     <div className={s.mwRow} data-played={played} data-gone={p.gone || undefined}>
       <span className={s.mwRank}>{played ? rank : ""}</span>
@@ -349,7 +315,7 @@ function WeekRow({ p, rank, top, playerDoor }: { p: WeekScorer; rank: number; to
           <span className={s.muMeta}>
             {p.team || "—"}
             {" · "}
-            {meta.join(" · ")}
+            {scorerFacts(p)}
             {p.live ? <span className={s.mwLive}>live</span> : null}
             {p.gone ? <span className={s.mwGone}>dropped</span> : null}
           </span>
@@ -368,21 +334,15 @@ function WeekRow({ p, rank, top, playerDoor }: { p: WeekScorer; rank: number; to
 }
 
 function ScoreSide({ name, side, kind, mirror = false }: { name: string; side: DuelDay["you"]; kind: DuelDay["kind"]; mirror?: boolean }) {
-  const main = kind === "future" ? side.projected : side.actual;
-  const parts = [
-    kind === "today" && side.projected != null ? `proj ${pts(side.projected)}` : null,
-    side.live ? `${side.live} live` : null,
-    side.done && kind === "today" ? `${side.done} final` : null,
-    side.toPlay ? `${side.toPlay} to play` : null,
-  ].filter(Boolean);
+  const { points, projected, facts } = daySide(side, kind);
   return (
     <div className={s.muSide} data-mirror={mirror}>
       <span className={dk.label}>{name}</span>
       <span className={s.muBig}>
-        {pts(main)}
-        {kind === "future" ? <span className={s.muBigSub}>proj</span> : null}
+        {pts(points)}
+        {projected ? <span className={s.muBigSub}>proj</span> : null}
       </span>
-      <span className={dk.sub}>{parts.join(" · ") || (kind === "past" ? "final" : " ")}</span>
+      <span className={dk.sub}>{facts || " "}</span>
     </div>
   );
 }
@@ -432,7 +392,8 @@ function Side({
   blank?: boolean;
   onPlayer?: (id: number) => void;
 }) {
-  const { weekly, box } = useSport();
+  const sport = useSport();
+  const { weekly, box } = sport;
   const columns = box.matchup;
   const gameTime = useGameTime();
   if (!side) {
@@ -448,26 +409,9 @@ function Side({
   const g = side.game;
   // Injury status is today's: on a day already played it would misdescribe the game.
   const health = past ? "ok" : healthOf(side.injury);
-  const status = !g
-    ? "none"
-    : g.out
-      ? "out"
-      : g.status === "live"
-        ? "live"
-        : g.status === "final"
-          ? g.fpts == null
-            ? "dnp"
-            : "final"
-          : "upcoming";
+  const status = gameState(g);
   // Its start says the day too where a lineup covers a week: a phone leaves his own team out to make room
   const dated = weekly && status === "upcoming";
-  const gameNote = !g
-    ? "no game"
-    : g.status === "live"
-      ? g.clock ?? "live"
-      : g.status === "final"
-        ? `final ${oppShort(g.opp)}`.trim()
-        : `${oppShort(g.opp)}${g.time ? `${dated ? " " : " · "}${gameTime(g.time, g.date ?? date)}` : ""}`;
   const name = (
     <span
       key="name"
@@ -503,7 +447,7 @@ function Side({
           </span>
           <span data-status={status} className={s.muGameNote}>
             {dated && !g?.opp?.startsWith("@") ? <span className={s.muVs}>vs </span> : null}
-            {gameNote}
+            {gameNote(g, sport, gameTime, date)}
           </span>
           {(g?.out && !past) || health === "out" ? <span className={`${s.inj}`}>OUT</span> : health === "dtd" ? <span className={`${s.inj} ${s.injSoft}`}>DTD</span> : null}
         </span>
@@ -567,17 +511,8 @@ function TotalRow({ md }: { md: DuelDay }) {
   );
 }
 
-function fmt(b: StatBar, v: number): string {
-  if (b.isRate) return v.toFixed(3).replace(/^0/, "");
-  if (b.headline) return pts(v);
-  return Number.isInteger(v) ? String(v) : v.toFixed(1);
-}
-
 /** One stat: your share from the left, theirs from the right; the longer side is winning. */
 function Bar({ bar }: { bar: StatBar }) {
-  const total = bar.you + bar.opp;
-  // Lower is better (turnovers): the bar shows the share of the *other* side's count.
-  const youShare = total <= 0 ? 0.5 : bar.lowerIsBetter ? bar.opp / total : bar.you / total;
   return (
     <div className={s.muBar} data-headline={bar.headline}>
       <span className={s.muBarLabel}>
@@ -586,15 +521,15 @@ function Bar({ bar }: { bar: StatBar }) {
         {bar.projected ? <span className={dk.sub}> proj</span> : null}
       </span>
       <span className={s.muBarValue} data-lead={bar.leader === "you"}>
-        {fmt(bar, bar.you)}
+        {barText(bar, bar.you)}
       </span>
       <span className={s.muTrack}>
-        <motion.span className={s.muFillYou} initial={false} animate={{ width: `${youShare * 100}%` }} transition={{ type: "spring", stiffness: 260, damping: 32 }} />
+        <motion.span className={s.muFillYou} initial={false} animate={{ width: `${barShare(bar) * 100}%` }} transition={{ type: "spring", stiffness: 260, damping: 32 }} />
         <span className={s.muFillOpp} />
         <span className={s.muMid} />
       </span>
       <span className={s.muBarValue} data-lead={bar.leader === "opp"} data-side="opp">
-        {fmt(bar, bar.opp)}
+        {barText(bar, bar.opp)}
       </span>
       <span className={s.muBarEdge} data-leader={bar.leader ?? "even"}>
         {bar.leader === "you" ? "you" : bar.leader === "opp" ? "them" : "even"}

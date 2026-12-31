@@ -9,6 +9,7 @@ import type { StreamLane } from "@cv/core/types/stream-lane";
 import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
 import { pts, shortName } from "@cv/core/desks/week/format";
+import { LANE_TAG } from "@cv/core/desks/week/say";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 
@@ -32,15 +33,6 @@ export interface LaneRowModel {
   /** Opens a day's player in the stats pane; one it doesn't know links to Scout. */
   playerDoor?: PlayerDoor;
 }
-
-const TAG: Record<LaneCell["state"], string> = {
-  made: "ADDED",
-  scheduled: "PICKING UP",
-  failed: "NOT MADE",
-  kept: "KEPT",
-  missed: "MISSED",
-  projected: "",
-};
 
 /** A lane's head: its spot, its summary and its controls. The first lane's carries the group's label. */
 export function LaneGroupRow({ model, first = true }: { model: LaneRowModel; first?: boolean }) {
@@ -155,7 +147,7 @@ export function LaneRow({
         const wide = focused && !narrow;
         const today = d.index === todayIndex;
         const title = cell
-          ? [cell.player.name, cell.state === "projected" ? "projected" : TAG[cell.state].toLowerCase(), note].filter(Boolean).join(" · ")
+          ? [cell.player.name, cell.state === "projected" ? "projected" : LANE_TAG[cell.state].toLowerCase(), note].filter(Boolean).join(" · ")
           : undefined;
         return (
           <Fragment key={d.date}>
@@ -182,7 +174,7 @@ export function LaneRow({
                   <span className={s.laneValue}>{cell.value != null && cell.value > 0 ? `+${pts(cell.value)}` : ""}</span>
                 ) : (
                   <span className={s.laneTag} data-state={cell.state}>
-                    {wide && note ? note : TAG[cell.state]}
+                    {wide && note ? note : LANE_TAG[cell.state]}
                   </span>
                 )
               ) : null}

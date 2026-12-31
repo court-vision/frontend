@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { AI_DESK, WEEK_DESK, deskHref } from "@cv/core/desks/desk/routes";
@@ -15,8 +15,9 @@ import { weekHref } from "@cv/core/lib/week-address";
 import type { OverviewItem, TeamOverview } from "@cv/core/types/team-overview";
 import { openPlayer } from "~/player";
 import { openOnSite } from "~/site";
-import { Btn, Card, Chip, Icon, Label, Rule, T } from "~/ui/bits";
+import { Btn, Card, Chip, Icon, Rule, SlotChip, T } from "~/ui/bits";
 import { MoveRows } from "~/ui/moves";
+import { Quiet, Section } from "~/ui/page";
 import { useTheme } from "~/ui/theme";
 import { Chance, STATE_TONE, Unread, syncSay } from "./Home";
 
@@ -105,20 +106,6 @@ function TeamPage({ team, model }: { team: TeamOverview; model: HomeModel }) {
   );
 }
 
-function Section({ title, aside, children }: { title: string; aside?: string | null; children: ReactNode }) {
-  return (
-    <View style={{ gap: 9 }}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingHorizontal: 2 }}>
-        <View accessible accessibilityRole="header"><Label>{title}</Label></View>
-        {aside ? <T size={12.5} ink="text3">{aside}</T> : null}
-      </View>
-      {children}
-    </View>
-  );
-}
-
-const Quiet = ({ children }: { children: ReactNode }) => <T size={14} ink="text2" style={{ paddingHorizontal: 2 }}>{children}</T>;
-
 function Score({ team }: { team: TeamOverview }) {
   const m = team.matchup;
   const score = scoreParts(team);
@@ -146,7 +133,6 @@ function Score({ team }: { team: TeamOverview }) {
 const partsSay = (parts: CountPart[], none: string) => parts.map((p) => `${p.n} ${p.word}`).join(" · ") || none;
 
 function DuelCard({ team, duel, loading }: { team: TeamOverview; duel: Duel; loading: boolean }) {
-  const { c } = useTheme();
   const sport = useSport();
   const gameTime = useGameTime();
   const { during } = sport.words;
@@ -176,9 +162,7 @@ function DuelCard({ team, duel, loading }: { team: TeamOverview; duel: Duel; loa
           <Rule />
           <View style={{ flexDirection: "row", alignItems: "center", minHeight: 42, paddingHorizontal: 14, gap: 8 }}>
             <Seat cell={r.you} value={cellValue(r.you, team.nba_date, gameTime)} />
-            <View style={{ minWidth: 38, alignItems: "center", paddingHorizontal: 5, paddingVertical: 3, borderRadius: 6 * c.round, borderWidth: 0.5, borderColor: c.slotLine, backgroundColor: c.slotBg }}>
-              <T size={10.5} face="monoMed" ink="slotInk">{r.slot}</T>
-            </View>
+            <SlotChip>{r.slot}</SlotChip>
             <Seat cell={r.opp} value={cellValue(r.opp, team.nba_date, gameTime)} right />
           </View>
         </View>

@@ -17,6 +17,7 @@ import { setDemo } from "~/demo";
 import { openOnSite } from "~/site";
 import { Btn, Card, Chip, Icon, Label, Rule, T } from "~/ui/bits";
 import { MoveRows } from "~/ui/moves";
+import { Note, Say } from "~/ui/page";
 import { alpha, mix, useTheme } from "~/ui/theme";
 
 export const STATE_TONE = { needs_you: "warn", your_call: "warn", set: "up", autopilot: "up", cant_read: "down" } as const;
@@ -91,29 +92,6 @@ export function HomeScreen({ model }: { model: HomeModel }) {
         </>
       )}
     </ScrollView>
-  );
-}
-
-function Note({ say, door, onPress }: { say: string; door: string; onPress: () => void }) {
-  const { c } = useTheme();
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 14, paddingRight: 6, paddingVertical: 6, borderRadius: 12 * c.round, backgroundColor: alpha(c.warn, 0.12) }}>
-      <T size={13} ink="text2" style={{ flex: 1 }}>{say}</T>
-      <Pressable accessibilityRole="button" onPress={onPress} hitSlop={6} style={{ paddingHorizontal: 8, minHeight: 32, justifyContent: "center" }}>
-        <T size={13} face="semi">{door}</T>
-      </Pressable>
-    </View>
-  );
-}
-
-function Say({ title, say, door, onPress, busy }: { title: string; say: string | null; door: string; onPress: () => void; busy?: boolean }) {
-  return (
-    <View style={{ alignItems: "center", gap: 10, paddingVertical: 72, paddingHorizontal: 20 }}>
-      <T size={19} face="semi" style={{ textAlign: "center" }}>{title}</T>
-      {say ? <T size={14.5} ink="text2" style={{ textAlign: "center", lineHeight: 21 }}>{say}</T> : null}
-      <View style={{ height: 4 }} />
-      <Btn primary busy={busy} onPress={onPress}>{door}</Btn>
-    </View>
   );
 }
 

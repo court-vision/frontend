@@ -76,3 +76,13 @@ export function Face({ id, name, size = 36 }: { id: number | null | undefined; n
 }
 
 export const Rule = () => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: useTheme().c.line2, opacity: 0.6 }} />;
+
+/** A lineup slot: "PG", "UT", "BE". */
+export function SlotChip({ children, ink = "slotInk", width = 38 }: { children: ReactNode; ink?: Ink; width?: number }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ minWidth: width, alignItems: "center", paddingHorizontal: 5, paddingVertical: 3, borderRadius: 6 * c.round, borderWidth: 0.5, borderColor: c.slotLine, backgroundColor: c.slotBg }}>
+      <T size={10.5} face="monoMed" ink={ink}>{children}</T>
+    </View>
+  );
+}

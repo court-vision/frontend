@@ -1,4 +1,4 @@
-# A sign-in through the system's sheet, the teams, a score that moves, the other tabs, and a start that stays signed in
+# A sign-in through the system's sheet, the teams, a score that moves, the week, the other tabs, and a start that stays signed in
 appId: dev.jlkendrick.vision
 ---
 - launchApp:
@@ -41,10 +41,25 @@ appId: dev.jlkendrick.vision
     timeout: 60000
 - takeScreenshot: 8-scout
 - tapOn: "Week"
+# Who is protected is a read of its own beside the week
 - extendedWaitUntil:
-    visible: "Open in the browser"
-    timeout: 30000
+    visible: "C, Nikola Joki.*protected.*"
+    timeout: 60000
 - takeScreenshot: 9-week
+- tapOn: "Matchup"
+- extendedWaitUntil:
+    visible: "Jalen Williams, .*"
+    timeout: 60000
+- takeScreenshot: 10-week-matchup
+- tapOn: "Market"
+- extendedWaitUntil:
+    visible: "Dyson Daniels, .*"
+    timeout: 60000
+- tapOn: "Dyson Daniels, .*"
+- extendedWaitUntil:
+    visible: "Make room · .*"
+    timeout: 60000
+- takeScreenshot: 11-week-market
 - tapOn: "Home"
 - extendedWaitUntil:
     visible: "Daniel Jenkins, .*"
@@ -58,11 +73,11 @@ appId: dev.jlkendrick.vision
     visible: "fan@example.com, .*"
     timeout: 30000
 - tapOn: "Paper and Ember"
-- takeScreenshot: 10-account
+- takeScreenshot: 12-account
 - tapOn: "Done"
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
     visible: "Paint Beasts: .*"
     timeout: 90000
-- takeScreenshot: 11-started-again
+- takeScreenshot: 13-started-again

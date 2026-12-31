@@ -21,16 +21,10 @@ import {
   useUpdateStreamLaneMutation,
 } from "@cv/core/hooks/useStreamLanes";
 import {
-  getPlayerLines,
-  getSamplePlayerLines,
   getSampleWeek,
   planStreamLane,
   postSampleActions,
-  postSampleDesk,
   postSampleLanePlan,
-  postSampleMarket,
-  postWeekDesk,
-  postWeekDeskMarket,
 } from "@cv/core/lib/generated/calls";
 import { useConnectionsQuery } from "@cv/core/hooks/useConnections";
 import { useDailyActionsQuery } from "@cv/core/hooks/useDailyActions";
@@ -50,23 +44,23 @@ import type { DeskTeam } from "@/components/desk/TeamSwitch";
 import type { BreakoutCandidateResp } from "@cv/core/types/breakout";
 import type { DailyActionsData } from "@cv/core/types/daily-actions";
 import type { PastWeek, WeekFinal } from "@cv/core/types/matchup";
-import type { PlayerLinesData } from "@cv/core/types/player-lines";
 import type { ScheduledPickupList } from "@cv/core/types/scheduled-pickup";
 import type { LaneNotify, StreamLaneList, StreamLanePlan, StreamLaneUpdateRequest } from "@cv/core/types/stream-lane";
-import type { StatWindow } from "@cv/core/lib/statWindow";
 import type { WeekDeskData } from "@cv/core/types/week-desk";
 import { useBreakoutStreamersQuery } from "@cv/core/hooks/useBreakoutStreamers";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import { begun, currentWeek, standing, type WeekPick } from "@cv/core/lib/season-weeks";
 import { weekAddress, withoutWeekAddress } from "@cv/core/lib/week-address";
-import { NO_PROTECTED, nothingStaged, type DeskIo } from "@cv/core/lib/week-desk-link";
+import { NO_PROTECTED, nothingStaged } from "@cv/core/lib/week-desk-link";
+import { marksOf } from "@cv/core/desks/week/marks";
+import { DEMO_KEY, DEMO_MARKET_IO, demoIo, demoLookIo, teamIo, teamMarketIo, type MarketIo } from "@cv/core/desks/week/io";
+import type { MarketMode } from "@cv/core/desks/week/market";
 import { useLineupWrites, useRosterWrites, type LineupWrites, type RosterWrites } from "@cv/core/desks/week/useTeamWrites";
 import { DEMO_TEAM, demoSend, useDemoWeek, useDemoWrites } from "@cv/core/desks/week/useDemoWeek";
-import { useWeekDesk, type WeekDesk } from "@cv/core/desks/week/useWeekDesk";
+import { deskStatus, useWeekDesk, type WeekDesk } from "@cv/core/desks/week/useWeekDesk";
 import { WeekTerminal } from "./WeekTerminal";
 import type { WeekView } from "./Chrome";
 import type { WeekPickerModel } from "./WeekPicker";
-import type { MarketMode } from "./Market";
 
 /** Where the desk's team stands: its week read, being read, or why it can't be. */
 export type TerminalStatus = "ready" | "loading" | "signed-out" | "no-team" | "error" | "empty";
@@ -89,7 +83,7 @@ export interface TodayActions {
 }
 
 /** Everything the Week desk needs from outside: its line to the server, the lists beside the week, and the writes. */
-export interface TerminalData extends RosterWrites {
+export interface TerminalData extends RosterWrites, MarketIo {
   demo: boolean;
   status: TerminalStatus;
   message: string | null;
@@ -98,11 +92,6 @@ export interface TerminalData extends RosterWrites {
   sport?: SportKey;
   /** The week and everything staged on it, worked out on the server. */
   desk: WeekDesk;
-  /** Where its market's answers are cached. */
-  marketKey: QueryKey;
-  /** Players' averages over a stat window, by nba.com id, and where they are cached. */
-  linesKey: QueryKey;
-  readLines: (nbaIds: readonly number[], window: StatWindow, signal: AbortSignal) => Promise<PlayerLinesData>;
   /** Changes with whatever the server reads of the team beside the week, so the desk draws again. */
   marks: string;
   lineup: LineupWrites;
@@ -232,14 +221,6 @@ const settled = (why: string) =>
     protectedIds: NO_PROTECTED,
   }) satisfies Partial<TerminalData>;
 
-/** Where a desk's first read stands, once there is a team to read. */
-function deskStatus(desk: WeekDesk): Pick<TerminalData, "status" | "message"> {
-  if (desk.loading) return { status: "loading", message: null };
-  if (desk.error) return { status: "error", message: userMessage(desk.error, "Couldn't load this week") };
-  if (!desk.data?.desk.source.days.length) return { status: "empty", message: null };
-  return { status: "ready", message: null };
-}
-
 /** The days of the week under way and its opponent, for the week picker. */
 const useCurrentWeek = (data: WeekDeskData | null) => {
   const source = data?.desk.source;
@@ -298,21 +279,6 @@ export function WeekPage({ demo, view, market }: { demo: SportKey | null; view?:
 // Demo: a made-up week on the server, which works it out after everything sent here
 // ---------------------------------------------------------------------------
 
-const DEMO_KEY: QueryKey = ["week-demo"];
-const DEMO_MARKET: QueryKey = [...DEMO_KEY, "market"];
-const DEMO_LINES: QueryKey = [...DEMO_KEY, "lines"];
-/** Everyone in the demo comes in one answer, whoever is asked for. */
-const readSampleLines: TerminalData["readLines"] = (_nbaIds, window, signal) =>
-  getSamplePlayerLines({ signal, query: { window } });
-
-/** The demo's desk: the week under way, or a finished one. The tray, the lanes and the terminal all send to it. */
-const demoIo = (period?: number): DeskIo => ({
-  key: [...DEMO_KEY, "desk", period ?? "now"],
-  changes: "never",
-  desk: (body, signal) =>
-    postSampleDesk({ signal, body: { ...body, period, sent: period ? [] : useDemoWeek.getState().sent } }, null),
-  market: (body, signal) => postSampleMarket({ signal, body: { ...body, sent: useDemoWeek.getState().sent } }, null),
-});
 const DEMO_NOW = demoIo();
 const NONE_AHEAD: WeekPickerModel["ahead"] = { weeks: [], error: null, onRetry: () => {} };
 
@@ -430,9 +396,7 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     ...deskStatus(desk),
     teamId: DEMO_TEAM.id,
     desk,
-    marketKey: DEMO_MARKET,
-    linesKey: DEMO_LINES,
-    readLines: readSampleLines,
+    ...DEMO_MARKET_IO,
     marks: String(sent.length),
     lineup: writes.lineup,
     ...writes.roster,
@@ -498,15 +462,7 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
 /** The demo of a sport whose leagues take no sends yet: a week to look at. */
 function DemoLook({ sport, view }: { sport: SportKey; view?: WeekView }) {
   const team = DEMO_TEAMS[sport];
-  const io = useMemo<DeskIo>(
-    () => ({
-      key: [...DEMO_KEY, "desk", sport],
-      changes: "never",
-      desk: (body, signal) => postSampleDesk({ signal, body: { ...body, sport } }, null),
-      market: async () => null,
-    }),
-    [sport]
-  );
+  const io = useMemo(() => demoLookIo(sport), [sport]);
   const desk = useWeekDesk(io);
   const block = sendBlock("sport_not_supported", team.id);
   return (
@@ -517,9 +473,7 @@ function DemoLook({ sport, view }: { sport: SportKey; view?: WeekView }) {
         teamId: team.id,
         sport,
         desk,
-        marketKey: DEMO_MARKET,
-        linesKey: DEMO_LINES,
-        readLines: readSampleLines,
+        ...DEMO_MARKET_IO,
         ...settled(block.why),
         ...undealt(block.why),
         teams: [team],
@@ -545,23 +499,6 @@ function DemoLook({ sport, view }: { sport: SportKey; view?: WeekView }) {
 
 const START_PROVIDER: AddStart = { step: "provider" };
 const LOADING = { status: "loading", message: null } as const;
-
-const deskKey = (teamId: number, pick?: WeekPick) =>
-  !pick
-    ? matchupKeys.desk(teamId)
-    : pick.kind === "past"
-      ? matchupKeys.pastDesk(teamId, pick.period)
-      : matchupKeys.aheadDesk(teamId, pick.period);
-
-/** A team's desk: the week under way, or another one, where nothing is live and no free agent is weighed. */
-const teamIo = (getToken: ReturnType<typeof useViewer>["getToken"], teamId: number, pick?: WeekPick): DeskIo => ({
-  key: deskKey(teamId, pick),
-  changes: !pick ? undefined : pick.kind === "past" ? "never" : "elsewhere",
-  desk: (body, signal) =>
-    postWeekDesk({ getToken, signal, path: { team_id: teamId }, body: { ...body, period: pick?.period } }, null),
-  market: async (body, signal) =>
-    pick ? null : postWeekDeskMarket({ getToken, signal, path: { team_id: teamId }, body }, null),
-});
 
 /**
  * A later week, in a terminal of its own: its own line to the server and its own lineup writes, so
@@ -680,6 +617,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const reads = isSignedIn === true && teamId != null;
   const io = useMemo(() => (reads ? teamIo(token, teamId) : null), [reads, token, teamId]);
   const desk = useWeekDesk(io);
+  const marketIo = useMemo(() => teamMarketIo(token, teamId ?? 0), [token, teamId]);
   const week = desk.data;
   const periods = week?.periods;
   const periodOf = useCallback((day: number) => periods?.[day] ?? null, [periods]);
@@ -753,15 +691,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     () => (deals && protectedPlayers.length ? new Set(protectedPlayers.map((p) => p.espn_id)) : NO_PROTECTED),
     [deals, protectedPlayers]
   );
-  const marks = useMemo(
-    () =>
-      JSON.stringify([
-        [...protectedIds],
-        pickups.pending.map((p) => p.id),
-        lanes.open.map((l) => [l.id, l.status, l.holder.player_id, l.projection?.as_of, l.events.length]),
-      ]),
-    [protectedIds, pickups, lanes]
-  );
+  const marks = useMemo(() => marksOf({ protectedIds, pickups, lanes }), [protectedIds, pickups, lanes]);
   const pickupCancel = useCancelPickupMutation(teamId ?? 0);
   const holds = useTeamHoldsQuery(deals ? teamId : null);
   // Dime's teams, read only for an account on the AI desk (the holds say whether this one is), so nobody
@@ -890,18 +820,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     teamId,
     sport: selected.sport.key,
     desk,
-    marketKey: matchupKeys.deskMarket(teamId ?? 0),
-    linesKey: matchupKeys.playerLines(teamId ?? 0),
-    readLines: useCallback(
-      (nbaIds, window, signal) =>
-        getPlayerLines({
-          getToken: token,
-          signal,
-          path: { team_id: teamId ?? 0 },
-          query: { window, nba_ids: [...nbaIds] },
-        }),
-      [token, teamId]
-    ),
+    ...marketIo,
     marks,
     lineup,
     ...roster,

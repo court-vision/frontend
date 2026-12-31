@@ -21,11 +21,12 @@ const EMPTY: ScheduledPickupList = { pending: [], recent: [] };
 /**
  * A team's scheduled pickups. While any is pending the list re-polls every
  * minute, and a pickup that settles as executed refreshes everything that
- * shows the roster: the executor changed it on ESPN.
+ * shows the roster: the executor changed it on ESPN. `seen` false: mounted behind
+ * another screen, where it keeps what it has and reads nothing.
  */
 export function useScheduledPickupsQuery(
   teamId: number | null,
-  opts: { enabled?: boolean } = {}
+  opts: { enabled?: boolean; seen?: boolean } = {}
 ): { data: ScheduledPickupList } {
   const { getToken, isSignedIn } = useViewer();
   const queryClient = useQueryClient();
@@ -33,6 +34,7 @@ export function useScheduledPickupsQuery(
     queryKey: pickupKeys.team(teamId!),
     queryFn: ({ signal }) => listPickups({ getToken, signal, path: { team_id: teamId! } }, EMPTY),
     enabled: (opts.enabled ?? true) && !!teamId && isSignedIn === true,
+    subscribed: opts.seen ?? true,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
     refetchInterval: (q) => ((q.state.data?.pending.length ?? 0) > 0 ? 60_000 : false),
