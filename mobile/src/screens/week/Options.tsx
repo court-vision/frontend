@@ -16,6 +16,7 @@ import type { DeskView, SourcePlayer, WeekGrid } from "@cv/core/types/week-desk"
 import { openPlayer } from "~/player";
 import { Bust, Face, Icon, SlotChip, T } from "~/ui/bits";
 import { MainButton } from "~/ui/main-button";
+import { Name } from "~/ui/name";
 import { SignInAgain } from "~/ui/sign-in-again";
 import { useTheme } from "~/ui/theme";
 import { Tray } from "~/ui/tray";
@@ -86,7 +87,7 @@ export function Options({ model, desk, grid, day, player, onClose, onMarket }: O
     if (plan) change(() => void deals.startLane(id, notify, plan).then((made) => made === "ok" && onClose()));
   };
 
-  const title = streaming ? LANE_SAY.title(p.name, lane.plan?.projection ?? null) : p.name;
+  const title = streaming ? LANE_SAY.title(p.name, lane.plan?.projection ?? null) : shortName(p.name);
   return (
     <Tray
       open={player != null}
@@ -161,7 +162,7 @@ function Who({ player: p, spot, day, today }: { player: SourcePlayer; spot: Spot
     <View accessible accessibilityRole="header" style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
       <View style={{ height: 62, justifyContent: "flex-end" }}><Bust id={p.nbaId} name={p.name} width={62} height={56} faded={spot?.state === "out"} /></View>
       <View style={{ flex: 1, gap: 2, paddingBottom: 9 }}>
-        <T size={21} face="display" lines={1} grows={1.15} fits={0.7}>{p.name}</T>
+        <Name of={p.name} size={21} face="display" grows={1.15} />
         <T size={13.5} ink="text2" lines={2} grows={1.2}>
           {[spot?.slot, p.team, today ? words.now : day].filter(Boolean).join(" · ")} {opp} <T size={13.5} face={ink === "text2" ? "sans" : "semi"} ink={ink} grows={1.2}>{at}</T>
           {spot?.doubt ? <T size={13.5} face="semi" ink="warn" grows={1.2}> {spot.doubt}</T> : null}
@@ -239,7 +240,7 @@ function Places({ places, more, onMore, spots, onPick }: { places: Place[]; more
             <SlotChip>{slotName(slot)}</SlotChip>
             {at ? <Face id={at.player!.nbaId} name={name} size={38} /> : null}
             <View style={{ flex: 1, gap: 2 }}>
-              <T size={16} face="semi" lines={1} grows={1.2}>{name}</T>
+              {at ? <Name of={at.player!} size={16} face="semi" grows={1.2} /> : <T size={16} face="semi" lines={1} grows={1.2}>{name}</T>}
               {plays ? <T size={13} ink="text2" lines={1} grows={1.2}>{plays}</T> : null}
             </View>
             <Gain of={target.gain} size={17} />
@@ -325,7 +326,7 @@ function LanePlan({ name, read: { plan, error: unread }, error, notify, onNotify
                   </View>
                   <Face id={d.player.nba_player_id} name={d.player.name} size={34} />
                   <View style={{ flex: 1, gap: 1 }}>
-                    <T size={15} face="semi" lines={1} grows={1.2}>{d.player.name}</T>
+                    <Name of={d.player.name} size={15} face="semi" grows={1.2} />
                     <T size={13} ink={d.switch ? "up" : "text2"} lines={1} grows={1.2}>{[tag === "PICK UP" ? "Pick up" : tag === "KEEP" ? "Keep" : null, d.player.team].filter(Boolean).join(" · ")}</T>
                   </View>
                   <T size={16} face="monoMed" ink={d.value > 0 ? "text" : "text3"} grows={1.15}>{d.value > 0 ? pts(d.value) : "–"}</T>

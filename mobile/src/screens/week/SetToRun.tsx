@@ -7,6 +7,7 @@ import { daySpan, holdDays, holdTag } from "@cv/core/lib/steering";
 import { laneNote } from "@cv/core/lib/week-desk";
 import type { DeskView, WeekGrid } from "@cv/core/types/week-desk";
 import { Card, Face, Rule, SlotChip, T } from "~/ui/bits";
+import { Name } from "~/ui/name";
 import { Section } from "~/ui/page";
 import type { Beside } from "./model";
 
@@ -76,7 +77,7 @@ function RunRow({ chip, nbaId, name, say, end, bad }: { chip: string; nbaId: num
       <SlotChip>{chip}</SlotChip>
       <Face id={nbaId} name={name} size={32} />
       <View style={{ flex: 1, gap: 2 }}>
-        <T size={14.5} face="medium" lines={1}>{name}</T>
+        <Name of={name} size={14.5} face="medium" />
         <T size={12} ink="text3" lines={2}>{say}</T>
       </View>
       {end ? <T size={11} face="monoMed" ink={bad ? "down" : "accent"}>{end}</T> : null}
