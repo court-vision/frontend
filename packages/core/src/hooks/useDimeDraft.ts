@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@cv/core/platform/auth";
 
+import { apiFault } from "@cv/core/lib/api-error";
 import { askDime, getDime, openChat, setSeat } from "@cv/core/lib/generated/calls";
 import { shouldPoll } from "@cv/core/lib/draft-dime";
 import { draftKeys } from "@cv/core/hooks/useDrafts";
@@ -18,7 +19,8 @@ export const dimeDraftKey = (userId: string | null | undefined, sessionId: numbe
  * seat drafts a pick at a time, so the view is read every 2.5 seconds while either
  * runs, behind another tab too (the user may be looking at ESPN's room), and
  * left alone otherwise (the room asks when the draft moves). The GET never refuses for a server or user without Dime, so a
- * failure here is a real one and stays quiet: the room just shows no Dime.
+ * failure here is a real one and stays quiet: the room just shows no Dime. When it was the first read and the API's fault, it
+ * reads again: until it has, nobody drafts from a seat that Dime holds.
  */
 export function useDimeDraftQuery(sessionId: number | null, enabled: boolean) {
   const { getToken, isSignedIn, userId } = useAuth();
@@ -27,7 +29,7 @@ export function useDimeDraftQuery(sessionId: number | null, enabled: boolean) {
     queryFn: ({ signal }) => getDime({ getToken, signal, path: { session_id: sessionId! } }),
     enabled: enabled && !!sessionId && isSignedIn === true,
     staleTime: 15_000,
-    refetchInterval: (query) => (shouldPoll(query.state.data) ? 2_500 : false),
+    refetchInterval: (query) => (shouldPoll(query.state.data) ? 2_500 : !query.state.data && apiFault(query.state.error) ? 5_000 : false),
     refetchIntervalInBackground: true,
     retry: false,
     meta: { toast: false },

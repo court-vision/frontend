@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@cv/core/platform/auth";
 import { toast } from "@cv/core/platform/toast";
 
+import { apiFault } from "@cv/core/lib/api-error";
 import {
   addDraftPick,
   advanceMockDraft,
@@ -64,6 +65,12 @@ export function useDraftSessionsQuery() {
   });
 }
 
+/**
+ * A room under way is read again when the API failed (a deploy cuts a read now and then): nothing else
+ * reads it until the next pick, and Dime may hold the seat with nobody there to press Refresh.
+ */
+const againOnFault = (failures: number, error: Error) => failures < 2 && apiFault(error);
+
 export function useDraftSessionQuery(sessionId: number | null) {
   const { getToken, isSignedIn } = useAuth();
 
@@ -72,6 +79,7 @@ export function useDraftSessionQuery(sessionId: number | null) {
     queryFn: () => getDraftSession({ getToken, path: { session_id: sessionId! } }),
     enabled: !!sessionId && isSignedIn === true,
     staleTime: 1000 * 30,
+    retry: againOnFault,
   });
 }
 
@@ -103,6 +111,7 @@ export function useDraftBoardQuery(sessionId: number | null) {
       previousQuery?.queryKey[2] === sessionId ? previous : undefined,
     enabled: !!sessionId && isSignedIn === true,
     staleTime: 1000 * 30,
+    retry: againOnFault,
   });
 }
 
@@ -262,6 +271,10 @@ export function useDraftPickMutation(sessionId: number, opts: { silent?: boolean
     // it treats as success) and reports them in the sync chip, so it opts out
     // of the global mutation-error toast.
     meta: opts.silent ? { toast: false } : undefined,
+    // It also sends a pick again that the API failed to take: nobody presses anything for it, a pick left
+    // out stays out until a resync, and one that did arrive is only refused as a duplicate
+    retry: (failures, error) => !!opts.silent && againOnFault(failures, error),
+    retryDelay: 1_000,
 
     onMutate: async (pick) => {
       const boardKey = draftKeys.board(sessionId, boardSource, playoffWeight);

@@ -23,6 +23,7 @@ import {
   seatPicks,
   seatReason,
   shouldPoll,
+  upToDate,
 } from "@cv/core/lib/draft-dime";
 import type { DimeDraftNote, DimeDraftRoom, DraftSession } from "@cv/core/types/draft";
 
@@ -154,6 +155,27 @@ describe("asking for Dime's pick", () => {
     expect(pickToAsk(room({ seat: { state: "drafting", reason: null, live: true, espn: false } }), session())).toBeNull();
     // A seat whose loop died doesn't hold it
     expect(pickToAsk(room({ seat: { state: "drafting", reason: null, live: false, espn: false } }), session())).toBe(10);
+  });
+});
+
+describe("whether the session has every pick ESPN made", () => {
+  const picks = (...rows: Array<[number, string | null]>) =>
+    ({ picks: rows.map(([overall_pick, created_at]) => ({ overall_pick, created_at })) }) as unknown as DraftSession;
+  const at = "2026-12-31T12:00:00Z";
+  const sync = (front: number | null, reconciled: "none" | "pending" | "ok" | "failed" = "ok") => ({ front, reconciled });
+
+  test("not while the sync has work left, or a pick isn't read back yet", () => {
+    expect(upToDate(sync(3), [], picks([1, at], [2, at]))).toBe(true);
+    expect(upToDate(sync(3), [{ kind: "undo", pickNumber: 2 }], picks([1, at], [2, at]))).toBe(false);
+    expect(upToDate(sync(3), [], picks([1, at], [2, null]))).toBe(false);
+    expect(upToDate(sync(null, "pending"), [], picks([1, at]))).toBe(false);
+  });
+
+  test("not while the last one is missing", () => {
+    expect(upToDate(sync(3), [], picks([1, at]))).toBe(false);
+    expect(upToDate(sync(1), [], picks())).toBe(true);
+    // The room hasn't heard of ESPN yet: there is nothing to miss
+    expect(upToDate(sync(null, "none"), [], picks())).toBe(true);
   });
 });
 

@@ -3,7 +3,7 @@
  * is about when it holds back, and the rest about never letting ESPN's clock run out.
  */
 import { describe, expect, test } from "bun:test";
-import { afterSend, freshMemory, lastCall, MAX_SENDS, RETRY_MS, seatMove, seatTrouble, type SeatView } from "@cv/core/lib/draft-seat";
+import { afterSend, askAgain, freshMemory, lastCall, lastWord, MAX_SENDS, RETRY_MS, seatMove, seatTrouble, type SeatView } from "@cv/core/lib/draft-seat";
 import { initialState, type SyncEffect, type SyncState } from "@cv/core/lib/espn-draft/sync-state";
 import type { DimeDraftNote, DimeDraftRoom, DraftBoardResult, DraftBoardRow, DraftSession } from "@cv/core/types/draft";
 
@@ -86,6 +86,27 @@ describe("holding back while there is time", () => {
     expect(seatMove(view({ board: null }), at(1)).kind).toBe("wait");
   });
 
+  test("waits while the session lacks the last pick ESPN made: another tab recorded it, and this one's row was taken back", () => {
+    // Pick 9 was the user's own a moment ago; without it in the session, its player looks free
+    const behind = view({ sync: espn({ front: 10 }), session: session({ picks: [pick(2, { overall_pick: 8 })] }) });
+    expect(seatMove(behind, at(1))).toEqual({ kind: "wait", until: LAST });
+    expect(sent(seatMove({ ...behind, session: session({ picks: [pick(2, { overall_pick: 8 }), pick(1, { overall_pick: 9 })] }) }, at(1)))).toEqual([4, "dime"]);
+    // The first pick of the draft has none before it
+    expect(sent(seatMove(view({ sync: espn({ front: 1 }) }), at(1)))).toEqual([4, "dime"]);
+    // Never read again: near the end he goes all the same
+    expect(sent(seatMove(behind, LAST))).toEqual([4, "dime"]);
+  });
+
+  test("a server that doesn't say whose seat it is: asks again, and by the last word still has time to send", () => {
+    const waiting = askAgain(freshMemory(), START, at(5));
+    expect(seatMove(view({ memory: waiting }), at(4))).toEqual({ kind: "wait", until: at(5) });
+    expect(sent(seatMove(view({ memory: waiting }), at(5)))).toEqual([4, "dime"]);
+    // It keeps what the turn has tried
+    const once = afterSend(freshMemory(), START, 104, at(0), { outcome: "timeout" }, at(10));
+    expect(askAgain(once, START, at(12)).turn).toEqual({ ...once.turn!, notBefore: at(12) });
+    expect(lastWord({ teamId: ME, msRemaining: CLOCK, at: START })).toBe(at(52));
+  });
+
   test("waits for Dime while it is choosing, and takes the board's call once it won't", () => {
     expect(seatMove(view({ room: dime([]), choosing: true }), at(1))).toEqual({ kind: "wait", until: LAST });
     expect(sent(seatMove(view({ room: dime([]) }), at(1)))).toEqual([2, "board"]);
@@ -133,9 +154,9 @@ describe("after a send", () => {
   const next = (memory: ReturnType<typeof freshMemory>, seconds: number) => sent(seatMove(view({ memory }), at(seconds)));
 
   test("a player ESPN refuses is passed over at once", () => {
-    const refused = afterSend(freshMemory(), START, 104, { outcome: "failed", reason: "espn-error", detail: "Invalid Selection." }, at(1));
+    const refused = afterSend(freshMemory(), START, 104, at(1), { outcome: "failed", reason: "espn-error", detail: "Invalid Selection." }, at(1));
     expect(next(refused, 1)).toEqual([2, "board"]);
-    const taken = afterSend(freshMemory(), START, 104, { outcome: "failed", reason: "taken", detail: null }, at(1));
+    const taken = afterSend(freshMemory(), START, 104, at(1), { outcome: "failed", reason: "taken", detail: null }, at(1));
     expect(next(taken, 1)).toEqual([2, "board"]);
   });
 
@@ -145,21 +166,41 @@ describe("after a send", () => {
       { outcome: "failed", reason: "no-socket", detail: null },
       { outcome: "refused", reason: "not-on-clock" },
     ] as const) {
-      const memory = afterSend(freshMemory(), START, 104, result, at(1));
+      const memory = afterSend(freshMemory(), START, 104, at(1), result, at(1));
       expect(seatMove(view({ memory }), at(1))).toEqual({ kind: "wait", until: at(1) + RETRY_MS });
       expect(next(memory, 3)).toEqual([4, "dime"]);
     }
   });
 
-  test("no answer: the same player once more, then somebody else", () => {
-    const once = afterSend(freshMemory(), START, 104, { outcome: "timeout" }, at(11));
-    expect(next(once, 11)).toEqual([4, "dime"]);
-    expect(next(afterSend(once, START, 104, { outcome: "timeout" }, at(21)), 21)).toEqual([2, "board"]);
+  test("no answer about him while ESPN talks: the same player once more, then somebody else", () => {
+    const heard = (memory: ReturnType<typeof freshMemory>, seconds: number) =>
+      sent(seatMove(view({ memory, sync: espn({ lastFrameAt: at(seconds - 1) }) }), at(seconds)));
+    const once = afterSend(freshMemory(), START, 104, at(1), { outcome: "timeout" }, at(11));
+    expect(heard(once, 11)).toEqual([4, "dime"]);
+    const twice = afterSend(once, START, 104, at(11), { outcome: "timeout" }, at(21));
+    expect(heard(twice, 21)).toEqual([2, "board"]);
+    // Nor does it come back to him once somebody else went
+    const other = afterSend(twice, START, 102, at(21), { outcome: "timeout" }, at(31));
+    expect(heard(other, 31)).toEqual([2, "board"]);
+    expect(other.passed.has(104)).toBe(true);
+  });
+
+  test("ESPN silent since a send may have him already: nobody but him goes, or it would be the user's next pick", () => {
+    const quiet = (memory: ReturnType<typeof freshMemory>, now: number, notes = [chose(4)]) =>
+      seatMove(view({ memory, room: dime(notes), sync: espn({ lastFrameAt: at(0) }) }), now);
+    const once = afterSend(freshMemory(), START, 102, at(1), { outcome: "timeout" }, at(11));
+    // Dime has chosen since the board's call went: he waits for ESPN's word on that one
+    expect(sent(quiet(once, at(11)))).toEqual([2, "board"]);
+    const twice = afterSend(once, START, 102, at(11), { outcome: "timeout" }, at(21));
+    expect(quiet(twice, at(21))).toEqual({ kind: "wait", until: LAST });
+    expect(sent(quiet(twice, LAST))).toEqual([2, "board"]);
+    // A word between the two sends says nothing of the second
+    expect(seatMove(view({ memory: twice, sync: espn({ lastFrameAt: at(5) }) }), at(21)).kind).toBe("wait");
   });
 
   test("a turn has only so many sends, and the next one starts over", () => {
     let memory = freshMemory();
-    for (let i = 0; i < MAX_SENDS; i++) memory = afterSend(memory, START, 104, { outcome: "failed", reason: "no-socket", detail: null }, at(0) - RETRY_MS);
+    for (let i = 0; i < MAX_SENDS; i++) memory = afterSend(memory, START, 104, at(0), { outcome: "failed", reason: "no-socket", detail: null }, at(0) - RETRY_MS);
     expect(next(memory, 1)).toBe("stuck");
     const later = view({ memory, sync: espn({ onClock: { teamId: ME, msRemaining: CLOCK, at: at(200) } }) });
     expect(sent(seatMove(later, at(200)))).toEqual([4, "dime"]);

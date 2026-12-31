@@ -16,6 +16,7 @@
  * nothing: each message the user sends is a turn on the AI desk's budget.
  */
 import { prose } from "@cv/core/lib/ai-prose";
+import type { SyncEffect, SyncState } from "@cv/core/lib/espn-draft/sync-state";
 import type { DimeDraftNote, DimeDraftRoom, DraftSession } from "@cv/core/types/draft";
 
 /** What a recap note read of the user's seat. */
@@ -88,6 +89,17 @@ export function draftedIds(session: Pick<DraftSession, "picks">): Set<number> {
  */
 export function settled(session: Pick<DraftSession, "picks">): boolean {
   return session.picks.every((p) => p.created_at !== null);
+}
+
+/**
+ * Whether the session has every pick the room has heard of from ESPN. No work left in the sync doesn't
+ * say so: when another tab records a pick first, this one's own row is taken back until the session is
+ * read again. So the last pick ESPN made has to be in it too.
+ */
+export function upToDate(sync: Pick<SyncState, "reconciled" | "front">, queued: readonly SyncEffect[], session: Pick<DraftSession, "picks">): boolean {
+  if (queued.length > 0 || sync.reconciled === "pending" || !settled(session)) return false;
+  const last = (sync.front ?? 1) - 1;
+  return last < 1 || session.picks.some((p) => p.overall_pick === last);
 }
 
 /**

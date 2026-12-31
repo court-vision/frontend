@@ -30,6 +30,7 @@ import {
   seatBusy,
   seatPicks,
   seatReason,
+  upToDate,
   type DimePick,
 } from "@cv/core/lib/draft-dime";
 import type { DimeDraftNote, DimeDraftNoteKind, DimeDraftRoom, DraftSession } from "@cv/core/types/draft";
@@ -62,8 +63,8 @@ export interface RoomDime {
   settingSeat: boolean;
   /** The user has asked for the seat back, and the server hasn't answered yet. */
   leaving: boolean;
-  /** Reads the seat of an ESPN draft again: false once it isn't Dime's. A read that fails says nothing against it. */
-  stillHeld: () => Promise<boolean>;
+  /** Reads the seat of an ESPN draft again: false once it isn't Dime's, null when the read failed and says nothing. */
+  stillHeld: () => Promise<boolean | null>;
 }
 
 export function useRoomDime(model: RoomModel, session: DraftSession): RoomDime {
@@ -120,7 +121,9 @@ export function useRoomDime(model: RoomModel, session: DraftSession): RoomDime {
   const asked = useRef(new Map<string, number>());
   const espn = model.sync?.state;
   const onEspnClock = espn?.onClock != null && espn.onClock.teamId === espn.myTeamId;
-  const due = pickToAsk(room, session, drafted, onEspnClock);
+  // Before the room has the picks ESPN made, the session's next pick may be one that is made already
+  const current = !espn || upToDate(espn, model.sync?.queued ?? [], session);
+  const due = current ? pickToAsk(room, session, drafted, onEspnClock) : null;
   // The note it replaces, for a retake: "-" when there is none yet
   const held = due != null ? (noteForPick(room?.notes ?? [], due)?.id ?? "-") : null;
   const dueKey = due != null ? `${session.id}:${due}:${held}` : null;
@@ -134,12 +137,11 @@ export function useRoomDime(model: RoomModel, session: DraftSession): RoomDime {
   }, [dueKey, asks, askM.isPending, ask]);
   const choosingNow = askM.isPending && askM.variables === "pick";
   const pick = useMemo(() => dimePickFor(room, session, drafted), [room, session, drafted]);
-  const stillHeld = useLatestCallback(() =>
-    query.refetch().then(
-      (read) => read.isError || holdsEspnSeat(read.data),
-      () => true
-    )
-  );
+  const stillHeld = useLatestCallback(async () => {
+    const asked = Date.now();
+    const read = await query.refetch();
+    return read.isError || read.dataUpdatedAt < asked ? null : holdsEspnSeat(read.data);
+  });
 
   return {
     room,
