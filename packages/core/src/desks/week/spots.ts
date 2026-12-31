@@ -32,7 +32,7 @@ export interface Spot {
   line: StatLine | null;
   /** His points, or the projection before his game. */
   points: number | null;
-  /** What he is expected to have once his game is over, until it is. */
+  /** What he is expected to end his game with. The answer says it before the game, and not yet while it is on. */
   finish: number | null;
   /** "DTD", on a day still to play. */
   doubt: string | null;
@@ -78,12 +78,10 @@ function ofSeat({ key, slot, group }: SlotRowDef, seat: Seat | null, past: boole
   };
 }
 
-/** Your lineup of a day, spot by spot. Only the day's matchup, `duel`, knows what a game that is on is heading for. */
-export function yourSpots({ days, lineups }: Pick<WeekGrid, "days" | "lineups">, day: number, duel?: DuelDay | null): Spot[] {
+/** Your lineup of a day, spot by spot. */
+export function yourSpots({ days, lineups }: Pick<WeekGrid, "days" | "lineups">, day: number): Spot[] {
   const past = days[day]?.kind === "past";
-  const heading = new Map(duel?.rows.map((r) => [r.you?.id, r.you?.finishFpts]));
-  const spots = lineups.slots.map((def, i) => ofSeat(def, lineups.seats[day]?.[i] ?? null, past, days[day]?.date ?? null));
-  return named(spots.map((s) => ({ ...s, finish: heading.get(s.player?.id) ?? s.finish })));
+  return named(lineups.slots.map((def, i) => ofSeat(def, lineups.seats[day]?.[i] ?? null, past, days[day]?.date ?? null)));
 }
 
 function ofFighter(row: DuelDay["rows"][number], p: Fighter | null, past: boolean, date: string | null): Bare {
@@ -101,7 +99,7 @@ function ofFighter(row: DuelDay["rows"][number], p: Fighter | null, past: boolea
     date: p.game?.date ?? date,
     line: p.game?.line ?? null,
     points: p.fpts,
-    finish: state === "upcoming" ? p.fpts : (p.finishFpts ?? null),
+    finish: state === "upcoming" ? p.fpts : null,
     doubt: doubtOf(p.injury, past),
     staged: p.staged || p.incoming || p.shifted,
     leaving: p.outgoing,

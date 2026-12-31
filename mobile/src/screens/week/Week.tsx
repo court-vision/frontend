@@ -98,6 +98,11 @@ function Body({ model }: { model: WeekModel }) {
   const closeMarket = useCallback(() => setMarket((m) => ({ ...m, open: false })), []);
 
   const theirName = desk?.source.opp.name || weeks?.choices.find((w) => w.period === weeks.picked?.period)?.opp || null;
+  // A week with nobody across from you has only your roster
+  const alone = desk != null && !theirName;
+  useEffect(() => {
+    if (alone) seam.go(0);
+  }, [alone, seam]);
   const [yours, theirs] = scoresOf(model, grid);
   const top = <Top model={model} desk={desk} grid={grid} seam={seam} day={day} onDay={setDay} />;
   const band = team ? <Band seam={seam} you={{ name: team.name, ...yours }} opp={theirName && desk ? { name: theirName, ...theirs } : null} onTeam={teams.length > 1 ? () => setPicking(true) : undefined} /> : null;

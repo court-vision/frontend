@@ -66,11 +66,11 @@ export function Game({ spot, ground, size = 11, right }: { spot: Spot; ground: G
   );
 }
 
-/** In the matchup it says what he is heading for, and the game's clock or its start. */
+/** In the matchup it says what he is expected to score, or whom he plays, and the game's clock or its start. */
 function Heading({ spot, ground, right }: { spot: Spot; ground: Ground; right?: boolean }) {
   const { at, opp } = spotSay(spot, useGameTime());
   const loud = spot.state === "live" ? ground.live : spot.state === "out" ? ground.out : null;
-  const first = spot.finish != null ? `proj ${pts(spot.finish)}` : spot.state === "final" ? opp : "";
+  const first = spot.finish != null ? `proj ${pts(spot.finish)}` : opp;
   return (
     <T size={11} lines={1} grows={1.05} fits={0.82} style={{ color: ground.ink2, textAlign: right ? "right" : "left" }}>
       {spot.doubt && spot.state === "upcoming" ? <T size={11} face="semi" grows={1.05} ink="warn">{spot.doubt} </T> : null}
@@ -144,7 +144,7 @@ function Who({ spot, ground, k, right, mark }: { spot: Spot; ground: Ground; k: 
   );
 }
 
-/** Under his name: whom he plays and how that stands beside his stats, and in the `middle` what he is heading for. */
+/** Under his name: whom he plays and how that stands beside his stats, and in the `middle` what he is expected to score. */
 function Under({ spot, ground, k, right, middle }: { spot: Spot | null; ground: Ground; k: number; right?: boolean; middle?: boolean }) {
   const { box } = useSport();
   if (!spot?.player) return null;
