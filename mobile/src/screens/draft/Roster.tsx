@@ -3,7 +3,6 @@ import { Pressable, ScrollView, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { signed } from "@cv/core/desks/draft/format";
 import { catSay, startersTotal, valueSay, type CatColumn, type RosterMan, type RosterSpot } from "@cv/core/desks/draft/tables";
-import { listNames, type PrintedName } from "@cv/core/lib/names";
 import { T } from "~/ui/bits";
 import { useGrounds } from "~/ui/theme";
 import { Gain, Heads, Line, Nobody, ROW, SUM, Value, Who, catNums, layOut, type Lay, type Num } from "./cells";
@@ -49,8 +48,7 @@ export function Roster({ spots, cats, ranks, gained, over, seam, slide, onMan, b
   const bench = spots.filter((s) => s.bench);
   const total = over ? gained : cats.length ? null : valueSay(startersTotal(spots));
   const some = spots.some((s) => s.man);
-  const names = useMemo(() => new Map(listNames(spots.map((s) => s.man?.name ?? "")).map((print, i) => [spots[i]!.key, print])), [spots]);
-  const list = (of: readonly RosterSpot[]) => of.map((spot) => <Spot key={spot.key} spot={spot} print={names.get(spot.key)!} lay={lay} cats={cats} over={over} slide={slide} onMan={onMan} />);
+  const list = (of: readonly RosterSpot[]) => of.map((spot) => <Spot key={spot.key} spot={spot} lay={lay} cats={cats} over={over} slide={slide} onMan={onMan} />);
   const sum = cats.length && !over ? "Your rank" : "Total";
   // Your place in a category stands under its name; what the draft gained you, at the end
   const said = cats.length && ranks ? cats.map((col) => `${col.label} ${ranks.get(col.key) ?? "none yet"}`).join(", ") : total;
@@ -85,7 +83,7 @@ export function Roster({ spots, cats, ranks, gained, over, seam, slide, onMan, b
   );
 }
 
-const Spot = memo(function Spot({ spot, print, lay, cats, over, slide, onMan }: { spot: RosterSpot; print: PrintedName; lay: Lay; cats: readonly CatColumn[]; over: boolean; slide: Slide; onMan: (man: RosterMan) => void }) {
+const Spot = memo(function Spot({ spot, lay, cats, over, slide, onMan }: { spot: RosterSpot; lay: Lay; cats: readonly CatColumn[]; over: boolean; slide: Slide; onMan: (man: RosterMan) => void }) {
   const { page, you } = useGrounds();
   const { man, slot, bench, trying } = spot;
   const pick = man?.pick != null ? `#${man.pick}` : null;
@@ -114,7 +112,7 @@ const Spot = memo(function Spot({ spot, print, lay, cats, over, slide, onMan }: 
         high={ROW - 1}
         bg={page.bg}
         trail={slide.trail}
-        who={<Who lay={lay} slot={slot} soft={bench} on={trying} id={man.id} name={man.name} print={print} sub={sub} ground={page} />}
+        who={<Who lay={lay} slot={slot} soft={bench} on={trying} id={man.id} name={man.name} sub={sub} ground={page} />}
         num={(n) => <Gain n={n} tone={ink(n)}>{value(n)}</Gain>}
       />
       {trying ? <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 3, backgroundColor: you.bg }} /> : null}

@@ -1,15 +1,16 @@
 import { useEffect, useRef } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useAuth } from "@cv/core/platform/auth";
 import { toast } from "@cv/core/platform/toast";
 
 import { apiFault } from "@cv/core/lib/api-error";
 import { askDime, getDime, openChat, setSeat } from "@cv/core/lib/generated/calls";
-import { roomSignature, shouldPoll } from "@cv/core/lib/draft-dime";
+import { holdsEspnSeat, roomSignature, shouldPoll } from "@cv/core/lib/draft-dime";
 import { draftKeys } from "@cv/core/hooks/useDrafts";
 import { aiKeys, aiMessage } from "@cv/core/hooks/useAi";
+import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import type { AiConversation } from "@cv/core/types/ai";
-import type { DimeDraftNote, DimeDraftNoteKind, DimeDraftRoom } from "@cv/core/types/draft";
+import type { DimeDraftNote, DimeDraftNoteKind, DimeDraftRoom, DraftSession } from "@cv/core/types/draft";
 
 /** Keyed by the Clerk user too: another account on the same page never sees the last one's notes. */
 export const dimeDraftKey = (userId: string | null | undefined, sessionId: number) =>
@@ -100,6 +101,24 @@ export function useReadAsDimePicks(sessionId: number, room: DimeDraftRoom | null
     }
     seen.current = signature;
   }, [signature, sessionId, queryClient]);
+}
+
+/**
+ * Whether Dime can hold the seat follows the room's seat, shape, link and state, and which picks
+ * Dime made on ESPN follow the user's: its view is read again when one of them changes (the view
+ * doesn't poll while nothing runs). A change during the first read counts too, once that is in: ESPN's
+ * room often gives this one its draft order in that very second.
+ */
+export function useReadDimeAsRoomChanges({ data, refetch }: Pick<UseQueryResult<DimeDraftRoom>, "data" | "refetch">, session: DraftSession) {
+  const mine = data?.available && holdsEspnSeat(data) ? session.picks.filter((p) => p.by_me && p.created_at !== null).length : 0;
+  const shape = [session.my_slot, session.status, session.espn_league_id, session.pick_order.length, session.rounds, session.draft_type, mine].join(":");
+  const seen = useRef<string | null>(null);
+  const read = useLatestCallback(() => void refetch());
+  useEffect(() => {
+    if (seen.current !== null && (seen.current === shape || !data)) return;
+    if (seen.current !== null) read();
+    seen.current = shape;
+  }, [shape, data, read]);
 }
 
 /** Gives Dime the user's seat or takes it back, and says what comes of it. */

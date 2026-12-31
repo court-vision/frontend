@@ -4,7 +4,8 @@ import { router, type Href } from "expo-router";
 import { ImpactFeedbackStyle, NotificationFeedbackType, impactAsync, notificationAsync } from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SportProvider } from "@cv/core/desks/desk/useSport";
-import { roomTitle, shortName } from "@cv/core/desks/draft/format";
+import { roomTitle } from "@cv/core/desks/draft/format";
+import { printedName } from "@cv/core/lib/names";
 import type { RoomModel } from "@cv/core/desks/draft/model";
 import { catColumns, isMyTurn, rosterSpots, type RosterMan } from "@cv/core/desks/draft/tables";
 import { useRoomPlay, type RoomPlay } from "@cv/core/desks/draft/useRoomPlay";
@@ -111,9 +112,11 @@ function Play({ model, session: whole }: { model: RoomModel; session: DraftSessi
   };
 
   // ---- drafting ----
-  const [asking, setAsking] = useState(false);
+  /** This phone has to sign in again before it may: asked in the player's tray, or in one of its own. */
+  const [asking, setAsking] = useState<"player" | "room" | null>(null);
+  const signedIn = () => setAsking(null);
   const take = async (row: DraftBoardRow) => {
-    if (!mayMove) return setAsking(true);
+    if (!mayMove) return setAsking(tray?.open ? "player" : "room");
     const done = await play.draft(row);
     shut();
     if (!done) return;
@@ -128,7 +131,7 @@ function Play({ model, session: whole }: { model: RoomModel; session: DraftSessi
     if (!row || over) return null;
     if (play.dime.holds) return { say: "Dime has your seat", press: null };
     if (play.follows) return { say: mine ? "Draft him in ESPN's room on your computer" : `Your pick is in ${session.picks_until_my_turn ?? "a while"}`, press: null };
-    if (mine) return row.cap_blocked ? { say: `You have no room for another ${row.primary_position}`, press: null } : { say: `Draft ${shortName(row.name)}`, press: () => void take(row), busy: play.drafting };
+    if (mine) return row.cap_blocked ? { say: `You have no room for another ${row.primary_position}`, press: null } : { say: `Draft ${printedName(row.name).short}`, press: () => void take(row), busy: play.drafting };
     if (byHand) return { say: `Seat ${seat} took him`, press: () => void take(row), busy: play.drafting };
     const wait = session.picks_until_my_turn;
     return wait == null ? null : { say: wait === 1 ? "You're next" : `Your pick is in ${wait}`, press: null };
@@ -173,7 +176,7 @@ function Play({ model, session: whole }: { model: RoomModel; session: DraftSessi
         heads={<Seats size={wall.size} mine={wall.mySeat} width={width} onSeat={wall.mySeat == null && mayMove ? (my_slot) => void model.update({ my_slot }).catch(() => undefined) : undefined} />}
         onCell={onCell}
       />
-      <About play={play} session={session} mayMove={mayMove} onAsk={() => setAsking(true)} />
+      <About play={play} session={session} mayMove={mayMove} onAsk={() => setAsking("room")} />
       <Handles
         seam={seam}
         roster={{ title: "Your roster", say: `${have} of ${wall.rounds} drafted`, children: <><HandleWord mine number>{String(have)}</HandleWord><HandleWord mine>{`of ${wall.rounds}`}</HandleWord></> }}
@@ -209,6 +212,8 @@ function Play({ model, session: whole }: { model: RoomModel; session: DraftSessi
         seen={tray?.seen ?? null}
         open={tray?.open ?? false}
         onClose={shut}
+        onClosed={signedIn}
+        foot={asking === "player" ? <SignInAgain open={tray?.open ?? false} then={signedIn} /> : undefined}
         cats={cats}
         act={act}
         onTry={
@@ -221,8 +226,8 @@ function Play({ model, session: whole }: { model: RoomModel; session: DraftSessi
             : null
         }
       />
-      <Tray open={asking} onClose={() => setAsking(false)} label="Sign in again" head={<T size={18} face="semi">Draft from this phone</T>} foot={null}>
-        <View style={{ padding: 16 }}><SignInAgain open={asking} then={() => setAsking(false)} /></View>
+      <Tray open={asking === "room"} onClose={signedIn} label="Sign in again" head={<T size={18} face="semi">Draft from this phone</T>} foot={null}>
+        <View style={{ padding: 16 }}><SignInAgain open={asking === "room"} then={signedIn} /></View>
       </Tray>
     </Page>
   );
@@ -234,7 +239,7 @@ function About({ play, session, mayMove, onAsk }: { play: RoomPlay; session: Dra
   if (session.status !== "active") return null;
   const change = (on: boolean) => () => (mayMove ? dime.set(on) : onAsk());
   if (dime.holds) {
-    return <Strip title={`Dime has your seat${dime.next ? `, ${shortName(dime.next)} next` : ""}`} say={follows ? "Keep the ESPN room open on your computer" : "It drafts for you to the end"} door="Take it back" onPress={change(false)} busy={dime.setting} />;
+    return <Strip title={`Dime has your seat${dime.next ? `, ${printedName(dime.next).short} next` : ""}`} say={follows ? "Keep the ESPN room open on your computer" : "It drafts for you to the end"} door="Take it back" onPress={change(false)} busy={dime.setting} />;
   }
   if (follows) {
     return <Strip title="Follows your ESPN draft" say="You pick in ESPN's own room" door={dime.can ? "Give Dime the seat" : null} onPress={change(true)} busy={dime.setting} />;

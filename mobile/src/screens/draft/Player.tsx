@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
@@ -64,11 +64,15 @@ interface PlayerTrayProps {
   /** What to press, or why there is nothing to. */
   act: { say: string; press: (() => void) | null; busy?: boolean } | null;
   onTry: (() => void) | null;
+  /** In place of what to press, when this phone has to sign in again first. */
+  foot?: ReactNode;
 }
 
 /** One player: what he is worth, the button to draft him, and the ways on. */
-export function PlayerTray({ seen, open, onClose, onClosed, cats, act, onTry }: PlayerTrayProps) {
+export function PlayerTray({ seen, open, onClose, onClosed, cats, act, onTry, foot }: PlayerTrayProps) {
   const { c } = useTheme();
+  // Where it goes on to, once the tray is gone
+  const next = useRef<(() => void) | null>(null);
   if (!seen) return null;
   const line = cats.length > 0 && seen.line ? seen.line : null;
   const stat = (label: string, value: string, size: number) => (
@@ -81,7 +85,12 @@ export function PlayerTray({ seen, open, onClose, onClosed, cats, act, onTry }: 
     <Tray
       open={open}
       onClose={onClose}
-      onClosed={onClosed}
+      onClosed={() => {
+        next.current?.();
+        next.current = null;
+        onClosed?.();
+      }}
+      foot={foot}
       label={seen.name}
       head={
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10, marginLeft: -4 }}>
@@ -98,7 +107,7 @@ export function PlayerTray({ seen, open, onClose, onClosed, cats, act, onTry }: 
     >
       <View style={{ flexDirection: "row", paddingHorizontal: 10, paddingVertical: 14 }}>{seen.stats.map(([label, value]) => stat(label, value, 16))}</View>
       {line ? <View style={{ flexDirection: "row", paddingHorizontal: 8, paddingBottom: 14 }}>{cats.map((col) => stat(col.label, catSay(line, col) || "-", cats.length > 9 ? 11 : 12.5))}</View> : null}
-      {act ? (
+      {act && !foot ? (
         <View style={{ paddingHorizontal: 16, paddingBottom: 14 }}>
           {act.press ? (
             <MainButton wide busy={act.busy} onPress={act.press}>{act.say}</MainButton>
@@ -114,10 +123,12 @@ export function PlayerTray({ seen, open, onClose, onClosed, cats, act, onTry }: 
         <Way
           icon="magnifyingglass"
           onPress={() => {
-            onClose();
             // Scout is one of the tabs, which a draft covers: this one is left, and Home has it where it was
-            router.dismissTo("/home/draft");
-            openPlayer(seen.id!);
+            next.current = () => {
+              router.dismissTo("/home/draft");
+              openPlayer(seen.id!);
+            };
+            onClose();
           }}
         >
           Open him in Scout

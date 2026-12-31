@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { draftKeys } from "@cv/core/hooks/useDrafts";
-import { useDimeDraftQuery, useDimeSeatSwitch, useReadAsDimePicks } from "@cv/core/hooks/useDimeDraft";
+import { useDimeDraftQuery, useDimeSeatSwitch, useReadAsDimePicks, useReadDimeAsRoomChanges } from "@cv/core/hooks/useDimeDraft";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import { userMessage } from "@cv/core/lib/api-error";
 import { dimePickFor, holdsEspnSeat, seatBusy, settled } from "@cv/core/lib/draft-dime";
@@ -73,6 +73,7 @@ export function useRoomPlay(model: RoomModel, session: DraftSession, { seen, sec
   const query = useDimeDraftQuery(session.id, !model.demo && seen);
   const dimeRoom = query.data?.available ? query.data : null;
   useReadAsDimePicks(session.id, dimeRoom);
+  useReadDimeAsRoomChanges(query, session);
   const seat = useDimeSeatSwitch(session.id);
   const inMock = seatBusy(dimeRoom);
   const holds = inMock || holdsEspnSeat(dimeRoom);

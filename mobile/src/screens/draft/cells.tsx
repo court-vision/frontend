@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { catSay, type CatColumn } from "@cv/core/desks/draft/tables";
-import type { PrintedName } from "@cv/core/lib/names";
 import type { DraftRosterEntry } from "@cv/core/types/draft";
 import { Bust, T } from "~/ui/bits";
 import { Name } from "~/ui/name";
@@ -123,8 +122,6 @@ interface WhoProps {
   slot: string;
   id: number | null;
   name: string;
-  /** The same as his list prints it: two that would read alike are told apart. */
-  print: PrintedName;
   sub: string;
   ground: Ground;
   faint?: boolean;
@@ -133,15 +130,15 @@ interface WhoProps {
   soft?: boolean;
 }
 
-/** A slot, a face, a name and a line under it. */
-export function Who({ lay, slot, id, name, print, sub, ground, faint, on, soft }: WhoProps) {
+/** A slot, a face, a name and a line under it. Two of one name are told apart by the face and the team, not by a whole first name: it would push the surname out. */
+export function Who({ lay, slot, id, name, sub, ground, faint, on, soft }: WhoProps) {
   return (
     <>
       <Slot width={lay.chip} soft={soft} on={on} ground={ground}>{slot}</Slot>
       <View style={{ width: lay.gap }} />
       {lay.face ? <View style={{ alignSelf: "flex-end", marginRight: lay.gap }}><Bust id={id} name={name} width={lay.face} height={ROW - 4} faded={faint} /></View> : null}
       <View style={{ width: lay.name, gap: 1, opacity: faint ? 0.5 : 1 }}>
-        <Name of={print} size={lay.size} face="semi" grows={1.05} style={{ letterSpacing: -0.3, color: ground.ink }} />
+        <Name of={name} size={lay.size} face="semi" grows={1.05} style={{ letterSpacing: -0.3, color: ground.ink }} />
         <T size={11} lines={1} grows={1.05} fits={0.85} style={{ color: ground.ink2 }}>{sub}</T>
       </View>
     </>
