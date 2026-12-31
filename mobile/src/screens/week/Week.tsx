@@ -15,17 +15,16 @@ import { Choose } from "~/ui/choose";
 import { Say } from "~/ui/page";
 import { useTheme } from "~/ui/theme";
 import { MarketSheet, type Replacing } from "./Market";
-import { Matchup } from "./Matchup";
+import { Doing, Lineups } from "./Lineups";
+import { Facts } from "./Matchup";
 import { Options } from "./Options";
-import { Roster } from "./Roster";
 import { STAGED_BAR, Staged, isStaged } from "./Staged";
-import { Theirs } from "./Theirs";
 import { Top, useDayWord } from "./Top";
 import { useLaterWeek, type WeekModel } from "./model";
 import { useScroller } from "./scroller";
-import { Band, PEEK, Pane, Panes, useSeam, useSeamPull, type BandTeam, type Seam } from "./seam";
+import { Band, PEEK, Unders, useSeam, useSeamPull, useSide, type BandTeam, type Seam } from "./seam";
 
-/** A team's week: its lineup of a day as a table, and over it the matchup and the opponent's lineup, each pulled in from the right. */
+/** A team's week: its lineup of a day as a table, which the opponent's is pulled into from the right, for the matchup and then for theirs. */
 export function WeekScreen({ model }: { model: WeekModel }) {
   const { c } = useTheme();
   const top = useSafeAreaInsets().top;
@@ -95,11 +94,17 @@ function Body({ model }: { model: WeekModel }) {
   const [player, setPlayer] = useState<number | null>(null);
   const [market, setMarket] = useState<{ open: boolean; replacing: Replacing | null }>({ open: false, replacing: null });
   const [picking, setPicking] = useState(false);
+  const add = useCallback(() => setMarket({ open: true, replacing: null }), []);
   const closeMarket = useCallback(() => setMarket((m) => ({ ...m, open: false })), []);
 
   const theirName = desk?.source.opp.name || weeks?.choices.find((w) => w.period === weeks.picked?.period)?.opp || null;
+  // A week with nobody across from you has only your roster
+  const alone = desk != null && !theirName;
+  useEffect(() => {
+    if (alone) seam.go(0);
+  }, [alone, seam]);
   const [yours, theirs] = scoresOf(model, grid);
-  const top = <Top model={model} desk={desk} width={width} day={day} onDay={setDay} />;
+  const top = <Top model={model} desk={desk} grid={grid} seam={seam} day={day} onDay={setDay} />;
   const band = team ? <Band seam={seam} you={{ name: team.name, ...yours }} opp={theirName && desk ? { name: theirName, ...theirs } : null} onTeam={teams.length > 1 ? () => setPicking(true) : undefined} /> : null;
   const pick = <Choose title="Your teams" open={picking} onClose={() => setPicking(false)} of={teams.map((t) => ({ key: t.id, title: t.name, say: t.tag }))} value={team?.id ?? null} onPick={model.selectTeam} />;
 
@@ -125,7 +130,6 @@ function Body({ model }: { model: WeekModel }) {
   const { matchup, source } = desk;
   const here = source.days[day];
   const word = here ? dayWord(here, source.todayIndex) : "";
-  const duel = matchup?.days[day];
   const peek = theirName ? PEEK : 0;
   const unread = line.undrawn ? (
     <Say title="The matchup could not be read" say={userMessage(line.undrawn, "Check your connection.")} door="Try again" onPress={() => link.redraw()} />
@@ -145,17 +149,14 @@ function Body({ model }: { model: WeekModel }) {
       >
         {top}
         <View style={{ zIndex: 1 }}>{band}</View>
-        <Panes seam={seam} least={320}>
-          <Pane seam={seam} of={0}>
-            <Roster key={day} model={model} desk={desk} grid={grid} day={day} width={width} word={word} right={peek} scroller={scroller} onPlayer={setPlayer} onAdd={() => setMarket({ open: true, replacing: null })} />
-          </Pane>
-          <Pane seam={seam} of={1}>
-            <Pulls seam={seam}>{matchup ? <Matchup view={matchup} source={source} day={day} width={width} word={word} onYours={setPlayer} /> : unread}</Pulls>
-          </Pane>
-          <Pane seam={seam} of={2}>
-            <Pulls seam={seam}>{duel ? <Theirs day={duel} date={here?.date ?? null} width={width} word={word} left={peek} /> : unread}</Pulls>
-          </Pane>
-        </Panes>
+        <Pulls seam={seam}>
+          <Lineups model={model} desk={desk} grid={grid} day={day} width={width} word={word} seam={seam} peek={peek} scroller={scroller} onPlayer={setPlayer} onAdd={add} />
+          <Unders seam={seam}>
+            <Doing model={model} desk={desk} grid={grid} day={day} word={word} onAdd={add} />
+            {matchup ? <Facts view={matchup} source={source} day={day} width={width} word={word} /> : theirName ? unread : null}
+            {matchup || !theirName ? null : unread}
+          </Unders>
+        </Pulls>
       </Animated.ScrollView>
       <Staged model={model} />
       <Options
@@ -173,12 +174,11 @@ function Body({ model }: { model: WeekModel }) {
   );
 }
 
-/** A sheet that a finger anywhere on it moves: on, or back to the one under it. */
+/** With the other side in view, a finger anywhere here moves the edge between the two. On your roster it slides a player. */
 function Pulls({ seam, children }: { seam: Seam; children: ReactNode }) {
-  const { c } = useTheme();
   return (
-    <GestureDetector gesture={useSeamPull(seam, true)}>
-      <View collapsable={false} style={{ backgroundColor: c.bg, minHeight: 320 }}>{children}</View>
+    <GestureDetector gesture={useSeamPull(seam, useSide(seam) > 0)}>
+      <View collapsable={false}>{children}</View>
     </GestureDetector>
   );
 }

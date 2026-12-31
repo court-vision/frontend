@@ -66,7 +66,7 @@ appId: dev.jlkendrick.vision
 - extendedWaitUntil:
     visible: "Start White, .*"
     timeout: 60000
-# Pulled by the corner of their sheet, the matchup comes over the roster and stops there
+# Pulled in by their name, the other side takes half of the table and stops there
 - swipe:
     from: "Splash Dept., your opponent, .*"
     direction: LEFT
@@ -75,13 +75,13 @@ appId: dev.jlkendrick.vision
     visible: "SG, Anthony Edwards, .*"
     timeout: 60000
 - takeScreenshot: 12-week-matchup
-# and their lineup over the matchup, with a finger anywhere on it
+# and then all of it, with a finger anywhere on it
 - swipe:
     start: 85%, 60%
     end: 20%, 60%
     duration: 500
 - extendedWaitUntil:
-    visible: "Tonight"
+    notVisible: "C, Nikola Joki.*"
     timeout: 60000
 - takeScreenshot: 13-week-theirs
 - tapOn: "Paint Beasts, your team, .*"
