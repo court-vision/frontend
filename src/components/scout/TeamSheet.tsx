@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Pin, PinOff } from "lucide-react";
 import { TeamLogo } from "@/components/desk/TeamLogo";
 import { useNBATeamLiveGameQuery, useNBATeamRosterQuery, useNBATeamStatsQuery } from "@cv/core/hooks/useNBATeam";
+import { useReturnText } from "@cv/core/hooks/useSeason";
 import { useTeamScheduleQuery } from "@cv/core/hooks/useTeamSchedule";
 import { usePhone } from "@/hooks/usePhone";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
@@ -32,6 +33,8 @@ export function TeamSheet({ abbrev, today, open, pinned, togglePin }: TeamSheetP
   const roster = useNBATeamRosterQuery(abbrev);
   const game = useNBATeamLiveGameQuery(abbrev);
   const schedule = useTeamScheduleQuery(abbrev, false, 82);
+  const phone = usePhone();
+  const returns = useReturnText(phone);
   const [sort, setSort] = useState<RosterSort>("fpts");
 
   const players = useMemo(() => {
@@ -39,7 +42,6 @@ export function TeamSheet({ abbrev, today, open, pinned, togglePin }: TeamSheetP
     if (sort === "name") return list.sort((a, b) => a.name.localeCompare(b.name));
     return list.sort((a, b) => (b[sort] ?? 0) - (a[sort] ?? 0));
   }, [roster.data, sort]);
-  const phone = usePhone();
   const names = useMemo(() => (phone ? shortNames(players.map((p) => p.name)) : null), [phone, players]);
 
   const { played, ahead } = useMemo(() => {
@@ -226,7 +228,7 @@ export function TeamSheet({ abbrev, today, open, pinned, togglePin }: TeamSheetP
                             phone ? (
                               // His status first: where the line is too long, its end is what gives way.
                               <>
-                                <span className={s.warn}>{flagText(p.injury_status)}</span> {[p.position, `${p.gp} GP`].filter(Boolean).join(" · ")}
+                                <span className={s.warn}>{[flagText(p.injury_status), returns(p.expected_return)].filter(Boolean).join(" ")}</span> {[p.position, `${p.gp} GP`].filter(Boolean).join(" · ")}
                               </>
                             ) : null
                           }
@@ -255,7 +257,12 @@ export function TeamSheet({ abbrev, today, open, pinned, togglePin }: TeamSheetP
                         </>
                       )}
                       <td className={s.strong}>{fmtStat(p.fpts)}</td>
-                      {phone ? null : <td style={{ color: status ? "var(--warn)" : "var(--text-3)" }}>{status}</td>}
+                      {phone ? null : (
+                        <td style={{ color: status ? "var(--warn)" : "var(--text-3)" }}>
+                          {status}
+                          {status && p.expected_return ? <span className={s.muted}> {returns(p.expected_return)}</span> : null}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -354,6 +361,7 @@ function SortBtn({ k, sort, setSort, label }: { k: RosterSort; sort: RosterSort;
 
 function GameBlock({ game, abbrev, open, today }: { game: NBATeamLiveGameData; abbrev: string; open: (f: Focus) => void; today: string }) {
   const tz = useViewerZone();
+  const returns = useReturnText();
   const state = gameState(game.status);
   const status = gameStatusText(game.status, game.period, game.game_clock, game.start_time_et, game.game_date, tz);
   const periods = Math.max(game.home_periods.length, game.away_periods.length, 4);
@@ -425,8 +433,7 @@ function GameBlock({ game, abbrev, open, today }: { game: NBATeamLiveGameData; a
                   <button type="button" className={s.linkBtn} style={{ font: "inherit" }} onClick={() => open({ kind: "player", id: p.player_id })}>
                     {p.name}
                   </button>{" "}
-                  ({p.status}
-                  {p.injury_type ? ` · ${p.injury_type}` : ""})
+                  ({[p.status, p.injury_type, returns(p.expected_return)].filter(Boolean).join(" · ")})
                 </span>
               ))}
             </div>

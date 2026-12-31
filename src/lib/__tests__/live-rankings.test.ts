@@ -31,23 +31,23 @@ function place(rank: number, over: Partial<LiveBoardPlace> = {}): LiveBoardPlace
 }
 
 function player(id: number, name: string, over: Partial<LiveRankingsPlayer> = {}): LiveRankingsPlayer {
-  return { player_id: id, name, team: "DEN", position: "G", injury_status: null, season_gp: 12, games: 60, points: null, categories: null, ...over };
+  return { player_id: id, name, team: "DEN", position: "G", injury_status: null, expected_return: null, season_gp: 12, games: 60, points: null, categories: null, ...over };
 }
 
 const BOARD: LiveRankingsPlayer[] = [
   player(3, "Carter", { position: "F-C", points: place(3, { move_1d: -2, move_7d: 4, espn_rank: 3 }), categories: place(1) }),
-  player(1, "Avery", { points: place(1, { move_1d: 0, move_7d: 0, espn_rank: 9 }), injury_status: "DTD", games: 58.5 }),
+  player(1, "Avery", { points: place(1, { move_1d: 0, move_7d: 0, espn_rank: 9 }), injury_status: "DTD", expected_return: "2026-12-02", games: 58.5 }),
   player(2, "Blake", { team: null, points: place(2, { move_1d: 5, move_7d: null, espn_rank: null }) }),
   player(4, "Devon", { position: null, categories: place(2, { espn_rank: 1 }) }),
 ];
 
-const row = (id: number, rank: number, over: Partial<LiveRow> = {}): LiveRow => ({ id, name: `P${id}`, team: "DEN", position: "G", status: null, games: 60, rank, value: 30, day: null, week: null, espnRank: null, gap: null, ...over });
+const row = (id: number, rank: number, over: Partial<LiveRow> = {}): LiveRow => ({ id, name: `P${id}`, team: "DEN", position: "G", status: null, back: null, games: 60, rank, value: 30, day: null, week: null, espnRank: null, gap: null, ...over });
 
 describe("the rows of a rest-of-season board", () => {
   test("only the players on that board, best first, with the gap to ESPN worked out", () => {
     const rows = liveRows(BOARD, "points");
     expect(rows.map((r) => r.id)).toEqual([1, 2, 3]);
-    expect(rows[0]).toEqual({ id: 1, name: "Avery", team: "DEN", position: "G", status: "DTD", games: 58.5, rank: 1, value: 39, day: 0, week: 0, espnRank: 9, gap: 8 });
+    expect(rows[0]).toEqual({ id: 1, name: "Avery", team: "DEN", position: "G", status: "DTD", back: "2026-12-02", games: 58.5, rank: 1, value: 39, day: 0, week: 0, espnRank: 9, gap: 8 });
     // ESPN does not rank him: there is no gap to give, not a gap of zero
     expect(rows[1].gap).toBeNull();
     expect(rows[2].gap).toBe(0);

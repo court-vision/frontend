@@ -460,6 +460,14 @@
   margin-top: 2px;
 }
 
+/* An injury and a return date can be longer than a phone is wide: this chip takes a second line. */
+span.statusChip {
+  height: auto;
+  min-height: 18px;
+  max-width: 100%;
+  white-space: normal;
+}
+
 .headActions {
   display: flex;
   align-items: center;

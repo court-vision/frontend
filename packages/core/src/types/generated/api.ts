@@ -7422,6 +7422,11 @@ export interface LiveRankingsCompared {
 
 export interface LiveRankingsPlayer {
   categories: LiveBoardPlace | null;
+  /**
+   * The day ESPN expects him back as of now, for a flagged player; null when it gives none
+   * (YYYY-MM-DD)
+   */
+  expected_return: string | null;
   /** Games he is expected to play from the board's day to the end of the season */
   games: number | null;
   /** The availability flag the board was built with; null plays */
@@ -7677,6 +7682,8 @@ export interface NBATeamRosterData {
 export interface NBATeamRosterPlayer {
   ast: number;
   blk: number;
+  /** The day ESPN expects him back, while he is hurt; null when it gives none (YYYY-MM-DD) */
+  expected_return: string | null;
   fg3_pct: number | null;
   fg_pct: number | null;
   fpts: number;

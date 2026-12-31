@@ -6,6 +6,7 @@ import { BarChart3, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink } from "@/components/desk/PlayerLink";
 import dk from "@/components/desk/desk.module.css";
+import { useSeason } from "@cv/core/hooks/useSeason";
 import { seasonOf, type BreakoutRow, type MarketCol } from "@cv/core/lib/market";
 import { fmtStat } from "@cv/core/lib/scout";
 import type { StatWindow } from "@cv/core/lib/statWindow";
@@ -540,11 +541,12 @@ function DropOptions({ fa, target, days, offers, offersFailed, nameOf, avgOf, se
 
 function BreakoutItem({ breakout, row, ...props }: MarketProps & Omit<StatShow, "sort"> & { breakout: BreakoutRow; row: MarketRow | undefined }) {
   const { candidate, fa } = breakout;
+  const { regularSeasonEnd } = useSeason();
   return (
     <div className={s.breakout} data-available={!!(fa && row)}>
       <div className={s.breakoutWhy}>
         <span className={`${s.marketTag} ${s.marketTagDown}`}>{candidate.injured_player.status}</span>
-        <span>{breakoutWhy(candidate)}</span>
+        <span>{breakoutWhy(candidate, regularSeasonEnd)}</span>
       </div>
       {fa && row ? (
         <FaItem fa={fa} row={row} target={null} sort={null} selected={props.pinned?.player === fa.player_id} {...props} />

@@ -5,6 +5,7 @@ import { ArrowRight } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { TeamLogo } from "@/components/desk/TeamLogo";
 import { useLiveRankingsQuery } from "@cv/core/hooks/useScout";
+import { useReturnText } from "@cv/core/hooks/useSeason";
 import { usePhone } from "@/hooks/usePhone";
 import { userMessage } from "@cv/core/lib/api-error";
 import {
@@ -56,14 +57,23 @@ export function BoardRail({ board, setBoard }: { board: PoolBoard; setBoard: (bo
 const BOARD_OPTIONS = LIVE_BOARDS.map((b) => ({ v: b.id, label: b.label, title: b.title }));
 const NO_EARLIER_BOARD = "No earlier board near enough to measure against";
 
-/** The availability flag a board was built with; nothing for a player who plays. */
-function Flag({ status }: { status: string | null }) {
+/** The availability flag a board was built with, and when he is expected back; nothing for a player who plays. */
+function Flag({ status, back, short }: { status: string | null; back: string | null; short?: boolean }) {
+  const returns = useReturnText(short)(back);
   const text = flagText(status);
   if (!text) return null;
   return (
-    <span className={`${dk.chip} ${healthOf(status) === "out" ? dk.down : dk.warnChip}`} title="His availability when the board was built">
-      {text}
-    </span>
+    <>
+      <span className={`${dk.chip} ${healthOf(status) === "out" ? dk.down : dk.warnChip}`} title="His availability when the board was built">
+        {text}
+      </span>
+      {returns ? (
+        <span className={s.muted} title="By ESPN's estimate">
+          {" "}
+          {returns}
+        </span>
+      ) : null}
+    </>
   );
 }
 
@@ -238,7 +248,7 @@ export function LivePoolOverview({ config, setConfig, focus, open }: LivePoolOve
                             short={names?.[i]}
                             sub={
                               <>
-                                <Flag status={r.status} /> {[r.team ?? "FA", r.position].filter(Boolean).join(" · ")}
+                                <Flag status={r.status} back={r.back} short /> {[r.team ?? "FA", r.position].filter(Boolean).join(" · ")}
                               </>
                             }
                           />
@@ -246,7 +256,7 @@ export function LivePoolOverview({ config, setConfig, focus, open }: LivePoolOve
                           <span className={s.inline}>
                             <Headshot nbaId={r.id} name={r.name} size={22} />
                             {r.name}
-                            <Flag status={r.status} />
+                            <Flag status={r.status} back={r.back} />
                           </span>
                         )}
                       </td>

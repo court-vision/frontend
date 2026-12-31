@@ -18,12 +18,15 @@ interface Season {
   label: string;
   /** Opening night — first fantasy day (schedule week 1 start_date). */
   regularSeasonStart: string;
+  /** Its last day (last schedule week's end_date). */
+  regularSeasonEnd: string;
 }
 
 const SEASON_FALLBACK: Season = {
   key: "2026-27",
   label: "2026–27",
   regularSeasonStart: "2026-10-20",
+  regularSeasonEnd: "2027-04-11",
 };
 
 /** "2026-27" → "2025–26" for -1, "2026–27" for 0 (en dash). Unparseable keys pass through unchanged. */
@@ -57,6 +60,7 @@ export function resolveSeason(info?: SeasonInfo | null, today: string = getToday
         key: server.key,
         label: server.label || shiftedSeasonLabel(server.key, 0),
         regularSeasonStart: server.regular_season_start,
+        regularSeasonEnd: server.regular_season_end,
       }
     : SEASON_FALLBACK;
   return {
