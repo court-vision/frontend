@@ -38,32 +38,35 @@ interface Box {
   snap: (y: number) => number;
 }
 
-/** A difference smaller than this doesn't fill the box. */
-const FLOOR = 24;
+/** A difference smaller than this doesn't fill the box: of points, and of categories. */
+const FLOOR = [24, 4] as const;
 
-const signed = (n: number, tenths: boolean) => (Math.round(n * 10) === 0 ? "0" : `${n > 0 ? "+" : "−"}${tenths ? pts(Math.abs(n)) : Math.round(Math.abs(n))}`);
-
-export function barsOf({ days, you, opp }: Pick<WeekGrid, "days" | "you" | "opp">, { top, bottom, text, tenths, snap }: Box): WeekBars {
-  const print = (n: number) => (tenths ? pts(n) : String(Math.round(n)));
+/** `byCategory`: a category league, where a day is the categories each side leads on it, a day under way with what is expected of the rest. */
+export function barsOf({ days, you, opp }: Pick<WeekGrid, "days" | "you" | "opp">, { top, bottom, text, tenths, snap }: Box, byCategory = false): WeekBars {
+  const print = (n: number | null) => (n == null ? "—" : tenths && !byCategory ? pts(n) : String(Math.round(n)));
+  const signed = (n: number | null) => (n == null ? "—" : Math.round(n * 10) === 0 ? "0" : `${n > 0 ? "+" : "−"}${print(Math.abs(n))}`);
   const each = days.map(({ kind }, i) => {
     const side = (t: (typeof you)[number] | undefined) => {
-      const had = Math.max(0, (kind === "future" ? t?.projected : t?.actual) ?? 0);
-      return { had, all: kind === "today" ? Math.max(had, t?.projected ?? 0) : had };
+      const had = (byCategory ? t?.led : kind === "future" ? t?.projected : t?.actual) ?? null;
+      // A day can come to less than nothing: it says so, and has no bar
+      const high = Math.max(0, had ?? 0);
+      return { had, high, all: kind === "today" && !byCategory ? Math.max(high, t?.projected ?? 0) : high };
     };
     const [a, b] = [side(you[i]), side(opp[i])];
-    return { a, b, by: a.had - b.had, soon: kind === "future" };
+    const by = a.had == null || b.had == null ? null : a.had - b.had;
+    return { a, b, by: by ?? 0, says: [print(a.had), signed(by), print(b.had)] as const, soon: kind === "future" || (byCategory && kind === "today") };
   });
   // Your points and theirs are drawn to one measure, the difference to its own
   const tall = (bottom - top - text) / Math.max(1, ...each.flatMap(({ a, b }) => [a.all, b.all]));
   const [up, down] = [Math.max(0, ...each.map((d) => d.by)), Math.max(0, ...each.map((d) => -d.by))];
   const [over, under] = [up > 0 ? text : 0, down > 0 ? text : 0];
   const room = bottom - top - over - under;
-  const wide = room / Math.max(FLOOR, up + down);
+  const wide = room / Math.max(FLOOR[byCategory ? 1 : 0], up + down);
   const even = snap(top + over + up * wide + (room - (up + down) * wide) / 2);
   return {
     even,
-    days: each.map(({ a, b, by, soon }) => {
-      const [yours, theirs] = [snap(bottom - a.had * tall), snap(bottom - b.had * tall)];
+    days: each.map(({ a, b, by, says, soon }) => {
+      const [yours, theirs] = [snap(bottom - a.high * tall), snap(bottom - b.high * tall)];
       const end = snap(even - by * wide);
       const [from, to] = by >= 0 ? [end, even] : [even, end];
       const rest: Three = [snap(bottom - a.all * tall), from, snap(bottom - b.all * tall)];
@@ -72,7 +75,7 @@ export function barsOf({ days, you, opp }: Pick<WeekGrid, "days" | "you" | "opp"
         foot: [bottom, to, bottom],
         rest,
         say: [yours - text, by >= 0 ? from - text : to, theirs - text],
-        text: [print(a.had), signed(by, tenths), print(b.had)],
+        text: says,
         behind: by < 0,
         soon,
       };

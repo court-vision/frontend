@@ -37,8 +37,9 @@ export function DayBars({ source, grid, seam, high, day, onDay }: DayBarsProps) 
   const { days, todayIndex } = source;
   const count = days.length;
   const many = count > NAMED;
+  const byCategory = source.format === "categories";
   const each = width / Math.max(1, count);
-  const { even, days: bars } = useMemo(() => barsOf(grid, { top: NAMES, bottom: high, text: TEXT, tenths: !many, snap: PixelRatio.roundToNearestPixel }), [grid, high, many]);
+  const { even, days: bars } = useMemo(() => barsOf(grid, { top: NAMES, bottom: high, text: TEXT, tenths: !many, snap: PixelRatio.roundToNearestPixel }, byCategory), [grid, high, many, byCategory]);
   const theirs = dark ? 0.75 : 0.6;
   const inks = { you: [you.bg, mix(you.bg, c.bg, 0.42)], opp: [mix(c.text3, c.bg, theirs), mix(c.text3, c.bg, theirs * 0.45)] } as const;
 
@@ -103,7 +104,7 @@ export function DayBars({ source, grid, seam, high, day, onDay }: DayBarsProps) 
                   key={d.date}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: on }}
-                  accessibilityLabel={[`${dayName(d)}${today ? `, ${weekly ? words.during : "today"}` : ""}`, bars[d.index] && `you ${bars[d.index]!.text[0]}, them ${bars[d.index]!.text[2]}${bars[d.index]!.soon ? " projected" : ""}`].filter(Boolean).join(", ")}
+                  accessibilityLabel={[`${dayName(d)}${today ? `, ${weekly ? words.during : "today"}` : ""}`, bars[d.index] && `you ${bars[d.index]!.text[0]}, them ${bars[d.index]!.text[2]}${byCategory ? " categories" : ""}${bars[d.index]!.soon ? " projected" : ""}`].filter(Boolean).join(", ")}
                   onPress={() => pick(d.index)}
                   style={{ position: "absolute", left: left(d.index), top: 0, width: each, height: high, alignItems: "center", paddingTop: 4 }}
                 >

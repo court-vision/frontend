@@ -38,6 +38,21 @@ describe("a day's bar", () => {
     expect(days.map((d) => d.soon)).toEqual([false, false, true]);
   });
 
+  test("a day below nothing says so and has no bar, and one nobody knows is a dash", () => {
+    const odd = barsOf({ ...grid, you: [total(-2, -2), total(null, null), total(null, 80)], opp: [total(0, 0), total(5, 9), total(null, null)] } as typeof grid, box);
+    expect(odd.days.map((d) => d.text)).toEqual([["-2.0", "−2.0", "0.0"], ["—", "—", "5.0"], ["80.0", "—", "—"]]);
+    expect(odd.days.map((d) => d.foot[0] - d.top[0])).toEqual([0, 0, 90]);
+    expect(odd.days[0]!.behind).toBe(true);
+  });
+
+  test("in a category league a day is the categories each side leads on it, never points", () => {
+    const led = (n: number | null) => ({ ...total(200, 200), led: n });
+    const cats = barsOf({ ...grid, you: [led(5), led(2), led(null)], opp: [led(3), led(6), led(4)] } as typeof grid, box, true);
+    expect(cats.days.map((d) => d.text)).toEqual([["5", "+2", "3"], ["2", "−4", "6"], ["—", "—", "4"]]);
+    expect(cats.days.map((d) => d.top[0] - d.rest[0])).toEqual([0, 0, 0]);
+    expect(cats.days.map((d) => d.soon)).toEqual([false, true, true]);
+  });
+
   test("a small difference stays small, and a week with nothing in it has no bars", () => {
     const close = barsOf({ ...grid, you: [total(101, 101), total(80, 90), total(null, 80)] } as typeof grid, box);
     expect(close.days[0]!.foot[1] - close.days[0]!.top[1]).toBeLessThan(5);
