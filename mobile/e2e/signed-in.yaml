@@ -21,7 +21,8 @@ appId: dev.jlkendrick.vision
     visible: "Paint Beasts.*"
     timeout: 180000
 - takeScreenshot: 5-home
-- tapOn: "Paint Beasts: .*"
+# Held down, a team opens its page, with its log
+- longPressOn: "Paint Beasts 5.*"
 - extendedWaitUntil:
     visible: "Daniel Jenkins, .*"
     timeout: 60000
@@ -112,6 +113,20 @@ appId: dev.jlkendrick.vision
 - swipe:
     start: 1%, 50%
     end: 90%, 50%
+# Home's button goes to Week with the move staged there, and nothing sent
+- tapOn: ".*, Start D. White"
+- extendedWaitUntil:
+    visible: "D. White in.*"
+    timeout: 60000
+- takeScreenshot: 14b-from-home
+- tapOn: "Undo the last change"
+- extendedWaitUntil:
+    visible: "Start White, .*"
+    timeout: 60000
+- tapOn: "Home"
+- extendedWaitUntil:
+    visible: "Paint Beasts 5.*"
+    timeout: 30000
 - tapOn: "Account and appearance"
 - extendedWaitUntil:
     visible: "Paint Beasts, Lineup: Off.*"
@@ -142,6 +157,6 @@ appId: dev.jlkendrick.vision
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
-    visible: "Paint Beasts: .*"
+    visible: "Paint Beasts 5.*"
     timeout: 90000
 - takeScreenshot: 16-started-again

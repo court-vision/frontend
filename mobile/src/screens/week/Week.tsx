@@ -15,6 +15,7 @@ import { Choose } from "~/ui/choose";
 import { Say } from "~/ui/page";
 import { useTheme } from "~/ui/theme";
 import { MarketSheet, type Replacing } from "./Market";
+import { useBrought } from "./brought";
 import { Doing, Lineups } from "./Lineups";
 import { Facts } from "./Matchup";
 import { Options } from "./Options";
@@ -68,13 +69,6 @@ function Body({ model }: { model: WeekModel }) {
   const grid = useMemo(() => (desk ? openGrid(desk) : null), [desk]);
   // The matchup stands ready beside the roster: a finger can bring it in at any time
   useEffect(() => link.setLook({ matchup: true }), [link]);
-  // The open lanes' players are named with every ask, and what the server reads itself is told of when it changes
-  const { lanes } = model.beside;
-  const { marks, seen } = model;
-  useEffect(() => {
-    if (seen) link.setKnown([], lanes.open.flatMap((l) => (l.projection?.days ?? []).map((d) => d.player.player_id)), marks);
-  }, [link, lanes, marks, seen]);
-
   const [pulled, setPulled] = useState(false);
   const pull = async () => {
     setPulled(true);
@@ -96,6 +90,13 @@ function Body({ model }: { model: WeekModel }) {
   const [picking, setPicking] = useState(false);
   const add = useCallback(() => setMarket({ open: true, replacing: null }), []);
   const closeMarket = useCallback(() => setMarket((m) => ({ ...m, open: false })), []);
+
+  useBrought(model, useCallback(() => {
+    seam.go(0);
+    setAsked(null);
+    setPlayer(null);
+    closeMarket();
+  }, [seam, closeMarket]));
 
   const theirName = desk?.source.opp.name || weeks?.choices.find((w) => w.period === weeks.picked?.period)?.opp || null;
   // A week with nobody across from you has only your roster
@@ -149,7 +150,7 @@ function Body({ model }: { model: WeekModel }) {
       >
         {top}
         <View style={{ zIndex: 1 }}>{band}</View>
-        <Pulls seam={seam}>
+        <Pulls seam={seam} enabled={!alone}>
           <Lineups model={model} desk={desk} grid={grid} day={day} width={width} word={word} seam={seam} peek={peek} scroller={scroller} onPlayer={setPlayer} onAdd={add} />
           <Unders seam={seam}>
             <Doing model={model} desk={desk} grid={grid} day={day} word={word} onAdd={add} />
@@ -175,9 +176,10 @@ function Body({ model }: { model: WeekModel }) {
 }
 
 /** With the other side in view, a finger anywhere here moves the edge between the two. On your roster it slides a player. */
-function Pulls({ seam, children }: { seam: Seam; children: ReactNode }) {
+function Pulls({ seam, enabled, children }: { seam: Seam; enabled: boolean; children: ReactNode }) {
+  const side = useSide(seam);
   return (
-    <GestureDetector gesture={useSeamPull(seam, useSide(seam) > 0)}>
+    <GestureDetector gesture={useSeamPull(seam, enabled && side > 0)}>
       <View collapsable={false}>{children}</View>
     </GestureDetector>
   );
