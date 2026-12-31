@@ -1,6 +1,6 @@
 /**
  * Dime in a draft room: which note is about which pick, when the room asks for
- * Dime's pick on its own (and once more when its player goes first), and what
+ * Dime's pick on its own (and again when its player goes first), and what
  * makes the room read itself again.
  */
 import { describe, expect, test } from "bun:test";
@@ -11,6 +11,7 @@ import {
   dimePickFor,
   draftedIds,
   failedLine,
+  holdsEspnSeat,
   noteForPick,
   noteLabel,
   notePreview,
@@ -55,7 +56,7 @@ const room = (over: Partial<DimeDraftRoom> = {}): DimeDraftRoom => ({
   switched_off: false,
   lead: 2,
   notes_on: true,
-  seat: { state: "off", reason: null, live: false },
+  seat: { state: "off", reason: null, live: false, espn: false },
   can_seat: true,
   seat_blocker: null,
   running: null,
@@ -69,6 +70,9 @@ const session = (over: Partial<DraftSession> = {}) =>
 
 /** A pick drafted in the room, by whichever seat. */
 const drafted = (...ids: number[]) => ids.map((player_id, i) => ({ overall_pick: i + 1, player_id })) as unknown as DraftSession["picks"];
+
+/** Dime holds the seat in a room that follows an ESPN draft. */
+const ESPN_SEAT: DimeDraftRoom["seat"] = { state: "drafting", reason: null, live: true, espn: true };
 
 /** Dime's pick for #10: Mock 001. */
 const chose = (over: Partial<DimeDraftNote> = {}) =>
@@ -104,14 +108,40 @@ describe("asking for Dime's pick", () => {
     expect(pickToAsk(room({ notes: [note({ for_pick: 3 })] }), session())).toBe(10);
   });
 
-  test("asks once more when another seat drafts Dime's player first", () => {
+  test("asks again when another seat drafts Dime's player first, twice at most", () => {
     const gone = session({ picks: drafted(1) });
     expect(pickToAsk(room({ notes: [chose()] }), gone)).toBe(10);
     // Somebody else going doesn't
     expect(pickToAsk(room({ notes: [chose()] }), session({ picks: drafted(2) }))).toBeNull();
-    // After one retake the second choice stands, drafted or not
-    const retaken = [chose({ pick: { ...PICK, player_id: 2, name: "Mock 002" } }), chose({ state: "failed", reason: "taken" })];
-    expect(pickToAsk(room({ notes: retaken }), session({ picks: drafted(1, 2) }))).toBeNull();
+    const second = [chose({ pick: { ...PICK, player_id: 2, name: "Mock 002" } }), chose({ state: "failed", reason: "taken" })];
+    expect(pickToAsk(room({ notes: second }), session({ picks: drafted(1, 2) }))).toBe(10);
+    // After two retakes the third choice stands, drafted or not
+    const third = [chose({ pick: { ...PICK, player_id: 3 } }), chose({ state: "failed", reason: "taken" }), chose({ state: "failed", reason: "taken" })];
+    expect(pickToAsk(room({ notes: third }), session({ picks: drafted(1, 2, 3) }))).toBeNull();
+  });
+
+  test("waits until the session is read again after a pick", () => {
+    // The user's own pick #10 shows before the server has it: `my_next_pick` is still #10, and Dime's
+    // player is drafted. Asked now, the server would choose for the pick after it, rounds too early
+    const mine = [{ overall_pick: 10, player_id: 1, by_me: true, created_at: null }] as unknown as DraftSession["picks"];
+    expect(pickToAsk(room({ notes: [chose()] }), session({ picks_until_my_turn: 0, picks: mine }))).toBeNull();
+    const read = mine.map((p) => ({ ...p, created_at: "2026-12-31T12:00:00Z" }));
+    expect(pickToAsk(room({ notes: [chose()] }), session({ my_next_pick: 23, picks_until_my_turn: 12, picks: read }))).toBeNull();
+  });
+
+  test("while Dime holds an ESPN seat, a pick that failed is asked for once more", () => {
+    const miss = () => note({ for_pick: 10, state: "failed", reason: "no_pick" });
+    expect(pickToAsk(room({ seat: ESPN_SEAT, notes: [miss()] }), session())).toBe(10);
+    expect(pickToAsk(room({ seat: ESPN_SEAT, notes: [miss(), miss()] }), session())).toBeNull();
+    // A player who went first isn't a miss
+    expect(pickToAsk(room({ seat: ESPN_SEAT, notes: [miss(), chose({ state: "failed", reason: "taken" })] }), session())).toBe(10);
+  });
+
+  test("on ESPN's clock the seat asks whatever the count of picks says", () => {
+    const traded = session({ picks_until_my_turn: 7 });
+    expect(pickToAsk(room({ seat: ESPN_SEAT }), traded)).toBeNull();
+    expect(pickToAsk(room({ seat: ESPN_SEAT }), traded, undefined, true)).toBe(10);
+    expect(pickToAsk(room(), traded, undefined, true)).toBeNull();
   });
 
   test("a pick Dime made from the seat isn't the pick's note", () => {
@@ -121,9 +151,9 @@ describe("asking for Dime's pick", () => {
 
   test("holds while another note runs or Dime drafts the seat", () => {
     expect(pickToAsk(room({ running: 4 }), session())).toBeNull();
-    expect(pickToAsk(room({ seat: { state: "drafting", reason: null, live: true } }), session())).toBeNull();
+    expect(pickToAsk(room({ seat: { state: "drafting", reason: null, live: true, espn: false } }), session())).toBeNull();
     // A seat whose loop died doesn't hold it
-    expect(pickToAsk(room({ seat: { state: "drafting", reason: null, live: false } }), session())).toBe(10);
+    expect(pickToAsk(room({ seat: { state: "drafting", reason: null, live: false, espn: false } }), session())).toBe(10);
   });
 });
 
@@ -137,7 +167,7 @@ describe("Dime's pick", () => {
   test("nothing while Dime is choosing, failed, holds the seat, or the draft is over", () => {
     expect(dimePickFor(room({ notes: [chose({ state: "running" })] }), session())).toBeNull();
     expect(dimePickFor(room({ notes: [chose({ state: "failed" })] }), session())).toBeNull();
-    expect(dimePickFor(room({ notes: [chose()], seat: { state: "drafting", reason: null, live: true } }), session())).toBeNull();
+    expect(dimePickFor(room({ notes: [chose()], seat: { state: "drafting", reason: null, live: true, espn: false } }), session())).toBeNull();
     expect(dimePickFor(room({ notes: [chose()] }), session({ status: "completed" }))).toBeNull();
     // A pick for another of the user's picks isn't this one's
     expect(dimePickFor(room({ notes: [chose({ for_pick: 3 })] }), session())).toBeNull();
@@ -159,6 +189,9 @@ describe("the room's notes", () => {
     const b = note({ seat: true, for_pick: 6, took: { ...PICK, overall_pick: 6, round: 2 } });
     const failed = note({ seat: true, for_pick: 11, state: "failed" });
     expect(seatPicks([failed, b, a, note({})]).map((n) => n.for_pick)).toEqual([3, 6]);
+    // In an ESPN draft they are its choices that ESPN named for the user's team
+    const espn = chose({ took: { ...PICK, overall_pick: 10, round: 2 } });
+    expect(seatPicks([espn, chose({ for_pick: 3 })]).map((n) => n.for_pick)).toEqual([10]);
   });
 
   test("labels", () => {
@@ -192,18 +225,29 @@ describe("facts", () => {
 describe("the seat", () => {
   test("busy while its loop runs", () => {
     expect(seatBusy(room())).toBe(false);
-    expect(seatBusy(room({ seat: { state: "drafting", reason: null, live: true } }))).toBe(true);
-    expect(seatBusy(room({ seat: { state: "stopping", reason: null, live: true } }))).toBe(true);
-    expect(seatBusy(room({ seat: { state: "drafting", reason: null, live: false } }))).toBe(false);
+    expect(seatBusy(room({ seat: { state: "drafting", reason: null, live: true, espn: false } }))).toBe(true);
+    expect(seatBusy(room({ seat: { state: "stopping", reason: null, live: true, espn: false } }))).toBe(true);
+    expect(seatBusy(room({ seat: { state: "drafting", reason: null, live: false, espn: false } }))).toBe(false);
     expect(seatBusy(null)).toBe(false);
   });
 
+  test("held in an ESPN draft, the room goes on as it did: Dime's pick shows, and nothing polls", () => {
+    const espn = room({ seat: ESPN_SEAT, notes: [chose()] });
+    expect(holdsEspnSeat(espn)).toBe(true);
+    expect(seatBusy(espn)).toBe(false);
+    expect(dimePickFor(espn, session())?.playerId).toBe(1);
+    expect(shouldPoll(espn)).toBe(false);
+    expect(holdsEspnSeat(room({ seat: ESPN_SEAT, available: false }))).toBe(false);
+    expect(holdsEspnSeat(room({ seat: { ...ESPN_SEAT, state: "off", live: false } }))).toBe(false);
+    expect(holdsEspnSeat(room({ seat: { ...ESPN_SEAT, espn: false } }))).toBe(false);
+  });
+
   test("why it came back", () => {
-    expect(seatReason({ state: "off", reason: "done", live: false })).toContain("to the end");
-    expect(seatReason({ state: "off", reason: "switched_off", live: false })).toContain("switched off");
-    expect(seatReason({ state: "off", reason: "AI_MONTHLY_BUDGET_REACHED", live: false })).toContain("ai monthly budget reached");
-    expect(seatReason({ state: "drafting", reason: "done", live: true })).toBeNull();
-    expect(seatReason({ state: "off", reason: null, live: false })).toBeNull();
+    expect(seatReason({ state: "off", reason: "done", live: false, espn: false })).toContain("to the end");
+    expect(seatReason({ state: "off", reason: "switched_off", live: false, espn: false })).toContain("switched off");
+    expect(seatReason({ state: "off", reason: "AI_MONTHLY_BUDGET_REACHED", live: false, espn: false })).toContain("ai monthly budget reached");
+    expect(seatReason({ state: "drafting", reason: "done", live: true, espn: false })).toBeNull();
+    expect(seatReason({ state: "off", reason: null, live: false, espn: false })).toBeNull();
   });
 });
 
@@ -211,7 +255,7 @@ describe("reading again", () => {
   test("polls while a note runs or Dime holds the seat", () => {
     expect(shouldPoll(room())).toBe(false);
     expect(shouldPoll(room({ running: 3 }))).toBe(true);
-    expect(shouldPoll(room({ seat: { state: "drafting", reason: null, live: true } }))).toBe(true);
+    expect(shouldPoll(room({ seat: { state: "drafting", reason: null, live: true, espn: false } }))).toBe(true);
     expect(shouldPoll(room({ available: false, running: 3 }))).toBe(false);
     expect(shouldPoll(undefined)).toBe(false);
   });
@@ -221,7 +265,7 @@ describe("reading again", () => {
     const done = room({ notes: [note({})] });
     expect(roomSignature(running)).not.toBe(roomSignature(done));
     expect(roomSignature(done)).toBe(roomSignature(room({ notes: [note({})] })));
-    expect(roomSignature(done)).not.toBe(roomSignature(room({ notes: [note({})], seat: { state: "drafting", reason: null, live: true } })));
+    expect(roomSignature(done)).not.toBe(roomSignature(room({ notes: [note({})], seat: { state: "drafting", reason: null, live: true, espn: false } })));
     expect(roomSignature(null)).toBe("");
   });
 });

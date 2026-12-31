@@ -56,6 +56,8 @@ const SLOW: { [R in Route]?: number } = {
   // Connecting or checking an ESPN account reads ESPN up to four times.
   "POST /v1/internal/connections/espn": 30_000,
   "POST /v1/internal/connections/{connection_id}/verify": 30_000,
+  // Dime's pick is asked for with `wait`: the answer comes once it has chosen (a few seconds; the server gives it two minutes).
+  "POST /v1/internal/drafts/{session_id}/dime/notes": 200_000,
   // A whole draft, read or written in one go.
   "GET /v1/internal/drafts/{session_id}/recap": 30_000,
   "POST /v1/internal/drafts/{session_id}/import": 30_000,

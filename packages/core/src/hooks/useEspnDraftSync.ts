@@ -62,6 +62,8 @@ export interface EspnDraftSyncInput {
 
 export interface EspnDraftSync {
   state: SyncState;
+  /** ESPN's events the room hasn't recorded yet, in order: until it is empty the session is behind ESPN. */
+  queued: readonly SyncEffect[];
   paused: boolean;
   setPaused: (paused: boolean) => void;
   reconnect: () => void;
@@ -124,6 +126,7 @@ export function useEspnDraftSync(input: EspnDraftSyncInput): EspnDraftSync {
   const refs = useRef({ paused, expectedLeagueId, bindable, syncPick, syncUndo, syncInit, updateSession });
   refs.current = { paused, expectedLeagueId, bindable, syncPick, syncUndo, syncInit, updateSession };
 
+  const [queued, setQueued] = useState<readonly SyncEffect[]>([]);
   const chain = useRef<Promise<void>>(Promise.resolve());
   const genRef = useRef(0);
   const handleRef = useRef<PortHandle | null>(null);
@@ -194,9 +197,11 @@ export function useEspnDraftSync(input: EspnDraftSyncInput): EspnDraftSync {
     }
 
     const gen = genRef.current;
+    if (effects.length) setQueued((q) => [...q, ...effects]);
     for (const eff of effects) {
       // A stale effect (queued under an earlier generation) is dropped unrun.
-      const run = () => (gen === genRef.current ? runEffectRef.current(eff, gen) : Promise.resolve());
+      const run = () =>
+        (gen === genRef.current ? runEffectRef.current(eff, gen) : Promise.resolve()).finally(() => setQueued((q) => q.filter((e) => e !== eff)));
       chain.current = chain.current.then(run, run);
     }
   }, []);
@@ -410,6 +415,7 @@ export function useEspnDraftSync(input: EspnDraftSyncInput): EspnDraftSync {
     genRef.current += 1;
     stateRef.current = initialState();
     setState(stateRef.current);
+    setQueued([]);
     chain.current = Promise.resolve();
     abandonSend("disconnected");
   }, [sessionId, abandonSend]);
@@ -509,6 +515,7 @@ export function useEspnDraftSync(input: EspnDraftSyncInput): EspnDraftSync {
       // Orphan whatever this connection queued: a reconnect's replay re-delivers
       // it, and a disabled room must post nothing further.
       genRef.current += 1;
+      setQueued([]);
       if (timer) clearTimeout(timer);
       abandonSend("disconnected");
       handleRef.current?.disconnect();
@@ -519,6 +526,7 @@ export function useEspnDraftSync(input: EspnDraftSyncInput): EspnDraftSync {
 
   return {
     state,
+    queued,
     paused,
     setPaused,
     reconnect,

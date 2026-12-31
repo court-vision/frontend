@@ -37,8 +37,9 @@ import * as z from "zod/mini";
  * add fields in a newer version than the page; we read the ones we know and
  * ignore the rest rather than rejecting the whole message.
  */
-/** ESPN's draft-state code (INIT header and STATE frames). */
+/** ESPN's draft-state codes (INIT header and STATE frames). */
 export const ESPN_AFTER_DRAFT = 2;
+export const ESPN_PAUSED = 3;
 
 export const TapRecordSchema = z.looseObject({
   ts: z.number(),

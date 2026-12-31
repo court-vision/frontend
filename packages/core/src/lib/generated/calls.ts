@@ -327,9 +327,9 @@ export const getDraftSessionBoard = /* @__PURE__ */ caller("GET /v1/internal/dra
  * player in `pick`; a recap; older rooms' plans; each with the board's numbers the server read for it
  * in `facts`), whether a note is being written now, how near the user's pick is when the room asks for
  * Dime's pick (`lead`), the room's Dime chat (`chat_id`, once started), and whether Dime holds the
- * user's seat in a mock. Never refuses for a switched-off server or a user off the AI desk's list:
- * `available` says whether the room shows Dime at all, and `switched_off` that the account turned Dime
- * in draft rooms off (Account, AI and automation).
+ * user's seat. Never refuses for a switched-off server or a user off the AI desk's list: `available`
+ * says whether the room shows Dime at all, and `switched_off` that the account turned Dime in draft
+ * rooms off (Account, AI and automation).
  */
 export const getDime = /* @__PURE__ */ caller("GET /v1/internal/drafts/{session_id}/dime");
 
@@ -350,22 +350,25 @@ export const openChat = /* @__PURE__ */ caller("POST /v1/internal/drafts/{sessio
 
 /**
  * Starts the note and returns it `running`; it is written after the response (poll the GET, or open
- * its conversation). `plan` sets the plan the draft is played to: its concessions become the room's
- * punts, and in a real draft on a team the plan is saved to the team's notes (the Draft lab no longer
- * asks for one). `pick` is Dime's pick for the user's next pick, the one on the clock included, read
- * off the room's board: one player and one line on why (`pick`). One per pick, so asking again returns
- * the one already chosen, unless another seat drafted that player first (then Dime picks again, once)
- * or the note was written before Dime chose players (then Dime chooses now). `recap` reads the room's
- * recap and, in a real draft, saves what the season starts from and league-mates' habits to Dime's
- * notes.
+ * its conversation). With `wait` the answer comes once it is written, so a room in a tab the browser
+ * holds back hears of it at once; a note another call is having written still comes back `running`.
+ * `plan` sets the plan the draft is played to: its concessions become the room's punts, and in a real
+ * draft on a team the plan is saved to the team's notes (the Draft lab no longer asks for one). `pick`
+ * is Dime's pick for the user's next pick, the one on the clock included, read off the room's board:
+ * one player and one line on why (`pick`). One per pick, so asking again returns the one already
+ * chosen, unless another seat drafted that player first (then Dime picks again, twice at most) or the
+ * note was written before Dime chose players (then Dime chooses now). `recap` reads the room's recap
+ * and, in a real draft, saves what the season starts from and league-mates' habits to Dime's notes.
  */
 export const askDime = /* @__PURE__ */ caller("POST /v1/internal/drafts/{session_id}/dime/notes");
 
 /**
- * `on`: Dime drafts the user's seat to the end of the mock: the autopicker runs the other seats to the
- * user's turn, Dime makes the pick (recorded `dime`, with its reason as a note), and so on. Mock rooms
- * following nothing only; a live ESPN draft stays the user's to pick in. `off`: Dime hands the seat
- * back after the pick it is making. Each pick is a turn on the AI desk's budget.
+ * `on`: Dime drafts the user's seat to the end. In a mock the autopicker runs the other seats to the
+ * user's turn, Dime makes the pick (recorded `dime`, with its reason as a note), and so on. In a room
+ * that follows an ESPN draft nothing is sent from here: while Dime holds the seat, the room in the
+ * user's browser sends the player Dime chose to ESPN when the user is on the clock, through the Draft
+ * Tap and only with drafting switched on there. `off`: the seat is the user's again, in a mock after
+ * the pick Dime is making. Each pick is a turn on the AI desk's budget.
  */
 export const setSeat = /* @__PURE__ */ caller("POST /v1/internal/drafts/{session_id}/dime/seat");
 

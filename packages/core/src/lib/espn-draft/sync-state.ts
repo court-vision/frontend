@@ -32,6 +32,7 @@
 import type { DraftSession } from "@cv/core/types/draft";
 import {
   ESPN_AFTER_DRAFT,
+  ESPN_PAUSED,
   espnLeagueIdFromUrl,
   parseFrame,
   peekInitHeader,
@@ -83,8 +84,10 @@ export interface SyncState {
   reset: boolean;
   /** An ESPN room this (still unlinked) session has seen but not adopted. */
   unbound: { espnLeagueId: number; dismissed: boolean } | null;
-  /** ESPN's own draft-state code, from INIT or a STATE frame; 2 means the draft is over. */
+  /** ESPN's own draft-state code, from INIT or a STATE frame; 2 means the draft is over, 3 that it is paused. */
   draftState: number | null;
+  /** The ESPN teams whose autodraft is on: ESPN picks for them the moment they are on the clock. */
+  autodraft: number[];
   lastFrameAt: number | null;
   stats: SyncStats;
   lastError: string | null;
@@ -164,6 +167,7 @@ export function initialState(): SyncState {
     reset: false,
     unbound: null,
     draftState: null,
+    autodraft: [],
     lastFrameAt: null,
     stats: {
       picks: 0,
@@ -265,6 +269,7 @@ function applyRecord(
       front: null,
       onClock: null,
       draftState: null,
+      autodraft: [],
     };
   }
 
@@ -355,19 +360,27 @@ function applyRecord(
       ) {
         effects.push({ kind: "complete" });
       }
-      // Over means nobody is on the clock, whatever the last SELECTING said.
-      return {
-        ...withTime,
-        draftState: frame.draftState,
-        onClock: frame.draftState === ESPN_AFTER_DRAFT ? null : withTime.onClock,
-      };
+      // Over means nobody is on the clock, whatever the last SELECTING said. While the commissioner
+      // holds the draft the clock stands still: what was left then is left when it goes on, unless
+      // ESPN names the clock again.
+      const clock = withTime.onClock;
+      const pausing = frame.draftState === ESPN_PAUSED && state.draftState !== ESPN_PAUSED;
+      const resuming = frame.draftState !== ESPN_PAUSED && state.draftState === ESPN_PAUSED;
+      let onClock = clock;
+      if (frame.draftState === ESPN_AFTER_DRAFT) onClock = null;
+      else if (clock && pausing) onClock = { ...clock, msRemaining: Math.max(0, clock.at + clock.msRemaining - record.ts), at: record.ts };
+      else if (clock && resuming) onClock = { ...clock, at: record.ts };
+      return { ...withTime, draftState: frame.draftState, onClock };
     }
     case "ERROR":
       // ESPN refuses out loud only in answer to something; while nothing is
       // pending it is somebody else's problem (or the room's own chatter).
       if (withTime.pending) return settle(withTime, "failed", "espn-error", frame.text || null, record.ts);
       return { ...withTime, stats: bump(withTime.stats, "ignored") };
-    case "AUTODRAFT":
+    case "AUTODRAFT": {
+      const others = withTime.autodraft.filter((id) => id !== frame.teamId);
+      return { ...withTime, autodraft: frame.enabled ? [...others, frame.teamId] : others };
+    }
     case "CLOCK":
     case "ignored":
       return { ...withTime, stats: bump(withTime.stats, "ignored") };
@@ -409,7 +422,8 @@ export function reduce(state: SyncState, event: SyncEvent, ctx: SyncContext): { 
             reconciled: "ok",
             front: event.front,
             myTeamId: event.myTeamId,
-            draftState: event.draftState ?? state.draftState,
+            // The snapshot is from when the socket opened: a STATE frame that came since is newer
+            draftState: state.draftState ?? event.draftState ?? null,
           },
           effects,
         };
@@ -512,6 +526,7 @@ export type DraftGateReason =
   | "mismatch"
   | "reset"
   | "draft-over"
+  | "draft-paused"
   | "pending"
   | "no-team"
   | "not-on-clock"
@@ -544,6 +559,7 @@ export function canDraft(state: SyncState, paused: boolean, now: number): DraftG
   if (state.mismatch) return no("mismatch");
   if (state.reset) return no("reset");
   if (state.draftState === ESPN_AFTER_DRAFT) return no("draft-over");
+  if (state.draftState === ESPN_PAUSED) return no("draft-paused");
   if (state.pending) return no("pending");
   if (state.myTeamId == null) return no("no-team");
   if (!state.onClock || state.onClock.teamId !== state.myTeamId) return no("not-on-clock");
@@ -576,6 +592,8 @@ export function canDraftLabel(reason: DraftGateReason): string {
       return "ESPN reset the draft";
     case "draft-over":
       return "The draft is over";
+    case "draft-paused":
+      return "The ESPN draft is paused";
     case "pending":
       return "A pick is already on its way to ESPN";
     case "no-team":

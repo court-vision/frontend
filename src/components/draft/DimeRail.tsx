@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -9,16 +9,19 @@ import dk from "@/components/desk/desk.module.css";
 import { ACCOUNT_DESK, AI_DESK } from "@cv/core/desks/desk/routes";
 import { aiMessage } from "@cv/core/hooks/useAi";
 import { useAskDimeDraft, useDimeDraftQuery, useSetDimeDraftSeat } from "@cv/core/hooks/useDimeDraft";
+import type { DimeSeat } from "@cv/core/hooks/useDimeSeat";
 import { draftKeys } from "@cv/core/hooks/useDrafts";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import { usePhone } from "@/hooks/usePhone";
 import { toApiError } from "@cv/core/lib/api-error";
 import { prose } from "@cv/core/lib/ai-prose";
 import {
+  SEAT_ASKS,
   askWhy,
   dimePickFor,
   draftedIds,
   failedLine,
+  holdsEspnSeat,
   noteForPick,
   pickOf,
   pickToAsk,
@@ -47,14 +50,20 @@ export interface RoomDime {
   room: DimeDraftRoom | null;
   /** The account switched Dime in draft rooms off: the rail says where to turn it back on, and nothing else. */
   switchedOff: boolean;
-  /** Dime holds the user's seat and its loop is running: the room's own pick controls stand down. */
+  /** The server drafts the user's seat of a mock: the room's own pick controls stand down. */
   drafting: boolean;
   /** Dime's pick for the user's next pick while it stands: the board highlights him. */
   pick: DimePick | null;
   ask: (kind: DimeDraftNoteKind) => void;
   asking: boolean;
+  /** Dime is choosing the user's next pick, or the room is about to ask it. */
+  choosing: boolean;
   setSeat: (on: boolean) => void;
   settingSeat: boolean;
+  /** The user has asked for the seat back, and the server hasn't answered yet. */
+  leaving: boolean;
+  /** Reads the seat of an ESPN draft again: false once it isn't Dime's. A read that fails says nothing against it. */
+  stillHeld: () => Promise<boolean>;
 }
 
 export function useRoomDime(model: RoomModel, session: DraftSession): RoomDime {
@@ -79,9 +88,11 @@ export function useRoomDime(model: RoomModel, session: DraftSession): RoomDime {
     seen.current = signature;
   }, [signature, session.id, queryClient]);
 
-  // Whether Dime can hold the seat follows the room's seat, shape, link and state: read the view
-  // again when one of them changes (the view doesn't poll while nothing runs)
-  const seatShape = [session.my_slot, session.status, session.espn_league_id, session.pick_order.length, session.rounds, session.draft_type].join(":");
+  // Whether Dime can hold the seat follows the room's seat, shape, link and state, and which picks
+  // Dime made on ESPN follow the user's: read the view again when one of them changes (the view
+  // doesn't poll while nothing runs)
+  const mine = holdsEspnSeat(room) ? session.picks.filter((p) => p.by_me && p.created_at !== null).length : 0;
+  const seatShape = [session.my_slot, session.status, session.espn_league_id, session.pick_order.length, session.rounds, session.draft_type, mine].join(":");
   const shapeSeen = useRef<string | null>(null);
   const refetchView = useLatestCallback(() => void query.refetch());
   useEffect(() => {
@@ -89,31 +100,46 @@ export function useRoomDime(model: RoomModel, session: DraftSession): RoomDime {
     shapeSeen.current = seatShape;
   }, [seatShape, query.data, refetchView]);
 
-  const ask = useLatestCallback((kind: DimeDraftNoteKind, quiet = false) => {
+  // `key`: the pick the room asked about on its own
+  const [refused, setRefused] = useState<string | null>(null);
+  const ask = useLatestCallback((kind: DimeDraftNoteKind, key?: string) => {
     askM.mutate(kind, {
       onError: (err) => {
+        if (key) setRefused(key);
         // Asked on its own while another note started: nothing the user needs to hear
-        if (quiet && toApiError(err).code === "AI_DRAFT_BUSY") return;
+        if (key && toApiError(err).code === "AI_DRAFT_BUSY") return;
         toast.error(aiMessage(err, "Dime couldn't start that note"));
       },
     });
   });
 
-  // Dime's pick: once per pick, when the user's pick is `lead` picks away or nearer, and once
-  // more if another seat drafts the player it chose first (a retake is its own key)
+  // Dime's pick: once per pick, when the user's pick is `lead` picks away or nearer, and again if
+  // another seat drafts the player it chose first (a retake is its own key). An ask that is refused
+  // is made once more while Dime holds the seat of an ESPN draft, since nobody is there to press for it
   const drafted = useMemo(() => draftedIds(session), [session]);
-  const asked = useRef(new Set<string>());
-  const due = pickToAsk(room, session, drafted);
+  const asked = useRef(new Map<string, number>());
+  const espn = model.sync?.state;
+  const onEspnClock = espn?.onClock != null && espn.onClock.teamId === espn.myTeamId;
+  const due = pickToAsk(room, session, drafted, onEspnClock);
   // The note it replaces, for a retake: "-" when there is none yet
   const held = due != null ? (noteForPick(room?.notes ?? [], due)?.id ?? "-") : null;
+  const dueKey = due != null ? `${session.id}:${due}:${held}` : null;
+  const asks = holdsEspnSeat(room) ? SEAT_ASKS : 1;
   useEffect(() => {
-    if (due == null || askM.isPending) return;
-    const key = `${session.id}:${due}:${held}`;
-    if (asked.current.has(key)) return;
-    asked.current.add(key);
-    ask("pick", true);
-  }, [due, held, session.id, askM.isPending, ask]);
+    if (dueKey == null || askM.isPending) return;
+    const times = asked.current.get(dueKey) ?? 0;
+    if (times >= asks) return;
+    asked.current.set(dueKey, times + 1);
+    ask("pick", dueKey);
+  }, [dueKey, asks, askM.isPending, ask]);
+  const choosingNow = askM.isPending && askM.variables === "pick";
   const pick = useMemo(() => dimePickFor(room, session, drafted), [room, session, drafted]);
+  const stillHeld = useLatestCallback(() =>
+    query.refetch().then(
+      (read) => read.isError || holdsEspnSeat(read.data),
+      () => true
+    )
+  );
 
   return {
     room,
@@ -122,12 +148,24 @@ export function useRoomDime(model: RoomModel, session: DraftSession): RoomDime {
     pick,
     ask: (kind) => ask(kind),
     asking: askM.isPending,
+    choosing: choosingNow || room?.running != null || (dueKey != null && !(refused === dueKey && (asked.current.get(dueKey) ?? 0) >= asks)),
     setSeat: (on) =>
       seatM.mutate(on, {
-        onSuccess: () => toast.success(on ? "Dime has your seat: it drafts to the end" : "Dime hands your seat back after this pick"),
+        onSuccess: (view) =>
+          toast.success(
+            view.seat.espn
+              ? on
+                ? "Dime has your seat: its picks go to ESPN when you're on the clock"
+                : "Your seat is yours again"
+              : on
+                ? "Dime has your seat: it drafts to the end"
+                : "Dime hands your seat back after this pick"
+          ),
         onError: (err) => toast.error(aiMessage(err, on ? "Dime couldn't take your seat" : "Couldn't take your seat back")),
       }),
     settingSeat: seatM.isPending,
+    leaving: seatM.isPending && seatM.variables === false,
+    stillHeld,
   };
 }
 
@@ -137,6 +175,10 @@ export function useRoomDime(model: RoomModel, session: DraftSession): RoomDime {
 
 interface DimeRailProps {
   dime: RoomDime;
+  /** Dime's hold on the seat of an ESPN draft, as this tab plays it. */
+  espnSeat: DimeSeat;
+  /** Whether this browser can send picks to ESPN at all (Chrome on a computer). */
+  canSend: boolean;
   session: DraftSession;
   onFocus: (playerId: number) => void;
   /** The chat's box: the board's Ask Dime puts its question there. */
@@ -145,7 +187,7 @@ interface DimeRailProps {
   onAsk: (question: string) => void;
 }
 
-export function DimeRail({ dime, session, onFocus: focusOnBoard, box, onAsk }: DimeRailProps) {
+export function DimeRail({ dime, espnSeat, canSend, session, onFocus: focusOnBoard, box, onAsk }: DimeRailProps) {
   // A phone has no board to show a player on, so his name is plain text there.
   const phone = usePhone();
   const onFocus = phone ? null : focusOnBoard;
@@ -156,6 +198,7 @@ export function DimeRail({ dime, session, onFocus: focusOnBoard, box, onAsk }: D
   const completed = session.status === "completed";
   const writing = room.running != null || dime.asking;
   const pickNote = completed || dime.drafting ? null : noteForPick(room.notes, session.my_next_pick);
+  const choosing = pickNote?.state === "running" || (dime.choosing && dime.asking);
   const recapNote = room.notes.find((n) => n.kind === "recap") ?? null;
   const took = seatPicks(room.notes);
   const mock = session.kind === "mock";
@@ -166,12 +209,17 @@ export function DimeRail({ dime, session, onFocus: focusOnBoard, box, onAsk }: D
     <section className={s.section} aria-label="Dime">
       <div className={s.sectionHead}>
         <span className={dk.label}>Dime</span>
-        <span className={dk.sub}>{dime.drafting ? "has your seat" : pickNote?.state === "running" ? "choosing…" : writing ? "writing…" : ""}</span>
+        <span className={dk.sub}>{dime.drafting ? "has your seat" : choosing ? "choosing…" : writing ? "writing…" : espnSeat.held ? "has your seat" : ""}</span>
       </div>
 
       <div className={`${s.sectionBody} ${s.dime}`}>
+        {/* ---- the seat of an ESPN draft: Dime's picks go there from this browser ---- */}
+        {seat.espn && !completed ? (
+          <EspnSeat room={room} seat={espnSeat} canSend={canSend} snake={session.draft_type === "snake"} picks={took.length} busy={dime.settingSeat} onSeat={dime.setSeat} />
+        ) : null}
+
         {/* ---- the seat (a mock following nothing) ---- */}
-        {mock && !completed ? (
+        {mock && !seat.espn && !completed ? (
           <div className={s.dimeBlock}>
             {seat.state !== "off" && seat.live ? (
               <>
@@ -213,6 +261,7 @@ export function DimeRail({ dime, session, onFocus: focusOnBoard, box, onAsk }: D
             lead={room.lead}
             picksAway={session.picks_until_my_turn}
             drafted={drafted}
+            choosing={choosing}
             writing={writing}
             onAsk={() => dime.ask("pick")}
             onAskWhy={(p) => onAsk(askWhy(p))}
@@ -255,6 +304,68 @@ export function DimeRail({ dime, session, onFocus: focusOnBoard, box, onAsk }: D
 }
 
 /**
+ * The user's seat in a room that follows an ESPN draft: hand it to Dime, or take it back. While Dime
+ * holds it, a line says what it needs from this browser, or what stands in its way.
+ */
+function EspnSeat({
+  room,
+  seat,
+  canSend,
+  snake,
+  picks,
+  busy,
+  onSeat,
+}: {
+  room: DimeDraftRoom;
+  seat: DimeSeat;
+  canSend: boolean;
+  snake: boolean;
+  picks: number;
+  busy: boolean;
+  onSeat: (on: boolean) => void;
+}) {
+  const held = holdsEspnSeat(room);
+  if (!held && !snake) return null;
+  if (!held && !canSend) {
+    return (
+      <div className={s.dimeBlock}>
+        <span className={dk.sub}>Dime can draft your seat from Chrome on a computer, where the Draft Tap runs.</span>
+      </div>
+    );
+  }
+  if (!held) {
+    return (
+      <div className={s.dimeBlock}>
+        <button type="button" className={`${dk.btn} ${dk.btnSmall}`} disabled={!room.can_seat || busy} onClick={() => onSeat(true)}>
+          Let Dime draft my seat
+        </button>
+        <span className={dk.sub}>
+          {room.can_seat ? "Its picks go to ESPN when you're on the clock, and can't be undone." : `${room.seat_blocker ?? "Dime can't draft here"}.`}
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className={s.dimeBlock}>
+      <div className={s.dimeHead}>
+        <span className={`${s.tag} ${s.tagAccent}`}>SEAT</span>
+        <span className={dk.sub}>Dime is drafting your seat{picks ? ` · ${picks} pick${picks === 1 ? "" : "s"} so far` : ""}</span>
+      </div>
+      {!canSend ? (
+        <span className={dk.sub}>Its picks go to ESPN from Chrome on your computer: keep this room and ESPN&apos;s open there.</span>
+      ) : seat.trouble ? (
+        <span className={s.dimeFailed}>{seat.trouble}.</span>
+      ) : (
+        <span className={dk.sub}>Keep this tab and ESPN&apos;s draft room open. You can still pick yourself.</span>
+      )}
+      <button type="button" className={`${dk.btn} ${dk.btnSmall}`} disabled={busy} onClick={() => onSeat(false)}>
+        Take my seat back
+      </button>
+    </div>
+  );
+}
+
+/**
  * Dime's pick in the rail: one line, since the board carries the highlight and the reason, and
  * Ask why to take it up in the chat. Before the pick is near it says when Dime picks, with a
  * button to ask now.
@@ -266,6 +377,7 @@ function PickLine({
   lead,
   picksAway,
   drafted,
+  choosing,
   writing,
   onAsk,
   onAskWhy,
@@ -277,12 +389,13 @@ function PickLine({
   lead: number;
   picksAway: number | null;
   drafted: ReadonlySet<number>;
+  choosing: boolean;
   writing: boolean;
   onAsk: () => void;
   onAskWhy: (pick: DimePick) => void;
   onFocus: ((playerId: number) => void) | null;
 }) {
-  if (note?.state === "running") return <Writing line={`Dime is choosing your pick for #${nextPick}…`} />;
+  if (choosing) return <Writing line={`Dime is choosing your pick for #${nextPick}…`} />;
   if (pick) {
     return (
       <div className={s.dimeBlock}>

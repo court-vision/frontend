@@ -19,7 +19,8 @@ import { keeperStatuses, lastPick, myRoster, samePlayer } from "@cv/core/lib/dra
 import { buildTape, myUpcoming } from "@cv/core/lib/draft-tape";
 import { pickIsUndoable, undoBlocker } from "@cv/core/lib/draft-undo";
 import { canDraftLabel, secondsOnClock, sendFailureMessage, type SyncState } from "@cv/core/lib/espn-draft/sync-state";
-import { sendToastId } from "@cv/core/hooks/useEspnDraftSync";
+import { useDimeSeat } from "@cv/core/hooks/useDimeSeat";
+import { sendToastId, type SendResult } from "@cv/core/hooks/useEspnDraftSync";
 import { useVisibleRows } from "@cv/core/hooks/useBoardView";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import { useDraftRoomStore } from "@cv/core/stores/useDraftRoomStore";
@@ -149,7 +150,7 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
   const simBlocker = mockBlocker(session);
   const myTurnBlocker = mockMyTurnBlocker(session);
   const completed = session.status === "completed";
-  // Dime in the room: its pick for the user's next pick, and the user's seat in a mock while Dime drafts it
+  // Dime in the room: its pick for the user's next pick, and the user's seat while Dime drafts it
   const dime = useRoomDime(model, session);
   const dimeSeat = dime.drafting ? "Dime has your seat: take it back first" : null;
 
@@ -228,6 +229,22 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
     [model, completed, isPendingKeeper, dimeSeat]
   );
 
+  /** One player to ESPN, with a toast that says how it goes. */
+  const sendToEspn = useCallback(
+    async (row: DraftBoardRow): Promise<SendResult> => {
+      if (!sync || row.espn_id == null) return { outcome: "failed", reason: "no-espn-id", detail: null };
+      const id = sendToastId(row.espn_id);
+      toast.loading(`Sending ${row.name} to ESPN…`, { id });
+      const result = await sync.draftPlayer(row);
+      if (result.outcome === "echoed") toast.success(`ESPN has ${row.name}`, { id });
+      else if (result.outcome === "refused") toast.error(canDraftLabel(result.reason), { id });
+      else if (result.outcome === "timeout") toast.error(`No answer from ESPN for ${row.name} — check the ESPN tab`, { id });
+      else toast.error(sendFailureMessage(result.reason, result.detail), { id });
+      return result;
+    },
+    [sync]
+  );
+
   const draftOnEspn = useCallback(
     async (row: DraftBoardRow) => {
       if (!sync) return;
@@ -247,16 +264,34 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
         toast.error(`${row.name} would break your ${row.primary_position ?? "position"} cap`);
         return;
       }
-      const id = sendToastId(row.espn_id);
-      toast.loading(`Sending ${row.name} to ESPN…`, { id });
-      const result = await sync.draftPlayer(row);
-      if (result.outcome === "echoed") toast.success(`ESPN has ${row.name}`, { id });
-      else if (result.outcome === "refused") toast.error(canDraftLabel(result.reason), { id });
-      else if (result.outcome === "timeout") toast.error(`No answer from ESPN for ${row.name} — check the ESPN tab`, { id });
-      else toast.error(sendFailureMessage(result.reason, result.detail), { id });
+      await sendToEspn(row);
     },
-    [sync, isPendingKeeper]
+    [sync, isPendingKeeper, sendToEspn]
   );
+
+  // ---- Dime drafting the user's seat on ESPN: its pick goes the way the user's own does ----
+  const keeperEspnIds = useMemo(
+    () => new Set(pendingKeepers.length ? rows.filter(isPendingKeeper).flatMap((r) => (r.espn_id != null ? [r.espn_id] : [])) : []),
+    [pendingKeepers, rows, isPendingKeeper]
+  );
+  const espnSeat = useDimeSeat({
+    sync,
+    session,
+    board,
+    room: dime.room,
+    choosing: dime.choosing,
+    leaving: dime.leaving,
+    keepers: keeperEspnIds,
+    stillHeld: dime.stillHeld,
+    send: async (row, by) => {
+      const result = await sendToEspn(row);
+      if (by === "board" && result.outcome === "echoed") {
+        toast.message(`Dime had nobody ready in time, so the board's top call went: ${row.name}`, { duration: 15_000 });
+      }
+      return result;
+    },
+    onStuck: () => toast.error("Dime couldn't make this pick. Pick in ESPN's room before the clock runs out", { duration: 30_000 }),
+  });
 
   const rowFor = useCallback(
     (rec: DraftRecommendation) => {
@@ -771,7 +806,7 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
             loading={model.boardLoading}
             dimeId={boardDimePick?.playerId ?? null}
           />
-          <DimeRail dime={dime} session={session} onFocus={focusPlayer} box={dimeBox} onAsk={fillDimeBox} />
+          <DimeRail dime={dime} espnSeat={espnSeat} canSend={writeUi} session={session} onFocus={focusPlayer} box={dimeBox} onAsk={fillDimeBox} />
           <Needs board={board} onPunt={completed ? null : togglePunt} saving={model.updating} />
           <Roster
             session={session}

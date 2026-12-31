@@ -54,7 +54,7 @@ describe("record folding", () => {
     const { state, effects } = run([openRec(), frameRec("AUTODRAFT 3 false"), INIT()]);
     expect(state.initSeen).toBe(true);
     expect(state.reconciled).toBe("pending");
-    expect(state.stats.ignored).toBe(1); // the AUTODRAFT
+    expect(state.autodraft).toEqual([]);
     expect(effects.filter((e) => e.kind === "sync-init")).toHaveLength(1);
   });
 
@@ -296,7 +296,7 @@ describe("canDraft", () => {
   test("every reason has a label", () => {
     const reasons = [
       "no-write", "not-connected", "no-room", "unlinked", "room-closed", "sse", "paused",
-      "mismatch", "reset", "draft-over", "pending", "no-team", "not-on-clock", "clock-stale",
+      "mismatch", "reset", "draft-over", "draft-paused", "pending", "no-team", "not-on-clock", "clock-stale",
     ] as const;
     for (const r of reasons) expect(canDraftLabel(r).length).toBeGreaterThan(0);
   });
@@ -490,6 +490,29 @@ describe("ESPN's draft state", () => {
     expect(after.state.draftState).toBe(2);
     expect(run([frameRec("STATE 2")], CTX(), after.state).effects).toHaveLength(0);
     expect(chipStatus({ ...after.state, reconciled: "ok", initSeen: true }, false).label).toBe("ESPN draft complete");
+  });
+
+  test("STATE 3 holds the clock and the write path until the draft goes on", () => {
+    const clock = { teamId: 3, msRemaining: 30_000, at: 1_000 };
+    const on: SyncState = { ...initialState(), draftState: 1, onClock: clock };
+    const held = run([frameRec("STATE 3", { ts: 11_000 })], CTX(), on).state;
+    expect(held.onClock).toEqual({ teamId: 3, msRemaining: 20_000, at: 11_000 });
+    const again = run([frameRec("STATE 1", { ts: 500_000 })], CTX(), held).state;
+    expect(again.onClock).toEqual({ teamId: 3, msRemaining: 20_000, at: 500_000 });
+    // ESPN naming the clock again wins
+    expect(run([frameRec("SELECTING 3 60000", { ts: 500_001 })], CTX(), again).state.onClock).toEqual({ teamId: 3, msRemaining: 60_000, at: 500_001 });
+  });
+
+  test("a STATE frame is newer than the snapshot the room is still reading", () => {
+    const s = run([openRec(), INIT(), frameRec("STATE 1")]).state;
+    const read = reduce(s, { type: "init-result", ok: true, front: 5, myTeamId: 3, draftState: 3 }, CTX()).state;
+    expect(read.draftState).toBe(1);
+  });
+
+  test("AUTODRAFT is kept per team, and a new connection starts over", () => {
+    const s = run([openRec(), frameRec("AUTODRAFT 3 true"), frameRec("AUTODRAFT 4 true"), frameRec("AUTODRAFT 3 false")]).state;
+    expect(s.autodraft).toEqual([4]);
+    expect(run([openRec()], CTX(), s).state.autodraft).toEqual([]);
   });
 
   test("STATE 2 while paused or unlinked is remembered but not acted on", () => {

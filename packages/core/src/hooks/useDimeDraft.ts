@@ -14,9 +14,10 @@ export const dimeDraftKey = (userId: string | null | undefined, sessionId: numbe
 
 /**
  * Dime in a draft room: its notes (its pick for each of the user's picks, a
- * recap) and the mock seat. A note is written in a few seconds and the seat
- * drafts a pick at a time, so the view is read every 2.5 seconds while either
- * runs and left alone otherwise (the room asks when the draft moves). The GET never refuses for a server or user without Dime, so a
+ * recap) and the user's seat. A note is written in a few seconds and a mock's
+ * seat drafts a pick at a time, so the view is read every 2.5 seconds while either
+ * runs, behind another tab too (the user may be looking at ESPN's room), and
+ * left alone otherwise (the room asks when the draft moves). The GET never refuses for a server or user without Dime, so a
  * failure here is a real one and stays quiet: the room just shows no Dime.
  */
 export function useDimeDraftQuery(sessionId: number | null, enabled: boolean) {
@@ -27,6 +28,7 @@ export function useDimeDraftQuery(sessionId: number | null, enabled: boolean) {
     enabled: enabled && !!sessionId && isSignedIn === true,
     staleTime: 15_000,
     refetchInterval: (query) => (shouldPoll(query.state.data) ? 2_500 : false),
+    refetchIntervalInBackground: true,
     retry: false,
     meta: { toast: false },
   });
@@ -43,15 +45,22 @@ function useDimeWrite<TVars, TResult>(sessionId: number, fn: (vars: TVars) => Pr
       queryClient.setQueryData<DimeDraftRoom>(dimeDraftKey(userId, sessionId), (d) => (d ? apply(d, result) : d));
       void queryClient.invalidateQueries({ queryKey: dimeDraftKey(userId, sessionId) });
     },
+    // A refusal often means that something moved (another tab asked first), so the write isn't over
+    // until the room has read what
+    onError: () => queryClient.invalidateQueries({ queryKey: dimeDraftKey(userId, sessionId) }),
   });
 }
 
-/** Ask Dime for its pick for the coming pick, or a recap (a plan too, though the room no longer asks for one). */
+/**
+ * Ask Dime for its pick for the coming pick, or a recap (a plan too, though the room no longer asks for
+ * one). A pick's answer comes once Dime has chosen: in a tab behind ESPN's the browser holds timers back,
+ * so reading the view until it is there could take a minute of the user's clock.
+ */
 export function useAskDimeDraft(sessionId: number) {
   const { getToken } = useAuth();
   return useDimeWrite<DimeDraftNoteKind, DimeDraftNote>(
     sessionId,
-    (kind) => askDime({ getToken, path: { session_id: sessionId }, body: { kind } }),
+    (kind) => askDime({ getToken, path: { session_id: sessionId }, body: { kind, wait: kind === "pick" } }),
     (d, note) => ({
       ...d,
       running: note.state === "running" ? note.id : d.running,
