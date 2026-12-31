@@ -17,7 +17,7 @@ import type { ComposerHandle } from "@/components/ai/Composer";
 import { mockAdvanceToast, mockBlocker, mockMyTurnBlocker, needsSeatConfirm } from "@cv/core/lib/draft-mock";
 import { keeperStatuses, lastPick, myRoster, samePlayer } from "@cv/core/lib/draft-roster";
 import { buildTape, myUpcoming } from "@cv/core/lib/draft-tape";
-import { pickIsUndoable, undoBlocker } from "@cv/core/lib/draft-undo";
+import { followsEspnDraft, pickIsUndoable, undoBlocker } from "@cv/core/lib/draft-undo";
 import { canDraftLabel, secondsOnClock, sendFailureMessage, type SyncState } from "@cv/core/lib/espn-draft/sync-state";
 import { useDimeSeat } from "@cv/core/hooks/useDimeSeat";
 import { sendToastId, type SendResult } from "@cv/core/hooks/useEspnDraftSync";
@@ -617,7 +617,7 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
     ["⏎", "taken"],
     ["⇧⏎", "mine"],
     ...(writeUi ? ([["D", "ESPN"]] as Array<[string, string]>) : []),
-    ["⌘Z", "undo"],
+    ...(followsEspnDraft(session) ? [] : ([["⌘Z", "undo"]] as Array<[string, string]>)),
     ...(mock && !simBlocker ? ([["S", "sim to me"]] as Array<[string, string]>) : []),
     ["B", "board"],
     ...(cats ? ([["F", "fit"]] as Array<[string, string]>) : []),
@@ -705,10 +705,13 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
               </button>
             </>
           ) : null}
-          <button type="button" className={dk.btn} disabled={model.undoing || session.picks.length === 0 || !!dimeSeat} onClick={undoLast} title={dimeSeat ?? "Undo the last pick (⌘Z)"}>
-            <RotateCcw size={13} />
-            Undo
-          </button>
+          {/* ESPN makes the picks in a room that follows its draft, and only its commissioner can undo one. ⌘Z still takes back one marked by hand */}
+          {followsEspnDraft(session) ? null : (
+            <button type="button" className={dk.btn} disabled={model.undoing || session.picks.length === 0 || !!dimeSeat} onClick={undoLast} title={dimeSeat ?? "Undo the last pick (⌘Z)"}>
+              <RotateCcw size={13} />
+              Undo
+            </button>
+          )}
           {completed ? (
             <Link href={model.hrefs.recap} className={`${dk.btn} ${dk.btnPrimary}`}>
               Recap <span className={`${dk.kbd} ${dk.wideOnly}`}>R</span>
@@ -722,7 +725,7 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
       {sync?.state.reset ? (
         <div className={s.banner}>
           <span className={dk.grow}>
-            <strong>ESPN reset this draft.</strong> Sync is paused so nothing is deleted on its own — undo picks by hand or start a new room, then resume.
+            <strong>ESPN reset this draft.</strong> Sync is paused so nothing is deleted on its own. Start a new room for the new draft, or resume to go on in this one.
           </span>
           <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={sync.resume}>
             Resume sync

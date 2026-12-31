@@ -649,7 +649,7 @@ export function chipStatus(state: SyncState, paused: boolean): { tone: ChipTone;
       detail: state.stats.pausedFrames ? `${state.stats.pausedFrames} ESPN events not applied — Resume replays them` : null,
     };
   if (state.reset)
-    return { tone: "error", label: "ESPN draft was reset — sync paused", detail: "Undo picks by hand or start a new session, then Resume" };
+    return { tone: "error", label: "ESPN draft was reset — sync paused", detail: "Start a new room, or Resume to go on in this one" };
   if (state.mismatch)
     return {
       tone: "warn",
