@@ -56,16 +56,33 @@ appId: dev.jlkendrick.vision
     timeout: 60000
 - takeScreenshot: 10-week-options
 - tapOn: "Close"
-# A tap stages the swap, and the bar over the tabs has it
-- tapOn: "Start White, .*"
+# A tap stages the swap, and the tray over the tabs has it
+- tapOn: "Start D. White, .*"
 - extendedWaitUntil:
     visible: "D. White in.*"
     timeout: 60000
 - takeScreenshot: 11-week-staged
 - tapOn: "Undo the last change"
 - extendedWaitUntil:
-    visible: "Start White, .*"
+    visible: "Start D. White, .*"
     timeout: 60000
+# The slide sends it: the tray goes, and he starts
+- tapOn: "Start D. White, .*"
+- extendedWaitUntil:
+    visible: "Slide to send: .*"
+    timeout: 60000
+- waitForAnimationToEnd
+- swipe:
+    from: "Slide to send: .*"
+    direction: RIGHT
+    duration: 1200
+- extendedWaitUntil:
+    notVisible: "Slide to send: .*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "PG, Derrick White, .*"
+    timeout: 60000
+- takeScreenshot: 11-week-sent
 # Pulled in by their name, the other side takes half of the table and stops there
 - swipe:
     from: "Splash Dept., your opponent, .*"
