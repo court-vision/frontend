@@ -18,6 +18,7 @@ import type { WeekDesk } from "@cv/core/desks/week/useWeekDesk";
 import type { WeekAct, WeekDeskData } from "@cv/core/types/week-desk";
 
 const NOTHING_MADE: ReadonlySet<string> = new Set();
+const NONE_GOING: readonly number[] = [];
 
 /** How the last send ended: whether it made every write it set out to, and left the tray empty. `n` counts them. */
 export interface SentTray {
@@ -28,10 +29,10 @@ export interface SentTray {
 
 interface Kept extends Omit<TrayLeft, "scheduleError"> {
   link: WeekDeskLink;
-  sendingDay: number | null;
+  sendingDays: readonly number[];
   sent: SentTray;
 }
-const fresh = (link: WeekDeskLink): Kept => ({ link, sendingDay: null, made: NOTHING_MADE, dayErrors: {}, dropErrors: {}, addError: null, sent: { n: 0, clean: false, empty: false } });
+const fresh = (link: WeekDeskLink): Kept => ({ link, sendingDays: NONE_GOING, made: NOTHING_MADE, dayErrors: {}, dropErrors: {}, addError: null, sent: { n: 0, clean: false, empty: false } });
 
 const without = <V>(of: Readonly<Record<number, V>>, ids: readonly number[]) => Object.fromEntries(Object.entries(of).filter(([id]) => !ids.includes(Number(id)))) as Record<number, V>;
 
@@ -40,8 +41,8 @@ export interface WeekTray {
   press: (act: WeekAct) => Promise<WeekDeskData | null>;
   /** What is staged, a column a day. */
   days: TrayDay[];
-  /** The column going out now; null while nothing is. */
-  sendingDay: number | null;
+  /** The columns going out now: one for a drop or an add, all of the lineups' together. */
+  sendingDays: readonly number[];
   sent: SentTray;
   /** Sends these columns, in day order. It resolves when they are done, or stopped at a refusal. */
   send: (days: number[]) => Promise<void>;
@@ -74,7 +75,7 @@ export function useTray({ desk, lineup, roster, demo }: { desk: WeekDesk; lineup
   // Another week's link has a tray of its own: how the last one's send went isn't about it
   const [kept, setKept] = useState(() => fresh(link));
   if (kept.link !== link) setKept(fresh(link));
-  const { sendingDay, made, dayErrors, dropErrors, addError, sent } = kept;
+  const { sendingDays, made, dayErrors, dropErrors, addError, sent } = kept;
   const keep = useCallback((next: (was: Kept) => Partial<Kept>) => setKept((was) => (was.link === link ? { ...was, ...next(was) } : was)), [link]);
 
   const tell = useCallback(async (asked: Promise<WeekDeskData | null>) => {
@@ -136,7 +137,7 @@ export function useTray({ desk, lineup, roster, demo }: { desk: WeekDesk; lineup
   const send = useCallback(
     async (chosen: number[]) => {
       // What the send before made stays out of the tray until the week has let go of it
-      keep((was) => ({ sendingDay: chosen[0] ?? nowColumn, dayErrors: without(was.dayErrors, chosen), made: link.owes ? was.made : NOTHING_MADE }));
+      keep((was) => ({ sendingDays: chosen.length > 0 ? chosen : [nowColumn], dayErrors: without(was.dayErrors, chosen), made: link.owes ? was.made : NOTHING_MADE }));
       let clean = false;
       let empty = false;
       try {
@@ -148,7 +149,7 @@ export function useTray({ desk, lineup, roster, demo }: { desk: WeekDesk; lineup
           lineup,
           roster,
           freeAgent: (id) => agents.get(id),
-          onSending: (day) => keep(() => ({ sendingDay: day })),
+          onSending: (days) => keep(() => ({ sendingDays: days })),
           onMade: (part) => keep((was) => ({ made: new Set([...was.made, madeKey(part)]) })),
         });
         ({ clean } = out);
@@ -169,7 +170,7 @@ export function useTray({ desk, lineup, roster, demo }: { desk: WeekDesk; lineup
         void refetch();
       } finally {
         link.release();
-        keep((was) => ({ sendingDay: null, sent: { n: was.sent.n + 1, clean, empty } }));
+        keep((was) => ({ sendingDays: NONE_GOING, sent: { n: was.sent.n + 1, clean, empty } }));
       }
     },
     [link, keep, nowColumn, lineup, roster, agents, demo, refetch]
@@ -178,14 +179,14 @@ export function useTray({ desk, lineup, roster, demo }: { desk: WeekDesk; lineup
   const days = useMemo(() => {
     if (!data) return [];
     // They stay out of the tray after the send too, until the week on screen has let go of them
-    const out = sendingDay != null || link.owes ? made : NOTHING_MADE;
+    const out = sendingDays.length > 0 || link.owes ? made : NOTHING_MADE;
     return trayColumns(data.desk, agents, { made: out, dayErrors, dropErrors, addError, scheduleError });
-  }, [data, agents, link, sendingDay, made, dayErrors, dropErrors, addError, scheduleError]);
+  }, [data, agents, link, sendingDays, made, dayErrors, dropErrors, addError, scheduleError]);
 
   return {
     press,
     days,
-    sendingDay,
+    sendingDays,
     sent,
     send,
     autoslot,

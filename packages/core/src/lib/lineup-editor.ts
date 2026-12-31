@@ -1,70 +1,20 @@
 /**
- * The few lineup rules the app still keeps: how staged moves become the
- * moves a send carries (`diff`), what kind of move each is, and the fresh
- * board a ROSTER_STALE refusal hands back. Which moves are legal is the
- * server's answer (the Week desk's and the terminal's), never worked out
- * here. A slot id means what the board's sport says (packages/core/src/lib/sports).
- *
- * `Staged` holds only the players whose slot differs from the board the
- * server sent, keyed by ESPN player id.
+ * The few lineup rules the app still keeps: what a refusal says of each move, and the fresh board a
+ * ROSTER_STALE refusal hands back. Which moves are legal, and which ones a day still needs, is the
+ * server's answer, never worked out here.
  */
-import { toApiError } from "@cv/core/lib/api-error";
-import { sportOf, type Sport } from "@cv/core/lib/sports";
-import type { LineupMove, LineupState } from "@cv/core/types/lineup-editor";
-import type { MoveRole, Staged } from "@cv/core/types/week-desk";
+import { ROSTER_MOVE_INVALID, toApiError } from "@cv/core/lib/api-error";
+import type { LineupState, MoveError } from "@cv/core/types/lineup-editor";
 
 // ---------------------------------------------------------------------------
-// Moves
+// Refusals
 // ---------------------------------------------------------------------------
 
-/** start: bench → active; bench: anything → bench; shift: the rest (active ↔ active, IR moves). */
-export function moveRole(move: Pick<LineupMove, "from_slot_id" | "to_slot_id">, sport: Sport): MoveRole {
-  if (move.from_slot_id === sport.bench && sport.isActiveSlot(move.to_slot_id)) return "start";
-  if (move.to_slot_id === sport.bench) return "bench";
-  return "shift";
+/** Why the rules refuse a day's moves, move by move, when that is why they were refused. */
+export function moveErrors(error: unknown): MoveError[] {
+  const e = toApiError(error);
+  return e.code === ROSTER_MOVE_INVALID ? (e.data as { errors?: MoveError[] } | null)?.errors ?? [] : [];
 }
-
-const ROLE_ORDER: Record<MoveRole, number> = { start: 0, shift: 1, bench: 2 };
-
-/**
- * The moves to send: `from_slot_id` is the server slot, `to_slot_id` the
- * staged one. Starts come before shifts before benchings, and the two halves
- * of a swap are kept adjacent (the start first).
- */
-export function diff(state: LineupState, staged: Staged): LineupMove[] {
-  const moves: LineupMove[] = [];
-  for (const p of state.players) {
-    const to = staged[p.player_id];
-    if (to !== undefined && to !== p.lineup_slot_id) {
-      moves.push({ player_id: p.player_id, from_slot_id: p.lineup_slot_id, to_slot_id: to });
-    }
-  }
-  const sport = sportOf(state.sport);
-  const sorted = [...moves].sort((a, b) => ROLE_ORDER[moveRole(a, sport)] - ROLE_ORDER[moveRole(b, sport)]);
-
-  const out: LineupMove[] = [];
-  const emitted = new Set<number>();
-  for (const m of sorted) {
-    if (emitted.has(m.player_id)) continue;
-    out.push(m);
-    emitted.add(m.player_id);
-    const partner = sorted.find(
-      (o) =>
-        !emitted.has(o.player_id) &&
-        o.from_slot_id === m.to_slot_id &&
-        o.to_slot_id === m.from_slot_id
-    );
-    if (partner) {
-      out.push(partner);
-      emitted.add(partner.player_id);
-    }
-  }
-  return out;
-}
-
-// ---------------------------------------------------------------------------
-// Stale boards
-// ---------------------------------------------------------------------------
 
 /** The fresh board a ROSTER_STALE (409) error hands back, if any. */
 export function staleLineup(error: unknown): LineupState | null {

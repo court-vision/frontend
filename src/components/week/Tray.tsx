@@ -23,7 +23,7 @@ interface TrayProps {
   /** A change is still out: what is shown isn't what would be sent, so nothing is until its answer is here. */
   pressing?: boolean;
   /** The day being written right now. */
-  sendingDay: number | null;
+  sendingDays: readonly number[];
   onUnstage: (day: number, playerId: number) => void;
   /** Take a staged drop back. */
   onUndrop: (playerId: number) => void;
@@ -59,7 +59,7 @@ const keyOf = (d: TrayDay) =>
  * end) writes the confirmed days, earliest first, since each day's edit carries
  * into the days after it.
  */
-export function Tray({ days, blocked, waiting = null, pressing = false, sendingDay, onUnstage, onUndrop, onDiscardDay, onDiscardAll, onTiming, onStart, onCancelSwap, onSend, onHeight, byStats = false, playerDoor }: TrayProps) {
+export function Tray({ days, blocked, waiting = null, pressing = false, sendingDays, onUnstage, onUndrop, onDiscardDay, onDiscardAll, onTiming, onStart, onCancelSwap, onSend, onHeight, byStats = false, playerDoor }: TrayProps) {
   const { slotName } = useSport();
   const rootRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -69,7 +69,7 @@ export function Tray({ days, blocked, waiting = null, pressing = false, sendingD
     ro.observe(el);
     return () => ro.disconnect();
   }, [onHeight]);
-  const sending = sendingDay != null;
+  const sending = sendingDays.length > 0;
   const locked = sending || !!blocked || !!waiting;
   const sendable = useMemo(() => new Set(sendableDays(days)), [days]);
   // Days ticked by hand (or kept from a slide let go of early), and days the slider has passed.
@@ -146,7 +146,7 @@ export function Tray({ days, blocked, waiting = null, pressing = false, sendingD
               className={s.trayCol}
               data-confirmed={on}
               data-problem={!ok || !!d.error}
-              data-sending={sendingDay === d.day}
+              data-sending={sendingDays.includes(d.day)}
               data-swap={!!sw}
             >
               <div className={s.trayColHead}>
@@ -303,7 +303,7 @@ export function Tray({ days, blocked, waiting = null, pressing = false, sendingD
                   ))}
                 </div>
               ) : null}
-              {sendingDay === d.day ? (
+              {sendingDays.includes(d.day) ? (
                 <div className={s.trayColNote}>
                   <span className={dk.spin} /> Sending…
                 </div>

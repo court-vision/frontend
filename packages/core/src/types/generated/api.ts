@@ -5915,6 +5915,55 @@ export interface LineupPlanData {
   unfilled: LineupUnfilled[];
 }
 
+export interface SendLineupsReq {
+  days: LineupDayReq[];
+  leave_full_days?: boolean;
+}
+
+/**
+ * Who goes where on one ESPN day, from wherever ESPN has him by then. Who isn't named stays where he
+ * is.
+ */
+export interface LineupDayReq {
+  proposal_id?: number | null;
+  roster_version?: string | null;
+  scoring_period_id: number;
+  slots: LineupSlotReq[];
+}
+
+export interface LineupSlotReq {
+  player_id: number;
+  to_slot_id: number;
+}
+
+export interface SendLineupsResp {
+  data: SendLineupsData | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+export interface SendLineupsData {
+  days: DaySent[];
+}
+
+export interface DaySent {
+  lineup: LineupState | null;
+  outcome: "sent" | "had_it" | "waits" | "refused" | "not_sent";
+  refusal: DayRefusal | null;
+  scoring_period_id: number;
+  verified: boolean;
+}
+
+/** Why a day wasn't made: what the answer would be, were it the only day. */
+export interface DayRefusal {
+  code: string;
+  data: { [key: string]: unknown } | null;
+  message: string;
+  status_code: number;
+}
+
 export interface MoveOutcomeListResp {
   data: MoveOutcomeListData | null;
   error_code: string | null;
@@ -8473,6 +8522,13 @@ export interface components {
     "ApplyLineupMovesData": ApplyLineupMovesData;
     "LineupPlanResp": LineupPlanResp;
     "LineupPlanData": LineupPlanData;
+    "SendLineupsReq": SendLineupsReq;
+    "LineupDayReq": LineupDayReq;
+    "LineupSlotReq": LineupSlotReq;
+    "SendLineupsResp": SendLineupsResp;
+    "SendLineupsData": SendLineupsData;
+    "DaySent": DaySent;
+    "DayRefusal": DayRefusal;
     "MoveOutcomeListResp": MoveOutcomeListResp;
     "MoveOutcomeListData": MoveOutcomeListData;
     "MoveSourceSummary": MoveSourceSummary;
@@ -10405,7 +10461,7 @@ export interface routes {
   };
   /**
    * Send slot moves to ESPN as one transaction for the board's day (`expected_scoring_period_id`,
-   * today or later), then return the re-read board.
+   * today or later), then return the re-read board. @deprecated It is going away.
    */
   "POST /v1/internal/teams/{team_id}/lineup/moves": {
     path: {
@@ -10425,6 +10481,20 @@ export interface routes {
     security: "HTTPBearer";
     takes: undefined;
     answers: LineupPlanResp;
+  };
+  /**
+   * Send one or several days' lineups to ESPN, soonest first, each worked out on the board ESPN has by
+   * then. The answer says how each day went: a refused day ends the send, and the days before it stay
+   * made. When it is the first, it is an error, as for a single day.
+   */
+  "POST /v1/internal/teams/{team_id}/lineups": {
+    path: {
+      team_id: number;
+    };
+    query: undefined;
+    security: "HTTPBearer";
+    takes: SendLineupsReq;
+    answers: SendLineupsResp;
   };
   /**
    * The moves, newest first, each with its day, matchup and two-week results, and a summary per source

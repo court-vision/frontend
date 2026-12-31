@@ -1,17 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { QueryClient, QueryObserver, type QueryKey } from "@tanstack/react-query";
-import {
-  sendLineupDays,
-  settleLineupWrites,
-  writeLineupDay,
-  type SendResult,
-  type SendStep,
-} from "@cv/core/desks/week/lineup-send";
+import { refusalOf, sendLineupDays, settleLineups, slotsOf } from "@cv/core/desks/week/lineup-send";
 import { lineupKeys } from "@cv/core/hooks/useLineupEditor";
 import { matchupKeys } from "@cv/core/hooks/useMatchup";
 import { ApiError, ROSTER_STALE, ROSTER_WRITE_REJECTED } from "@cv/core/lib/api-error";
-import { diff } from "@cv/core/lib/lineup-editor";
-import type { ApplyLineupMovesData, ApplyLineupMovesRequest, LineupState } from "@cv/core/types/lineup-editor";
+import type { DaySent, LineupDay, LineupState, SendLineupsData, SendLineupsRequest } from "@cv/core/types/lineup-editor";
 import type { Staged } from "@cv/core/types/week-desk";
 import { MOCK_LINEUP_STATE } from "@cv/core/__fixtures__/lineupState";
 
@@ -33,20 +26,15 @@ type Slots = Map<number, number>;
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 /**
- * ESPN behind the backend, as far as a send sees it: one lineup per day, an
- * edit carrying forward to later days until the next day with its own edit,
- * every write checked against the roster version of that day's lineup now and
- * answered with a re-read of the day (backend `apply_manual`). Every request
- * the desk makes is logged; `espnReads` counts the ESPN reads behind them
- * (a lineup GET is one, a write two for today and three for a later day).
+ * ESPN behind the backend, as far as a send sees it: one lineup per day, an edit carrying forward to
+ * later days until the next day with its own edit, and a request's days made one after another, each
+ * from the lineup of the day by then (backend `send_days`). Every request the desk makes is logged.
  */
 function fakeEspn() {
   const base: Slots = new Map(MOCK_LINEUP_STATE.players.map((p) => [p.player_id, p.lineup_slot_id]));
   const edits = new Map<number, Slots>();
   const held = new Map<number, Promise<void>>();
   const log: string[] = [];
-  let espnReads = 0;
-  let writes = 0;
 
   const slotsOn = (period: number): Slots => {
     let at = -1;
@@ -63,18 +51,15 @@ function fakeEspn() {
       nba_date: `2026-10-${period}`,
       players: MOCK_LINEUP_STATE.players.map((p) => ({ ...p, lineup_slot_id: slots.get(p.player_id)! })),
       roster_version: `${period}|${pairs.join(",")}`,
-      fetched_at: `2026-10-${TODAY}T19:00:${String(espnReads % 60).padStart(2, "0")}-04:00`,
     };
   };
 
   return {
     log,
     boardOn,
-    espnReads: () => espnReads,
     /** Forget the requests so far (the desk's first load). */
     reset() {
       log.length = 0;
-      espnReads = 0;
     },
     /** Days ESPN refuses a write for. */
     refuse: new Set<number>(),
@@ -98,31 +83,45 @@ function fakeEspn() {
     /** GET /teams/{id}/lineup[?scoring_period_id=]. */
     async read(period?: number): Promise<LineupState> {
       log.push(period == null ? "GET lineup" : `GET lineup ${period}`);
-      espnReads += 1;
       const board = boardOn(period ?? TODAY);
       await (held.get(period ?? TODAY) ?? tick());
       return board;
     },
-    /** POST /teams/{id}/lineup/moves. */
-    async post(body: ApplyLineupMovesRequest): Promise<ApplyLineupMovesData> {
-      const period = body.expected_scoring_period_id;
-      log.push(`POST moves ${period}`);
-      await tick();
-      espnReads += period > TODAY ? 2 : 1;
+    /** One day of a request. Throws why it isn't made. */
+    make(day: LineupDay, asShown: boolean): DaySent {
+      const period = day.scoring_period_id;
       const before = boardOn(period);
-      if (before.roster_version !== body.roster_version) {
-        throw new ApiError({ status: 409, code: ROSTER_STALE, message: "Your lineup changed", data: { lineup: before } });
-      }
-      if (this.refuse.has(period)) {
-        throw new ApiError({ status: 409, code: ROSTER_WRITE_REJECTED, message: "ESPN rejected the lineup change" });
-      }
+      const answer = { scoring_period_id: period, lineup: null, verified: false, refusal: null };
       const slots = slotsOn(period);
-      for (const m of body.moves) slots.set(m.player_id, m.to_slot_id);
+      if (day.slots.every((s) => slots.get(s.player_id) === s.to_slot_id)) return { ...answer, outcome: "had_it" };
+      if (asShown && day.roster_version != null && day.roster_version !== before.roster_version)
+        throw new ApiError({ status: 409, code: ROSTER_STALE, message: "Your lineup changed", data: { lineup: before } });
+      if (this.refuse.has(period)) throw new ApiError({ status: 409, code: ROSTER_WRITE_REJECTED, message: "ESPN rejected the lineup change" });
+      for (const s of day.slots) slots.set(s.player_id, s.to_slot_id);
       edits.set(period, slots);
-      writes += 1;
-      if (this.unverified.has(period)) return { lineup: before, applied_moves: [], verified: false, audit_id: writes };
-      espnReads += 1;
-      return { lineup: boardOn(period), applied_moves: [], verified: true, audit_id: writes };
+      const seen = !this.unverified.has(period);
+      return { ...answer, outcome: "sent", lineup: seen ? boardOn(period) : before, verified: seen };
+    },
+    /** POST /teams/{id}/lineups. */
+    async post(body: SendLineupsRequest): Promise<SendLineupsData> {
+      log.push(`POST lineups ${body.days.map((d) => d.scoring_period_id).join(" ")}`);
+      await tick();
+      const days: DaySent[] = [];
+      for (const day of body.days) {
+        const rest = { scoring_period_id: day.scoring_period_id, lineup: null, verified: false };
+        if (days.some((d) => d.outcome === "refused")) {
+          days.push({ ...rest, outcome: "not_sent", refusal: null });
+          continue;
+        }
+        try {
+          days.push(this.make(day, !days.some((d) => d.outcome === "sent")));
+        } catch (err) {
+          if (days.length === 0) throw err;
+          const e = err as ApiError;
+          days.push({ ...rest, outcome: "refused", refusal: { status_code: e.status, code: e.code!, message: e.message, data: e.data as Record<string, unknown> } });
+        }
+      }
+      return { days };
     },
     /** Any other read the desk shows the roster through. */
     async other(name: string) {
@@ -172,34 +171,22 @@ async function desk(espn: Espn) {
 const cached = (day: number) =>
   client.getQueryData<LineupState>(day === 0 ? lineupKeys.state(TEAM) : lineupKeys.day(TEAM, periodOf(day)));
 
-/** useTeamWrites' `refresh`: the day read again whatever the cache holds. */
-const refresh = (espn: Espn) => (day: number) =>
-  day === 0
-    ? client.fetchQuery({ queryKey: lineupKeys.state(TEAM), queryFn: () => espn.read(), staleTime: 0 })
-    : client.fetchQuery({ queryKey: lineupKeys.day(TEAM, periodOf(day)), queryFn: () => espn.read(periodOf(day)), staleTime: 0 });
-
-/** The tray's send as WeekTerminal makes it: the boards on screen when it began, each day's staging re-diffed. */
+/** A send as useTeamWrites makes it: every day in one request, each with the board on screen when it began. */
 async function send(espn: Espn, staged: Record<number, Staged>) {
-  const boards = Array.from({ length: DAYS }, (_, day) => cached(day));
-  const steps = Object.keys(staged)
+  const days = Object.keys(staged)
     .map(Number)
     .sort((a, b) => a - b)
-    .map((day) => ({ day, label: `day ${day}` }));
-  const sending: Array<number | null> = [];
-  let settled = -1;
-  const result: SendResult<SendStep> = await sendLineupDays(steps, {
-    board: (day) => boards[day],
-    moves: (day, b) => diff(b, staged[day]),
-    apply: (_day, b, moves) => writeLineupDay(client, TEAM, (body) => espn.post(body), b, moves),
-    refresh: refresh(espn),
-    settle: (sent, failed) => {
-      settled = espn.log.length;
-      settleLineupWrites(client, TEAM, sent, failed);
-    },
-    onSending: (day) => sending.push(day),
-  });
-  /** The requests the send made before its settle; the rest are the settle's. */
-  return { ...result, sending, beforeSettle: espn.log.slice(0, settled), fromSettle: espn.log.slice(settled) };
+    .map((day) => ({ scoring_period_id: periodOf(day), slots: slotsOf(staged[day]), roster_version: cached(day)!.roster_version }));
+  let sent: DaySent[] = [];
+  let failed: unknown;
+  try {
+    sent = await sendLineupDays(client, TEAM, (body) => espn.post(body), { days });
+  } catch (err) {
+    failed = err;
+  }
+  const beforeSettle = [...espn.log];
+  settleLineups(client, TEAM, sent, failed);
+  return { sent, outcomes: sent.map((d) => d.outcome), failed: failed as ApiError | undefined, beforeSettle };
 }
 
 /** How many of the log's requests start with `prefix`. */
@@ -212,46 +199,41 @@ function expectDeskMatchesEspn(espn: Espn) {
   }
 }
 
-describe("a 1-day send", () => {
-  test("today: one write, no read before it, then each later day, today's moves, live and the week once", async () => {
+/** The later days read again, by their ESPN day. */
+const laterReads = (espn: Espn) => espn.log.filter((r) => r.startsWith("GET lineup ")).map((r) => Number(r.slice(11))).sort();
+const THE_REST = ["GET actions", "GET live", "GET week"];
+const others = (espn: Espn) => espn.log.filter((r) => !r.startsWith("GET lineup") && !r.startsWith("POST")).sort();
+
+describe("a send", () => {
+  test("of today: one request, then each later day, today's moves, live and the week once", async () => {
     const espn = fakeEspn();
     await desk(espn);
-    const { done, failed } = await send(espn, { 0: SWAP_A });
+    const { outcomes, beforeSettle } = await send(espn, { 0: SWAP_A });
     await idle();
 
-    expect(failed).toBeNull();
-    expect(done.map((d) => d.day)).toEqual([0]);
-    expect(espn.log[0]).toBe("POST moves 20");
-    expect(count(espn, "POST")).toBe(1);
+    expect(outcomes).toEqual(["sent"]);
+    expect(beforeSettle).toEqual(["POST lineups 20"]);
     // Today's board came back with the write; the later days inherited the edit and are read again.
-    expect(count(espn, "GET lineup")).toBe(6);
+    expect(laterReads(espn)).toEqual([21, 22, 23, 24, 25, 26]);
     expect(espn.log).not.toContain("GET lineup");
-    expect(count(espn, "GET actions")).toBe(1);
-    expect(count(espn, "GET live")).toBe(1);
-    expect(count(espn, "GET week")).toBe(1);
-    expect(espn.log).toHaveLength(10);
+    expect(others(espn)).toEqual(THE_REST);
     expectDeskMatchesEspn(espn);
   });
 
-  test("a later day: the days before it stay, the day itself comes back with the write", async () => {
+  test("of a later day: the days before it stay, the day itself comes back with the write", async () => {
     const espn = fakeEspn();
     await desk(espn);
-    const { failed } = await send(espn, { 3: SWAP_A });
+    await send(espn, { 3: SWAP_A });
     await idle();
 
-    expect(failed).toBeNull();
-    expect(espn.log[0]).toBe("POST moves 23");
-    // Days 4-6 may have inherited the edit; days 1-2 can't have; day 3 is the write's own read.
-    expect(espn.log.filter((r) => r.startsWith("GET lineup ")).sort()).toEqual(["GET lineup 24", "GET lineup 25", "GET lineup 26"]);
-    // Today's board after a later day's write, as before.
-    expect(count(espn, "GET lineup")).toBe(4);
-    expect(espn.log).toHaveLength(8);
+    // Days 4-6 may have inherited the edit; days 1-2 can't have.
+    expect(laterReads(espn)).toEqual([24, 25, 26]);
+    expect(count(espn, "GET lineup")).toBe(4);        // and today's board
+    expect(others(espn)).toEqual(THE_REST);
     expectDeskMatchesEspn(espn);
   });
-});
 
-describe("a 3-day send", () => {
-  test("one write per day, each day after the first read once before its write, one wave of re-reads after the last", async () => {
+  test("of three days: one request, and one wave of reads after it", async () => {
     const espn = fakeEspn();
     await desk(espn);
     const invalidated: QueryKey[] = [];
@@ -261,284 +243,153 @@ describe("a 3-day send", () => {
       return invalidate(filters, options);
     }) as typeof client.invalidateQueries;
 
-    const { done, failed, sending, beforeSettle } = await send(espn, { 0: SWAP_A, 2: SWAP_B, 4: { [BENCH_A]: BE, [UT_A]: UT } });
+    const { outcomes, beforeSettle } = await send(espn, { 0: SWAP_A, 2: SWAP_B, 4: { [BENCH_A]: BE, [UT_A]: UT } });
     await idle();
 
-    expect(failed).toBeNull();
-    expect(done.map((d) => d.day)).toEqual([0, 2, 4]);
-    expect(sending).toEqual([0, 2, 4, null]);
-    // The send itself: write, read the next day, write, read, write. Nothing else waited on.
-    expect(beforeSettle).toEqual([
-      "POST moves 20",
-      "GET lineup 22",
-      "POST moves 22",
-      "GET lineup 24",
-      "POST moves 24",
-    ]);
-    // Then one wave: the later days the writes didn't return, today's board, today's moves, live, the week.
-    const wave = espn.log.slice(beforeSettle.length);
-    expect(wave.filter((r) => r.startsWith("GET lineup ")).sort()).toEqual([
-      "GET lineup 21",
-      "GET lineup 23",
-      "GET lineup 25",
-      "GET lineup 26",
-    ]);
-    expect(wave.filter((r) => !r.startsWith("GET lineup ")).sort()).toEqual(["GET actions", "GET lineup", "GET live", "GET week"]);
+    expect(outcomes).toEqual(["sent", "sent", "sent"]);
+    expect(beforeSettle).toEqual(["POST lineups 20 22 24"]);
+    // The later days that didn't come back with it, today's board, and what else shows the roster.
+    expect(laterReads(espn)).toEqual([21, 23, 25, 26]);
+    expect(count(espn, "GET lineup")).toBe(5);
+    expect(others(espn)).toEqual(THE_REST);
     expect(invalidated.filter((k) => k[1] === "day")).toHaveLength(1);
     expect(invalidated.filter((k) => k[1] === "actions")).toHaveLength(1);
-    expect(espn.log).toHaveLength(13);
-    // Lineup reads on ESPN: two per write for today and three for a later day, one per GET.
-    expect(espn.espnReads()).toBe(2 + 1 + 3 + 1 + 3 + (4 + 1));
     expectDeskMatchesEspn(espn);
   });
 
-  test("each write is checked against the lineup ESPN holds for its day after the earlier days' writes", async () => {
+  test("a day the one before it has lined up already is read again: the page didn't show it so", async () => {
     const espn = fakeEspn();
     await desk(espn);
-    const todayBefore = cached(0)!.roster_version;
-    const before = cached(2)!.roster_version;
-    const reads: LineupState[] = [];
-    const posted: ApplyLineupMovesRequest[] = [];
-    const read = espn.read.bind(espn);
-    const post = espn.post.bind(espn);
-    espn.read = async (period) => {
-      const board = await read(period);
-      reads.push(board);
-      return board;
-    };
-    espn.post = async (body) => {
-      posted.push(body);
-      return post(body);
-    };
-
-    const { failed } = await send(espn, { 0: SWAP_A, 2: SWAP_B });
-    const reread = reads[0];
+    const { outcomes } = await send(espn, { 0: SWAP_A, 2: SWAP_A });
     await idle();
 
-    expect(failed).toBeNull();
-    // Day 2 was read again after today's write and had inherited it, so its version moved;
-    // its write went with the new one (the server would have answered ROSTER_STALE to the old).
-    expect(reread.scoring_period_id).toBe(22);
-    expect(reread.players.find((p) => p.player_id === BENCH_A)!.lineup_slot_id).toBe(UT);
-    expect(reread.roster_version).not.toBe(before);
-    expect(posted.map((b) => [b.expected_scoring_period_id, b.roster_version])).toEqual([
-      [20, todayBefore],
-      [22, reread.roster_version],
-    ]);
-    // Carry-forward on ESPN: day 1 has today's edit only; day 2 and the days after it have both.
-    const slotOn = (period: number, id: number) => espn.boardOn(period).players.find((p) => p.player_id === id)!.lineup_slot_id;
-    expect([slotOn(21, BENCH_A), slotOn(21, BENCH_B)]).toEqual([UT, BE]);
-    expect([slotOn(22, BENCH_A), slotOn(22, BENCH_B)]).toEqual([UT, UT]);
-    expect([slotOn(26, BENCH_A), slotOn(26, BENCH_B)]).toEqual([UT, UT]);
+    expect(outcomes).toEqual(["sent", "had_it"]);
+    expect(laterReads(espn)).toEqual([21, 22, 23, 24, 25, 26]);
     expectDeskMatchesEspn(espn);
   });
 
-  test("a day the earlier write already lined up is read again, sends nothing, and is done", async () => {
-    const espn = fakeEspn();
-    await desk(espn);
-    const { done, failed } = await send(espn, { 0: SWAP_A, 2: SWAP_A });
-    await idle();
-
-    expect(failed).toBeNull();
-    expect(done.map((d) => d.day)).toEqual([0, 2]);
-    expect(count(espn, "POST")).toBe(1);
-    expect(espn.log.slice(0, 2)).toEqual(["POST moves 20", "GET lineup 22"]);
-    expectDeskMatchesEspn(espn);
-  });
-});
-
-describe("a write", () => {
-  test("resolves with its board without waiting for the later days' re-reads, which go out with the send's settle", async () => {
+  test("puts its boards on screen without waiting for the reads after it", async () => {
     const espn = fakeEspn();
     await desk(espn);
     const releases = [21, 22, 23, 24, 25, 26].map((p) => espn.hold(p));
-
-    const sent = await writeLineupDay(client, TEAM, (body) => espn.post(body), cached(0)!, diff(cached(0)!, SWAP_A));
-    expect(sent.verified).toBe(true);
-    expect(cached(0)).toEqual(sent.lineup);
-    expect(espn.log).toEqual(["POST moves 20"]);
-    expect(client.isFetching()).toBe(0);
-
-    settleLineupWrites(client, TEAM, [sent]);
-    // Settling only starts the reads: they are still out (held) when it returns.
+    const { sent } = await send(espn, { 0: SWAP_A });
+    expect(cached(0)).toEqual(sent[0].lineup!);
     expect(client.isFetching()).toBeGreaterThan(0);
-    expect(count(espn, "GET lineup 2")).toBe(6);
 
     releases.forEach((r) => r());
     await idle();
     expectDeskMatchesEspn(espn);
   });
 
-  test("calls off a read of its day that went out before it, so the old lineup doesn't land over the new one", async () => {
-    const espn = fakeEspn();
-    await desk(espn);
-    // A focus refetch of day 3 is out when the send begins, and answers slowly.
-    const release = espn.hold(23);
-    const inFlight = client.refetchQueries({ queryKey: lineupKeys.day(TEAM, 23) });
-    await tick();
+  // Today's board lives under its own key, outside the later days' call-off.
+  test.each([[3, lineupKeys.day(TEAM, 23)], [0, lineupKeys.state(TEAM)]])(
+    "calls off a read of day %d that went out before it, so the old lineup doesn't land over the new one",
+    async (day, queryKey) => {
+      const espn = fakeEspn();
+      await desk(espn);
+      const release = espn.hold(periodOf(day));
+      const inFlight = client.refetchQueries({ queryKey, exact: true });
+      await tick();
 
-    const sent = await writeLineupDay(client, TEAM, (body) => espn.post(body), cached(3)!, diff(cached(3)!, SWAP_A));
-    release();
-    await inFlight;
-    await idle();
+      const { sent } = await send(espn, { [day]: SWAP_A });
+      release();
+      await inFlight;
+      await idle();
+      expect(cached(day)!.roster_version).toBe(sent[0].lineup!.roster_version);
+      expectDeskMatchesEspn(espn);
+    }
+  );
 
-    expect(cached(3)).toEqual(sent.lineup);
-    expect(cached(3)!.roster_version).toBe(espn.boardOn(23).roster_version);
-  });
-
-  test("calls off a poll of today's lineup that went out before it, so the old lineup doesn't land over the new one", async () => {
-    const espn = fakeEspn();
-    await desk(espn);
-    // Today's minute poll is out when the send begins, and answers slowly. Today's
-    // board lives under its own key, outside the later days' call-off.
-    const release = espn.hold(TODAY);
-    const inFlight = client.refetchQueries({ queryKey: lineupKeys.state(TEAM), exact: true });
-    await tick();
-
-    const sent = await writeLineupDay(client, TEAM, (body) => espn.post(body), cached(0)!, diff(cached(0)!, SWAP_A));
-    release();
-    await inFlight;
-    await idle();
-
-    expect(cached(0)).toEqual(sent.lineup);
-    expect(cached(0)!.roster_version).toBe(espn.boardOn(TODAY).roster_version);
-  });
-
-  test("an unverified write's board is read again with the rest", async () => {
+  test("a board ESPN doesn't show the moves on yet is read again with the rest", async () => {
     const espn = fakeEspn();
     espn.unverified.add(23);
     await desk(espn);
-    const { failed } = await send(espn, { 3: SWAP_A });
+    await send(espn, { 3: SWAP_A });
     await idle();
-
-    expect(failed).toBeNull();
-    expect(espn.log.filter((r) => r.startsWith("GET lineup ")).sort()).toEqual([
-      "GET lineup 23",
-      "GET lineup 24",
-      "GET lineup 25",
-      "GET lineup 26",
-    ]);
-    expectDeskMatchesEspn(espn);
-  });
-});
-
-describe("a send that fails part way", () => {
-  test("a refused day stops the send; the days before it stay written and the later days are read again", async () => {
-    const espn = fakeEspn();
-    espn.refuse.add(22);
-    await desk(espn);
-    const { done, failed, sending } = await send(espn, { 0: SWAP_A, 2: SWAP_B, 4: { [BENCH_A]: BE, [UT_A]: UT } });
-    await idle();
-
-    expect(done.map((d) => d.day)).toEqual([0]);
-    expect(failed?.step.day).toBe(2);
-    expect((failed?.error as ApiError).code).toBe(ROSTER_WRITE_REJECTED);
-    expect(sending).toEqual([0, 2, null]);
-    expect(count(espn, "POST")).toBe(2);
-    expect(espn.log).not.toContain("POST moves 24");
-    // Today's write went through, so every later day may have inherited it.
-    expect(count(espn, "GET lineup 2")).toBe(1 + 6);
-    expect(count(espn, "GET actions")).toBe(1);
+    expect(laterReads(espn)).toEqual([23, 24, 25, 26]);
     expectDeskMatchesEspn(espn);
   });
 
-  test("a stale day caches the board the server hands back and reads every later day again", async () => {
-    const espn = fakeEspn();
-    await desk(espn);
-    // Day 1 is edited on ESPN after the desk read it.
-    espn.editElsewhere(21, SWAP_B);
-    const { done, failed } = await send(espn, { 1: SWAP_A });
-    await idle();
-
-    expect(done).toEqual([]);
-    expect((failed?.error as ApiError).code).toBe(ROSTER_STALE);
-    expect(count(espn, "GET lineup 2")).toBe(6);
-    // Nothing was written: the roster's other reads are left alone.
-    expect(count(espn, "GET actions")).toBe(0);
-    expectDeskMatchesEspn(espn);
-  });
-
-  test("a stale today caches the board the server hands back, so the retry goes with ESPN's version", async () => {
-    const espn = fakeEspn();
-    await desk(espn);
-    // Today is edited on ESPN after the desk read it (the edit carries into the later days).
-    espn.editElsewhere(TODAY, SWAP_B);
-    const { done, failed } = await send(espn, { 0: SWAP_A });
-    await idle();
-
-    expect(done).toEqual([]);
-    expect((failed?.error as ApiError).code).toBe(ROSTER_STALE);
-    // Today isn't read again: the 409's board is the only thing that refreshes it
-    // before the next minute's poll. The later days are.
-    expect(espn.log[0]).toBe("POST moves 20");
-    expect(espn.log).not.toContain("GET lineup");
-    expect(espn.log.slice(1).sort()).toEqual([21, 22, 23, 24, 25, 26].map((p) => `GET lineup ${p}`));
-    expectDeskMatchesEspn(espn);
-
-    // Sending again goes through instead of answering 409 until the poll.
-    espn.reset();
-    const retry = await send(espn, { 0: SWAP_A });
-    await idle();
-    expect(retry.failed).toBeNull();
-    expect(count(espn, "POST")).toBe(1);
-    expectDeskMatchesEspn(espn);
-  });
-
-  test("a read that doesn't come back stops the send at that day and still reads the later days again", async () => {
-    const espn = fakeEspn();
-    await desk(espn);
-    const read = espn.read.bind(espn);
-    espn.read = async (period) => {
-      if (period === 22) {
-        espn.log.push(`GET lineup ${period}`);
-        throw new ApiError({ status: 0, kind: "network", message: "Network request failed" });
-      }
-      return read(period);
-    };
-    const { done, failed, sending } = await send(espn, { 0: SWAP_A, 2: SWAP_B });
-    await idle();
-
-    expect(done.map((d) => d.day)).toEqual([0]);
-    expect(failed?.step.day).toBe(2);
-    expect(sending).toEqual([0, 2, null]);
-    expect(count(espn, "POST")).toBe(1);
-    expect(count(espn, "GET lineup 2")).toBe(1 + 6);
-  });
-
-  test("nothing written and nothing stale: nothing is read again", async () => {
-    const espn = fakeEspn();
-    espn.refuse.add(20);
-    await desk(espn);
-    const { done, failed } = await send(espn, { 0: SWAP_A });
-    await idle();
-
-    expect(done).toEqual([]);
-    expect(failed?.step.day).toBe(0);
-    expect(espn.log).toEqual(["POST moves 20"]);
-  });
-});
-
-describe("what a send that ESPN doesn't show yet reads again", () => {
-  /** Today's board alone: "GET lineup" without a scoring period. */
-  const todayReads = (espn: Espn) => count(espn, "GET lineup") - count(espn, "GET lineup ");
-
-  test("today's own board, once, and nothing later: the live wire says when the league has changed", async () => {
+  test("today's own board too, once: the live wire says when the league has changed", async () => {
     const espn = fakeEspn();
     espn.unverified.add(TODAY);
     await desk(espn);
-    const { failed } = await send(espn, { 0: SWAP_A });
+    await send(espn, { 0: SWAP_A });
+    await idle();
+    expect(espn.log.filter((r) => r === "GET lineup")).toHaveLength(1);
+    expectDeskMatchesEspn(espn);
+  });
+});
+
+describe("a send that fails", () => {
+  test("part way: the days before it stay made, and the later days are read again", async () => {
+    const espn = fakeEspn();
+    espn.refuse.add(22);
+    await desk(espn);
+    const { sent, outcomes } = await send(espn, { 0: SWAP_A, 2: SWAP_B, 4: { [BENCH_A]: BE, [UT_A]: UT } });
     await idle();
 
-    expect(failed).toBeNull();
-    expect(todayReads(espn)).toBe(1);
+    expect(outcomes).toEqual(["sent", "refused", "not_sent"]);
+    expect(refusalOf(sent[1])).toMatchObject({ status: 409, code: ROSTER_WRITE_REJECTED, message: "ESPN rejected the lineup change" });
+    expect([refusalOf(sent[0]), refusalOf(sent[2])]).toEqual([null, null]);
+    expect(laterReads(espn)).toEqual([21, 22, 23, 24, 25, 26]);
+    expect(others(espn)).toEqual(THE_REST);
     expectDeskMatchesEspn(espn);
   });
 
-  test("a board that came back confirmed is left as it is", async () => {
+  test("on a board that had moved on ESPN: it is put on screen, and every later day is read again", async () => {
     const espn = fakeEspn();
     await desk(espn);
-    await send(espn, { 0: SWAP_A });
+    espn.editElsewhere(21, SWAP_B);
+    const { failed } = await send(espn, { 1: SWAP_A });
     await idle();
-    expect(todayReads(espn)).toBe(0);
+
+    expect(failed?.code).toBe(ROSTER_STALE);
+    expect(laterReads(espn)).toEqual([21, 22, 23, 24, 25, 26]);
+    // Nothing was made: the roster's other reads are left alone.
+    expect(others(espn)).toEqual([]);
+    expectDeskMatchesEspn(espn);
+  });
+
+  test("on today's: the board that came back is on screen, so the retry goes with ESPN's version", async () => {
+    const espn = fakeEspn();
+    await desk(espn);
+    espn.editElsewhere(TODAY, SWAP_B);
+    const { failed } = await send(espn, { 0: SWAP_A });
+    await idle();
+    expect(failed?.code).toBe(ROSTER_STALE);
+    expect(espn.log).not.toContain("GET lineup");
+    expectDeskMatchesEspn(espn);
+
+    espn.reset();
+    expect((await send(espn, { 0: SWAP_A })).outcomes).toEqual(["sent"]);
+    await idle();
+    expectDeskMatchesEspn(espn);
+  });
+
+  test("with a refusal and nothing made: nothing is read again", async () => {
+    const espn = fakeEspn();
+    espn.refuse.add(20);
+    await desk(espn);
+    const { failed } = await send(espn, { 0: SWAP_A });
+    await idle();
+    expect(failed?.code).toBe(ROSTER_WRITE_REJECTED);
+    expect(espn.log).toEqual(["POST lineups 20"]);
+  });
+
+  test("without an answer: nobody knows what was made, so all of it is read again", async () => {
+    const espn = fakeEspn();
+    await desk(espn);
+    const post = espn.post.bind(espn);
+    espn.post = async (body) => {
+      await post(body);
+      throw new ApiError({ status: 0, kind: "timeout", message: "Request timed out" });
+    };
+    await send(espn, { 0: SWAP_A, 2: SWAP_B });
+    await idle();
+    expect(laterReads(espn)).toEqual([21, 22, 23, 24, 25, 26]);
+    expect(espn.log).toContain("GET lineup");
+    expect(others(espn)).toEqual(THE_REST);
+    expectDeskMatchesEspn(espn);
   });
 });

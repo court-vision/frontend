@@ -26,7 +26,7 @@ const saturday: TrayDay = {
 
 const drawn = (pressing: boolean) =>
   renderToString(
-    h(Tray, { days: [saturday], blocked: null, pressing, sendingDay: null, onUnstage: noop, onUndrop: noop, onDiscardDay: noop, onDiscardAll: noop, onTiming: noop, onStart: noop, onCancelSwap: noop, onSend: async () => {} })
+    h(Tray, { days: [saturday], blocked: null, pressing, sendingDays: [], onUnstage: noop, onUndrop: noop, onDiscardDay: noop, onDiscardAll: noop, onTiming: noop, onStart: noop, onCancelSwap: noop, onSend: async () => {} })
   );
 const slider = (html: string) => html.match(/<button[^>]*role="slider"[^>]*>/)?.[0] ?? "";
 

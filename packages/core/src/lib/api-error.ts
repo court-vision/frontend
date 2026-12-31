@@ -37,7 +37,7 @@ export const GUEST_TEAM_NOT_FOUND = "GUEST_TEAM_NOT_FOUND";
 export const EMPTY_RESULT = "EMPTY_RESULT";
 
 /**
- * Roster writes (`POST /teams/{id}/lineup/moves` and
+ * Roster writes (`POST /teams/{id}/lineups` and
  * `POST /teams/{id}/roster/transactions`). Real statuses with the envelope:
  * 409 STALE carries the fresh board in `data.lineup`, 422 MOVE_INVALID
  * carries `data.errors`, 422 TRANSACTION_INVALID a `data.reason` and a

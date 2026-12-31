@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { NOW_DAY, type Made } from "@cv/core/desks/week/tray";
 import { sendTray, type TraySendIo } from "@cv/core/desks/week/tray-send";
-import type { SentDay } from "@cv/core/desks/week/lineup-send";
+import { refusedDays, type DayWent } from "@cv/core/desks/week/useTeamWrites";
 import { ApiError, ROSTER_MOVE_INVALID } from "@cv/core/lib/api-error";
-import type { LineupMove, LineupState } from "@cv/core/types/lineup-editor";
+import type { LineupState } from "@cv/core/types/lineup-editor";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
 import type { DeskTrayDay, WeekChoices, WeekDeskData } from "@cv/core/types/week-desk";
 
@@ -70,19 +70,29 @@ function espn(tray: DeskTrayDay[], over: { choices?: Partial<WeekChoices>; addsF
         log.push(`read ${day}`);
         return board(day);
       },
-      apply: async (day, against, moves: LineupMove[]) => {
-        log.push(`lineup ${day} on ${against.roster_version}: ${moves.map((m) => `${m.player_id}>${m.to_slot_id}`).join(" ")}`);
-        const blocker = over.needs?.[day];
-        if (over.fail === day || (blocker != null && !gone.has(blocker)))
-          throw new ApiError({ status: 422, code: ROSTER_MOVE_INVALID, message: "Can't", data: { errors: [over.fail === day ? { code: "LOCKED", message: "His game has started" } : { code: "CAPACITY", message: "No open spot" }] } });
-        moves.forEach((m) => slots.set(m.player_id, m.to_slot_id));
-        version++;
-        return { lineup: board(day), verified: true } as SentDay;
+      // Each day is worked out on the lineup ESPN has by then: an earlier day's is carried into it.
+      send: async (asked, leaveFullDays) => {
+        log.push(`lineups on ${asked.map((d) => `${d.day}:${d.version}`).join(" ")}${leaveFullDays ? ", full ones left" : ""}`);
+        const went: DayWent[] = [];
+        for (const [i, { day, slots: staged }] of asked.entries()) {
+          const blocker = over.needs?.[day];
+          const full = blocker != null && !gone.has(blocker);
+          if (over.fail === day || full) {
+            const why = over.fail === day ? { code: "LOCKED", message: "His game has started" } : { code: "CAPACITY", message: "No open spot" };
+            const error = new ApiError({ status: 422, code: ROSTER_MOVE_INVALID, message: "Can't", data: { errors: [why] } });
+            if (!full || !leaveFullDays) return [...went, ...refusedDays(asked.slice(i), error)];
+            went.push({ day, outcome: "waits", error });
+            continue;
+          }
+          const moves = Object.entries(staged).filter(([id, to]) => slots.get(Number(id)) !== to);
+          moves.forEach(([id, to]) => slots.set(Number(id), to));
+          went.push({ day, outcome: moves.length > 0 ? "sent" : "had_it", error: null });
+        }
+        return went;
       },
-      settle: () => void log.push("settle"),
     },
   };
-  return { log, made, send: (chosen = tray.map((c) => c.day ?? NOW_DAY)) => sendTray(data, chosen, io) };
+  return { log, made, send: (chosen = tray.map((c) => c.day ?? NOW_DAY), onSending?: TraySendIo["onSending"]) => sendTray(data, chosen, { ...io, onSending }) };
 }
 
 describe("the order a tray goes in", () => {
@@ -93,24 +103,32 @@ describe("the order a tray goes in", () => {
     ]);
     const sent = await s.send();
     expect(s.log).toEqual([
-      "drop 3 on v1", "read 0", "add 9 on v2", "read 0", "read 1",
-      "lineup 0 on v3: 1>4 2>12", "read 1", "settle",
+      // The boards on screen are from before the drop and the add, so the lineups aren't held to them.
+      "drop 3 on v1", "read 0", "add 9 on v2", "lineups on 0:null 1:null",
     ]);
     // The later day needed nothing once today's edit carried into it.
     expect(sent).toMatchObject({ days: [0, 1], drops: [POELTL], add: true, clean: true, refused: null, lineups: ["Mon 11/9", "Tue 11/10"] });
     expect(s.made).toEqual([{ drop: POELTL }, { add: true }, { day: 0 }, { day: 1 }]);
   });
 
+  test("the lineups are out together, a drop or an add by itself", async () => {
+    const out: number[][] = [];
+    const s = espn([column(0, { drops: [named(POELTL)] }), column(1, { moves: swap(WEMBY, DANIELS) }), column(2, { moves: swap(DANIELS, WEMBY) })]);
+    await s.send(undefined, (days) => out.push(days));
+    expect(out).toEqual([[0], [1, 2]]);
+  });
+
   test("only the days ticked go", async () => {
     const s = espn([column(0, { drops: [named(POELTL)] }), column(1, { moves: swap(WEMBY, DANIELS) })]);
     expect(await s.send([1])).toMatchObject({ days: [1], drops: [], clean: true });
-    expect(s.log).toEqual(["lineup 1 on v1: 1>4 2>12", "settle"]);
+    // The drop that wasn't ticked is still to come, so a day short of a place would wait for it.
+    expect(s.log).toEqual(["lineups on 1:v1, full ones left"]);
   });
 
   test("an add with a day is scheduled, with the drop it takes", async () => {
     const s = espn([column(2, { add: adding({ from: 2, lands: 2, drop: named(HUFF) }) })]);
     expect(await s.send()).toMatchObject({ add: true, clean: true });
-    expect(s.log).toEqual(["schedule 9 for 4 from 2", "settle"]);
+    expect(s.log).toEqual(["schedule 9 for 4 from 2"]);
   });
 
   test("it starts over a starter with no game only when the tray showed the box, ticked", async () => {
@@ -135,6 +153,7 @@ describe("a refusal", () => {
     expect(sent.dropErrors).toEqual({ [POELTL]: "ESPN refused it" });
     expect(sent.dayErrors).toEqual({ 0: "Waits on J. Poeltl's drop" });
     expect(sent).toMatchObject({ days: [1], refused: null, clean: false });
+    expect(s.log.at(-1)).toBe("lineups on 0:v1 1:v1, full ones left");
   });
 
   test("a refused add stops the send: the lineups confirmed with it stay", async () => {
@@ -161,7 +180,7 @@ describe("a refusal", () => {
   test("an add the tray says can't be made isn't sent", async () => {
     const s = espn([column(0, { add: adding({ refusal: "Your roster is full" }) })]);
     expect(await s.send()).toMatchObject({ add: false, addError: null });
-    expect(s.log).toEqual(["settle"]);
+    expect(s.log).toEqual([]);
   });
 });
 

@@ -18,10 +18,8 @@
  */
 import type { PickupStart, TrayDay, TrayMove } from "@cv/core/desks/week/tray";
 import { monthDay, shortName, signed } from "@cv/core/desks/week/format";
-import { diff } from "@cv/core/lib/lineup-editor";
 import { joinsBench } from "@cv/core/lib/week-desk";
-import type { AiProposalChip, AiProposalMove, AiProposalState } from "@cv/core/types/ai";
-import type { LineupMove, LineupState } from "@cv/core/types/lineup-editor";
+import type { AiProposalChip, AiProposalState } from "@cv/core/types/ai";
 import type { Staged } from "@cv/core/types/week-desk";
 
 /** A chip in the tray, with what the server's check said and how its last send went. */
@@ -130,21 +128,8 @@ export function movesOf(chip: Pick<AiProposalChip, "moves">): TrayMove[] {
   return chip.moves.map((m) => ({ playerId: m.espn_id, name: m.name, from: m.from_slot_id, to: m.to_slot_id, role: m.role }));
 }
 
-/**
- * A lineup chip's moves to send against `board` as it is now, as the Week desk
- * sends what it has staged (`diff`): each player from the slot this board has
- * him in, less the moves the board already shows. The chip proposes where each
- * player goes; where he starts from is the board's, and an earlier day's write
- * carries forward on ESPN (an edit there moves players too), so the chip's
- * stored slots can be behind it. The server checks the moves it gets are the
- * chip's (player and slot) before the write. `gone` names a player the chip
- * moves who has left the roster: then the chip can't be sent as it shows.
- */
-export function liveMoves(chip: Pick<AiProposalChip, "moves">, board: LineupState): { moves: LineupMove[]; gone: AiProposalMove | null } {
-  const gone = chip.moves.find((m) => !board.players.some((p) => p.player_id === m.espn_id)) ?? null;
-  const staged: Staged = Object.fromEntries(chip.moves.map((m) => [m.espn_id, m.to_slot_id]));
-  return { moves: gone ? [] : diff(board, staged), gone };
-}
+/** A lineup chip's moves as a send carries them: who goes where, from wherever ESPN has him by then. */
+export const slotsOfChip = (chip: Pick<AiProposalChip, "moves">): Staged => Object.fromEntries(chip.moves.map((m) => [m.espn_id, m.to_slot_id]));
 
 /** The projected change, in the league's terms: "+4.5" for points, "+1 cat" for categories; null when the server had
  *  none, and for a pickup proposed for the bench, whose game that day the projection counts. */

@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { addCopy, laneNote, moveOnto, movesBySlot, movesLeft, openGrid, pickAgain, rowOf, spotsOf, weekRoster, withTrade, yourPlayers } from "@cv/core/lib/week-desk";
+import { addCopy, laneNote, moveOnto, movesBySlot, openGrid, pickAgain, rowOf, spotsOf, weekRoster, withTrade, yourPlayers } from "@cv/core/lib/week-desk";
 import { startLine, startNote } from "@cv/core/desks/week/tray";
 import type { DailyAction } from "@cv/core/types/daily-actions";
-import type { LineupState } from "@cv/core/types/lineup-editor";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
 import type { DeskSource, DeskTrayDay, DeskView, GridCell, LaneCell, MoveTarget, SourcePlayer, WeekDay } from "@cv/core/types/week-desk";
 
@@ -136,11 +135,6 @@ describe("what goes to the server and to ESPN", () => {
       transaction: { pickup: { player_id: 9 }, drop_player_id: 3 }, blocked_reason: null,
     });
     expect(rowOf({ id: "x", kind: "start" } as unknown as DailyAction)).toMatchObject({ moves: [], transaction: null });
-  });
-
-  test("a day sends only what the lineup ESPN holds still needs", () => {
-    const board = { players: [{ player_id: 1, lineup_slot_id: C }, { player_id: 2, lineup_slot_id: UT }] } as unknown as LineupState;
-    expect(movesLeft(board, { 1: BE, 2: UT, 77: C })).toEqual([{ player_id: 1, from_slot_id: C, to_slot_id: BE }]);
   });
 });
 

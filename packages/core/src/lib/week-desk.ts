@@ -8,7 +8,6 @@
 import { laneReason } from "@cv/core/lib/lanes";
 import { sportOf, type Sport } from "@cv/core/lib/sports";
 import type { DailyAction } from "@cv/core/types/daily-actions";
-import type { LineupMove, LineupPlayer, LineupState } from "@cv/core/types/lineup-editor";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
 import type {
   DailyLineups,
@@ -142,17 +141,6 @@ export function rowOf(a: DailyAction): WeekRow {
     transaction: a.transaction ? { pickup: { player_id: a.transaction.pickup.player_id }, drop_player_id: a.transaction.drop_player_id ?? null } : null,
     blocked_reason: a.blocked_reason ?? null,
   };
-}
-
-/**
- * What a day's staging still has to change on `board`, for the write. ESPN can hold some of it
- * already: an earlier day's write carries into this one.
- */
-export function movesLeft(board: LineupState, staged: Readonly<Staged>): LineupMove[] {
-  return board.players.flatMap((p: LineupPlayer) => {
-    const to = staged[p.player_id];
-    return to == null || to === p.lineup_slot_id ? [] : [{ player_id: p.player_id, from_slot_id: p.lineup_slot_id, to_slot_id: to }];
-  });
 }
 
 // ---------------------------------------------------------------------------

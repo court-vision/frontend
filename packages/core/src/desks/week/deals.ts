@@ -15,7 +15,7 @@ import { userMessage } from "@cv/core/lib/api-error";
 import { planStreamLane, postSampleLanePlan } from "@cv/core/lib/generated/calls";
 import { useViewer } from "@cv/core/lib/viewer";
 import { demoSend, useDemoWeek, useDemoWrites } from "@cv/core/desks/week/useDemoWeek";
-import type { LineupWrites, RosterWrites } from "@cv/core/desks/week/useTeamWrites";
+import { refusedDays, type LineupWrites, type RosterWrites } from "@cv/core/desks/week/useTeamWrites";
 import type { WeekDesk } from "@cv/core/desks/week/useWeekDesk";
 import type { LaneNotify, StreamLanePlan, StreamLaneUpdateRequest } from "@cv/core/types/stream-lane";
 import type { SampleSent } from "@cv/core/types/week-desk";
@@ -56,8 +56,7 @@ const refused = () => Promise.resolve("refused" as const);
 
 /** A week whose lineups take no changes. */
 export const noLineups = (why: string): LineupWrites => ({
-  apply: () => Promise.reject(new Error(why)),
-  settle: () => {},
+  send: async (days) => refusedDays(days, new Error(why)),
   refresh: async () => null,
 });
 

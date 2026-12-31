@@ -1,6 +1,6 @@
 /**
  * Sending the Week desk's tray: today's drops first, one ESPN call each, then the add with the drop
- * it rides on, then the lineups in day order (`sendLineupDays`).
+ * it rides on, then the lineups of all its days in one request.
  *
  * Each call after a roster change is pinned to today's board read again: a drop moves the roster
  * version the next request must match. A refused drop holds back only what needs it: the add riding
@@ -12,22 +12,20 @@
  * go of in one press (`sent`): the tray stays locked from the first write to the last, so nothing is
  * sent twice or discarded under a send.
  */
-import { ROSTER_MOVE_INVALID, toApiError, userMessage } from "@cv/core/lib/api-error";
-import { movesLeft } from "@cv/core/lib/week-desk";
-import type { LineupState, MoveError } from "@cv/core/types/lineup-editor";
+import { userMessage } from "@cv/core/lib/api-error";
+import { moveErrors } from "@cv/core/lib/lineup-editor";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
 import type { WeekDeskData } from "@cv/core/types/week-desk";
-import { sendLineupDays } from "@cv/core/desks/week/lineup-send";
 import type { LineupWrites, RosterWrites } from "@cv/core/desks/week/useTeamWrites";
 import { monthDay, shortName } from "@cv/core/desks/week/format";
 import { NOW_DAY, type Made } from "@cv/core/desks/week/tray";
 
 export interface TraySendIo {
-  lineup: Pick<LineupWrites, "apply" | "refresh" | "settle">;
+  lineup: LineupWrites;
   roster: Pick<RosterWrites, "transact" | "schedulePickup">;
   freeAgent: (id: number) => StreamerPlayer | undefined;
-  /** The column going out now. */
-  onSending?: (day: number) => void;
+  /** The columns going out now: one for a drop or an add, all of the lineups' together. */
+  onSending?: (days: number[]) => void;
   onMade?: (made: Made) => void;
 }
 
@@ -53,20 +51,8 @@ export interface TraySent {
 
 const STALE_DROP = "Your roster changed on ESPN: check it, then send again.";
 
-/** Why ESPN's rules refuse a day's moves, when that is why they were refused. */
-function refusals(error: unknown): MoveError[] {
-  const e = toApiError(error);
-  return e.code === ROSTER_MOVE_INVALID ? (e.data as { errors?: MoveError[] } | null)?.errors ?? [] : [];
-}
-
 /** The first move's reason, when the server gives one. */
-const dayError = (error: unknown): string => refusals(error)[0]?.message ?? userMessage(error);
-
-/** Refused only for want of a place, which a player still to be dropped may be holding. */
-function wantsRoom(error: unknown): boolean {
-  const why = refusals(error);
-  return why.length > 0 && why.every((e) => e.code === "CAPACITY" || e.code === "ROSTER_FULL");
-}
+const dayError = (error: unknown): string => moveErrors(error)[0]?.message ?? userMessage(error);
 
 function waitsOn(names: string[]): string {
   const who = names.map(shortName);
@@ -103,7 +89,7 @@ export async function sendTray({ desk, boards, today_day: todayDay }: WeekDeskDa
   const waiting = new Map(tray.flatMap((c) => [...c.drops, ...(c.add?.rides && c.add.drop ? [c.add.drop] : [])]).map((d) => [d.id, d.name]));
 
   for (const drop of drops) {
-    io.onSending?.(drop.day);
+    io.onSending?.([drop.day]);
     await readToday();
     if (!today) break;
     const r = await io.roster.transact(null, drop.id, today);
@@ -121,7 +107,7 @@ export async function sendTray({ desk, boards, today_day: todayDay }: WeekDeskDa
 
   if (adding?.add) {
     const { player, drop, from, rides, choice, benched } = adding.add;
-    io.onSending?.(adding.day);
+    io.onSending?.([adding.day]);
     await readToday();
     const fa = io.freeAgent(player.id);
     const r =
@@ -151,32 +137,28 @@ export async function sendTray({ desk, boards, today_day: todayDay }: WeekDeskDa
   const steps = columns
     .filter((c) => c.moves.length > 0)
     .map(({ day }) => ({ day, label: `${source.days[day].dow} ${monthDay(source.days[day].date)}` }));
-  // After a roster change the boards the desk holds are behind the roster: each day is read again.
-  const fresh = new Map<number, LineupState | null>();
-  if (rosterChanged) await Promise.all(steps.map(async ({ day }) => fresh.set(day, await io.lineup.refresh(day).catch(() => null))));
-  const wrote = new Set<number>();
-  const { done, skipped, failed } = await sendLineupDays(steps, {
-    board: (day) => fresh.get(day) ?? boards?.[day],
-    moves: (day, board) => movesLeft(board, choices.staged[day] ?? {}),
-    apply: async (day, board, moves) => {
-      const sent = await io.lineup.apply(day, board, moves);
-      wrote.add(day);
-      return sent;
-    },
-    refresh: io.lineup.refresh,
-    settle: io.lineup.settle,
-    // The desk checked the day with every staged drop made: short of a place now, it is one of those it needs.
-    skip: (_, error) => waiting.size > 0 && wantsRoom(error),
-    onSending: (day) => day != null && io.onSending?.(day),
-    onDone: (day) => io.onMade?.({ day }),
-  });
-  for (const { day } of skipped) out.dayErrors[day] = waitsOn([...waiting.values()]);
-  if (failed) out.dayErrors[failed.step.day] = dayError(failed.error);
-  // A held day ESPN already had as planned keeps its plan: a day before it still to be sent would
-  // carry over it.
-  out.days = done.map((s) => s.day).filter((day) => wrote.has(day) || !choices.held.includes(day));
-  out.lineups = done.map((s) => s.label);
-  out.refused = failed?.step.label ?? null;
-  out.clean = made && !failed && skipped.length === 0;
+  // After a roster change the boards the desk holds are behind the roster, so none of them is checked.
+  const version = (day: number) => (rosterChanged ? null : boards?.[day]?.roster_version ?? null);
+  if (steps.length > 0) io.onSending?.(steps.map(({ day }) => day));
+  // The desk checked each day with every staged drop made: short of a place now, it is one of those that need one.
+  const went =
+    steps.length > 0
+      ? await io.lineup.send(steps.map(({ day }) => ({ day, slots: choices.staged[day] ?? {}, version: version(day) })), waiting.size > 0)
+      : [];
+  for (const { day, outcome, error } of went) {
+    const label = steps.find((s) => s.day === day)?.label ?? "";
+    if (outcome === "sent" || outcome === "had_it") {
+      out.lineups.push(label);
+      // A held day ESPN already had as planned keeps its plan: a day before it still to be sent would
+      // carry over it.
+      if (outcome === "sent" || !choices.held.includes(day)) out.days.push(day);
+      io.onMade?.({ day });
+    } else if (outcome === "waits") out.dayErrors[day] = waitsOn([...waiting.values()]);
+    else if (outcome === "refused") {
+      out.dayErrors[day] = dayError(error);
+      out.refused = label;
+    }
+  }
+  out.clean = made && went.every(({ outcome }) => outcome === "sent" || outcome === "had_it");
   return out;
 }

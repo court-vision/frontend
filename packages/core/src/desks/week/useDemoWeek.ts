@@ -6,12 +6,12 @@ import { DEMO_ROSTER, DEMO_TODAY, demoAssignment, demoBoard, demoRosterOn, demoT
 import { postSampleDesk } from "@cv/core/lib/generated/calls";
 import { userMessage } from "@cv/core/lib/api-error";
 import { NO_CHOICES, NO_PROTECTED } from "@cv/core/lib/week-desk-link";
-import type { LineupMove, LineupState } from "@cv/core/types/lineup-editor";
+import type { LineupState } from "@cv/core/types/lineup-editor";
 import type { ScheduledPickup } from "@cv/core/types/scheduled-pickup";
 import type { StreamLaneList } from "@cv/core/types/stream-lane";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
-import type { SampleSent } from "@cv/core/types/week-desk";
-import type { LineupWrites, RosterWrites } from "@cv/core/desks/week/useTeamWrites";
+import type { SampleSent, Staged } from "@cv/core/types/week-desk";
+import { refusedDays, type DayWent, type LineupWrites, type RosterWrites } from "@cv/core/desks/week/useTeamWrites";
 
 export { DEMO_TEAM } from "@cv/core/lib/demo-team";
 
@@ -83,12 +83,19 @@ export function demoSend(what: SampleSent, then: (s: DemoWeekState) => Partial<D
 }
 
 const demoWrites = {
-  lineup: (day: number, board: LineupState, moves: LineupMove[]) =>
-    demoSend({ do: "lineup", day, moves: moves.map((m) => [m.player_id, m.to_slot_id]) }, (s) => {
-      const next: Record<number, number> = Object.fromEntries(board.players.map((p) => [p.player_id, p.lineup_slot_id]));
-      for (const m of moves) next[m.player_id] = m.to_slot_id;
-      return { edits: { ...s.edits, [day]: next }, version: s.version + 1 };
-    }),
+  /** Whether there was anything to send: an earlier day's lineup carries into the days after it. */
+  lineup: async (day: number, slots: Readonly<Staged>) => {
+    const here = new Map(boardFor(day, useDemoWeek.getState().version).players.map((p) => [p.player_id, p.lineup_slot_id]));
+    const moves = Object.entries(slots)
+      .map(([player, to]): [number, number] => [Number(player), to])
+      .filter(([player, to]) => here.has(player) && here.get(player) !== to);
+    if (moves.length === 0) return false;
+    await demoSend({ do: "lineup", day, moves }, (s) => ({
+      edits: { ...s.edits, [day]: Object.fromEntries([...here, ...moves]) },
+      version: s.version + 1,
+    }));
+    return true;
+  },
   roster: (add: number | null, drop: number | null) =>
     demoSend({ do: "roster", add, drop }, (s) => ({
       roster: demoTransact(s.roster, add, drop),
@@ -104,12 +111,8 @@ const demoWrites = {
  */
 export function demoSendPlanned(what: SampleSent): Promise<void> {
   switch (what.do) {
-    case "lineup": {
-      const board = boardFor(what.day, useDemoWeek.getState().version);
-      const from = new Map(board.players.map((p) => [p.player_id, p.lineup_slot_id]));
-      const moves = what.moves.map(([player_id, to_slot_id]) => ({ player_id, from_slot_id: from.get(player_id) ?? to_slot_id, to_slot_id }));
-      return demoWrites.lineup(what.day, board, moves);
-    }
+    case "lineup":
+      return demoWrites.lineup(what.day, Object.fromEntries(what.moves)).then(noop);
     case "lineups":
       // Each day's moves are laid over the days before it, as its server does.
       return demoSend(what, (s) => {
@@ -131,18 +134,23 @@ export function useDemoWrites(): { lineup: LineupWrites; roster: RosterWrites } 
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const clearScheduleError = useCallback(() => setScheduleError(null), []);
 
-  const apply = useCallback(async (day: number, board: LineupState, moves: LineupMove[]) => {
-    await demoWrites.lineup(day, board, moves);
-    return { lineup: boardFor(day, Date.now()), verified: true };
-  }, []);
   const lineup = useMemo<LineupWrites>(
     () => ({
-      apply,
       // Its answer to the next ask is worked out after everything sent: nothing to read again.
-      settle: noop,
+      send: async (days) => {
+        const went: DayWent[] = [];
+        for (const [i, { day, slots }] of days.entries()) {
+          try {
+            went.push({ day, outcome: (await demoWrites.lineup(day, slots)) ? "sent" : "had_it", error: null });
+          } catch (err) {
+            return [...went, ...refusedDays(days.slice(i), err)];
+          }
+        }
+        return went;
+      },
       refresh: async (day) => (day >= DEMO_TODAY ? boardFor(day, Date.now()) : null),
     }),
-    [apply]
+    []
   );
 
   const transact = useCallback(async (add: number | null, drop: number | null) => {

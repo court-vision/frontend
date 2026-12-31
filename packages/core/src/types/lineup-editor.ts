@@ -14,10 +14,12 @@ type S = components["schemas"];
 export type LineupState = S["LineupState"];
 export type LineupPlayer = S["LineupPlayer"];
 
-/** One slot change: `from_slot_id` is the slot the board showed, `to_slot_id` the target. */
-export type LineupMove = S["LineupMoveReq"];
-export type ApplyLineupMovesRequest = S["ApplyLineupMovesReq"];
-export type ApplyLineupMovesData = S["ApplyLineupMovesData"];
+/** Who goes where on one day, in a request for one or several. */
+export type LineupDay = S["LineupDayReq"];
+export type SendLineupsRequest = S["SendLineupsReq"];
+export type SendLineupsData = S["SendLineupsData"];
+/** How one day of a send went. */
+export type DaySent = S["DaySent"];
 export type LineupMoveResult = S["LineupMoveResult"];
 
 /**
