@@ -1,14 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { alertKinds } from "@cv/core/lib/alert-channels";
+import { alertRows } from "@cv/core/lib/alert-channels";
 import {
   AUTOMATION_FIELDS,
   NOTIFICATION_FIELDS,
   accountTeamLine,
   accountTeamRequest,
   accountTeamKey,
-  clearPatch,
+  alertsBack,
   effectivePrefs,
   hasOwn,
+  ownAlerts,
   lineupTeams,
   teamAlertsLine,
   setsLineup,
@@ -427,18 +428,32 @@ describe("settings: notifications, and AI and automation", () => {
     expect(hasOwn(undefined, NOTIFICATION_FIELDS)).toBe(false);
   });
 
-  test("handing a sheet back clears its fields, or the whole override when nothing else is the team's", () => {
-    const both = own({ auto_lineup_enabled: true, alert_minutes_before: 30, channels: { late_scratch: "push" } });
-    expect(clearPatch(both, AUTOMATION_FIELDS)).toEqual({
+  test("handing a team's alerts back clears them and leaves its automations, or drops the override with nothing left", () => {
+    const both = own({ lineup_alerts_enabled: true, auto_lineup_enabled: true, alert_minutes_before: 30, channels: { late_scratch: "push" } });
+    // The lineup runs, so its levels are the automation's; late scratches doesn't, so its level only asked for the alert
+    expect(alertsBack(PREFS, both)).toEqual({ alert_minutes_before: null, email: null, channels: null, late_scratch_level: null });
+    expect(alertsBack(PREFS, own({ daily_actions_level: "act", lineup_alerts_enabled: false }))).toEqual({
+      alert_minutes_before: null,
+      email: null,
+      channels: null,
+      late_scratch_level: null,
       lineup_alerts_enabled: null,
       auto_lineup_enabled: null,
-      late_scratch_level: null,
-      daily_actions_level: null,
     });
-    expect(clearPatch(both, NOTIFICATION_FIELDS)).toEqual({ alert_minutes_before: null, email: null, channels: null });
-    expect(clearPatch(own({ auto_lineup_enabled: true }), AUTOMATION_FIELDS)).toBeNull();
-    expect(clearPatch(own({ channels: { late_scratch: "push" } }), NOTIFICATION_FIELDS)).toBeNull();
-    expect(clearPatch(undefined, AUTOMATION_FIELDS)).toBeNull();
+    expect(alertsBack(PREFS, own({ late_scratch_level: "act" }))).not.toHaveProperty("late_scratch_level");
+    expect(alertsBack(PREFS, own({ channels: { late_scratch: "push" }, late_scratch_level: "notify" }))).toBeNull();
+    expect(alertsBack(PREFS, undefined)).toBeNull();
+  });
+
+  test("a team's alerts are its own by a way, a time, an address, or one asked for unlike the account", () => {
+    const rows = alertRows(false);
+    const is = (over: Partial<NotificationTeamPreference>) => ownAlerts(PREFS, own(over), rows);
+    expect(is({ alert_minutes_before: 30 })).toBe(true);
+    expect(is({ late_scratch_level: "notify" })).toBe(true);
+    expect(is({ lineup_alerts_enabled: false })).toBe(true);
+    // What runs by itself is no alert
+    expect(is({ late_scratch_level: "act", lineup_alerts_enabled: true, auto_lineup_enabled: true, daily_actions_level: "act" })).toBe(false);
+    expect(ownAlerts(PREFS, undefined, rows)).toBe(false);
   });
 
   test("the lineup is set only when the tip-off alert is on too", () => {
@@ -454,14 +469,16 @@ describe("settings: notifications, and AI and automation", () => {
   });
 
   test("a team's line on Notifications", () => {
-    const kinds = alertKinds(false);
-    expect(teamAlertsLine(PREFS, undefined, kinds)).toBe("the account's settings");
-    expect(teamAlertsLine(PREFS, own({ auto_lineup_enabled: true }), kinds)).toBe("the account's settings");
-    expect(teamAlertsLine(PREFS, own({ channels: { stream_lane: "off", late_scratch: "both", auto_lineup: "off" } }), kinds)).toBe(
-      "off: lineup set for you, stream lanes · email + push: late scratches"
+    const rows = alertRows(false);
+    expect(teamAlertsLine(PREFS, undefined, rows)).toBe("the account's settings");
+    expect(teamAlertsLine(PREFS, own({ auto_lineup_enabled: true }), rows)).toBe("the account's settings");
+    expect(teamAlertsLine(PREFS, own({ channels: { stream_lane: "off", late_scratch: "both", lineup_alert: "off" }, late_scratch_level: "notify" }), rows)).toBe(
+      "off: lineup, stream lanes · email + push: late scratches"
     );
-    expect(teamAlertsLine({ ...PREFS, delivery: "both" }, own({ channels: { late_scratch: "push" }, alert_minutes_before: 200, email: "me@x.dev" }), kinds)).toBe(
-      "push: late scratches · 150 min before · to me@x.dev"
-    );
+    // A way picked for an alert that nobody asks for is off, as the server has it
+    expect(teamAlertsLine(PREFS, own({ channels: { late_scratch: "push" } }), rows)).toBe("off: late scratches");
+    expect(
+      teamAlertsLine({ ...PREFS, delivery: "both" }, own({ channels: { late_scratch: "push" }, late_scratch_level: "act", alert_minutes_before: 200, email: "me@x.dev" }), rows)
+    ).toBe("push: late scratches · 150 min before · to me@x.dev");
   });
 });

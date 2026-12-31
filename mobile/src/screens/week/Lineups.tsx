@@ -69,15 +69,16 @@ export function Lineups({ model, desk, grid, day, width, word, seam, peek, scrol
   const inHand = useRef<typeof held>(null);
   const aim = useRef<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
-  const [going, setGoing] = useState<Going | null>(null);
+  const [sent, setSent] = useState<Going[]>([]);
+  const going = sent.find((g) => g.day === day);
 
-  const spots = useMemo(() => yourSpots(grid, day), [grid, day]);
+  const spots = useMemo(() => yourSpots(grid, day, duel), [grid, day, duel]);
   const theirs = useMemo(() => (duel ? sideSpots(duel, "opp", grid.days[day]?.date ?? null) : []), [duel, grid.days, day]);
   const trades = useMemo(() => (held ? tradesOf(desk, grid, day, held.player) : null), [held, desk, grid, day]);
   const onto = over != null ? trades?.get(over) : undefined;
-  const shown: Shown | null = onto ? { day, from: onto.from, to: onto.to } : going?.day === day && going.on === samePlace(desk.choices.staged[day]) ? going : null;
+  const shown: Shown | null = onto ? { day, from: onto.from, to: onto.to } : going?.on === samePlace(desk.choices.staged[day]) ? going : null;
   const [from, to] = [shown?.from, shown?.to];
-  const drawn = useMemo(() => (from && to ? yourSpots(withTrade(grid, day, from, to), day) : spots), [from, to, grid, day, spots]);
+  const drawn = useMemo(() => (from && to ? yourSpots(withTrade(grid, day, from, to), day, duel) : spots), [from, to, grid, day, duel, spots]);
   const rows = useMemo(() => versus(drawn, theirs), [drawn, theirs]);
   const active = starters(rows);
 
@@ -97,6 +98,7 @@ export function Lineups({ model, desk, grid, day, width, word, seam, peek, scrol
   const high = (key: string) => topOf(rows.findIndex((r) => r.key === key), active);
   const lift = useLatestCallback((row: number) => {
     const { key, you } = rows[row] ?? {};
+    // One at a time on a day: the last one there is still on its way
     if (!key || !you?.player || going) return;
     top.value = high(key);
     up.value = 1;
@@ -130,9 +132,10 @@ export function Lineups({ model, desk, grid, day, width, word, seam, peek, scrol
     slide.value = withTiming(0, { duration: 160 });
     up.value = withTiming(0, { duration: 200 });
     if (trade) {
-      setGoing({ day, from: trade.from, to: trade.to, on: samePlace(desk.choices.staged[day]) });
+      const it: Going = { day, from: trade.from, to: trade.to, on: samePlace(desk.choices.staged[day]) };
+      setSent((all) => [...all, it]);
       void impactAsync(ImpactFeedbackStyle.Light);
-      void tray.press({ do: "move", day, moves: trade.place.target.moves }).finally(() => setGoing(null));
+      void tray.press({ do: "move", day, moves: trade.place.target.moves }).finally(() => setSent((all) => all.filter((g) => g !== it)));
     } else {
       top.value = high(his.row);
       if (!off && Math.abs(slid) > SLID) onPlayer(his.player);

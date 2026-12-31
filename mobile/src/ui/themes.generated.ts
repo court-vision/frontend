@@ -27,6 +27,12 @@ export const THEMES = {
   "primaryBg": "#b4471a",
   "primaryInk": "#ffffff",
   "primaryLine": "#b4471a",
+  "spectrum1": "#c2255c",
+  "spectrum2": "#d9480f",
+  "spectrum3": "#a16207",
+  "spectrum4": "#1c7c54",
+  "spectrum5": "#0a6dab",
+  "spectrum6": "#6b45d1",
   "round": 1
  },
  "neutral-light": {
@@ -56,6 +62,12 @@ export const THEMES = {
   "primaryBg": "#0b0c0e",
   "primaryInk": "#ffffff",
   "primaryLine": "#0b0c0e",
+  "spectrum1": "#c2255c",
+  "spectrum2": "#d9480f",
+  "spectrum3": "#a16207",
+  "spectrum4": "#1c7c54",
+  "spectrum5": "#0a6dab",
+  "spectrum6": "#6b45d1",
   "round": 0.75
  },
  "neutral-dark": {
@@ -85,6 +97,12 @@ export const THEMES = {
   "primaryBg": "#f4f4f1",
   "primaryInk": "#0b0c0e",
   "primaryLine": "#f4f4f1",
+  "spectrum1": "#ff7ab8",
+  "spectrum2": "#ff9f4a",
+  "spectrum3": "#ffd95c",
+  "spectrum4": "#5ee6a0",
+  "spectrum5": "#5cc8ff",
+  "spectrum6": "#b79bff",
   "round": 0.75
  },
  "noon": {
@@ -114,6 +132,12 @@ export const THEMES = {
   "primaryBg": "#0a6dab",
   "primaryInk": "#ffffff",
   "primaryLine": "#0a6dab",
+  "spectrum1": "#c2255c",
+  "spectrum2": "#d9480f",
+  "spectrum3": "#a16207",
+  "spectrum4": "#1c7c54",
+  "spectrum5": "#0a6dab",
+  "spectrum6": "#6b45d1",
   "round": 1
  },
  "ember": {
@@ -143,6 +167,12 @@ export const THEMES = {
   "primaryBg": "#f5a524",
   "primaryInk": "#1b1206",
   "primaryLine": "#f5a524",
+  "spectrum1": "#ff7ab8",
+  "spectrum2": "#ff9f4a",
+  "spectrum3": "#ffd95c",
+  "spectrum4": "#5ee6a0",
+  "spectrum5": "#5cc8ff",
+  "spectrum6": "#b79bff",
   "round": 1
  },
  "midnight": {
@@ -172,6 +202,12 @@ export const THEMES = {
   "primaryBg": "#5cc8ff",
   "primaryInk": "#04121f",
   "primaryLine": "#5cc8ff",
+  "spectrum1": "#ff7ab8",
+  "spectrum2": "#ff9f4a",
+  "spectrum3": "#ffd95c",
+  "spectrum4": "#5ee6a0",
+  "spectrum5": "#5cc8ff",
+  "spectrum6": "#b79bff",
   "round": 1
  },
  "chalk": {
@@ -201,6 +237,12 @@ export const THEMES = {
   "primaryBg": "#d4f53c",
   "primaryInk": "#121211",
   "primaryLine": "#121211",
+  "spectrum1": "#c2255c",
+  "spectrum2": "#d9480f",
+  "spectrum3": "#a16207",
+  "spectrum4": "#1c7c54",
+  "spectrum5": "#0a6dab",
+  "spectrum6": "#6b45d1",
   "round": 0
  },
  "blacktop": {
@@ -230,6 +272,12 @@ export const THEMES = {
   "primaryBg": "#d4f53c",
   "primaryInk": "#141c00",
   "primaryLine": "#d4f53c",
+  "spectrum1": "#ff7ab8",
+  "spectrum2": "#ff9f4a",
+  "spectrum3": "#ffd95c",
+  "spectrum4": "#5ee6a0",
+  "spectrum5": "#5cc8ff",
+  "spectrum6": "#b79bff",
   "round": 0
  },
  "harvest": {
@@ -259,6 +307,12 @@ export const THEMES = {
   "primaryBg": "#e3762a",
   "primaryInk": "#2b180e",
   "primaryLine": "#9c4a12",
+  "spectrum1": "#c2255c",
+  "spectrum2": "#d9480f",
+  "spectrum3": "#a16207",
+  "spectrum4": "#1c7c54",
+  "spectrum5": "#0a6dab",
+  "spectrum6": "#6b45d1",
   "round": 1.5
  },
  "hearth": {
@@ -288,6 +342,12 @@ export const THEMES = {
   "primaryBg": "#ff9a52",
   "primaryInk": "#24120a",
   "primaryLine": "#ff9a52",
+  "spectrum1": "#ff7ab8",
+  "spectrum2": "#ff9f4a",
+  "spectrum3": "#ffd95c",
+  "spectrum4": "#5ee6a0",
+  "spectrum5": "#5cc8ff",
+  "spectrum6": "#b79bff",
   "round": 1.5
  },
  "peppermint": {
@@ -317,6 +377,12 @@ export const THEMES = {
   "primaryBg": "#c2122f",
   "primaryInk": "#ffffff",
   "primaryLine": "#8a0c20",
+  "spectrum1": "#c2255c",
+  "spectrum2": "#d9480f",
+  "spectrum3": "#a16207",
+  "spectrum4": "#1c7c54",
+  "spectrum5": "#0a6dab",
+  "spectrum6": "#6b45d1",
   "round": 2
  },
  "evergreen": {
@@ -346,6 +412,12 @@ export const THEMES = {
   "primaryBg": "#c81f38",
   "primaryInk": "#ffffff",
   "primaryLine": "#5c0a17",
+  "spectrum1": "#ff7ab8",
+  "spectrum2": "#ff9f4a",
+  "spectrum3": "#ffd95c",
+  "spectrum4": "#5ee6a0",
+  "spectrum5": "#5cc8ff",
+  "spectrum6": "#b79bff",
   "round": 2
  }
 } as const;

@@ -1,25 +1,28 @@
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
-import { AI_DESK, WEEK_DESK, deskHref } from "@cv/core/desks/desk/routes";
+import { AI_DESK, deskHref } from "@cv/core/desks/desk/routes";
 import { SportProvider, useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import { hasSlate, type ActivityRead, type DuelRead, type HomeModel } from "@cv/core/desks/home/model";
-import { LEVEL_WORD, benchSay, cellValue, itemWhen, levelsOf, matchupLine, scoreParts } from "@cv/core/desks/home/say";
+import { benchSay, cellValue, itemWhen, levelsOf, matchupLine, scoreParts } from "@cv/core/desks/home/say";
 import { shortName, signed } from "@cv/core/desks/week/format";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
-import { STATE_WORD, nextWord, stageable, type CountPart, type Duel, type DuelCell, type LastCheckin } from "@cv/core/lib/home";
+import { LEVEL_LABEL } from "@cv/core/lib/ai-autonomy";
+import { STATE_WORD, edgeOf, nextWord, stageable, type CountPart, type Duel, type DuelCell, type LastCheckin } from "@cv/core/lib/home";
 import { ACTIVITY_DAYS_OPEN, activityDays, linesIn, type ActivityTone } from "@cv/core/lib/home-activity";
 import { moveDiff, type MoveGame } from "@cv/core/lib/home-moves";
 import { localClock, localClockAhead, localDate, localWeekdayTime, localizeProseClocks } from "@cv/core/lib/local-time";
-import { weekHref } from "@cv/core/lib/week-address";
 import type { OverviewItem, TeamOverview } from "@cv/core/types/team-overview";
 import { openPlayer } from "~/player";
 import { openOnSite } from "~/site";
+import { toWeek } from "~/to-week";
 import { Btn, Card, Chip, Icon, Rule, SlotChip, T } from "~/ui/bits";
 import { MoveRows } from "~/ui/moves";
 import { Quiet, Section } from "~/ui/page";
-import { useTheme } from "~/ui/theme";
-import { Chance, STATE_TONE, Unread, syncSay } from "./Home";
+import { mix, useTheme } from "~/ui/theme";
+import { Unread, syncSay } from "./Home";
+
+const STATE_TONE = { needs_you: "warn", your_call: "warn", set: "up", autopilot: "up", cant_read: "down" } as const;
 
 /** One team's page: tonight's matchup seat against seat, today's moves, and what was done on it. */
 export function TeamScreen({ model }: { model: HomeModel }) {
@@ -69,7 +72,7 @@ function TeamPage({ team, model }: { team: TeamOverview; model: HomeModel }) {
             {team.items.map((item, i) => (
               <View key={item.action.id}>
                 {i ? <Rule /> : null}
-                <Item team={team} item={item} now={now} tz={tz} games={games} onWeek={() => (model.demo ? onSite(WEEK_DESK) : openOnSite(weekHref(team.team_id)))} />
+                <Item team={team} item={item} now={now} tz={tz} games={games} onWeek={() => toWeek(model, team, item)} />
               </View>
             ))}
           </Card>
@@ -93,7 +96,7 @@ function TeamPage({ team, model }: { team: TeamOverview; model: HomeModel }) {
                 {i ? <Rule /> : null}
                 <View accessible style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 42 }}>
                   <T size={14.5}>{name}</T>
-                  <T size={14.5} face={level === "off" ? "sans" : "medium"} ink={level === "off" ? "text3" : level === "notify" ? "warn" : "up"}>{LEVEL_WORD[level]}</T>
+                  <T size={14.5} face={level === "off" ? "sans" : "medium"} ink={level === "off" ? "text3" : "up"}>{LEVEL_LABEL[level]}</T>
                 </View>
               </View>
             ))}
@@ -126,6 +129,17 @@ function Score({ team }: { team: TeamOverview }) {
       ) : null}
       <T size={13.5} ink="text2">{matchupLine(team)}</T>
       {m?.win_chance != null ? <Chance chance={m.win_chance} /> : null}
+    </View>
+  );
+}
+
+/** The chance to win the week as a bar, in the same colours the website's rows take from it. */
+function Chance({ chance }: { chance: number }) {
+  const { c } = useTheme();
+  const edge = edgeOf(chance);
+  return (
+    <View style={{ height: 5, borderRadius: 3, backgroundColor: c.surface2, overflow: "hidden" }}>
+      <View style={{ width: `${Math.max(2, chance * 100)}%`, height: 5, borderRadius: 3, backgroundColor: edge ? mix(c[edge.tone], c.warn, edge.lean / 100) : c.text3 }} />
     </View>
   );
 }

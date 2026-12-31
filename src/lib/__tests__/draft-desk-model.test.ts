@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { roomsInOrder } from "@cv/core/desks/draft/format";
+import { draftingNow, roomsInOrder } from "@cv/core/desks/draft/format";
 import { NO_TEAM, createFormStart, importFormStart, newRoomBody, recapExit, roomInTheWay, type NewRoom, type TeamChoice } from "@cv/core/desks/draft/model";
 import { ApiError } from "@cv/core/lib/api-error";
 import type { DraftSession } from "@cv/core/types/draft";
@@ -96,5 +96,18 @@ describe("roomsInOrder", () => {
   test("drafts under way come first, then the one touched last", () => {
     const at = (id: number, status: string, day: number) => ({ id, status, updated_at: `2026-10-0${day}T12:00:00Z` }) as DraftSession;
     expect(roomsInOrder([at(1, "completed", 9), at(2, "active", 1), at(3, "completed", 5), at(4, "active", 2)]).map((r) => r.id)).toEqual([4, 2, 1, 3]);
+  });
+});
+
+describe("draftingNow", () => {
+  const now = Date.parse("2026-10-18T20:30:00Z");
+  const room = (more: Partial<DraftSession>) => [{ kind: "live", status: "active", pick_count: 14, updated_at: "2026-10-18T20:29:00Z", ...more } as DraftSession];
+
+  test("an ESPN draft with picks coming in, and neither a mock nor one that hasn't begun or is over", () => {
+    expect(draftingNow(room({}), now)).toBe(true);
+    expect([{ kind: "mock" as const }, { pick_count: 0 }, { status: "completed" as const }].map((more) => draftingNow(room(more), now))).toEqual([false, false, false]);
+  });
+  test("one left standing halfway stops counting", () => {
+    expect(draftingNow(room({ updated_at: "2026-10-18T20:05:00Z" }), now)).toBe(false);
   });
 });

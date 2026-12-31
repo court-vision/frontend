@@ -14,17 +14,49 @@ appId: dev.jlkendrick.vision
 - takeScreenshot: 2-sample-teams
 - tapOn: "Account and appearance"
 - extendedWaitUntil:
-    visible: "Paper and Ember"
+    visible: "Paint Beasts, Lineup: Off.*"
     timeout: 30000
+- tapOn: "Paint Beasts, Lineup: Off.*"
+- extendedWaitUntil:
+    visible: "On every team"
+    timeout: 30000
+- tapOn: "Act"
+- extendedWaitUntil:
+    visible: "Paint Beasts, Lineup: Act.*"
+    timeout: 30000
+- takeScreenshot: 3a-account
+- scrollUntilVisible:
+    element: "Signed-in devices.*"
+    direction: DOWN
+- tapOn: "Appearance, .*"
 - tapOn: "Light"
 - takeScreenshot: 3-light
 - tapOn: "Automatic"
+- swipe:
+    start: 1%, 50%
+    end: 90%, 50%
+- extendedWaitUntil:
+    visible: "Appearance, .*"
+    timeout: 30000
 - tapOn: "Done"
 - tapOn: "Week"
 - extendedWaitUntil:
     visible: "SF, Scottie Barnes, .*"
     timeout: 60000
 - takeScreenshot: 3b-sample-week
+- tapOn: "Home"
+- tapOn: "1 Covered"
+- extendedWaitUntil:
+    visible: ".*, Start R. Gobert. Dime is set to do it"
+    timeout: 30000
+- takeScreenshot: 3c-covered
+# The sample week has another team: its own move of the same kind is staged
+- tapOn: ".*, Start D. Clingan"
+- extendedWaitUntil:
+    visible: "D. White in.*"
+    timeout: 60000
+- takeScreenshot: 3d-from-home
+- tapOn: "Undo the last change"
 - tapOn: "Home"
 - extendedWaitUntil:
     visible: "These are sample teams."
@@ -42,12 +74,12 @@ appId: dev.jlkendrick.vision
 - extendedWaitUntil:
     visible: "Paint Beasts mock, .*"
     timeout: 60000
-- takeScreenshot: 3c-sample-drafts
+- takeScreenshot: 3e-sample-drafts
 - tapOn: "Paint Beasts mock, .*"
 - extendedWaitUntil:
     visible: "Draft J. Murray"
     timeout: 60000
-- takeScreenshot: 3d-your-pick
+- takeScreenshot: 3f-your-pick
 - tapOn: "Draft J. Murray"
 # The other seats pick one by one, and the wall goes on with them
 - extendedWaitUntil:
@@ -64,14 +96,14 @@ appId: dev.jlkendrick.vision
 - extendedWaitUntil:
     visible: "Back to round 4"
     timeout: 30000
-- takeScreenshot: 3e-earlier-rounds
+- takeScreenshot: 3g-earlier-rounds
 - tapOn: "Back to round 4"
 - extendedWaitUntil:
     notVisible: "Back to round 4"
     timeout: 30000
 - tapOn: "Your roster, .*"
 - waitForAnimationToEnd
-- takeScreenshot: 3f-your-roster
+- takeScreenshot: 3h-your-roster
 - tapOn: "Back"
 - extendedWaitUntil:
     visible: "Points dry run, .*"
@@ -80,7 +112,7 @@ appId: dev.jlkendrick.vision
 - extendedWaitUntil:
     visible: "The room, projected .*"
     timeout: 60000
-- takeScreenshot: 3g-recap
+- takeScreenshot: 3i-recap
 - tapOn: "Back"
 - tapOn: "Back"
 - extendedWaitUntil:

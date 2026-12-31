@@ -47,14 +47,15 @@ export function useTeamNotificationPreferencesQuery() {
   });
 }
 
-export function useUpsertTeamPreferenceMutation() {
+/** `silent`: whoever saves says how it went (the app's table shows it). */
+export function useUpsertTeamPreferenceMutation({ silent = false }: { silent?: boolean } = {}) {
   const queryClient = useQueryClient();
   const { getToken } = useAuth();
   return useMutation({
     mutationFn: ({ teamId, data }: { teamId: number; data: NotificationTeamPreferenceRequest }) =>
       upsertTeamPreference({ getToken, path: { team_id: teamId }, body: data }),
     onSuccess: async (saved) => {
-      toast.success("Team settings saved.");
+      if (!silent) toast.success("Team settings saved.");
       // The saved row at once, so a write made right after builds on it (a team's channel picks are
       // sent as a whole map) rather than on the list as it was before this save; a read still on its
       // way began before the save, so it is dropped first and can't land over it
