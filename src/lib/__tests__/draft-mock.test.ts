@@ -56,6 +56,7 @@ function advance(overrides: Partial<MockAdvance> = {}): MockAdvance {
     completed: false,
     fallback: false,
     market_as_of: "2026-09-01",
+    drafted_by: "adp",
     ...overrides,
   };
 }
@@ -155,12 +156,18 @@ describe("mockAdvanceToast", () => {
   test("a fallback run says the seats drafted by CV value, not by ADP", () => {
     // Every run on a database with no market snapshot; a statement of method,
     // never phrased as something going wrong.
-    const { description } = mockAdvanceToast(advance({ fallback: true, market_as_of: null }));
+    const { description } = mockAdvanceToast(advance({ fallback: true, market_as_of: null, drafted_by: "cv_value" }));
     expect(description).toContain("CV value");
     expect(description).not.toContain("ADP");
   });
 
   test("a market-backed run dates the ADP it drafted from", () => {
     expect(mockAdvanceToast(advance()).description).toContain("ADP as of 2026-09-01");
+  });
+
+  test("a run in season dates the ESPN ranks it drafted from, and doesn't call them ADP", () => {
+    const { description } = mockAdvanceToast(advance({ drafted_by: "espn_rank", market_as_of: "2026-12-31" }));
+    expect(description).toContain("Seats drafted by ESPN's ranks as of 2026-12-31.");
+    expect(description).not.toContain("ADP");
   });
 });

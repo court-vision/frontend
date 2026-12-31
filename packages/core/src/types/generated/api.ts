@@ -341,7 +341,10 @@ export interface GameDetailData {
   /** Away points per period (Q1-Q4, then each OT) */
   away_periods: number[];
   game: GameInfo;
-  /** Home points per period (Q1-Q4, then each OT); empty when the league feed could not be read */
+  /**
+   * Home points per period (Q1-Q4, then each OT); added up from its plays; empty while they don't add
+   * up to its score
+   */
   home_periods: number[];
   /** Every player who took the floor, by fantasy points */
   lines: GameLine[];
@@ -1881,7 +1884,7 @@ export interface EspnAccountTeam {
   previous_season_team_id: number | null;
   scoring_type: string | null;
   season: number;
-  sport: "nba" | "nfl";
+  sport: "nba" | "nfl" | "mlb";
   team_abbrev: string | null;
   team_name: string;
   tracked_team_id: number | null;
@@ -2171,9 +2174,9 @@ export interface DraftBoardRow {
   /**
    * Whether the player is likely to survive to the caller's next pick (the pick after that, when the
    * caller is on the clock): `likely`, `tossup` or `gone`, from the gap between ADP (or market rank)
-   * and that pick. None without a confirmed slot or market data. Deliberately a bucket, not a
-   * probability — ESPN publishes a point estimate, and a percentage would imply a calibration we do
-   * not have.
+   * and that pick, and in season between `market_rank` and that pick, ADP being the preseason's. None
+   * without a confirmed slot or market data. Deliberately a bucket, not a probability — ESPN publishes
+   * a point estimate, and a percentage would imply a calibration we do not have.
    */
   availability: "likely" | "tossup" | "gone" | null;
   /**
@@ -2971,13 +2974,19 @@ export interface MockAdvanceResp {
   /** The session auto-completed on this advance */
   completed: boolean;
   /**
-   * The seats drafted by CV value because the season has no market snapshot yet, not by ADP. True
-   * exactly when `market_as_of` is null.
+   * What the seats took players by. `adp`: ESPN's average draft position, before opening night.
+   * `espn_rank`: ESPN's rank that morning, in a draft held in season, when ADP is still the
+   * preseason's. `cv_value`: Court Vision's value (`fallback`).
+   */
+  drafted_by: "adp" | "espn_rank" | "cv_value";
+  /**
+   * The seats drafted by CV value because the season has no market snapshot yet, not by ESPN's list.
+   * True exactly when `market_as_of` is null.
    */
   fallback: boolean;
   /** The pick the autopicker started at — the draft front when it was called */
   from_pick: number;
-  /** Snapshot date of the ADP the seats drafted from (YYYY-MM-DD) */
+  /** Day of the ESPN list the seats drafted from (`drafted_by`) (YYYY-MM-DD) */
   market_as_of: string | null;
   /** Picks the autopicker recorded on this call */
   picks_made: number;
@@ -3062,13 +3071,21 @@ export interface DraftRecapResp {
 
 /** One pick, priced against the board CV would have drafted from. */
 export interface RecapPickResp {
+  /** Average draft position in real ESPN drafts, from the preseason (`meta.market_as_of`) */
   adp: number | null;
   bid: number | null;
   by_me: boolean;
   cv_rank: number | null;
   espn_player_id: number | null;
+  /**
+   * ESPN's rank for the league's format: the day the room was drafted for a draft held in season
+   * (`meta.espn_ranks_as_of`), else the last preseason snapshot's (`meta.market_as_of`)
+   */
   market_rank: number | null;
-  /** ESPN's auction value for the league's format; null for a player ESPN does not price */
+  /**
+   * ESPN's auction value for the league's format, from the same list as `market_rank`; null for a
+   * player ESPN does not price
+   */
   market_value: number | null;
   /** market_value − bid; auctions only, null for a pick ESPN cannot price */
   market_value_over_bid: number | null;
@@ -3102,6 +3119,12 @@ export interface RecapMeta {
   /** Whether every pick in the draft has been recorded */
   complete: boolean;
   draft_type: "snake" | "auction";
+  /**
+   * For a draft held in season, the morning of the ESPN ranks and auction values its picks are priced
+   * on: the day it was drafted, or the newest stored within three days before. Null when they are the
+   * preseason snapshot's (`market_as_of`). (YYYY-MM-DD)
+   */
+  espn_ranks_as_of: string | null;
   format: string;
   /**
    * Whose board the seats are graded against: ESPN's published board in an ESPN room, Court Vision's
@@ -3119,7 +3142,7 @@ export interface RecapMeta {
    */
   graded_by: "value_over_slot" | "value" | "market_value_over_slot" | "market_value_over_bid";
   league_size: number | null;
-  /** (YYYY-MM-DD) */
+  /** Day of the preseason market snapshot, which ADP is always from (YYYY-MM-DD) */
   market_as_of: string | null;
   /** Which of ESPN's two boards `market_rank` and `market_value` come from */
   market_rank_type: "standard" | "roto";
@@ -3365,18 +3388,6 @@ export interface AiCapData {
   updated_at: string | null;
   updated_by: string | null;
   user_id: number | null;
-}
-
-export interface QuestionRetentionResp {
-  data: QuestionRetentionData | null;
-  error_code: string | null;
-  message: string;
-  status: ApiStatus;
-  timestamp: string | null;
-}
-
-export interface QuestionRetentionData {
-  redacted: number;
 }
 
 export interface AiSpendResp {
@@ -3633,50 +3644,7 @@ export interface AnalystSpendData {
   read_max_micros: number;
 }
 
-export interface EventsReq {
-  events?: EventIn[];
-  /** Left out, it reads as "event". */
-  trigger?: "event" | "clock";
-}
-
-export interface EventIn {
-  /** (RFC 3339) */
-  at?: string | null;
-  /** (RFC 3339) */
-  due_at?: string | null;
-  id: number;
-  keys?: { [key: string]: unknown };
-  kind: string;
-}
-
-export interface CheckinRunResp {
-  data: CheckinRunData | null;
-  error_code: string | null;
-  message: string;
-  status: ApiStatus;
-  timestamp: string | null;
-}
-
-export interface CheckinRunData {
-  events: number;
-  missed: number;
-  off: boolean;
-  requeued: number;
-  skipped: number;
-  stale: number;
-  started: CheckinStarted[];
-  teams: number;
-}
-
-export interface CheckinStarted {
-  checkin_id: number;
-  /** (YYYY-MM-DD) */
-  date: string;
-  kind: string;
-  team_id: number;
-}
-
-/** One team's pass, from data-platform's daily_actions pipeline (once a day before the first tip). */
+/** One team's pass, once a day before the first tip (services/pre_game.py). */
 export interface DailyActionsRunReq {
   /** (YYYY-MM-DD) */
   nba_date: string;
@@ -3732,53 +3700,6 @@ export interface LineupMoveResult {
   role: MoveRole;
   to_slot: string;
   to_slot_id: number;
-}
-
-export interface DimeEventsResp {
-  data: DimeEventsData | null;
-  error_code: string | null;
-  message: string;
-  status: ApiStatus;
-  timestamp: string | null;
-}
-
-export interface DimeEventsData {
-  facts: number;
-  news: number;
-  off: boolean;
-  recorded: number;
-  started: CheckinStarted[];
-  teams: number;
-  verdicts: number;
-}
-
-export interface LateScratchEventsResp {
-  data: LateScratchEventsData | null;
-  error_code: string | null;
-  message: string;
-  status: ApiStatus;
-  timestamp: string | null;
-}
-
-export interface LateScratchEventsData {
-  already_answered: number;
-  answered: LateScratchAnswer[];
-  busy: number;
-  changes: number;
-  superseded: number;
-  unreadable: number;
-}
-
-export interface LateScratchAnswer {
-  applied: number;
-  emailed: number;
-  error: string | null;
-  event_id: number;
-  /** (YYYY-MM-DD) */
-  game_date: string;
-  player_id: number;
-  teams: number;
-  verdict: string;
 }
 
 export interface LineupEvaluateReq {
@@ -3844,7 +3765,7 @@ export interface MatchupData {
   scoring_period_id: number | null;
   scoring_period_source: "provider" | "calendar" | "unknown";
   settings_synced: boolean;
-  sport: "nba" | "nfl";
+  sport: "nba" | "nfl" | "mlb";
   your_team: MatchupTeamResp;
 }
 
@@ -3953,7 +3874,7 @@ export interface LiveMatchupData {
   provider_read_ms: number | null;
   scoring_format: "points" | "categories";
   settings_synced: boolean;
-  sport: "nba" | "nfl";
+  sport: "nba" | "nfl" | "mlb";
   your_team: LiveMatchupTeam;
 }
 
@@ -4122,7 +4043,7 @@ export interface WeeklyMatchupData {
   days: DailyMatchupData[];
   final: WeekFinal | null;
   matchup_period: number;
-  sport: "nba" | "nfl";
+  sport: "nba" | "nfl" | "mlb";
 }
 
 /** Response data for daily matchup drill-down. */
@@ -4470,7 +4391,7 @@ export interface LeagueSummary {
   season: number;
   settings_synced: boolean;
   settings_synced_at: string | null;
-  sport: "nba" | "nfl";
+  sport: "nba" | "nfl" | "mlb";
 }
 
 /**
@@ -4488,7 +4409,7 @@ export interface LeagueInfoPublic {
   league_name: string | null;
   provider: FantasyProvider;
   scoring_preview: "points" | "categories" | null;
-  sport: "nba" | "nfl";
+  sport: "nba" | "nfl" | "mlb";
   team_name: string;
   yahoo_team_key: string | null;
   year: number;
@@ -4524,7 +4445,7 @@ export interface LeagueInfoWrite {
    * What the league plays: ESPN numbers each sport's leagues on their own. Left out, it reads as
    * "nba".
    */
-  sport?: "nba" | "nfl";
+  sport?: "nba" | "nfl" | "mlb";
   /** Left out, it reads as "". */
   swid?: string | null;
   /** Team name cannot be empty */
@@ -4580,7 +4501,7 @@ export interface TeamOverview {
   scoring_period_id: number | null;
   season: OverviewSeason | null;
   season_state: "ready" | "pending" | "unavailable";
-  sport: "nba" | "nfl";
+  sport: "nba" | "nfl" | "mlb";
   state: "needs_you" | "your_call" | "set" | "autopilot" | "cant_read";
   team_id: number;
   team_name: string;
@@ -4798,7 +4719,7 @@ export interface LineupState {
   scoring_period_source: "provider" | "calendar" | "none";
   slot_counts: { [key: string]: number };
   slots: LineupSlotDef[];
-  sport: "nba" | "nfl";
+  sport: "nba" | "nfl" | "mlb";
   team_name: string;
   write_blocked_reason: "provider_not_supported" | "provider_read_only" | "no_credentials" | "writes_disabled" | "no_scoring_period" | "not_team_owner" | "team_id_unresolved" | "sport_not_supported" | null;
 }
@@ -5340,7 +5261,7 @@ export interface LeagueDetail {
   season: number;
   settings_synced: boolean;
   settings_synced_at: string | null;
-  sport: "nba" | "nfl";
+  sport: "nba" | "nfl" | "mlb";
   unsupported: string[];
   warnings: string[];
 }
@@ -6769,29 +6690,6 @@ export interface LivePlayerItem {
   tov: number;
 }
 
-/** GET /v1/live/scoreboard */
-export interface ScoreboardResp {
-  data: ScoreboardData | null;
-  error_code: string | null;
-  message: string;
-  status: ApiStatus;
-  timestamp: string | null;
-}
-
-export interface ScoreboardData {
-  game_count: number;
-  game_date: string;
-  games: ScoreboardGameItem[];
-}
-
-export interface ScoreboardGameItem {
-  game_clock: string | null;
-  game_id: string;
-  game_status: number;
-  game_status_label: string;
-  period: number | null;
-}
-
 /** Response for GET /v1/ownership/trending. */
 export interface OwnershipTrendingResp {
   data: OwnershipTrendingData | null;
@@ -7576,7 +7474,7 @@ export interface SportsResp {
 
 export interface SportTable {
   flex_slot: string;
-  key: "nba" | "nfl";
+  key: "nba" | "nfl" | "mlb";
   league: string;
   lineup_period: "day" | "week";
   name: string;
@@ -7914,7 +7812,7 @@ export interface SampleDeskReq {
   /** What was sent in the demo so far, oldest first */
   sent?: (SentCancel | SentLane | SentLineup | SentLineups | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
   /** Whose sample week: football's is the one week, to look at. Left out, it reads as "nba". */
-  sport?: "nba" | "nfl";
+  sport?: "nba" | "nfl" | "mlb";
 }
 
 export interface SampleDeskResp {
@@ -8287,8 +8185,6 @@ export interface components {
     "AiCapLine": AiCapLine;
     "AiCapResp": AiCapResp;
     "AiCapData": AiCapData;
-    "QuestionRetentionResp": QuestionRetentionResp;
-    "QuestionRetentionData": QuestionRetentionData;
     "AiSpendResp": AiSpendResp;
     "AiSpendReport": AiSpendReport;
     "AiSpendApp": AiSpendApp;
@@ -8313,11 +8209,6 @@ export interface components {
     "AnalystUsage": AnalystUsage;
     "AnalystSpendResp": AnalystSpendResp;
     "AnalystSpendData": AnalystSpendData;
-    "EventsReq": EventsReq;
-    "EventIn": EventIn;
-    "CheckinRunResp": CheckinRunResp;
-    "CheckinRunData": CheckinRunData;
-    "CheckinStarted": CheckinStarted;
     "DailyActionsRunReq": DailyActionsRunReq;
     "DailyActionsRunResp": DailyActionsRunResp;
     "DailyActionsRunData": DailyActionsRunData;
@@ -8325,11 +8216,6 @@ export interface components {
     "DailyActionPlayer": DailyActionPlayer;
     "LineupMoveResult": LineupMoveResult;
     "DailyActionsOutcome": DailyActionsOutcome;
-    "DimeEventsResp": DimeEventsResp;
-    "DimeEventsData": DimeEventsData;
-    "LateScratchEventsResp": LateScratchEventsResp;
-    "LateScratchEventsData": LateScratchEventsData;
-    "LateScratchAnswer": LateScratchAnswer;
     "LineupEvaluateReq": LineupEvaluateReq;
     "LineupEvaluationResp": LineupEvaluationResp;
     "LineupEvaluationData": LineupEvaluationData;
@@ -8599,9 +8485,6 @@ export interface components {
     "LivePlayersResp": LivePlayersResp;
     "LivePlayersData": LivePlayersData;
     "LivePlayerItem": LivePlayerItem;
-    "ScoreboardResp": ScoreboardResp;
-    "ScoreboardData": ScoreboardData;
-    "ScoreboardGameItem": ScoreboardGameItem;
     "OwnershipTrendingResp": OwnershipTrendingResp;
     "OwnershipTrendingData": OwnershipTrendingData;
     "TrendingPlayer": TrendingPlayer;
@@ -9258,7 +9141,7 @@ export interface routes {
        * Whose teams to list: a page names the sports it can add a team of. Left out, it reads as
        * ["nba"].
        */
-      sports?: ("nba" | "nfl")[];
+      sports?: ("nba" | "nfl" | "mlb")[];
     };
     security: "HTTPBearer";
     takes: undefined;
@@ -9433,11 +9316,12 @@ export interface routes {
    * punts are part of the score (`punts`); the needs are shown on every recommendation as
    * `category_fit` and deliberately left out of it. Rows with market data carry `availability`
    * (`likely`/`tossup`/`gone`) for the caller's next pick — the pick after that while the caller is on
-   * the clock. Rows come back in the order `meta.rank_basis` names: ESPN's published rank for the
-   * league's format in an ESPN room (a league ESPN runs, a room with no league, or one following an
-   * ESPN draft), with `board_rank` as each row's place and players ESPN does not rank trailing in CV
-   * order; Court Vision's rank for a league elsewhere, or while no market snapshot exists; `room_rank`
-   * when `board=my_team` asked for it. `meta.rank_basis_reason` says which. `rank_source` chooses what
+   * the clock. In a draft held in season it goes by ESPN's rank that morning, not by the preseason's
+   * ADP. Rows come back in the order `meta.rank_basis` names: ESPN's published rank for the league's
+   * format in an ESPN room (a league ESPN runs, a room with no league, or one following an ESPN
+   * draft), with `board_rank` as each row's place and players ESPN does not rank trailing in CV order;
+   * Court Vision's rank for a league elsewhere, or while no market snapshot exists; `room_rank` when
+   * `board=my_team` asked for it. `meta.rank_basis_reason` says which. `rank_source` chooses what
    * orders the recommendations: Court Vision's room-aware pick (the default), or the best remaining on
    * ESPN's board. Every component is computed either way, so switching views never changes the numbers
    * on a card — only which of the two opinions put it at the top.
@@ -9585,21 +9469,22 @@ export interface routes {
    * including — your next pick, so the room lands on the clock at your pick; with no turn of yours
    * left it runs to the end, which is how a mock finishes on that button alone. `until: end` runs
    * every remaining pick, yours included, and completes the session. Each seat takes the best
-   * available by ADP (ESPN's editorial rank where there is no ADP), with a small preference for
-   * reaching a few names down the board, and never past a hard position cap — if every remaining
-   * player would break the caps of the seat on the clock, the run stops and says so rather than
-   * breaching one. There is no roster-need modelling: the other seats are a clock, not opponents, and
-   * neither is your own seat under `end`. Stop at your turn and read the board if you want the pick
-   * made well. Deterministic: every pick is seeded from `(session_id, overall_pick)`, so advancing a
-   * room turn by turn produces exactly the draft advancing it in one call would, and a mock replays
-   * identically. A different room drafts differently, on purpose. Mock rooms only, and only ones
-   * following nothing. A manual or live room is tracking a real draft, and a mock room already linked
-   * to an ESPN lobby takes its picks from there — simulating over either would be fiction. Picks are
-   * recorded `source: mock` and undo one by one like any other. Before ESPN publishes a market
-   * snapshot for the season the seats fall back to CV value and the response says so (`fallback`). The
-   * seats' picks are decided by the features service. When it can't answer, nothing is simulated and
-   * the room is as it was (503). The board for the pick the room lands on is its own read, with its
-   * own 503: the picks an advance recorded stay recorded.
+   * available by ADP (ESPN's editorial rank where there is no ADP), or in season by ESPN's rank that
+   * morning (`drafted_by`), with a small preference for reaching a few names down the board, and never
+   * past a hard position cap — if every remaining player would break the caps of the seat on the
+   * clock, the run stops and says so rather than breaching one. There is no roster-need modelling: the
+   * other seats are a clock, not opponents, and neither is your own seat under `end`. Stop at your
+   * turn and read the board if you want the pick made well. Deterministic: every pick is seeded from
+   * `(session_id, overall_pick)`, so advancing a room turn by turn produces exactly the draft
+   * advancing it in one call would, and a mock replays identically. A different room drafts
+   * differently, on purpose. Mock rooms only, and only ones following nothing. A manual or live room
+   * is tracking a real draft, and a mock room already linked to an ESPN lobby takes its picks from
+   * there — simulating over either would be fiction. Picks are recorded `source: mock` and undo one by
+   * one like any other. Before ESPN publishes a market snapshot for the season the seats fall back to
+   * CV value and the response says so (`fallback`). The seats' picks are decided by the features
+   * service. When it can't answer, nothing is simulated and the room is as it was (503). The board for
+   * the pick the room lands on is its own read, with its own 503: the picks an advance recorded stay
+   * recorded.
    */
   "POST /v1/internal/drafts/{session_id}/mock/advance": {
     path: {
@@ -9653,12 +9538,14 @@ export interface routes {
    * recorded (by hand, from a live ESPN room, from an import, or by the autopicker). Each pick carries
    * `value_over_slot`: what the player was worth against the player CV ranked at that pick number.
    * `surplus_cv` and `surplus_market` say the same in rank terms, against our board and against ESPN's
-   * ADP. Seats are graded A–F on the sum of their picks' `value_over_slot`, **ranked against the other
-   * seats in this room only** — a grade says who drafted best here, not how the room compares to any
-   * other league. An auction has no value ladder to price a pick number against, so those rooms grade
-   * on total value instead (`meta.graded_by`). Category leagues also project the standings: each
-   * seat's per-category z-sum ranked into roto points, plus the categories it would win against every
-   * other seat. That is an approximation from the draft, not a season simulation
+   * ADP. ESPN's ranks and prices are those of the day the room was drafted when that was in season
+   * (`meta.espn_ranks_as_of`), so the grade goes by the list the room drafted from; ADP is always the
+   * preseason's. Seats are graded A–F on the sum of their picks' `value_over_slot`, **ranked against
+   * the other seats in this room only** — a grade says who drafted best here, not how the room
+   * compares to any other league. An auction has no value ladder to price a pick number against, so
+   * those rooms grade on total value instead (`meta.graded_by`). Category leagues also project the
+   * standings: each seat's per-category z-sum ranked into roto points, plus the categories it would
+   * win against every other seat. That is an approximation from the draft, not a season simulation
    * (`meta.standings_basis`). Points leagues get projected season value per seat. A pick whose player
    * never resolved, or who has no line to value, is listed with a null `value` and left out of its
    * seat's sums — never dropped, and never charged to the seat. Available before a draft finishes as
@@ -9733,14 +9620,6 @@ export interface routes {
     takes: AiCapReq;
     answers: AiCapResp;
   };
-  /** Gone: the calendar's flow redacts old questions. @deprecated It is going away. */
-  "POST /v1/internal/jobs/ai/questions/redact": {
-    path: undefined;
-    query: undefined;
-    security: "HTTPBearer";
-    takes: undefined;
-    answers: QuestionRetentionResp;
-  };
   /**
    * What AI has spent, for the data platform's AI spend page: this month against each line's cap (the
    * desk, Dime's check-ins, the analyst) and against the whole app's, the ledger over the window split
@@ -9785,20 +9664,12 @@ export interface routes {
     takes: undefined;
     answers: AnalystSpendResp;
   };
-  /** Gone: a team's flow starts Dime's check-ins. @deprecated It is going away. */
-  "POST /v1/internal/jobs/checkins/run": {
-    path: undefined;
-    query: undefined;
-    security: "HTTPBearer";
-    takes?: EventsReq | null;
-    answers: CheckinRunResp;
-  };
   /**
    * Make one team's daily actions at Act: the Week desk's IR moves and a free agent for each open
-   * roster spot, never a drop. Called by data-platform's daily_actions pipeline once a day per team at
-   * Act, before the first tip. The outcome is reported in `data.outcome`, never raised: applied (with
-   * the IR moves and pickups made, and `held` when something was left), noop, skipped (why), rejected
-   * or failed (nothing went).
+   * roster spot, never a drop. Called by data-platform's daily_actions pipeline until its look before
+   * the first tip is gone, as `evaluate_lineup` is. The outcome is reported in `data.outcome`, never
+   * raised: applied (with the IR moves and pickups made, and `held` when something was left), noop,
+   * skipped (why), rejected or failed (nothing went). @deprecated It is going away.
    */
   "POST /v1/internal/jobs/daily-actions/run": {
     path: undefined;
@@ -9807,26 +9678,11 @@ export interface routes {
     takes: DailyActionsRunReq;
     answers: DailyActionsRunResp;
   };
-  /** Gone: a source's flow tells Dime's teams what changed. @deprecated It is going away. */
-  "POST /v1/internal/jobs/events/dime": {
-    path: undefined;
-    query: undefined;
-    security: "HTTPBearer";
-    takes: EventsReq;
-    answers: DimeEventsResp;
-  };
-  /** Gone: a late scratch is a flow of its own. @deprecated It is going away. */
-  "POST /v1/internal/jobs/events/late-scratch": {
-    path: undefined;
-    query: undefined;
-    security: "HTTPBearer";
-    takes: EventsReq;
-    answers: LateScratchEventsResp;
-  };
   /**
    * Plan today's fill-only moves for one team; apply them when `apply` is set. Called by
-   * data-platform's lineup-alerts pipeline for every opted-in team. Business outcomes are reported in
-   * `data.outcome`, never raised.
+   * data-platform's lineup-alerts pipeline until its look before the first tip is gone: a team's own
+   * look here does the same (services/pre_game.py), and only one of the two has the team at a time.
+   * Business outcomes are reported in `data.outcome`, never raised. @deprecated It is going away.
    */
   "POST /v1/internal/jobs/lineup/evaluate": {
     path: undefined;
@@ -11089,17 +10945,6 @@ export interface routes {
     answers: LivePlayersResp;
   };
   /**
-   * Get the current NBA scoreboard with live game statuses. Returns each active game's status, period,
-   * and game clock. Hits NBA's live CDN directly — reflects near-real-time game state.
-   */
-  "GET /v1/live/scoreboard": {
-    path: undefined;
-    query: undefined;
-    security: undefined;
-    takes: undefined;
-    answers: ScoreboardResp;
-  };
-  /**
    * Returns players with significant ownership changes over a specified period. Uses velocity-based
    * ranking by default, which measures relative change: - 5% → 15% = +200% velocity (breakout player)
    * - 60% → 65% = +8% velocity (established player with small uptick) This surfaces emerging players
@@ -11456,7 +11301,7 @@ export interface routes {
     takes: undefined;
     answers: ScheduleWeeksResp;
   };
-  /** Every sport a league here can play. It changes only with a release, so it may be kept a while. */
+  /** Every sport people can add a team of. It changes only with a release, so it may be kept a while. */
   "GET /v1/sports": {
     path: undefined;
     query: undefined;

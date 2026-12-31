@@ -112,6 +112,7 @@ function meta(overrides: Partial<RecapMeta> = {}): RecapMeta {
     categories: [],
     projections_as_of: null,
     market_as_of: null,
+    espn_ranks_as_of: null,
     ...overrides,
   };
 }
@@ -183,6 +184,17 @@ describe("pickColumnsFor", () => {
     expect(roto?.title).toContain("categories-board");
     const std = pickColumnsFor(meta()).find((c) => c.key === "market_value_over_slot");
     expect(std?.title).toContain("points-board");
+  });
+
+  test("a draft held in season names the day ESPN's list is from, and says how old ADP is", () => {
+    const titles = (m: RecapMeta) => new Map(pickColumnsFor(m).map((c) => [c.key, c.title]));
+    const december = titles(meta({ espn_ranks_as_of: "2026-12-31", market_as_of: "2026-10-31" }));
+    expect(december.get("market_rank")).toBe("ESPN's published points-board rank, as of 2026-12-31");
+    expect(december.get("market_value")).toContain("as of 2026-12-31");
+    expect(december.get("adp")).toContain("as of 2026-10-31: before the season");
+    const october = titles(meta({ market_as_of: "2026-10-12" }));
+    expect(october.get("market_rank")).toContain("before the draft");
+    expect(october.get("adp")).toBe("Average draft position across real ESPN drafts");
   });
 });
 
@@ -369,7 +381,11 @@ describe("recapCaveats", () => {
       4
     );
     expect(espn.map((c) => c.key)).toEqual(["graded", "espn"]);
-    expect(espn[1].text).toContain("ESPN's categories board");
+    expect(espn[1].text).toContain("ESPN's categories board;");
+    const december = recapCaveats(
+      meta({ grade_basis: "espn", grade_basis_reason: "espn_league", espn_ranks_as_of: "2026-12-31" }), 4
+    );
+    expect(december[1].text).toContain("ESPN's points board as of 2026-12-31;");
     const fallback = recapCaveats(meta({ grade_basis: "cv", grade_basis_reason: "no_auction_values" }), 4);
     expect(fallback.map((c) => c.key)).toEqual(["graded", "cv_fallback"]);
     const auction = recapCaveats(
@@ -398,6 +414,10 @@ describe("asOfLabel", () => {
       "projections 2026-09-01 · market 2026-09-05"
     );
     expect(asOfLabel(meta({ market_as_of: "2026-09-05" }))).toBe("market 2026-09-05");
+    // Held in season: the list the picks are priced on, and the older one ADP is from
+    expect(asOfLabel(meta({ espn_ranks_as_of: "2026-12-31", market_as_of: "2026-10-31" }))).toBe(
+      "ESPN ranks 2026-12-31 · ADP 2026-10-31"
+    );
     expect(asOfLabel(meta())).toBeNull();
     expect(asOfLabel(null)).toBeNull();
   });

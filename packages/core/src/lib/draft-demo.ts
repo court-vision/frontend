@@ -529,6 +529,7 @@ export function demoAdvance(room: DemoRoom, fixture: DemoFixture, until: NonNull
     completed: current.status === "completed",
     fallback: false,
     market_as_of: fixture.meta.market_as_of,
+    drafted_by: "adp",
   };
   return { room: current, result };
 }
@@ -694,6 +695,7 @@ export function demoRecap(room: DemoRoom, fixture: DemoFixture): DraftRecapResul
       categories: defs,
       projections_as_of: meta0.projections_as_of,
       market_as_of: meta0.market_as_of,
+      espn_ranks_as_of: null,
     },
     message: picks.length ? "" : "No picks yet: draft first, then read the recap.",
   };

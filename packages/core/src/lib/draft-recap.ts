@@ -120,8 +120,16 @@ function espnBoard(meta: RecapMeta | null): string {
   return meta?.market_rank_type === "roto" ? "categories" : "points";
 }
 
+/** Which of ESPN's lists the picks are priced on: the preseason's, or for a draft held in season its own day's. */
+function espnListDay(meta: RecapMeta | null): string {
+  return meta?.espn_ranks_as_of ? `as of ${meta.espn_ranks_as_of}` : "before the draft";
+}
+
 function basePickColumns(meta: RecapMeta | null): PickColumn[] {
   const board = espnBoard(meta);
+  const adp = meta?.espn_ranks_as_of && meta.market_as_of
+    ? `Average draft position across real ESPN drafts, as of ${meta.market_as_of}: before the season, and not what the grade goes by`
+    : "Average draft position across real ESPN drafts";
   return [
     { key: "overall_pick", label: "#", align: "right", title: "Overall pick" },
     { key: "round", label: "Rd", align: "right", title: "Round" },
@@ -135,15 +143,15 @@ function basePickColumns(meta: RecapMeta | null): PickColumn[] {
     { key: "surplus_cv", label: "±CV", align: "right",
       title: "CV rank − pick number; positive means he went later than his rank" },
     { key: "market_rank", label: "ESPN", align: "right",
-      title: `ESPN's published ${board}-board rank, before the draft` },
+      title: `ESPN's published ${board}-board rank, ${espnListDay(meta)}` },
     { key: "surplus_espn", label: "±ESPN", align: "right",
       title: "ESPN rank − pick number; positive means he went later than ESPN ranks him" },
     { key: "adp", label: "ADP", align: "right",
-      title: "Average draft position across real ESPN drafts" },
+      title: adp },
     { key: "surplus_market", label: "±ADP", align: "right",
       title: "ADP − pick number; positive means he went later than ESPN's crowd took him" },
     { key: "market_value", label: "$ESPN", align: "right",
-      title: `ESPN's ${board}-board auction value` },
+      title: `ESPN's ${board}-board auction value, ${espnListDay(meta)}` },
   ];
 }
 
@@ -388,7 +396,10 @@ export function recapCaveats(meta: RecapMeta | null, seatCount: number): RecapCa
     out.push({
       key: "espn",
       tone: "info",
-      text: `Graded on ESPN's ${espnBoard(meta)} board; Court Vision's pricing is the column beside it`,
+      text:
+        `Graded on ESPN's ${espnBoard(meta)} board` +
+        (meta.espn_ranks_as_of ? ` as of ${meta.espn_ranks_as_of}` : "") +
+        "; Court Vision's pricing is the column beside it",
     });
   }
   if (meta.grade_basis_reason === "no_auction_values") {
@@ -438,12 +449,16 @@ export function recapCaveats(meta: RecapMeta | null, seatCount: number): RecapCa
   return out;
 }
 
-/** "projections 2026-09-01 · market 2026-09-05", or null when neither snapshot is dated. */
+/**
+ * "projections 2026-09-01 · market 2026-09-05", or null when neither snapshot is dated. A draft held
+ * in season is priced on ESPN's list of its day, and only ADP is still the preseason market's.
+ */
 export function asOfLabel(meta: RecapMeta | null): string | null {
   if (!meta) return null;
   const parts: string[] = [];
   if (meta.projections_as_of) parts.push(`projections ${meta.projections_as_of}`);
-  if (meta.market_as_of) parts.push(`market ${meta.market_as_of}`);
+  if (meta.espn_ranks_as_of) parts.push(`ESPN ranks ${meta.espn_ranks_as_of}`);
+  if (meta.market_as_of) parts.push(`${meta.espn_ranks_as_of ? "ADP" : "market"} ${meta.market_as_of}`);
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
