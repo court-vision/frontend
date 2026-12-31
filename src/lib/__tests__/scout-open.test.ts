@@ -55,11 +55,12 @@ function label(key: readonly unknown[]): string {
  * The sheet's first render, as the server would render it: every query its
  * hooks build lands in the cache with the `enabled` its hook passed, and
  * nothing fetches. So this reads which requests a sheet starts the moment it
- * mounts, and which it holds back.
+ * mounts, and which it holds back. The season's weeks are left out: the page
+ * around the sheet has asked for them, and the sheet reads that same answer.
  */
 function firstRender(over: Partial<PlayerSheetProps>, client = new QueryClient()) {
   const html = renderToString(h(QueryClientProvider, { client }, h(PlayerSheet, { ...sheet, ...over })));
-  const queries = client.getQueryCache().getAll();
+  const queries = client.getQueryCache().getAll().filter((q) => label(q.queryKey) !== "weeks");
   const on = (q: (typeof queries)[number]) => (q.options as { enabled?: unknown }).enabled !== false;
   return {
     html,

@@ -28,6 +28,8 @@ export interface LiveRow {
   position: string | null;
   /** The availability flag the board was built with; null plays. */
   status: string | null;
+  /** The day a flagged player is expected back, by ESPN; null when it gives none. */
+  back: string | null;
   /** Games he is expected to play from the board's day on. */
   games: number | null;
   rank: number;
@@ -54,6 +56,7 @@ export function liveRows(players: readonly LiveRankingsPlayer[] | null | undefin
       team: p.team,
       position: p.position,
       status: p.injury_status,
+      back: p.expected_return,
       games: p.games,
       rank: place.rank,
       value: place.value,

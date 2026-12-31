@@ -8,6 +8,7 @@ import type { MarketIo } from "@cv/core/desks/week/io";
 import { usePlayerLines, type MarketStats } from "@cv/core/desks/week/usePlayerLines";
 import { useStatWindow } from "@cv/core/desks/week/useStatWindow";
 import { useWeekMarket, type MarketFailed } from "@cv/core/desks/week/useWeekDesk";
+import { useSeason } from "@cv/core/hooks/useSeason";
 import { oneDayTarget, type BreakoutRow, type MarketCol } from "@cv/core/lib/market";
 import { fmtStat } from "@cv/core/lib/scout";
 import { windowLabel } from "@cv/core/lib/statWindow";
@@ -260,12 +261,13 @@ interface AgentProps {
 
 function Agent({ item, open, onOpen, ...rest }: AgentProps) {
   const { c } = useTheme();
+  const { regularSeasonEnd } = useSeason();
   const { fa, row, breakout } = item;
   return (
     <View style={{ backgroundColor: open ? c.surface : "transparent" }}>
       {breakout ? (
         <View style={{ paddingHorizontal: 16, paddingTop: 11, gap: 3 }}>
-          <T size={12.5} ink="text2"><T size={11} face="monoMed" ink="down">{breakout.candidate.injured_player.status}</T>  {breakoutWhy(breakout.candidate)}</T>
+          <T size={12.5} ink="text2"><T size={11} face="monoMed" ink="down">{breakout.candidate.injured_player.status}</T>  {breakoutWhy(breakout.candidate, regularSeasonEnd)}</T>
         </View>
       ) : null}
       {fa && row ? <Row fa={fa} row={row} open={open} onOpen={onOpen} {...rest} /> : breakout ? <Elsewhere breakout={breakout} onScout={rest.onScout} /> : null}

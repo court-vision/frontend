@@ -17,6 +17,7 @@ import {
   type MarketCol,
   type MarketFilters,
 } from "@cv/core/lib/market";
+import { returnText } from "@cv/core/lib/injury-report";
 import { windowGames, type StatWindow } from "@cv/core/lib/statWindow";
 import type { BreakoutCandidateResp } from "@cv/core/types/breakout";
 import type { PositionFilter } from "@cv/core/types/draft";
@@ -145,9 +146,9 @@ export const waiversTag = (fa: StreamerPlayer): string | null =>
 /** "DTD", "OUT": his injury tag, if he has one. */
 export const injuryTag = (fa: StreamerPlayer): string | null => (isInjured(fa) ? (fa.injury_status ?? "INJ").replace("DAY_TO_DAY", "DTD") : null);
 
-/** Whose minutes a breakout candidate gets: "Victor Wembanyama · 31 min · back 11/20". */
-export function breakoutWhy({ injured_player: p }: BreakoutCandidateResp): string {
-  return `${p.name} · ${p.avg_min.toFixed(0)} min · ${p.expected_return ? `back ${monthDay(p.expected_return)}` : "no return date"}`;
+/** Whose minutes a breakout candidate gets: "Victor Wembanyama · 31 min · back about Nov 20". */
+export function breakoutWhy({ injured_player: p }: BreakoutCandidateResp, seasonEnd: string): string {
+  return `${p.name} · ${p.avg_min.toFixed(0)} min · ${returnText(p.expected_return, seasonEnd) ?? "no return date"}`;
 }
 
 /** What says that he does: "#2 on the depth chart · +6.1 min · 24.0 FP/g in 5 games without him". A category league (`byStats`) has no use for the points. */
