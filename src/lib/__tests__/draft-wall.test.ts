@@ -128,6 +128,15 @@ describe("your roster by slot", () => {
     const men = rosterSpots(after, board).flatMap((s) => s.man ?? []);
     expect(men.map((m) => m.name)).toContain(top.name);
   });
+  it("tries somebody out in the slot he would take, which leaves the rest where they are", () => {
+    const board = demoBoard(open, pool, "espn");
+    const row = undrafted(board.rows, session).find((r) => r.primary_position === "SF")!;
+    const [without, with_] = [rosterSpots(session, board), rosterSpots(session, board, null, row)];
+    const tried = with_.filter((s) => s.trying);
+    expect(tried.map((s) => [s.slot, s.man?.name, s.man?.pick])).toEqual([["SF", row.name, null]]);
+    expect(with_.filter((s) => !s.trying && s.man)).toEqual(without.filter((s) => s.man));
+    expect(startersTotal(with_)! - startersTotal(without)!).toBeCloseTo(row.value!, 5);
+  });
   it("has each pick's gain in the recap", () => {
     const done = demoAdvance(open, pool, "end", 0).room;
     const recap = demoRecap(done, pool);

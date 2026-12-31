@@ -125,12 +125,17 @@ export interface RosterSpot {
   slot: string;
   bench: boolean;
   man: RosterMan | null;
+  /** He isn't drafted: this is where he would go. */
+  trying: boolean;
 }
 
 const BENCH = new Set(["BE", "BN", "IR", "IL"]);
 
-/** Your players by slot, as the board seated them. One it hasn't seated yet takes the first open slot he can play. */
-export function rosterSpots(session: Pick<DraftSession, "picks">, board: Pick<DraftBoardResult, "roster" | "meta"> | null, recap: DraftRecapResult | null = null): RosterSpot[] {
+/**
+ * Your players by slot, as the board seated them. One it hasn't seated yet takes the first open slot he can play, and so
+ * does one you only want to see there (`trying`).
+ */
+export function rosterSpots(session: Pick<DraftSession, "picks">, board: Pick<DraftBoardResult, "roster" | "meta"> | null, recap: DraftRecapResult | null = null, trying: DraftBoardRow | null = null): RosterSpot[] {
   const entries = new Map((board?.roster ?? []).map((e) => [e.player_id, e]));
   const picks = new Map(session.picks.filter((p) => p.by_me).map((p) => [p.overall_pick, p]));
   const read = new Map((recap?.picks ?? []).map((p) => [p.overall_pick, p]));
@@ -153,13 +158,19 @@ export function rosterSpots(session: Pick<DraftSession, "picks">, board: Pick<Dr
     };
   };
   const seated = seatedRoster(board?.meta?.lineup, myRoster(board?.roster ?? [], session.picks));
-  const spots: RosterSpot[] = seated.slots.map(({ slot, player }, i) => ({ key: `${slot}-${i}`, slot, bench: BENCH.has(slot), man: player ? manOf(player) : null }));
+  const spots: RosterSpot[] = seated.slots.map(({ slot, player }, i) => ({ key: `${slot}-${i}`, slot, bench: BENCH.has(slot), man: player ? manOf(player) : null, trying: false }));
+  const seat = (man: RosterMan, plays: readonly string[], only = false) => {
+    const open = spots.find((s) => !s.man && !s.bench && plays.includes(s.slot)) ?? spots.find((s) => !s.man && s.bench);
+    if (open) Object.assign(open, { man, trying: only });
+    else spots.push({ key: `over-${man.name}`, slot: spots.find((s) => s.bench)?.slot ?? "BE", bench: true, man, trying: only });
+  };
   for (const player of [...seated.waiting, ...seated.overflow]) {
     const man = manOf(player);
-    const plays = entries.get(player.player_id)?.positions ?? (man.position ? [man.position] : []);
-    const open = spots.find((s) => !s.man && !s.bench && plays.includes(s.slot)) ?? spots.find((s) => !s.man && s.bench);
-    if (open) open.man = man;
-    else spots.push({ key: `over-${player.player_id}`, slot: man.position ?? "BE", bench: true, man });
+    seat(man, entries.get(player.player_id)?.positions ?? (man.position ? [man.position] : []));
+  }
+  if (trying) {
+    const { player_id: id, name, team, primary_position: position, value, categories } = trying;
+    seat({ id, name, team, position, pick: null, games: gamesOf(trying), value, categories, keeper: false, gain: null }, trying.positions ?? (position ? [position] : []), true);
   }
   return spots;
 }

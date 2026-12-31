@@ -16,7 +16,7 @@ import dk from "@/components/desk/desk.module.css";
 import { formatRelativeTime } from "@cv/core/lib/relative-time";
 import type { DraftSession } from "@cv/core/types/draft";
 import { CreateRoomDialog, ImportDialog } from "./LobbyDialogs";
-import { apiTime, pickSource, roomTitle } from "@cv/core/desks/draft/format";
+import { apiTime, pickSource, roomTitle, roomsInOrder } from "@cv/core/desks/draft/format";
 import type { LobbyModel } from "@cv/core/desks/draft/model";
 import s from "./draft.module.css";
 import { DRAFT_DESK } from "@cv/core/desks/desk/routes";
@@ -33,11 +33,7 @@ export function Lobby({ model }: { model: LobbyModel }) {
   const [deleting, setDeleting] = useState<DraftSession | null>(null);
 
   const rooms = useMemo(() => {
-    const sorted = [...model.rooms].sort((a, b) => {
-      // Active rooms first, then the most recently touched.
-      if (a.status !== b.status) return a.status === "active" ? -1 : b.status === "active" ? 1 : 0;
-      return apiTime(b.updated_at ?? b.created_at) - apiTime(a.updated_at ?? a.created_at);
-    });
+    const sorted = roomsInOrder(model.rooms);
     return filter === "all" ? sorted : sorted.filter((r) => (filter === "active" ? r.status === "active" : r.status !== "active"));
   }, [model.rooms, filter]);
 

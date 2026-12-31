@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { NO_TEAM, createFormStart, importFormStart, recapExit, type TeamChoice } from "@cv/core/desks/draft/model";
+import { roomsInOrder } from "@cv/core/desks/draft/format";
+import { NO_TEAM, createFormStart, importFormStart, newRoomBody, recapExit, roomInTheWay, type NewRoom, type TeamChoice } from "@cv/core/desks/draft/model";
+import { ApiError } from "@cv/core/lib/api-error";
+import type { DraftSession } from "@cv/core/types/draft";
 
 const HOME: TeamChoice = { id: 22, name: "The Sunday Run", tag: "ESPN · PTS", espn: true };
 const WORK: TeamChoice = { id: 40, name: "Office League", tag: "ESPN · CATS", espn: true };
@@ -60,5 +63,38 @@ describe("recapExit", () => {
   test("before the session has loaded, the room as before", () => {
     expect(recapExit(undefined, hrefs).href).toBe("/lab/12");
     expect(recapExit(null, hrefs).href).toBe("/lab/12");
+  });
+});
+
+describe("newRoomBody", () => {
+  const asked: NewRoom = { name: "  ", team: null, kind: "manual", draftType: null, seats: 4, slot: 3, rounds: null, format: "categories", demo: false };
+
+  test("without a league it says how many teams there are, and how they score", () => {
+    expect(newRoomBody(asked)).toMatchObject({ name: null, team_id: null, kind: "manual", pick_order: [1, 2, 3, 4], my_slot: 3, scoring_format: "categories" });
+  });
+
+  test("a league says both itself", () => {
+    expect(newRoomBody({ ...asked, team: HOME, kind: "live", name: " Sunday " })).toMatchObject({ name: "Sunday", team_id: HOME.id, kind: "live", pick_order: null, scoring_format: null });
+  });
+
+  test("a sample room is always a snake mock", () => {
+    expect(newRoomBody({ ...asked, kind: "live", draftType: "auction", demo: true })).toMatchObject({ kind: "mock", draft_type: "snake" });
+  });
+});
+
+describe("roomInTheWay", () => {
+  test("names the room that has the league's draft already, and nothing for any other refusal", () => {
+    const refused = (code: string, data: unknown) => new ApiError({ status: 409, message: "no", code, data });
+    expect(roomInTheWay(refused("DRAFT_ROOM_ALREADY_LINKED", { existing_session_id: 12 }))).toBe(12);
+    expect(roomInTheWay(refused("DRAFT_ROOM_ALREADY_LINKED", null))).toBeNull();
+    expect(roomInTheWay(refused("CONFLICT", { existing_session_id: 12 }))).toBeNull();
+    expect(roomInTheWay(new Error("offline"))).toBeNull();
+  });
+});
+
+describe("roomsInOrder", () => {
+  test("drafts under way come first, then the one touched last", () => {
+    const at = (id: number, status: string, day: number) => ({ id, status, updated_at: `2026-10-0${day}T12:00:00Z` }) as DraftSession;
+    expect(roomsInOrder([at(1, "completed", 9), at(2, "active", 1), at(3, "completed", 5), at(4, "active", 2)]).map((r) => r.id)).toEqual([4, 2, 1, 3]);
   });
 });

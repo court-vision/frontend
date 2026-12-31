@@ -52,7 +52,7 @@ const demoHrefs = (id: number) => ({
 // Live
 // ---------------------------------------------------------------------------
 
-/** The account's own room, read and written through the API. Only a browser can follow ESPN's draft room with it (`sync`). */
+/** The account's own room, read and written through the API. */
 export function useRoom(sessionId: number): RoomModel {
   const { isSignedIn, isLoaded } = useAuth();
   const session = useDraftSessionQuery(sessionId);
@@ -93,7 +93,6 @@ export function useRoom(sessionId: number): RoomModel {
     advancing: advanceMock.isPending,
     update: updateSession.mutateAsync,
     updating: updateSession.isPending,
-    sync: null,
     refetch: () => {
       void refetchSession();
       void refetchBoard();
@@ -316,7 +315,6 @@ export function useDemoRoom(id: number): RoomModel {
       return demoSession(next, fixtures[r.format]!);
     },
     updating: false,
-    sync: null,
     refetch: () => undefined,
     hrefs: demoHrefs(id),
   };

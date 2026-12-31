@@ -2,10 +2,16 @@
 
 import { useRoom } from "@cv/core/desks/draft/useRooms";
 import type { RoomModel } from "@cv/core/desks/draft/model";
-import { useEspnDraftSync } from "@cv/core/hooks/useEspnDraftSync";
+import { useEspnDraftSync, type EspnDraftSync } from "@cv/core/hooks/useEspnDraftSync";
+
+/** A room on the website, where the Draft Tap can pass ESPN's own draft room to it. */
+export interface DeskRoom extends RoomModel {
+  /** The Draft Tap, for a room that follows an ESPN draft; null in the demo. */
+  sync: EspnDraftSync | null;
+}
 
 /** The account's own room, with the Draft Tap for the one that follows an ESPN draft. */
-export function useLiveRoom(sessionId: number): RoomModel {
+export function useLiveRoom(sessionId: number): DeskRoom {
   const room = useRoom(sessionId);
   // A room follows exactly one ESPN draft: a live room is linked at creation,
   // a mock room links to the first ESPN room the user accepts, a league-pending

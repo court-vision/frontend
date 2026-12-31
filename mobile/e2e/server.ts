@@ -7,6 +7,7 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { demoActivity } from "../../packages/core/src/lib/home-activity-demo";
+import { drafts, forgetDrafts } from "./drafts";
 import { HOME_DEMO, HOME_DEMO_CHECKINS, HOME_DEMO_DATE, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "../../packages/core/src/lib/home-demo";
 
 const OUT = process.argv[2] ?? "out";
@@ -43,7 +44,7 @@ const say = (line: string) => {
   console.log(line);
   appendFileSync(`${OUT}/server.log`, `${line}\n`);
 };
-const json = (data: unknown, status = 200, error_code: string | null = null, message = "ok") => Response.json({ status: status < 400 ? "success" : "error", message, data, error_code }, { status, headers: { "access-control-allow-origin": "*" } });
+const json = (data: unknown, status = 200, error_code: string | null = null, message = "ok", beside = {}) => Response.json({ status: status < 400 ? "success" : "error", message, data, error_code, ...beside }, { status, headers: { "access-control-allow-origin": "*" } });
 const hash = (secret: string) => createHash("sha256").update(secret).digest("base64url");
 
 /** A team's live matchup, with the pushed points on the first of its players whose game is on. */
@@ -160,13 +161,15 @@ async function answer(req: Request): Promise<Response> {
     if (req.headers.get("authorization") !== `Bearer ${KEY}` || !signedIn) return json(null, 401, "APP_KEY_INVALID", "This phone is signed out. Sign in again.");
     if (at.endsWith("/app/me")) {
       if (req.method === "DELETE") signedIn = false;
-      return json(req.method === "DELETE" ? null : { user_id: 1, email: "fan@example.com", name: phone, signed_in_at: new Date().toISOString() });
+      return json(req.method === "DELETE" ? null : { user_id: 1, email: "fan@example.com", name: phone, signed_in_at: new Date().toISOString(), may_move: true });
     }
     if (at.endsWith("/teams/")) return json(TEAMS.teams.map((t, i) => ({ team_id: t.team_id, league_info: { provider: "espn", team_name: t.team_name }, league: i ? null : { id: LEAGUE, provider: "espn" } })));
     if (at.endsWith("/teams/overview")) return json({ ...TEAMS, as_of: new Date().toISOString() });
     if (at.endsWith("/ai/usage")) return json({ access: true, cap_usd: 5, month_usd: 1, model: "m", effort: "low" });
     if (at.endsWith("/ai/checkins"))
       return json({ checkins: [...HOME_DEMO_CHECKINS].map(([team_id, c]) => ({ team_id, title: c.title, conversation_id: 7, state: "done", started_at: moved(c.at), finished_at: moved(c.at) })) });
+    const draft = await drafts(req, at, TEAMS.teams[0]!.team_id);
+    if (draft) return json(draft.data, draft.status, draft.code, draft.message, draft.beside);
     const asked = at.match(/\/teams\/\d+\/(.+)$/);
     const weekly = asked && (await week(req, asked[1]!, search));
     if (weekly) return weekly;
@@ -184,7 +187,7 @@ Bun.serve({
   idleTimeout: 0,
   async fetch(req) {
     const { pathname } = new URL(req.url);
-    if (pathname === "/end-the-key") return (signedIn = false), (pushed = 0), new Response("ended");
+    if (pathname === "/end-the-key") return (signedIn = false), (pushed = 0), forgetDrafts(), new Response("ended");
     const res = await answer(req);
     say(`${res.status} ${req.method} ${pathname}`);
     return res;

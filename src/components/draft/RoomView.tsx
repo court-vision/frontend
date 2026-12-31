@@ -32,13 +32,13 @@ import { KeepersDialog, SeatDialog } from "./RoomDialogs";
 import { PickTape } from "./Tape";
 import { SyncPill } from "./SyncPill";
 import { roomFacts, roomTitle } from "@cv/core/desks/draft/format";
-import type { RoomModel } from "@cv/core/desks/draft/model";
+import type { DeskRoom } from "./useLiveRoom";
 import s from "./draft.module.css";
 import { DRAFT_DESK } from "@cv/core/desks/desk/routes";
 
 const SOURCES: BoardSource[] = ["espn", "cv", "my_team"];
 
-export function RoomView({ model }: { model: RoomModel }) {
+export function RoomView({ model }: { model: DeskRoom }) {
   const { session, board } = model;
   if (model.status !== "ready" || !session) {
     return (
@@ -51,7 +51,7 @@ export function RoomView({ model }: { model: RoomModel }) {
   return <Room model={model} session={session} board={board} />;
 }
 
-function RoomState({ model }: { model: RoomModel }) {
+function RoomState({ model }: { model: DeskRoom }) {
   if (model.status === "loading") {
     return (
       <div className={dk.desk} aria-busy>
@@ -96,7 +96,7 @@ function RoomState({ model }: { model: RoomModel }) {
   );
 }
 
-function Room({ model, session, board }: { model: RoomModel; session: DraftSession; board: RoomModel["board"] }) {
+function Room({ model, session, board }: { model: DeskRoom; session: DraftSession; board: DeskRoom["board"] }) {
   const router = useRouter();
   const toggleTheme = useDeskTheme((st) => st.toggle);
   const { highlightId, setHighlight, search, setSearch, boardSource, setBoardSource, toggleSort, setPositionFilter, onlyLikelyGone, setOnlyLikelyGone } =

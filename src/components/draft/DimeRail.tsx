@@ -33,7 +33,7 @@ import {
 import type { DimeDraftNote, DimeDraftNoteKind, DimeDraftRoom, DraftSession } from "@cv/core/types/draft";
 import { DimeChat } from "./DimeChat";
 import { shortName } from "@cv/core/desks/draft/format";
-import type { RoomModel } from "@cv/core/desks/draft/model";
+import type { DeskRoom } from "./useLiveRoom";
 import s from "./draft.module.css";
 
 const AUTOMATION_SETTINGS = `${ACCOUNT_DESK}?v=automation`;
@@ -64,7 +64,7 @@ export interface RoomDime {
   readAgain: () => Promise<DimeDraftRoom | null>;
 }
 
-export function useRoomDime(model: RoomModel, session: DraftSession): RoomDime {
+export function useRoomDime(model: DeskRoom, session: DraftSession): RoomDime {
   const query = useDimeDraftQuery(session.id, !model.demo);
   const askM = useAskDimeDraft(session.id);
   const seat = useDimeSeatSwitch(session.id);

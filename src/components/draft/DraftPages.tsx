@@ -45,7 +45,7 @@ function LiveRoom({ id }: { id: number }) {
 }
 
 function DemoRoom({ id }: { id: number }) {
-  return <RoomView model={useDemoRoom(id)} />;
+  return <RoomView model={{ ...useDemoRoom(id), sync: null }} />;
 }
 
 export function DraftRecapPage({ slug }: { slug: string }) {

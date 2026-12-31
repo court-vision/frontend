@@ -27,6 +27,7 @@ const at = (iso: string) => new Date(`${iso}T12:00:00Z`);
 const DAY = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" });
 const DATE = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
+const DRAFTS = `${HOME_DESK}/draft` as Href;
 export const teamHref = (teamId: number) => `${HOME_DESK}/${teamId}` as Href;
 
 /** While old numbers are read again, how old they are: the app was away for a while. As the website's Home says it. */
@@ -91,7 +92,25 @@ export function HomeScreen({ model }: { model: HomeModel }) {
           ))}
         </>
       )}
+      {data ? <ToDraft /> : null}
     </ScrollView>
+  );
+}
+
+/** The way to the drafts, which need no team: a mock is there for anybody. */
+function ToDraft() {
+  const { c } = useTheme();
+  return (
+    <Pressable testID="to-draft" accessible accessibilityRole="button" accessibilityLabel="Draft: mocks, live drafts and how they went" onPress={() => router.push(DRAFTS)} style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}>
+      <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, minHeight: 58 }}>
+        <Icon name="square.grid.3x3.fill" size={20} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <T size={16} face="semi" lines={1}>Draft</T>
+          <T size={12.5} ink="text2" lines={1}>Mocks, live drafts and how they went</T>
+        </View>
+        <Icon name="chevron.right" size={13} color={c.text3} />
+      </Card>
+    </Pressable>
   );
 }
 

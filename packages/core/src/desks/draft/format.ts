@@ -65,3 +65,10 @@ export function roomFacts(session: DraftSession): string {
   ];
   return parts.filter(Boolean).join(" · ");
 }
+
+/** Drafts under way first, then the last one touched. */
+export const roomsInOrder = (rooms: readonly DraftSession[]): DraftSession[] =>
+  [...rooms].sort((a, b) => {
+    if (a.status !== b.status) return a.status === "active" ? -1 : b.status === "active" ? 1 : 0;
+    return apiTime(b.updated_at ?? b.created_at) - apiTime(a.updated_at ?? a.created_at);
+  });
