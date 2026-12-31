@@ -10,8 +10,10 @@
  * of the account's leagues have changed (packages/core/src/lib/league-wire.ts).
  */
 
+import { LIVE_WIRE_SET } from "@cv/core/platform/settings";
+
 /** The wire's origin; empty = no stream. */
-export const LIVE_WIRE_URL = (process.env.NEXT_PUBLIC_LIVE_WIRE_URL ?? "").trim().replace(/\/+$/, "");
+export const LIVE_WIRE_URL = (LIVE_WIRE_SET ?? "").trim().replace(/\/+$/, "");
 
 /** A stream that drops is given this long to come back before its screens go back to reading on their own. */
 export const WIRE_GRACE = 5_000;

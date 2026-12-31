@@ -78,8 +78,3 @@ export function lastVisitFor(last: LastVisit | null, looking: Looking, now: numb
 }
 
 export const isGuest = (last: LastVisit): boolean => last.viewer.startsWith("guest:");
-
-/** In a tab left alone, numbers older than this are worth saying so while they are read again. Home reads them every five minutes at the slowest. */
-const OLD = 10 * 60_000;
-
-export const isOld = (data: TeamsOverviewData, now: number): boolean => now - Date.parse(data.as_of) > OLD;

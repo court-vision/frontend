@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { isOld } from "@cv/core/lib/home";
 import { HOME_DEMO } from "@cv/core/lib/home-demo";
-import { isOld, lastVisitFor, useLastVisit, type LastVisit, type Looking } from "../last-visit";
+import { lastVisitFor, useLastVisit, type LastVisit, type Looking } from "../last-visit";
 import { pageSessionHint } from "../session-hint";
 
 const HOUR = 3_600_000;

@@ -1,0 +1,9 @@
+# The phone's key was ended on the Account desk: the app says so, also when it was closed in between, and asks to sign in
+appId: dev.jlkendrick.vision
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "This iPhone was signed out.*"
+    timeout: 90000
+- takeScreenshot: 12-key-ended

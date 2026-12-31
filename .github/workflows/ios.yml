@@ -1,0 +1,122 @@
+name: iPhone app
+
+# The app built on a Mac and gone through on a simulated iPhone, against a stand-in server (mobile/e2e). It needs
+# no secret. The quick checks of the app (its types, its tests, that it bundles) are in frontend-tests.yml.
+on:
+  pull_request:
+    paths:
+      - "mobile/**"
+      - "packages/core/src/platform/**"
+      - "packages/core/src/desks/home/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.14"
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Talk to the stand-in server
+        run: cp e2e/env .env.local
+
+      - name: Make the Xcode project
+        run: npx expo prebuild --platform ios --no-install
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            mobile/ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods-${{ hashFiles('bun.lock', 'mobile/app.json') }}
+
+      - name: Pods
+        run: cd ios && pod install
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData/app
+          key: xcode-${{ hashFiles('bun.lock', 'mobile/app.json') }}-${{ github.sha }}
+          restore-keys: xcode-${{ hashFiles('bun.lock', 'mobile/app.json') }}-
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/CourtVision.xcworkspace -scheme CourtVision -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ~/Library/Developer/Xcode/DerivedData/app \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO build | tee /tmp/xcodebuild.log | (xcbeautify --quiet || cat)
+
+      - name: Pack the app
+        run: mkdir -p out && ditto -c -k --keepParent ~/Library/Developer/Xcode/DerivedData/app/Build/Products/Release-iphonesimulator/CourtVision.app out/app.zip
+
+      - name: Keep the build log
+        if: failure()
+        run: mkdir -p out && tail -c 400000 /tmp/xcodebuild.log > out/xcodebuild.log || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app
+          path: mobile/out
+          retention-days: 7
+
+  # On a phone of its own, so a flow that fails is run again without a build
+  open:
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.14"
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app
+          path: mobile/app
+
+      - run: ditto -x -k app/app.zip app
+
+      - run: curl -fsSL https://get.maestro.mobile.dev | bash && echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - run: e2e/phone.sh app/CourtVision.app out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: mobile/out
+          retention-days: 7

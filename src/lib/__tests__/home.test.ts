@@ -350,6 +350,24 @@ describe("tonight's matchup, seat against seat", () => {
     expect(todayOf(NEEDS_YOU.week)?.opponent_points).toBe(theirs);
     expect(benchPlaying(duel.bench.you).length).toBeLessThanOrEqual(duel.bench.you.length);
   });
+  test("your side is as new as theirs: its lines come off the live matchup once it is read", () => {
+    const seat = NEEDS_YOU.tonight!.seats.find((s) => s.mark === "live")!;
+    const later = (more: number, status = 2) => ({
+      ...live,
+      your_team: { ...live.your_team, roster: live.your_team.roster.map((p) => (p.player_id === seat.player_id ? { ...p, live: { ...p.live!, live_fpts: seat.points! + more, game_status: status } } : p)) },
+    });
+    const cellOf = (d: typeof duel) => d.rows.find((r) => r.you?.name === seat.name)!.you!;
+    const now = duelOf(NEEDS_YOU, later(4.5), HOME_DEMO_SLATE)!;
+    expect(cellOf(now)).toMatchObject({ mark: "live", points: seat.points! + 4.5 });
+    expect(now.you.points).toBeCloseTo(duel.you.points + 4.5);
+    expect(cellOf(duelOf(NEEDS_YOU, later(6, 3), HOME_DEMO_SLATE)!).mark).toBe("final");
+    // The read of the lines fails while the board's goes on: the board is the newer of the two
+    expect(duelOf(NEEDS_YOU, later(4.5), HOME_DEMO_SLATE, true)!.you).toEqual(duel.you);
+    // Last night's lines move nothing, and a game the board has as over isn't on again
+    expect(duelOf(NEEDS_YOU, { ...later(4.5), game_date: "2026-11-18" }, HOME_DEMO_SLATE)!.you.points).toBe(duel.you.points);
+    const over = { ...NEEDS_YOU, tonight: { ...NEEDS_YOU.tonight!, seats: NEEDS_YOU.tonight!.seats.map((s) => (s === seat ? { ...s, mark: "final" as const } : s)) } };
+    expect(cellOf(duelOf(over, later(0), HOME_DEMO_SLATE)!).mark).toBe("final");
+  });
   test("an out starter of yours stays out; one of theirs with no game is idle", () => {
     expect(duel.rows.some((r) => r.you?.mark === "out")).toBe(true);
     const noGame = { ...live.opponent_team.roster[0], team: "XXX", live: null };

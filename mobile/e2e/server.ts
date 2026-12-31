@@ -1,0 +1,160 @@
+/**
+ * What the app talks to in a test: the website's sign-in page and the API, on the website's own sample teams.
+ * It checks the sign-in as the real server does (the code is good once, and only with the secret the app
+ * started from), and it says what was asked of it. bun e2e/server.ts <folder for the log>
+ */
+import { createHash } from "node:crypto";
+import { appendFileSync, mkdirSync } from "node:fs";
+import { demoActivity } from "../../packages/core/src/lib/home-activity-demo";
+import { HOME_DEMO, HOME_DEMO_CHECKINS, HOME_DEMO_DATE, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "../../packages/core/src/lib/home-demo";
+
+const OUT = process.argv[2] ?? "out";
+mkdirSync(OUT, { recursive: true });
+const PORT = 4123;
+const DAY = 86_400_000;
+
+/** The sample night is one in November: moved to now, days by whole days and instants by the minute. */
+const late = Date.now() - HOME_DEMO_NOW;
+const days = Math.round((Date.parse(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format()) - Date.parse(HOME_DEMO_DATE)) / DAY);
+const moved = (x: unknown): unknown => {
+  if (typeof x === "string") {
+    if (/^\d{4}-\d\d-\d\dT/.test(x)) return new Date(Date.parse(x) + late).toISOString();
+    if (/^\d{4}-\d\d-\d\d$/.test(x)) return new Date(Date.parse(x) + days * DAY).toISOString().slice(0, 10);
+    return x;
+  }
+  if (Array.isArray(x)) return x.map(moved);
+  if (x && typeof x === "object") return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, moved(v)]));
+  return x;
+};
+const TEAMS = moved(HOME_DEMO) as typeof HOME_DEMO;
+const NIGHT = moved(HOME_DEMO_DATE) as string;
+
+const KEY = "cva_the-test-phone";
+const codes = new Map<string, string>();
+let phone: string | null = null;
+let signedIn = false;
+/** Points the live player has had pushed since the start: one more with each push. */
+let pushed = 0;
+/** When the server last ended a stream of scores, as the real wire does with each after ten minutes. */
+let ended = 0;
+
+const say = (line: string) => {
+  console.log(line);
+  appendFileSync(`${OUT}/server.log`, `${line}\n`);
+};
+const json = (data: unknown, status = 200, error_code: string | null = null, message = "ok") => Response.json({ status: status < 400 ? "success" : "error", message, data, error_code }, { status, headers: { "access-control-allow-origin": "*" } });
+const hash = (secret: string) => createHash("sha256").update(secret).digest("base64url");
+
+/** A team's live matchup, with the pushed points on the first of its players whose game is on. */
+function liveNow(teamId: number) {
+  const data = structuredClone(moved(demoLiveMatchup(teamId))) as NonNullable<ReturnType<typeof demoLiveMatchup>> | null;
+  if (!data) return null;
+  const on = data.your_team.roster.find((p) => p.live?.game_status === 2);
+  if (on?.live) on.live.live_fpts += pushed;
+  data.live_age_ms = 1_000;
+  return { data, on };
+}
+
+function stream(asked: Request): Response {
+  let beat: ReturnType<typeof setInterval>;
+  const body = new ReadableStream({
+    start(to) {
+      to.enqueue(new TextEncoder().encode("retry: 2000\n\n"));
+      const send = (event: string) => {
+        const on = liveNow(TEAMS.teams[0]!.team_id)?.on;
+        const line = on?.live ? [{ player_id: on.nba_player_id, espn_id: on.player_id, player_name: on.name, game_id: "0022600001", game_date: NIGHT, game_status: 2, period: 3, game_clock: "PT04M12.00S", fpts: on.live.live_fpts, pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, tov: 0, min: 20, fgm: 0, fga: 0, fg3m: 0, fg3a: 0, ftm: 0, fta: 0, last_updated: null }] : [];
+        to.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify({ game_date: NIGHT, written_at: null, games: [], lines: line })}\n\n`));
+      };
+      send("snapshot");
+      say(ended ? `stream back after ${Date.now() - ended} ms` : "stream opened");
+      ended = 0;
+      let left = 4;
+      beat = setInterval(() => {
+        pushed += 1;
+        send("lines");
+        say("score pushed");
+        if ((left -= 1)) return;
+        clearInterval(beat);
+        ended = Date.now();
+        to.close();
+      }, 3_000);
+      asked.signal.addEventListener("abort", () => clearInterval(beat));
+    },
+    cancel: () => clearInterval(beat),
+  });
+  return new Response(body, { headers: { "content-type": "text/event-stream", "cache-control": "no-cache", "access-control-allow-origin": "*" } });
+}
+
+/** The first team's league, which changes once: what the server knows of a trade or a pickup on ESPN. */
+const LEAGUE = 70;
+function leagues(): Response {
+  let change: ReturnType<typeof setTimeout>;
+  const body = new ReadableStream({
+    start(to) {
+      const send = (event: string, version: number) => to.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify({ league_id: LEAGUE, version })}\n\n`));
+      send("league_held", 1);
+      change = setTimeout(() => {
+        say("league changed");
+        send("league", 2);
+      }, 5_000);
+    },
+    cancel: () => clearTimeout(change),
+  });
+  return new Response(body, { headers: { "content-type": "text/event-stream", "cache-control": "no-cache", "access-control-allow-origin": "*" } });
+}
+
+async function answer(req: Request): Promise<Response> {
+  const { pathname: at, searchParams } = new URL(req.url);
+  if (req.method === "OPTIONS") return new Response(null, { headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
+
+  // ---- the website: its sign-in page, whose person says yes with a touch, and anything else of it
+  if (at === "/app/sign-in") {
+    const challenge = searchParams.get("challenge") ?? "";
+    phone = searchParams.get("name");
+    const code = `cvc_${crypto.randomUUID()}`;
+    codes.set(code, challenge);
+    return new Response(`<!doctype html><meta name="viewport" content="width=device-width"><body style="font:20px sans-serif;padding:40px 24px"><h1>Sign in on ${phone}?</h1><p><a id="yes" style="display:block;padding:18px;background:#111;color:#fff;text-align:center" href="visionapp://signed-in?code=${code}">Allow this phone</a>`, { headers: { "content-type": "text/html" } });
+  }
+  if (!at.startsWith("/v1/")) return new Response(`<!doctype html><meta name="viewport" content="width=device-width,viewport-fit=cover"><title>Site</title><body style="font:20px sans-serif;padding:40px 24px"><h1>The website's ${at}</h1><p id="theme"></p><script>theme.textContent=localStorage.getItem("cv.desk.theme")</script>`, { headers: { "content-type": "text/html" } });
+
+  // ---- the API
+  if (at === "/v1/live/stream") return searchParams.get("topics")?.startsWith("league:") ? leagues() : stream(req);
+  if (at === "/v1/app/key" && req.method === "POST") {
+    const { code, secret } = (await req.json()) as { code: string; secret: string };
+    const challenge = codes.get(code);
+    codes.delete(code);
+    if (!challenge || hash(secret) !== challenge || secret.length < 43) return json(null, 401, "APP_SIGN_IN_EXPIRED", "That sign-in is over. Start again in the app.");
+    signedIn = true;
+    return json({ key: KEY });
+  }
+  if (at.startsWith("/v1/games/")) return json(at.endsWith(NIGHT) ? moved(HOME_DEMO_SLATE) : { ...HOME_DEMO_SLATE, games: [] });
+  if (at.startsWith("/v1/internal/")) {
+    if (req.headers.get("authorization") !== `Bearer ${KEY}` || !signedIn) return json(null, 401, "APP_KEY_INVALID", "This phone is signed out. Sign in again.");
+    if (at.endsWith("/app/me")) {
+      if (req.method === "DELETE") signedIn = false;
+      return json(req.method === "DELETE" ? null : { user_id: 1, email: "fan@example.com", name: phone, signed_in_at: new Date().toISOString() });
+    }
+    if (at.endsWith("/teams/")) return json(TEAMS.teams.map((t, i) => ({ team_id: t.team_id, league_info: { provider: "espn", team_name: t.team_name }, league: i ? null : { id: LEAGUE, provider: "espn" } })));
+    if (at.endsWith("/teams/overview")) return json({ ...TEAMS, as_of: new Date().toISOString() });
+    if (at.endsWith("/ai/usage")) return json({ access: true, cap_usd: 5, month_usd: 1, model: "m", effort: "low" });
+    if (at.endsWith("/ai/checkins"))
+      return json({ checkins: [...HOME_DEMO_CHECKINS].map(([team_id, c]) => ({ team_id, title: c.title, conversation_id: 7, state: "done", started_at: moved(c.at), finished_at: moved(c.at) })) });
+    const team = at.match(/\/teams\/(\d+)\/activity$/) ?? at.match(/\/matchups\/live\/(\d+)$/);
+    if (team) return json(at.includes("matchups") ? (liveNow(Number(team[1]))?.data ?? null) : moved(demoActivity(Number(team[1]))));
+  }
+  return json(null, 404, "NOT_FOUND", `No ${at} here`);
+}
+
+/** Ends the phone's key from outside, as the Account desk does. */
+Bun.serve({
+  port: PORT,
+  idleTimeout: 0,
+  async fetch(req) {
+    const { pathname } = new URL(req.url);
+    if (pathname === "/end-the-key") return (signedIn = false), (pushed = 0), new Response("ended");
+    const res = await answer(req);
+    say(`${res.status} ${req.method} ${pathname}`);
+    return res;
+  },
+});
+say(`listening on ${PORT}`);

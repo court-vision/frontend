@@ -18,6 +18,9 @@ export const AI_DESK = "/ai";
 export const DEVELOPER_DESK = "/developer";
 export const ACCOUNT_DESK = "/account";
 
+/** A player's sheet on the Scout desk, by his NBA id (`nba.players.id`). */
+export const scoutPlayerHref = (nbaId: number) => `${SCOUT_DESK}?p=${nbaId}`;
+
 /**
  * The desks a tab is shown for: where fantasy work happens, the Scout, and the agent.
  * `note` and `keywords` are how the command palette (⌘K) lists and finds each.

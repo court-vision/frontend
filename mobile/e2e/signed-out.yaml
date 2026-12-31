@@ -1,0 +1,29 @@
+# The first screen, and a look around on the sample teams
+appId: dev.jlkendrick.vision
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Look around with sample teams"
+    timeout: 90000
+- takeScreenshot: 1-signed-out
+- tapOn: "Look around with sample teams"
+- extendedWaitUntil:
+    visible: "These are sample teams."
+    timeout: 60000
+- takeScreenshot: 2-sample-teams
+- tapOn: "Account and appearance"
+- extendedWaitUntil:
+    visible: "Paper and Ember"
+    timeout: 30000
+- tapOn: "Light"
+- takeScreenshot: 3-light
+- tapOn: "Automatic"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "These are sample teams."
+    timeout: 30000
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Look around with sample teams"
+    timeout: 30000

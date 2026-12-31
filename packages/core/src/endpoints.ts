@@ -1,11 +1,13 @@
+import { API_BASE_SET } from "@cv/core/platform/settings";
+
 export const PROD_BACKEND_ENDPOINT = "https://api.courtvision.dev";
 
-// Set NEXT_PUBLIC_API_BASE (e.g. http://127.0.0.1:8000) to target a local backend
-export const API_BASE = process.env.NEXT_PUBLIC_API_BASE || PROD_BACKEND_ENDPOINT;
+// Set NEXT_PUBLIC_API_BASE (in the app, EXPO_PUBLIC_API_BASE) to target a local backend, such as http://127.0.0.1:8000
+export const API_BASE = API_BASE_SET || PROD_BACKEND_ENDPOINT;
 
-if (process.env.NODE_ENV === "development" && !process.env.NEXT_PUBLIC_API_BASE) {
+if (process.env.NODE_ENV === "development" && !API_BASE_SET) {
   console.warn(
-    `NEXT_PUBLIC_API_BASE is unset — API calls target production (${PROD_BACKEND_ENDPOINT}).`
+    `The API's address is unset — API calls target production (${PROD_BACKEND_ENDPOINT}).`
   );
 }
 

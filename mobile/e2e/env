@@ -1,0 +1,4 @@
+# The build that e2e/phone.sh opens: everything it talks to is the stand-in server (server.ts)
+EXPO_PUBLIC_API_BASE=http://localhost:4123
+EXPO_PUBLIC_LIVE_WIRE_URL=http://localhost:4123
+EXPO_PUBLIC_SITE=http://localhost:4123
