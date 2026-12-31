@@ -1,0 +1,132 @@
+/** The Week desk in a category league: stats and categories where a points league has fantasy points. */
+import { describe, expect, test } from "bun:test";
+import {
+  columnEdge,
+  columnTotal,
+  gainText,
+  ledMargin,
+  ledText,
+  lineTitle,
+  priceText,
+  scoreAtEnd,
+  scoreNote,
+  scoreNow,
+  scoreOf,
+  shortLine,
+} from "@cv/core/desks/week/categories";
+import { daySide, seatSay, weekSide } from "@cv/core/desks/week/say";
+import { NBA } from "@cv/core/lib/sports/nba";
+import { openGrid } from "@cv/core/lib/week-desk";
+import { peaksOf } from "@cv/core/lib/week-grid";
+import type { CategoryFinish, DeskView, DuelDay, GridCell, MatchupCategory, StatBar, StatLine, WeekSummary } from "@cv/core/types/week-desk";
+
+const line = (over: Partial<StatLine> = {}) =>
+  ({ min: 34, pts: 28, reb: 11, ast: 4, stl: 1, blk: 4, tov: 2, fgm: 10, fga: 19, ftm: 6, fta: 7, fg3m: 2, fg3a: 5, ...over }) as StatLine;
+/** What is expected of Victor Wembanyama. */
+const expected = line({ min: 33.4, pts: 27.6, reb: 11.2, ast: 3.7, stl: 1.1, blk: 3.6, tov: 3.1, fgm: 9.6, fga: 19.4, ftm: 5.8, fta: 7.1, fg3m: 2.4 });
+const cell = (state: GridCell["state"], over: Partial<GridCell> = {}) =>
+  ({ state, counts: true, value: 60, note: null, date: null, opp: null, line: null, expected: null, ...over }) as GridCell;
+const ahead = cell("upcoming", { value: 105.8, expected });
+const played = cell("final", { line: line() });
+
+const category = (key: string, over: Partial<MatchupCategory> = {}) => ({ key, label: key, isRate: false, higherIsBetter: true, ...over }) as MatchupCategory;
+const categories = [category("pts"), category("fg_pct", { isRate: true }), category("tov", { higherIsBetter: false })];
+const column = (key: string) => NBA.box.grid.find((c) => c.key === key)!;
+
+describe("the week's score", () => {
+  const finish = { record: { wins: 4, losses: 4, ties: 0 }, categories: [] } as CategoryFinish;
+
+  test("is in categories, now and at the end", () => {
+    expect(scoreNow({ categories, now: { you: 2, opp: 0 } })).toEqual({ you: 2, opp: 0, tied: 1 });
+    expect(scoreAtEnd({ finish })).toEqual({ you: 4, opp: 4, tied: 0 });
+  });
+
+  test("a points league has none, and nothing is tied before anything is scored", () => {
+    expect(scoreNow({ categories: null, now: { you: 440.5, opp: 398 } })).toBeNull();
+    expect(scoreAtEnd({ finish: null })).toBeNull();
+    expect(scoreNow({ categories, now: { you: 0, opp: 0 } })?.tied).toBe(0);
+  });
+
+  test("a day's comes from its bars, without the one of the whole score", () => {
+    const bar = (leader: StatBar["leader"], headline = false) => ({ leader, headline }) as StatBar;
+    expect(scoreOf([bar("you", true), bar("you"), bar("opp"), bar("you"), bar(null)])).toEqual({ you: 2, opp: 1, tied: 1 });
+  });
+
+  test("in words", () => {
+    expect(scoreNote({ you: 4, opp: 3, tied: 1 })).toBe("categories · 1 tied");
+    expect(scoreNote({ you: 4, opp: 4, tied: 0 })).toBe("categories");
+    expect([ledText({ led: 0 }), ledText({ led: null })]).toEqual(["0", "—"]);
+    expect(ledMargin({ led: 5 }, { led: 3 })).toEqual({ margin: 2, text: "+2" });
+    expect(ledMargin({ led: 3 }, { led: 3 }).text).toBe("even");
+    expect(ledMargin({ led: 5 }, { led: null })).toEqual({ margin: 0, text: "—" });
+  });
+
+  test("the finish and the categories come with the desk, in a category league alone", () => {
+    const desk = (format: string, more: object = {}) =>
+      ({ source: { format, categories, mine: [], opponents: [], days: [] }, previewed: [], grid: { rows: [], lineups: { slots: [], seats: [] } }, ...more }) as unknown as DeskView;
+    expect(openGrid(desk("categories", { finish }))).toMatchObject({ categories, finish });
+    expect(openGrid(desk("points"))).toMatchObject({ categories: null, finish: null });
+  });
+});
+
+describe("a player's game", () => {
+  test("is his box score once it began, and what is expected of him before", () => {
+    expect(shortLine(played, NBA.box)).toBe("28/11/4");
+    expect(shortLine(ahead, NBA.box)).toBe("28/11/4");
+    expect(shortLine(cell("upcoming"), NBA.box)).toBe("—");
+    expect(lineTitle(ahead, NBA.box)).toStartWith("Projected: 33.4 MIN · 27.6 P · 11.2 R");
+    expect(lineTitle(played, NBA.box)).toStartWith("34 MIN · 28 P");
+    expect(lineTitle(cell("upcoming"), NBA.box)).toBeNull();
+  });
+
+  test("never says his value, which isn't points", () => {
+    expect(seatSay(ahead, NBA.box, true)).toEqual({ points: "28/11/4", under: "proj", live: false });
+    expect(seatSay(played, NBA.box, true)).toEqual({ points: "28/11/4", under: "34 min", live: false });
+    expect(seatSay(cell("upcoming"), NBA.box, true)).toEqual({ points: null, why: "" });
+    expect(seatSay(ahead, NBA.box)).toMatchObject({ points: "105.8", under: "proj" });
+  });
+
+  test("a gain and a price are named for what they are", () => {
+    expect([gainText(8.4, true, "wk"), gainText(8.4, false, "wk"), gainText(8.4, false)]).toEqual(["+8.4 value", "+8.4 wk", "+8.4"]);
+    expect([priceText(91.2, true), priceText(48, false)]).toEqual(["91.2 value", "48.0 proj"]);
+  });
+
+  test("a value ahead isn't shaded against points played", () => {
+    const cells = [ahead, played, cell("final", { value: 200, counts: false }), null];
+    expect(peaksOf(cells, true)(ahead)).toBe(105.8);
+    expect(peaksOf(cells, true)(played)).toBe(60);
+    expect(peaksOf(cells, false)(played)).toBe(105.8);
+  });
+});
+
+describe("a day's totals", () => {
+  const you = line({ pts: 112.4, fgm: 41, fga: 85, tov: 12 });
+  const opp = line({ pts: 97, fgm: 38, fga: 85, tov: 9 });
+
+  test("shots are the rate a league scores", () => {
+    expect(columnTotal(column("fg"), you)).toBe(".482");
+    expect(columnTotal(column("pts"), you)).toBe("112");
+    expect(columnTotal(column("fg"), line({ fgm: 0, fga: 0 }))).toBe("0/0");
+  });
+
+  test("the edge is the category's, so fewer turnovers lead", () => {
+    expect(columnEdge(column("pts"), you, opp, categories)).toEqual({ text: "+15.4", leader: "you" });
+    expect(columnEdge(column("tov"), you, opp, categories)).toEqual({ text: "+3", leader: "opp" });
+    expect(columnEdge(column("fg"), you, opp, categories)).toEqual({ text: "+.035", leader: "you" });
+    expect(columnEdge(column("pts"), you, you, categories)).toEqual({ text: "even", leader: null });
+  });
+
+  test("none where the league doesn't score the column", () => {
+    expect(columnEdge(column("reb"), you, opp, categories)).toBeNull();
+    expect(columnEdge(column("min"), you, opp, categories)).toBeNull();
+  });
+});
+
+describe("under a side's score", () => {
+  test("no points in a category league", () => {
+    const side = { actual: 140, projected: 202.4, live: 3, done: 1, toPlay: 0 } as DuelDay["you"];
+    expect(daySide(side, "today", true).facts).toBe("3 live · 1 final");
+    const week = { players: [{ live: true }] } as WeekSummary["you"];
+    expect([weekSide(week, "7"), weekSide(week, ""), weekSide(week, null)]).toEqual(["proj 7 · 1 live", "1 live", "final · 1 live"]);
+  });
+});

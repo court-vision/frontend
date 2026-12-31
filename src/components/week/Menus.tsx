@@ -8,6 +8,7 @@ import type { MarketRow, SourcePlayer, WeekDay } from "@cv/core/types/week-desk"
 import type { StreamerPlayer } from "@cv/core/types/streamer";
 import { Headshot } from "@/components/desk/Headshot";
 import { useSport } from "@cv/core/desks/desk/useSport";
+import { priceText } from "@cv/core/desks/week/categories";
 import { monthDay, pts, shortName, signed } from "@cv/core/desks/week/format";
 import dk from "@/components/desk/desk.module.css";
 import type { MarketFailed } from "@cv/core/desks/week/useWeekDesk";
@@ -86,6 +87,8 @@ export interface MoveTarget {
 }
 
 interface MoveMenuProps extends Anchored {
+  /** A category league: his price is a value, not points. */
+  byStats: boolean;
   player: SourcePlayer;
   currentSlot: string;
   targets: MoveTarget[];
@@ -143,6 +146,7 @@ export interface MoveMenuDrop {
 }
 
 export function MoveMenu({
+  byStats,
   player,
   currentSlot,
   targets,
@@ -201,7 +205,7 @@ export function MoveMenu({
           // His row is right above, face and name: the drawer says only where he sits.
           <div className={`${dk.menuHead} ${s.drawerHead}`}>
             <span className={dk.sub}>
-              {currentSlot} · {player.team} · {pts(player.avg)} proj
+              {currentSlot} · {player.team} · {priceText(player.avg, byStats)}
             </span>
             <DrawerClose onClose={onClose} />
           </div>
@@ -211,7 +215,7 @@ export function MoveMenu({
             <span className={s.who}>
               <span className={dk.menuTitle}>{player.name}</span>
               <span className={dk.sub}>
-                {currentSlot} · {player.team} · {pts(player.avg)} proj
+                {currentSlot} · {player.team} · {priceText(player.avg, byStats)}
               </span>
             </span>
           </div>
