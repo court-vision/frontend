@@ -39,7 +39,8 @@ function newClient(): QueryClient {
         say(error);
       },
     }),
-    defaultOptions: QUERY_DEFAULTS,
+    // A tab behind another reads nothing, and keeps what it has: the default lets go of that after five minutes
+    defaultOptions: { ...QUERY_DEFAULTS, queries: { ...QUERY_DEFAULTS.queries, gcTime: 60 * 60_000 } },
   });
   return client;
 }

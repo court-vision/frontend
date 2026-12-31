@@ -129,10 +129,13 @@ export function useRosterWrites(teamId: number | null, periodOf: (day: number) =
       const rereadLaterDays = () => void queryClient.invalidateQueries({ queryKey: lineupKeys.days(teamId) });
       try {
         await mutateAsync({
-          add_player_id: add,
-          drop_player_id: drop,
-          expected_scoring_period_id: board.scoring_period_id,
-          roster_version: board.roster_version,
+          teamId,
+          body: {
+            add_player_id: add,
+            drop_player_id: drop,
+            expected_scoring_period_id: board.scoring_period_id,
+            roster_version: board.roster_version,
+          },
         });
         rereadLaterDays();
         return { status: "ok" } as const;
@@ -150,15 +153,15 @@ export function useRosterWrites(teamId: number | null, periodOf: (day: number) =
   const schedulePickup = useCallback(
     async (add: StreamerPlayer, drop: number | null, day: number) => {
       const period = periodOf(day);
-      if (period == null) return "refused" as const;
+      if (period == null || teamId == null) return "refused" as const;
       try {
-        await scheduleAsync({ add_player_id: add.player_id, drop_player_id: drop, scoring_period_id: period });
+        await scheduleAsync({ teamId, body: { add_player_id: add.player_id, drop_player_id: drop, scoring_period_id: period } });
         return "ok" as const;
       } catch {
         return "refused" as const;
       }
     },
-    [periodOf, scheduleAsync]
+    [periodOf, scheduleAsync, teamId]
   );
 
   return {

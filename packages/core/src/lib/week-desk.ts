@@ -128,6 +128,9 @@ export function withTrade(grid: WeekGrid, day: number, from: string, to: string)
   return { ...grid, lineups: { ...lineups, seats: seats.map((d, i) => (i === day ? next : d)) } };
 }
 
+/** What is staged on a day, to tell by: once it is another, the answer has the move in it and nothing stands in for it any more. */
+export const samePlace = (staged: Staged | undefined) => JSON.stringify(staged ?? {});
+
 /** One of today's moves, as an ask carries it. */
 export function rowOf(a: DailyAction): WeekRow {
   return {

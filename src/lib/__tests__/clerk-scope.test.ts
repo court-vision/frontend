@@ -18,6 +18,7 @@ const OUTSIDE_CLERK = [
   "app/error.tsx",
   "app/global-error.tsx",
   "app/privacy/page.tsx",
+  "app/app/signed-in/page.tsx",
 ];
 
 // Value imports and re-exports, multi-line ones included; `import type` ships nothing.

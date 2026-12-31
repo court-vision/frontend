@@ -5,12 +5,13 @@ React Native with Expo. It is a second front of the website, not a copy: what a 
 
 - `src/app/` the screens' addresses, which are the website's (`/home`, `/week`, `/scout`, `/ai`, `/account`)
 - `src/screens/` the screens. Home, a team's page and Week draw the website's own models (`@cv/core/desks/home`
-  and `week`). Week shows and does not send: a move is made on the website. Scout is the website's page inside the
+  and `week`), and Week sends to ESPN by the website's own steps (`useTray`). Scout is the website's page inside the
   app (`Site.tsx`), and Dime opens in the browser until the app has it
 - `src/ui/` the pieces they are drawn with. The themes are written from the website's stylesheet: `bun run themes`
 - `src/session.ts` signing in: the website's `/app/sign-in` in the system's sheet, a code, and a key of the app's
-  own in the Keychain. The key opens only the reads the backend lists (`core/app_keys.py`): a new screen that reads
-  something else adds it there first
+  own in the Keychain. The key opens only what the backend lists (`core/app_keys.py`): a new screen that reads
+  or changes something else adds it there first. Moves are open only to a key whose code came back by the link (below), so a screen
+  asks `useMayMove()` before it offers one, and `signInAgain()` gets such a key without leaving the screen
 - `.env` what the app talks to. Nothing in it is secret, and nothing in an app can be
 
 A shared file that needs the browser has a twin for the app beside it: `packages/core/src/platform/x.ts` and
@@ -22,11 +23,24 @@ fails there.
 ```bash
 bun install                                   # in the repo's root
 cd mobile && bun run typecheck && bun test src && bun run export:ios
-npx expo run:ios                              # on a Mac with Xcode
+npx expo run:ios                              # on a Mac with Xcode, and a certificate in it (the link takes one)
 ```
 
 `.github/workflows/ios.yml` builds it on a Mac and goes through it on a simulated iPhone (`e2e/`), against a
 stand-in server with the website's sample teams (and the real API's sample week). Its pictures are kept with the run.
+
+## The link
+
+Any app can claim the scheme `visionapp://`, so a sign-in that comes back that way gets a key that only reads. The other
+way back is `https://www.courtvision.dev/app/signed-in`, which iOS (17.4 and later) hands to our app alone:
+
+- the app says which website it is of: `associatedDomains` in `app.json`
+- the website says which app is its own: `/.well-known/apple-app-site-association`, with the team id and the bundle id
+
+iOS asks Apple for the website's list as it installs or updates the app, and Apple reads it from the website and keeps it a
+while. So the website has it before a build goes out. What Apple has:
+`https://app-site-association.cdn-apple.com/a/v1/www.courtvision.dev`. A phone that got no answer signs in by the scheme,
+until the app's next update. So does the simulated iPhone, whose website is a server on the same machine.
 
 ## Sending it to TestFlight
 

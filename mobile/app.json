@@ -13,6 +13,9 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "dev.jlkendrick.vision",
+      "associatedDomains": [
+        "webcredentials:www.courtvision.dev"
+      ],
       "config": {
         "usesNonExemptEncryption": false
       }
