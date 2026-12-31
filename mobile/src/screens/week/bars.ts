@@ -44,7 +44,8 @@ const FLOOR = [24, 4] as const;
 /** `byCategory`: a category league, where a day is the categories each side leads on it, a day under way with what is expected of the rest. */
 export function barsOf({ days, you, opp }: Pick<WeekGrid, "days" | "you" | "opp">, { top, bottom, text, tenths, snap }: Box, byCategory = false): WeekBars {
   const print = (n: number | null) => (n == null ? "—" : tenths && !byCategory ? pts(n) : String(Math.round(n)));
-  const signed = (n: number | null) => (n == null ? "—" : Math.round(n * 10) === 0 ? "0" : `${n > 0 ? "+" : "−"}${print(Math.abs(n))}`);
+  // What prints as nothing has no sign
+  const signed = (n: number | null) => (n == null ? "—" : Number(print(Math.abs(n))) === 0 ? "0" : `${n > 0 ? "+" : "−"}${print(Math.abs(n))}`);
   const each = days.map(({ kind }, i) => {
     const side = (t: (typeof you)[number] | undefined) => {
       const had = (byCategory ? t?.led : kind === "future" ? t?.projected : t?.actual) ?? null;
@@ -59,7 +60,8 @@ export function barsOf({ days, you, opp }: Pick<WeekGrid, "days" | "you" | "opp"
   // Your points and theirs are drawn to one measure, the difference to its own
   const tall = (bottom - top - text) / Math.max(1, ...each.flatMap(({ a, b }) => [a.all, b.all]));
   const [up, down] = [Math.max(0, ...each.map((d) => d.by)), Math.max(0, ...each.map((d) => -d.by))];
-  const [over, under] = [up > 0 ? text : 0, down > 0 ? text : 0];
+  // An even day's number stands over the line too
+  const [over, under] = [each.some((d) => d.by >= 0) ? text : 0, down > 0 ? text : 0];
   const room = bottom - top - over - under;
   const wide = room / Math.max(FLOOR[byCategory ? 1 : 0], up + down);
   const even = snap(top + over + up * wide + (room - (up + down) * wide) / 2);

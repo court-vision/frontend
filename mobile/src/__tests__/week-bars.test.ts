@@ -53,6 +53,18 @@ describe("a day's bar", () => {
     expect(cats.days.map((d) => d.soon)).toEqual([false, true, true]);
   });
 
+  test("behind on every day but an even one, that day's number still stands in the box", () => {
+    const losing = barsOf({ ...grid, you: [total(50, 50), total(40, 40), total(null, 80)] } as typeof grid, box);
+    expect(losing.days[2]!.text[1]).toBe("0");
+    expect(losing.days[2]!.say[1]).toBeGreaterThanOrEqual(box.top);
+  });
+
+  test("a difference that prints as nothing has no sign", () => {
+    const near = { ...grid, you: [total(100.4, 100.4), total(79.6, 90), total(null, 80)] } as typeof grid;
+    expect(barsOf(near, { ...box, tenths: false }).days.map((d) => d.text[1])).toEqual(["0", "0", "0"]);
+    expect(barsOf(near, box).days.map((d) => d.text[1])).toEqual(["+0.4", "−0.4", "0"]);
+  });
+
   test("a small difference stays small, and a week with nothing in it has no bars", () => {
     const close = barsOf({ ...grid, you: [total(101, 101), total(80, 90), total(null, 80)] } as typeof grid, box);
     expect(close.days[0]!.foot[1] - close.days[0]!.top[1]).toBeLessThan(5);
