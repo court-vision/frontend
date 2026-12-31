@@ -112,6 +112,59 @@ describe("opening the desk", () => {
   });
 });
 
+describe("one step back", () => {
+  test("stages what was staged before the last press, and reads nothing", async () => {
+    const s = await opened();
+    for (const [i, act] of [staging(1, 11, 4)!, staging(2, 12, 5)!].entries()) {
+      void s.link.press(act);
+      await settle();
+      await s.asks[i + 1].answer();
+    }
+    void s.link.back();
+    void s.link.back();
+    await settle();
+    expect(s.asks[3].body.choices.staged).toEqual({ 1: { 11: 4 } });
+    expect(s.asks[3].body.act).toBeUndefined();
+    expect(s.asks[3].body.read).toBe("kept");
+    await s.asks[3].answer();
+    expect(s.staged()).toEqual({ 1: { 11: 4 } });
+    // The second one goes on from where the first one left it
+    await s.asks[4].answer();
+    expect(s.staged()).toEqual({});
+  });
+
+  test("one that failed can be made again, and a press that changed nothing is no step", async () => {
+    const s = await opened();
+    void s.link.press(staging(1, 11, 4)!);
+    await settle();
+    await s.asks[1].answer();
+    void s.link.press({ do: "autoslot", days: [1] });
+    await settle();
+    await s.asks[2].answer();
+    const failed = s.link.back().catch((e: Error) => e.message);
+    await settle();
+    await s.asks[3].fail(new Error("offline"));
+    expect(await failed).toBe("offline");
+    expect(s.staged()).toEqual({ 1: { 11: 4 } });
+    void s.link.back();
+    await settle();
+    expect(s.asks[4].body.choices.staged).toEqual({});
+  });
+
+  test("a send is no step to go back over: what was staged beside it all goes", async () => {
+    const s = await opened();
+    void s.link.press(staging(1, 11, 4)!);
+    await settle();
+    await s.asks[1].answer();
+    void s.link.sent({ days: [], drops: [], add: false }, s.choices());
+    await settle();
+    await s.asks[2].answer({ desk: { choices: { ...NO_CHOICES, staged: { 1: { 11: 4 } } } } } as never);
+    void s.link.back();
+    await settle();
+    expect(s.asks[3].body.act).toEqual({ do: "reset" });
+  });
+});
+
 describe("presses", () => {
   test("go one at a time, each on the choices the one before it left, and read nothing", async () => {
     const s = await opened();
@@ -375,6 +428,31 @@ describe("reads", () => {
     expect(s.link.owes).toBe(false);
     expect(await s.link.settled()).toBe(s.link.data);
     expect(s.asks).toHaveLength(4);
+  });
+
+  test("a send waits for the presses still out, and goes by the week after them", async () => {
+    const s = await opened();
+    void s.link.press(staging(1, 11, 4)!);
+    await settle();
+    await s.asks[1].answer();
+    void s.link.back();
+    const ready = s.link.ready();
+    await settle();
+    await s.asks[2].answer();
+    expect((await ready)?.desk.choices.staged).toEqual({});
+  });
+
+  test("a press that fails under a send stops it: what it was to take back is still staged", async () => {
+    const s = await opened();
+    void s.link.press(staging(1, 11, 4)!);
+    await settle();
+    await s.asks[1].answer();
+    void s.link.back().catch(() => {});
+    const ready = s.link.ready();
+    await settle();
+    await s.asks[2].fail(new Error("offline"));
+    expect(await ready).toBeNull();
+    expect((await s.link.ready())?.desk.choices.staged).toEqual({ 1: { 11: 4 } });
   });
 
   test("what was changed while the tray went out stays staged", async () => {

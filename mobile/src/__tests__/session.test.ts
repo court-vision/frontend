@@ -6,7 +6,8 @@ import { forgiving } from "../settings-file";
 // ---- the phone: its Keychain, its random bytes and its sign-in sheet
 
 const keychain = new Map<string, string>();
-let sheet: (url: string, back: string) => Promise<{ type: string; url?: string }>;
+type Sheet = (url: string, back: string, options?: { preferUniversalLinks?: boolean }) => Promise<{ type: string; url?: string; error?: string }>;
+let sheet: Sheet;
 mock.module("react-native", () => ({ Linking: { openURL: async () => {} } }));
 mock.module("expo-crypto", () => ({
   CryptoDigestAlgorithm: { SHA256: "sha256" },
@@ -14,24 +15,33 @@ mock.module("expo-crypto", () => ({
   getRandomBytes: (n: number) => new Uint8Array(randomBytes(n)),
   digestStringAsync: async (_: string, text: string) => createHash("sha256").update(text).digest("base64"),
 }));
-mock.module("expo-device", () => ({ modelName: "iPhone 17 Pro" }));
+/** The phone has this iOS from now on. */
+const ios = (osVersion: string) => mock.module("expo-device", () => ({ modelName: "iPhone 17 Pro", osVersion }));
+ios("26.1");
 mock.module("expo-secure-store", () => ({
   AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 1,
   getItemAsync: async (k: string) => keychain.get(k) ?? null,
   setItemAsync: async (k: string, v: string) => void keychain.set(k, v),
   deleteItemAsync: async (k: string) => void keychain.delete(k),
 }));
-mock.module("expo-web-browser", () => ({ openAuthSessionAsync: (url: string, back: string) => sheet(url, back) }));
+mock.module("expo-web-browser", () => ({ openAuthSessionAsync: (...asked: Parameters<Sheet>) => sheet(...asked) }));
 const settings = new Map<string, string>();
 globalThis.localStorage = forgiving({ getItem: (k: string) => settings.get(k) ?? null, setItem: (k: string, v: string) => void settings.set(k, v), removeItem: (k: string) => void settings.delete(k) } as Storage);
 const auth = await import("../../../packages/core/src/platform/auth.native");
 mock.module("@cv/core/platform/auth", () => auth);
-const { openSession, sessionEnded, signIn, signOut, useKeyEnded } = await import("../session");
+const { canSignInToMove, openSession, sessionEnded, signIn, signInAgain, signOut, useKeyEnded } = await import("../session");
+const mayMove = () => auth.currentSession().mayMove;
 
 // ---- the server: a code is good once, and only with the secret its challenge came from
 
-const codes = new Map<string, string>();
-const keys = new Set<string>();
+const LINK = "https://www.courtvision.dev/app/signed-in";
+const SCHEME = "visionapp://signed-in";
+/** A code's challenge, and whether it went to the link. */
+const codes = new Map<string, { challenge: string; link: boolean }>();
+/** Each key, and whether it moves. */
+const keys = new Map<string, boolean>();
+let given = 0;
+let person = 11;
 let down = "";
 const answer = (data: unknown, status = 200, error_code: string | null = null) =>
   Response.json({ status: status < 400 ? "success" : "error", message: "said", data, error_code }, { status });
@@ -40,30 +50,34 @@ const fetched = async (input: string | URL | Request, init?: RequestInit): Promi
   if (down && pathname.endsWith(down)) throw new TypeError("Network request failed");
   if (pathname === "/v1/app/key") {
     const { code, secret } = JSON.parse(String(init?.body));
-    const challenge = codes.get(code);
+    const sent = codes.get(code);
     codes.delete(code);
-    if (secret.length < 43 || createHash("sha256").update(secret).digest("base64url") !== challenge) return answer(null, 401, "APP_SIGN_IN_EXPIRED");
-    const key = `cva_${keys.size + 1}`;
-    keys.add(key);
+    if (secret.length < 43 || createHash("sha256").update(secret).digest("base64url") !== sent?.challenge) return answer(null, 401, "APP_SIGN_IN_EXPIRED");
+    const key = `cva_${(given += 1)}`;
+    keys.set(key, sent.link);
     return answer({ key });
   }
   const key = new Headers(init?.headers).get("authorization")?.replace("Bearer ", "") ?? "";
   if (!keys.has(key)) return answer(null, 401, "APP_KEY_INVALID");
   if (init?.method === "DELETE") return keys.delete(key), answer(null);
-  return answer({ user_id: 11, email: "fan@example.com", name: "iPhone 17 Pro", signed_in_at: "2026-12-29T00:00:00Z" });
+  return answer({ user_id: person, email: "fan@example.com", name: "iPhone 17 Pro", signed_in_at: "2026-12-29T00:00:00Z", may_move: keys.get(key) });
 };
-/** The website's page, whose person says yes. */
+/** The website's page, whose person says yes, and iOS around it, which closes the sheet on the address it was told. */
 const says =
-  (yes: boolean) =>
-  async (url: string, back: string) => {
+  (yes: boolean): Sheet =>
+  async (url, back, options) => {
     const asked = new URL(url);
     expect(asked.pathname).toBe("/app/sign-in");
     expect(asked.searchParams.get("name")).toBe("iPhone 17 Pro");
     expect(asked.searchParams.get("challenge")).toMatch(/^[\w-]{43}$/);
-    if (!yes) return { type: "cancel" };
-    codes.set("cvc_1", asked.searchParams.get("challenge")!);
+    const link = asked.searchParams.get("door") === "link";
+    expect([back, options?.preferUniversalLinks === true]).toEqual(link ? [LINK, true] : [SCHEME, false]);
+    if (!yes) return { type: "cancel", error: "The operation couldn’t be completed. (com.apple.AuthenticationServices.WebAuthenticationSession error 1.)" };
+    codes.set("cvc_1", { challenge: asked.searchParams.get("challenge")!, link });
     return { type: "success", url: `${back}?code=cvc_1` };
   };
+/** What iOS says, in place of a sheet, on a phone that didn't learn which app the website is of. */
+const NOT_OURS = "The operation couldn’t be completed. Application with identifier H84ZW2M29A.dev.jlkendrick.vision is not associated with domain www.courtvision.dev. Using HTTPS callbacks requires Associated Domains using the `webcredentials` service type for www.courtvision.dev.";
 
 const realFetch = globalThis.fetch;
 beforeEach(() => {
@@ -71,7 +85,10 @@ beforeEach(() => {
   keychain.clear();
   keys.clear();
   codes.clear();
+  given = 0;
+  person = 11;
   down = "";
+  ios("26.1");
   sheet = says(true);
   auth.setSession({ key: null, userId: null });
 });
@@ -86,7 +103,7 @@ describe("signing in", () => {
     auth.setSession({ key: null, userId: null });
     await openSession();
     expect(auth.currentKey()).toBe("cva_1");
-    expect([...keychain.values()].map((v) => JSON.parse(v))).toEqual([{ key: "cva_1", userId: "11" }]);
+    expect([...keychain.values()].map((v) => JSON.parse(v))).toEqual([{ key: "cva_1", userId: "11", mayMove: true }]);
   });
 
   test("a sheet that was closed signs nobody in, and is no failure", async () => {
@@ -97,7 +114,7 @@ describe("signing in", () => {
 
   test("a code that isn't this phone's is refused", async () => {
     sheet = async (_, back) => {
-      codes.set("cvc_2", "somebody-else");
+      codes.set("cvc_2", { challenge: "somebody-else", link: true });
       return { type: "success", url: `${back}?code=cvc_2` };
     };
     await expect(signIn()).rejects.toThrow();
@@ -121,6 +138,123 @@ describe("signing in", () => {
       await openSession();
       expect(auth.currentKey()).toBeNull();
     }
+  });
+});
+
+describe("a key that makes moves", () => {
+  test("comes of a sign-in by the link, and the next start remembers it", async () => {
+    await signIn();
+    expect(mayMove()).toBe(true);
+    auth.setSession({ key: null, userId: null });
+    expect(mayMove()).toBe(false);
+    down = "/app/me";
+    await openSession();
+    expect([auth.currentKey(), mayMove()]).toEqual(["cva_1", true]);
+  });
+
+  test("takes iOS 17.4: before it the scheme signs in, to a key that only reads", async () => {
+    for (const [version, link] of [["16.7.10", false], ["17", false], ["17.3.1", false], ["17.4", true], ["17.10", true], ["18.0", true]] as const) {
+      ios(version);
+      expect(canSignInToMove()).toBe(link);
+      expect(await signIn()).toBe(true);
+      expect(mayMove()).toBe(link);
+    }
+  });
+
+  test("a phone that doesn't know the website is ours signs in by the scheme, at once", async () => {
+    const opened: string[] = [];
+    for (const refused of [async () => ({ type: "cancel", error: NOT_OURS }), async () => Promise.reject(new Error("The session failed to start"))]) {
+      sheet = (url, back, options) => (opened.push(back), back === LINK ? refused() : says(true)(url, back, options));
+      expect(await signIn()).toBe(true);
+      expect(mayMove()).toBe(false);
+    }
+    expect(opened).toEqual([LINK, SCHEME, LINK, SCHEME]);
+  });
+
+  test("a sheet that its person closed isn't opened a second time", async () => {
+    let opened = 0;
+    sheet = (...asked) => ((opened += 1), says(false)(...asked));
+    expect(await signIn()).toBe(false);
+    expect(opened).toBe(1);
+  });
+
+  test("a session kept by a build from before only reads, whatever the server says of others", async () => {
+    keys.set("cva_old", false);
+    keychain.set("cv.app.session", '{"key":"cva_old","userId":"11"}');
+    await openSession();
+    expect([auth.currentKey(), mayMove()]).toEqual(["cva_old", false]);
+  });
+
+  test("the server's word is asked for at every start, and kept", async () => {
+    await signIn();
+    keys.set("cva_1", false);
+    await openSession();
+    expect(mayMove()).toBe(true);
+    await Bun.sleep(5);
+    expect(mayMove()).toBe(false);
+    expect(JSON.parse(keychain.get("cv.app.session")!)).toEqual({ key: "cva_1", userId: "11", mayMove: false });
+  });
+
+  test("the server's word on a key that was signed out in between is nobody's", async () => {
+    await signIn();
+    keys.set("cva_1", false);
+    await openSession();
+    auth.setSession({ key: null, userId: null });
+    await Bun.sleep(5);
+    expect([auth.currentKey(), JSON.parse(keychain.get("cv.app.session")!).mayMove]).toEqual([null, true]);
+  });
+});
+
+describe("signing in again on the screen that is open", () => {
+  const reading = async () => {
+    ios("17.3");
+    await signIn();
+    ios("26.1");
+    const client = new QueryClient();
+    client.setQueryData(["teams"], ["mine"]);
+    return client;
+  };
+
+  test("trades the key that only reads for one that moves, and ends the old one", async () => {
+    const client = await reading();
+    expect([auth.currentKey(), mayMove()]).toEqual(["cva_1", false]);
+    expect(await signInAgain(client)).toBe(true);
+    await Bun.sleep(5);
+    expect([auth.currentKey(), mayMove(), [...keys.keys()]]).toEqual(["cva_2", true, ["cva_2"]]);
+    expect(client.getQueryData<string[]>(["teams"])).toEqual(["mine"]);
+  });
+
+  test("a closed sheet leaves everything as it was", async () => {
+    const client = await reading();
+    sheet = says(false);
+    expect(await signInAgain(client)).toBe(false);
+    expect([auth.currentKey(), mayMove(), keys.size]).toEqual(["cva_1", false, 1]);
+  });
+
+  test("a failed one does too", async () => {
+    const client = await reading();
+    down = "/app/key";
+    await expect(signInAgain(client)).rejects.toThrow();
+    expect([auth.currentKey(), keys.size]).toEqual(["cva_1", 1]);
+  });
+
+  test("a read that was out with the old key isn't taken for a sign-out", async () => {
+    const client = await reading();
+    const failed: unknown[] = [];
+    client.getQueryCache().config.onError = (error) => void failed.push(error);
+    let refuse = (_: Error) => {};
+    const out = client.fetchQuery({ queryKey: ["slow"], queryFn: () => new Promise((_, reject) => (refuse = reject)) }).catch(() => {});
+    await signInAgain(client);
+    refuse(new Error("APP_KEY_INVALID"));
+    await out;
+    expect(failed).toEqual([]);
+  });
+
+  test("another account's sign-in drops the teams of the one before", async () => {
+    const client = await reading();
+    person = 12;
+    expect(await signInAgain(client)).toBe(true);
+    expect([auth.currentSession().userId, client.getQueryData<string[]>(["teams"]) ?? null]).toEqual(["12", null]);
   });
 });
 

@@ -1,7 +1,7 @@
 /** Basketball: a lineup a day, and a box score every player shares. */
 import { teamLogoUrl } from "@cv/core/lib/nbaTeams";
 import { monthDay } from "@cv/core/lib/calendar-day";
-import { sportFrom, type StatColumn } from "@cv/core/lib/sports/base";
+import { sportFrom, type PhoneColumn, type StatColumn } from "@cv/core/lib/sports/base";
 
 /** A stat as counted, "28", or as expected of him, "28.1": a tenth is dropped where three digits leave no room for it. */
 const count = (n: number) => (Number.isInteger(n) || n >= 100 ? String(Math.round(n)) : n.toFixed(1));
@@ -23,6 +23,9 @@ const COLUMNS = {
 
 const columns = (...keys: Array<keyof typeof COLUMNS>): StatColumn[] => keys.map((key) => ({ key, ...COLUMNS[key] }));
 
+/** A column of the app's table: narrower, and headed so that nobody has to know a box score's letters. */
+const narrow = (key: keyof typeof COLUMNS, label: string, width: number, under?: keyof typeof COLUMNS): PhoneColumn => ({ key, ...COLUMNS[key], label, width, under: under && { key: under, ...COLUMNS[under] } });
+
 export const NBA = sportFrom("nba", {
   words: {
     now: "Tonight",
@@ -39,6 +42,7 @@ export const NBA = sportFrom("nba", {
   box: {
     grid: columns("min", "pts", "reb", "ast", "blk", "stl", "fg", "ft", "3pm", "tov"),
     matchup: columns("min", "pts", "reb", "ast", "stl", "blk", "fg", "ft", "3pm", "tov"),
+    phone: [narrow("min", "MIN", 22), narrow("pts", "PTS", 21), narrow("reb", "REB", 20), narrow("ast", "AST", 19), narrow("stl", "ST", 14), narrow("blk", "BK", 15), narrow("3pm", "3P", 17), narrow("tov", "TO", 17), narrow("fg", "FG/FT", 39, "ft")],
     brief: (l) => (l.min != null ? `${l.min} min` : null),
     short: { label: "P/R/A", get: (l) => [l.pts, l.reb, l.ast].map(Math.round).join("/") },
   },

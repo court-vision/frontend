@@ -21,14 +21,16 @@ const EMPTY: RosterProtections = { players: [], cancelled: [], not_cancelled: []
  * The team's protected players (the roster lock): never dropped, or suggested
  * as a drop, by Court Vision until the user unprotects them. Only the user sets
  * or clears one, from this desk, so the list is read when the desk opens and on
- * focus, not polled.
+ * focus, not polled. `seen` false: mounted behind another screen, where it keeps
+ * what it has and reads nothing until it is back in front.
  */
-export function useRosterProtectionsQuery(teamId: number | null): { data: RosterProtections } {
+export function useRosterProtectionsQuery(teamId: number | null, seen = true): { data: RosterProtections } {
   const { getToken, isSignedIn } = useViewer();
   const query = useQuery<RosterProtections>({
     queryKey: protectionKeys.team(teamId!),
     queryFn: ({ signal }) => listProtections({ getToken, signal, path: { team_id: teamId! } }, EMPTY),
     enabled: !!teamId && isSignedIn === true,
+    subscribed: seen,
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: true,
     meta: { toast: false },

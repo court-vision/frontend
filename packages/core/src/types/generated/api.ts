@@ -1753,6 +1753,8 @@ export interface AppMeResp {
 /** The account a phone is signed in to. */
 export interface AppMe {
   email: string;
+  /** Whether this phone can change a team. Which it can is settled as it signs in. */
+  may_move: boolean;
   /** What this phone is called in the account's list. */
   name: string;
   /** (RFC 3339) */
@@ -1781,6 +1783,12 @@ export interface AppPhone {
 export interface AppSignInReq {
   /** The app's secret as RFC 7636 hashes it (S256). */
   challenge: string;
+  /**
+   * The way back the app asked for: `link`, an address of the website that iOS gives to our app alone,
+   * or `scheme`, which any app can claim. Only `link` ends in a key that may move. Left out, it reads
+   * as "scheme".
+   */
+  door?: "link" | "scheme";
   /** What the app calls its phone. The page and the account's list show it. */
   name?: string;
 }
@@ -6833,7 +6841,7 @@ export interface PagesSeen {
   country: string | null;
   device: "phone" | "tablet" | "computer";
   /** null in a beacon that only has speeds */
-  opened: "/" | "/home" | "/week" | "/draft" | "/draft/room" | "/draft/recap" | "/scout" | "/team" | "/ai" | "/developer" | "/account" | "/sign-in" | "/sign-up" | "/cv" | "/app/sign-in" | "/privacy" | "not found" | "/home?demo" | "/week?demo" | "/draft?demo" | "/draft/room?demo" | "/draft/recap?demo" | "/scout?demo" | "/team?demo" | "/ai?demo" | "/developer?demo" | "/account?demo" | null;
+  opened: "/" | "/home" | "/week" | "/draft" | "/draft/room" | "/draft/recap" | "/scout" | "/team" | "/ai" | "/developer" | "/account" | "/sign-in" | "/sign-up" | "/cv" | "/app/sign-in" | "/app/signed-in" | "/privacy" | "not found" | "/home?demo" | "/week?demo" | "/draft?demo" | "/draft/room?demo" | "/draft/recap?demo" | "/scout?demo" | "/team?demo" | "/ai?demo" | "/developer?demo" | "/account?demo" | null;
   /** at most 10: any more are dropped */
   speeds: PageSpeed[];
   /** signed out, looking at a league without an account, or signed in */
@@ -6842,7 +6850,7 @@ export interface PagesSeen {
 
 /** One of the web vitals (https://web.dev/articles/vitals) of one page. */
 export interface PageSpeed {
-  page: "/" | "/home" | "/week" | "/draft" | "/draft/room" | "/draft/recap" | "/scout" | "/team" | "/ai" | "/developer" | "/account" | "/sign-in" | "/sign-up" | "/cv" | "/app/sign-in" | "/privacy" | "not found" | "/home?demo" | "/week?demo" | "/draft?demo" | "/draft/room?demo" | "/draft/recap?demo" | "/scout?demo" | "/team?demo" | "/ai?demo" | "/developer?demo" | "/account?demo";
+  page: "/" | "/home" | "/week" | "/draft" | "/draft/room" | "/draft/recap" | "/scout" | "/team" | "/ai" | "/developer" | "/account" | "/sign-in" | "/sign-up" | "/cv" | "/app/sign-in" | "/app/signed-in" | "/privacy" | "not found" | "/home?demo" | "/week?demo" | "/draft?demo" | "/draft/room?demo" | "/draft/recap?demo" | "/scout?demo" | "/team?demo" | "/ai?demo" | "/developer?demo" | "/account?demo";
   /** in milliseconds; for `cls`, the share of the screen that moved times how far it did */
   value: number;
   vital: "ttfb" | "fcp" | "lcp" | "inp" | "cls";

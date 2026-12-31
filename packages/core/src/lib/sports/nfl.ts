@@ -81,7 +81,7 @@ export const NFL = sportFrom("nfl", {
     lineups: ["LINEUP", ""],
     spans: ["WEEK", "ROUND"],
   },
-  box: { grid: LINE, matchup: LINE, brief: () => null },
+  box: { grid: LINE, matchup: LINE, phone: [], brief: () => null },
   // "Wk 17", as the server names the lineup day.
   dayName: (d) => d.dow,
   dayTab: (d) => d.dow.toUpperCase(),

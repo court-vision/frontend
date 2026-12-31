@@ -46,20 +46,64 @@ appId: dev.jlkendrick.vision
     visible: "C, Nikola Joki.*protected.*"
     timeout: 60000
 - takeScreenshot: 9-week
-- tapOn: "Matchup"
+# His row slides under the finger, and let go of on nobody his options open
+- swipe:
+    from: "G, Darius Garland.*"
+    direction: RIGHT
+    duration: 900
 - extendedWaitUntil:
-    visible: "Jalen Williams, .*"
+    visible: "Replace with a free agent"
     timeout: 60000
-- takeScreenshot: 10-week-matchup
-- tapOn: "Market"
+- takeScreenshot: 10-week-options
+- tapOn: "Close"
+# A tap stages the swap, and the bar over the tabs has it
+- tapOn: "Start White, .*"
+- extendedWaitUntil:
+    visible: "D. White in.*"
+    timeout: 60000
+- takeScreenshot: 11-week-staged
+- tapOn: "Undo the last change"
+- extendedWaitUntil:
+    visible: "Start White, .*"
+    timeout: 60000
+# Pulled by the corner of their sheet, the matchup comes over the roster and stops there
+- swipe:
+    from: "Splash Dept., your opponent, .*"
+    direction: LEFT
+    duration: 600
+- extendedWaitUntil:
+    visible: "SG, Anthony Edwards, .*"
+    timeout: 60000
+- takeScreenshot: 12-week-matchup
+# and their lineup over the matchup, with a finger anywhere on it
+- swipe:
+    start: 85%, 60%
+    end: 20%, 60%
+    duration: 500
+- extendedWaitUntil:
+    visible: "Tonight"
+    timeout: 60000
+- takeScreenshot: 13-week-theirs
+- tapOn: "Paint Beasts, your team, .*"
+- waitForAnimationToEnd
+- tapOn: "Paint Beasts, your team, .*"
+- extendedWaitUntil:
+    visible: "C, Nikola Joki.*protected.*"
+    timeout: 60000
+# To the end of the page, where its last rows stand clear of the tabs
+- swipe:
+    direction: UP
+- waitForAnimationToEnd
+- tapOn: "Add a player"
 - extendedWaitUntil:
     visible: "Dyson Daniels, .*"
     timeout: 60000
 - tapOn: "Dyson Daniels, .*"
 - extendedWaitUntil:
-    visible: "Make room · .*"
+    visible: "Add him, drop W. Kessler.*|Add him, drop Walker Kessler.*"
     timeout: 60000
-- takeScreenshot: 11-week-market
+- takeScreenshot: 14-week-market
+- tapOn: "Close"
 - tapOn: "Home"
 - extendedWaitUntil:
     visible: "Daniel Jenkins, .*"
@@ -73,11 +117,11 @@ appId: dev.jlkendrick.vision
     visible: "fan@example.com, .*"
     timeout: 30000
 - tapOn: "Paper and Ember"
-- takeScreenshot: 12-account
+- takeScreenshot: 15-account
 - tapOn: "Done"
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
     visible: "Paint Beasts: .*"
     timeout: 90000
-- takeScreenshot: 13-started-again
+- takeScreenshot: 16-started-again

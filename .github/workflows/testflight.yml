@@ -41,6 +41,10 @@ jobs:
           npx expo prebuild --platform ios --no-install
           # Apple takes each number once
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" ios/CourtVision/Info.plist
+          # The website the app is of (app.json's associatedDomains) is something Apple has to allow an app first, and Xcode may
+          # refuse to sign that by nobody, as is done below. So it is put aside here, and into the archive afterwards
+          cp ios/CourtVision/CourtVision.entitlements "$RUNNER_TEMP/asked.entitlements"
+          /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.associated-domains" ios/CourtVision/CourtVision.entitlements
           cd ios && pod install
 
       # Signed by nobody ("-"), which keeps what the app asks iOS for (its entitlements) in it for the real signature.
@@ -52,6 +56,7 @@ jobs:
             -destination 'generic/platform=iOS' -archivePath out/CourtVision.xcarchive \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES \
             COMPILER_INDEX_STORE_ENABLE=NO archive | tee /tmp/xcodebuild.log | (xcbeautify --quiet || cat)
+          codesign --force --sign - --entitlements "$RUNNER_TEMP/asked.entitlements" out/CourtVision.xcarchive/Products/Applications/CourtVision.app
           ditto -c -k --keepParent out/CourtVision.xcarchive out/archive.zip
 
       - uses: actions/upload-artifact@v4
@@ -69,6 +74,43 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: archive
+
+      # The tick "Associated Domains" of the app's id on Apple's website, without which nothing is signed that asks for it. It is
+      # set once, and is there from then on. Xcode is said to set it by itself too as it signs, so a failure here stops nothing
+      - name: Let the app have a website
+        continue-on-error: true
+        env:
+          KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          KEY_ID: ${{ vars.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER: ${{ vars.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          node --input-type=module <<'JS'
+          import { sign } from "node:crypto";
+          const { KEY, KEY_ID, ISSUER } = process.env;
+          const part = (x) => Buffer.from(JSON.stringify(x)).toString("base64url");
+          const now = Math.floor(Date.now() / 1000);
+          const said = `${part({ alg: "ES256", kid: KEY_ID, typ: "JWT" })}.${part({ iss: ISSUER, iat: now, exp: now + 300, aud: "appstoreconnect-v1" })}`;
+          const token = `${said}.${sign("sha256", Buffer.from(said), { key: KEY, dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
+          const ask = async (path, body) => {
+            const res = await fetch(`https://api.appstoreconnect.apple.com/v1/${path}`, {
+              method: body ? "POST" : "GET",
+              headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+              body: body && JSON.stringify(body),
+            });
+            const answer = await res.json();
+            if (!res.ok) throw new Error(`${path}: ${res.status} ${answer.errors?.[0]?.detail ?? ""}`);
+            return answer.data;
+          };
+          const app = (await ask("bundleIds?filter[identifier]=dev.jlkendrick.vision")).find((b) => b.attributes.identifier === "dev.jlkendrick.vision");
+          const has = await ask(`bundleIds/${app.id}/bundleIdCapabilities`);
+          if (has.some((c) => c.attributes.capabilityType === "ASSOCIATED_DOMAINS")) console.log("It has it already");
+          else {
+            await ask("bundleIdCapabilities", {
+              data: { type: "bundleIdCapabilities", attributes: { capabilityType: "ASSOCIATED_DOMAINS" }, relationships: { bundleId: { data: { type: "bundleIds", id: app.id } } } },
+            });
+            console.log("It has it now");
+          }
+          JS
 
       - name: Sign it and send it
         env:

@@ -26,7 +26,7 @@ export function pageOf(pathname: string, search: URLSearchParams): Page {
   const room = ROOM.exec(path);
   const desk = room ? (room[1] ? "/draft/recap" : "/draft/room") : ALL_DESKS.find((d) => d.href === path)?.href;
   if (desk) return isDeskDemo(path, search) ? (`${desk}?demo` as const) : desk;
-  if (path === "/" || path === "/privacy" || path === "/cv" || path === "/app/sign-in") return path;
+  if (path === "/" || path === "/privacy" || path === "/cv" || path === "/app/sign-in" || path === "/app/signed-in") return path;
   // Clerk's forms have steps under them (/sign-up/verify-email-address)
   const form = (["/sign-in", "/sign-up"] as const).find((at) => path === at || path.startsWith(`${at}/`));
   return form ?? "not found";

@@ -12,7 +12,7 @@ import { AppSignInCard, type AppSignInView } from "./AppSignInCard";
 
 /**
  * What the iPhone app opens to sign in, in the system's sign-in sheet. Its person says yes here, signed in, and
- * the page goes to the app's own address, which closes the sheet.
+ * the page goes to an address of the app's own, which closes the sheet.
  */
 export function AppSignInPage({ asked }: { asked: AppSignInAsked | null }) {
   const router = useRouter();
@@ -31,7 +31,7 @@ export function AppSignInPage({ asked }: { asked: AppSignInAsked | null }) {
   if (!asked) view = { kind: "by-hand" };
   else if (!isLoaded || !isSignedIn) view = { kind: "loading" };
   else if (allow.data) view = { kind: "allowed", returnTo: allow.data.return_to };
-  else view = { kind: "ask", name: asked.name, email: user?.primaryEmailAddress?.emailAddress ?? null };
+  else view = { kind: "ask", name: asked.name, moves: asked.door === "link", email: user?.primaryEmailAddress?.emailAddress ?? null };
 
   return (
     <AuthFrame>

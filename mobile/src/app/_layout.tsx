@@ -8,6 +8,8 @@ import { Geist_500Medium } from "@expo-google-fonts/geist/500Medium";
 import { Geist_600SemiBold } from "@expo-google-fonts/geist/600SemiBold";
 import { GeistMono_400Regular } from "@expo-google-fonts/geist-mono/400Regular";
 import { GeistMono_500Medium } from "@expo-google-fonts/geist-mono/500Medium";
+import { GeistMono_600SemiBold } from "@expo-google-fonts/geist-mono/600SemiBold";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useAuth } from "@cv/core/platform/auth";
 import { setPath } from "@cv/core/platform/page.native";
 import { HOME_DESK } from "@cv/core/desks/desk/routes";
@@ -22,7 +24,7 @@ void SplashScreen.preventAutoHideAsync();
 void openSession();
 
 export default function Root() {
-  const [fonts, failed] = useFonts({ ChakraPetch_600SemiBold, Geist_400Regular, Geist_500Medium, Geist_600SemiBold, GeistMono_400Regular, GeistMono_500Medium });
+  const [fonts, failed] = useFonts({ ChakraPetch_600SemiBold, Geist_400Regular, Geist_500Medium, Geist_600SemiBold, GeistMono_400Regular, GeistMono_500Medium, GeistMono_600SemiBold });
   const { isLoaded } = useAuth();
   const theme = useLookTheme();
   // Fonts that didn't load leave the phone's own: no reason to keep the app closed
@@ -32,12 +34,14 @@ export default function Root() {
   }, [ready]);
   if (!ready) return null;
   return (
-    <ThemeProvider id={theme}>
-      <Providers>
-        <Screens />
-        <Toaster />
-      </Providers>
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider id={theme}>
+        <Providers>
+          <Screens />
+          <Toaster />
+        </Providers>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 

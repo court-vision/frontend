@@ -20,12 +20,7 @@ import type { WeekDeskData } from "@cv/core/types/week-desk";
 import { sendLineupDays } from "@cv/core/desks/week/lineup-send";
 import type { LineupWrites, RosterWrites } from "@cv/core/desks/week/useTeamWrites";
 import { monthDay, shortName } from "@cv/core/desks/week/format";
-
-/** The tray column of a drop or an add made now when ESPN's today isn't on the week. */
-export const NOW_DAY = -1;
-
-/** A part of the tray that is made: the rest is still going. */
-export type Made = { day: number } | { drop: number } | { add: true };
+import { NOW_DAY, type Made } from "@cv/core/desks/week/tray";
 
 export interface TraySendIo {
   lineup: Pick<LineupWrites, "apply" | "refresh" | "settle">;

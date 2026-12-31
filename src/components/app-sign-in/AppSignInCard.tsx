@@ -11,7 +11,8 @@ export type AppSignInView =
   | { kind: "loading" }
   /** The address says nothing the app would have: somebody typed it. */
   | { kind: "by-hand" }
-  | { kind: "ask"; name: string; email: string | null }
+  /** `moves`: the app gets a key that changes teams, not only one that reads them. */
+  | { kind: "ask"; name: string; moves: boolean; email: string | null }
   | { kind: "allowed"; returnTo: string };
 
 interface Props {
@@ -69,7 +70,7 @@ function Body({ view, busy, error, onAllow, onOtherAccount }: Props) {
           </dl>
           <p className={s.text}>Only continue if you just tapped &ldquo;Sign in&rdquo; in the Court Vision app.</p>
           <p className={s.text}>
-            The app stays signed in on this phone until you sign it out, there or on your <span className={s.whole}>Account desk</span>.
+            The app {view.moves ? "can make moves on your teams, and " : ""}stays signed in on this phone until you sign it out, there or on your <span className={s.whole}>Account desk</span>.
           </p>
           {error ? <p className={s.error}>{error}</p> : null}
           <div className={s.actions}>

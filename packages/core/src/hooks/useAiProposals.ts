@@ -337,10 +337,13 @@ export function useChipTray(conversationId: number | null): ChipTray {
               } else if (c.kind === "scheduled") {
                 if (!c.add) throw new Error("A drop on its own can't be scheduled");
                 await scheduleAsync({
-                  add_player_id: c.add.espn_id,
-                  drop_player_id: c.drop?.espn_id ?? null,
-                  scoring_period_id: c.scoring_period_id,
-                  proposal_id: id,
+                  teamId,
+                  body: {
+                    add_player_id: c.add.espn_id,
+                    drop_player_id: c.drop?.espn_id ?? null,
+                    scoring_period_id: c.scoring_period_id,
+                    proposal_id: id,
+                  },
                 });
               } else {
                 if (!board || board.scoring_period_id == null) {
@@ -348,11 +351,14 @@ export function useChipTray(conversationId: number | null): ChipTray {
                   return;
                 }
                 const made = await transactAsync({
-                  add_player_id: c.add?.espn_id ?? null,
-                  drop_player_id: c.drop?.espn_id ?? null,
-                  expected_scoring_period_id: board.scoring_period_id,
-                  roster_version: board.roster_version,
-                  proposal_id: id,
+                  teamId,
+                  body: {
+                    add_player_id: c.add?.espn_id ?? null,
+                    drop_player_id: c.drop?.espn_id ?? null,
+                    expected_scoring_period_id: board.scoring_period_id,
+                    roster_version: board.roster_version,
+                    proposal_id: id,
+                  },
                 });
                 board = made.lineup;
                 // The later days' lineups hold the roster too; the shared mutation only refreshes today's

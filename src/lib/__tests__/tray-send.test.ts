@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { NOW_DAY, sendTray, type Made, type TraySendIo } from "@cv/core/desks/week/tray-send";
+import { NOW_DAY, type Made } from "@cv/core/desks/week/tray";
+import { sendTray, type TraySendIo } from "@cv/core/desks/week/tray-send";
 import type { SentDay } from "@cv/core/desks/week/lineup-send";
 import { ApiError, ROSTER_MOVE_INVALID } from "@cv/core/lib/api-error";
 import type { LineupMove, LineupState } from "@cv/core/types/lineup-editor";

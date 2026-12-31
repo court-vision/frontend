@@ -16,7 +16,7 @@ export function useAllowApp() {
   const { getToken } = useAuth();
 
   return useMutation({
-    mutationFn: ({ challenge, name }: AppSignInAsked) => allowApp({ getToken, body: { challenge, name } }),
+    mutationFn: ({ challenge, name, door }: AppSignInAsked) => allowApp({ getToken, body: { challenge, name, door } }),
     meta: { toast: false },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: appKeys.all }),
   });
