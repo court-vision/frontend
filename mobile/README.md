@@ -5,8 +5,8 @@ React Native with Expo. It is a second front of the website, not a copy: what a 
 
 - `src/app/` the screens' addresses, which are the website's (`/home`, `/week`, `/scout`, `/ai`, `/account`)
 - `src/screens/` the screens. Home, a team's page and Week draw the website's own models (`@cv/core/desks/home`
-  and `week`), and Week sends to ESPN by the website's own steps (`useTray`). Scout is the website's page inside the
-  app (`Site.tsx`), and Dime opens in the browser until the app has it
+  and `week`), and Week sends to ESPN by the website's own steps (`useTray`). Scout (`scout/`) is laid out for the phone, on
+  reads and words of its own (`@cv/core/desks/scout`). Dime opens in the browser until the app has it
 - `src/ui/` the pieces they are drawn with. The themes are written from the website's stylesheet: `bun run themes`
 - `src/session.ts` signing in: the website's `/app/sign-in` in the system's sheet, a code, and a key of the app's
   own in the Keychain. The key opens only what the backend lists (`core/app_keys.py`): a new screen that reads
@@ -27,7 +27,7 @@ npx expo run:ios                              # on a Mac with Xcode, and a certi
 ```
 
 `.github/workflows/ios.yml` builds it on a Mac and goes through it on a simulated iPhone (`e2e/`), against a
-stand-in server with the website's sample teams (and the real API's sample week). Its pictures are kept with the run.
+stand-in server with the website's sample teams (and, from the real API, its sample week and what is known of the NBA's players and teams). Its pictures are kept with the run.
 
 ## The link
 
