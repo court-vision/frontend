@@ -645,6 +645,16 @@ th:first-child .pair {
   color: var(--text-3);
 }
 
+/* A hurt player's line under his name on a phone: each piece stays whole, and one with no room goes on the next line.
+   Cut short, "to Mar 29" would read as another day. */
+.pieces {
+  white-space: normal;
+}
+
+.pieces > span {
+  white-space: nowrap;
+}
+
 .table .onCol {
   background: var(--accent-soft);
   color: var(--text);

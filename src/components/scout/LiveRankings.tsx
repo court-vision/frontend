@@ -67,9 +67,9 @@ function Flag({ status, back, short }: { status: string | null; back: string | n
       <span className={`${dk.chip} ${healthOf(status) === "out" ? dk.down : dk.warnChip}`} title="His availability when the board was built">
         {text}
       </span>
+      {returns ? " " : null}
       {returns ? (
         <span className={s.muted} title="By ESPN's estimate">
-          {" "}
           {returns}
         </span>
       ) : null}
@@ -247,9 +247,9 @@ export function LivePoolOverview({ config, setConfig, focus, open }: LivePoolOve
                             name={r.name}
                             short={names?.[i]}
                             sub={
-                              <>
-                                <Flag status={r.status} back={r.back} short /> {[r.team ?? "FA", r.position].filter(Boolean).join(" · ")}
-                              </>
+                              <span className={s.pieces}>
+                                <Flag status={r.status} back={r.back} short /> <span>{[r.team ?? "FA", r.position].filter(Boolean).join(" · ")}</span>
+                              </span>
                             }
                           />
                         ) : (

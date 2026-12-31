@@ -226,10 +226,14 @@ export function TeamSheet({ abbrev, today, open, pinned, togglePin }: TeamSheetP
                           short={names?.[i]}
                           sub={
                             phone ? (
-                              // His status first: where the line is too long, its end is what gives way.
-                              <>
-                                <span className={s.warn}>{[flagText(p.injury_status), returns(p.expected_return)].filter(Boolean).join(" ")}</span> {[p.position, `${p.gp} GP`].filter(Boolean).join(" · ")}
-                              </>
+                              <span className={s.pieces}>
+                                {flagText(p.injury_status) ? (
+                                  <>
+                                    <span className={s.warn}>{flagText(p.injury_status)}</span> <span className={s.warn}>{returns(p.expected_return)}</span>{" "}
+                                  </>
+                                ) : null}
+                                <span>{[p.position, `${p.gp} GP`].filter(Boolean).join(" · ")}</span>
+                              </span>
                             ) : null
                           }
                         />
