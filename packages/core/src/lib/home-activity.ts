@@ -10,7 +10,7 @@
  */
 import type { ActivityBy, ActivityCheckin, ActivityEmail, ActivityEntry, ActivityEspn, ActivityMove, ActivityWrite } from "@cv/core/types/team-activity";
 import type { ScheduledPickup } from "@cv/core/types/scheduled-pickup";
-import { KIND_LABEL, reasonWords } from "@cv/core/lib/ai-checkins";
+import { KIND_LABEL, QUIET, reasonWords } from "@cv/core/lib/ai-checkins";
 import { eventLine } from "@cv/core/lib/lanes";
 import { localDate, localizeProseClocks } from "@cv/core/lib/local-time";
 import { pickupNote } from "@cv/core/lib/pickups";
@@ -301,6 +301,7 @@ function checkinLine(c: ActivityCheckin): Pick<ActivityLine, "tone" | "say" | "w
   const why = reasonWords(c.reason);
   if (c.state === "failed") return { tone: "down", say: `${label} failed.`, why: why ? sentence(why) : null };
   if (c.state === "missed") return { tone: "warn", say: `${label} missed.`, why: why ? sentence(why) : null };
+  if (c.state === "skipped" && c.reason === QUIET) return { tone: "quiet", say: `${label}: nothing new to decide.`, why: null };
   if (c.state === "skipped") return { tone: "quiet", say: `${label} skipped.`, why: why ? sentence(why) : null };
   // The read lists a check-in once it ended; one still going is said as that, never as a count
   if (c.state === "running") return { tone: "quiet", say: `${label} is running.`, why: null };

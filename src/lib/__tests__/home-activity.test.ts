@@ -345,6 +345,8 @@ describe("one of Dime's check-ins", () => {
     expect(line(checkin({ state: "failed", reason: "AI_TIMEOUT" })).tone).toBe("down");
     const skipped = line(checkin({ state: "skipped", reason: null }));
     expect([skipped.tone, skipped.say, skipped.why]).toEqual(["quiet", "Morning check-in skipped.", null]);
+    const quiet = line(checkin({ kind: "pre_lock", state: "skipped", reason: "nothing_new" }));
+    expect([quiet.tone, quiet.say, quiet.why]).toEqual(["quiet", "Pre-lock check-in: nothing new to decide.", null]);
   });
 
   test("one run from the AI desk says so", () => {
