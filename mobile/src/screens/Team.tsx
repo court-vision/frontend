@@ -11,6 +11,7 @@ import { STATE_WORD, nextWord, stageable, type CountPart, type Duel, type DuelCe
 import { ACTIVITY_DAYS_OPEN, activityDays, linesIn, type ActivityTone } from "@cv/core/lib/home-activity";
 import { moveDiff, type MoveGame } from "@cv/core/lib/home-moves";
 import { localClock, localClockAhead, localDate, localWeekdayTime, localizeProseClocks } from "@cv/core/lib/local-time";
+import { weekHref } from "@cv/core/lib/week-address";
 import type { OverviewItem, TeamOverview } from "@cv/core/types/team-overview";
 import { openOnSite } from "~/site";
 import { Btn, Card, Chip, Icon, Label, Rule, T } from "~/ui/bits";
@@ -64,7 +65,7 @@ function TeamPage({ team, model }: { team: TeamOverview; model: HomeModel }) {
             {team.items.map((item, i) => (
               <View key={item.action.id}>
                 {i ? <Rule /> : null}
-                <Item team={team} item={item} now={now} tz={tz} games={games} onWeek={() => onSite(WEEK_DESK)} />
+                <Item team={team} item={item} now={now} tz={tz} games={games} onWeek={() => (model.demo ? onSite(WEEK_DESK) : openOnSite(weekHref(team.team_id)))} />
               </View>
             ))}
           </Card>
