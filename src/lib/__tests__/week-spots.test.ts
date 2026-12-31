@@ -87,19 +87,28 @@ describe("the matchup's side of the table", () => {
   const duel = {
     kind: "today",
     rows: [
-      row("C-0", "C", "active", his(WEMBY, "Victor Wembanyama", game("live", { clock: "Q3 4:12", fpts: 28 })), his(JOKIC, "Nikola Jokić", game("scheduled"))),
+      row("C-0", "C", "active", his(WEMBY, "Victor Wembanyama", game("live", { clock: "Q3 4:12", fpts: 28 }), { finishFpts: 44.5 }), his(JOKIC, "Nikola Jokić", game("scheduled"))),
       row("opp-9", "UT", "active", null, his(9, "Paolo Banchero", game("final", { fpts: 12 }))),
       row("BE-0", "BE", "bench", his(DANIELS, "Dyson Daniels", null), null),
       row("opp-8", "BE", "bench", null, his(8, "Alex Sarr", game("scheduled", { out: true }), { fpts: null })),
     ],
   } as unknown as DuelDay;
   const grid = gridOf([wemby("live"), null, daniels, poeltl]);
-  const yours = yourSpots(grid, 0);
+  const yours = yourSpots(grid, 0, duel);
   const theirs = sideSpots(duel, "opp", "2026-11-10");
 
-  test("before his game a player has a projection to show, and none once it is on", () => {
-    expect(yours.map((s) => s.finish)).toEqual([null, null, 30, 30]);
+  test("what a game that is on is heading for comes from the matchup; before it, it is the projection, and after it nothing", () => {
+    expect(yours.map((s) => s.finish)).toEqual([44.5, null, 30, 30]);
     expect(theirs.map((s) => s.finish)).toEqual([30, null, null, null]);
+    expect(yourSpots(grid, 0)[0]!.finish).toBeNull();
+  });
+
+  test("who is on the court is marked on both sides", () => {
+    const wembys = wemby("live");
+    const on = gridOf([{ ...wembys, cell: { ...wembys.cell, onCourt: true } } as Seat, null, daniels, poeltl]);
+    expect(yourSpots(on, 0, duel).map((s) => s.onCourt)).toEqual([true, false, false, false]);
+    const banchero = { ...duel, rows: [row("UT-0", "UT", "active", null, his(9, "Paolo Banchero", game("live", { fpts: 12, onCourt: true }))), ...duel.rows] } as DuelDay;
+    expect(sideSpots(banchero, "opp", "2026-11-10").map((s) => s.onCourt)).toEqual([true, false, false, false, false]);
   });
 
   test("your rows stay as they are, and a spot only they have comes after its kind", () => {
