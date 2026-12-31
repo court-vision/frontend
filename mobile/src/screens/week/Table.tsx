@@ -25,6 +25,8 @@ const SHIFT = CHIP + IN;
 const [NAME, LINE] = [80, 97];
 /** How high a name is, and the line below it. */
 const [NAMED, BELOW] = [17, 14];
+/** The dot on the portrait of who is on the court, with the ring that cuts it out. */
+const COURT = 12;
 /** The ground under a score goes on beside it, over what it passes. */
 const ROOM = 30;
 
@@ -66,7 +68,7 @@ export function Game({ spot, ground, size = 11, right }: { spot: Spot; ground: G
   );
 }
 
-/** In the matchup it says what he is expected to score, or whom he plays, and the game's clock or its start. */
+/** In the matchup it says what he is heading for, and the game's clock or its start. */
 function Heading({ spot, ground, right }: { spot: Spot; ground: Ground; right?: boolean }) {
   const { at, opp } = spotSay(spot, useGameTime());
   const loud = spot.state === "live" ? ground.live : spot.state === "out" ? ground.out : null;
@@ -89,7 +91,7 @@ export function useSpotLabel() {
     if (!p) return `${spot.slot}, empty`;
     const { opp, at } = spotSay(spot, gameTime);
     const did = !played(spot) || !line ? null : box.phone.length ? box.phone.map((col) => `${col.label} ${col.get(line)}${col.under ? `, ${col.under.label} ${col.under.get(line)}` : ""}`).join(", ") : box.grid.find((col) => col.words)?.get(line);
-    return [spot.slot, p.name, spot.doubt, [opp, at].filter(Boolean).join(" "), points != null && `${pts(points)} ${spot.state === "upcoming" ? "projected" : "points"}`, spot.state === "live" && finish != null && `${pts(finish)} projected`, did, spot.leaving && "drop not sent yet", ...more].filter(Boolean).join(", ");
+    return [spot.slot, p.name, spot.doubt, [opp, at].filter(Boolean).join(" "), spot.onCourt && "on the court", points != null && `${pts(points)} ${spot.state === "upcoming" ? "projected" : "points"}`, spot.state === "live" && finish != null && `${pts(finish)} projected`, did, spot.leaving && "drop not sent yet", ...more].filter(Boolean).join(", ");
   };
 }
 
@@ -135,7 +137,10 @@ function Who({ spot, ground, k, right, mark }: { spot: Spot; ground: Ground; k: 
   return (
     <View style={{ flexDirection: way, alignItems: "center", paddingLeft: right ? 0 : IN, paddingRight: right ? IN : 0 }}>
       <Slot soft={soft} on={spot.staged} ground={ground}>{spot.slot}</Slot>
-      {p ? <Bust id={p.nbaId} name={p.name} width={FACE * k} height={ROW - 4} faded={idle(spot)} /> : <View style={{ width: FACE * k }} />}
+      <View style={{ width: FACE * k }}>
+        {p ? <Bust id={p.nbaId} name={p.name} width={FACE * k} height={ROW - 4} faded={idle(spot)} /> : null}
+        {spot.onCourt ? <View style={{ position: "absolute", bottom: 1, [right ? "left" : "right"]: -1, width: COURT, height: COURT, borderRadius: COURT / 2, borderWidth: 2, borderColor: ground.bg, backgroundColor: ground.live }} /> : null}
+      </View>
       <View style={{ width: NAME * k, height: NAMED, marginHorizontal: 1, marginBottom: p ? BELOW : 0, flexDirection: way, alignItems: "center", gap: 4 }}>
         <T size={13.5} face="semi" lines={1} grows={1.05} fits={0.8} style={{ flexShrink: 1, letterSpacing: -0.3, color: !p || idle(spot) ? ground.ink2 : ground.ink }}>{p ? p.short : soft ? "Empty" : "Open spot"}</T>
         {mark}
@@ -144,7 +149,7 @@ function Who({ spot, ground, k, right, mark }: { spot: Spot; ground: Ground; k: 
   );
 }
 
-/** Under his name: whom he plays and how that stands beside his stats, and in the `middle` what he is expected to score. */
+/** Under his name: whom he plays and how that stands beside his stats, and in the `middle` what he is heading for. */
 function Under({ spot, ground, k, right, middle }: { spot: Spot | null; ground: Ground; k: number; right?: boolean; middle?: boolean }) {
   const { box } = useSport();
   if (!spot?.player) return null;

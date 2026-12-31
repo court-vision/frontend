@@ -32,8 +32,10 @@ export interface Spot {
   line: StatLine | null;
   /** His points, or the projection before his game. */
   points: number | null;
-  /** What he is expected to end his game with. The answer says it before the game, and not yet while it is on. */
+  /** What he is expected to have once his game is over, until it is. */
   finish: number | null;
+  /** He is on the court, as of the last read of his game. */
+  onCourt: boolean;
   /** "DTD", on a day still to play. */
   doubt: string | null;
   /** He sits there by a change that isn't sent yet. */
@@ -42,7 +44,7 @@ export interface Spot {
   leaving: boolean;
 }
 
-const EMPTY = { player: null, state: "none", opp: null, at: null, date: null, line: null, points: null, finish: null, doubt: null, staged: false, leaving: false } as const;
+const EMPTY = { player: null, state: "none", opp: null, at: null, date: null, line: null, points: null, finish: null, onCourt: false, doubt: null, staged: false, leaving: false } as const;
 
 /** "@ LAL" → "@LAL"; "vs CLE" stays: with no room for a column of its own, a home game has to say so. */
 const against = (opp: string | null | undefined) => opp?.replace(/^@\s+/, "@") ?? null;
@@ -72,16 +74,19 @@ function ofSeat({ key, slot, group }: SlotRowDef, seat: Seat | null, past: boole
     line: cell.line ?? null,
     points: cell.value,
     finish: cell.state === "upcoming" ? cell.value : null,
+    onCourt: cell.onCourt ?? false,
     doubt: doubtOf(p.injury, past),
     staged: staged || incoming || !!shifted,
     leaving: !!outgoing || !!dropped,
   };
 }
 
-/** Your lineup of a day, spot by spot. */
-export function yourSpots({ days, lineups }: Pick<WeekGrid, "days" | "lineups">, day: number): Spot[] {
+/** Your lineup of a day, spot by spot. Only the day's matchup, `duel`, knows what a game that is on is heading for. */
+export function yourSpots({ days, lineups }: Pick<WeekGrid, "days" | "lineups">, day: number, duel?: DuelDay | null): Spot[] {
   const past = days[day]?.kind === "past";
-  return named(lineups.slots.map((def, i) => ofSeat(def, lineups.seats[day]?.[i] ?? null, past, days[day]?.date ?? null)));
+  const heading = new Map(duel?.rows.map((r) => [r.you?.id, r.you?.finishFpts]));
+  const spots = lineups.slots.map((def, i) => ofSeat(def, lineups.seats[day]?.[i] ?? null, past, days[day]?.date ?? null));
+  return named(spots.map((s) => ({ ...s, finish: heading.get(s.player?.id) ?? s.finish })));
 }
 
 function ofFighter(row: DuelDay["rows"][number], p: Fighter | null, past: boolean, date: string | null): Bare {
@@ -99,7 +104,8 @@ function ofFighter(row: DuelDay["rows"][number], p: Fighter | null, past: boolea
     date: p.game?.date ?? date,
     line: p.game?.line ?? null,
     points: p.fpts,
-    finish: state === "upcoming" ? p.fpts : null,
+    finish: state === "upcoming" ? p.fpts : (p.finishFpts ?? null),
+    onCourt: p.game?.onCourt ?? false,
     doubt: doubtOf(p.injury, past),
     staged: p.staged || p.incoming || p.shifted,
     leaving: p.outgoing,

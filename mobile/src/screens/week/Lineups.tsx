@@ -71,13 +71,13 @@ export function Lineups({ model, desk, grid, day, width, word, seam, peek, scrol
   const [over, setOver] = useState<string | null>(null);
   const [going, setGoing] = useState<Going | null>(null);
 
-  const spots = useMemo(() => yourSpots(grid, day), [grid, day]);
+  const spots = useMemo(() => yourSpots(grid, day, duel), [grid, day, duel]);
   const theirs = useMemo(() => (duel ? sideSpots(duel, "opp", grid.days[day]?.date ?? null) : []), [duel, grid.days, day]);
   const trades = useMemo(() => (held ? tradesOf(desk, grid, day, held.player) : null), [held, desk, grid, day]);
   const onto = over != null ? trades?.get(over) : undefined;
   const shown: Shown | null = onto ? { day, from: onto.from, to: onto.to } : going?.day === day && going.on === samePlace(desk.choices.staged[day]) ? going : null;
   const [from, to] = [shown?.from, shown?.to];
-  const drawn = useMemo(() => (from && to ? yourSpots(withTrade(grid, day, from, to), day) : spots), [from, to, grid, day, spots]);
+  const drawn = useMemo(() => (from && to ? yourSpots(withTrade(grid, day, from, to), day, duel) : spots), [from, to, grid, day, duel, spots]);
   const rows = useMemo(() => versus(drawn, theirs), [drawn, theirs]);
   const active = starters(rows);
 
