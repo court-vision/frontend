@@ -1,5 +1,4 @@
 /** Basketball: a lineup a day, and a box score every player shares. */
-import { SPORT_TABLES } from "@cv/core/lib/generated/sports";
 import { teamLogoUrl } from "@cv/core/lib/nbaTeams";
 import { monthDay } from "@cv/core/lib/calendar-day";
 import { sportFrom, type StatColumn } from "@cv/core/lib/sports/base";
@@ -19,7 +18,7 @@ const COLUMNS = {
 
 const columns = (...keys: Array<keyof typeof COLUMNS>): StatColumn[] => keys.map((key) => ({ key, ...COLUMNS[key] }));
 
-export const NBA = sportFrom(SPORT_TABLES.nba, {
+export const NBA = sportFrom("nba", {
   words: {
     now: "Tonight",
     during: "tonight",

@@ -126,7 +126,7 @@ function HomeDesk({ model }: { model: HomeModel }) {
     () => ({
       week: (t, from) => {
         pick(t.team_id);
-        zoomTo(from, () => router.push(deskHref(WEEK_DESK, demo && t.sport)));
+        zoomTo(from, () => router.push(deskHref(WEEK_DESK, demo && sportOf(t.sport).key)));
       },
       stage: kept
         ? null
@@ -134,7 +134,7 @@ function HomeDesk({ model }: { model: HomeModel }) {
             pick(t.team_id);
             // Handed to the Week desk, which stages its own row for it. Home itself sends nothing anywhere.
             useWeekStage.getState().put(demo ? null : t.team_id, { id: item.action.id, kind: item.action.kind, title: item.action.title });
-            zoomTo(from, () => router.push(deskHref(WEEK_DESK, demo && t.sport)));
+            zoomTo(from, () => router.push(deskHref(WEEK_DESK, demo && sportOf(t.sport).key)));
           },
       dime: (t, from, conversationId) => {
         pick(t.team_id);

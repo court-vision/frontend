@@ -4,7 +4,7 @@ import { viewsFor } from "@/components/week/Chrome";
 import type { StatLine } from "@cv/core/types/week-desk";
 import { statLabel } from "@cv/core/lib/category-format";
 import { demoSport } from "@cv/core/lib/demo-team";
-import { SPORT_TABLES, type SportKey } from "@cv/core/lib/generated/sports";
+import { SPORT_TABLES } from "@cv/core/lib/generated/sports";
 import { isOpen, leagueTag, notYet, OPEN_SPORTS, openSports, SPORT_NAMES, sportOf, SPORTS, wordsOf } from "@cv/core/lib/sports";
 import { sayLine } from "@cv/core/lib/sports/nfl";
 
@@ -17,8 +17,11 @@ describe("a league's sport", () => {
     expect(sportOf("nfl")).toBe(nfl);
   });
 
-  test("every sport of the server's table has a look, under its own key", () => {
-    for (const key of Object.keys(SPORT_TABLES) as SportKey[]) expect(SPORTS[key].key).toBe(key);
+  test("every sport with a look stands under its own key, on the server's table of it", () => {
+    for (const [key, sport] of Object.entries(SPORTS)) {
+      expect(sport.key as string).toBe(key);
+      expect(SPORT_TABLES[sport.key]).toMatchObject({ key: sport.key, name: sport.name, league: sport.league });
+    }
   });
 
   test("a team is tagged by its league, but for basketball", () => {
