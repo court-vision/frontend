@@ -1,3 +1,4 @@
+import { monthDay } from "@cv/core/lib/scout";
 import type { PlayerStatusData } from "@cv/core/types/player";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -26,4 +27,17 @@ export function formatReportAge(
   // Read the parts directly: new Date("2026-04-12") is UTC midnight, the 11th in the US.
   // The year stays in: last September's report must not read as this September's.
   return `${MONTHS[month - 1]} ${day}, ${year}`;
+}
+
+/**
+ * When a hurt player is expected back, for the line beside his status: "back about Mar 2". Null when nobody says.
+ *
+ * The day is ESPN's estimate. It gives a player who is done for the year a day next fall, so any day after the
+ * regular season's last reads "not back this season". `short` is for a phone's narrow column, right after the flag:
+ * "OUT to Mar 2", "OUT for year".
+ */
+export function returnText(day: string | null | undefined, seasonEnd: string, short = false): string | null {
+  if (!day) return null;
+  if (day > seasonEnd) return short ? "for year" : "not back this season";
+  return `${short ? "to" : "back about"} ${monthDay(day)}`;
 }
