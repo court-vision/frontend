@@ -4,7 +4,7 @@ import { TIER_LABEL, scoreParts } from "@cv/core/desks/home/say";
 import { COVER_WORD, rowHead, stageable, tapeOf, tiersOf, todayOf, type Tier } from "@cv/core/lib/home";
 import { moveDiff, rosterOf, type MoveGame, type MoveRow } from "@cv/core/lib/home-moves";
 import { localClockAhead } from "@cv/core/lib/local-time";
-import { lastNames, shortNames } from "@cv/core/lib/scout";
+import { listNames, printedName, type PrintedName } from "@cv/core/lib/names";
 import { sportOf, type SportWords } from "@cv/core/lib/sports";
 import type { OverviewItem, TeamOverview, TeamsOverviewData } from "@cv/core/types/team-overview";
 
@@ -62,12 +62,6 @@ export function noBandSay(team: TeamOverview): { say: string; detail: string | n
 
 // ---- what there is to do on a team
 
-/** A player as a list of the app names him: "K. Irving", and where that has no room "Irving". */
-export interface Named {
-  name: string;
-  last: string;
-}
-
 /** A move as one row: the spot, who is in it and why he shouldn't be, and what to do about it. */
 export interface Need {
   key: string;
@@ -76,13 +70,13 @@ export interface Need {
   /** The spot is off the starting lineup: the bench, IR. */
   soft: boolean;
   /** Who goes out, is dropped or changes place; null for a spot with nobody in it. */
-  who: (Named & { nbaId: number | null }) | null;
+  who: (PrintedName & { nbaId: number | null }) | null;
   /** Said of him first, and louder: "Out", "Questionable". */
   flag: { say: string; bad: boolean } | null;
   /** Then his game: "vs PHI 10:00P", "No game today". */
   rest: string;
   /** "Start" and "D. Clingan"; "Move to IR", which needs no name. */
-  act: { say: string; who: Named | null };
+  act: { say: string; who: PrintedName | null };
   /** All of it, for a screen reader. */
   words: string;
   /** Week can have it ready. One it can't is only looked at there. */
@@ -116,20 +110,19 @@ const VERB: Record<OverviewItem["action"]["kind"], string> = { start: "Start", s
 const SOFT = new Set(["BE", "IR"]);
 
 /** Everybody the team's rows can name, each told from the others. */
-function namesOf(team: TeamOverview): ReadonlyMap<number, Named> {
+function namesOf(team: TeamOverview): ReadonlyMap<number, PrintedName> {
   const all = new Map<number, string>();
   for (const [id, seat] of rosterOf(team)) if (seat.name) all.set(id, seat.name);
   for (const { action } of team.items) for (const p of [action.player, action.counterpart]) if (p) all.set(p.player_id, p.name);
-  const whole = [...all.values()];
-  const [short, last] = [shortNames(whole), lastNames(whole)];
-  return new Map([...all.keys()].map((id, i) => [id, { name: short[i]!, last: last[i]! }]));
+  const names = listNames([...all.values()]);
+  return new Map([...all.keys()].map((id, i) => [id, names[i]!]));
 }
 
-function needOf(item: OverviewItem, team: TeamOverview, names: ReadonlyMap<number, Named>, games: Map<string, MoveGame> | null, gameTime: GameTime): Need {
+function needOf(item: OverviewItem, team: TeamOverview, names: ReadonlyMap<number, PrintedName>, games: Map<string, MoveGame> | null, gameTime: GameTime): Need {
   const { action, standing, covered_by } = item;
   const { rows } = moveDiff(action, team, games);
   const { words } = sportOf(team.sport);
-  const nameOf = (id: number, whole: string) => names.get(id) ?? { name: whole, last: whole };
+  const nameOf = (id: number, whole: string) => names.get(id) ?? printedName(whole);
   const comes = rows.find((r) => r.tone === "in") ?? null;
   const row = subjectOf(rows, action);
   const who = nameOf(action.player.player_id, action.player.name);
@@ -139,7 +132,7 @@ function needOf(item: OverviewItem, team: TeamOverview, names: ReadonlyMap<numbe
   const slot = row?.from ?? (row ? null : comes?.to) ?? (action.kind === "ir_out" ? "IR" : "BE");
   const flag = flagSay(row?.flag ?? null);
   const said = (r: MoveRow | null) => (r ? gameSay(r, words, team.nba_date, gameTime) : "");
-  const rest = action.blocked_reason === "roster_full" ? "The roster is full" : row ? said(row) : [who.name, said(comes)].filter(Boolean).join(" ");
+  const rest = action.blocked_reason === "roster_full" ? "The roster is full" : row ? said(row) : [who.short, said(comes)].filter(Boolean).join(" ");
   const also = action.kind === "add_drop" && action.counterpart ? `, drop ${action.counterpart.name}` : "";
   return {
     key: action.id,
@@ -150,7 +143,7 @@ function needOf(item: OverviewItem, team: TeamOverview, names: ReadonlyMap<numbe
     flag,
     rest,
     act: { say: verb, who: onIr ? null : who },
-    words: [row?.name ?? "Empty spot", flag?.say, rest, `${verb}${onIr ? "" : ` ${who.name}`}${also}`].filter(Boolean).join(", "),
+    words: [row?.name ?? "Empty spot", flag?.say, rest, `${verb}${onIr ? "" : ` ${who.short}`}${also}`].filter(Boolean).join(", "),
     ready,
     by: standing === "covered" ? (covered_by ? COVER_WORD[covered_by].replace(/^The /, "") : "Automatic") : null,
   };

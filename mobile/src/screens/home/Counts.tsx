@@ -1,4 +1,4 @@
-import { Pressable, View } from "react-native";
+import { Pressable, View, useWindowDimensions } from "react-native";
 import { quietSay, type Count } from "@cv/core/desks/home/bands";
 import type { Tier } from "@cv/core/lib/home";
 import type { TeamsOverviewData } from "@cv/core/types/team-overview";
@@ -20,6 +20,7 @@ interface CountsProps {
 /** Over all the teams: how much there is to do, most severe first, or that there is nothing. */
 export function Counts({ data, counts, now, tz, open, onOpen }: CountsProps) {
   const { page } = useGrounds();
+  const { width } = useWindowDimensions();
   const covers = counts.some((t) => t.tier === "covered");
   const strip = { minHeight: 50, flexDirection: "row", marginTop: 6, marginBottom: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: page.line } as const;
   const door = { accessibilityRole: "button", accessibilityState: { expanded: open }, accessibilityHint: open ? "Hides those moves" : "Shows those moves", onPress: onOpen } as const;
@@ -37,8 +38,8 @@ export function Counts({ data, counts, now, tz, open, onOpen }: CountsProps) {
       </Pressable>
     );
   }
-  // Five of them have no room for a word beside the number
-  const over = counts.length > 4;
+  // Five of them have no room for a word beside the number, and on a small phone four don't
+  const over = width / counts.length < 90;
   return (
     <View style={strip}>
       {counts.map(({ tier, n, label, sub }, i) => {
