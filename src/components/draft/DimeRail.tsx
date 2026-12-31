@@ -6,14 +6,14 @@ import Link from "next/link";
 import { toast } from "sonner";
 import type { ComposerHandle } from "@/components/ai/Composer";
 import dk from "@/components/desk/desk.module.css";
-import { ACCOUNT_DESK, AI_DESK } from "@/components/desk/routes";
-import { aiMessage } from "@/hooks/useAi";
-import { useAskDimeDraft, useDimeDraftQuery, useSetDimeDraftSeat } from "@/hooks/useDimeDraft";
-import { draftKeys } from "@/hooks/useDrafts";
-import { useLatestCallback } from "@/hooks/useLatestCallback";
+import { ACCOUNT_DESK, AI_DESK } from "@cv/core/desks/desk/routes";
+import { aiMessage } from "@cv/core/hooks/useAi";
+import { useAskDimeDraft, useDimeDraftQuery, useSetDimeDraftSeat } from "@cv/core/hooks/useDimeDraft";
+import { draftKeys } from "@cv/core/hooks/useDrafts";
+import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import { usePhone } from "@/hooks/usePhone";
-import { toApiError } from "@/lib/api-error";
-import { prose } from "@/lib/ai-prose";
+import { toApiError } from "@cv/core/lib/api-error";
+import { prose } from "@cv/core/lib/ai-prose";
 import {
   askWhy,
   dimePickFor,
@@ -28,11 +28,11 @@ import {
   seatPicks,
   seatReason,
   type DimePick,
-} from "@/lib/draft-dime";
-import type { DimeDraftNote, DimeDraftNoteKind, DimeDraftRoom, DraftSession } from "@/types/draft";
+} from "@cv/core/lib/draft-dime";
+import type { DimeDraftNote, DimeDraftNoteKind, DimeDraftRoom, DraftSession } from "@cv/core/types/draft";
 import { DimeChat } from "./DimeChat";
-import { shortName } from "./format";
-import type { RoomModel } from "./model";
+import { shortName } from "@cv/core/desks/draft/format";
+import type { RoomModel } from "@cv/core/desks/draft/model";
 import s from "./draft.module.css";
 
 const AUTOMATION_SETTINGS = `${ACCOUNT_DESK}?v=automation`;

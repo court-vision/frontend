@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ErrorEvent } from "@sentry/nextjs";
-import { ApiError } from "../api-error";
+import { ApiError } from "@cv/core/lib/api-error";
 import {
   backdate,
   clientReportingEnabled,

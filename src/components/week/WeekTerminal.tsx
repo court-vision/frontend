@@ -4,11 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { userMessage } from "@/lib/api-error";
-import { etInstant } from "@/lib/local-time";
-import type { LineupState } from "@/types/lineup-editor";
-import { sendBlock } from "@/lib/send-block";
-import type { StreamerPlayer } from "@/types/streamer";
+import { userMessage } from "@cv/core/lib/api-error";
+import { etInstant } from "@cv/core/lib/local-time";
+import type { LineupState } from "@cv/core/types/lineup-editor";
+import { sendBlock } from "@cv/core/lib/send-block";
+import type { StreamerPlayer } from "@cv/core/types/streamer";
 import type {
   GridCell,
   LineupMode,
@@ -20,34 +20,35 @@ import type {
   WeekDay,
   WeekDeskData,
   WeekMarketAsk,
-} from "@/types/week-desk";
-import { addCopy, addOf, madeNow, moveOnto, movesBySlot, movesOf, openGrid, rowOf, spotsOf, weekRoster, withTrade, type Pick } from "@/lib/week-desk";
-import { nothingStaged, type DeskView } from "@/lib/week-desk-link";
-import type { WeekKind } from "@/lib/season-weeks";
-import { oneDayTarget } from "@/lib/market";
-import { pickupViews } from "@/lib/pickups";
-import { eventLine, laneReason } from "@/lib/lanes";
-import type { LaneNotify } from "@/types/stream-lane";
+} from "@cv/core/types/week-desk";
+import { addCopy, addOf, madeNow, moveOnto, movesBySlot, movesOf, openGrid, rowOf, spotsOf, weekRoster, withTrade, type Pick } from "@cv/core/lib/week-desk";
+import { nothingStaged, type DeskView } from "@cv/core/lib/week-desk-link";
+import type { WeekKind } from "@cv/core/lib/season-weeks";
+import { oneDayTarget } from "@cv/core/lib/market";
+import { pickupViews } from "@cv/core/lib/pickups";
+import { eventLine, laneReason } from "@cv/core/lib/lanes";
+import type { LaneNotify } from "@cv/core/types/stream-lane";
 import { LaneSheet } from "./LaneSheet";
 import type { LaneRowModel } from "./LaneRow";
-import { boardMismatch, rowButton, sortActions, streamersHint } from "@/lib/daily-actions";
+import { boardMismatch, rowButton, sortActions, streamersHint } from "@cv/core/lib/daily-actions";
 import { AheadTape, Bar, EmptyState, LoadingGrid, PastTape, StatusLine, Tape, Toolbar, viewsFor, type WeekView } from "./Chrome";
 import { MatchupView, type MatchupScope } from "./MatchupView";
 import { MarketPane, marketSummary, type MarketMode } from "./Market";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { Tray, type TrayDay } from "./Tray";
+import type { TrayDay } from "@cv/core/desks/week/tray";
+import { Tray } from "./Tray";
 import { TodayStrip, type TodayRow } from "./TodayStrip";
-import { deskHref, HOME_DESK, WEEK_DESK } from "@/components/desk/routes";
+import { deskHref, HOME_DESK, WEEK_DESK } from "@cv/core/desks/desk/routes";
 import { SignedOut } from "@/components/guest/SignedOut";
-import { afterSend, arrivalOf, leavesTrip, type BroughtMove } from "@/lib/week-trip";
-import { useWeekStage } from "@/stores/useWeekStage";
-import { NOW_DAY, sendTray, type Made } from "./tray-send";
-import { useWeekMarket } from "./useWeekDesk";
-import { usePlayerLines } from "./usePlayerLines";
-import { useStatWindow } from "./useStatWindow";
+import { afterSend, arrivalOf, leavesTrip, type BroughtMove } from "@cv/core/lib/week-trip";
+import { useWeekStage } from "@cv/core/stores/useWeekStage";
+import { NOW_DAY, sendTray, type Made } from "@cv/core/desks/week/tray-send";
+import { useWeekMarket } from "@cv/core/desks/week/useWeekDesk";
+import { usePlayerLines } from "@/components/week/usePlayerLines";
+import { useStatWindow } from "@cv/core/desks/week/useStatWindow";
 import { EdgeTick } from "./EdgeTick";
 import { PlayerStats } from "./PlayerStats";
-import { opponentAsPlayer, type StatsKind } from "@/lib/player-stats";
+import { opponentAsPlayer, type StatsKind } from "@cv/core/lib/player-stats";
 import { tickOf, type TapeBox } from "./TickBox";
 import { keyStaysIn } from "./tape-box";
 import { MoveMenu, ReplaceMenu, type MoveTarget, type ReplaceOption } from "./Menus";
@@ -55,17 +56,17 @@ import { WeekGrid, type Cursor, type DragApi, type DropTarget } from "./WeekGrid
 import { DailyGrid, type SeatDragApi } from "./DailyGrid";
 import { PhoneDays } from "./PhoneDays";
 import type { TerminalData } from "./WeekPage";
-import { monthDay, shortName, signed, whenTime } from "./format";
+import { monthDay, shortName, signed, whenTime } from "@cv/core/desks/week/format";
 import { shellDays } from "@/lib/terminal";
 import { onTerminalDrop, useTerminal, useTerminalPage, type PageContext } from "@/components/desk/useTerminal";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
-import { useLatestCallback } from "@/hooks/useLatestCallback";
-import { useViewerZone } from "@/hooks/useViewerZone";
+import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
+import { useViewerZone } from "@cv/core/hooks/useViewerZone";
 import { usePhone } from "@/hooks/usePhone";
-import { SportProvider } from "@/components/desk/useSport";
-import { sportOf, type Coverage } from "@/lib/sports";
+import { SportProvider } from "@cv/core/desks/desk/useSport";
+import { sportOf, type Coverage } from "@cv/core/lib/sports";
 
 const NO_BOARDS: Array<LineupState | null> = [];
 const NO_AGENTS: StreamerPlayer[] = [];

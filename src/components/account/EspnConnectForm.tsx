@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { ESPN_COOKIE_BOOKMARKLET, decodeSwid, parseCookieString, type EspnCookies } from "@/lib/espn-cookies";
-import { userMessage } from "@/lib/api-error";
+import { ESPN_COOKIE_BOOKMARKLET, decodeSwid, parseCookieString, type EspnCookies } from "@cv/core/lib/espn-cookies";
+import { userMessage } from "@cv/core/lib/api-error";
 import { usePhone } from "@/hooks/usePhone";
-import type { ConnectResult } from "./model";
+import type { ConnectResult } from "@cv/core/desks/account/model";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
 

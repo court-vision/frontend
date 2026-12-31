@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { begun, currentWeek, opens, standing, unrecordedWeeks, weekChoices, weekResult } from "../season-weeks";
-import type { PastWeek, UpcomingWeek, WeekFinal } from "../../types/matchup";
+import { begun, currentWeek, opens, standing, unrecordedWeeks, weekChoices, weekResult } from "@cv/core/lib/season-weeks";
+import type { PastWeek, UpcomingWeek, WeekFinal } from "@cv/core/types/matchup";
 
 const FINAL: WeekFinal = {
   your_team_name: "Paint Beasts", opponent_team_name: "Splash Dept.", your_score: 104, opponent_score: 107.5,

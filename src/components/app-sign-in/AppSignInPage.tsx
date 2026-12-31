@@ -4,10 +4,10 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { AuthFrame } from "@/components/auth/AuthFrame";
-import { useAllowApp } from "@/hooks/useAppSignIn";
+import { useAllowApp } from "@cv/core/hooks/useAppSignIn";
 import { useSignOut } from "@/hooks/useSignOut";
-import { userMessage } from "@/lib/api-error";
-import { appSignInPath, type AppSignInAsked } from "@/lib/app-sign-in";
+import { userMessage } from "@cv/core/lib/api-error";
+import { appSignInPath, type AppSignInAsked } from "@cv/core/lib/app-sign-in";
 import { AppSignInCard, type AppSignInView } from "./AppSignInCard";
 
 /**

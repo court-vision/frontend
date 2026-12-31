@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { leagueRankingsPlaceholder, rankingsKeys } from "@/hooks/useRankings";
-import type { RankingsMeta, RankingsResult, RankingsWindow } from "@/types/rankings";
-import { normalizeParams } from "../rankings-params";
+import { leagueRankingsPlaceholder, rankingsKeys } from "@cv/core/hooks/useRankings";
+import type { RankingsMeta, RankingsResult, RankingsWindow } from "@cv/core/types/rankings";
+import { normalizeParams } from "@cv/core/lib/rankings-params";
 
 // The hook's query, with a fetch that answers team 1 at once and leaves every
 // other request in flight, so what shows meanwhile can be read.

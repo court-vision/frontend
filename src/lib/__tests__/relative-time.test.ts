@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { formatRelativeTime } from "../relative-time";
+import { formatRelativeTime } from "@cv/core/lib/relative-time";
 
 const NOW = 1_700_000_000_000;
 

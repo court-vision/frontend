@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ACCOUNT_DESK } from "./routes";
+import { ACCOUNT_DESK } from "@cv/core/desks/desk/routes";
 import dk from "./desk.module.css";
 
 

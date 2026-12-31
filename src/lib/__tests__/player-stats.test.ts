@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { opponentAsPlayer, weekSummary } from "../player-stats";
-import type { DayGame, SourcePlayer, WeekDay } from "@/types/week-desk";
+import { opponentAsPlayer, weekSummary } from "@cv/core/lib/player-stats";
+import type { DayGame, SourcePlayer, WeekDay } from "@cv/core/types/week-desk";
 
 const days: WeekDay[] = ["Mon", "Tue", "Wed", "Thu", "Fri"].map((dow, index) => ({
   index,

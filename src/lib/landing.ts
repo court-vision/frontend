@@ -1,4 +1,4 @@
-import { DEFAULT_DARK, DEFAULT_LIGHT, themeScheme, type DeskThemeId } from "@/components/desk/themes";
+import { DEFAULT_DARK, DEFAULT_LIGHT, themeScheme, type DeskThemeId } from "@cv/core/desks/desk/themes";
 
 /**
  * The landing page's desks, each shown the way it looks: a tab per desk and a

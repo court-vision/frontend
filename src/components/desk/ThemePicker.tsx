@@ -3,7 +3,7 @@
 import * as Popover from "@radix-ui/react-popover";
 import { Check, Palette } from "lucide-react";
 import { useDeskPortal } from "./DeskFrame";
-import { DESK_THEMES } from "./themes";
+import { DESK_THEMES } from "@cv/core/desks/desk/themes";
 import { useDeskTheme } from "./useDeskTheme";
 import dk from "./desk.module.css";
 

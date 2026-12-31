@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { DEMO_DAYS, DEMO_STREAMERS, DEMO_TODAY } from "../week-demo";
-import { DEFAULT_FILTERS, byStat, joinBreakouts, marketCols, matchesFilters, oneDayTarget, seasonOf } from "../market";
-import type { BreakoutCandidateResp } from "../../types/breakout";
-import type { PlayerLine } from "../../types/player-lines";
+import { DEMO_DAYS, DEMO_STREAMERS, DEMO_TODAY } from "@cv/core/lib/week-demo";
+import { DEFAULT_FILTERS, byStat, joinBreakouts, marketCols, matchesFilters, oneDayTarget, seasonOf } from "@cv/core/lib/market";
+import type { BreakoutCandidateResp } from "@cv/core/types/breakout";
+import type { PlayerLine } from "@cv/core/types/player-lines";
 
 /** A breakout candidate, for the fields the join reads. */
 const breakout = (player_id: number, nba_player_id: number, name: string) =>

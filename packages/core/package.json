@@ -1,0 +1,16 @@
+{
+  "name": "@cv/core",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    "./*.mjs": "./src/*.mjs",
+    "./*.json": "./src/*.json",
+    "./*": ["./src/*.ts", "./src/*.tsx"]
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "*",
+    "react": "*",
+    "zod": "*",
+    "zustand": "*"
+  }
+}

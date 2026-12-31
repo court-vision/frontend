@@ -28,19 +28,19 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { usePlayerSearchQuery } from "@/hooks/useScout";
+import { useDebouncedValue } from "@cv/core/hooks/useDebouncedValue";
+import { usePlayerSearchQuery } from "@cv/core/hooks/useScout";
 import { useSignOut } from "@/hooks/useSignOut";
-import { useTeamsQuery } from "@/hooks/useTeams";
-import { leagueName, teamName, teamTag } from "@/lib/account";
-import { demoSport } from "@/lib/demo-team";
+import { useTeamsQuery } from "@cv/core/hooks/useTeams";
+import { leagueName, teamName, teamTag } from "@cv/core/lib/account";
+import { demoSport } from "@cv/core/lib/demo-team";
 import { groupMatches, type PaletteGroup } from "@/lib/palette";
-import { directoryMatches, focusToSearch, LENSES, matchTeams, type Lens } from "@/lib/scout";
-import { useUIStore } from "@/stores/useUIStore";
+import { directoryMatches, focusToSearch, LENSES, matchTeams, type Lens } from "@cv/core/lib/scout";
+import { useUIStore } from "@cv/core/stores/useUIStore";
 import { Headshot } from "./Headshot";
 import { TeamLogo } from "./TeamLogo";
-import { ACCOUNT_DESK, ALL_DESKS, deskHref, isDeskDemo, SCOUT_DESK, WEEK_DESK, type DeskId } from "./routes";
-import { DESK_THEMES, themePair } from "./themes";
+import { ACCOUNT_DESK, ALL_DESKS, deskHref, isDeskDemo, SCOUT_DESK, WEEK_DESK, type DeskId } from "@cv/core/desks/desk/routes";
+import { DESK_THEMES, themePair } from "@cv/core/desks/desk/themes";
 import { useDeskTheme } from "./useDeskTheme";
 import { usePalette, type PaletteCommand } from "./usePalette";
 import dk from "./desk.module.css";

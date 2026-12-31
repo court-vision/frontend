@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { alertKinds } from "../alert-channels";
+import { alertKinds } from "@cv/core/lib/alert-channels";
 import {
   AUTOMATION_FIELDS,
   NOTIFICATION_FIELDS,
@@ -40,10 +40,10 @@ import {
   writeSummary,
   yahooReturn,
   type Capabilities,
-} from "../account";
-import type { EspnAccountTeam, ProviderConnection } from "@/types/connections";
-import type { NotificationPreference, NotificationTeamPreference } from "@/types/notifications";
-import type { LeagueSummary, TeamResponseData } from "@/types/team";
+} from "@cv/core/lib/account";
+import type { EspnAccountTeam, ProviderConnection } from "@cv/core/types/connections";
+import type { NotificationPreference, NotificationTeamPreference } from "@cv/core/types/notifications";
+import type { LeagueSummary, TeamResponseData } from "@cv/core/types/team";
 
 const NOW = Date.parse("2026-10-09T12:00:00Z");
 

@@ -4,11 +4,11 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { GUEST_LEAGUE_PRIVATE, GUEST_TEAM_NOT_FOUND, toApiError, userMessage } from "@/lib/api-error";
-import { readEspnLink } from "@/lib/espn-link";
-import { lookAtLeague, startGuest } from "@/lib/generated/calls";
-import { beGuest } from "@/lib/guest";
-import type { GuestLeague } from "@/types/generated/api";
+import { GUEST_LEAGUE_PRIVATE, GUEST_TEAM_NOT_FOUND, toApiError, userMessage } from "@cv/core/lib/api-error";
+import { readEspnLink } from "@cv/core/lib/espn-link";
+import { lookAtLeague, startGuest } from "@cv/core/lib/generated/calls";
+import { beGuest } from "@cv/core/lib/guest";
+import type { GuestLeague } from "@cv/core/types/generated/api";
 import dk from "@/components/desk/desk.module.css";
 import s from "./guest.module.css";
 
@@ -20,7 +20,7 @@ interface Refusal {
 
 /**
  * A desk that reads a team, with nobody signed in: paste a public ESPN league or team link and it opens
- * on that team, read only (src/lib/guest.ts). A team's own link opens at once; a league's asks which
+ * on that team, read only (packages/core/src/lib/guest.ts). A team's own link opens at once; a league's asks which
  * team is yours. The sign-in and the demo stay one step away.
  */
 export function SignedOut({ title, sub, desk }: { title: string; sub: string; desk: string }) {

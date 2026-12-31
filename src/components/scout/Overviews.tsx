@@ -6,13 +6,13 @@ import * as Popover from "@radix-ui/react-popover";
 import { AlertTriangle, ArrowRight, Check, ChevronDown } from "lucide-react";
 import { useDeskPortal } from "@/components/desk/DeskFrame";
 import { TeamLogo } from "@/components/desk/TeamLogo";
-import { nbaTeamKeys } from "@/hooks/useNBATeam";
-import { useOwnershipTrendingQuery } from "@/hooks/useOwnershipTrending";
-import { useEspnMarketMoversQuery } from "@/hooks/useScout";
+import { nbaTeamKeys } from "@cv/core/hooks/useNBATeam";
+import { useOwnershipTrendingQuery } from "@cv/core/hooks/useOwnershipTrending";
+import { useEspnMarketMoversQuery } from "@cv/core/hooks/useScout";
 import { usePhone } from "@/hooks/usePhone";
-import { getTeamStats } from "@/lib/generated/calls";
-import { formatCategoryValue } from "@/lib/category-format";
-import { NBA_TEAMS } from "@/lib/nbaTeams";
+import { getTeamStats } from "@cv/core/lib/generated/calls";
+import { formatCategoryValue } from "@cv/core/lib/category-format";
+import { NBA_TEAMS } from "@cv/core/lib/nbaTeams";
 import {
   MARKET_SECTIONS,
   basisLabel,
@@ -31,9 +31,9 @@ import {
   type PoolSort,
   type PosFilter,
   type StandingRow,
-} from "@/lib/scout";
-import type { RankingsMeta, RankingsPlayer, RankingsWindow } from "@/types/rankings";
-import type { CategoryDef } from "@/types/scoring";
+} from "@cv/core/lib/scout";
+import type { RankingsMeta, RankingsPlayer, RankingsWindow } from "@cv/core/types/rankings";
+import type { CategoryDef } from "@cv/core/types/scoring";
 import { Block, MiniRail, MoveChip, Pair, RowPlayer, Skeleton, Tape } from "./blocks";
 import { BoardRail } from "./LiveRankings";
 import type { PoolConfig } from "./useScoutStore";

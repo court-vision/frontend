@@ -17,9 +17,9 @@ import {
   tradesSummary,
   weekBars,
   windowFromParam,
-} from "@/lib/team-desk";
-import { TEAM_DEMO } from "@/lib/team-desk-demo";
-import type { FoundTrade, LeagueTradesData, LeagueValuesData, MovePlayer, PlayerWindowValue } from "@/types/team-desk";
+} from "@cv/core/lib/team-desk";
+import { TEAM_DEMO } from "@cv/core/lib/team-desk-demo";
+import type { FoundTrade, LeagueTradesData, LeagueValuesData, MovePlayer, PlayerWindowValue } from "@cv/core/types/team-desk";
 
 function player(p: Partial<PlayerWindowValue> & { name: string; league_team_id: number | null }): PlayerWindowValue {
   return {

@@ -5,21 +5,21 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { LayoutGroup } from "motion/react";
 import { keepPreviousData, useQuery, type QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { matchupKeys, usePastWeeksQuery, useUpcomingWeeksQuery } from "@/hooks/useMatchup";
-import { useCancelPickupMutation, useScheduledPickupsQuery } from "@/hooks/useScheduledPickups";
-import { useClearHoldMutation, useTeamHoldsQuery } from "@/hooks/useTeamHolds";
-import { useRosterProtectionsQuery, useSetProtectionMutation } from "@/hooks/useRosterProtections";
-import { useAiCheckinsQuery } from "@/hooks/useAi";
-import { autopilotLive } from "@/lib/ai-autonomy";
-import { useViewer } from "@/lib/viewer";
-import { GUEST_BLOCK, isReadOnly, sendBlock, type SendBlock } from "@/lib/send-block";
-import type { TeamHold } from "@/types/team-hold";
+import { matchupKeys, usePastWeeksQuery, useUpcomingWeeksQuery } from "@cv/core/hooks/useMatchup";
+import { useCancelPickupMutation, useScheduledPickupsQuery } from "@cv/core/hooks/useScheduledPickups";
+import { useClearHoldMutation, useTeamHoldsQuery } from "@cv/core/hooks/useTeamHolds";
+import { useRosterProtectionsQuery, useSetProtectionMutation } from "@cv/core/hooks/useRosterProtections";
+import { useAiCheckinsQuery } from "@cv/core/hooks/useAi";
+import { autopilotLive } from "@cv/core/lib/ai-autonomy";
+import { useViewer } from "@cv/core/lib/viewer";
+import { GUEST_BLOCK, isReadOnly, sendBlock, type SendBlock } from "@cv/core/lib/send-block";
+import type { TeamHold } from "@cv/core/types/team-hold";
 import {
   useStartStreamLaneMutation,
   useStopStreamLaneMutation,
   useStreamLanesQuery,
   useUpdateStreamLaneMutation,
-} from "@/hooks/useStreamLanes";
+} from "@cv/core/hooks/useStreamLanes";
 import {
   getPlayerLines,
   getSamplePlayerLines,
@@ -31,38 +31,38 @@ import {
   postSampleMarket,
   postWeekDesk,
   postWeekDeskMarket,
-} from "@/lib/generated/calls";
-import { useConnectionsQuery } from "@/hooks/useConnections";
-import { useDailyActionsQuery } from "@/hooks/useDailyActions";
-import { useSelectedTeam } from "@/hooks/useSelectedTeam";
-import { useUIStore } from "@/stores/useUIStore";
-import { userMessage } from "@/lib/api-error";
-import { connectionForTeam, connectionTitle, providerLabel, returnPath, teamName, teamTag, withoutYahooReturn, yahooReturn, type YahooReturn } from "@/lib/account";
-import { DEMO_TEAMS } from "@/lib/demo-team";
-import { sportOf, type SportKey } from "@/lib/sports";
-import { yahooConnectErrorMessage } from "@/lib/yahoo-connect";
+} from "@cv/core/lib/generated/calls";
+import { useConnectionsQuery } from "@cv/core/hooks/useConnections";
+import { useDailyActionsQuery } from "@cv/core/hooks/useDailyActions";
+import { useSelectedTeam } from "@cv/core/hooks/useSelectedTeam";
+import { useUIStore } from "@cv/core/stores/useUIStore";
+import { userMessage } from "@cv/core/lib/api-error";
+import { connectionForTeam, connectionTitle, providerLabel, returnPath, teamName, teamTag, withoutYahooReturn, yahooReturn, type YahooReturn } from "@cv/core/lib/account";
+import { DEMO_TEAMS } from "@cv/core/lib/demo-team";
+import { sportOf, type SportKey } from "@cv/core/lib/sports";
+import { yahooConnectErrorMessage } from "@cv/core/lib/yahoo-connect";
 import { AddTeamTray, type AddStart } from "@/components/account/AddTeamTray";
 import type { Reread } from "@/components/desk/RefreshButton";
-import { ACCOUNT_DESK } from "@/components/desk/routes";
+import { ACCOUNT_DESK } from "@cv/core/desks/desk/routes";
 import { useTerminal } from "@/components/desk/useTerminal";
 import { useDemoAutopilot, useLiveAddTeam } from "@/components/account/useAccountModels";
 import type { DeskTeam } from "@/components/desk/TeamSwitch";
-import type { BreakoutCandidateResp } from "@/types/breakout";
-import type { DailyActionsData } from "@/types/daily-actions";
-import type { PastWeek, WeekFinal } from "@/types/matchup";
-import type { PlayerLinesData } from "@/types/player-lines";
-import type { ScheduledPickupList } from "@/types/scheduled-pickup";
-import type { LaneNotify, StreamLaneList, StreamLanePlan, StreamLaneUpdateRequest } from "@/types/stream-lane";
-import type { StatWindow } from "@/lib/statWindow";
-import type { WeekDeskData } from "@/types/week-desk";
-import { useBreakoutStreamersQuery } from "@/hooks/useBreakoutStreamers";
-import { useLatestCallback } from "@/hooks/useLatestCallback";
-import { begun, currentWeek, standing, type WeekPick } from "@/lib/season-weeks";
-import { weekAddress, withoutWeekAddress } from "@/lib/week-address";
-import { NO_PROTECTED, nothingStaged, type DeskIo } from "@/lib/week-desk-link";
-import { useLineupWrites, useRosterWrites, type LineupWrites, type RosterWrites } from "./useTeamWrites";
-import { DEMO_TEAM, demoSend, useDemoWeek, useDemoWrites } from "./useDemoWeek";
-import { useWeekDesk, type WeekDesk } from "./useWeekDesk";
+import type { BreakoutCandidateResp } from "@cv/core/types/breakout";
+import type { DailyActionsData } from "@cv/core/types/daily-actions";
+import type { PastWeek, WeekFinal } from "@cv/core/types/matchup";
+import type { PlayerLinesData } from "@cv/core/types/player-lines";
+import type { ScheduledPickupList } from "@cv/core/types/scheduled-pickup";
+import type { LaneNotify, StreamLaneList, StreamLanePlan, StreamLaneUpdateRequest } from "@cv/core/types/stream-lane";
+import type { StatWindow } from "@cv/core/lib/statWindow";
+import type { WeekDeskData } from "@cv/core/types/week-desk";
+import { useBreakoutStreamersQuery } from "@cv/core/hooks/useBreakoutStreamers";
+import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
+import { begun, currentWeek, standing, type WeekPick } from "@cv/core/lib/season-weeks";
+import { weekAddress, withoutWeekAddress } from "@cv/core/lib/week-address";
+import { NO_PROTECTED, nothingStaged, type DeskIo } from "@cv/core/lib/week-desk-link";
+import { useLineupWrites, useRosterWrites, type LineupWrites, type RosterWrites } from "@cv/core/desks/week/useTeamWrites";
+import { DEMO_TEAM, demoSend, useDemoWeek, useDemoWrites } from "@cv/core/desks/week/useDemoWeek";
+import { useWeekDesk, type WeekDesk } from "@cv/core/desks/week/useWeekDesk";
 import { WeekTerminal } from "./WeekTerminal";
 import type { WeekView } from "./Chrome";
 import type { WeekPickerModel } from "./WeekPicker";

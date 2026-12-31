@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { replaceEqualDeep } from "@tanstack/react-query";
-import { shareActions, shareLineup } from "../lineup-sharing";
-import type { DailyActionsData } from "../../types/daily-actions";
-import type { LineupState } from "../../types/lineup-editor";
+import { shareActions, shareLineup } from "@cv/core/lib/lineup-sharing";
+import type { DailyActionsData } from "@cv/core/types/daily-actions";
+import type { LineupState } from "@cv/core/types/lineup-editor";
 import * as F from "./week-api-fixtures";
 
 // The server stamps every read with the moment it was made, as `lineup_read_service` does.

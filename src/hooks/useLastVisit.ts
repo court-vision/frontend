@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
-import { guestViewer, useGuest } from "@/lib/guest";
+import { guestViewer, useGuest } from "@cv/core/lib/guest";
 import { isGuest, lastVisitFor, useLastVisit } from "@/lib/last-visit";
 import { pageSessionHint } from "@/lib/session-hint";
-import { useViewer } from "@/lib/viewer";
-import type { TeamsOverviewData } from "@/types/team-overview";
+import { useViewer } from "@cv/core/lib/viewer";
+import type { TeamsOverviewData } from "@cv/core/types/team-overview";
 
 /**
  * Home's numbers from the last visit, for the time it has none of its own: null once `fresh` is in, and

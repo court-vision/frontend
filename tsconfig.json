@@ -24,6 +24,9 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@cv/core/*": [
+        "./packages/core/src/*"
       ]
     },
     "target": "ES2017"

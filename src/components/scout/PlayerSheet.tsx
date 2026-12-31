@@ -4,16 +4,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Columns3, Pin, PinOff, Shield } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { TeamLogo } from "@/components/desk/TeamLogo";
-import { usePlayerPercentilesQuery, usePlayerStatsQuery } from "@/hooks/usePlayer";
-import { usePlayerOwnershipQuery } from "@/hooks/usePlayerOwnership";
-import { usePlayerStatusQuery } from "@/hooks/usePlayerStatus";
+import { usePlayerPercentilesQuery, usePlayerStatsQuery } from "@cv/core/hooks/usePlayer";
+import { usePlayerOwnershipQuery } from "@cv/core/hooks/usePlayerOwnership";
+import { usePlayerStatusQuery } from "@cv/core/hooks/usePlayerStatus";
 import { usePhone } from "@/hooks/usePhone";
-import { useViewerZone } from "@/hooks/useViewerZone";
-import { useEspnMarketLineQuery, useLivePlayerRankQuery, usePlayerProfileQuery, usePlayerProjectionQuery, usePlayerTrendsQuery } from "@/hooks/useScout";
-import { useTeamScheduleQuery } from "@/hooks/useTeamSchedule";
-import { formatCategoryValue } from "@/lib/category-format";
-import { userMessage } from "@/lib/api-error";
-import { ordinal } from "@/lib/draft-recap";
+import { useViewerZone } from "@cv/core/hooks/useViewerZone";
+import { useEspnMarketLineQuery, useLivePlayerRankQuery, usePlayerProfileQuery, usePlayerProjectionQuery, usePlayerTrendsQuery } from "@cv/core/hooks/useScout";
+import { useTeamScheduleQuery } from "@cv/core/hooks/useTeamSchedule";
+import { formatCategoryValue } from "@cv/core/lib/category-format";
+import { userMessage } from "@cv/core/lib/api-error";
+import { ordinal } from "@cv/core/lib/draft-recap";
 import {
   LINE_COLS,
   ageOn,
@@ -41,14 +41,14 @@ import {
   sheetIdentity,
   teamInfo,
   type PlayerIdentity,
-} from "@/lib/scout";
-import type { LiveBoard } from "@/lib/live-rankings";
-import { localDate } from "@/lib/local-time";
-import { windowGames, type StatWindow } from "@/lib/statWindow";
-import type { GameLog, PercentileData, PlayerStats } from "@/types/player";
-import type { RankingsPlayer } from "@/types/rankings";
-import type { CategoryDef } from "@/types/scoring";
-import type { LivePlayerData } from "@/types/live";
+} from "@cv/core/lib/scout";
+import type { LiveBoard } from "@cv/core/lib/live-rankings";
+import { localDate } from "@cv/core/lib/local-time";
+import { windowGames, type StatWindow } from "@cv/core/lib/statWindow";
+import type { GameLog, PercentileData, PlayerStats } from "@cv/core/types/player";
+import type { RankingsPlayer } from "@cv/core/types/rankings";
+import type { CategoryDef } from "@cv/core/types/scoring";
+import type { LivePlayerData } from "@cv/core/types/live";
 import { Block, KV, MoveChip, Pair, PercentBar, Skeleton, StatTile, StatusChip, ZBar, useSettled, type KVItem } from "./blocks";
 import { RankBlock } from "./LiveRankings";
 import { NewsBlock } from "./NewsBlock";
@@ -604,7 +604,7 @@ function advancedItems(p: PlayerStats): KVItem[] {
   ];
 }
 
-function profileItems(prof: NonNullable<import("@/types/scout").PlayerProfileDetails>, age: number | null): KVItem[] {
+function profileItems(prof: NonNullable<import("@cv/core/types/scout").PlayerProfileDetails>, age: number | null): KVItem[] {
   const draft =
     prof.draft_year != null
       ? prof.draft_round != null && prof.draft_number != null

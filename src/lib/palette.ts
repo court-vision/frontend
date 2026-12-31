@@ -4,7 +4,7 @@
  * themes, the desk's commands) are matched and tested here; players and NBA
  * teams are matched by the Scout helpers they already have.
  */
-import { fold } from "@/lib/scout";
+import { fold } from "@cv/core/lib/scout";
 
 /** What a command is matched on; the palette adds what it does. */
 export interface PaletteEntry {

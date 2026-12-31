@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { MutationObserver, QueryClient } from "@tanstack/react-query";
-import { FOLLOW_MS, fromPending, markRead, readStartOf, shareRead, shownTurn, unstored, voteOptions, withEvent, writing, type LiveTurn } from "../ai-live";
-import { nextKey, turnToReopen, useAiLive } from "@/stores/useAiLive";
-import { useDimeAsk } from "@/stores/useDimeAsk";
-import type { AiConversation, AiPendingTurn, AiTurn } from "@/types/ai";
+import { FOLLOW_MS, fromPending, markRead, readStartOf, shareRead, shownTurn, unstored, voteOptions, withEvent, writing, type LiveTurn } from "@cv/core/lib/ai-live";
+import { nextKey, turnToReopen, useAiLive } from "@cv/core/stores/useAiLive";
+import { useDimeAsk } from "@cv/core/stores/useDimeAsk";
+import type { AiConversation, AiPendingTurn, AiTurn } from "@cv/core/types/ai";
 
 function live(over: Partial<LiveTurn> = {}): LiveTurn {
   return {

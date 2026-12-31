@@ -1,5 +1,5 @@
-import { API_BASE } from "@/endpoints";
-import type { routes } from "@/types/generated/api";
+import { API_BASE } from "@cv/core/endpoints";
+import type { routes } from "@cv/core/types/generated/api";
 
 /** The routes that take one. Named here, not called like the others: a call of ours is labelled JSON, and asks first (CORS). */
 const ROUTES = {

@@ -3,7 +3,8 @@
 import { useEffect } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useQueryClient } from "@tanstack/react-query";
-import { followGuest, forgetGuest, useGuest } from "@/lib/guest";
+import { forgetGuest, useGuest } from "@cv/core/lib/guest";
+import { followGuest } from "@/lib/guest-tabs";
 
 /**
  * A guest who signs in is one no more: their account is what every desk reads from here on. Keeps the tabs

@@ -17,10 +17,10 @@ import {
   withStaged,
   withoutStaged,
   type StagedChip,
-} from "../ai-proposals";
-import type { AiProposalChip, AiProposalMove } from "@/types/ai";
-import type { LineupState } from "@/types/lineup-editor";
-import { lineupPlayer } from "../../__fixtures__/lineupState";
+} from "@cv/core/lib/ai-proposals";
+import type { AiProposalChip, AiProposalMove } from "@cv/core/types/ai";
+import type { LineupState } from "@cv/core/types/lineup-editor";
+import { lineupPlayer } from "@cv/core/__fixtures__/lineupState";
 
 const NOW = Date.parse("2026-10-21T20:00:00Z");
 

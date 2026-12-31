@@ -7,7 +7,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, LogIn, Trash2, UserPlus } from "lucide-react";
 import { useDeskPortal } from "@/components/desk/DeskFrame";
-import { forgetGuest } from "@/lib/guest";
+import { forgetGuest } from "@cv/core/lib/guest";
 import dk from "@/components/desk/desk.module.css";
 import s from "./guest.module.css";
 

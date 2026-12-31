@@ -9,9 +9,9 @@ import {
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
-import { ApiError, GUEST_EXPIRED, isEmptyResult, needsAccount, toApiError, userMessage } from "@/lib/api-error";
-import { endGuest } from "@/lib/guest";
-import { startLiveWire } from "@/lib/live-wire";
+import { ApiError, GUEST_EXPIRED, isEmptyResult, needsAccount, toApiError, userMessage } from "@cv/core/lib/api-error";
+import { endGuest } from "@cv/core/lib/guest";
+import { startLiveWire } from "@cv/core/lib/live-wire";
 import { captureError, recordBreadcrumb } from "@/lib/report-error";
 
 const SIGN_IN_URL = process.env.NEXT_PUBLIC_CLERK_SIGN_IN_URL ?? "/sign-in";
@@ -42,7 +42,7 @@ function notifyError(error: unknown) {
 }
 
 /**
- * What only a guest is refused (src/lib/guest.ts), said here for every desk, whatever the read or write
+ * What only a guest is refused (packages/core/src/lib/guest.ts), said here for every desk, whatever the read or write
  * says of its own failures. True when that was it.
  */
 function guestRefused(error: unknown, queryClient: QueryClient): boolean {
@@ -119,7 +119,7 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
       })
   );
 
-  // The tab's live wire, which writes pushed box scores into this cache (src/lib/live-wire.ts).
+  // The tab's live wire, which writes pushed box scores into this cache (packages/core/src/lib/live-wire.ts).
   useEffect(() => startLiveWire(queryClient), [queryClient]);
 
   return (

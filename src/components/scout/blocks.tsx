@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { deltaSign, fmtDelta, fmtStat, tier } from "@/lib/scout";
-import { formatReportAge } from "@/lib/injury-report";
+import { deltaSign, fmtDelta, fmtStat, tier } from "@cv/core/lib/scout";
+import { formatReportAge } from "@cv/core/lib/injury-report";
 import { Headshot } from "@/components/desk/Headshot";
-import type { PlayerStatusData } from "@/types/player";
+import type { PlayerStatusData } from "@cv/core/types/player";
 import dk from "@/components/desk/desk.module.css";
 import s from "./scout.module.css";
 

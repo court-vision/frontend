@@ -9,8 +9,8 @@ import {
   summaryText,
   windowOf,
   windowResult,
-} from "@/lib/dime";
-import type { AiNote, MoveOutcome, MoveSourceSummary } from "@/types/ai";
+} from "@cv/core/lib/dime";
+import type { AiNote, MoveOutcome, MoveSourceSummary } from "@cv/core/types/ai";
 
 function note(id: number, over: Partial<AiNote> = {}): AiNote {
   return {

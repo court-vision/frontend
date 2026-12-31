@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { HOME_DEMO } from "../home-demo";
+import { HOME_DEMO } from "@cv/core/lib/home-demo";
 import { isOld, lastVisitFor, useLastVisit, type LastVisit, type Looking } from "../last-visit";
 import { pageSessionHint } from "../session-hint";
 

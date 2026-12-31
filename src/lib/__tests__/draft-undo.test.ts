@@ -4,8 +4,8 @@
  * this is where it should be noticed.
  */
 import { describe, expect, test } from "bun:test";
-import { followsEspnDraft, pickIsUndoable, undoBlocker } from "../draft-undo";
-import type { DraftPick, DraftSession } from "../../types/draft";
+import { followsEspnDraft, pickIsUndoable, undoBlocker } from "@cv/core/lib/draft-undo";
+import type { DraftPick, DraftSession } from "@cv/core/types/draft";
 
 const session = (espn_league_id: number | null) => ({ espn_league_id } as DraftSession);
 const pick = (source: DraftPick["source"]) => ({ source, overall_pick: 1 } as DraftPick);

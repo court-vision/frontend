@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_DARK, DEFAULT_LIGHT, DESK_THEMES, themeChristmas, themeLeaves, themePair, themeScheme } from "@/components/desk/themes";
+import { DEFAULT_DARK, DEFAULT_LIGHT, DESK_THEMES, themeChristmas, themeLeaves, themePair, themeScheme } from "@cv/core/desks/desk/themes";
 
 const DESK = join(import.meta.dir, "..", "..", "components", "desk");
 const CSS = readFileSync(join(DESK, "desk.module.css"), "utf8");

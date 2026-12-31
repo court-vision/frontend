@@ -75,9 +75,9 @@ export interface AppMap {
   findings: { kind: string; desk: string; detail: string }[];
 }
 
-/** The desk a source file belongs to, by its folder (`src/components/week/…` → week). */
+/** The desk a source file belongs to, by its folder (`src/components/week/…` or `packages/core/src/desks/week/…` → week). */
 export function deskOfFile(path: string): string | null {
-  const m = path.match(/^src\/(?:components\/(week|draft|scout|ai|dev|account)\/|app\/\(desk\)\/(week|draft|scout|ai|developer|account)\/)/);
+  const m = path.match(/^(?:src\/components|packages\/core\/src\/desks)\/(week|draft|scout|ai|dev|account)\/|^src\/app\/\(desk\)\/(week|draft|scout|ai|developer|account)\//);
   const d = m?.[1] ?? m?.[2] ?? null;
   return d === "dev" ? "developer" : d;
 }

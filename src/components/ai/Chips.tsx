@@ -1,15 +1,16 @@
 "use client";
 
 import { Check, X } from "lucide-react";
-import { changeLabel, chipState, patchChip, type ChipPatch } from "@/lib/ai-proposals";
-import { shortDay } from "@/lib/ai-timeline";
-import { applyLabel, daySpan, doneLabel, holdTag, holdVerb, isSteering, steerHow } from "@/lib/steering";
-import { monthDay, weekdayTime } from "@/components/week/format";
-import { localizeEtClocks } from "@/lib/local-time";
-import { useViewerZone } from "@/hooks/useViewerZone";
-import type { SendBlock } from "@/lib/send-block";
-import { Tray, type TrayDay } from "@/components/week/Tray";
-import type { AiProposalChip, AiProposalMove } from "@/types/ai";
+import { changeLabel, chipState, patchChip, type ChipPatch } from "@cv/core/lib/ai-proposals";
+import { shortDay } from "@cv/core/lib/ai-timeline";
+import { applyLabel, daySpan, doneLabel, holdTag, holdVerb, isSteering, steerHow } from "@cv/core/lib/steering";
+import { monthDay, weekdayTime } from "@cv/core/desks/week/format";
+import { localizeEtClocks } from "@cv/core/lib/local-time";
+import { useViewerZone } from "@cv/core/hooks/useViewerZone";
+import type { SendBlock } from "@cv/core/lib/send-block";
+import type { TrayDay } from "@cv/core/desks/week/tray";
+import { Tray } from "@/components/week/Tray";
+import type { AiProposalChip, AiProposalMove } from "@cv/core/types/ai";
 import { PlayerLink } from "@/components/desk/PlayerLink";
 import dk from "@/components/desk/desk.module.css";
 import s from "./ai.module.css";

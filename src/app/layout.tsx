@@ -5,7 +5,7 @@ import { preconnect } from "react-dom";
 
 import { DeskFrame } from "@/components/desk/DeskFrame";
 import { deskFontVariables } from "@/components/desk/fonts";
-import { API_BASE } from "@/endpoints";
+import { API_BASE } from "@cv/core/endpoints";
 import { QueryProvider } from "@/providers/QueryProvider";
 import { NetworkTiming } from "@/providers/NetworkTiming";
 import { PageVisits } from "@/providers/PageVisits";

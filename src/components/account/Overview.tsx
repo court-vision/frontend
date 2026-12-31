@@ -15,9 +15,9 @@ import {
   writeSummary,
   type AccountFocus,
   type IssueTarget,
-} from "@/lib/account";
-import type { AlertsGlance } from "@/lib/alert-channels";
-import type { AccountModel } from "./model";
+} from "@cv/core/lib/account";
+import type { AlertsGlance } from "@cv/core/lib/alert-channels";
+import type { AccountModel } from "@cv/core/desks/account/model";
 import { Block } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";

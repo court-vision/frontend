@@ -7,7 +7,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Command } from "cmdk";
 import { BookOpen, Play } from "lucide-react";
 import { useDeskPortal } from "@/components/desk/DeskFrame";
-import { buildUrl, curlFor, fetchSnippet, groupByTag, matchOps, paramDefaults, pythonSnippet, sampleValue, schemaTree, typeLabel, type ApiOp, type OpenApiDoc } from "@/lib/openapi";
+import { buildUrl, curlFor, fetchSnippet, groupByTag, matchOps, paramDefaults, pythonSnippet, sampleValue, schemaTree, typeLabel, type ApiOp, type OpenApiDoc } from "@cv/core/lib/openapi";
 import { GUIDES, type Guide } from "./Guides";
 import { Block, Code, MethodBadge, SchemaTreeView } from "./blocks";
 import dk from "@/components/desk/desk.module.css";

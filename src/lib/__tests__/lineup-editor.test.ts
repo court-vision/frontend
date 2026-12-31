@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { diff, formatNbaDate, moveRole } from "../lineup-editor";
-import { NBA } from "../sports/nba";
-import type { LineupPlayer, LineupState } from "../../types/lineup-editor";
-import type { Staged } from "../../types/week-desk";
-import { lineupPlayer as player } from "../../__fixtures__/lineupState";
+import { diff, formatNbaDate, moveRole } from "@cv/core/lib/lineup-editor";
+import { NBA } from "@cv/core/lib/sports/nba";
+import type { LineupPlayer, LineupState } from "@cv/core/types/lineup-editor";
+import type { Staged } from "@cv/core/types/week-desk";
+import { lineupPlayer as player } from "@cv/core/__fixtures__/lineupState";
 
 const PG = 0, SG = 1, G = 5, UT = 11, BE = 12, IR = 13;
 

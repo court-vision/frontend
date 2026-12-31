@@ -12,9 +12,9 @@ import {
   type SyncEffect,
   type SyncEvent,
   type SyncState,
-} from "../espn-draft/sync-state";
-import type { TapRecord } from "../espn-draft/protocol";
-import type { DraftPick, DraftSession } from "../../types/draft";
+} from "@cv/core/lib/espn-draft/sync-state";
+import type { TapRecord } from "@cv/core/lib/espn-draft/protocol";
+import type { DraftPick, DraftSession } from "@cv/core/types/draft";
 
 const CTX = (over: Partial<SyncContext> = {}): SyncContext => ({
   expectedLeagueId: null,

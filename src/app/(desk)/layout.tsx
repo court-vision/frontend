@@ -5,7 +5,7 @@ import { ZoomArrival } from "@/components/desk/ZoomArrival";
 import { LeagueWatch } from "@/components/desk/LeagueWatch";
 import { GuestEnds } from "@/components/guest/GuestEnds";
 import { LastVisitEnds } from "@/components/home/LastVisit";
-import { ACCOUNT_DESK, HOME_DESK } from "@/components/desk/routes";
+import { ACCOUNT_DESK, HOME_DESK } from "@cv/core/desks/desk/routes";
 
 /**
  * Clerk, for the pages that use it: the desks, and the sign-in and sign-up

@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { NOW_DAY, sendTray, type Made, type TraySendIo } from "@/components/week/tray-send";
-import type { SentDay } from "@/components/week/lineup-send";
-import { ApiError, ROSTER_MOVE_INVALID } from "@/lib/api-error";
-import type { LineupMove, LineupState } from "@/types/lineup-editor";
-import type { StreamerPlayer } from "@/types/streamer";
-import type { DeskTrayDay, WeekChoices, WeekDeskData } from "@/types/week-desk";
+import { NOW_DAY, sendTray, type Made, type TraySendIo } from "@cv/core/desks/week/tray-send";
+import type { SentDay } from "@cv/core/desks/week/lineup-send";
+import { ApiError, ROSTER_MOVE_INVALID } from "@cv/core/lib/api-error";
+import type { LineupMove, LineupState } from "@cv/core/types/lineup-editor";
+import type { StreamerPlayer } from "@cv/core/types/streamer";
+import type { DeskTrayDay, WeekChoices, WeekDeskData } from "@cv/core/types/week-desk";
 
 const C = 4, UT = 11, BE = 12;
 const WEMBY = 1, DANIELS = 2, POELTL = 3, HUFF = 4, CAMARA = 9;

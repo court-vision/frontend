@@ -5,19 +5,19 @@ import { useUser } from "@clerk/nextjs";
 import { Braces, Search, Sparkles, UserRound } from "lucide-react";
 import { LogoMark, Wordmark } from "@/components/brand/Logo";
 import { GuestMenu } from "@/components/guest/GuestMenu";
-import { useViewer } from "@/lib/viewer";
+import { useViewer } from "@cv/core/lib/viewer";
 import { BarTrim, SnowYard, StringLights, useChristmas } from "./Christmas";
 import { PaletteBar } from "./CommandPalette";
 import { CrustLeaves } from "./FallLeaves";
 import { RefreshButton, type Reread } from "./RefreshButton";
-import { ACCOUNT, DESKS, DEVELOPER, deskHref, type DeskId } from "./routes";
+import { ACCOUNT, DESKS, DEVELOPER, deskHref, type DeskId } from "@cv/core/desks/desk/routes";
 import { TERMINAL_KEY, TERMINAL_KEYS, TERMINAL_VIEW_KEYS, TerminalPane, terminalKeys } from "./Terminal";
 import { ThemePicker } from "./ThemePicker";
-import { themeLeaves } from "./themes";
+import { themeLeaves } from "@cv/core/desks/desk/themes";
 import { useDeskTheme } from "./useDeskTheme";
 import { usePalette } from "./usePalette";
 import { useTerminal, useTerminalSide } from "./useTerminal";
-import type { SportKey } from "@/lib/sports";
+import type { SportKey } from "@cv/core/lib/sports";
 import dk from "./desk.module.css";
 
 /** The command palette's key, the same on every desk, listed after the desk's own. Nothing else of it is on screen until pressed. */

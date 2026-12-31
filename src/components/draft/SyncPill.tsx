@@ -4,9 +4,9 @@ import { useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { useDeskPortal } from "@/components/desk/DeskFrame";
 import dk from "@/components/desk/desk.module.css";
-import { DRAFT_TAP_STORE_URL } from "@/endpoints";
-import type { EspnDraftSync } from "@/hooks/useEspnDraftSync";
-import { canDraftLabel, chipStatus } from "@/lib/espn-draft/sync-state";
+import { DRAFT_TAP_STORE_URL } from "@cv/core/endpoints";
+import type { EspnDraftSync } from "@cv/core/hooks/useEspnDraftSync";
+import { canDraftLabel, chipStatus } from "@cv/core/lib/espn-draft/sync-state";
 import s from "./draft.module.css";
 
 /**

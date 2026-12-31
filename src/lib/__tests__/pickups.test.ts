@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { ApiError } from "../api-error";
-import { cancelRefusal, pickupNote, pickupViews } from "../pickups";
-import { DEMO_DAYS, DEMO_STREAMERS, demoScheduledPickup } from "../week-demo";
-import type { ScheduledPickup } from "@/types/scheduled-pickup";
+import { ApiError } from "@cv/core/lib/api-error";
+import { cancelRefusal, pickupNote, pickupViews } from "@cv/core/lib/pickups";
+import { DEMO_DAYS, DEMO_STREAMERS, demoScheduledPickup } from "@cv/core/lib/week-demo";
+import type { ScheduledPickup } from "@cv/core/types/scheduled-pickup";
 
 const camara = DEMO_STREAMERS.find((s) => s.name === "Toumani Camara")!;
 const daniels = DEMO_STREAMERS.find((s) => s.name === "Dyson Daniels")!;

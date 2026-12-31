@@ -4,11 +4,11 @@ import { useMemo } from "react";
 import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink } from "@/components/desk/PlayerLink";
 import dk from "@/components/desk/desk.module.css";
-import { needBar, needsByUrgency, paceLabel } from "@/lib/draft-board";
-import { ordinal } from "@/lib/draft-recap";
-import { congestionSummary, myRoster, seatedRoster, type KeeperStatus } from "@/lib/draft-roster";
-import type { DraftBoardResult, DraftRecommendation, DraftSession } from "@/types/draft";
-import { big, shortName, signed } from "./format";
+import { needBar, needsByUrgency, paceLabel } from "@cv/core/lib/draft-board";
+import { ordinal } from "@cv/core/lib/draft-recap";
+import { congestionSummary, myRoster, seatedRoster, type KeeperStatus } from "@cv/core/lib/draft-roster";
+import type { DraftBoardResult, DraftRecommendation, DraftSession } from "@cv/core/types/draft";
+import { big, shortName, signed } from "@cv/core/desks/draft/format";
 import s from "./draft.module.css";
 
 // ---------------------------------------------------------------------------

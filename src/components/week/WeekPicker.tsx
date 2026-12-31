@@ -3,9 +3,9 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Check, ChevronDown } from "lucide-react";
-import type { PastWeek, UpcomingWeek, WeekFinal } from "@/types/matchup";
-import { opens, unrecordedWeeks, weekChoices, weekResult, type CurrentWeek, type WeekChoice, type WeekPick } from "@/lib/season-weeks";
-import { periodRange } from "./format";
+import type { PastWeek, UpcomingWeek, WeekFinal } from "@cv/core/types/matchup";
+import { opens, unrecordedWeeks, weekChoices, weekResult, type CurrentWeek, type WeekChoice, type WeekPick } from "@cv/core/lib/season-weeks";
+import { periodRange } from "@cv/core/desks/week/format";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 

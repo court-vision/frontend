@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { playerSearchQuery, scoutKeys } from "@/hooks/useScout";
-import { directoryMatches } from "@/lib/scout";
-import type { PlayerSearchData, PlayerSearchItem } from "@/types/scout";
+import { playerSearchQuery, scoutKeys } from "@cv/core/hooks/useScout";
+import { directoryMatches } from "@cv/core/lib/scout";
+import type { PlayerSearchData, PlayerSearchItem } from "@cv/core/types/scout";
 
 const noop = () => {};
 

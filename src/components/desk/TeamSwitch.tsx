@@ -4,19 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import * as Popover from "@radix-ui/react-popover";
 import { ArrowUpRight, Check, ChevronDown, Plus, UserPlus } from "lucide-react";
-import { useViewer } from "@/lib/viewer";
-import { ACCOUNT_DESK } from "./routes";
+import { useViewer } from "@cv/core/lib/viewer";
+import { ACCOUNT_DESK } from "@cv/core/desks/desk/routes";
+import type { DeskTeam } from "@cv/core/desks/desk/team";
 import dk from "./desk.module.css";
 
-/** A team as the bar's switcher shows it. */
-export interface DeskTeam {
-  id: number;
-  name: string;
-  /** "ESPN · PTS" */
-  tag: string;
-  /** Something the team's account needs ("ESPN rejected the cookies"); shown as a dot. */
-  warn?: string | null;
-}
+export type { DeskTeam };
 
 interface TeamSwitchProps {
   teams: DeskTeam[];

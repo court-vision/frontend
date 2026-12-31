@@ -1,8 +1,8 @@
 "use client";
 
-import { sportOf } from "@/lib/sports";
+import { sportOf } from "@cv/core/lib/sports";
 import dk from "./desk.module.css";
-import { useSport } from "./useSport";
+import { useSport } from "@cv/core/desks/desk/useSport";
 
 /**
  * Whose data a sport's numbers are, where its licence asks for it: in the status line, and on a phone,

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildTape, myUpcoming, snakeSeat } from "../draft-tape";
+import { buildTape, myUpcoming, snakeSeat } from "@cv/core/lib/draft-tape";
 import {
   demoAdvance,
   demoBoard,
@@ -12,9 +12,9 @@ import {
   keeperPick,
   newDemoRoom,
   type DemoFixture,
-} from "../draft-demo";
-import points from "@/__fixtures__/draft-demo/points.json";
-import categories from "@/__fixtures__/draft-demo/categories.json";
+} from "@cv/core/lib/draft-demo";
+import points from "@cv/core/__fixtures__/draft-demo/points.json";
+import categories from "@cv/core/__fixtures__/draft-demo/categories.json";
 
 const POINTS = points as unknown as DemoFixture;
 const CATS = categories as unknown as DemoFixture;

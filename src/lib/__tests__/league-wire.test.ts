@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { QueryClient, QueryObserver, type QueryKey } from "@tanstack/react-query";
-import { drawnFromLeague, leaguesOf, readAgain } from "@/hooks/useLeagueWire";
-import { activityKeys } from "@/hooks/useTeamActivity";
-import { matchupKeys } from "@/hooks/useMatchup";
-import { overviewKeys } from "@/hooks/useTeamsOverview";
-import { teamsKeys } from "@/hooks/useTeams";
-import type { TeamResponseData } from "@/types/team";
-import { LeagueWire } from "../league-wire";
-import { WIRE_RETRY } from "../wire-stream";
-import { FakeSource } from "../../__fixtures__/fakeSource";
+import { drawnFromLeague, leaguesOf, readAgain } from "@cv/core/hooks/useLeagueWire";
+import { activityKeys } from "@cv/core/hooks/useTeamActivity";
+import { matchupKeys } from "@cv/core/hooks/useMatchup";
+import { overviewKeys } from "@cv/core/hooks/useTeamsOverview";
+import { teamsKeys } from "@cv/core/hooks/useTeams";
+import type { TeamResponseData } from "@cv/core/types/team";
+import { LeagueWire } from "@cv/core/lib/league-wire";
+import { WIRE_RETRY } from "@cv/core/lib/wire-stream";
+import { FakeSource } from "@cv/core/__fixtures__/fakeSource";
 
 const at = (league_id: number, version: number) => ({ league_id, version });
 

@@ -1,0 +1,12 @@
+/**
+ * Schedule types — generated from the backend's OpenAPI schema. Shim over
+ * `packages/core/src/types/generated/api.ts`; regenerate with `bun run generate:api`.
+ * (The saved-lineup types that lived here went with the backend's
+ * `/lineups` routes.)
+ */
+import type { components } from "@cv/core/types/generated/api";
+
+type S = components["schemas"];
+
+/** The active season as the server calendar sees it (`GET /schedule/weeks` → `season`). */
+export type SeasonInfo = S["SeasonInfo"];

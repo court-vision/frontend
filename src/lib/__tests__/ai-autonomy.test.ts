@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DEMO_PREFS, DEMO_TEAM_PREFS, demoDime, demoDimeChange, demoDimeTeam, idleDemoDime } from "../account-demo";
+import { DEMO_PREFS, DEMO_TEAM_PREFS, demoDime, demoDimeChange, demoDimeTeam, idleDemoDime } from "@cv/core/lib/account-demo";
 import {
   SERVER_OFF,
   accountOptions,
@@ -17,8 +17,8 @@ import {
   tableOf,
   writesOverride,
   type TableState,
-} from "../ai-autonomy";
-import type { AiActingPolicy, AiAutomationName, AiAutopilotTeam, AiConversation, AiLevel } from "@/types/ai";
+} from "@cv/core/lib/ai-autonomy";
+import type { AiActingPolicy, AiAutomationName, AiAutopilotTeam, AiConversation, AiLevel } from "@cv/core/types/ai";
 
 function state(over: Partial<TableState> = {}): TableState {
   return {

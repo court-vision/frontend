@@ -82,7 +82,7 @@ export function copyOf(fileName: string, source: string): string[] {
 /** Files the sweep reads: the app's own source, not tests, fixtures, demo data or generated types. */
 export function sweptFile(path: string): boolean {
   return (
-    /^src\/(components|app|lib|types)\//.test(path) &&
+    /^(src\/(components|app|lib|types)|packages\/core\/src\/(desks|lib|platform|types))\//.test(path) &&
     /\.tsx?$/.test(path) &&
     !/\.d\.ts$|\.test\.tsx?$|__tests__|__fixtures__|\/generated\/|-demo\.ts$|\/app-map\//.test(path)
   );

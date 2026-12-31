@@ -13,14 +13,14 @@ import { SegRail } from "@/components/desk/SegRail";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { usePhone } from "@/hooks/usePhone";
 import dk from "@/components/desk/desk.module.css";
-import { formatRelativeTime } from "@/lib/relative-time";
-import type { DraftSession } from "@/types/draft";
+import { formatRelativeTime } from "@cv/core/lib/relative-time";
+import type { DraftSession } from "@cv/core/types/draft";
 import { CreateRoomDialog, ImportDialog } from "./LobbyDialogs";
-import { apiTime, pickSource } from "./format";
+import { apiTime, pickSource } from "@cv/core/desks/draft/format";
 import { roomTitle } from "./RoomView";
-import type { LobbyModel } from "./model";
+import type { LobbyModel } from "@cv/core/desks/draft/model";
 import s from "./draft.module.css";
-import { DRAFT_DESK } from "@/components/desk/routes";
+import { DRAFT_DESK } from "@cv/core/desks/desk/routes";
 
 type Filter = "active" | "completed" | "all";
 

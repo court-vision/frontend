@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { RotateCw } from "lucide-react";
 import { toast } from "sonner";
-import { isEmptyResult, userMessage } from "@/lib/api-error";
+import { isEmptyResult, userMessage } from "@cv/core/lib/api-error";
 import dk from "./desk.module.css";
 
 /** Reads what a desk shows again. Resolves once the answer is in, or with why there is none. */

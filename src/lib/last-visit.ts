@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { TeamsOverviewData } from "@/types/team-overview";
+import type { TeamsOverviewData } from "@cv/core/types/team-overview";
 
 /**
  * What Home last showed, kept in this browser. The next visit opens on it, with its time, while the

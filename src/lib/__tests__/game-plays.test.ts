@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { PlaysChange } from "typestry/data-platform";
-import type { GamePlay, GamePlaysData } from "@/types/games";
-import { firstLines, heldBack, keeps, kindCounts, layPlays, lineCount, newerPlays, periodTitle, playersIn, playsByPeriod, type PlayKind, type PlaysWho } from "../game-plays";
+import type { GamePlay, GamePlaysData } from "@cv/core/types/games";
+import { firstLines, heldBack, keeps, kindCounts, layPlays, lineCount, newerPlays, periodTitle, playersIn, playsByPeriod, type PlayKind, type PlaysWho } from "@cv/core/lib/game-plays";
 
 const SPURS = "0022600400";
 const WEMBY = 1641705;

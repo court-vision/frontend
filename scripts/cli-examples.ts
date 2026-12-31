@@ -22,10 +22,10 @@ import { GUIDES, guideExamples } from "@/components/dev/cli/guides";
 import { PAGES } from "@/components/dev/cli/pages";
 import { PLACES, placeExamples } from "@/components/dev/cli/places";
 import { TEAM } from "@/components/dev/cli/tree";
-import { useDemoWeek } from "@/components/week/useDemoWeek";
+import { useDemoWeek } from "@cv/core/desks/week/useDemoWeek";
 import { initSync, WebShell } from "@/lib/cv-terminal/cv_terminal";
 import { CV_TERMINAL_WASM } from "@/lib/cv-terminal/wasm";
-import { DEMO_TEAM } from "@/lib/demo-team";
+import { DEMO_TEAM } from "@cv/core/lib/demo-team";
 
 const ROOT = join(import.meta.dir, "..");
 const OUT = join(ROOT, "src/components/dev/cli/examples.json");

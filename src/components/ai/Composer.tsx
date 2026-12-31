@@ -2,7 +2,7 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
-import { loadDraft, saveDraft } from "@/lib/ai-drafts";
+import { loadDraft, saveDraft } from "@cv/core/lib/ai-drafts";
 import dk from "@/components/desk/desk.module.css";
 import s from "./ai.module.css";
 

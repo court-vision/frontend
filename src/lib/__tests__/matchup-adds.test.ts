@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { MatchupAdds } from "@/types/week-desk";
-import { addsSummary } from "../matchup-adds";
+import type { MatchupAdds } from "@cv/core/types/week-desk";
+import { addsSummary } from "@cv/core/lib/matchup-adds";
 
 /** The count as the server sends it: 3 of 7 used, one for each of seven game days. */
 function adds(over: Partial<MatchupAdds> = {}): MatchupAdds {

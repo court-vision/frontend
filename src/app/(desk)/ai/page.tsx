@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AiPage } from "@/components/ai/AiPage";
-import { AI_DESK, DRAFT_DESK } from "@/components/desk/routes";
-import { aiLocation, draftsRedirect } from "@/lib/ai-desk";
+import { AI_DESK, DRAFT_DESK } from "@cv/core/desks/desk/routes";
+import { aiLocation, draftsRedirect } from "@cv/core/lib/ai-desk";
 
 export const metadata: Metadata = {
   title: "AI",

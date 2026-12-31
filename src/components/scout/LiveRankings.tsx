@@ -4,9 +4,9 @@ import { useLayoutEffect, useMemo, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { TeamLogo } from "@/components/desk/TeamLogo";
-import { useLiveRankingsQuery } from "@/hooks/useScout";
+import { useLiveRankingsQuery } from "@cv/core/hooks/useScout";
 import { usePhone } from "@/hooks/usePhone";
-import { userMessage } from "@/lib/api-error";
+import { userMessage } from "@cv/core/lib/api-error";
 import {
   LIVE_BOARDS,
   LIVE_SORTS,
@@ -30,10 +30,10 @@ import {
   type LiveBoard,
   type LiveRow,
   type RankPoint,
-} from "@/lib/live-rankings";
-import { dow, fmtStat, monthDay, shortNames, type Focus, type PosFilter } from "@/lib/scout";
-import { healthOf } from "@/lib/week-grid";
-import type { LivePlayerRankData } from "@/types/scout";
+} from "@cv/core/lib/live-rankings";
+import { dow, fmtStat, monthDay, shortNames, type Focus, type PosFilter } from "@cv/core/lib/scout";
+import { healthOf } from "@cv/core/lib/week-grid";
+import type { LivePlayerRankData } from "@cv/core/types/scout";
 import { Block, MiniRail, MoveChip, Pair, RowPlayer, Skeleton, Tape } from "./blocks";
 import type { PoolBoard, PoolConfig } from "./useScoutStore";
 import dk from "@/components/desk/desk.module.css";

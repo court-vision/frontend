@@ -3,10 +3,10 @@ import { createElement as h } from "react";
 import { renderToString } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PlayerSheet, type PlayerSheetProps } from "@/components/scout/PlayerSheet";
-import { playerKeys, playerStatsQuery } from "@/hooks/usePlayer";
-import { flipNeighbours, flipTarget, sheetIdentity, type Focus } from "@/lib/scout";
-import type { AvgStats, PlayerStats } from "@/types/player";
-import type { RankingsPlayer } from "@/types/rankings";
+import { playerKeys, playerStatsQuery } from "@cv/core/hooks/usePlayer";
+import { flipNeighbours, flipTarget, sheetIdentity, type Focus } from "@cv/core/lib/scout";
+import type { AvgStats, PlayerStats } from "@cv/core/types/player";
+import type { RankingsPlayer } from "@cv/core/types/rankings";
 
 const ID = 203999;
 

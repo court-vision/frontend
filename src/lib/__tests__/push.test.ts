@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { applicationServerKey, deviceLabel, isAppleMobile, pushSupport, type BrowserEnv } from "../push";
-import { deviceSub, shortDay } from "../push-copy";
-import type { PushDevice } from "@/types/notifications";
+import { applicationServerKey, deviceLabel, isAppleMobile, pushSupport, type BrowserEnv } from "@cv/core/platform/device-push";
+import { deviceSub, shortDay } from "@cv/core/lib/push-copy";
+import type { PushDevice } from "@cv/core/types/notifications";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
 const IPAD_DESKTOP = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15";

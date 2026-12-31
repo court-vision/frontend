@@ -1,14 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
-import { activityKeys } from "@/hooks/useTeamActivity";
-import { overviewKeys } from "@/hooks/useTeamsOverview";
-import { ACTIVITY_DAYS_OPEN, activityDays, activityLine, dowOf, linesIn, listed, namerOf, sentence, surname } from "../home-activity";
-import { demoActivity } from "../home-activity-demo";
-import { HOME_DEMO, HOME_DEMO_NOW } from "../home-demo";
-import { localDate } from "../local-time";
-import type { ActivityCheckin, ActivityEmail, ActivityEntry, ActivityEspn, ActivityMove, ActivityWrite } from "@/types/team-activity";
-import type { ScheduledPickup } from "@/types/scheduled-pickup";
-import type { StreamLaneEvent } from "@/types/stream-lane";
+import { activityKeys } from "@cv/core/hooks/useTeamActivity";
+import { overviewKeys } from "@cv/core/hooks/useTeamsOverview";
+import { ACTIVITY_DAYS_OPEN, activityDays, activityLine, dowOf, linesIn, listed, namerOf, sentence, surname } from "@cv/core/lib/home-activity";
+import { demoActivity } from "@cv/core/lib/home-activity-demo";
+import { HOME_DEMO, HOME_DEMO_NOW } from "@cv/core/lib/home-demo";
+import { localDate } from "@cv/core/lib/local-time";
+import type { ActivityCheckin, ActivityEmail, ActivityEntry, ActivityEspn, ActivityMove, ActivityWrite } from "@cv/core/types/team-activity";
+import type { ScheduledPickup } from "@cv/core/types/scheduled-pickup";
+import type { StreamLaneEvent } from "@cv/core/types/stream-lane";
 
 const ET = "America/New_York";
 const PT = "America/Los_Angeles";

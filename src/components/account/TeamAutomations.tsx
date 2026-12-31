@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, MessagesSquare } from "lucide-react";
 import { toast } from "sonner";
-import { aiMessage } from "@/hooks/useAi";
-import { AI_DESK, DRAFT_DESK } from "@/components/desk/routes";
-import { whenTime } from "@/components/week/format";
-import { KIND_LABEL } from "@/lib/ai-checkins";
+import { aiMessage } from "@cv/core/hooks/useAi";
+import { AI_DESK, DRAFT_DESK } from "@cv/core/desks/desk/routes";
+import { whenTime } from "@cv/core/desks/week/format";
+import { KIND_LABEL } from "@cv/core/lib/ai-checkins";
 import {
   AUTOPILOT_NOTE,
   ROW_HELP,
@@ -18,12 +18,12 @@ import {
   policyLine,
   prefsTable,
   tableLine,
-} from "@/lib/ai-autonomy";
-import { effectivePrefs, quietTeam, teamLine, teamName } from "@/lib/account";
-import type { AiActing, AiAutomationRow, AiAutopilotChange, AiAutopilotTeam, AiFeatures, AiLevel } from "@/types/ai";
-import type { DailyActionsLevel, LateScratchLevel, NotificationPreference } from "@/types/notifications";
-import type { TeamResponseData } from "@/types/team";
-import type { AccountModel } from "./model";
+} from "@cv/core/lib/ai-autonomy";
+import { effectivePrefs, quietTeam, teamLine, teamName } from "@cv/core/lib/account";
+import type { AiActing, AiAutomationRow, AiAutopilotChange, AiAutopilotTeam, AiFeatures, AiLevel } from "@cv/core/types/ai";
+import type { DailyActionsLevel, LateScratchLevel, NotificationPreference } from "@cv/core/types/notifications";
+import type { TeamResponseData } from "@cv/core/types/team";
+import type { AccountModel } from "@cv/core/desks/account/model";
 import { Block, Skeleton, QuietTeam, Toggle } from "./blocks";
 import { LevelRail } from "./LevelRail";
 import dk from "@/components/desk/desk.module.css";

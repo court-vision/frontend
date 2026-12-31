@@ -10,14 +10,14 @@ import { Composer, type ComposerHandle } from "@/components/ai/Composer";
 import { Thread } from "@/components/ai/Thread";
 import type { ChipActions } from "@/components/ai/Chips";
 import dk from "@/components/desk/desk.module.css";
-import { AI_DESK } from "@/components/desk/routes";
-import { aiMessage, useAiComment, useAiConversationQuery, useAiFeedback, useAiTurn, useShownTurn } from "@/hooks/useAi";
-import { dimeDraftKey, useOpenDimeChat } from "@/hooks/useDimeDraft";
-import { userMessage, toApiError } from "@/lib/api-error";
-import { loadDraft, roomDraftKey } from "@/lib/ai-drafts";
-import { chatStarters } from "@/lib/draft-dime";
-import type { AiFeedback } from "@/types/ai";
-import type { DraftSession } from "@/types/draft";
+import { AI_DESK } from "@cv/core/desks/desk/routes";
+import { aiMessage, useAiComment, useAiConversationQuery, useAiFeedback, useAiTurn, useShownTurn } from "@cv/core/hooks/useAi";
+import { dimeDraftKey, useOpenDimeChat } from "@cv/core/hooks/useDimeDraft";
+import { userMessage, toApiError } from "@cv/core/lib/api-error";
+import { loadDraft, roomDraftKey } from "@cv/core/lib/ai-drafts";
+import { chatStarters } from "@cv/core/lib/draft-dime";
+import type { AiFeedback } from "@cv/core/types/ai";
+import type { DraftSession } from "@cv/core/types/draft";
 import s from "./draft.module.css";
 
 /**

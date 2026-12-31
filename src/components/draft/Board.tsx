@@ -21,14 +21,14 @@ import {
   playoffWeightLabel,
   yieldsNeeded,
   type BoardColumn,
-} from "@/lib/draft-board";
-import { fmtPlaces } from "@/lib/live-rankings";
-import { healthOf } from "@/lib/week-grid";
-import { useBoardView } from "@/hooks/useBoardView";
-import { useLatestCallback } from "@/hooks/useLatestCallback";
-import { useDraftRoomStore } from "@/stores/useDraftRoomStore";
-import { POSITION_FILTERS, type BoardSource, type DraftBoardMeta, type DraftBoardRow } from "@/types/draft";
-import { catValue, num, signed } from "./format";
+} from "@cv/core/lib/draft-board";
+import { fmtPlaces } from "@cv/core/lib/live-rankings";
+import { healthOf } from "@cv/core/lib/week-grid";
+import { useBoardView } from "@cv/core/hooks/useBoardView";
+import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
+import { useDraftRoomStore } from "@cv/core/stores/useDraftRoomStore";
+import { POSITION_FILTERS, type BoardSource, type DraftBoardMeta, type DraftBoardRow } from "@cv/core/types/draft";
+import { catValue, num, signed } from "@cv/core/desks/draft/format";
 import s from "./draft.module.css";
 
 /** Each column's floor in px; the spare width is shared out so a wide board never strands a gap. */

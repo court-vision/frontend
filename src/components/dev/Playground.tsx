@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, EyeOff, History, Send, Trash2 } from "lucide-react";
-import { buildUrl, curlFor, fmtBytes, groupByTag, matchOps, paramDefaults, prettyJson, sampleValue, typeLabel, type ApiOp, type OpenApiDoc } from "@/lib/openapi";
+import { buildUrl, curlFor, fmtBytes, groupByTag, matchOps, paramDefaults, prettyJson, sampleValue, typeLabel, type ApiOp, type OpenApiDoc } from "@cv/core/lib/openapi";
 import { Block, Code, Field, MethodBadge } from "./blocks";
 import { pathNodes } from "./Reference";
 import { useDevStore, useSessionKey, type HistoryEntry } from "./useDevStore";

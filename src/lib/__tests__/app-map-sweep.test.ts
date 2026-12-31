@@ -51,12 +51,14 @@ export function Panel({ n }: { n: number }) {
 describe("sweptFile", () => {
   test("reads the app's source, not tests, fixtures, demos or generated types", () => {
     expect(sweptFile("src/components/week/Market.tsx")).toBe(true);
-    expect(sweptFile("src/types/lineup-editor.ts")).toBe(true);
+    expect(sweptFile("packages/core/src/types/lineup-editor.ts")).toBe(true);
     expect(sweptFile("src/lib/__tests__/x.test.ts")).toBe(false);
-    expect(sweptFile("src/types/generated/api.ts")).toBe(false);
-    expect(sweptFile("src/lib/week-demo.ts")).toBe(false);
+    expect(sweptFile("packages/core/src/types/generated/api.ts")).toBe(false);
+    expect(sweptFile("packages/core/src/lib/week-demo.ts")).toBe(false);
     expect(sweptFile("src/lib/app-map/aria.ts")).toBe(false);
     expect(sweptFile("scripts/app-map.ts")).toBe(false);
+    expect(sweptFile("packages/core/src/platform/device-push.ts")).toBe(true);
+    expect(sweptFile("packages/core/src/hooks/useAi.ts")).toBe(false);
   });
 });
 
@@ -113,8 +115,10 @@ describe("pageParams", () => {
 describe("deskOfFile", () => {
   test("maps a file to its desk by folder", () => {
     expect(deskOfFile("src/components/week/Market.tsx")).toBe("week");
+    expect(deskOfFile("packages/core/src/desks/week/format.ts")).toBe("week");
     expect(deskOfFile("src/components/dev/Query.tsx")).toBe("developer");
     expect(deskOfFile("src/app/(desk)/scout/page.tsx")).toBe("scout");
     expect(deskOfFile("src/components/desk/DeskBar.tsx")).toBeNull();
+    expect(deskOfFile("packages/core/src/desks/desk/routes.ts")).toBeNull();
   });
 });

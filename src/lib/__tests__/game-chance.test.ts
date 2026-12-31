@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { favoured, nearestTime } from "../scout";
+import { favoured, nearestTime } from "@cv/core/lib/scout";
 
 describe("favoured", () => {
   test("names the side the chance favours, home or away", () => {

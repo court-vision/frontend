@@ -1,9 +1,9 @@
 "use client";
 
 import { BookOpen, Database, ExternalLink, KeyRound, Play, SquareTerminal } from "lucide-react";
-import { API_BASE } from "@/endpoints";
-import type { HealthBody } from "@/lib/health";
-import { curlFor } from "@/lib/openapi";
+import { API_BASE } from "@cv/core/endpoints";
+import type { HealthBody } from "@cv/core/lib/health";
+import { curlFor } from "@cv/core/lib/openapi";
 import { Block, Code, KV, uptime } from "./blocks";
 import type { DevView } from "./views";
 import dk from "@/components/desk/desk.module.css";

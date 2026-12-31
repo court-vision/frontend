@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback } from "react";
-import { SCOUT_DESK } from "./routes";
-import { useSport } from "./useSport";
+import { SCOUT_DESK } from "@cv/core/desks/desk/routes";
+import { useSport } from "@cv/core/desks/desk/useSport";
 import dk from "./desk.module.css";
 
 /** A player's sheet on the Scout desk, by his NBA id (`nba.players.id`). */

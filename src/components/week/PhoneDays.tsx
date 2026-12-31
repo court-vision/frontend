@@ -13,20 +13,20 @@ import {
   type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { menuSeated } from "@/lib/week-grid";
-import type { SlotRowDef, WeekGrid as Grid } from "@/types/week-desk";
-import type { PickupView } from "@/lib/pickups";
-import type { TeamHold } from "@/types/team-hold";
-import { pinsByDay, rowHolds } from "@/lib/steering";
+import { menuSeated } from "@cv/core/lib/week-grid";
+import type { SlotRowDef, WeekGrid as Grid } from "@cv/core/types/week-desk";
+import type { PickupView } from "@cv/core/lib/pickups";
+import type { TeamHold } from "@cv/core/types/team-hold";
+import { pinsByDay, rowHolds } from "@cv/core/lib/steering";
 import type { PlayerDoor } from "@/components/desk/PlayerLink";
-import type { LineupState } from "@/types/lineup-editor";
+import type { LineupState } from "@cv/core/types/lineup-editor";
 import { Credit } from "@/components/desk/Credit";
-import { useSport } from "@/components/desk/useSport";
+import { useSport } from "@cv/core/desks/desk/useSport";
 import { HoldRow, PickupRow, SeatPair, parseId, type SeatDragApi } from "./DailyGrid";
 import type { DropTarget } from "./WeekGrid";
 import { LaneGroupRow, LaneRow, type LaneRowModel } from "./LaneRow";
 import { useReducedMotion } from "./TickBox";
-import { monthDay, pts, shortName, signed } from "./format";
+import { monthDay, pts, shortName, signed } from "@cv/core/desks/week/format";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 

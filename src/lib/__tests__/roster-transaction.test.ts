@@ -1,14 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { matchupKeys } from "@/hooks/useMatchup";
-import { rereadMarketAfterRefusal } from "@/hooks/useRosterTransaction";
+import { matchupKeys } from "@cv/core/hooks/useMatchup";
+import { rereadMarketAfterRefusal } from "@cv/core/hooks/useRosterTransaction";
 import {
   STALE_POOL_REASONS,
   transactionError,
   transactionOutcomeCopy,
-} from "../roster-transaction";
-import { ApiError } from "../api-error";
-import { MOCK_LINEUP_STATE } from "../../__fixtures__/lineupState";
+} from "@cv/core/lib/roster-transaction";
+import { ApiError } from "@cv/core/lib/api-error";
+import { MOCK_LINEUP_STATE } from "@cv/core/__fixtures__/lineupState";
 
 function invalid(reason: string, message: string, playerId: number | null = 4396993): ApiError {
   const body = {
