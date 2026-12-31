@@ -199,6 +199,23 @@ describe("redraws", () => {
     expect(s.asks).toHaveLength(told);
   });
 
+  test("a redraw that fails says so until it is tried again", async () => {
+    const s = await opened();
+    s.link.setLook({ matchup: true });
+    await settle();
+    expect(s.link.undrawn).toBeNull();
+    const down = new Error("down");
+    await s.asks[1].fail(down);
+    expect(s.link.undrawn).toBe(down);
+
+    s.link.redraw();
+    await settle();
+    expect(s.link.undrawn).toBeNull();
+    expect(s.asks[2].body.look).toEqual({ matchup: true });
+    await s.asks[2].answer();
+    expect(s.link.undrawn).toBeNull();
+  });
+
   test("a switched view shows at once, and every ask after it carries it", async () => {
     const s = await opened();
     s.link.show({ mode: "best" });

@@ -42,8 +42,10 @@ function Body({ model, view, onView }: { model: WeekModel; view: WeekView; onVie
   useEffect(() => link.setLook({ matchup: view === "matchup" }), [link, view]);
   // The open lanes' players are named with every ask, and what the server reads itself is told of when it changes
   const { lanes } = model.beside;
-  const { marks } = model;
-  useEffect(() => link.setKnown([], lanes.open.flatMap((l) => (l.projection?.days ?? []).map((d) => d.player.player_id)), marks), [link, lanes, marks]);
+  const { marks, seen } = model;
+  useEffect(() => {
+    if (seen) link.setKnown([], lanes.open.flatMap((l) => (l.projection?.days ?? []).map((d) => d.player.player_id)), marks);
+  }, [link, lanes, marks, seen]);
 
   const [pulled, setPulled] = useState(false);
   const pull = async () => {
@@ -105,6 +107,7 @@ function Body({ model, view, onView }: { model: WeekModel; view: WeekView; onVie
         onAt={turn}
         page={(i) => {
           if (view === "lineup") return <LineupDay desk={desk} grid={grid} day={i} beside={model.beside} />;
+          if (!desk.matchup && line.undrawn) return <Say title="The matchup could not be read" say={userMessage(line.undrawn, "Check your connection.")} door="Try again" onPress={() => link.redraw()} />;
           if (!desk.matchup) return <ActivityIndicator color={c.text3} accessibilityLabel="Reading the matchup" style={{ paddingVertical: 60 }} />;
           const on = whole ? i - 1 : i;
           return on < 0 ? <MatchupWeek view={desk.matchup} source={desk.source} /> : <MatchupDay view={desk.matchup} source={desk.source} day={on} />;

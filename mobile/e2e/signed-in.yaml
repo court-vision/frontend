@@ -57,7 +57,7 @@ appId: dev.jlkendrick.vision
     timeout: 60000
 - tapOn: "Dyson Daniels, .*"
 - extendedWaitUntil:
-    visible: "Make room.*"
+    visible: "Make room · .*"
     timeout: 60000
 - takeScreenshot: 11-week-market
 - tapOn: "Home"

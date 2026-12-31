@@ -21,15 +21,17 @@ const EMPTY: StreamLaneList = { open: [], recent: [] };
  * the list re-polls every minute: the server decides before each day's games,
  * and a decision that switches schedules a pickup, so a new decision re-reads
  * the pickups too. A pickup a lane made refreshes everything that shows the
- * roster.
+ * roster. `seen` false: mounted behind another screen, where it keeps what it has
+ * and reads nothing.
  */
-export function useStreamLanesQuery(teamId: number | null): { data: StreamLaneList } {
+export function useStreamLanesQuery(teamId: number | null, seen = true): { data: StreamLaneList } {
   const { getToken, isSignedIn } = useViewer();
   const queryClient = useQueryClient();
   const query = useQuery<StreamLaneList>({
     queryKey: laneKeys.team(teamId!),
     queryFn: ({ signal }) => listStreamLanes({ getToken, signal, path: { team_id: teamId! } }, EMPTY),
     enabled: !!teamId && isSignedIn === true,
+    subscribed: seen,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
     refetchInterval: (q) => (q.state.data?.open.some((l) => l.status === "active") ? 60_000 : false),

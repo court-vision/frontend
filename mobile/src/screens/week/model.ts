@@ -1,16 +1,16 @@
 import { useCallback, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DEMO_KEY, DEMO_MARKET_IO, demoIo, teamIo, teamMarketIo, type MarketIo } from "@cv/core/desks/week/io";
 import { marksOf } from "@cv/core/desks/week/marks";
 import { DEMO_TEAM } from "@cv/core/desks/week/useDemoWeek";
 import { deskStatus, useWeekDesk, type WeekDesk } from "@cv/core/desks/week/useWeekDesk";
 import { useBreakoutStreamersQuery } from "@cv/core/hooks/useBreakoutStreamers";
 import { usePastWeeksQuery, useUpcomingWeeksQuery } from "@cv/core/hooks/useMatchup";
-import { useRosterProtectionsQuery } from "@cv/core/hooks/useRosterProtections";
-import { useScheduledPickupsQuery } from "@cv/core/hooks/useScheduledPickups";
+import { protectionKeys, useRosterProtectionsQuery } from "@cv/core/hooks/useRosterProtections";
+import { pickupKeys, useScheduledPickupsQuery } from "@cv/core/hooks/useScheduledPickups";
 import { useSelectedTeam } from "@cv/core/hooks/useSelectedTeam";
-import { useStreamLanesQuery } from "@cv/core/hooks/useStreamLanes";
-import { useTeamHoldsQuery } from "@cv/core/hooks/useTeamHolds";
+import { laneKeys, useStreamLanesQuery } from "@cv/core/hooks/useStreamLanes";
+import { holdKeys, useTeamHoldsQuery } from "@cv/core/hooks/useTeamHolds";
 import { useTeamsQuery } from "@cv/core/hooks/useTeams";
 import { teamName, teamTag } from "@cv/core/lib/account";
 import { userMessage } from "@cv/core/lib/api-error";
@@ -39,7 +39,7 @@ export interface Weeks {
   choices: WeekChoice[];
   reading: boolean;
   error: string | null;
-  /** The list is opened: read them. */
+  /** The list is opened: read them, again if that failed the last time. */
   want: () => void;
   picked: WeekPick | null;
   pick: (week: WeekPick | null) => void;
@@ -47,6 +47,8 @@ export interface Weeks {
 
 export interface WeekModel {
   demo: boolean;
+  /** The tab is in front. */
+  seen: boolean;
   status: "loading" | "no-team" | "error" | "empty" | "ready";
   message: string | null;
   sport: string;
@@ -55,7 +57,7 @@ export interface WeekModel {
   selectTeam: (id: number) => void;
   /** The week on screen: the one under way, or the one picked. */
   desk: WeekDesk;
-  /** Reads again what is on screen, or the teams where those are what couldn't be read. */
+  /** Reads again all that is on screen, or the teams where those are what couldn't be read. */
   again: () => Promise<{ error: unknown }>;
   weeks: Weeks | null;
   beside: Beside;
@@ -73,6 +75,7 @@ const NOBODY: BreakoutCandidateResp[] = [];
 /** `seen`: the tab is in front. Behind another it keeps its week and reads nothing. */
 export function useLiveWeek(seen: boolean): WeekModel {
   const { getToken } = useViewer();
+  const client = useQueryClient();
   const { teamId: saved, teams, isLoading, teamsError } = useSelectedTeam();
   const { refetch: readTeams } = useTeamsQuery();
   // Teams read before stay good when reading them again fails
@@ -100,17 +103,25 @@ export function useLiveWeek(seen: boolean): WeekModel {
   const weeksError = past.error ?? ahead.error;
 
   const from = deals ? teamId : null;
-  const pickups = useScheduledPickupsQuery(from).data;
-  const lanes = useStreamLanesQuery(from).data;
+  const pickups = useScheduledPickupsQuery(from, { seen }).data;
+  const lanes = useStreamLanesQuery(from, seen).data;
   const { players } = useRosterProtectionsQuery(from).data;
-  const { holds } = useTeamHoldsQuery(from).data;
+  const { holds } = useTeamHoldsQuery(from, seen).data;
   const beside = useMemo<Beside>(() => ({ pickups, lanes, protectedIds: players.length ? new Set(players.map((p) => p.espn_id)) : NO_PROTECTED, holds }), [pickups, lanes, players, holds]);
+
+  const { refetch: readDesk } = desk;
+  const again = async () => {
+    const keys = from != null ? [pickupKeys, laneKeys, protectionKeys, holdKeys].map((k) => k.team(from)) : [];
+    const [read] = await Promise.all([readDesk(), ...keys.map((queryKey) => client.invalidateQueries({ queryKey }))]);
+    return read;
+  };
 
   const [wantsBreakouts, setWantsBreakouts] = useState(false);
   const breakouts = useBreakoutStreamersQuery(30, wantsBreakouts);
   const read = deskStatus(desk);
   return {
     demo: false,
+    seen,
     ...(isLoading
       ? { status: "loading", message: null }
       : noTeams
@@ -123,13 +134,16 @@ export function useLiveWeek(seen: boolean): WeekModel {
     teams: useMemo(() => teams.map((t) => ({ id: t.team_id, name: teamName(t), tag: teamTag(t) })), [teams]),
     selectTeam,
     desk,
-    again: noTeams ? readTeams : desk.refetch,
+    again: noTeams ? readTeams : again,
     weeks: browses
       ? {
           choices,
           reading: past.isLoading || ahead.isLoading,
           error: weeksError ? userMessage(weeksError, "The other weeks couldn't be read.") : null,
-          want: () => setWantWeeks(true),
+          want: () => {
+            setWantWeeks(true);
+            for (const list of [past, ahead]) if (list.isError) void list.refetch();
+          },
           picked,
           pick: (week) => setAsked(week && teamId != null ? { ...week, team: teamId } : null),
         }
@@ -155,6 +169,7 @@ export function useSampleWeek(seen: boolean): WeekModel {
   const current = useMemo(() => (now.data ? currentWeek(now.data.desk.source) : null), [now.data]);
   return {
     demo: true,
+    seen,
     ...deskStatus(desk),
     sport: "nba",
     team: DEMO_TEAM,
@@ -166,7 +181,9 @@ export function useSampleWeek(seen: boolean): WeekModel {
       choices: useMemo(() => weekChoices(current, about.data?.past_weeks ?? []), [current, about.data]),
       reading: about.isLoading,
       error: about.error ? userMessage(about.error, "The other weeks couldn't be read.") : null,
-      want: () => {},
+      want: () => {
+        if (about.isError) void about.refetch();
+      },
       picked,
       pick,
     },

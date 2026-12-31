@@ -22,6 +22,10 @@ export function useWeekDesk(io: DeskIo | null, seen = true) {
   const client = useQueryClient();
   const to = io ?? NOWHERE;
   const link = useMemo(() => new WeekDeskLink(client, to), [client, to]);
+  // In front again after a while: the whole week, as on coming back to the tab. It stands before the query, whose own read then takes it.
+  useEffect(() => {
+    if (seen && to.changes !== "never") link.wantsAfter(AWAY_MS);
+  }, [seen, link, to]);
   const query = useQuery<WeekDeskData | null>({
     queryKey: to.key,
     queryFn: ({ signal }) => link.read(signal),
@@ -42,6 +46,7 @@ export function useWeekDesk(io: DeskIo | null, seen = true) {
   }, [link]);
   const switched = useSyncExternalStore(link.watch, () => link.switched, () => link.switched);
   const pressing = useSyncExternalStore(link.watch, () => link.pressing, () => link.pressing);
+  const undrawn = useSyncExternalStore(link.watch, () => link.undrawn, () => link.undrawn);
   const agents = useSyncExternalStore(link.watch, () => link.agents, () => link.agents);
   const choices = data?.desk.choices ?? NO_CHOICES;
   const refetch = useCallback(async () => {
@@ -64,6 +69,8 @@ export function useWeekDesk(io: DeskIo | null, seen = true) {
     /** There is no answer yet, good or bad. */
     loading: io != null && query.isPending,
     error: query.data === undefined ? query.error : null,
+    /** Why what is looked at now isn't in the answer: drawing it failed. `link.redraw()` tries again. */
+    undrawn,
     refetch,
   };
 }

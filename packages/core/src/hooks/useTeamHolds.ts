@@ -24,14 +24,16 @@ export const NO_HOLDS: TeamHolds = { enabled: true, holds: [] };
  * the list is read again every minute (as the lanes and the scheduled pickups
  * are), and so is a list that still has a hold on it, which can be cleared from
  * another tab or end. For any other account nothing adds one, and an empty list
- * isn't polled.
+ * isn't polled. `seen` false: mounted behind another screen, where it keeps what
+ * it has and reads nothing.
  */
-export function useTeamHoldsQuery(teamId: number | null): { data: TeamHolds } {
+export function useTeamHoldsQuery(teamId: number | null, seen = true): { data: TeamHolds } {
   const { getToken, isSignedIn } = useViewer();
   const query = useQuery<TeamHolds>({
     queryKey: holdKeys.team(teamId!),
     queryFn: ({ signal }) => listHolds({ getToken, signal, path: { team_id: teamId! } }, EMPTY),
     enabled: !!teamId && isSignedIn === true,
+    subscribed: seen,
     staleTime: 60_000,
     refetchInterval: (q) => (holdsCanChange(q.state.data) ? 60_000 : false),
     refetchOnWindowFocus: true,

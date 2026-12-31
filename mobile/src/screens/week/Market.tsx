@@ -7,7 +7,7 @@ import { MARKET_MODES, MARKET_POSITIONS, agentFacts, breakoutSignals, breakoutWh
 import type { MarketIo } from "@cv/core/desks/week/io";
 import { usePlayerLines, type MarketStats } from "@cv/core/desks/week/usePlayerLines";
 import { useStatWindow } from "@cv/core/desks/week/useStatWindow";
-import { useWeekMarket } from "@cv/core/desks/week/useWeekDesk";
+import { useWeekMarket, type MarketFailed } from "@cv/core/desks/week/useWeekDesk";
 import { oneDayTarget, type BreakoutRow, type MarketCol } from "@cv/core/lib/market";
 import { fmtStat } from "@cv/core/lib/scout";
 import { windowLabel } from "@cv/core/lib/statWindow";
@@ -103,6 +103,7 @@ export function Market({ model, io, desk, day, onDay, head }: { model: WeekModel
       <View style={{ paddingHorizontal: 18, paddingTop: 12, paddingBottom: 8, gap: 4 }}>
         {addsFrom != null ? <T size={12.5} ink="warn">Today&apos;s games have started, so an add counts from {days[addsFrom] ? `${days[addsFrom].dow} ${monthDay(days[addsFrom].date)}` : "next week"}.</T> : null}
         <T size={12.5} ink="text3">{read.data ? marketSummary({ mode, found: pool.length, breakouts: model.breakouts.rows, room: read.data.market.room }) : " "}</T>
+        {stats.failed ? <Failed {...stats.failed} /> : null}
       </View>
       <Rule />
       <Choose
@@ -163,6 +164,16 @@ export function Market({ model, io, desk, day, onDay, head }: { model: WeekModel
   );
 }
 
+/** Why a part couldn't be read, and the way to ask again. */
+function Failed({ why, again }: MarketFailed) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+      <T size={13} ink="text2" style={{ flex: 1 }}>{why}</T>
+      <Btn onPress={again}>Try again</Btn>
+    </View>
+  );
+}
+
 function Pill({ children, on, more, onPress }: { children: ReactNode; on: boolean; more?: boolean; onPress: () => void }) {
   const { c } = useTheme();
   return (
@@ -208,13 +219,14 @@ function Row({ fa, row, desk, target, sort, stats, open, onOpen }: { fa: Streame
   const waivers = waiversTag(fa);
   const injured = injuryTag(fa);
   const line = fa.nba_player_id != null ? stats.lines.get(fa.nba_player_id) : undefined;
+  // The last window's stand in, pale, while the one picked is read
   const stat = sort && line ? fmtStat(line[sort.key], sort.digits) : null;
   const added = gain == null ? "–" : signed(gain);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ expanded: open }}
-      accessibilityLabel={[fa.name, agentFacts(fa, row), waivers, injured, stat && `${stat} ${sort!.name}`, gain != null && `${added} to your ${target != null ? "day" : "week"}`].filter(Boolean).join(", ")}
+      accessibilityLabel={[fa.name, agentFacts(fa, row), waivers, injured, stat && !stats.stale && `${stat} ${sort!.name}`, gain != null && `${added} to your ${target != null ? "day" : "week"}`].filter(Boolean).join(", ")}
       onPress={onOpen}
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 16, minHeight: 62, opacity: pressed ? 0.6 : 1 })}
     >
@@ -230,7 +242,7 @@ function Row({ fa, row, desk, target, sort, stats, open, onOpen }: { fa: Streame
       <View style={{ width: 58, alignItems: "flex-end", gap: 1 }}>
         {sort ? (
           <>
-            <T size={15} face="monoMed">{stat ?? "–"}</T>
+            <T size={15} face="monoMed" style={{ opacity: stats.stale ? 0.4 : 1 }}>{stat ?? "–"}</T>
             <T size={11} face="mono" ink={GAIN_INK[gainSign(gain)]}>{added}</T>
           </>
         ) : (
@@ -284,8 +296,8 @@ function Opened({ fa, model, io, desk, target, cols, stats }: { fa: StreamerPlay
     <View style={{ paddingHorizontal: 16, paddingBottom: 16, paddingTop: 2, gap: 14 }}>
       {line ? (
         <View style={{ gap: 7 }}>
-          <Label>A game, {windowWords(window, "his")}</Label>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 9 }}>
+          <Label>{stats.stale ? `Reading ${windowWords(window, "his")}` : `A game, ${windowWords(window, "his")}`}</Label>
+          <View accessibilityElementsHidden={stats.stale} style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 9, opacity: stats.stale ? 0.4 : 1 }}>
             {cols.map((s) => (
               <View key={s.key} accessible accessibilityLabel={`${fmtStat(line[s.key], s.digits)} ${s.name}`} style={{ width: "16.66%", gap: 1 }}>
                 <T size={14} face="mono">{fmtStat(line[s.key], s.digits)}</T>
@@ -300,10 +312,7 @@ function Opened({ fa, model, io, desk, target, cols, stats }: { fa: StreamerPlay
       <View style={{ gap: 7 }}>
         <Label>Make room{market ? ` · ${market.priced ? "least to lose the rest of the season" : "your weakest players"}` : ""}</Label>
         {offers.failed ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <T size={13} ink="text2" style={{ flex: 1 }}>{offers.failed.why}</T>
-            <Btn onPress={offers.failed.again}>Try again</Btn>
-          </View>
+          <Failed {...offers.failed} />
         ) : !market ? (
           <ActivityIndicator color={c.text3} style={{ alignSelf: "flex-start", paddingVertical: 8 }} />
         ) : (

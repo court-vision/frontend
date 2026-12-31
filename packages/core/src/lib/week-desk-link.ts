@@ -145,6 +145,8 @@ export class WeekDeskLink {
   private rest: { answer: Answer; at: number } = { answer: null, at: 0 };
   /** The desk is no longer on screen: nothing asked for it is drawn. */
   private left = false;
+  /** Why the week couldn't be drawn again; null while it is tried, and once it was. */
+  private missed: unknown = null;
 
   // On this machine's clock: when each part of the week was last asked for, whether or not it could be
   // read (the timer counts from these)...
@@ -177,6 +179,11 @@ export class WeekDeskLink {
   /** A press is still out: what it stages isn't in the choices yet. Watched with `watch`. */
   get pressing(): boolean {
     return this.presses > 0;
+  }
+
+  /** Why the week on screen isn't drawn as it is looked at now: the last redraw failed. Watched with `watch`. */
+  get undrawn(): unknown {
+    return this.missed;
   }
 
   watch = (fn: () => void): (() => void) => {
@@ -264,7 +271,14 @@ export class WeekDeskLink {
 
   /** Draw the week again as it is now: the pointer moved, a list changed, today's first game tipped. */
   redraw(): void {
-    void this.drawAgain().catch(() => {});
+    this.miss(null);
+    void this.drawAgain().catch((err: unknown) => this.miss(err));
+  }
+
+  private miss(why: unknown): void {
+    if (this.missed === why) return;
+    this.missed = why;
+    this.notify();
   }
 
   private async drawAgain(): Promise<void> {
