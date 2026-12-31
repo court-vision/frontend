@@ -6,6 +6,7 @@ import { marksOf } from "@cv/core/desks/week/marks";
 import { readOnlyBlock } from "@cv/core/desks/week/tray";
 import { DEMO_TEAM, useDemoWeek } from "@cv/core/desks/week/useDemoWeek";
 import { useLineupWrites, useRosterWrites } from "@cv/core/desks/week/useTeamWrites";
+import { NONE_STAGED, useAheadWeek, useAheadWeeks, type AheadWeeks } from "@cv/core/desks/week/useAheadWeeks";
 import { useTray, type WeekTray } from "@cv/core/desks/week/useTray";
 import { deskStatus, useWeekDesk, type WeekDesk } from "@cv/core/desks/week/useWeekDesk";
 import { useBreakoutStreamersQuery } from "@cv/core/hooks/useBreakoutStreamers";
@@ -49,6 +50,8 @@ export interface Weeks {
   want: () => void;
   picked: WeekPick | null;
   pick: (week: WeekPick | null) => void;
+  /** The later ones with something staged on them, not sent yet. */
+  staged: ReadonlySet<number>;
 }
 
 export interface WeekModel {
@@ -64,6 +67,8 @@ export interface WeekModel {
   /** The week on screen: the one under way, or the one picked. */
   desk: WeekDesk;
   kind: WeekKind;
+  /** The later weeks that have a desk of their own beside this one (`useLaterWeek`); null where none can be opened. */
+  ahead: AheadWeeks | null;
   /** Everything staged on it, and sending that. */
   tray: WeekTray;
   /** What is made at once, beside the tray: lanes, protections, pickups and holds let go of. */
@@ -99,10 +104,19 @@ function usePeriodOf({ data }: WeekDesk) {
   return useCallback((day: number) => periods?.[day] ?? null, [periods]);
 }
 
-/** `seen`: the tab is in front. Behind another it keeps its week and reads nothing. */
+/** Reads a week again, and what is set to run beside it on a team that has any of it (`from`). */
+function useAgain({ refetch }: WeekDesk, from: number | null): WeekModel["again"] {
+  const client = useQueryClient();
+  return async () => {
+    const keys = from != null ? [pickupKeys, laneKeys, protectionKeys, holdKeys].map((k) => k.team(from)) : [];
+    const [read] = await Promise.all([refetch(), ...keys.map((queryKey) => client.invalidateQueries({ queryKey }))]);
+    return read;
+  };
+}
+
+/** The team's week under way, or a finished one picked. A later one goes over it (`useLaterWeek`). `seen`: the tab is in front. Behind another it keeps its week and reads nothing. */
 export function useLiveWeek(seen: boolean): WeekModel {
   const { getToken } = useViewer();
-  const client = useQueryClient();
   const { teamId: saved, teams, isLoading, teamsError } = useSelectedTeam();
   const { refetch: readTeams } = useTeamsQuery();
   // Teams read before stay good when reading them again fails
@@ -120,24 +134,24 @@ export function useLiveWeek(seen: boolean): WeekModel {
   // Another week belongs to the team it was picked on
   const [asked, setAsked] = useState<(WeekPick & { team: number }) | null>(null);
   const picked = useMemo(() => (browses && asked?.team === teamId ? standing({ period: asked.period, kind: asked.kind }, current) : null), [browses, asked, teamId, current]);
-  const other = useWeekDesk(useMemo(() => (teamId != null && picked ? teamIo(getToken, teamId, picked) : null), [getToken, teamId, picked]), seen);
-  const desk = picked ? other : now;
+  const over = picked?.kind === "past";
+  const past = useWeekDesk(useMemo(() => (teamId != null && picked?.kind === "past" ? teamIo(getToken, teamId, picked) : null), [getToken, teamId, picked]), seen);
+  const ahead = useAheadWeeks(teamId, current, picked?.kind === "ahead" ? picked.period : null);
+  const desk = over ? past : now;
   const today = now.data?.today_day ?? null;
 
   const periodOf = usePeriodOf(now);
   const made = useTeamDeals(teamId);
-  // A tray for each: what is staged on this week, or on its way out, stands while another is looked at
+  // Its tray stands while another week is looked at, with all that is staged in it or on its way out
   const tray = useTray({ desk: now, lineup: useLineupWrites(teamId, today, periodOf), roster: { ...useRosterWrites(teamId, periodOf), setProtected: made.setProtected }, demo: false });
-  const later = useLineupWrites(teamId, null, usePeriodOf(other));
-  const over = picked?.kind === "past";
-  const otherTray = useTray({ desk: other, lineup: over ? FINISHED.lineup : later, roster: over ? FINISHED.deals : LATER, demo: false });
+  const pastTray = useTray({ desk: past, lineup: FINISHED.lineup, roster: FINISHED.deals, demo: false });
   const mayMove = useMayMove();
 
   const [wantWeeks, setWantWeeks] = useState(false);
-  const past = usePastWeeksQuery(browses ? teamId : null, current?.period ?? null, wantWeeks);
-  const ahead = useUpcomingWeeksQuery(browses ? teamId : null, current?.period ?? null, wantWeeks);
-  const choices = useMemo(() => weekChoices(current, past.data?.weeks ?? [], ahead.data?.weeks ?? []), [current, past.data, ahead.data]);
-  const weeksError = past.error ?? ahead.error;
+  const finished = usePastWeeksQuery(browses ? teamId : null, current?.period ?? null, wantWeeks);
+  const coming = useUpcomingWeeksQuery(browses ? teamId : null, current?.period ?? null, wantWeeks);
+  const choices = useMemo(() => weekChoices(current, finished.data?.weeks ?? [], coming.data?.weeks ?? []), [current, finished.data, coming.data]);
+  const weeksError = finished.error ?? coming.error;
 
   const from = deals ? teamId : null;
   const pickups = useScheduledPickupsQuery(from, { seen }).data;
@@ -146,13 +160,7 @@ export function useLiveWeek(seen: boolean): WeekModel {
   const { holds } = useTeamHoldsQuery(from, seen).data;
   const beside = useMemo<Beside>(() => ({ pickups, lanes, protectedIds: players.length ? new Set(players.map((p) => p.espn_id)) : NO_PROTECTED, holds }), [pickups, lanes, players, holds]);
 
-  const { refetch: readDesk } = desk;
-  const again = async () => {
-    const keys = from != null ? [pickupKeys, laneKeys, protectionKeys, holdKeys].map((k) => k.team(from)) : [];
-    const [read] = await Promise.all([readDesk(), ...keys.map((queryKey) => client.invalidateQueries({ queryKey }))]);
-    return read;
-  };
-
+  const again = useAgain(desk, from);
   const lines = useMemo(() => teamMarketIo(getToken, teamId ?? 0), [getToken, teamId]);
   const [wantsBreakouts, setWantsBreakouts] = useState(false);
   const breakouts = useBreakoutStreamersQuery(30, wantsBreakouts);
@@ -172,31 +180,54 @@ export function useLiveWeek(seen: boolean): WeekModel {
     teams: useMemo(() => teams.map((t) => ({ id: t.team_id, name: teamName(t), tag: teamTag(t) })), [teams]),
     selectTeam,
     desk,
-    kind: picked?.kind ?? "current",
-    tray: picked ? otherTray : tray,
-    deals: over ? FINISHED.deals : picked ? { ...LATER, clearHold: made.clearHold, clearingHold: made.clearingHold } : made,
+    kind: over ? "past" : "current",
+    ahead: browses ? ahead : null,
+    tray: over ? pastTray : tray,
+    deals: over ? FINISHED.deals : made,
     readOnly: readOnlyBlock(today != null ? (now.data?.boards?.[today] ?? null) : null, teamId),
     mayMove,
     again: noTeams ? readTeams : again,
     weeks: browses
       ? {
           choices,
-          reading: past.isLoading || ahead.isLoading,
+          reading: finished.isLoading || coming.isLoading,
           error: weeksError ? userMessage(weeksError, "The other weeks couldn't be read.") : null,
           want: () => {
             setWantWeeks(true);
-            for (const list of [past, ahead]) if (list.isError) void list.refetch();
+            for (const list of [finished, coming]) if (list.isError) void list.refetch();
           },
           picked,
           pick: (week) => setAsked(week && teamId != null ? { ...week, team: teamId } : null),
+          staged: ahead.staged,
         }
       : null,
-    beside: useMemo(() => (over ? NOTHING : picked ? { ...NOTHING, protectedIds: beside.protectedIds, holds: beside.holds } : beside), [over, picked, beside]),
-    market: deals && !picked && teamId != null ? lines : null,
+    beside: over ? NOTHING : beside,
+    market: deals && !over && teamId != null ? lines : null,
     lines,
     marks: useMemo(() => marksOf(beside), [beside]),
     breakouts: { rows: breakouts.data?.candidates ?? NOBODY, loading: wantsBreakouts && breakouts.isLoading },
     wantBreakouts: useCallback(() => setWantsBreakouts(true), []),
+  };
+}
+
+/** A later week of the same team: its own desk and tray, with its lineups to set. What is staged on it stands while another week is looked at. */
+export function useLaterWeek(base: WeekModel & { team: object; ahead: object }, period: number): WeekModel {
+  const { getToken } = useViewer();
+  const { desk, lineup } = useAheadWeek(getToken, base.team.id, period, base.ahead.onStaged, base.seen);
+  const tray = useTray({ desk, lineup, roster: LATER, demo: false });
+  const { clearHold, clearingHold } = base.deals;
+  const { protectedIds, holds } = base.beside;
+  return {
+    ...base,
+    ...deskStatus(desk),
+    sport: desk.data?.desk.source.sport ?? base.sport,
+    desk,
+    kind: "ahead",
+    tray,
+    deals: { ...LATER, clearHold, clearingHold },
+    again: useAgain(desk, base.market ? base.team.id : null),
+    beside: useMemo(() => ({ ...NOTHING, protectedIds, holds }), [protectedIds, holds]),
+    market: null,
   };
 }
 
@@ -226,6 +257,7 @@ export function useSampleWeek(seen: boolean): WeekModel {
     selectTeam: () => {},
     desk,
     kind: picked?.kind ?? "current",
+    ahead: null,
     tray: picked ? pastTray : tray,
     deals: picked ? FINISHED.deals : deals,
     readOnly: null,
@@ -240,6 +272,7 @@ export function useSampleWeek(seen: boolean): WeekModel {
       },
       picked,
       pick,
+      staged: NONE_STAGED,
     },
     beside: picked ? NOTHING : beside,
     market: picked ? null : DEMO_MARKET_IO,

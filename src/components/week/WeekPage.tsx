@@ -39,14 +39,15 @@ import type { StreamLaneList } from "@cv/core/types/stream-lane";
 import type { WeekDeskData } from "@cv/core/types/week-desk";
 import { useBreakoutStreamersQuery } from "@cv/core/hooks/useBreakoutStreamers";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
-import { begun, currentWeek, standing, type WeekPick } from "@cv/core/lib/season-weeks";
+import { currentWeek, standing, type WeekPick } from "@cv/core/lib/season-weeks";
 import { weekAddress, withoutWeekAddress } from "@cv/core/lib/week-address";
-import { NO_PROTECTED, nothingStaged } from "@cv/core/lib/week-desk-link";
+import { NO_PROTECTED } from "@cv/core/lib/week-desk-link";
 import { NOT_YET, OVER, noDeals, noLineups, useDemoTeam, useTeamDeals, type WeekDeals } from "@cv/core/desks/week/deals";
 import { marksOf } from "@cv/core/desks/week/marks";
 import { readOnlyBlock } from "@cv/core/desks/week/tray";
 import { DEMO_KEY, DEMO_MARKET_IO, demoIo, demoLookIo, teamIo, teamMarketIo, type MarketIo } from "@cv/core/desks/week/io";
 import type { MarketMode } from "@cv/core/desks/week/market";
+import { NONE_STAGED, useAheadWeek, useAheadWeeks, type AheadWeeks } from "@cv/core/desks/week/useAheadWeeks";
 import { useLineupWrites, useRosterWrites, type LineupWrites, type RosterWrites } from "@cv/core/desks/week/useTeamWrites";
 import { DEMO_TEAM, useDemoWeek } from "@cv/core/desks/week/useDemoWeek";
 import { deskStatus, useWeekDesk, type WeekDesk } from "@cv/core/desks/week/useWeekDesk";
@@ -133,7 +134,6 @@ export interface AheadView {
   onBack: () => void;
 }
 
-const NONE_STAGED: ReadonlySet<number> = new Set();
 /** The demo has no Dime to set holds. */
 const NO_HOLDS: readonly TeamHold[] = [];
 
@@ -396,19 +396,9 @@ function AheadWeek({
   initialView: WeekView;
   onView: (view: WeekView) => void;
   onBack: () => void;
-  onStaged: (period: number, staged: boolean) => void;
+  onStaged: AheadWeeks["onStaged"];
 }) {
-  const io = useMemo(() => teamIo(getToken, teamId, { period, kind: "ahead" }), [getToken, teamId, period]);
-  const desk = useWeekDesk(io);
-  const periods = desk.data?.periods;
-  const periodOf = useCallback((day: number) => periods?.[day] ?? null, [periods]);
-  const lineup = useLineupWrites(teamId, null, periodOf);
-  const staged = desk.pressing || !nothingStaged(desk.choices);
-  useEffect(() => {
-    if (!staged) return;
-    onStaged(period, true);
-    return () => onStaged(period, false);
-  }, [onStaged, period, staged]);
+  const { io, desk, lineup } = useAheadWeek(getToken, teamId, period, onStaged);
   const watch = useMemo(() => [io.key], [io]);
   // Two weeks can be mounted with one of them hidden, and motion pairs elements by their layoutId: without a
   // group of its own, the hidden week would keep the other's players and leave its rows without names.
@@ -513,32 +503,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const aheadPeriod = picked?.kind === "ahead" ? picked.period : null;
   const thisWeek = useCallback(() => setPick(null), []);
   // The later weeks with something staged stay behind the one on screen, as the week under way does.
-  const [stagedOn, setStagedOn] = useState<{ team: number | null; periods: ReadonlySet<number> }>({ team: null, periods: NONE_STAGED });
-  const staged = stagedOn.team === teamId ? stagedOn.periods : NONE_STAGED;
-  const onStaged = useCallback(
-    (period: number, on: boolean) =>
-      setStagedOn((prev) => {
-        const had = prev.team === teamId ? prev.periods : NONE_STAGED;
-        if (had.has(period) === on) return prev;
-        const periods = new Set(had);
-        if (on) periods.add(period);
-        else periods.delete(period);
-        return { team: teamId, periods };
-      }),
-    [teamId]
-  );
-  const aheadPeriods = useMemo(
-    () =>
-      [...new Set([...staged, ...(aheadPeriod != null ? [aheadPeriod] : [])])]
-        .filter((period) => current == null || period > current.period)
-        .sort((a, b) => a - b),
-    [staged, aheadPeriod, current]
-  );
-  // A desk left open while ESPN turned to the next week: that week is the one under way now, on a desk of
-  // its own, and what was staged on it as a later one goes with the desk it was staged on.
-  useEffect(() => {
-    for (const period of begun(staged, current)) toast.info(`Week ${period} has begun. The moves you had staged on it weren't sent, so stage them again.`);
-  }, [staged, current]);
+  const { periods: aheadPeriods, staged, onStaged } = useAheadWeeks(teamId, current, aheadPeriod);
   const [wantWeeks, setWantWeeks] = useState(false);
   const pastWeeks = usePastWeeksQuery(browses ? teamId : null, current?.period ?? null, wantWeeks);
   const upcomingWeeks = useUpcomingWeeksQuery(browses ? teamId : null, current?.period ?? null, wantWeeks);

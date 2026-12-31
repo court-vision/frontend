@@ -134,7 +134,7 @@ export function useDayWord() {
 }
 
 function WeekSheet({ weeks, open, onClose }: { weeks: Weeks; open: boolean; onClose: () => void }) {
-  const { choices, picked } = weeks;
+  const { choices, picked, staged } = weeks;
   return (
     <Choose
       title="Weeks"
@@ -143,7 +143,7 @@ function WeekSheet({ weeks, open, onClose }: { weeks: Weeks; open: boolean; onCl
       of={choices.map((w) => ({
         key: w.period,
         title: `Week ${w.period} · ${periodRange(w.start, w.end)}`,
-        say: [w.kind === "current" && "This week", w.playoffs && "Playoffs", weekOpp(w), w.partial].filter(Boolean).join(" · "),
+        say: [w.kind === "current" && "This week", w.playoffs && "Playoffs", weekOpp(w), w.partial, staged.has(w.period) && "Changes not sent"].filter(Boolean).join(" · "),
         aside: w.result ? <Chip tone={w.result.kind === "win" ? "up" : w.result.kind === "loss" ? "down" : "text3"}>{`${w.result.letter} ${w.result.score}`}</Chip> : null,
         shut: !opens(w),
       }))}

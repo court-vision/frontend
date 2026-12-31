@@ -21,7 +21,7 @@ import { Roster } from "./Roster";
 import { STAGED_BAR, Staged, isStaged } from "./Staged";
 import { Theirs } from "./Theirs";
 import { Top, useDayWord } from "./Top";
-import type { WeekModel } from "./model";
+import { useLaterWeek, type WeekModel } from "./model";
 import { useScroller } from "./scroller";
 import { Band, PEEK, Pane, Panes, useSeam, useSeamPull, type BandTeam, type Seam } from "./seam";
 
@@ -29,13 +29,23 @@ import { Band, PEEK, Pane, Panes, useSeam, useSeamPull, type BandTeam, type Seam
 export function WeekScreen({ model }: { model: WeekModel }) {
   const { c } = useTheme();
   const top = useSafeAreaInsets().top;
+  const { team, ahead } = model;
+  const picked = model.weeks?.picked ?? null;
+  const later = picked?.kind === "ahead" ? picked.period : null;
   return (
     <SportProvider sport={model.sport}>
       <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: top }}>
-        <Body key={`${model.team?.id}-${model.weeks?.picked?.period ?? "now"}`} model={model} />
+        {later == null ? <Body key={`${team?.id}-${picked?.period ?? "now"}`} model={model} /> : null}
+        {team && ahead ? ahead.periods.map((period) => <Later key={`${team.id}-${period}`} base={{ ...model, team, ahead }} period={period} shown={period === later} />) : null}
       </View>
     </SportProvider>
   );
+}
+
+/** A later week. Out of sight it is still there while something is staged on it. */
+function Later({ base, period, shown }: { base: Parameters<typeof useLaterWeek>[0]; period: number; shown: boolean }) {
+  const model = useLaterWeek(base, period);
+  return shown ? <Body model={model} /> : null;
 }
 
 /** What each side has: so far, at the end of a finished week, or as it is expected of a later one. */
