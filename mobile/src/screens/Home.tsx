@@ -10,7 +10,7 @@ import { useViewerZone } from "@cv/core/hooks/useViewerZone";
 import { userMessage } from "@cv/core/lib/api-error";
 import { STATE_WORD, chanceText, edgeOf, nextInTier, seatParts, tapeOf, tiersOf, untilText, weekCells, type LastCheckin, type Tier } from "@cv/core/lib/home";
 import { diffWords, type MoveGame } from "@cv/core/lib/home-moves";
-import { localClock, localDate } from "@cv/core/lib/local-time";
+import { localClock, localClockBack, localDate } from "@cv/core/lib/local-time";
 import { toast } from "@cv/core/platform/toast";
 import type { TeamOverview, TeamsOverviewData } from "@cv/core/types/team-overview";
 import { setDemo } from "~/demo";
@@ -27,6 +27,10 @@ const DAY = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC"
 const DATE = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
 export const teamHref = (teamId: number) => `${HOME_DESK}/${teamId}` as Href;
+
+/** While old numbers are read again, how old they are: the app was away for a while. As the website's Home says it. */
+export const syncSay = ({ data, syncing, now }: HomeModel, tz: string): string | null =>
+  data && syncing ? `as of ${localClockBack(Date.parse(data.as_of), now, { tz })} · syncing…` : null;
 
 /** Every team at a glance: what needs its person, how each matchup stands, and what is set to run without them. */
 export function HomeScreen({ model }: { model: HomeModel }) {
@@ -56,7 +60,7 @@ export function HomeScreen({ model }: { model: HomeModel }) {
     >
       <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
         <View accessible accessibilityRole="header">
-          <Label>{DATE.format(at(localDate(now, tz)))}</Label>
+          <Label>{syncSay(model, tz) ?? DATE.format(at(localDate(now, tz)))}</Label>
           <T size={32} face="display">Home</T>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Account and appearance" hitSlop={8} onPress={() => router.push(ACCOUNT.href as Href)} style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: c.surface2, opacity: pressed ? 0.6 : 1, marginBottom: 4 })}>

@@ -17,7 +17,7 @@ import { openOnSite } from "~/site";
 import { Btn, Card, Chip, Icon, Label, Rule, T } from "~/ui/bits";
 import { MoveRows } from "~/ui/moves";
 import { useTheme } from "~/ui/theme";
-import { Chance, STATE_TONE } from "./Home";
+import { Chance, STATE_TONE, syncSay } from "./Home";
 
 /** One team's page: tonight's matchup seat against seat, today's moves, and what was done on it. */
 export function TeamScreen({ model }: { model: HomeModel }) {
@@ -55,7 +55,7 @@ function TeamPage({ team, model }: { team: TeamOverview; model: HomeModel }) {
     <>
       <Score team={team} />
 
-      <Section title={`Matchup · ${words.during}`} aside={lockAt != null && lockAt > now ? `next lock ${localClockAhead(lockAt, now, { tz })}` : null}>
+      <Section title={`Matchup · ${words.during}`} aside={syncSay(model, tz) ?? (lockAt != null && lockAt > now ? `next lock ${localClockAhead(lockAt, now, { tz })}` : null)}>
         {duel.duel ? <DuelCard team={team} duel={duel.duel} loading={duel.loading} /> : <Quiet>{team.error?.message ?? `${words.now}'s lineup could not be read.`}</Quiet>}
       </Section>
 

@@ -35,6 +35,8 @@ let phone: string | null = null;
 let signedIn = false;
 /** Points the live player has had pushed since the start: one more with each push. */
 let pushed = 0;
+/** When the server last ended a stream of scores, as the real wire does with each after ten minutes. */
+let ended = 0;
 
 const say = (line: string) => {
   console.log(line);
@@ -57,16 +59,23 @@ function stream(asked: Request): Response {
   let beat: ReturnType<typeof setInterval>;
   const body = new ReadableStream({
     start(to) {
+      to.enqueue(new TextEncoder().encode("retry: 2000\n\n"));
       const send = (event: string) => {
         const on = liveNow(TEAMS.teams[0]!.team_id)?.on;
         const line = on?.live ? [{ player_id: on.nba_player_id, espn_id: on.player_id, player_name: on.name, game_id: "0022600001", game_date: NIGHT, game_status: 2, period: 3, game_clock: "PT04M12.00S", fpts: on.live.live_fpts, pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, tov: 0, min: 20, fgm: 0, fga: 0, fg3m: 0, fg3a: 0, ftm: 0, fta: 0, last_updated: null }] : [];
         to.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify({ game_date: NIGHT, written_at: null, games: [], lines: line })}\n\n`));
       };
       send("snapshot");
-      say("stream opened");
+      say(ended ? `stream back after ${Date.now() - ended} ms` : "stream opened");
+      ended = 0;
+      let left = 4;
       beat = setInterval(() => {
         pushed += 1;
         send("lines");
+        if ((left -= 1)) return;
+        clearInterval(beat);
+        ended = Date.now();
+        to.close();
       }, 3_000);
       asked.signal.addEventListener("abort", () => clearInterval(beat));
     },
