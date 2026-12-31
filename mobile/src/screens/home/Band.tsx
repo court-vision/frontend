@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, View, type PressableProps } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { bandWords, type Band as BandSay, type BandSide } from "@cv/core/desks/home/bands";
 import { T } from "~/ui/bits";
@@ -12,6 +12,13 @@ const LEAST = 4;
 /** The chance to win, on the middle of the band. */
 const [CHIP, IN] = [46, 12];
 const MOVE = { duration: 420, easing: Easing.bezier(0.3, 0, 0.12, 1) };
+
+/** A team held down opens its log, and so does the screen reader's own list of actions. */
+export const holds = (onHold: () => void): PressableProps => ({
+  onLongPress: onHold,
+  accessibilityActions: [{ name: "log", label: "Open its log" }],
+  onAccessibilityAction: (e) => e.nativeEvent.actionName === "log" && onHold(),
+});
 
 interface BandProps {
   band: BandSay;
@@ -47,10 +54,8 @@ export function Band({ band, width, tall, testID, onPress, onHold }: BandProps) 
       accessibilityRole="button"
       accessibilityLabel={bandWords(band)}
       accessibilityHint="Opens its week"
-      accessibilityActions={[{ name: "log", label: "Open its log" }]}
-      onAccessibilityAction={(e) => e.nativeEvent.actionName === "log" && onHold()}
+      {...holds(onHold)}
       onPress={onPress}
-      onLongPress={onHold}
       style={({ pressed }) => ({ width, height, overflow: "hidden", opacity: pressed ? 0.7 : 1 })}
     >
       <Sides band={band} width={width} height={height} tall={tall} ground={far} />

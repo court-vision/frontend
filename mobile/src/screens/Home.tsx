@@ -17,7 +17,7 @@ import { toWeek } from "~/to-week";
 import { Btn, Icon, T } from "~/ui/bits";
 import { Note, Say } from "~/ui/page";
 import { useGrounds, useTheme } from "~/ui/theme";
-import { BAND, Band } from "./home/Band";
+import { BAND, Band, holds } from "./home/Band";
 import { Counts } from "./home/Counts";
 import { CoveredNeed, Need } from "./home/Need";
 
@@ -136,7 +136,7 @@ function Heads() {
   );
 }
 
-/** Moves under a team; what is over that is in Week. */
+/** Moves under a team, until the rest are asked for. */
 const MOST = 3;
 
 interface TeamProps {
@@ -154,7 +154,8 @@ function Team({ team, model, games, on, covers, tall }: TeamProps) {
   const gameTime = useGameTime();
   const band = useMemo(() => bandOf(team, on), [team, on]);
   const { open, covered } = useMemo(() => needsOf(team, games, gameTime), [team, games, gameTime]);
-  const more = open.length - MOST;
+  const [all, setAll] = useState(false);
+  const more = all ? 0 : open.length - MOST;
   const week = () => toWeek(model, team);
   const log = () => {
     model.pick(team.team_id);
@@ -162,11 +163,11 @@ function Team({ team, model, games, on, covers, tall }: TeamProps) {
   };
   return (
     <View>
-      {band ? <Band band={band} width={width} tall={tall} testID={`team-${team.team_id}`} onPress={week} onHold={log} /> : <NoBand team={team} onPress={team.state === "cant_read" ? log : week} />}
-      {open.slice(0, MOST).map((need) => <Need key={need.key} need={need} onPress={() => toWeek(model, team, need.item)} />)}
+      {band ? <Band band={band} width={width} tall={tall} testID={`team-${team.team_id}`} onPress={week} onHold={log} /> : <NoBand team={team} onPress={team.state === "cant_read" ? log : week} onHold={log} />}
+      {open.slice(0, all ? undefined : MOST).map((need) => <Need key={need.key} need={need} onPress={() => toWeek(model, team, need.item)} />)}
       {more > 0 ? (
-        <Pressable accessibilityRole="button" onPress={week} style={({ pressed }) => ({ minHeight: 40, justifyContent: "center", paddingHorizontal: 12, borderBottomWidth: 1, borderColor: page.line, opacity: pressed ? 0.6 : 1 })}>
-          <T size={14} face="medium" ink="text2">{more} more in Week</T>
+        <Pressable accessibilityRole="button" onPress={() => setAll(true)} style={({ pressed }) => ({ minHeight: 40, justifyContent: "center", paddingHorizontal: 12, borderBottomWidth: 1, borderColor: page.line, opacity: pressed ? 0.6 : 1 })}>
+          <T size={14} face="medium" ink="text2">{more} more</T>
         </Pressable>
       ) : null}
       {covers ? covered.map((need) => <CoveredNeed key={need.key} need={need} onPress={log} />) : null}
@@ -175,12 +176,12 @@ function Team({ team, model, games, on, covers, tall }: TeamProps) {
 }
 
 /** A team with no matchup to show: it has none this week, or it can't be read. */
-function NoBand({ team, onPress }: { team: TeamOverview; onPress: () => void }) {
+function NoBand({ team, onPress, onHold }: { team: TeamOverview; onPress: () => void; onHold: () => void }) {
   const { page } = useGrounds();
   const { say, detail, signIn } = noBandSay(team);
   return (
     <View style={{ minHeight: BAND, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: 1, borderBottomWidth: 1, borderColor: page.line }}>
-      <Pressable testID={`team-${team.team_id}`} accessible accessibilityRole="button" accessibilityLabel={[team.team_name, say, detail].filter(Boolean).join(", ")} onPress={onPress} style={({ pressed }) => ({ flex: 1, gap: 3, opacity: pressed ? 0.6 : 1 })}>
+      <Pressable testID={`team-${team.team_id}`} accessible accessibilityRole="button" accessibilityLabel={[team.team_name, say, detail].filter(Boolean).join(", ")} {...holds(onHold)} onPress={onPress} style={({ pressed }) => ({ flex: 1, gap: 3, opacity: pressed ? 0.6 : 1 })}>
         <T size={13.5} face="display" lines={1} grows={1.15}>{team.team_name}</T>
         <T size={13} ink={team.state === "cant_read" ? "text" : "text2"} grows={1.15}>{say}</T>
         {detail ? <T size={12} ink="text2" grows={1.15}>{detail}</T> : null}
