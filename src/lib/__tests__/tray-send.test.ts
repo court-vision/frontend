@@ -21,7 +21,8 @@ const swap = (up: number, down: number): DeskTrayDay["moves"] => [
   { player: named(down), from: C, to: BE, role: "bench" },
 ];
 const adding = (over: Partial<NonNullable<DeskTrayDay["add"]>> = {}): NonNullable<DeskTrayDay["add"]> => ({
-  player: named(CAMARA), drop: null, rides: false, from: null, lands: null, games: 3, timing: null, gain: 20, timings: [], refusal: null, ...over,
+  player: named(CAMARA), drop: null, rides: false, from: null, lands: null, games: 3, timing: null, gain: 20, timings: [], refusal: null,
+  choice: false, over: null, benched: false, ...over,
 });
 
 /**
@@ -59,8 +60,8 @@ function espn(tray: DeskTrayDay[], over: { choices?: Partial<WeekChoices>; addsF
         version++;
         return { status: "ok" } as never;
       },
-      schedulePickup: async (fa, drop, from) => {
-        log.push(`schedule ${fa.player_id} for ${drop} from ${from}`);
+      schedulePickup: async (fa, drop, from, start) => {
+        log.push(`schedule ${fa.player_id} for ${drop} from ${from}${start ? ", starting" : ""}`);
         return "ok" as never;
       },
     },
@@ -110,6 +111,17 @@ describe("the order a tray goes in", () => {
     const s = espn([column(2, { add: adding({ from: 2, lands: 2, drop: named(HUFF) }) })]);
     expect(await s.send()).toMatchObject({ add: true, clean: true });
     expect(s.log).toEqual(["schedule 9 for 4 from 2", "settle"]);
+  });
+
+  test("it starts over a starter with no game only when the tray showed the box, ticked", async () => {
+    const sent = async (over: Partial<NonNullable<DeskTrayDay["add"]>>) => {
+      const s = espn([column(2, { add: adding({ from: 2, lands: 2, drop: named(HUFF), ...over }) })]);
+      await s.send();
+      return s.log[0];
+    };
+    expect(await sent({ choice: true, over: named(DANIELS) })).toBe("schedule 9 for 4 from 2, starting");
+    expect(await sent({ choice: true, over: named(DANIELS), benched: true })).toBe("schedule 9 for 4 from 2");
+    expect(await sent({ choice: false, benched: true })).toBe("schedule 9 for 4 from 2");
   });
 });
 

@@ -393,12 +393,16 @@
         [
           "--yes",
           "send without asking"
+        ],
+        [
+          "--bench",
+          "scheduled: he joins your bench, nobody sits for him"
         ]
       ],
       "home": "own",
       "name": "add",
       "stands": [],
-      "usage": "<free agent> [drop <player>] [-y | --dry]",
+      "usage": "<free agent> [drop <player>] [--bench] [-y | --dry]",
       "writes": true
     },
     {

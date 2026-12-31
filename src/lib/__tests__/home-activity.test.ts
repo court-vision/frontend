@@ -53,6 +53,7 @@ function pickup(rest: Partial<ScheduledPickup> = {}, on: Partial<ActivityEntry> 
       drop: { player_id: 502, name: "Kyle Anderson", team: "MIA", nba_player_id: null },
       not_before_at: AT,
       deadline_at: null,
+      start_over_idle: false,
       next_attempt_at: null,
       attempts: 1,
       audit_id: null,

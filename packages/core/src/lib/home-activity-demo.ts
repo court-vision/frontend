@@ -93,6 +93,7 @@ function pickup(by: ActivityBy, date: string, hhmm: string, added: Who, dropped:
       seated_slot: null,
       created_at: when,
       executed_at: status === "executed" ? when : null,
+      start_over_idle: false,
       lane_id: spot ? 1 : null,
       ...rest,
     },

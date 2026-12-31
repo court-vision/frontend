@@ -109,8 +109,9 @@ export type TransactOutcome = { status: "ok" } | { status: "stale" } | { status:
 export interface RosterWrites {
   /** Add and/or drop on the provider, pinned to `board`. */
   transact: (add: number | null, drop: number | null, board: LineupState) => Promise<TransactOutcome>;
-  /** Schedule an add (with a drop, or into an open spot) for a later day of the week. */
-  schedulePickup: (add: StreamerPlayer, drop: number | null, day: number) => Promise<"ok" | "refused">;
+  /** Schedule an add (with a drop, or into an open spot) for a later day of the week. `start`: on a full
+   * lineup he starts over a starter with no game, as the tray's box says. */
+  schedulePickup: (add: StreamerPlayer, drop: number | null, day: number, start: boolean) => Promise<"ok" | "refused">;
   scheduleError: string | null;
   clearScheduleError: () => void;
 }
@@ -151,11 +152,11 @@ export function useRosterWrites(teamId: number | null, periodOf: (day: number) =
 
   const scheduleAsync = pickupSchedule.mutateAsync;
   const schedulePickup = useCallback(
-    async (add: StreamerPlayer, drop: number | null, day: number) => {
+    async (add: StreamerPlayer, drop: number | null, day: number, start: boolean) => {
       const period = periodOf(day);
       if (period == null || teamId == null) return "refused" as const;
       try {
-        await scheduleAsync({ teamId, body: { add_player_id: add.player_id, drop_player_id: drop, scoring_period_id: period } });
+        await scheduleAsync({ teamId, body: { add_player_id: add.player_id, drop_player_id: drop, scoring_period_id: period, start_over_idle: start } });
         return "ok" as const;
       } catch {
         return "refused" as const;

@@ -1033,6 +1033,11 @@ export interface AiProposal {
   /** (RFC 3339) */
   sent_at: string | null;
   /**
+   * A scheduled pickup's, when his day's lineup is full and he can start over a starter with no game;
+   * none: nothing to choose, or it couldn't be worked out
+   */
+  start: AiPickupStart | null;
+  /**
    * proposed (can be staged), sent, dismissed, expired, or shadow (a check-in's: what Dime would have
    * done, never staged or sent)
    */
@@ -1125,6 +1130,17 @@ export interface AiCancelPickupAction {
   /** The stream lane that scheduled it, if one did */
   lane_id: number | null;
   pickup_id: number;
+}
+
+/**
+ * A pickup for a later day whose lineup is full, where he can start all the same: the tray's box. What
+ * it says is sent as `SchedulePickupReq.start_over_idle`.
+ */
+export interface AiPickupStart {
+  /** Dime proposed that he joins the bench instead */
+  bench: boolean;
+  /** The starter with no game who would sit; none: others only shift to make room */
+  over: AiProposalPlayer | null;
 }
 
 /** A steer chip: applied with `POST /teams/{team_id}/holds` and its proposal_id. */
@@ -1408,6 +1424,11 @@ export interface AiProposalChip {
   scoring_period_id: number;
   /** (RFC 3339) */
   sent_at: string | null;
+  /**
+   * A scheduled pickup's, when his day's lineup is full and he can start over a starter with no game;
+   * none: nothing to choose, or it couldn't be worked out
+   */
+  start: AiPickupStart | null;
   /**
    * proposed (can be staged), sent, dismissed, expired, or shadow (a check-in's: what Dime would have
    * done, never staged or sent)
@@ -4926,6 +4947,7 @@ export interface ScheduledPickup {
   scoring_period_id: number;
   seated_slot: string | null;
   seated_slot_id: number | null;
+  start_over_idle: boolean;
   status: "pending" | "executed" | "skipped" | "failed" | "cancelled" | "expired";
   team_id: number;
 }
@@ -5003,6 +5025,8 @@ export interface ActAdd {
 
 /** A free agent picked up: kept in the tray, or previewed under the pointer. */
 export interface WeekAdd {
+  /** Scheduled, he joins the bench of a full lineup, where he would start over a starter with no game */
+  bench?: boolean;
   /** Who leaves for him; null: into an open spot */
   drop?: number | null;
   /** The day it is scheduled for; null: made now */
@@ -5931,6 +5955,11 @@ export interface SchedulePickupReq {
   drop_player_id?: number | null;
   proposal_id?: number | null;
   scoring_period_id: number;
+  /**
+   * On a full lineup he starts over a starter with no game that day; false: he joins the bench, as
+   * when it is left out, but for a chip's pickup, which then goes as the chip says
+   */
+  start_over_idle?: boolean | null;
 }
 
 export interface ScheduledPickupResp {
@@ -6415,6 +6444,12 @@ export interface TerminalPlanReq {
 
 /** Pick up a free agent, into an open spot or in place of one of your players. */
 export interface OpAdd {
+  /**
+   * Scheduled for a day with a full lineup: he joins the bench. False: he starts over a starter with
+   * no game, which the plan then says. A `cv` too old to show who sits leaves it out. Left out, it
+   * reads as true.
+   */
+  bench?: boolean;
   /** Who leaves for him; null: an open spot */
   drop?: number | null;
   /** The free agent's ESPN player id */
@@ -7782,6 +7817,7 @@ export interface SentPickup {
   day: number;
   do: "pickup";
   drop?: number | null;
+  start_over_idle?: boolean;
 }
 
 /** The roster lock on a player, set or lifted. */
@@ -8055,6 +8091,7 @@ export interface components {
     "AiProposalMove": AiProposalMove;
     "MoveRole": MoveRole;
     "AiCancelPickupAction": AiCancelPickupAction;
+    "AiPickupStart": AiPickupStart;
     "AiSteerAction": AiSteerAction;
     "AiHoldCleared": AiHoldCleared;
     "AiHoldChange": AiHoldChange;

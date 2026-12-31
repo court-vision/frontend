@@ -865,7 +865,9 @@ export function WeekTerminal({
         return;
       }
       wantPool();
-      setHover({ player: p.add.player_id, drop: p.drop?.player_id ?? null, from: day.index, pickup: p.id });
+      // As it will be made: a lane's starts by the lane's own rule.
+      const bench = p.lane_id == null && !p.start_over_idle;
+      setHover({ player: p.add.player_id, drop: p.drop?.player_id ?? null, from: day.index, bench, pickup: p.id });
     },
     [pendingPickups, pickupDay, wantPool]
   );
@@ -1311,7 +1313,7 @@ export function WeekTerminal({
         pinnedBlocked={answer?.tray.find((c) => c.add)?.add?.refusal ?? null}
         scheduled={scheduledFa}
         // A pick keeps its day while it stays on the same free agent; a new one is made now.
-        onHover={(pick) => setHover(pick ? { ...pick, from: pinned?.player === pick.player ? pinned.from : null } : null)}
+        onHover={(pick) => setHover(pick ? { ...pick, ...(pinned?.player === pick.player ? { from: pinned.from, bench: pinned.bench } : { from: null }) } : null)}
         onPin={(pick) => {
           setHover(null);
           void pin(pick ? { ...pick, from: pinned?.player === pick.player ? pinned.from : null } : null);
@@ -1598,6 +1600,7 @@ export function WeekTerminal({
             onDiscardDay={tray.clearDay}
             onDiscardAll={tray.clearAll}
             onTiming={tray.retime}
+            onStart={(_, start) => tray.startScheduled(start)}
             onCancelSwap={() => void pin(null)}
             onSend={tray.send}
             onHeight={setTrayHeight}
