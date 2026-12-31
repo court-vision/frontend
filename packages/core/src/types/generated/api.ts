@@ -5894,6 +5894,7 @@ export interface ApplyLineupMovesResp {
 export interface ApplyLineupMovesData {
   applied_moves: LineupMoveResult[];
   audit_id: number | null;
+  ir_counts_from: string | null;
   lineup: LineupState;
   verified: boolean;
 }
@@ -5949,6 +5950,7 @@ export interface SendLineupsData {
 }
 
 export interface DaySent {
+  ir_counts_from: string | null;
   lineup: LineupState | null;
   outcome: "sent" | "had_it" | "waits" | "refused" | "not_sent";
   refusal: DayRefusal | null;

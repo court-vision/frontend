@@ -14,7 +14,7 @@ import { useViewer } from "@cv/core/lib/viewer";
 import type { DaySent, LineupState, SendLineupsData, SendLineupsRequest } from "@cv/core/types/lineup-editor";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
 import type { Staged } from "@cv/core/types/week-desk";
-import { refusalOf, sendLineupDays, settleLineups, slotsOf } from "@cv/core/desks/week/lineup-send";
+import { irLater, refusalOf, sendLineupDays, settleLineups, slotsOf } from "@cv/core/desks/week/lineup-send";
 
 /** A day's staged lineup: who goes where on it, by ESPN player id. */
 export interface DayStaged {
@@ -80,6 +80,8 @@ export function useLineupWrites(teamId: number | null, todayDay: number | null, 
       settleLineups(queryClient, teamId, sent);
       const unseen = sent.filter((d) => d.outcome === "sent" && !d.verified).map((d) => d.lineup?.nba_date ?? "that day");
       if (unseen.length > 0) toast.warning(`Sent to ESPN for ${unseen.join(", ")} — not confirmed yet`);
+      const later = irLater(sent);
+      if (later) toast.info(later);
       return days.map(({ day }, i) => ({ day, outcome: sent[i]?.outcome ?? "not_sent", error: refusalOf(sent[i]) }));
     },
     [teamId, periodOf, mutateAsync, queryClient]

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { QueryClient, QueryObserver, type QueryKey } from "@tanstack/react-query";
-import { refusalOf, sendLineupDays, settleLineups, slotsOf } from "@cv/core/desks/week/lineup-send";
+import { irLater, refusalOf, sendLineupDays, settleLineups, slotsOf } from "@cv/core/desks/week/lineup-send";
 import { lineupKeys } from "@cv/core/hooks/useLineupEditor";
 import { matchupKeys } from "@cv/core/hooks/useMatchup";
 import { ApiError, ROSTER_STALE, ROSTER_WRITE_REJECTED } from "@cv/core/lib/api-error";
@@ -91,7 +91,7 @@ function fakeEspn() {
     make(day: LineupDay, asShown: boolean): DaySent {
       const period = day.scoring_period_id;
       const before = boardOn(period);
-      const answer = { scoring_period_id: period, lineup: null, verified: false, refusal: null };
+      const answer = { scoring_period_id: period, lineup: null, verified: false, refusal: null, ir_counts_from: null };
       const slots = slotsOn(period);
       if (day.slots.every((s) => slots.get(s.player_id) === s.to_slot_id)) return { ...answer, outcome: "had_it" };
       if (asShown && day.roster_version != null && day.roster_version !== before.roster_version)
@@ -108,7 +108,7 @@ function fakeEspn() {
       await tick();
       const days: DaySent[] = [];
       for (const day of body.days) {
-        const rest = { scoring_period_id: day.scoring_period_id, lineup: null, verified: false };
+        const rest = { scoring_period_id: day.scoring_period_id, lineup: null, verified: false, ir_counts_from: null };
         if (days.some((d) => d.outcome === "refused")) {
           days.push({ ...rest, outcome: "not_sent", refusal: null });
           continue;
@@ -392,4 +392,11 @@ describe("a send that fails", () => {
     expect(others(espn)).toEqual(THE_REST);
     expectDeskMatchesEspn(espn);
   });
+});
+
+test("a move to IR that counts from tomorrow is told once, with the day", () => {
+  expect(irLater([{ ir_counts_from: null }])).toBeNull();
+  expect(irLater([{ ir_counts_from: "2027-01-01" }, { ir_counts_from: null }])).toBe(
+    "Today's games have started, so the move to or from IR counts from Fri, Jan 1"
+  );
 });

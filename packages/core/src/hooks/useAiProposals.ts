@@ -36,7 +36,7 @@ import {
 } from "@cv/core/lib/generated/calls";
 import { toApiError } from "@cv/core/lib/api-error";
 import { moveErrors, staleLineup } from "@cv/core/lib/lineup-editor";
-import { sendLineupDays, settleLineups, slotsOf } from "@cv/core/desks/week/lineup-send";
+import { irLater, sendLineupDays, settleLineups, slotsOf } from "@cv/core/desks/week/lineup-send";
 import type { TrayDay } from "@cv/core/desks/week/tray";
 import type { AiConversation, AiProposalChip } from "@cv/core/types/ai";
 import type { DaySent } from "@cv/core/types/lineup-editor";
@@ -318,6 +318,8 @@ export function useChipTray(conversationId: number | null): ChipTray {
                 // The board a move of the roster after it is pinned to
                 if (sent.lineup && c.scoring_period_id === board?.scoring_period_id) board = sent.lineup;
                 if (!sent.verified) toast.warning("Sent to ESPN — not confirmed yet, check your roster");
+                const later = irLater([sent]);
+                if (later) toast.info(later);
               } else if (c.kind === "scheduled") {
                 if (!c.add) throw new Error("A drop on its own can't be scheduled");
                 const box = startOf(item);

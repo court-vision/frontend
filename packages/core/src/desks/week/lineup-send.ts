@@ -12,7 +12,7 @@ import { lineupKeys } from "@cv/core/hooks/useLineupEditor";
 import { matchupKeys } from "@cv/core/hooks/useMatchup";
 import { overviewKeys } from "@cv/core/hooks/useTeamsOverview";
 import { ApiError, toApiError } from "@cv/core/lib/api-error";
-import { staleLineup } from "@cv/core/lib/lineup-editor";
+import { formatNbaDate, staleLineup } from "@cv/core/lib/lineup-editor";
 import type { DaySent, LineupDay, LineupState, SendLineupsData, SendLineupsRequest } from "@cv/core/types/lineup-editor";
 import type { Staged } from "@cv/core/types/week-desk";
 
@@ -24,6 +24,12 @@ export const slotsOf = (staged: Readonly<Staged>): LineupDay["slots"] =>
 export function refusalOf(day: Pick<DaySent, "refusal"> | undefined): ApiError | null {
   const why = day?.refusal;
   return why ? new ApiError({ status: why.status_code, code: why.code, message: why.message, data: why.data }) : null;
+}
+
+/** What to say of a move to or from IR sent once the day's games have started: ESPN takes it for tomorrow. */
+export function irLater(sent: readonly Pick<DaySent, "ir_counts_from">[]): string | null {
+  const from = sent.find((d) => d.ir_counts_from)?.ir_counts_from;
+  return from ? `Today's games have started, so the move to or from IR counts from ${formatNbaDate(from)}` : null;
 }
 
 type Period = Pick<LineupState, "scoring_period_id" | "current_scoring_period_id">;
