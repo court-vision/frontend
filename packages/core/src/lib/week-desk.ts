@@ -159,12 +159,23 @@ export function movesLeft(board: LineupState, staged: Readonly<Staged>): LineupM
 // Adds
 // ---------------------------------------------------------------------------
 
-/** An add as the market or a menu picks it: `drop` null for an open spot, `from` null to make it now. */
-export type Pick = Omit<WeekAdd, "took">;
+/**
+ * An add as the market or a menu picks it: `drop` null for an open spot, `from` null to make it now. `bench`
+ * is the tray's box unticked: left out, he starts over a starter with no game.
+ */
+export type Pick = Omit<WeekAdd, "took" | "bench"> & { bench?: boolean };
 
-export const addOf = (pick: Pick): WeekAdd => ({ player: pick.player, drop: pick.drop, from: pick.from, took: null });
+/** The same free agent picked again, with somebody else to drop, keeps his day and his box; a new one is made now. */
+export const pickAgain = (pick: Omit<Pick, "from">, last: WeekAdd | null): Pick =>
+  last?.player === pick.player ? { ...pick, from: last.from, bench: last.bench } : { ...pick, from: null };
+
+export const addOf = (pick: Pick): WeekAdd => ({ player: pick.player, drop: pick.drop, from: pick.from, bench: pick.bench ?? false, took: null });
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** When a pickup is made, and that nobody gives him a spot when nobody does. */
+export const joinsBench = (timing: string | null, benched: boolean): string | null =>
+  benched && timing ? `${timing} · he joins your bench` : timing;
 
 /** When a move made now counts, once today's first tip has passed. */
 export function madeNow(days: readonly WeekDay[], addsFrom: number | null): string | null {
@@ -184,7 +195,8 @@ export function addCopy(add: NonNullable<DeskTrayDay["add"]>, days: readonly Wee
     drop: add.drop ? { ...add.drop, staged: add.rides || undefined } : null,
     from: add.from,
     timings: add.timings.map((t) => ({ day: t.day, label: t.day == null ? "Now" : days[t.day]?.dow ?? "", delta: t.gain })),
-    timing: add.timing ?? (add.from == null ? madeNow(days, addsFrom) : null),
+    timing: joinsBench(add.timing ?? (add.from == null ? madeNow(days, addsFrom) : null), add.benched),
+    start: add.choice ? { over: add.over?.name ?? null, bench: add.benched } : null,
   };
 }
 

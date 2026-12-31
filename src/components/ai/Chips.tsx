@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, X } from "lucide-react";
-import { changeLabel, chipState, patchChip, type ChipPatch } from "@cv/core/lib/ai-proposals";
+import { changeLabel, chipState, patchChip, startWords, type ChipPatch } from "@cv/core/lib/ai-proposals";
 import { shortDay } from "@cv/core/lib/ai-timeline";
 import { applyLabel, daySpan, doneLabel, holdTag, holdVerb, isSteering, steerHow } from "@cv/core/lib/steering";
 import { monthDay, weekdayTime } from "@cv/core/desks/week/format";
@@ -68,6 +68,8 @@ export function ProposalChip({ chip: raw, actions }: { chip: AiProposalChip; act
         ? "lineup: set on ESPN when you send it"
         : "goes to ESPN when you send it";
   const change = changeLabel(chip);
+  // Once it is sent the tray's box had the last word
+  const starts = state === "proposed" || shadow ? startWords(chip) : null;
   const tone = chip.change == null ? dk.flat : chip.change > 0.05 ? dk.up : chip.change < -0.05 ? dk.down : dk.flat;
   const changeTitle =
     chip.kind === "lineup" ? "Projected change for the day" : chip.scoring === "categories" ? "Projected change in category wins" : "Projected change to your week";
@@ -110,6 +112,7 @@ export function ProposalChip({ chip: raw, actions }: { chip: AiProposalChip; act
         ) : chip.add ? (
           <span className={dk.sub}>into an open roster spot</span>
         ) : null}
+        {starts ? <span className={dk.sub}>{starts}</span> : null}
         {change ? (
           <span className={`${dk.chip} ${tone}`} title={changeTitle}>
             {change}
@@ -288,6 +291,7 @@ export function ChipTray({
   waiting,
   sendingDay,
   onCancelSwap,
+  onStart,
   onUndrop,
   onUnstageMove,
   onDiscardDay,
@@ -299,6 +303,7 @@ export function ChipTray({
   waiting: string | null;
   sendingDay: number | null;
   onCancelSwap: (day: number) => void;
+  onStart: (day: number, start: boolean) => void;
   onUndrop: (playerId: number) => void;
   /** The × on a lineup move: the whole lineup chip leaves the tray (it is one write). */
   onUnstageMove: (day: number, playerId: number) => void;
@@ -320,6 +325,7 @@ export function ChipTray({
         onDiscardAll={onDiscardAll}
         onTiming={() => undefined}
         onCancelSwap={onCancelSwap}
+        onStart={onStart}
         onSend={onSend}
       />
     </div>

@@ -38,6 +38,9 @@ function addPlan(id: number, scheduled: boolean): S["KeptWritePlan"] {
     scheduled,
     gain: 3.1,
     addsLeft: 2,
+    choice: false,
+    over: null,
+    benched: false,
   };
 }
 

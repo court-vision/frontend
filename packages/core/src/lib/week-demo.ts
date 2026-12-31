@@ -335,6 +335,7 @@ export function demoScheduledPickup(
     created_at: now.toISOString(),
     executed_at: null,
     lane_id: null,
+    start_over_idle: false,
   };
 }
 

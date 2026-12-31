@@ -51,6 +51,8 @@ export interface WeekTray {
   pick: (add: AddPick | null) => Promise<WeekDeskData | null>;
   /** The staged add is made on this day instead (null: now). */
   retime: (day: number | null) => void;
+  /** The box of a scheduled add: on a full lineup he starts over a starter with no game, or joins the bench. */
+  startScheduled: (start: boolean) => void;
   /** Stages his drop, or takes it back. One that can't be made says why. */
   toggleDrop: (player: number) => void;
   undrop: (player: number) => Promise<WeekDeskData | null>;
@@ -188,7 +190,8 @@ export function useTray({ desk, lineup, roster, demo }: { desk: WeekDesk; lineup
     send,
     autoslot,
     pick,
-    retime: (day) => add && void pick({ player: add.player, drop: add.drop ?? add.took, from: day }),
+    retime: (day) => add && void pick({ ...add, drop: add.drop ?? add.took, from: day }),
+    startScheduled: (start) => add && void pick({ ...add, drop: add.drop ?? add.took, bench: !start }),
     toggleDrop,
     undrop,
     protect,

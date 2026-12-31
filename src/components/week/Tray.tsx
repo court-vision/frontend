@@ -6,7 +6,7 @@ import { Check, ChevronDown, ChevronUp, Lock, X } from "lucide-react";
 import type { SendBlock } from "@cv/core/lib/send-block";
 import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
 import { useSport } from "@cv/core/desks/desk/useSport";
-import { sendableDays, trayCount, type TrayDay } from "@cv/core/desks/week/tray";
+import { sendableDays, startLine, startNote, trayCount, type PickupStart, type TrayDay } from "@cv/core/desks/week/tray";
 import { gainText } from "@cv/core/desks/week/categories";
 import { shortName, signed } from "@cv/core/desks/week/format";
 import { SlideToSend } from "./SlideToSend";
@@ -20,6 +20,8 @@ interface TrayProps {
   blocked: SendBlock | null;
   /** What sending waits for (the roster is still being read): the slider holds still and says it. */
   waiting?: string | null;
+  /** A change is still out: what is shown isn't what would be sent, so nothing is until its answer is here. */
+  pressing?: boolean;
   /** The day being written right now. */
   sendingDay: number | null;
   onUnstage: (day: number, playerId: number) => void;
@@ -29,6 +31,8 @@ interface TrayProps {
   onDiscardAll: () => void;
   /** Move the add / drop to another day (null: make it now). */
   onTiming: (day: number | null) => void;
+  /** The box of the pickup in `day`'s column: whether he starts over a starter with no game. */
+  onStart?: (day: number, start: boolean) => void;
   /** Take the add / drop in `day`'s column back (the Week desk has one; the AI desk's tray can hold one per day). */
   onCancelSwap: (day: number) => void;
   /** Send these days, in day order; resolves when done (or stopped at a refusal). */
@@ -41,9 +45,11 @@ interface TrayProps {
   playerDoor?: PlayerDoor;
 }
 
-/** A confirmation is of a day's moves as they stand: change them and it lapses. */
+const startKey = (start: PickupStart | null | undefined) => (start ? (start.bench ? "bench" : `over ${start.over}`) : "");
+
+/** A confirmation is of a day's moves as they stand, and of whom a pickup sits: change them and it lapses. */
 const keyOf = (d: TrayDay) =>
-  `${d.day}:${d.moves.map((m) => `${m.playerId}>${m.to}`).join(",")}|${d.drops.map((x) => x.id).join(",")}|${d.swap ? `${d.swap.add.id}>${d.swap.drop?.id ?? 0}@${d.swap.from}` : ""}`;
+  `${d.day}:${d.moves.map((m) => `${m.playerId}>${m.to}`).join(",")}|${d.drops.map((x) => x.id).join(",")}|${d.swap ? `${d.swap.add.id}>${d.swap.drop?.id ?? 0}@${d.swap.from}${startKey(d.swap.start)}` : ""}`;
 
 /**
  * Everything staged for ESPN before it goes: one column per day, in day order,
@@ -53,7 +59,7 @@ const keyOf = (d: TrayDay) =>
  * end) writes the confirmed days, earliest first, since each day's edit carries
  * into the days after it.
  */
-export function Tray({ days, blocked, waiting = null, sendingDay, onUnstage, onUndrop, onDiscardDay, onDiscardAll, onTiming, onCancelSwap, onSend, onHeight, byStats = false, playerDoor }: TrayProps) {
+export function Tray({ days, blocked, waiting = null, pressing = false, sendingDay, onUnstage, onUndrop, onDiscardDay, onDiscardAll, onTiming, onStart, onCancelSwap, onSend, onHeight, byStats = false, playerDoor }: TrayProps) {
   const { slotName } = useSport();
   const rootRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -156,9 +162,11 @@ export function Tray({ days, blocked, waiting = null, sendingDay, onUnstage, onU
                   <span className={s.trayDow}>{d.dow}</span>
                   <span className={dk.sub}>{d.date}</span>
                 </button>
-                <span className={`${dk.chip} ${d.delta > 0.05 ? dk.up : d.delta < -0.05 ? dk.down : dk.flat}`} title={byStats ? "Change to your week, over all of your league's categories at once" : "Change to your week"}>
-                  {gainText(d.delta, byStats)}
-                </span>
+                {d.delta == null ? null : (
+                  <span className={`${dk.chip} ${d.delta > 0.05 ? dk.up : d.delta < -0.05 ? dk.down : dk.flat}`} title={byStats ? "Change to your week, over all of your league's categories at once" : "Change to your week"}>
+                    {gainText(d.delta, byStats)}
+                  </span>
+                )}
                 <button
                   type="button"
                   className={s.trayX}
@@ -258,6 +266,22 @@ export function Tray({ days, blocked, waiting = null, sendingDay, onUnstage, onU
                   </>
                 ) : null}
               </ul>
+              {sw?.start ? (
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={!sw.start.bench}
+                  className={s.trayStart}
+                  disabled={sending || !onStart}
+                  onClick={() => onStart?.(d.day, sw.start!.bench)}
+                >
+                  <span className={s.trayStartCheck}>{sw.start.bench ? null : <Check size={11} strokeWidth={3} />}</span>
+                  <span>
+                    {startLine(sw.start)}
+                    {startNote(sw.start) ? <span className={s.trayStartNote}>{startNote(sw.start)}</span> : null}
+                  </span>
+                </button>
+              ) : null}
               {sw && sw.timings.length > 1 ? (
                 <div className={s.trayTimings} role="radiogroup" aria-label="When to make it">
                   {sw.timings.map((t) => (
@@ -322,7 +346,7 @@ export function Tray({ days, blocked, waiting = null, sendingDay, onUnstage, onU
         <SlideToSend
           stops={days.map((d) => d.day)}
           anchorOf={(day) => cols.current.get(day)}
-          locked={!!waiting}
+          locked={!!waiting || pressing}
           busy={sending}
           label={waiting ?? "Slide to confirm each day, then send"}
           ariaLabel="Confirm days and send"
@@ -342,7 +366,7 @@ export function Tray({ days, blocked, waiting = null, sendingDay, onUnstage, onU
           <button
             type="button"
             className={`${dk.btn} ${dk.btnSmall} ${dk.btnPrimary}`}
-            disabled={locked || confirmed.size === 0}
+            disabled={locked || pressing || confirmed.size === 0}
             onClick={() => void send([...confirmed])}
             title="Send the days ticked, earliest first: each day's edit carries into later days until one has its own"
           >

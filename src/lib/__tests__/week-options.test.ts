@@ -143,7 +143,7 @@ const swapped = (up: number, down: number): DeskTrayDay["moves"] => [
   { player: named(down), from: C, to: BE, role: "bench" },
 ];
 const adding = (over: object = {}) =>
-  ({ player: named(9), drop: null, rides: false, from: null, lands: null, games: 3, timing: null, gain: 20, timings: [], refusal: null, ...over }) as NonNullable<DeskTrayDay["add"]>;
+  ({ player: named(9), drop: null, rides: false, from: null, lands: null, games: 3, timing: null, choice: false, over: null, benched: false, gain: 20, timings: [], refusal: null, ...over }) as NonNullable<DeskTrayDay["add"]>;
 const NOTHING: TrayLeft = { made: new Set(), dayErrors: {}, dropErrors: {}, addError: null, scheduleError: null };
 const columns = (tray: Array<Partial<DeskTrayDay>>, left: Partial<TrayLeft> = {}): TrayDay[] => {
   const { desk } = week().data;

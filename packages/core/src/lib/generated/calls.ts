@@ -526,8 +526,8 @@ export const runDailyActions = /* @__PURE__ */ caller("POST /v1/internal/jobs/da
 /**
  * Plan today's fill-only moves for one team; apply them when `apply` is set. Called by data-platform's
  * lineup-alerts pipeline until its look before the first tip is gone: a team's own look here does the
- * same (services/pre_game.py), and only one of the two has the team at a time. Business outcomes are
- * reported in `data.outcome`, never raised. @deprecated It is going away.
+ * same, and only one of the two has the team at a time. Business outcomes are reported in
+ * `data.outcome`, never raised. @deprecated It is going away.
  */
 export const evaluateLineup = /* @__PURE__ */ caller("POST /v1/internal/jobs/lineup/evaluate");
 

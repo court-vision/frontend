@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSport } from "@cv/core/desks/desk/useSport";
 import { SAID, SIGN } from "@cv/core/desks/home/say";
 import { shortName, signed } from "@cv/core/desks/week/format";
-import { askFirst, sendableDays, stagedBlock, trayTitle, type TrayDay } from "@cv/core/desks/week/tray";
+import { askFirst, sendableDays, stagedBlock, startLine, startNote, trayTitle, type PickupStart, type TrayDay } from "@cv/core/desks/week/tray";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import type { MoveRole } from "@cv/core/types/week-desk";
 import { openOnSite } from "~/site";
@@ -41,7 +41,10 @@ export function Staged({ model }: { model: WeekModel }) {
   if (view && view !== last) setLast(view);
 
   const ready = sendableDays(days);
-  const ask = askFirst(days.filter((d) => ready.includes(d.day)));
+  const going = days.filter((d) => ready.includes(d.day));
+  const ask = askFirst(going);
+  // The question is the last thing read before a pickup goes, so its box is there too: the list may never have been open
+  const start = going.find((d) => d.swap?.start)?.swap?.start;
   const blocked = model.readOnly ?? stagedBlock(desk.data, team?.id ?? null);
   const wrong = days.find((d) => d.error || d.problems.length);
   const close = () => setView(null);
@@ -105,7 +108,12 @@ export function Staged({ model }: { model: WeekModel }) {
           )
         }
       >
-        {last === "list" ? days.map((d, i) => <Day key={d.day} of={d} model={model} first={i === 0} />) : last === "ask" ? <T size={16} ink="text2" style={{ padding: 16, lineHeight: 23 }}>{ask?.say}</T> : null}
+        {last === "list" ? days.map((d, i) => <Day key={d.day} of={d} model={model} first={i === 0} />) : last === "ask" ? (
+          <View style={{ paddingVertical: 12, gap: 6 }}>
+            <T size={16} ink="text2" style={{ paddingHorizontal: 16, paddingVertical: 4, lineHeight: 23 }}>{ask?.say}</T>
+            {start ? <StartBox of={start} onChange={tray.startScheduled} /> : null}
+          </View>
+        ) : null}
       </Tray>
     </>
   );
@@ -125,7 +133,7 @@ function Day({ of: d, model, first }: { of: TrayDay; model: WeekModel; first: bo
     <View style={{ paddingBottom: 12, borderTopWidth: first ? 0 : 1, borderColor: c.line }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 16, paddingRight: 6, minHeight: 48 }}>
         <T size={15} face="semi" style={{ flex: 1 }}>{d.dow} <T size={14} ink="text2">{d.date}</T></T>
-        <Gain of={d.delta} size={16} />
+        {d.delta == null ? null : <Gain of={d.delta} size={16} />}
         <Pressable accessibilityRole="button" accessibilityLabel={`Undo ${d.dow}'s changes`} onPress={() => tray.clearDay(d.day)} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
           <T size={14.5} face="medium" ink="text2">Undo</T>
         </Pressable>
@@ -135,6 +143,7 @@ function Day({ of: d, model, first }: { of: TrayDay; model: WeekModel; first: bo
       ))}
       {swap ? <Line tone="in" name={swap.add.name} end="add" back={`Don't add ${swap.add.name}`} onBack={() => void tray.pick(null)} /> : null}
       {swap?.drop ? <Line tone="out" name={swap.drop.name} end="drop" back={`Keep ${swap.drop.name}`} onBack={swap.drop.staged ? () => void tray.undrop(swap.drop!.id) : undefined} /> : null}
+      {swap?.start ? <StartBox of={swap.start} onChange={tray.startScheduled} /> : null}
       {d.drops.map((x) => <Line key={`drop-${x.id}`} tone="out" name={x.name} end="drop" back={`Keep ${x.name}`} onBack={() => void tray.undrop(x.id)} />)}
       {swap && swap.timings.length > 1 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="radiogroup" accessibilityLabel="When to make it" contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 6, gap: 8 }}>
@@ -151,6 +160,24 @@ function Day({ of: d, model, first }: { of: TrayDay; model: WeekModel; first: bo
       ) : null}
       {wrong || note ? <T size={14} ink={wrong ? "down" : "text2"} style={{ paddingHorizontal: 16, paddingTop: 4, lineHeight: 20 }}>{wrong ?? note}</T> : null}
     </View>
+  );
+}
+
+/** On a full lineup, whether the pickup of that day starts over a starter with no game, and what that means after it. */
+function StartBox({ of, onChange }: { of: PickupStart; onChange: (start: boolean) => void }) {
+  const { c } = useTheme();
+  const on = !of.bench;
+  const note = startNote(of);
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={[startLine(of), note].filter(Boolean).join(". ")} onPress={() => onChange(!on)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingHorizontal: 16, paddingVertical: 6, opacity: pressed ? 0.6 : 1 })}>
+      <View style={{ width: 22, height: 22, alignItems: "center", justifyContent: "center", borderRadius: 6 * c.round, borderWidth: on ? 0 : 1.5, borderColor: c.line2, backgroundColor: on ? c.primaryBg : "transparent" }}>
+        {on ? <Icon name="checkmark" size={13} ink="primaryInk" /> : null}
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <T size={15}>{startLine(of)}</T>
+        {note ? <T size={13.5} ink="text2">{note}</T> : null}
+      </View>
+    </Pressable>
   );
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { addCopy, laneNote, moveOnto, movesBySlot, movesLeft, openGrid, rowOf, spotsOf, weekRoster, withTrade, yourPlayers } from "@cv/core/lib/week-desk";
+import { addCopy, laneNote, moveOnto, movesBySlot, movesLeft, openGrid, pickAgain, rowOf, spotsOf, weekRoster, withTrade, yourPlayers } from "@cv/core/lib/week-desk";
+import { startLine, startNote } from "@cv/core/desks/week/tray";
 import type { DailyAction } from "@cv/core/types/daily-actions";
 import type { LineupState } from "@cv/core/types/lineup-editor";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
@@ -145,7 +146,7 @@ describe("what goes to the server and to ESPN", () => {
 
 describe("the add's card", () => {
   const add = (over: Partial<NonNullable<DeskTrayDay["add"]>> = {}) =>
-    ({ player: { id: 9, name: "Toumani Camara" }, drop: { id: 3, name: "Jakob Poeltl" }, rides: false, from: null, lands: null, games: 1, timing: null, gain: 12, timings: [{ day: null, gain: 12 }, { day: 2, gain: 8 }], refusal: null, ...over }) as NonNullable<DeskTrayDay["add"]>;
+    ({ player: { id: 9, name: "Toumani Camara" }, drop: { id: 3, name: "Jakob Poeltl" }, rides: false, from: null, lands: null, games: 1, timing: null, gain: 12, timings: [{ day: null, gain: 12 }, { day: 2, gain: 8 }], refusal: null, choice: false, over: null, benched: false, ...over }) as NonNullable<DeskTrayDay["add"]>;
   const fa = { team: "POR" } as StreamerPlayer;
 
   test("made now, today", () => {
@@ -155,6 +156,7 @@ describe("the add's card", () => {
       from: null,
       timings: [{ day: null, label: "Now", delta: 12 }, { day: 2, label: "Wed", delta: 8 }],
       timing: null,
+      start: null,
     });
   });
 
@@ -171,6 +173,29 @@ describe("the add's card", () => {
     const copy = addCopy(add({ from: 2, lands: 2, timing: "Tries at 3:00 AM", rides: true }), days, 1, undefined);
     expect(copy).toMatchObject({ from: 2, timing: "Tries at 3:00 AM", drop: { staged: true }, add: { team: "" } });
   });
+
+  test("on a full lineup its box names who sits; unticked, or with nobody to sit, he joins the bench", () => {
+    const later = { from: 2, lands: 2, timing: "Tries at 3:00 AM" };
+    const over = { id: 2, name: "Dyson Daniels" };
+    const ticked = addCopy(add({ ...later, choice: true, over }), days, 1, fa);
+    expect(ticked).toMatchObject({ timing: "Tries at 3:00 AM", start: { over: "Dyson Daniels", bench: false } });
+    expect(startLine(ticked.start!)).toBe("Start him over D. Daniels, who has no game");
+    expect(startNote(ticked.start!)).toEndWith("then sits until you or auto-lineup start him again");
+    expect(addCopy(add({ ...later, choice: true, over, benched: true }), days, 1, fa)).toMatchObject({
+      timing: "Tries at 3:00 AM · he joins your bench", start: { over: "Dyson Daniels", bench: true },
+    });
+    expect(addCopy(add({ ...later, benched: true }), days, 1, fa)).toMatchObject({ timing: "Tries at 3:00 AM · he joins your bench", start: null });
+    const shift = addCopy(add({ ...later, choice: true }), days, 1, fa).start!;
+    expect([startLine(shift), startNote(shift)]).toEqual(["Start him: the others shift to make room", null]);
+    expect(startNote({ ...ticked.start!, bench: true })).toBeNull();
+  });
+});
+
+test("the same free agent picked again, for another drop, keeps his day and his unticked box", () => {
+  const last = { player: 9, drop: 2, from: 3, bench: true, took: 2 };
+  expect(pickAgain({ player: 9, drop: 3 }, last)).toEqual({ player: 9, drop: 3, from: 3, bench: true });
+  expect(pickAgain({ player: 8, drop: 3 }, last)).toEqual({ player: 8, drop: 3, from: null });
+  expect(pickAgain({ player: 9, drop: null }, null)).toEqual({ player: 9, drop: null, from: null });
 });
 
 describe("a lane's day in words", () => {

@@ -15,6 +15,7 @@ import {
   liveMoves,
   sendOrder,
   stageProblem,
+  startOf,
   swapChipOf,
   trayDaysOf,
   weekdayOf,
@@ -80,6 +81,8 @@ export interface ChipTray {
   applying: number | null;
   /** The Week desk's tray's callbacks: a column's add / drop, a lone drop, a lineup move (its whole chip), a day, everything. */
   cancelSwap: (day: number) => void;
+  /** The box of a day's scheduled pickup: whether he starts over a starter with no game. */
+  setStart: (day: number, start: boolean) => void;
   undrop: (playerId: number) => void;
   unstageMove: (day: number, playerId: number) => void;
   discardDay: (day: number) => void;
@@ -267,6 +270,11 @@ export function useChipTray(conversationId: number | null): ChipTray {
   );
 
   const cancelSwap = useCallback((day: number) => setStaged((s) => (swapChipOf(s, day) ? withoutStaged(s, swapChipOf(s, day)!.chip.proposal_id) : s)), []);
+  const setStart = useCallback(
+    (day: number, start: boolean) =>
+      setStaged((s) => s.map((x) => (x === swapChipOf(s, day) ? { ...x, start } : x))),
+    []
+  );
   const undrop = useCallback((playerId: number) => setStaged((s) => (dropChipOf(s, playerId) ? withoutStaged(s, dropChipOf(s, playerId)!.chip.proposal_id) : s)), []);
   // A lineup chip is one write: taking one of its moves back takes the chip out of the tray
   const unstageMove = useCallback(
@@ -336,6 +344,7 @@ export function useChipTray(conversationId: number | null): ChipTray {
                 if (!sent.verified) toast.warning("Sent to ESPN — not confirmed yet, check your roster");
               } else if (c.kind === "scheduled") {
                 if (!c.add) throw new Error("A drop on its own can't be scheduled");
+                const box = startOf(item);
                 await scheduleAsync({
                   teamId,
                   body: {
@@ -343,6 +352,7 @@ export function useChipTray(conversationId: number | null): ChipTray {
                     drop_player_id: c.drop?.espn_id ?? null,
                     scoring_period_id: c.scoring_period_id,
                     proposal_id: id,
+                    start_over_idle: box != null && !box.bench,
                   },
                 });
               } else {
@@ -427,6 +437,7 @@ export function useChipTray(conversationId: number | null): ChipTray {
     apply,
     applying,
     cancelSwap,
+    setStart,
     undrop,
     unstageMove,
     discardDay,

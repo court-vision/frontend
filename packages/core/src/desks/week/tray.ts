@@ -40,7 +40,25 @@ export interface TraySwap {
   timings: SwapTiming[];
   /** When the server makes a scheduled one, in words. */
   timing: string | null;
+  /** The box that starts a scheduled one on a full lineup; none when there is nothing to choose. */
+  start?: PickupStart | null;
 }
+
+/** On his day's full lineup he can start over a starter with no game. */
+export interface PickupStart {
+  /** Who would sit; null: the others only shift to make room. */
+  over: string | null;
+  /** He joins the bench instead: the box is unticked. */
+  bench: boolean;
+}
+
+export const startLine = (start: PickupStart): string =>
+  start.over ? `Start him over ${shortName(start.over)}, who has no game` : "Start him: the others shift to make room";
+
+/** What ticking it means after his day: ESPN carries a day's lineup into the next ones. Nothing to say when
+ *  nobody sits. */
+export const startNote = (start: PickupStart): string | null =>
+  start.over && !start.bench ? `${shortName(start.over)} then sits until you or auto-lineup start him again` : null;
 
 /** A day's column in the tray. */
 export interface TrayDay {
@@ -55,8 +73,8 @@ export interface TrayDay {
   /** When those drops count, in words, once today's first tip has passed (they play out today). */
   dropsTiming?: string | null;
   swap: TraySwap | null;
-  /** What this day's moves add to the week. */
-  delta: number;
+  /** What this day's moves add to the week; null: nobody worked it out as they stand. */
+  delta: number | null;
   /** Why ESPN would refuse them as they stand: the day can't be confirmed. */
   problems: string[];
   /** Why the last send of this day failed. */
