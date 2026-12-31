@@ -1,5 +1,6 @@
 /**
  * What the app talks to in a test: the website's sign-in page and the API, on the website's own sample teams.
+ * Only Week is not made up here: a week takes the engine, so the real API's sample week is passed on.
  * It checks the sign-in as the real server does (the code is good once, and only with the secret the app
  * started from), and it says what was asked of it. bun e2e/server.ts <folder for the log>
  */
@@ -103,8 +104,34 @@ function leagues(): Response {
   return new Response(body, { headers: { "content-type": "text/event-stream", "cache-control": "no-cache", "access-control-allow-origin": "*" } });
 }
 
+/** The website's sample week, from the real API, which answers a team's desk and the demo's in the same shape. */
+const SAMPLE = "https://api.courtvision.dev/v1/week/sample";
+const PROTECTED = 3112335;
+/** What the first team has done on it, all of which reads of their own say: one player protected, one pickup to come. */
+const SENT = [
+  { do: "protect", player: PROTECTED },
+  { do: "pickup", add: 4431785, drop: 4433136, day: 4 },
+];
+const sample = (path: string, body?: object) => fetch(SAMPLE + path, body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const passOn = async (res: Response) => new Response(await res.text(), { status: res.status, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
+const data = async (res: Promise<Response>) => ((await (await res).json()) as { data: any }).data;
+
+/** What the Week screen reads of a signed-in team. */
+async function week(req: Request, ask: string, query: string): Promise<Response | null> {
+  if (ask === "desk" || ask === "desk/market") {
+    const body = (await req.json()) as { period?: number };
+    return passOn(await sample(`/${ask}`, { ...body, sent: body.period ? [] : SENT }));
+  }
+  if (ask === "player-lines") return passOn(await sample(`/player-lines${query}`));
+  if (ask === "holds") return json({ enabled: false, holds: [] });
+  if (ask === "stream-lanes") return json({ open: [], recent: [] });
+  if (ask === "pickups") return json((await data(sample("/desk", { sent: SENT }))).pickups);
+  if (ask === "protections") return json({ players: [{ espn_id: PROTECTED, name: "Nikola Jokić", nba_player_id: 203999, protected_at: new Date().toISOString(), team: "DEN" }], cancelled: [], not_cancelled: [] });
+  return null;
+}
+
 async function answer(req: Request): Promise<Response> {
-  const { pathname: at, searchParams } = new URL(req.url);
+  const { pathname: at, searchParams, search } = new URL(req.url);
   if (req.method === "OPTIONS") return new Response(null, { headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
 
   // ---- the website: its sign-in page, whose person says yes with a touch, and anything else of it
@@ -127,6 +154,7 @@ async function answer(req: Request): Promise<Response> {
     signedIn = true;
     return json({ key: KEY });
   }
+  if (at.startsWith("/v1/week/sample")) return passOn(await sample(at.slice("/v1/week/sample".length) + search, req.method === "POST" ? ((await req.json()) as object) : undefined));
   if (at.startsWith("/v1/games/")) return json(at.endsWith(NIGHT) ? moved(HOME_DEMO_SLATE) : { ...HOME_DEMO_SLATE, games: [] });
   if (at.startsWith("/v1/internal/")) {
     if (req.headers.get("authorization") !== `Bearer ${KEY}` || !signedIn) return json(null, 401, "APP_KEY_INVALID", "This phone is signed out. Sign in again.");
@@ -139,6 +167,11 @@ async function answer(req: Request): Promise<Response> {
     if (at.endsWith("/ai/usage")) return json({ access: true, cap_usd: 5, month_usd: 1, model: "m", effort: "low" });
     if (at.endsWith("/ai/checkins"))
       return json({ checkins: [...HOME_DEMO_CHECKINS].map(([team_id, c]) => ({ team_id, title: c.title, conversation_id: 7, state: "done", started_at: moved(c.at), finished_at: moved(c.at) })) });
+    const asked = at.match(/\/teams\/\d+\/(.+)$/);
+    const weekly = asked && (await week(req, asked[1]!, search));
+    if (weekly) return weekly;
+    if (at.includes("/past-weeks/")) return json({ team_id: 0, weeks: (await data(sample(""))).past_weeks });
+    if (at.includes("/upcoming-weeks/")) return json({ team_id: 0, weeks: [] });
     const team = at.match(/\/teams\/(\d+)\/activity$/) ?? at.match(/\/matchups\/live\/(\d+)$/);
     if (team) return json(at.includes("matchups") ? (liveNow(Number(team[1]))?.data ?? null) : moved(demoActivity(Number(team[1]))));
   }

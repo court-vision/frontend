@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { userMessage } from "@cv/core/lib/api-error";
 import type { PlayerLine } from "@cv/core/types/player-lines";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
-import type { TerminalData } from "@/components/week/WeekPage";
+import type { MarketIo } from "@cv/core/desks/week/io";
 import type { MarketFailed } from "@cv/core/desks/week/useWeekDesk";
 import { useStatWindow } from "@cv/core/desks/week/useStatWindow";
 
@@ -22,7 +22,7 @@ const NO_LINES: ReadonlyMap<number, PlayerLine> = new Map();
 const FRESH_MS = 5 * 60_000;
 
 /** The free agents' stats over the desk's window, read while the market shows them (`on`). */
-export function usePlayerLines({ linesKey, readLines }: Pick<TerminalData, "linesKey" | "readLines">, pool: readonly StreamerPlayer[], on: boolean): MarketStats {
+export function usePlayerLines({ linesKey, readLines }: Pick<MarketIo, "linesKey" | "readLines">, pool: readonly StreamerPlayer[], on: boolean): MarketStats {
   const window = useStatWindow((st) => st.window);
   // In order, so the same free agents ranked anew ask nothing again.
   const ids = useMemo(() => [...new Set(pool.flatMap((fa) => (fa.nba_player_id != null ? [fa.nba_player_id] : [])))].sort((a, b) => a - b).join(), [pool]);

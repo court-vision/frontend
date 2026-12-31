@@ -1,0 +1,139 @@
+/**
+ * The Week desk's market as both apps show it: what is asked, which free agents the filters and the sort leave,
+ * and what is said of each. What an add is worth is the server's (`useWeekMarket`).
+ */
+import { useMemo, useState } from "react";
+import { monthDay, pts } from "@cv/core/desks/week/format";
+import type { MarketStats } from "@cv/core/desks/week/usePlayerLines";
+import {
+  DEFAULT_FILTERS,
+  byStat,
+  isInjured,
+  joinBreakouts,
+  marketCols,
+  matchesFilters,
+  positionLabel,
+  type BreakoutRow,
+  type MarketCol,
+  type MarketFilters,
+} from "@cv/core/lib/market";
+import { windowGames, type StatWindow } from "@cv/core/lib/statWindow";
+import type { BreakoutCandidateResp } from "@cv/core/types/breakout";
+import type { PositionFilter } from "@cv/core/types/draft";
+import type { StreamerPlayer } from "@cv/core/types/streamer";
+import type { Gain, MarketAnswer, MarketRow } from "@cv/core/types/week-desk";
+
+export type MarketMode = "week" | "day" | "breakouts";
+
+export const MARKET_MODES: ReadonlyArray<{ id: MarketMode; label: string; title: string }> = [
+  { id: "week", label: "WEEK", title: "Held for the rest of the week: every remaining game counts" },
+  { id: "day", label: "ONE DAY", title: "A pickup for one day's games" },
+  { id: "breakouts", label: "BREAKOUTS", title: "A starter is out and his minutes go to someone" },
+];
+export const MARKET_POSITIONS: readonly PositionFilter[] = ["all", "PG", "SG", "SF", "PF", "C"];
+
+/** A free agent of the list, and what the server says he adds. */
+export interface Ranked {
+  fa: StreamerPlayer;
+  row: MarketRow;
+}
+
+interface MarketListAsk {
+  mode: MarketMode;
+  /** The list as ranked for the week (or the day), best first; null until it is in. */
+  answer: MarketAnswer | null;
+  /** The free agents the answer names. */
+  pool: StreamerPlayer[];
+  /** Their averages over the window picked, which the list can be sorted by. */
+  lines: MarketStats["lines"];
+  /** Category leagues: fantasy points aren't the measure, so the stats leave them out. */
+  categories: boolean;
+  breakouts: BreakoutCandidateResp[];
+}
+
+/** The list on screen: the server's order, narrowed by the filters and put in order of a stat when one is picked. */
+export function useMarketList({ mode, answer, pool, lines, categories, breakouts }: MarketListAsk) {
+  const [filters, setFilters] = useState<MarketFilters>(DEFAULT_FILTERS);
+  const ranked = useMemo<Ranked[]>(() => {
+    const byId = new Map(pool.map((fa) => [fa.player_id, fa]));
+    return (answer?.rows ?? []).flatMap((row) => {
+      const fa = byId.get(row.player);
+      return fa ? [{ fa, row }] : [];
+    });
+  }, [answer, pool]);
+  const rowOf = useMemo(() => new Map(ranked.map((r) => [r.fa.player_id, r.row])), [ranked]);
+  // The stat the list is in order of; null is the order it came in, by what each adds.
+  const cols = marketCols(categories);
+  const [sortKey, setSortKey] = useState<MarketCol["key"] | null>(null);
+  const sort = mode === "breakouts" ? null : (cols.find((c) => c.key === sortKey) ?? null);
+  const shown = useMemo(() => {
+    if (mode === "breakouts") return [];
+    const found = ranked.filter((r) => matchesFilters(r.fa, filters));
+    return sort ? byStat(found, lines, sort) : found;
+  }, [mode, ranked, filters, sort, lines]);
+  const breakoutRows = useMemo<BreakoutRow[]>(() => (mode === "breakouts" ? joinBreakouts(breakouts, pool) : []), [mode, breakouts, pool]);
+  return {
+    filters,
+    setFilters: (patch: Partial<MarketFilters>) => setFilters((f) => ({ ...f, ...patch })),
+    /** Everyone ranked, whatever the filters leave of them. */
+    ranked,
+    /** What the server says of a free agent, by ESPN id. */
+    rowOf,
+    cols,
+    sort,
+    setSort: setSortKey,
+    shown,
+    breakoutRows,
+  };
+}
+
+// ---- in words ----
+
+/** What the market holds, in words: its head's line, and a phone's market row. */
+export function marketSummary({ mode, found, breakouts, room }: { mode: MarketMode; found: number; breakouts: BreakoutCandidateResp[]; room: number }): string {
+  return (
+    (mode === "breakouts" ? `${breakouts.length} candidates` : `${found} free agents`) +
+    (room > 0 ? ` · ${room} open roster spot${room === 1 ? "" : "s"}` : "")
+  );
+}
+
+/** Why the list has nobody in it. */
+export function emptySay({ mode, day, ranked }: { mode: MarketMode; day: number | null; ranked: number }): string {
+  if (mode === "breakouts") return "No breakout candidates right now.";
+  if (ranked) return "Nobody matches these filters.";
+  if (mode !== "day") return "No free agents to show.";
+  return day == null ? "No day left this week to pick up for." : "No free agent plays that day.";
+}
+
+/** The window in words, for one player ("his last 10 games") or for all of them. */
+export function windowWords(window: StatWindow, whose: "his" | "each player's"): string {
+  const n = windowGames(window);
+  return n == null ? "this season" : `${whose} last ${n === 1 ? "game" : `${n} games`}`;
+}
+
+/** What a move does: to the day asked for, or to the week. */
+export const gainFor = (g: Gain, day: number | null): number => (day != null ? (g.byDay[day] ?? 0) : g.week);
+
+/** Which way a gain goes: level when it rounds to nothing. */
+export const gainSign = (gain: number | null): "none" | "up" | "down" | "flat" =>
+  gain == null ? "none" : gain > 0.05 ? "up" : gain < -0.05 ? "down" : "flat";
+
+/** "LAL · PG/SG · 24.1 exp": the price his gain is built on, or his recent average when no live projection has him. */
+export const agentFacts = (fa: StreamerPlayer, { worth }: MarketRow): string => `${fa.team} · ${positionLabel(fa)} · ${pts(worth.value)}${worth.live ? " exp" : "/g"}`;
+
+/** "WAIVERS 11/12": he is on waivers, and until when. Null when he is free now. */
+export const waiversTag = (fa: StreamerPlayer): string | null =>
+  fa.acquisition_status === "waivers" ? `WAIVERS${fa.waivers_until ? ` ${monthDay(fa.waivers_until)}` : ""}` : null;
+
+/** "DTD", "OUT": his injury tag, if he has one. */
+export const injuryTag = (fa: StreamerPlayer): string | null => (isInjured(fa) ? (fa.injury_status ?? "INJ").replace("DAY_TO_DAY", "DTD") : null);
+
+/** Whose minutes a breakout candidate gets: "Victor Wembanyama · 31 min · back 11/20". */
+export function breakoutWhy({ injured_player: p }: BreakoutCandidateResp): string {
+  return `${p.name} · ${p.avg_min.toFixed(0)} min · ${p.expected_return ? `back ${monthDay(p.expected_return)}` : "no return date"}`;
+}
+
+/** What says that he does: "#2 on the depth chart · +6.1 min · 24.0 FP/g in 5 games without him". */
+export function breakoutSignals({ signals: g }: BreakoutCandidateResp): string {
+  return `#${g.depth_rank} on the depth chart · +${g.projected_min_boost.toFixed(1)} min${g.opp_fpts_avg != null ? ` · ${g.opp_fpts_avg.toFixed(1)} FP/g in ${g.opp_game_count} games without him` : ""}`;
+}

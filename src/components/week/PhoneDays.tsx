@@ -27,6 +27,7 @@ import type { DropTarget } from "./WeekGrid";
 import { LaneGroupRow, LaneRow, type LaneRowModel } from "./LaneRow";
 import { useReducedMotion } from "./TickBox";
 import { monthDay, pts, shortName, signed } from "@cv/core/desks/week/format";
+import { GROUP_SAY, playingText } from "@cv/core/desks/week/say";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 
@@ -292,24 +293,13 @@ export function PhoneDays({
     return key === overKey ? "over" : "valid";
   };
 
-  const stats = (i: number) => {
-    let playing = 0;
-    let idle = 0;
-    slots.forEach((def, r) => {
-      if (def.group !== "active") return;
-      const st = seats[i][r];
-      if (st && st.cell.state !== "none" && st.cell.state !== "out" && st.cell.state !== "dnp") playing++;
-      else idle++;
-    });
-    return days[i]?.kind === "past" ? `${playing} played` : `${playing} playing${idle ? ` · ${idle} idle` : ""}`;
-  };
   const you = grid.you[day]?.projected ?? 0;
   const opp = grid.opp[day]?.projected ?? 0;
   const edge = you - opp;
 
   // One lineup spot on one day (the group's label first when it starts a group), and his drawer under it.
   const renderRow = (def: SlotRowDef, r: number, i: number) => {
-    const starts = def.group !== "active" && (r === 0 || slots[r - 1].group !== def.group);
+    const group = def.group !== "active" && (r === 0 || slots[r - 1].group !== def.group) ? GROUP_SAY[def.group] : null;
     const seat = seats[i][r];
     const open =
       !!drawer &&
@@ -317,21 +307,15 @@ export function PhoneDays({
       (drawer.slotKey != null ? def.key === drawer.slotKey : !!seat && seat.player.id === drawer.playerId && !seat.incoming);
     return (
       <Fragment key={def.key}>
-        {starts ? (
+        {group ? (
           <div className={s.groupRow} role="presentation">
             <div className={s.groupLabel}>
               <span className={dk.label} style={{ color: def.group === "drop" ? "var(--down)" : "var(--text-2)" }}>
-                {def.group === "bench" ? "Bench" : def.group === "ir" ? "IR" : "Dropping"}
+                {group.label}
               </span>
             </div>
             <div className={s.groupFill}>
-              <span className={dk.sub}>
-                {def.group === "bench"
-                  ? "games here don't count"
-                  : def.group === "ir"
-                    ? "doesn't score"
-                    : "leaves the roster: his games stop counting"}
-              </span>
+              <span className={dk.sub}>{group.note}</span>
             </div>
           </div>
         ) : null}
@@ -436,7 +420,7 @@ export function PhoneDays({
           {/* A drag says here who is in hand and the move under the finger, and the move's change to the week. */}
           <span className={`${s.headSub} ${s.phoneDayStats}`}>
             {!dragAt
-              ? stats(day)
+              ? playingText(grid, day)
               : overTarget
                 ? `${shortName(dragAt.name)} → ${sport.slotName(overTarget.slotId)}${
                     overTarget.swapWith ? ` · ${shortName(overTarget.swapWith)} → ${dragAt.slot}` : ""

@@ -1,4 +1,4 @@
-# The first screen, and a look around on the sample teams
+# The first screen, and a look around on the sample teams and the sample week
 appId: dev.jlkendrick.vision
 ---
 - launchApp:
@@ -20,6 +20,12 @@ appId: dev.jlkendrick.vision
 - takeScreenshot: 3-light
 - tapOn: "Automatic"
 - tapOn: "Done"
+- tapOn: "Week"
+- extendedWaitUntil:
+    visible: "SF, Scottie Barnes, .*"
+    timeout: 60000
+- takeScreenshot: 3b-sample-week
+- tapOn: "Home"
 - extendedWaitUntil:
     visible: "These are sample teams."
     timeout: 30000

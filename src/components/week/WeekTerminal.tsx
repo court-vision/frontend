@@ -33,7 +33,8 @@ import type { LaneRowModel } from "./LaneRow";
 import { boardMismatch, rowButton, sortActions, streamersHint } from "@cv/core/lib/daily-actions";
 import { AheadTape, Bar, EmptyState, LoadingGrid, PastTape, StatusLine, Tape, Toolbar, viewsFor, type WeekView } from "./Chrome";
 import { MatchupView, type MatchupScope } from "./MatchupView";
-import { MarketPane, marketSummary, type MarketMode } from "./Market";
+import { MarketPane } from "./Market";
+import { marketSummary, type MarketMode } from "@cv/core/desks/week/market";
 import { ConfirmDialog } from "./ConfirmDialog";
 import type { TrayDay } from "@cv/core/desks/week/tray";
 import { Tray } from "./Tray";
@@ -44,7 +45,7 @@ import { afterSend, arrivalOf, leavesTrip, type BroughtMove } from "@cv/core/lib
 import { useWeekStage } from "@cv/core/stores/useWeekStage";
 import { NOW_DAY, sendTray, type Made } from "@cv/core/desks/week/tray-send";
 import { useWeekMarket } from "@cv/core/desks/week/useWeekDesk";
-import { usePlayerLines } from "@/components/week/usePlayerLines";
+import { usePlayerLines } from "@cv/core/desks/week/usePlayerLines";
 import { useStatWindow } from "@cv/core/desks/week/useStatWindow";
 import { EdgeTick } from "./EdgeTick";
 import { PlayerStats } from "./PlayerStats";
@@ -57,6 +58,7 @@ import { DailyGrid, type SeatDragApi } from "./DailyGrid";
 import { PhoneDays } from "./PhoneDays";
 import type { TerminalData } from "./WeekPage";
 import { monthDay, shortName, signed, whenTime } from "@cv/core/desks/week/format";
+import { laneSummary, tonightOf } from "@cv/core/desks/week/say";
 import { shellDays } from "@/lib/terminal";
 import { onTerminalDrop, useTerminal, useTerminalPage, type PageContext } from "@/components/desk/useTerminal";
 import dk from "@/components/desk/desk.module.css";
@@ -1053,23 +1055,11 @@ export function WeekTerminal({
     return openLanes.flatMap((lane) => {
       const cells = lanesDrawn?.find((l) => l.id === lane.id)?.cells;
       if (!cells) return [];
-      const proj = lane.projection;
-      let summary: string;
-      if (lane.status === "paused") summary = `paused: ${laneReason(lane.reason) ?? "paused"}`;
-      else if (proj) {
-        // Lanes planned together share the adds left.
-        const others = (proj.lanes ?? 1) - 1;
-        const shared = others > 0 ? `, shared with ${others} other lane${others === 1 ? "" : "s"}` : "";
-        const adds = `${proj.adds} add${proj.adds === 1 ? "" : "s"} planned${proj.adds_left != null ? ` of ${proj.adds_left} left${shared}` : ""}`;
-        // One zone label for the line, on its last clock.
-        const next = lane.next_decision_at ? ` · next decision ${whenTime(lane.next_decision_at, undefined, { tz, label: true })}` : "";
-        summary = `${signed(proj.gain)} projected · ${adds} · as of ${whenTime(proj.as_of, undefined, { tz, label: !next })}${next} · re-planned before each day`;
-      } else summary = "waiting for its first decision";
       return [
         {
           lane,
           cells,
-          summary,
+          summary: laneSummary(lane, tz),
           history: [...lane.events].sort((a, b) => b.id - a.id).map((e) => eventLine(e, label)),
           busy: data.laneBusy,
           container: root,
@@ -1352,21 +1342,7 @@ export function WeekTerminal({
 
   // ---- render ----
   const liveMine = grid && todayIndex != null ? grid.rows.filter((r) => r.player && r.cells[todayIndex]?.state === "live").length : 0;
-  const tonight = useMemo(() => {
-    if (!grid || todayIndex == null) return { live: 0, toTip: 0, nextTip: null, date: null };
-    const cells = grid.rows.filter((r) => r.player && r.kind !== "incoming").map((r) => r.cells[todayIndex]);
-    const on = (c: GridCell) => c.date ?? grid.days[todayIndex]?.date ?? null;
-    // Soonest first: a lineup's games can be on more than one date.
-    const next = cells
-      .filter((c) => c.state === "upcoming" && c.counts && c.note)
-      .sort((a, b) => `${on(a)} ${a.note}`.localeCompare(`${on(b)} ${b.note}`))[0];
-    return {
-      live: cells.filter((c) => c.state === "live" && c.counts).length,
-      toTip: cells.filter((c) => c.state === "upcoming" && c.counts).length,
-      nextTip: next?.note ?? null,
-      date: next ? on(next) : null,
-    };
-  }, [grid, todayIndex]);
+  const tonight = useMemo(() => tonightOf(grid, todayIndex), [grid, todayIndex]);
   const toolbarNote = past
     ? view === "matchup"
       ? matchupScope === "week"

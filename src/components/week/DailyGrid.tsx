@@ -31,6 +31,7 @@ import { gridCellTitle } from "@cv/core/lib/availability";
 import type { Sport } from "@cv/core/lib/sports";
 import { type Cursor, type DropTarget } from "./WeekGrid";
 import { monthDay, oppShort, pts, shortName, signed, weekdayTime } from "@cv/core/desks/week/format";
+import { PICKUP_TAG, lineSay, pickupFor, seatSay } from "@cv/core/desks/week/say";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 
@@ -459,15 +460,6 @@ export function DailyGrid({
 // A scheduled pickup: empty before its day, the free agent from that day on
 // ---------------------------------------------------------------------------
 
-const STATUS_TAG: Record<PickupView["status"], string> = {
-  pending: "SCHEDULED",
-  executed: "ADDED",
-  skipped: "SKIPPED",
-  failed: "FAILED",
-  expired: "EXPIRED",
-  cancelled: "CANCELLED",
-};
-
 export function PickupRow({
   pickup,
   days,
@@ -496,7 +488,7 @@ export function PickupRow({
   const pending = pickup.status === "pending";
   const openAdd = playerDoor?.(pickup.add.player_id) ?? null;
   // A lane's pickup shows here when its lane has no row (it ended, or the lanes didn't load): say whose it is.
-  const forWhom = `${pickup.drop ? `for ${shortName(pickup.drop.name)}` : "into an open spot"}${pickup.lane ? " · stream lane" : ""}`;
+  const forWhom = pickupFor(pickup);
   const tz = useViewerZone();
   const first = pending && pickup.notBefore ? `first try ${weekdayTime(pickup.notBefore, { tz, label: true })}` : null;
   const title = [
@@ -524,7 +516,7 @@ export function PickupRow({
   ) : null;
   const status = (
     <span className={s.pickupStatus} data-status={pickup.status}>
-      {cancelling ? "CANCELLING" : STATUS_TAG[pickup.status]}
+      {cancelling ? "CANCELLING" : PICKUP_TAG[pickup.status]}
     </span>
   );
   return (
@@ -805,7 +797,7 @@ export const SeatPair = memo(function SeatPair({
   const nameRef = useRef<HTMLDivElement | null>(null);
   const tz = useViewerZone();
   const gameTime = useGameTime();
-  const inWordsColumn = useSport().box.grid.find((c) => c.words);
+  const { box } = useSport();
   const dragger = useDraggable({
     id: dndId(day, def.key),
     disabled: !canDrag,
@@ -826,7 +818,7 @@ export const SeatPair = memo(function SeatPair({
   );
   const cell = seat?.cell ?? EMPTY_CELL;
   // A phone has no box score: a line in words goes under his name, where whom he played was.
-  const said = phone && cell.line && inWordsColumn ? inWordsColumn.get(cell.line) : null;
+  const said = phone ? lineSay(cell, box) : null;
   const health = p ? healthOf(p.injury) : undefined;
   const statusTitle = p?.injury ? p.injury.replace(/_/g, " ").toLowerCase() : "active";
   const heatLevel = heat && cell.counts && cell.value != null ? Math.min(0.32, (cell.value / peak) * 0.32) : 0;
@@ -1000,17 +992,15 @@ function CompactValue({ cell }: { cell: GridCell }) {
 function PhoneValue({ cell, hasPlayer }: { cell: GridCell; hasPlayer: boolean }) {
   const { box } = useSport();
   if (!hasPlayer) return null;
-  if (cell.state === "none") return <span className={s.statNote}>no game</span>;
-  if (cell.state === "out") return <span className={s.statNote}>out</span>;
-  if (cell.state === "dnp") return <span className={s.statNote}>didn&apos;t play</span>;
-  const brief = cell.line ? box.brief(cell.line) : null;
+  const say = seatSay(cell, box);
+  if (say.points == null) return <span className={s.statNote}>{say.why}</span>;
   return (
     <span className={s.phonePts}>
       <span className={s.phonePtsMain}>
-        {cell.state === "live" ? <span className={dk.liveDot} style={{ width: 5, height: 5 }} /> : null}
-        {pts(cell.value)}
+        {say.live ? <span className={dk.liveDot} style={{ width: 5, height: 5 }} /> : null}
+        {say.points}
       </span>
-      <span className={s.phonePtsSub}>{cell.state === "upcoming" ? "proj" : brief ?? "fpts"}</span>
+      <span className={s.phonePtsSub}>{say.under}</span>
     </span>
   );
 }

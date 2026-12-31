@@ -1,36 +1,43 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useRef } from "react";
 import { motion } from "motion/react";
 import { BarChart3, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink } from "@/components/desk/PlayerLink";
 import dk from "@/components/desk/desk.module.css";
-import { DEFAULT_FILTERS, byStat, isInjured, joinBreakouts, marketCols, matchesFilters, positionLabel, seasonOf, type BreakoutRow, type MarketCol, type MarketFilters } from "@cv/core/lib/market";
+import { seasonOf, type BreakoutRow, type MarketCol } from "@cv/core/lib/market";
 import { fmtStat } from "@cv/core/lib/scout";
-import { windowGames, type StatWindow } from "@cv/core/lib/statWindow";
+import type { StatWindow } from "@cv/core/lib/statWindow";
 import type { Pick } from "@cv/core/lib/week-desk";
-import type { Gain, LineupMode, MarketAnswer, MarketRow, StripState, WeekAdd, WeekDay } from "@cv/core/types/week-desk";
+import type { LineupMode, MarketAnswer, MarketRow, StripState, WeekAdd, WeekDay } from "@cv/core/types/week-desk";
 import type { BreakoutCandidateResp } from "@cv/core/types/breakout";
-import type { PositionFilter } from "@cv/core/types/draft";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
 import { monthDay, pts, signed } from "@cv/core/desks/week/format";
-import type { MarketStats } from "@/components/week/usePlayerLines";
+import {
+  MARKET_MODES,
+  MARKET_POSITIONS,
+  agentFacts,
+  breakoutSignals,
+  breakoutWhy,
+  emptySay,
+  gainFor,
+  gainSign,
+  injuryTag,
+  marketSummary,
+  useMarketList,
+  waiversTag,
+  windowWords,
+  type MarketMode,
+} from "@cv/core/desks/week/market";
+import type { MarketStats } from "@cv/core/desks/week/usePlayerLines";
 import { useStatWindow } from "@cv/core/desks/week/useStatWindow";
 import type { MarketFailed } from "@cv/core/desks/week/useWeekDesk";
 import { WindowPicker } from "./WindowPicker";
 import s from "./week.module.css";
 
-export type MarketMode = "week" | "day" | "breakouts";
 /** A pick off the list: when it is made is the desk's to say. */
 export type MarketPick = Omit<Pick, "from">;
-
-const MODES: Array<{ id: MarketMode; label: string; title: string }> = [
-  { id: "week", label: "WEEK", title: "Held for the rest of the week: every remaining game counts" },
-  { id: "day", label: "ONE DAY", title: "A pickup for one day's games" },
-  { id: "breakouts", label: "BREAKOUTS", title: "A starter is out and his minutes go to someone" },
-];
-const POSITIONS: PositionFilter[] = ["all", "PG", "SG", "SF", "PF", "C"];
 
 interface MarketProps {
   days: WeekDay[];
@@ -85,64 +92,31 @@ interface MarketProps {
   inline?: boolean;
 }
 
-/** What the market holds, in words: its head's line, and a phone's market row. */
-export function marketSummary({ mode, found, breakouts, room }: { mode: MarketMode; found: number; breakouts: BreakoutCandidateResp[]; room: number }): string {
-  return (
-    (mode === "breakouts" ? `${breakouts.length} candidates` : `${found} free agents`) +
-    (room > 0 ? ` · ${room} open roster spot${room === 1 ? "" : "s"}` : "")
-  );
-}
-
-interface Ranked {
-  fa: StreamerPlayer;
-  row: MarketRow;
-}
-
 const NO_OPEN: number[] = [];
 
 /** The stat line's columns, by how wide each one's numbers run: "10", "34", "39.4", "6.8". */
 const lineColumns = (cols: readonly MarketCol[]) =>
   cols.map((c) => (c.key === "gp" ? "20px" : `minmax(0, ${c.digits === 0 ? 0.9 : c.key === "fpts" || c.key === "pts" ? 1.2 : 1}fr)`)).join(" ");
 
-/** The window in words, for one player ("his last 10 games") or for all of them. */
-function windowWords(window: StatWindow, whose: "his" | "each player's"): string {
-  const n = windowGames(window);
-  return n == null ? "this season" : `${whose} last ${n === 1 ? "game" : `${n} games`}`;
-}
-
 export function MarketPane(props: MarketProps) {
   const { days, todayIndex, answer, mode, onMode, day, onDay, pool, stats, categories, pinned, onHover, onClose, inline = false } = props;
   const window = useStatWindow((st) => st.window);
-  const [filters, setFilters] = useState<MarketFilters>(DEFAULT_FILTERS);
-  const set = (patch: Partial<MarketFilters>) => setFilters((f) => ({ ...f, ...patch }));
   const target = mode === "day" ? day : null;
   const open = answer?.open ?? NO_OPEN;
-  const ranked = useMemo<Ranked[]>(() => {
-    const byId = new Map(pool.map((fa) => [fa.player_id, fa]));
-    return (answer?.rows ?? []).flatMap((row) => {
-      const fa = byId.get(row.player);
-      return fa ? [{ fa, row }] : [];
-    });
-  }, [answer, pool]);
-  const rowById = useMemo(() => new Map(ranked.map((r) => [r.fa.player_id, r.row])), [ranked]);
-
-  // The stat the list is in order of; null is the order it came in, by what each adds.
-  const cols = marketCols(categories);
-  const [sortKey, setSortKey] = useState<MarketCol["key"] | null>(null);
-  const sort = mode === "breakouts" ? null : cols.find((c) => c.key === sortKey) ?? null;
+  const { filters, setFilters: set, ranked, rowOf, cols, sort, setSort, shown, breakoutRows } = useMarketList({
+    mode,
+    answer,
+    pool,
+    lines: stats.lines,
+    categories,
+    breakouts: props.breakouts,
+  });
   const list = useRef<HTMLDivElement>(null);
   const sortBy = (key: MarketCol["key"] | null) => {
-    setSortKey(key);
+    setSort(key);
     // A new order is read from its best.
     list.current?.scrollTo({ top: 0 });
   };
-  const { lines } = stats;
-  const visible = useMemo(() => {
-    if (mode === "breakouts") return [];
-    const found = ranked.filter((r) => matchesFilters(r.fa, filters));
-    return sort ? byStat(found, lines, sort) : found;
-  }, [mode, ranked, filters, sort, lines]);
-  const breakoutRows = useMemo(() => (mode === "breakouts" ? joinBreakouts(props.breakouts, pool) : []), [mode, props.breakouts, pool]);
   const loading = props.loading || (mode === "breakouts" && props.breakoutsLoading);
   const remaining = days.filter((d) => d.kind !== "past");
   const dayInfo = day != null ? days[day] : undefined;
@@ -194,7 +168,7 @@ export function MarketPane(props: MarketProps) {
 
       <div className={s.marketBar}>
         <div className={dk.rail} role="radiogroup" aria-label="Market mode">
-          {MODES.map((m) => {
+          {MARKET_MODES.map((m) => {
             const on = mode === m.id;
             return (
               <button key={m.id} type="button" role="radio" aria-checked={on} className={`${dk.seg} ${on ? dk.segOn : ""}`} onClick={() => onMode(m.id)} title={m.title}>
@@ -230,7 +204,7 @@ export function MarketPane(props: MarketProps) {
         {mode !== "breakouts" ? (
           <>
             <div className={`${dk.rail} ${s.marketPos}`} role="radiogroup" aria-label="Position">
-              {POSITIONS.map((p) => {
+              {MARKET_POSITIONS.map((p) => {
                 const on = filters.position === p;
                 return (
                   <button key={p} type="button" role="radio" aria-checked={on} className={`${dk.seg} ${on ? dk.segOn : ""}`} onClick={() => set({ position: p })}>
@@ -356,26 +330,16 @@ export function MarketPane(props: MarketProps) {
           <Failed {...props.failed} />
         ) : mode === "breakouts" ? (
           breakoutRows.length === 0 ? (
-            <Empty text="No breakout candidates right now." />
+            <Empty text={emptySay({ mode, day, ranked: 0 })} />
           ) : (
             breakoutRows.map((b) => (
-              <BreakoutItem key={b.candidate.beneficiary.player_id} breakout={b} row={b.fa ? rowById.get(b.fa.player_id) : undefined} cols={cols} window={window} {...props} />
+              <BreakoutItem key={b.candidate.beneficiary.player_id} breakout={b} row={b.fa ? rowOf.get(b.fa.player_id) : undefined} cols={cols} window={window} {...props} />
             ))
           )
-        ) : visible.length === 0 ? (
-          <Empty
-            text={
-              ranked.length
-                ? "Nobody matches these filters."
-                : mode === "day"
-                  ? day == null
-                    ? "No day left this week to pick up for."
-                    : "No free agent plays that day."
-                  : "No free agents to show."
-            }
-          />
+        ) : shown.length === 0 ? (
+          <Empty text={emptySay({ mode, day, ranked: ranked.length })} />
         ) : (
-          visible.map((r) => <FaItem key={r.fa.player_id} fa={r.fa} row={r.row} target={target} selected={pinned?.player === r.fa.player_id} cols={cols} sort={sort} window={window} {...props} />)
+          shown.map((r) => <FaItem key={r.fa.player_id} fa={r.fa} row={r.row} target={target} selected={pinned?.player === r.fa.player_id} cols={cols} sort={sort} window={window} {...props} />)
         )}
       </div>
     </motion.aside>
@@ -434,9 +398,6 @@ function StatLine({ fa, stats, cols, sort, window }: ItemProps) {
   );
 }
 
-/** What a move does: to the day asked for, or to the week. */
-const gainFor = (g: Gain, day: number | null) => (day != null ? g.byDay[day] ?? 0 : g.week);
-
 /** How a row's stats are shown: which, over what games, and the one the list is in order of. */
 interface StatShow {
   cols: readonly MarketCol[];
@@ -458,7 +419,8 @@ function FaItem(props: ItemProps) {
   const { best, worth } = row;
   const statsOpen = statsId === fa.player_id;
   const gain = best ? gainFor(best, target) : null;
-  const injured = isInjured(fa);
+  const waivers = waiversTag(fa);
+  const injured = injuryTag(fa);
   return (
     <div className={s.marketItem} data-selected={selected} role="listitem">
       <button
@@ -488,16 +450,15 @@ function FaItem(props: ItemProps) {
           <span className={s.marketName}>{fa.name}</span>
           <span className={s.marketMeta}>
             <span title={worth.live ? (target != null ? "Expected points that day: his role and his chance of playing counted" : "Expected points a game over his games left this week: his role and his chance of playing counted") : "Points a game: his recent average"}>
-              {fa.team} · {positionLabel(fa)} · {pts(worth.value)}
-              {worth.live ? " exp" : "/g"}
+              {agentFacts(fa, row)}
             </span>
             {fa.has_b2b ? <span className={s.marketTag}>B2B</span> : null}
-            {fa.acquisition_status === "waivers" ? (
+            {waivers ? (
               <span className={`${s.marketTag} ${s.marketTagWarn}`} title={fa.waivers_until ? `Clears waivers ${fa.waivers_until}` : "On waivers"}>
-                WAIVERS{fa.waivers_until ? ` ${monthDay(fa.waivers_until)}` : ""}
+                {waivers}
               </span>
             ) : null}
-            {injured ? <span className={`${s.marketTag} ${s.marketTagWarn}`}>{(fa.injury_status ?? "INJ").replace("DAY_TO_DAY", "DTD")}</span> : null}
+            {injured ? <span className={`${s.marketTag} ${s.marketTagWarn}`}>{injured}</span> : null}
             {props.scheduled.has(fa.player_id) ? (
               <span className={`${s.marketTag} ${s.marketTagPv}`} title="A pickup of him is already scheduled">
                 {props.scheduled.get(fa.player_id)!.toUpperCase()}
@@ -506,7 +467,7 @@ function FaItem(props: ItemProps) {
           </span>
         </span>
         <Strip states={row.strip} />
-        <span className={s.marketGain} data-sign={gain == null ? "none" : gain > 0.05 ? "up" : gain < -0.05 ? "down" : "flat"}>
+        <span className={s.marketGain} data-sign={gainSign(gain)}>
           {gain == null ? "—" : signed(gain)}
         </span>
         <StatLine {...props} />
@@ -561,7 +522,7 @@ function DropOptions({ fa, target, days, offers, offersFailed, nameOf, avgOf, se
                 {o.drop == null ? "" : season != null ? `${pts(season)} ROS` : `${pts(avgOf(o.drop))}/g`}
                 {target != null ? ` · ${signed(o.week)} wk` : ""}
               </span>
-              <span className={s.marketGain} data-sign={value > 0.05 ? "up" : value < -0.05 ? "down" : "flat"}>
+              <span className={s.marketGain} data-sign={gainSign(value)}>
                 {signed(value)}
               </span>
             </button>
@@ -579,16 +540,11 @@ function DropOptions({ fa, target, days, offers, offersFailed, nameOf, avgOf, se
 
 function BreakoutItem({ breakout, row, ...props }: MarketProps & Omit<StatShow, "sort"> & { breakout: BreakoutRow; row: MarketRow | undefined }) {
   const { candidate, fa } = breakout;
-  const inj = candidate.injured_player;
-  const sig = candidate.signals;
-  const back = inj.expected_return ? `back ${monthDay(inj.expected_return)}` : "no return date";
   return (
     <div className={s.breakout} data-available={!!(fa && row)}>
       <div className={s.breakoutWhy}>
-        <span className={`${s.marketTag} ${s.marketTagDown}`}>{inj.status}</span>
-        <span>
-          {inj.name} · {inj.avg_min.toFixed(0)} min · {back}
-        </span>
+        <span className={`${s.marketTag} ${s.marketTagDown}`}>{candidate.injured_player.status}</span>
+        <span>{breakoutWhy(candidate)}</span>
       </div>
       {fa && row ? (
         <FaItem fa={fa} row={row} target={null} sort={null} selected={props.pinned?.player === fa.player_id} {...props} />
@@ -609,10 +565,7 @@ function BreakoutItem({ breakout, row, ...props }: MarketProps & Omit<StatShow, 
           <span />
         </div>
       )}
-      <div className={s.breakoutSignals}>
-        #{sig.depth_rank} on the depth chart · +{sig.projected_min_boost.toFixed(1)} min
-        {sig.opp_fpts_avg != null ? ` · ${sig.opp_fpts_avg.toFixed(1)} FP/g in ${sig.opp_game_count} games without him` : ""}
-      </div>
+      <div className={s.breakoutSignals}>{breakoutSignals(candidate)}</div>
     </div>
   );
 }
