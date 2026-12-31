@@ -1,9 +1,8 @@
 import { Pressable, View } from "react-native";
-import { router, type Href } from "expo-router";
-import { scoutPlayerHref } from "@cv/core/desks/desk/routes";
 import { useSport } from "@cv/core/desks/desk/useSport";
 import { SAID, SIGN } from "@cv/core/desks/home/say";
 import { rowEnd, rowFacts, type MoveRow } from "@cv/core/lib/home-moves";
+import { openPlayer } from "~/player";
 import { Face, T } from "./bits";
 import { useTheme } from "./theme";
 
@@ -39,7 +38,7 @@ export function MoveRows({ rows, date, tz, max = rows.length, linked = true }: M
         accessible={linked}
         accessibilityRole={opens ? "link" : undefined}
         accessibilityLabel={[`${SAID[row.tone]}: ${row.name}`, ...facts, row.from && row.to ? `${row.from} to ${row.to}` : row.value].filter(Boolean).join(", ")}
-        onPress={() => router.navigate(scoutPlayerHref(row.nbaId!) as Href)}
+        onPress={() => openPlayer(row.nbaId!)}
         style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 9, minHeight: linked ? 44 : 32, opacity: pressed ? 0.6 : quiet ? 0.65 : 1, backgroundColor: "transparent" })}
       >
         <T size={15} face="monoMed" ink={INK[row.tone]} style={{ width: 11, textAlign: "center" }}>{SIGN[row.tone]}</T>

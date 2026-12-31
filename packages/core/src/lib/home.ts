@@ -547,8 +547,9 @@ function sumSide(cells: Array<DuelCell | null>): DuelSideSum {
  * Tonight's two lineups as the Week desk's matchup view pairs them: your starting seats in the
  * board's order, each against the opponent's player in the same slot (the first not yet paired).
  * Without the opponent's roster (`live` not read yet) the rows carry your side alone.
+ * `behind`: the last read of `live` failed. The board has gone on without it, so your side is the board's.
  */
-export function duelOf(team: TeamOverview, live: LiveMatchupData | null | undefined, slate: GamesOnDateData | null | undefined): Duel | null {
+export function duelOf(team: TeamOverview, live: LiveMatchupData | null | undefined, slate: GamesOnDateData | null | undefined, behind = false): Duel | null {
   const tonight = team.tonight;
   if (!tonight) return null;
   const tips = sportOf(team.sport).does.slate ? tipsOf(slate) : null;
@@ -557,7 +558,7 @@ export function duelOf(team: TeamOverview, live: LiveMatchupData | null | undefi
   const linesToday = !live?.game_date || live.game_date === team.nba_date;
   const cell = (p: LiveMatchupPlayer) => oppCell(p, linesToday ? p.live : null, tips);
   // A category league's seats carry no points, so there is nothing to bring up to date
-  const lines = new Map(linesToday && team.scoring_format !== "categories" ? live?.your_team.roster.map((p) => [p.player_id, p.live]) : []);
+  const lines = new Map(linesToday && !behind && team.scoring_format !== "categories" ? live?.your_team.roster.map((p) => [p.player_id, p.live]) : []);
   const mine = (seat: OverviewSeat) => youCell(seat, seat.player_id != null ? lines.get(seat.player_id) : null);
   const theirs = live ? [...live.opponent_team.roster] : [];
   const used = new Set<number>();

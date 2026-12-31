@@ -31,9 +31,29 @@ export const useKeyEnded = create<{ ended: boolean }>()(
   persist((): { ended: boolean } => ({ ended: false }), { name: "cv.app.key-ended", storage: createJSONStorage(() => localStorage) })
 );
 
+/** On the phone while the Keychain holds a session that somebody signed out of and it didn't let go of. */
+const LEFT = "cv.app.signed-out";
+
+/** What a phone keeps beside the Keychain, which a full one refuses: no reason to stop a sign-in or a sign-out halfway. */
+function note(write: () => void): void {
+  try {
+    write();
+  } catch {
+    // not kept
+  }
+}
+
+/** Takes the session out of the Keychain. One that stays there is marked as nobody's. */
+const dropKept = () =>
+  SecureStore.deleteItemAsync(KEPT_AS, HOW).then(
+    () => note(() => localStorage.removeItem(LEFT)),
+    () => note(() => localStorage.setItem(LEFT, "1"))
+  );
+
 /** Reads who is signed in, once, as the app starts. A Keychain that can't be read is nobody. */
 export async function openSession(): Promise<void> {
-  const kept = await SecureStore.getItemAsync(KEPT_AS, HOW).then(keptSession, () => null);
+  if (localStorage.getItem(LEFT)) await dropKept();
+  const kept = localStorage.getItem(LEFT) ? null : await SecureStore.getItemAsync(KEPT_AS, HOW).then(keptSession, () => null);
   setSession(kept ?? { key: null, userId: null });
 }
 
@@ -51,8 +71,9 @@ export async function signIn(): Promise<boolean> {
     const me = await whoIsSignedIn({ getToken });
     const kept: Kept = { key, userId: String(me.user_id) };
     await SecureStore.setItemAsync(KEPT_AS, JSON.stringify(kept), HOW);
+    note(() => localStorage.removeItem(LEFT));
     setSession(kept);
-    useKeyEnded.setState({ ended: false });
+    note(() => useKeyEnded.setState({ ended: false }));
   } catch (error) {
     // A key that was given but not kept: ended, so the account's list doesn't name a phone that isn't signed in
     await signOutApp.whole({ getToken }).catch(() => {});
@@ -65,12 +86,12 @@ export async function signIn(): Promise<boolean> {
 export async function forgetSession(queryClient: QueryClient): Promise<void> {
   setSession({ key: null, userId: null });
   queryClient.clear();
-  await SecureStore.deleteItemAsync(KEPT_AS, HOW).catch(() => {});
+  await dropKept();
 }
 
 /** The server says this phone's key was ended. */
 export async function sessionEnded(queryClient: QueryClient): Promise<void> {
-  useKeyEnded.setState({ ended: true });
+  note(() => useKeyEnded.setState({ ended: true }));
   await forgetSession(queryClient);
 }
 

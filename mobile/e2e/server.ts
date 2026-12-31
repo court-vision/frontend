@@ -72,6 +72,7 @@ function stream(asked: Request): Response {
       beat = setInterval(() => {
         pushed += 1;
         send("lines");
+        say("score pushed");
         if ((left -= 1)) return;
         clearInterval(beat);
         ended = Date.now();

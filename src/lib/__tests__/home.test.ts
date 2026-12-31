@@ -361,6 +361,8 @@ describe("tonight's matchup, seat against seat", () => {
     expect(cellOf(now)).toMatchObject({ mark: "live", points: seat.points! + 4.5 });
     expect(now.you.points).toBeCloseTo(duel.you.points + 4.5);
     expect(cellOf(duelOf(NEEDS_YOU, later(6, 3), HOME_DEMO_SLATE)!).mark).toBe("final");
+    // The read of the lines fails while the board's goes on: the board is the newer of the two
+    expect(duelOf(NEEDS_YOU, later(4.5), HOME_DEMO_SLATE, true)!.you).toEqual(duel.you);
     // Last night's lines move nothing, and a game the board has as over isn't on again
     expect(duelOf(NEEDS_YOU, { ...later(4.5), game_date: "2026-11-18" }, HOME_DEMO_SLATE)!.you.points).toBe(duel.you.points);
     const over = { ...NEEDS_YOU, tonight: { ...NEEDS_YOU.tonight!, seats: NEEDS_YOU.tonight!.seats.map((s) => (s === seat ? { ...s, mark: "final" as const } : s)) } };

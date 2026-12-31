@@ -75,7 +75,7 @@ export function HomeScreen({ model }: { model: HomeModel }) {
       ) : null}
 
       {model.status === "error" ? (
-        <Say title="Your teams could not be read" say={model.message} door="Try again" onPress={() => void pull()} busy={pulled} />
+        <Unread message={model.message} busy={pulled} onAgain={() => void pull()} />
       ) : !data ? (
         <Waiting />
       ) : !teams.length ? (
@@ -116,6 +116,11 @@ function Say({ title, say, door, onPress, busy }: { title: string; say: string |
     </View>
   );
 }
+
+/** The read of the teams failed, and there is none from before. */
+export const Unread = ({ message, busy, onAgain }: { message: string | null; busy: boolean; onAgain: () => void }) => (
+  <Say title="Your teams could not be read" say={message} door="Try again" onPress={onAgain} busy={busy} />
+);
 
 /** Three cards' worth of blanks while the first read is out. */
 function Waiting() {
@@ -191,13 +196,14 @@ function TeamCard({ team, last, now, tz, games, onOpen }: TeamCardProps) {
   const score = scoreParts(team);
   const cats = team.scoring_format === "categories";
   const lead = m ? (cats ? Number(score!.you) - Number(score!.opp) : m.your_score - m.opponent_score) : 0;
+  const stands = m && score ? ` ${score.you} to ${score.opp}${score.ties ? `, ${score.ties} tied` : ""} against ${m.opponent_name}${m.win_chance != null ? `, ${chanceText(m.win_chance)}` : ""}.` : "";
   const week = weekCells(team.week);
   const live = (team.tonight?.counts.live ?? 0) > 0;
   return (
     <Pressable
       testID={`team-${team.team_id}`}
       accessibilityRole="button"
-      accessibilityLabel={`${team.team_name}: ${STATE_WORD[team.state]}. ${row.say}${row.diff ? ` (${diffWords(row.diff)})` : ""}`}
+      accessibilityLabel={`${team.team_name}: ${STATE_WORD[team.state]}.${stands} ${row.say}${row.diff ? ` (${diffWords(row.diff)})` : ""}`}
       accessibilityHint="Opens the team"
       onPress={onOpen}
       style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}

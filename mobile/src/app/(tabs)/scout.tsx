@@ -4,7 +4,7 @@ import { Site } from "~/screens/Site";
 
 /** The website's Scout desk, on a player when a name in the app was touched. */
 export default function Scout() {
-  const { p } = useLocalSearchParams<{ p?: string }>();
+  const { p, asked } = useLocalSearchParams<{ p?: string; asked?: string }>();
   const id = Number(p);
-  return <Site path={id > 0 ? scoutPlayerHref(id) : SCOUT_DESK} />;
+  return <Site key={asked} path={id > 0 ? scoutPlayerHref(id) : SCOUT_DESK} />;
 }

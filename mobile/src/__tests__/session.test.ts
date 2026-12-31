@@ -162,4 +162,36 @@ describe("signing out", () => {
     await useKeyEnded.persist.rehydrate();
     expect(useKeyEnded.getState().ended).toBe(false);
   });
+
+  test("a key the Keychain doesn't let go of is nobody's at the next start, until somebody signs in", async () => {
+    await signIn();
+    const real = keychain.delete.bind(keychain);
+    keychain.delete = () => {
+      throw new Error("The Keychain is locked");
+    };
+    down = "/app/me";
+    expect(await signOut(new QueryClient())).toBe(false);
+    await openSession();
+    expect([keychain.size, auth.currentKey()]).toEqual([1, null]);
+    // Let go of at the start after
+    keychain.delete = real;
+    await openSession();
+    expect([keychain.size, auth.currentKey()]).toEqual([0, null]);
+    down = "";
+    await signIn();
+    await openSession();
+    expect(auth.currentKey()).toBe("cva_2");
+  });
+
+  test("a phone too full to keep the note signs in and out all the same", async () => {
+    const real = settings.set.bind(settings);
+    settings.set = () => {
+      throw new Error("The disk is full");
+    };
+    expect(await signIn()).toBe(true);
+    expect([keys.size, auth.currentKey()]).toEqual([1, "cva_1"]);
+    await sessionEnded(new QueryClient());
+    expect([keychain.size, auth.currentKey(), useKeyEnded.getState().ended]).toEqual([0, null, true]);
+    settings.set = real;
+  });
 });

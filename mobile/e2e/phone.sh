@@ -52,6 +52,8 @@ for LINE in "200 POST /v1/app/key" "200 GET /v1/internal/teams/overview" "stream
 done
 # A stream that the server ended is asked for again after its two seconds, not after the half minute of a refused one
 grep -Eq "stream back after [0-9]{4} ms" "$OUT/server.log" || { echo "A stream that ended did not come back at once"; FAILED=1; }
+# The screen read the matchup again after each of three pushes in a row: its own look, every half minute, never does
+awk '/score pushed/ { run = read ? run + 1 : 0; read = 0; if (run > best) best = run } /GET .*\/matchups\/live\// { read = 1 } END { exit best < 3 }' "$OUT/server.log" || { echo "A pushed score did not reach the screen"; FAILED=1; }
 # A league that changed is read again at once, not at the next look of its own
 grep -A6 "league changed" "$OUT/server.log" | grep -q "200 GET /v1/internal/teams/overview" || { echo "A league that changed was not read again"; FAILED=1; }
 exit $FAILED

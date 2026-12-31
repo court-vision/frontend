@@ -40,6 +40,8 @@ class FetchSource implements WireSource {
     let refused = false;
     try {
       const res = await fetch(this.url, { headers: { Accept: "text/event-stream" }, signal: this.stop.signal });
+      // Closed while the answer was on its way in: nobody's stream any more
+      if (this.readyState === CLOSED) return;
       refused = !res.ok || !res.body || !res.headers.get("content-type")?.startsWith("text/event-stream");
       if (!refused) await this.read(res.body!);
     } catch {

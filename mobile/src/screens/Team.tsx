@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { Stack, router, useLocalSearchParams, type Href } from "expo-router";
-import { AI_DESK, WEEK_DESK, deskHref, scoutPlayerHref } from "@cv/core/desks/desk/routes";
+import { Stack, useLocalSearchParams } from "expo-router";
+import { AI_DESK, WEEK_DESK, deskHref } from "@cv/core/desks/desk/routes";
 import { SportProvider, useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import { hasSlate, type ActivityRead, type DuelRead, type HomeModel } from "@cv/core/desks/home/model";
 import { LEVEL_WORD, benchSay, cellValue, itemWhen, levelsOf, matchupLine, scoreParts } from "@cv/core/desks/home/say";
@@ -13,11 +13,12 @@ import { moveDiff, type MoveGame } from "@cv/core/lib/home-moves";
 import { localClock, localClockAhead, localDate, localWeekdayTime, localizeProseClocks } from "@cv/core/lib/local-time";
 import { weekHref } from "@cv/core/lib/week-address";
 import type { OverviewItem, TeamOverview } from "@cv/core/types/team-overview";
+import { openPlayer } from "~/player";
 import { openOnSite } from "~/site";
 import { Btn, Card, Chip, Icon, Label, Rule, T } from "~/ui/bits";
 import { MoveRows } from "~/ui/moves";
 import { useTheme } from "~/ui/theme";
-import { Chance, STATE_TONE, syncSay } from "./Home";
+import { Chance, STATE_TONE, Unread, syncSay } from "./Home";
 
 /** One team's page: tonight's matchup seat against seat, today's moves, and what was done on it. */
 export function TeamScreen({ model }: { model: HomeModel }) {
@@ -31,6 +32,8 @@ export function TeamScreen({ model }: { model: HomeModel }) {
         <SportProvider sport={team.sport}>
           <TeamPage team={team} model={model} />
         </SportProvider>
+      ) : model.status === "error" ? (
+        <Unread message={model.message} busy={model.fetching} onAgain={() => void model.refetch()} />
       ) : (
         // Opened before the teams are read, or on one that is no longer in the account
         <T ink="text2" style={{ paddingVertical: 60, textAlign: "center" }}>{model.status === "loading" ? "Reading your teams…" : "This team isn't in your account."}</T>
@@ -202,7 +205,7 @@ function Seat({ cell, value, right }: { cell: DuelCell | null; value: string; ri
       disabled={!opens}
       accessibilityRole={opens ? "link" : undefined}
       accessibilityLabel={`${cell.name}, ${value}`}
-      onPress={() => router.navigate(scoutPlayerHref(cell.nbaId!) as Href)}
+      onPress={() => openPlayer(cell.nbaId!)}
       style={({ pressed }) => ({ flex: 1, minHeight: 42, flexDirection: right ? "row-reverse" : "row", alignItems: "center", gap: 6, opacity: pressed ? 0.6 : 1 })}
     >
       <T size={13.5} face="medium" ink={DIM.has(cell.mark) ? "text3" : "text"} lines={1} style={{ flex: 1, textAlign: right ? "right" : "left" }}>{shortName(cell.name)}</T>

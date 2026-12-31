@@ -75,7 +75,7 @@ export const hasSlate = (team: TeamOverview): boolean => sportOf(team.sport).doe
 function useLiveDuel(team: TeamOverview | null): DuelRead {
   const live = useLiveMatchupQuery(team?.tonight && team.matchup ? team.team_id : null);
   const slate = useGamesOnDateQuery(team && hasSlate(team) ? (team.nba_date ?? "") : "");
-  const duel = useMemo(() => (team ? duelOf(team, live.data, slate.data) : null), [team, live.data, slate.data]);
+  const duel = useMemo(() => (team ? duelOf(team, live.data, slate.data, live.isError) : null), [team, live.data, slate.data, live.isError]);
   // Pending, not loading: with the last visit's teams on screen the read waits for Clerk before it starts
   return { duel, loading: live.isPending && !!team?.tonight && !!team.matchup };
 }
