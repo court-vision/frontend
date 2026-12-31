@@ -97,7 +97,8 @@ export function Lineups({ model, desk, grid, day, width, word, seam, peek, scrol
   const high = (key: string) => topOf(rows.findIndex((r) => r.key === key), active);
   const lift = useLatestCallback((row: number) => {
     const { key, you } = rows[row] ?? {};
-    if (!key || !you?.player || going) return;
+    // One at a time on a day: the last one there is still on its way
+    if (!key || !you?.player || going?.day === day) return;
     top.value = high(key);
     up.value = 1;
     lies.value = 0;
@@ -130,9 +131,10 @@ export function Lineups({ model, desk, grid, day, width, word, seam, peek, scrol
     slide.value = withTiming(0, { duration: 160 });
     up.value = withTiming(0, { duration: 200 });
     if (trade) {
-      setGoing({ day, from: trade.from, to: trade.to, on: samePlace(desk.choices.staged[day]) });
+      const it: NonNullable<typeof going> = { day, from: trade.from, to: trade.to, on: samePlace(desk.choices.staged[day]) };
+      setGoing(it);
       void impactAsync(ImpactFeedbackStyle.Light);
-      void tray.press({ do: "move", day, moves: trade.place.target.moves }).finally(() => setGoing(null));
+      void tray.press({ do: "move", day, moves: trade.place.target.moves }).finally(() => setGoing((now) => (now === it ? null : now)));
     } else {
       top.value = high(his.row);
       if (!off && Math.abs(slid) > SLID) onPlayer(his.player);
