@@ -92,7 +92,8 @@ export function changedLines(prev: LiveSheet | null, next: LiveSheet): LiveSheet
 
 /** Scout's live leaders from the sheet: every line, most points first. */
 export function leadersFrom(sheet: LiveSheet): LeadersData {
-  return { gameDate: sheet.game_date, players: [...sheet.lines].sort((a, b) => b.fpts - a.fpts), liveAgeMs: 0 };
+  const players = sheet.lines.map((l) => ({ ...l, on_court: l.on_court ?? false })).sort((a, b) => b.fpts - a.fpts);
+  return { gameDate: sheet.game_date, players, liveAgeMs: 0 };
 }
 
 const STATUS: Record<number, string> = { 1: "scheduled", 2: "in_progress", 3: "final" };
@@ -141,7 +142,7 @@ export function matchupTouched(live: LiveMatchupData | undefined, lines: LiveShe
 }
 
 /** Whether a pushed line is of a player on the Week desk (either side), and the desk's today is that night. */
-export function deskTouched(data: WeekDeskData | null | undefined, night: string, lines: LivePlayerData[]): boolean {
+export function deskTouched(data: WeekDeskData | null | undefined, night: string, lines: LiveSheetLine[]): boolean {
   const source = data?.desk.source;
   if (!source || source.todayIndex == null || source.days[source.todayIndex]?.date !== night) return false;
   const nba = new Set(lines.map((l) => l.player_id));

@@ -1524,6 +1524,26 @@
   animation: pulse 2s ease-out infinite;
 }
 
+/* On the court right now: still, where the dot of a game that is on pulses. */
+.courtDot {
+  flex-shrink: 0;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--live);
+}
+
+/* On a portrait's corner, cut out of it by a ring of the page. */
+.courtDot[data-corner] {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 0 0 1.5px var(--surface);
+}
+
 /* What was live when the numbers on screen were read, which was a visit ago (Home). */
 [data-kept] .liveDot {
   animation: none;
@@ -2964,6 +2984,13 @@ button.menuItem:hover:not(:disabled) {
   height: 100%;
   object-fit: cover;
   object-position: center top;
+}
+
+/* Around a portrait that can wear the on-court dot: the portrait clips what is in it. */
+.faceCourt {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
 }
 
 .faceInitials {

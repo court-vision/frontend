@@ -920,7 +920,7 @@ export const SeatPair = memo(function SeatPair({
           // him in React too: a spot that changes hands mounts its new player fresh, rather than handing
           // him the old one's span midway through its slide (it was left faded out, the spot looking empty).
           <motion.span key={p.id} layoutId={`seat-${day}-${p.id}`} transition={SEAT_SPRING} className={s.seatWho}>
-            {full ? <Headshot nbaId={p.nbaId} name={p.name} size={phone ? 28 : 24} /> : null}
+            {full ? <Headshot nbaId={p.nbaId} name={p.name} size={phone ? 28 : 24} onCourt={cell.onCourt ?? false} /> : null}
             <span className={s.who}>
               <span className={s.seatNameText}>{full ? p.name : shortName(p.name)}</span>
               {full ? (

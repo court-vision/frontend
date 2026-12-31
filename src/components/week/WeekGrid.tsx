@@ -613,7 +613,7 @@ const RosterCell = memo(function RosterCell({ row, group, board, shielded, isTod
       }}
     >
       {chip}
-      <Headshot nbaId={p.nbaId} name={p.name} />
+      <Headshot nbaId={p.nbaId} name={p.name} onCourt={row.cells.some((c) => c.onCourt)} />
       <span className={s.who}>
         <span className={`${s.name} ${row.outgoing ? s.nameOut : ""}`}>{p.name}</span>
         <span className={s.meta}>

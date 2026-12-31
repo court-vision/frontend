@@ -149,7 +149,7 @@ export function useLivePlayerRankQuery(playerId: number | null, enabled: boolean
 }
 
 /**
- * Today's live box-score lines for everyone on the floor. While the live
+ * Today's live box-score lines for everyone who has played. While the live
  * pipeline is writing them it is read a second after each write (every 15 s:
  * `liveReadMs`), or pushed each write by the live wire when it is up; every
  * minute otherwise. Off while nothing on the desk shows them.

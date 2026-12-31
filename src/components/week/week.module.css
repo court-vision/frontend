@@ -1501,6 +1501,15 @@ button.dayHead:hover {
     display: none;
   }
 
+  /* With no portrait to wear it, the on-court dot stands before the name. */
+  .rosterCell [data-court-face] {
+    display: contents;
+  }
+
+  .rosterCell [data-corner] {
+    position: static;
+  }
+
   /*
    * The row's buttons (stats, move, replace) stay in the Tab order but out of
    * sight and out of a finger's way: they show over the name's end only while
@@ -2404,6 +2413,15 @@ button.dayHead:hover {
   /* The names get the portraits' room: the spine between them already says whose spot it is. */
   .muName [data-face] {
     display: none;
+  }
+
+  /* With no portrait to wear it, the on-court dot stands before the name. */
+  .muName [data-court-face] {
+    display: contents;
+  }
+
+  .muName [data-corner] {
+    position: static;
   }
 
   .muRow > .muStat,

@@ -18,7 +18,7 @@ import { useViewerZone } from "@cv/core/hooks/useViewerZone";
 import type { GameDetailData, GameInfo, GameScoreSnapshot, InjuredPlayer, NBATeamLiveGameData } from "@cv/core/types/games";
 import type { LivePlayerData } from "@cv/core/types/live";
 import type { RankingsPlayer } from "@cv/core/types/rankings";
-import { Block, RowPlayer, Skeleton, Tape } from "./blocks";
+import { Block, LinesNote, RowPlayer, Skeleton, Tape } from "./blocks";
 import { BoxHeads } from "./BoxHeads";
 import { Plays } from "./Plays";
 import dk from "@/components/desk/desk.module.css";
@@ -54,6 +54,7 @@ export function SlateOverview({ today, open, live }: { today: string; open: (foc
   const games = tonight.data?.games ?? [];
   const liveCount = games.filter((g) => gameState(g.status) === "live").length;
   const finals = games.filter((g) => gameState(g.status) === "final").length;
+  const playing = onCourt(live.leaders ?? []);
   const tips = games.map((g) => g.start_time_et).filter((t): t is string => !!t).sort();
   // Tips arrive in ET and print in the viewer's zone; each tile names it at its own tip (a night can span a clock change).
   const zoneAt = (hhmm: string | undefined) => zoneName(etInstant(today, hhmm) ?? undefined, tz);
@@ -70,7 +71,7 @@ export function SlateOverview({ today, open, live }: { today: string; open: (foc
               {dayName(today, today)} · {dow(today)} {monthDay(today)}
             </span>
           </div>
-          <span>Tonight as it runs: every game, who is on the floor, and the box line of each. Last night and the nights ahead in a line each; a matchup in the sidebar has the whole thing.</span>
+          <span>Tonight as it runs: every game, everyone&apos;s line, and who is on the court right now. Last night and the nights ahead in a line each; a matchup in the sidebar has the whole thing.</span>
         </div>
       </header>
       <Tape
@@ -79,7 +80,7 @@ export function SlateOverview({ today, open, live }: { today: string; open: (foc
           { label: "Live now", value: <span className={liveCount ? s.live : ""}>{liveCount}</span>, sub: finals ? `${finals} final` : undefined },
           { label: "First tip", value: tips.length ? tipText(tips[0], today, { tz }) : "—", sub: tips.length ? tipZone : "no tips yet" },
           { label: "Last tip", value: tips.length ? tipText(tips[tips.length - 1], today, { tz }) : "—", sub: tips.length ? zoneAt(tips[tips.length - 1]) : undefined },
-          { label: "On the floor", value: live.leaders ? `${live.leaders.length}` : live.leadersLoading ? "…" : "0", sub: "players with minutes" },
+          { label: "Have played", value: live.leaders ? `${live.leaders.length}` : live.leadersLoading ? "…" : "0", sub: playing ? `${playing} on the court` : "players tonight" },
         ]}
       />
 
@@ -96,7 +97,7 @@ export function SlateOverview({ today, open, live }: { today: string; open: (foc
       </Block>
 
       {live.leaders && live.leaders.length > 0 ? (
-        <Block title="On the floor" note="every player with minutes tonight">
+        <Block title="Tonight's lines" note={<LinesNote count="everyone who has played" playing={playing} />}>
           <div className={s.tableWrap}>
             <LeadersTable leaders={live.leaders} open={open} poolById={live.poolById} games={games} date={today} />
           </div>
@@ -233,7 +234,7 @@ export function GameCards({ games, date, open, leaders, poolById }: { games: Gam
               <div className={s.gameLines}>
                 {lines.map((p) => (
                   <button key={p.player_id} type="button" className={s.gameLine} onClick={() => open({ kind: "player", id: p.player_id })}>
-                    <Headshot nbaId={p.player_id} name={p.player_name} size={18} />
+                    <Headshot nbaId={p.player_id} name={p.player_name} size={18} onCourt={p.on_court} />
                     <span className={s.rowName}>{p.player_name}</span>
                     <span className={s.muted}>{poolById?.get(p.player_id)?.team ?? ""}</span>
                     <span className={s.strong}>{p.fpts.toFixed(1)}</span>
@@ -304,7 +305,7 @@ export function LeadersTable({ leaders, open, limit, poolById, games, date }: { 
             <tr key={p.player_id} className={s.click} onClick={() => open({ kind: "player", id: p.player_id })}>
               <td className={s.text}>
                 <span className={s.inline}>
-                  <Headshot nbaId={p.player_id} name={p.player_name} size={22} />
+                  <Headshot nbaId={p.player_id} name={p.player_name} size={22} onCourt={p.on_court} />
                   {p.player_name}
                 </span>
               </td>
@@ -344,8 +345,12 @@ export function LeadersTable({ leaders, open, limit, poolById, games, date }: { 
 // One matchup
 // ---------------------------------------------------------------------------
 
-/** A box-score line as both sheets have it: tonight's live read, or a finished game's last one. */
-type BoxLine = Pick<LivePlayerData, "player_id" | "player_name" | "min" | "pts" | "reb" | "ast" | "stl" | "blk" | "tov" | "fgm" | "fga" | "fpts">;
+/** A box-score line as both sheets have it: tonight's live read, or a finished game's last one, which has nobody on the court. */
+type BoxLine = Pick<LivePlayerData, "player_id" | "player_name" | "min" | "pts" | "reb" | "ast" | "stl" | "blk" | "tov" | "fgm" | "fga" | "fpts"> &
+  Partial<Pick<LivePlayerData, "on_court">>;
+
+/** How many of these are on the court. */
+const onCourt = (lines: readonly BoxLine[]) => lines.filter((p) => p.on_court).length;
 
 interface Sides<T> {
   away: T[];
@@ -533,7 +538,7 @@ export function GameSheet({ date, gameId, today, open, live }: { date: string; g
       {watched ? plays : null}
 
       {frozen && !unplayed ? (
-        <Block title="On the floor" note={lineCount ? `${lineCount} players · as the game ended` : undefined}>
+        <Block title="Box score" note={lineCount ? `${lineCount} players · as the game ended` : undefined}>
           {box.isLoading ? (
             <Skeleton rows={5} className={s.ledgerSkel} />
           ) : box.error ? (
@@ -545,7 +550,7 @@ export function GameSheet({ date, gameId, today, open, live }: { date: string; g
           )}
         </Block>
       ) : isToday && !frozen ? (
-        <Block title="On the floor" note={lineCount ? `${lineCount} players` : state === "scheduled" ? "lines appear once the game tips" : "no lines on record"}>
+        <Block title="Box score" note={lineCount ? <LinesNote count={`${lineCount} have played`} playing={onCourt(people)} /> : state === "scheduled" ? "lines appear once the game tips" : "no lines on record"}>
           {live.leadersLoading ? (
             <Skeleton rows={5} className={s.ledgerSkel} />
           ) : lineCount === 0 ? (
@@ -663,7 +668,7 @@ function LineRows<T extends BoxLine>({ rows, names, sub, open, sort, onSort }: {
         {rows.map((p, i) => (
           <tr key={p.player_id} className={s.click} onClick={() => open({ kind: "player", id: p.player_id })}>
             <td className={s.text}>
-              <RowPlayer id={p.player_id} name={p.player_name} short={names[i]} size={20} sub={sub?.(p)} />
+              <RowPlayer id={p.player_id} name={p.player_name} short={names[i]} size={20} sub={sub?.(p)} onCourt={p.on_court} />
             </td>
             <td>{p.min}</td>
             <td>{p.pts}</td>

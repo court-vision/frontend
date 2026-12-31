@@ -360,7 +360,7 @@ function GameBlock({ game, abbrev, open, today }: { game: NBATeamLiveGameData; a
   const when = game.is_today ? "tonight" : game.game_date === today ? "today" : game.is_upcoming ? `${dow(game.game_date)} ${monthDay(game.game_date)}` : `${dow(game.game_date)} ${monthDay(game.game_date)}`;
   return (
     <Block
-      title={state === "live" ? "On the floor" : game.is_upcoming ? "Next game" : "Last game"}
+      title={state === "live" ? "On now" : game.is_upcoming ? "Next game" : "Last game"}
       note={`${when} · ${status}${game.arena ? ` · ${game.arena}` : ""}`}
       right={state === "live" ? <span className={`${s.live} ${dk.sub}`}>live</span> : null}
     >
