@@ -20,6 +20,7 @@ import {
   fmtDelta,
   fmtPctDot,
   fmtStat,
+  fmtTotal,
   standings,
   scoredBy,
   scoringWarning,
@@ -47,6 +48,7 @@ import s from "./scout.module.css";
 const SORTS: Array<{ v: PoolSort; label: string; title: string }> = [
   { v: "rank", label: "RANK", title: "By the rankings" },
   { v: "fpts", label: "AVG", title: "By per-game value" },
+  { v: "total", label: "TOTAL", title: "By fantasy points in all" },
   { v: "change", label: "MOVERS", title: "By rank change over the week" },
   { v: "gp", label: "GP", title: "By games played" },
   { v: "name", label: "A–Z", title: "By name" },
@@ -137,9 +139,12 @@ const SCORES: Array<{ v: PoolScore; label: string; title: string }> = [
 
 export function PoolOverview({ rows, loading, error, message, meta, config, score, setConfig, league, categories, focus, open }: PoolOverviewProps) {
   const phone = usePhone();
-  const shown = useMemo(() => filterPool(rows, "", config.pos, config.sort), [rows, config.pos, config.sort]);
   // The numbers say how they were scored: a league decides its own format.
   const cats = meta?.scoring ? meta.scoring.basis === "categories" : score === "categories";
+  // A category board has no total to show, so it isn't ordered by one either.
+  const sorts = cats ? SORTS.filter((o) => o.v !== "total") : SORTS;
+  const sort = cats && config.sort === "total" ? "rank" : config.sort;
+  const shown = useMemo(() => filterPool(rows, "", config.pos, sort), [rows, config.pos, sort]);
   const catCols = useMemo(() => categoryColumns(categories), [categories]);
   const hasCats = cats && rows.some((r) => r.categories);
   const movers = useMemo(() => {
@@ -186,7 +191,7 @@ export function PoolOverview({ rows, loading, error, message, meta, config, scor
             </span>
             <span className={s.inline} style={{ gap: 6 }}>
               <span className={dk.label}>Sort</span>
-              <MiniRail label="Sort" value={config.sort} options={SORTS} onChange={(v) => setConfig({ sort: v })} />
+              <MiniRail label="Sort" value={sort} options={sorts} onChange={(v) => setConfig({ sort: v })} />
             </span>
           </div>
         </div>
@@ -243,7 +248,8 @@ export function PoolOverview({ rows, loading, error, message, meta, config, scor
                     </>
                   )}
                   <th>GP</th>
-                  <th>{cats ? "Z" : "FPTS"}</th>
+                  <th title={cats ? undefined : "Fantasy points per game"}>{cats ? "Z" : "FPTS"}</th>
+                  {cats ? null : <th title={`Fantasy points in all, over ${meta?.window ? `the last ${meta.window} days` : "the season"}`}>TOTAL</th>}
                   {hasCats && !phone ? catCols.map((c) => <th key={c.key}>{c.label}</th>) : null}
                   <th>7D</th>
                 </tr>
@@ -283,6 +289,7 @@ export function PoolOverview({ rows, loading, error, message, meta, config, scor
                         )}
                         <td>{r.gp ?? "—"}</td>
                         <td className={s.strong}>{cats ? fmtStat(r.score) : fmtStat(r.avg_fpts)}</td>
+                        {cats ? null : <td>{fmtTotal(r.total_fpts)}</td>}
                         {phone
                           ? null
                           : catCells.map((c) => (
