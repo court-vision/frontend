@@ -11,6 +11,8 @@ export interface CategoryScore {
   you: number;
   opp: number;
   tied: number;
+  /** Those nobody can project, which the score leaves out. */
+  unprojected?: number;
 }
 
 /** The week so far, or null in a points league. Before anything is scored no category is anybody's, which isn't a tie. */
@@ -21,8 +23,10 @@ export function scoreNow({ categories, now }: Pick<WeekGrid, "categories" | "now
 }
 
 /** Where the week ends, with every game still to play as projected. */
-export function scoreAtEnd({ finish }: Pick<WeekGrid, "finish">): CategoryScore | null {
-  return finish && { you: finish.record.wins, opp: finish.record.losses, tied: finish.record.ties };
+export function scoreAtEnd({ categories, finish }: Pick<WeekGrid, "categories" | "finish">): CategoryScore | null {
+  if (!finish) return null;
+  const { wins: you, losses: opp, ties: tied } = finish.record;
+  return { you, opp, tied, unprojected: Math.max(0, (categories?.length ?? 0) - you - opp - tied) };
 }
 
 /** A day's, from the bars of its stats. */
@@ -32,8 +36,9 @@ export function scoreOf(bars: readonly StatBar[]): CategoryScore {
   return { you, opp, tied: bars.filter((b) => !b.headline).length - you - opp };
 }
 
-/** "categories", or with those level "categories · 1 tied". */
-export const scoreNote = ({ tied }: CategoryScore): string => (tied > 0 ? `categories · ${tied} tied` : "categories");
+/** "categories", with those level and those nobody can project: "categories · 1 tied · 1 not projected". */
+export const scoreNote = ({ tied, unprojected }: CategoryScore): string =>
+  ["categories", tied > 0 && `${tied} tied`, unprojected && `${unprojected} not projected`].filter(Boolean).join(" · ");
 
 /** The categories a side leads on a day: "5"; "—" where its games can't be projected. */
 export const ledText = ({ led }: Pick<DayTotal, "led">): string => (led == null ? "—" : String(led));

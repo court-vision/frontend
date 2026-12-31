@@ -38,12 +38,20 @@ describe("the week's score", () => {
 
   test("is in categories, now and at the end", () => {
     expect(scoreNow({ categories, now: { you: 2, opp: 0 } })).toEqual({ you: 2, opp: 0, tied: 1 });
-    expect(scoreAtEnd({ finish })).toEqual({ you: 4, opp: 4, tied: 0 });
+    const end = { categories: Array(8).fill(categories[0]), finish };
+    expect(scoreAtEnd(end)).toEqual({ you: 4, opp: 4, tied: 0, unprojected: 0 });
+    expect(scoreNote(scoreAtEnd(end)!)).toBe("categories");
+  });
+
+  test("says which the end leaves out: nobody projects offensive rebounds", () => {
+    const end = scoreAtEnd({ categories: Array(9).fill(categories[0]), finish: { ...finish, record: { wins: 4, losses: 3, ties: 1 } } });
+    expect(end).toEqual({ you: 4, opp: 3, tied: 1, unprojected: 1 });
+    expect(scoreNote(end!)).toBe("categories · 1 tied · 1 not projected");
   });
 
   test("a points league has none, and nothing is tied before anything is scored", () => {
     expect(scoreNow({ categories: null, now: { you: 440.5, opp: 398 } })).toBeNull();
-    expect(scoreAtEnd({ finish: null })).toBeNull();
+    expect(scoreAtEnd({ categories, finish: null })).toBeNull();
     expect(scoreNow({ categories, now: { you: 0, opp: 0 } })?.tied).toBe(0);
   });
 

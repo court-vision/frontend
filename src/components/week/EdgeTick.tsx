@@ -316,7 +316,7 @@ function CategoryTable({ categories, finish, columns, days }: { categories: Matc
   const ends = new Map(finish?.categories.map((c) => [c.key, c]));
   const aheadIn = (c: MatchupCategory) => {
     const end = ends.get(c.key);
-    return !end || fmtVal(c, end.you) === fmtVal(c, end.opp) ? null : end.you > end.opp === c.higherIsBetter ? "you" : "opp";
+    return !end || end.you === end.opp ? null : end.you > end.opp === c.higherIsBetter ? "you" : "opp";
   };
   const tracks = (label: number, end: number) => [`${label}px`, columns.length && `repeat(${columns.length}, minmax(0, 1fr))`, finish && (columns.length ? `${end}px ${end}px` : "1fr 1fr")].filter(Boolean).join(" ");
   return (
