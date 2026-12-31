@@ -31,13 +31,14 @@ export interface RoomModel {
   boardError: string | null;
   pick: (body: DraftPickCreate) => Promise<DraftPick>;
   picking: boolean;
-  undo: (overall: number) => Promise<void>;
+  /** `andLater`: every pick after it goes too, so the draft is back where it was made. */
+  undo: (overall: number, andLater?: boolean) => Promise<void>;
   undoing: boolean;
   advance: (until: NonNullable<MockUntil>) => Promise<MockAdvance>;
   advancing: boolean;
   update: (body: DraftSessionUpdate) => Promise<DraftSession>;
   updating: boolean;
-  /** The Draft Tap, for a room that follows an ESPN draft; null in the demo. */
+  /** The Draft Tap, for a room that follows an ESPN draft; null in the demo and in the app. */
   sync: EspnDraftSync | null;
   refetch: () => void;
   hrefs: { lobby: string; room: string; recap: string };

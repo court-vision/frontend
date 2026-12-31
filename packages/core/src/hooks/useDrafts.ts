@@ -237,6 +237,8 @@ function rosterEntryOf(row: DraftBoardRow): DraftRosterEntry {
     value: row.value,
     value_source: row.value_source,
     injury_status: row.injury_status,
+    projected_gp: row.projected_gp,
+    categories: row.categories,
   };
 }
 
@@ -318,6 +320,7 @@ export function useDraftPickMutation(sessionId: number, opts: { silent?: boolean
           espn_player_id: pick.espn_player_id ?? null,
           espn_team_id: pick.espn_team_id ?? null,
           player_name: pick.player_name ?? null,
+          position: board?.rows.find((row) => row.player_id === pick.player_id)?.primary_position ?? null,
           // Only ESPN can say which team made a pick; an optimistic row has no
           // answer until the server replies with one.
           by_me: pick.by_me ?? false,
@@ -407,6 +410,8 @@ export function useMockAdvanceMutation(sessionId: number) {
   return useMutation<MockAdvance, Error, MockUntil>({
     mutationKey: ["drafts", "mock-advance", sessionId],
     mutationFn: (until) => advanceMockDraft({ getToken, path: { session_id: sessionId }, body: { until } }),
+    // A read that was out before it would put back the room as it was
+    onMutate: () => queryClient.cancelQueries({ queryKey: draftKeys.detail(sessionId) }),
     onSuccess: (result) => {
       queryClient.setQueryData(draftKeys.detail(sessionId), result.session);
       queryClient.invalidateQueries({ queryKey: draftKeys.board(sessionId) });
@@ -427,17 +432,17 @@ function readAfterUndo(queryClient: QueryClient, sessionId: number) {
   queryClient.invalidateQueries({ queryKey: draftKeys.lists() });
 }
 
-/** Undo a pick the room recorded itself. */
+/** Undo a pick the room recorded itself, and with `andLater` every one made after it. */
 export function useUndoDraftPickMutation(sessionId: number) {
   const queryClient = useQueryClient();
   const { getToken } = useAuth();
 
-  return useMutation<number, Error, number>({
+  return useMutation<number, Error, { overall: number; andLater?: boolean }>({
     mutationKey: ["drafts", "undo-pick", sessionId],
-    mutationFn: (overallPick) =>
-      removeDraftPick({ getToken, path: { session_id: sessionId, overall_pick: overallPick } }),
-    onSuccess: (overallPick) => {
-      toast.success(`Pick ${overallPick} undone`);
+    mutationFn: ({ overall, andLater }) =>
+      removeDraftPick({ getToken, path: { session_id: sessionId, overall_pick: overall }, query: andLater ? { and_later: true } : undefined }),
+    onSuccess: (overall, { andLater }) => {
+      toast.success(andLater ? `Back to pick ${overall}` : `Pick ${overall} undone`);
       readAfterUndo(queryClient, sessionId);
     },
     onError: (error) => {

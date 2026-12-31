@@ -1,16 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { toast } from "sonner";
 import type { ComposerHandle } from "@/components/ai/Composer";
 import dk from "@/components/desk/desk.module.css";
 import { ACCOUNT_DESK, AI_DESK } from "@cv/core/desks/desk/routes";
 import { aiMessage } from "@cv/core/hooks/useAi";
-import { useAskDimeDraft, useDimeDraftQuery, useSetDimeDraftSeat } from "@cv/core/hooks/useDimeDraft";
+import { useAskDimeDraft, useDimeDraftQuery, useDimeSeatSwitch, useReadAsDimePicks } from "@cv/core/hooks/useDimeDraft";
 import type { DimeSeat } from "@cv/core/hooks/useDimeSeat";
-import { draftKeys } from "@cv/core/hooks/useDrafts";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import { usePhone } from "@/hooks/usePhone";
 import { toApiError } from "@cv/core/lib/api-error";
@@ -26,7 +24,6 @@ import {
   pickOf,
   pickToAsk,
   recapFacts,
-  roomSignature,
   seatBusy,
   seatPicks,
   seatReason,
@@ -70,24 +67,10 @@ export interface RoomDime {
 export function useRoomDime(model: RoomModel, session: DraftSession): RoomDime {
   const query = useDimeDraftQuery(session.id, !model.demo);
   const askM = useAskDimeDraft(session.id);
-  const seatM = useSetDimeDraftSeat(session.id);
+  const seat = useDimeSeatSwitch(session.id);
   const room = query.data?.available ? query.data : null;
-  const queryClient = useQueryClient();
 
-  // A seat pick adds a pick: everything that reads the draft reads it
-  // again, as after the room's own writes (the session, every board view, the recap, the lobby)
-  const signature = roomSignature(room);
-  const seen = useRef<string | null>(null);
-  useEffect(() => {
-    if (!signature) return;
-    if (seen.current !== null && seen.current !== signature) {
-      void queryClient.invalidateQueries({ queryKey: draftKeys.detail(session.id) });
-      void queryClient.invalidateQueries({ queryKey: draftKeys.board(session.id) });
-      void queryClient.invalidateQueries({ queryKey: draftKeys.recap(session.id) });
-      void queryClient.invalidateQueries({ queryKey: draftKeys.lists() });
-    }
-    seen.current = signature;
-  }, [signature, session.id, queryClient]);
+  useReadAsDimePicks(session.id, room);
 
   // Whether Dime can hold the seat follows the room's seat, shape, link and state, and which picks
   // Dime made on ESPN follow the user's: read the view again when one of them changes (the view
@@ -153,22 +136,9 @@ export function useRoomDime(model: RoomModel, session: DraftSession): RoomDime {
     ask: (kind) => ask(kind),
     asking: askM.isPending,
     choosing: choosingNow || room?.running != null || (dueKey != null && !(refused === dueKey && (asked.current.get(dueKey) ?? 0) >= asks)),
-    setSeat: (on) =>
-      seatM.mutate(on, {
-        onSuccess: (view) =>
-          toast.success(
-            view.seat.espn
-              ? on
-                ? "Dime has your seat: its picks go to ESPN when you're on the clock"
-                : "Your seat is yours again"
-              : on
-                ? "Dime has your seat: it drafts to the end"
-                : "Dime hands your seat back after this pick"
-          ),
-        onError: (err) => toast.error(aiMessage(err, on ? "Dime couldn't take your seat" : "Couldn't take your seat back")),
-      }),
-    settingSeat: seatM.isPending,
-    leaving: seatM.isPending && seatM.variables === false,
+    setSeat: seat.set,
+    settingSeat: seat.setting,
+    leaving: seat.leaving,
     readAgain,
   };
 }

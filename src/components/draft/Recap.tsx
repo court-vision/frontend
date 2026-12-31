@@ -36,8 +36,7 @@ import { useDimeDraftQuery } from "@cv/core/hooks/useDimeDraft";
 import { usePhone } from "@/hooks/usePhone";
 import { failedLine, noteLabel, notePreview } from "@cv/core/lib/draft-dime";
 import type { DimeDraftNote, DraftRecapResult, PickSortKey, RecapPick, RecapSeat, SortDirection } from "@cv/core/types/draft";
-import { num, shortName, signed } from "@cv/core/desks/draft/format";
-import { roomFacts, roomTitle } from "./RoomView";
+import { num, roomFacts, roomTitle, shortName, signed } from "@cv/core/desks/draft/format";
 import { recapExit, type RecapModel } from "@cv/core/desks/draft/model";
 import s from "./draft.module.css";
 

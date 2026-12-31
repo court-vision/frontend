@@ -429,7 +429,8 @@ export const addDraftPick = /* @__PURE__ */ caller("POST /v1/internal/drafts/{se
  * itself — a hand-entered pick or the autopicker's. A pick ESPN reported is ESPN's record: removing it
  * here would change nothing on their side and the next sync would restore it, so it is refused with
  * `DRAFT_PICK_NOT_UNDOABLE`. The room that hears ESPN say a pick was undone names the player in
- * `undone_on_espn`, and then ESPN's pick goes too, while it is still his.
+ * `undone_on_espn`, and then ESPN's pick goes too, while it is still his. `and_later` takes the draft
+ * back to where the pick was made: every later pick goes with it, all or none, keepers left out.
  */
 export const removeDraftPick = /* @__PURE__ */ caller("DELETE /v1/internal/drafts/{session_id}/picks/{overall_pick}");
 

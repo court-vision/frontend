@@ -1,0 +1,190 @@
+/**
+ * What the app's draft room has in its two tables, as rows: the board, in the order that helps now, and your roster
+ * by slot. The server's numbers and order throughout; this only picks which of them go first.
+ */
+import { keeperStatuses, myRoster, samePlayer, seatedRoster, type RosterPlayer } from "@cv/core/lib/draft-roster";
+import { gradedPickValue } from "@cv/core/lib/draft-recap";
+import type { DraftBoardMeta, DraftBoardResult, DraftBoardRow, DraftRecapResult, DraftRosterEntry, DraftSession, RecapGradedBy } from "@cv/core/types/draft";
+import { catValue, num } from "./format";
+
+/** So many of the players who are likely gone before your pick stay in view above the line. */
+const LAST_GONE = 4;
+
+export type BoardItem =
+  | { kind: "more"; n: number }
+  /** From here on they should still be there at your pick. */
+  | { kind: "line"; pick: number }
+  | { kind: "row"; row: DraftBoardRow; gone: boolean; top: boolean };
+
+export interface BoardAsk {
+  position: string | null;
+  search: string;
+  /** Everybody who is likely gone, not only the last few. */
+  all: boolean;
+}
+
+export const isMyTurn = (session: Pick<DraftSession, "status" | "picks_until_my_turn">): boolean =>
+  session.status === "active" && session.picks_until_my_turn === 0;
+
+const blank = Number.POSITIVE_INFINITY;
+
+/** Players still to be had: nobody drafted since the board was read, and none of your keepers. */
+export function undrafted(rows: readonly DraftBoardRow[], session: Pick<DraftSession, "picks" | "keepers">): DraftBoardRow[] {
+  const taken = new Set(session.picks.flatMap((p) => p.player_id ?? []));
+  const kept = keeperStatuses(session.keepers, session.picks).filter((k) => !k.recorded).map((k) => k.keeper);
+  return rows.filter(
+    (r) => !taken.has(r.player_id) && !kept.some((k) => samePlayer(k, { player_id: r.player_id, espn_player_id: r.espn_id, player_name: r.name }))
+  );
+}
+
+/** Whom Court Vision has first for this roster: the one its Draft button names. */
+export const topCall = (rows: readonly DraftBoardRow[]): DraftBoardRow | null =>
+  rows.reduce<DraftBoardRow | null>((best, r) => (!r.cap_blocked && r.room_rank != null && r.room_rank < (best?.room_rank ?? blank) ? r : best), null) ??
+  rows.find((r) => !r.cap_blocked) ??
+  null;
+
+/**
+ * The board's rows. On your pick it goes by Court Vision's order for your roster, and the first is the one to draft.
+ * While you wait it is ESPN's order, which the others draft by: as many as pick before you are likely gone, and the line
+ * stands after them. Whoever you look for by name is found in one plain list.
+ */
+export function boardItems(rows: readonly DraftBoardRow[], session: DraftSession, { position, search, all }: BoardAsk): BoardItem[] {
+  const needle = search.trim().toLowerCase();
+  const fits = (r: DraftBoardRow) => (position == null || r.primary_position === position) && (!needle || r.name.toLowerCase().includes(needle));
+  const plain = (list: readonly DraftBoardRow[], top: DraftBoardRow | null = null): BoardItem[] =>
+    list.filter(fits).map((row) => ({ kind: "row", row, gone: false, top: row === top }));
+  if (isMyTurn(session)) {
+    const ours = [...rows].sort((a, b) => (a.room_rank ?? blank) - (b.room_rank ?? blank) || Number(a.cap_blocked) - Number(b.cap_blocked));
+    const shown = ours.filter(fits);
+    return plain(shown, needle ? null : topCall(shown));
+  }
+  const wait = session.status === "active" ? session.picks_until_my_turn : null;
+  const pick = session.my_next_pick;
+  if (needle || !wait || pick == null || rows.length <= wait) return plain(rows);
+  const gone = rows.slice(0, wait).filter(fits);
+  const folded = all ? 0 : Math.max(0, gone.length - LAST_GONE);
+  return [
+    ...(folded ? [{ kind: "more", n: folded } as const] : []),
+    ...gone.slice(folded).map((row) => ({ kind: "row", row, gone: true, top: false }) as const),
+    { kind: "line", pick },
+    ...plain(rows.slice(wait)),
+  ];
+}
+
+/** The positions a board can be cut to, in the order a lineup has them. */
+export function positionsOf(rows: readonly DraftBoardRow[], meta: Pick<DraftBoardMeta, "roster_slots"> | null): string[] {
+  const found = new Set(rows.flatMap((r) => r.primary_position ?? []));
+  const slots = Object.keys(meta?.roster_slots ?? {});
+  const at = (p: string) => (slots.includes(p) ? slots.indexOf(p) : blank);
+  return [...found].sort((a, b) => at(a) - at(b) || a.localeCompare(b));
+}
+
+/** The games a player is expected to play, or played last season. */
+export const gamesOf = (r: Pick<DraftBoardRow, "projected_gp" | "last_season_gp">): number | null => r.projected_gp ?? r.last_season_gp;
+
+// ---- the numbers of a category league ----------------------------------------------------------
+
+export interface CatColumn {
+  key: string;
+  label: string;
+  rate: boolean;
+  /** You concede it in this draft. */
+  punted: boolean;
+}
+
+/** The league's own categories, which stand in the tables where a points league has its points. Empty in a points league. */
+export function catColumns(meta: Pick<DraftBoardMeta, "value_kind" | "categories" | "punts"> | null): CatColumn[] {
+  if (meta?.value_kind !== "cat_value") return [];
+  return meta.categories.map((c) => ({ key: c.key, label: c.label, rate: c.is_rate, punted: meta.punts.includes(c.key) }));
+}
+
+export const catSay = (line: DraftRosterEntry["categories"] | undefined, col: Pick<CatColumn, "key" | "rate">): string => {
+  const v = line?.[col.key];
+  // Nothing there says nothing: a dash in each of nine columns would shout
+  return v == null ? "" : catValue(v, col.rate);
+};
+
+// ---- your roster -------------------------------------------------------------------------------
+
+export interface RosterMan {
+  id: number | null;
+  name: string;
+  team: string | null;
+  position: string | null;
+  pick: number | null;
+  games: number | null;
+  value: number | null;
+  categories: DraftRosterEntry["categories"];
+  keeper: boolean;
+  /** What the pick was worth over the one that was due there; only in the recap. */
+  gain: number | null;
+}
+
+export interface RosterSpot {
+  key: string;
+  slot: string;
+  bench: boolean;
+  man: RosterMan | null;
+}
+
+const BENCH = new Set(["BE", "BN", "IR", "IL"]);
+
+/** Your players by slot, as the board seated them. One it hasn't seated yet takes the first open slot he can play. */
+export function rosterSpots(session: Pick<DraftSession, "picks">, board: Pick<DraftBoardResult, "roster" | "meta"> | null, recap: DraftRecapResult | null = null): RosterSpot[] {
+  const entries = new Map((board?.roster ?? []).map((e) => [e.player_id, e]));
+  const picks = new Map(session.picks.filter((p) => p.by_me).map((p) => [p.overall_pick, p]));
+  const read = new Map((recap?.picks ?? []).map((p) => [p.overall_pick, p]));
+  const by = recap?.meta?.graded_by ?? null;
+  const manOf = (p: RosterPlayer): RosterMan => {
+    const entry = entries.get(p.player_id);
+    const made = p.overall_pick != null ? picks.get(p.overall_pick) : undefined;
+    const priced = p.overall_pick != null ? read.get(p.overall_pick) : undefined;
+    return {
+      id: p.player_id > 0 ? p.player_id : null,
+      name: p.name,
+      team: entry?.team ?? priced?.team ?? null,
+      position: entry?.primary_position ?? made?.position ?? null,
+      pick: p.overall_pick,
+      games: entry?.projected_gp ?? null,
+      value: priced?.value ?? entry?.value ?? null,
+      categories: entry?.categories ?? null,
+      keeper: p.keeper,
+      gain: priced ? gradedPickValue(priced, by) : null,
+    };
+  };
+  const seated = seatedRoster(board?.meta?.lineup, myRoster(board?.roster ?? [], session.picks));
+  const spots: RosterSpot[] = seated.slots.map(({ slot, player }, i) => ({ key: `${slot}-${i}`, slot, bench: BENCH.has(slot), man: player ? manOf(player) : null }));
+  for (const player of [...seated.waiting, ...seated.overflow]) {
+    const man = manOf(player);
+    const plays = entries.get(player.player_id)?.positions ?? (man.position ? [man.position] : []);
+    const open = spots.find((s) => !s.man && !s.bench && plays.includes(s.slot)) ?? spots.find((s) => !s.man && s.bench);
+    if (open) open.man = man;
+    else spots.push({ key: `over-${player.player_id}`, slot: man.position ?? "BE", bench: true, man });
+  }
+  return spots;
+}
+
+/** What your starters are worth together, in a points league. */
+export function startersTotal(spots: readonly RosterSpot[]): number | null {
+  const men = spots.flatMap((s) => (!s.bench && s.man?.value != null ? s.man.value : []));
+  return men.length ? men.reduce((a, b) => a + b, 0) : null;
+}
+
+// ---- the recap ---------------------------------------------------------------------------------
+
+/** What each pick gained, by its number, in what the seats were graded on. */
+export const gainsOf = (recap: Pick<DraftRecapResult, "picks" | "meta">): Map<number, number | null> =>
+  new Map(recap.picks.map((p) => [p.overall_pick, gradedPickValue(p, recap.meta?.graded_by as RecapGradedBy | null | undefined)]));
+
+/** Good and bad picks stand out against this draft's own spread, whatever it was graded in. */
+export function gainTone(gains: ReadonlyMap<number, number | null>): (overall: number) => "up" | "down" | null {
+  const all = [...gains.values()].flatMap((v) => v ?? []);
+  const spread = Math.sqrt(all.reduce((sum, v) => sum + v * v, 0) / Math.max(1, all.length));
+  return (overall) => {
+    const v = gains.get(overall);
+    if (v == null || Math.abs(v) < spread * 0.5 || v === 0) return null;
+    return v > 0 ? "up" : "down";
+  };
+}
+
+export const valueSay = (v: number | null | undefined): string => (v == null ? "-" : num(v));

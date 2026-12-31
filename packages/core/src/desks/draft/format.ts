@@ -46,3 +46,22 @@ export const KIND_LABEL = { live: "ESPN draft", mock: "Mock", manual: "Manual", 
 export function pickSource(room: Pick<DraftSession, "kind" | "league_pending">): string {
   return room.league_pending ? "ESPN draft · league on connect" : KIND_LABEL[room.kind];
 }
+
+/** What a room is called: its own name, or what it is. */
+export function roomTitle(session: Pick<DraftSession, "id" | "name" | "kind">): string {
+  if (session.name) return session.name;
+  if (session.kind === "mock") return "Mock draft";
+  if (session.kind === "live") return "Live draft";
+  if (session.kind === "import") return "Imported draft";
+  return `Draft #${session.id}`;
+}
+
+export function roomFacts(session: DraftSession): string {
+  const parts = [
+    pickSource(session),
+    session.league_size ? `${session.league_size} teams` : null,
+    session.scoring_format === "categories" ? "9-cat" : session.scoring_format === "points" ? "points" : null,
+    session.draft_type,
+  ];
+  return parts.filter(Boolean).join(" · ");
+}

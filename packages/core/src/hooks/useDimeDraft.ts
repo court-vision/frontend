@@ -1,11 +1,13 @@
+import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@cv/core/platform/auth";
+import { toast } from "@cv/core/platform/toast";
 
 import { apiFault } from "@cv/core/lib/api-error";
 import { askDime, getDime, openChat, setSeat } from "@cv/core/lib/generated/calls";
-import { shouldPoll } from "@cv/core/lib/draft-dime";
+import { roomSignature, shouldPoll } from "@cv/core/lib/draft-dime";
 import { draftKeys } from "@cv/core/hooks/useDrafts";
-import { aiKeys } from "@cv/core/hooks/useAi";
+import { aiKeys, aiMessage } from "@cv/core/hooks/useAi";
 import type { AiConversation } from "@cv/core/types/ai";
 import type { DimeDraftNote, DimeDraftNoteKind, DimeDraftRoom } from "@cv/core/types/draft";
 
@@ -78,6 +80,50 @@ export function useSetDimeDraftSeat(sessionId: number) {
     (on) => setSeat({ getToken, path: { session_id: sessionId }, body: { on } }),
     (_, room) => room
   );
+}
+
+/**
+ * A seat pick adds a pick: everything that reads the draft reads it again then, as after the
+ * room's own writes (the session, every board view, the recap, the lobby).
+ */
+export function useReadAsDimePicks(sessionId: number, room: DimeDraftRoom | null) {
+  const queryClient = useQueryClient();
+  const signature = roomSignature(room);
+  const seen = useRef<string | null>(null);
+  useEffect(() => {
+    if (!signature) return;
+    if (seen.current !== null && seen.current !== signature) {
+      void queryClient.invalidateQueries({ queryKey: draftKeys.detail(sessionId) });
+      void queryClient.invalidateQueries({ queryKey: draftKeys.board(sessionId) });
+      void queryClient.invalidateQueries({ queryKey: draftKeys.recap(sessionId) });
+      void queryClient.invalidateQueries({ queryKey: draftKeys.lists() });
+    }
+    seen.current = signature;
+  }, [signature, sessionId, queryClient]);
+}
+
+/** Gives Dime the user's seat or takes it back, and says what comes of it. */
+export function useDimeSeatSwitch(sessionId: number) {
+  const seat = useSetDimeDraftSeat(sessionId);
+  return {
+    set: (on: boolean) =>
+      seat.mutate(on, {
+        onSuccess: (view) =>
+          toast.success(
+            view.seat.espn
+              ? on
+                ? "Dime has your seat: its picks go to ESPN when you're on the clock"
+                : "Your seat is yours again"
+              : on
+                ? "Dime has your seat: it drafts to the end"
+                : "Dime hands your seat back after this pick"
+          ),
+        onError: (err) => toast.error(aiMessage(err, on ? "Dime couldn't take your seat" : "Couldn't take your seat back")),
+      }),
+    setting: seat.isPending,
+    /** The user has asked for the seat back, and the server hasn't answered yet. */
+    leaving: seat.isPending && seat.variables === false,
+  };
 }
 
 /**

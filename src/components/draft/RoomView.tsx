@@ -31,30 +31,12 @@ import { DimeRail, useRoomDime } from "./DimeRail";
 import { KeepersDialog, SeatDialog } from "./RoomDialogs";
 import { PickTape } from "./Tape";
 import { SyncPill } from "./SyncPill";
-import { pickSource } from "@cv/core/desks/draft/format";
+import { roomFacts, roomTitle } from "@cv/core/desks/draft/format";
 import type { RoomModel } from "@cv/core/desks/draft/model";
 import s from "./draft.module.css";
 import { DRAFT_DESK } from "@cv/core/desks/desk/routes";
 
 const SOURCES: BoardSource[] = ["espn", "cv", "my_team"];
-
-export function roomTitle(session: Pick<DraftSession, "id" | "name" | "kind">): string {
-  if (session.name) return session.name;
-  if (session.kind === "mock") return "Mock draft";
-  if (session.kind === "live") return "Live draft";
-  if (session.kind === "import") return "Imported draft";
-  return `Draft #${session.id}`;
-}
-
-export function roomFacts(session: DraftSession): string {
-  const parts = [
-    pickSource(session),
-    session.league_size ? `${session.league_size} teams` : null,
-    session.scoring_format === "categories" ? "9-cat" : session.scoring_format === "points" ? "points" : null,
-    session.draft_type,
-  ];
-  return parts.filter(Boolean).join(" · ");
-}
 
 export function RoomView({ model }: { model: RoomModel }) {
   const { session, board } = model;
