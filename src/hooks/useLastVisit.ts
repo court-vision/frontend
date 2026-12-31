@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { guestViewer, useGuest } from "@/lib/guest";
 import { isGuest, lastVisitFor, useLastVisit } from "@/lib/last-visit";
 import { pageSessionHint } from "@/lib/session-hint";
@@ -21,11 +21,18 @@ export function useLastVisitHome(fresh: TeamsOverviewData | undefined, now: numb
   return mine && { data: mine.data, guest: isGuest(mine) };
 }
 
-/** Drops what is kept once its viewer is gone: signed out in another tab, another account, a guest who left. */
+/**
+ * Drops what is kept once its viewer is gone: signed out in another tab, another account, a guest who left.
+ * Leaving from Clerk's own dialog (deleting the account there) goes to a page without Clerk before Clerk says
+ * that nobody is signed in; all this sees of it is that somebody known no longer is.
+ */
 export function useLastVisitEnds(): void {
   const { isLoaded, userId } = useViewer();
   const viewer = useLastVisit((v) => v.last?.viewer);
+  const known = useRef(false);
   useEffect(() => {
-    if (isLoaded && viewer && viewer !== userId) useLastVisit.getState().forget();
+    const gone = isLoaded ? viewer !== userId : known.current;
+    known.current = isLoaded && !!userId;
+    if (viewer && gone) useLastVisit.getState().forget();
   }, [isLoaded, viewer, userId]);
 }
