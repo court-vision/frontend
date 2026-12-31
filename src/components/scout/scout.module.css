@@ -460,6 +460,14 @@
   margin-top: 2px;
 }
 
+/* An injury and a return date can be longer than a phone is wide: this chip takes a second line. */
+span.statusChip {
+  height: auto;
+  min-height: 18px;
+  max-width: 100%;
+  white-space: normal;
+}
+
 .headActions {
   display: flex;
   align-items: center;
@@ -635,6 +643,16 @@ th:first-child .pair {
   font-family: var(--desk-mono), ui-monospace, monospace;
   font-size: 10px;
   color: var(--text-3);
+}
+
+/* A hurt player's line under his name on a phone: each piece stays whole, and one with no room goes on the next line.
+   Cut short, "to Mar 29" would read as another day. */
+.pieces {
+  white-space: normal;
+}
+
+.pieces > span {
+  white-space: nowrap;
 }
 
 .table .onCol {

@@ -7,6 +7,7 @@ import { Headshot } from "@/components/desk/Headshot";
 import { TeamLogo } from "@/components/desk/TeamLogo";
 import { gamesKeys, todaySlatePollMs, useGameDetailQuery, useGamesOnDateQuery } from "@cv/core/hooks/useGames";
 import { useNBATeamLiveGameQuery } from "@cv/core/hooks/useNBATeam";
+import { useReturnText } from "@cv/core/hooks/useSeason";
 import { getGamesOnDate } from "@cv/core/lib/generated/calls";
 import { userMessage } from "@cv/core/lib/api-error";
 import { BY_FPTS, sortLines, type BoxCol, type BoxSort } from "@cv/core/lib/box-sort";
@@ -598,6 +599,7 @@ function SideName({ team }: { team: string }) {
 }
 
 function OutTable({ list, open }: { list: InjuredPlayer[]; open: (f: Focus) => void }) {
+  const returns = useReturnText();
   return (
     <table className={`${s.table} ${s.injTable}`}>
       <tbody>
@@ -608,7 +610,7 @@ function OutTable({ list, open }: { list: InjuredPlayer[]; open: (f: Focus) => v
               {p.status}
             </td>
             <td className={`${s.text} ${s.muted}`}>{p.injury_type ?? ""}</td>
-            <td className={`${s.text} ${s.muted}`}>{p.expected_return ? `back ${p.expected_return}` : ""}</td>
+            <td className={`${s.text} ${s.muted}`}>{returns(p.expected_return)}</td>
           </tr>
         ))}
       </tbody>

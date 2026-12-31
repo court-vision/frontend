@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { deltaSign, fmtDelta, fmtStat, tier } from "@cv/core/lib/scout";
+import { useReturnText } from "@cv/core/hooks/useSeason";
 import { formatReportAge } from "@cv/core/lib/injury-report";
 import { CourtDot } from "@/components/desk/CourtDot";
 import { Headshot } from "@/components/desk/Headshot";
@@ -198,8 +199,9 @@ export function Skeleton({ rows = 6, className }: { rows?: number; className?: s
   );
 }
 
-/** OUT-class red, day-to-day and questionable amber; nothing for a healthy player. */
+/** OUT-class red, day-to-day and questionable amber; nothing for a healthy player. `detail` adds the injury and when he is expected back. */
 export function StatusChip({ status, detail }: { status: PlayerStatusData | null | undefined; detail?: boolean }) {
+  const returns = useReturnText();
   const raw = status?.status?.toUpperCase();
   if (!raw || raw === "ACTIVE" || raw === "HEALTHY") return null;
   let cls = dk.flat;
@@ -215,9 +217,9 @@ export function StatusChip({ status, detail }: { status: PlayerStatusData | null
     text = raw === "QUESTIONABLE" ? "Q" : raw === "DOUBTFUL" ? "DBT" : raw === "PROBABLE" ? "PROB" : raw;
   }
   const age = status ? formatReportAge(status) : null;
-  const extra = detail ? [status?.injury_type, age ? `reported ${age}` : null].filter(Boolean).join(" · ") : "";
+  const extra = detail ? [status?.injury_type, returns(status?.expected_return), age ? `reported ${age}` : null].filter(Boolean).join(" · ") : "";
   return (
-    <span className={`${dk.chip} ${cls}`} title={status?.injury_detail ?? undefined}>
+    <span className={`${dk.chip} ${s.statusChip} ${cls}`} title={status?.injury_detail ?? undefined}>
       {text}
       {extra ? <span style={{ marginLeft: 6, opacity: 0.8 }}>{extra}</span> : null}
     </span>
