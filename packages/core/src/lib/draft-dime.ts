@@ -106,6 +106,16 @@ export function upToDate(sync: Pick<SyncState, "reconciled" | "front">, queued: 
 }
 
 /**
+ * The session as it is once the picks ESPN undid are out of it, for the user on the clock at `front`. Until
+ * it is read again it still has them, and names the user's turn after this one as the next.
+ */
+export function withoutUndone<S extends PickSession>(session: S, front: number): S {
+  const undone = (p: S["picks"][number]) => p.overall_pick >= front && p.source !== "keeper";
+  if (!session.picks.some(undone)) return session;
+  return { ...session, my_next_pick: front, picks: session.picks.filter((p) => !undone(p)) };
+}
+
+/**
  * Dime's pick for the user's next pick, while it still stands: chosen, and its
  * player not drafted since. Null while Dime holds the seat (it makes the pick
  * itself then) and once the draft is over.

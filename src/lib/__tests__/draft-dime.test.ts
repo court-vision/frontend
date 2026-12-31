@@ -166,7 +166,7 @@ describe("whether the session has every pick ESPN made", () => {
 
   test("not while the sync has work left, or a pick isn't read back yet", () => {
     expect(upToDate(sync(3), [], picks([1, at], [2, at]))).toBe(true);
-    expect(upToDate(sync(3), [{ kind: "undo", pickNumber: 2 }], picks([1, at], [2, at]))).toBe(false);
+    expect(upToDate(sync(3), [{ kind: "undo", pickNumber: 2, live: true }], picks([1, at], [2, at]))).toBe(false);
     expect(upToDate(sync(3), [], picks([1, at], [2, null]))).toBe(false);
     expect(upToDate(sync(null, "pending"), [], picks([1, at]))).toBe(false);
   });

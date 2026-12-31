@@ -15,7 +15,7 @@
  * nobody ready, the board's top call.
  */
 import type { SendResult } from "@cv/core/hooks/useEspnDraftSync";
-import { dimePickFor, upToDate } from "@cv/core/lib/draft-dime";
+import { dimePickFor, upToDate, withoutUndone } from "@cv/core/lib/draft-dime";
 import { canDraft, canDraftLabel, type DraftGate, type SyncEffect, type SyncState } from "@cv/core/lib/espn-draft/sync-state";
 import type { DimeDraftRoom, DraftBoardResult, DraftBoardRow, DraftSession } from "@cv/core/types/draft";
 
@@ -92,8 +92,13 @@ function unansweredIn(sync: SyncState, turn: SeatMemory["turn"], began: number):
 
 /** What to do now with the seat that Dime holds. */
 export function seatMove(view: SeatView, now: number): SeatMove {
-  const { sync, session, room, board, memory } = view;
+  const { sync, room, board, memory } = view;
   const clock = sync.onClock;
+  // Near the end it goes by what it has, but never by Dime's choice for another of the user's turns. While
+  // picks wait to be recorded the front is behind, and a pick past it is one that another tab recorded
+  const undoing = view.queued.flatMap((e) => (e.kind === "undo" ? [e.pickNumber] : []));
+  const front = Math.min(sync.front ?? Infinity, ...undoing);
+  const session = view.queued.some((e) => e.kind === "pick") ? view.session : withoutUndone(view.session, front);
   if (!clock || session.status !== "active" || !canDraft(sync, view.paused, now).ok) return { kind: "none" };
 
   const turn = memory.turn?.id === clock.turn ? memory.turn : null;
@@ -103,7 +108,7 @@ export function seatMove(view: SeatView, now: number): SeatMove {
   const until = lastCall(clock);
   const late = now >= until;
   const wait: SeatMove = { kind: "wait", until };
-  if (!late && (!upToDate(sync, view.queued, session) || !board)) return wait;
+  if (!late && (!upToDate(sync, view.queued, view.session) || !board)) return wait;
 
   const rows = board?.rows ?? [];
   const gone = new Set<number>([
@@ -119,12 +124,14 @@ export function seatMove(view: SeatView, now: number): SeatMove {
 
   // No answer about a player: he goes once more. If ESPN has said nothing at all since, it may have him
   // already, and at two picks in a row anybody else would be the user's next pick: nobody else goes until
-  // it speaks, and near the end he does again. If it speaks, but not of him, it won't have him
+  // it speaks, and near the end he does again. If it speaks, but not of him, it won't have him. But a draft
+  // that was paused takes nobody, so what was sent before it went on says nothing about him
   const asked = unansweredIn(sync, turn, clock.turn);
   if (asked) {
     const silent = (sync.lastFrameAt ?? 0) <= asked.since;
     const him = rows.find((r) => r.espn_id === asked.espnId);
-    if (free(him) && (asked.times < 2 || (silent && late))) return { kind: "send", row: him, by: asked.by };
+    const beforePause = asked.since < clock.at;
+    if (free(him) && (asked.times < 2 || beforePause || (silent && late))) return { kind: "send", row: him, by: asked.by };
     if (silent && !late) return wait;
     gone.add(asked.espnId);
   }

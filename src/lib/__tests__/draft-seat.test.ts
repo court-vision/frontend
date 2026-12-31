@@ -227,12 +227,54 @@ describe("after a send", () => {
     expect(seatMove(view({ memory, sync: goneOn }), at(301)).kind).toBe("stuck");
   });
 
+  test("a paused draft takes nobody: who was sent before it went on goes again, and nobody else", () => {
+    const once = afterSend(freshMemory(), START, { espnId: 104, by: "dime", at: at(1) }, { outcome: "timeout" }, at(11));
+    const twice = afterSend(once, START, { espnId: 104, by: "dime", at: at(11) }, { outcome: "timeout" }, at(21));
+    // The pause and the resume are words from ESPN, though not of him
+    const goneOn = (heard: number) => espn({ lastFrameAt: at(heard), onClock: { teamId: ME, msRemaining: 40_000, at: at(300), turn: START } });
+    expect(sent(seatMove(view({ memory: twice, sync: goneOn(300) }), at(301)))).toEqual([4, "dime"]);
+    // Sent since, and ESPN talks but not of him: somebody else
+    const since = afterSend(twice, START, { espnId: 104, by: "dime", at: at(301) }, { outcome: "timeout" }, at(311));
+    expect(sent(seatMove(view({ memory: since, sync: goneOn(310) }), at(311)))).toEqual([2, "board"]);
+  });
+
   test("a turn has only so many sends, and the next one starts over", () => {
     let memory = freshMemory();
     for (let i = 0; i < MAX_SENDS; i++) memory = afterSend(memory, START, { espnId: 104, by: "dime", at: at(0) }, { outcome: "failed", reason: "no-socket", detail: null }, at(0) - RETRY_MS);
     expect(next(memory, 1)).toBe("stuck");
     const later = view({ memory, sync: espn({ onClock: { teamId: ME, msRemaining: CLOCK, at: at(200), turn: at(200) } }) });
     expect(sent(seatMove(later, at(200)))).toEqual([4, "dime"]);
+  });
+});
+
+describe("a pick that ESPN undid and the session still has", () => {
+  // The user had 10 and 11 in a row, Dime chose 4 and then 5, and ESPN undid pick 10
+  const undone = (over: Partial<SeatView> = {}) =>
+    view({
+      sync: espn({ front: 10 }),
+      session: session({ my_next_pick: 11, picks: [pick(1, { overall_pick: 9 }), pick(4, { overall_pick: 10 })] }),
+      room: dime([chose(5, 11), chose(4, 10)]),
+      ...over,
+    });
+
+  test("holds everything back while there is time", () => {
+    expect(seatMove(undone(), at(1))).toEqual({ kind: "wait", until: LAST });
+  });
+
+  test("near the end Dime's player for this pick goes, never the one for the next", () => {
+    expect(sent(seatMove(undone(), LAST))).toEqual([4, "dime"]);
+    // The board was read before the undo, so it lacks him: its top call goes
+    expect(sent(seatMove(undone({ board: board([2, 3, 5, 6].map((id) => row(id))) }), LAST))).toEqual([2, "board"]);
+  });
+
+  test("nor while the undo still waits its turn", () => {
+    const queued: SyncEffect[] = [{ kind: "undo", pickNumber: 10, live: true }];
+    expect(sent(seatMove(undone({ queued, sync: espn({ front: 11 }) }), LAST))).toEqual([4, "dime"]);
+  });
+
+  test("a pick that another tab recorded first isn't one of those", () => {
+    const queued: SyncEffect[] = [{ kind: "pick", espnPlayerId: 104, teamId: ME, bid: null, live: true }];
+    expect(sent(seatMove(undone({ queued }), LAST))).toEqual([5, "dime"]);
   });
 });
 

@@ -91,13 +91,15 @@ export function useRoomDime(model: RoomModel, session: DraftSession): RoomDime {
 
   // Whether Dime can hold the seat follows the room's seat, shape, link and state, and which picks
   // Dime made on ESPN follow the user's: read the view again when one of them changes (the view
-  // doesn't poll while nothing runs)
+  // doesn't poll while nothing runs). A change during the first read counts too, once that is in: ESPN's
+  // room often gives this one its draft order in that very second
   const mine = holdsEspnSeat(room) ? session.picks.filter((p) => p.by_me && p.created_at !== null).length : 0;
   const seatShape = [session.my_slot, session.status, session.espn_league_id, session.pick_order.length, session.rounds, session.draft_type, mine].join(":");
   const shapeSeen = useRef<string | null>(null);
   const refetchView = useLatestCallback(() => void query.refetch());
   useEffect(() => {
-    if (shapeSeen.current !== null && shapeSeen.current !== seatShape && query.data) refetchView();
+    if (shapeSeen.current !== null && (shapeSeen.current === seatShape || !query.data)) return;
+    if (shapeSeen.current !== null) refetchView();
     shapeSeen.current = seatShape;
   }, [seatShape, query.data, refetchView]);
 

@@ -29,7 +29,7 @@
  * a `mismatch`. That is what stops a leftover mock in the extension's log from
  * replaying into a fresh room.
  */
-import type { DraftSession } from "@cv/core/types/draft";
+import type { DraftInitSync, DraftSession } from "@cv/core/types/draft";
 import {
   ESPN_AFTER_DRAFT,
   ESPN_PAUSED,
@@ -80,6 +80,8 @@ export interface SyncState {
   reconciled: Reconciled;
   /** The next ESPN pick number to assign, or null until an INIT settles it. */
   front: number | null;
+  /** Who ESPN has at each number (ESPN ids), as far as the queue has come: an undo names only the number. */
+  made: ReadonlyMap<number, number>;
   /** Whose turn it is. `at` is from when `msRemaining` counts, which a pause moves on; `turn` is when the turn began, which it doesn't. */
   onClock: { teamId: number; msRemaining: number; at: number; turn: number } | null;
   reset: boolean;
@@ -117,12 +119,15 @@ export type SyncEvent =
   | { type: "port"; status: Connection; error?: string }
   | { type: "replay"; records: TapRecord[] }
   | { type: "record"; record: TapRecord }
-  | { type: "init-result"; ok: true; front: number; myTeamId: number; draftState?: number }
-  | { type: "init-result"; ok: false; error: string; code?: string; fallbackFront: number | null }
-  | { type: "pick-reserve"; overall: number }
+  /** `openedAt` is its sync-init's: the answer about a socket now gone says nothing about the one that is open. */
+  | { type: "init-result"; ok: true; openedAt: number | null; front: number; made: ReadonlyMap<number, number>; myTeamId: number; draftState?: number }
+  | { type: "init-result"; ok: false; openedAt: number | null; error: string; code?: string; fallbackFront: number | null }
+  | { type: "pick-reserve"; overall: number; espnPlayerId: number }
   | { type: "pick-result"; outcome: PickOutcome; error?: string }
   /** A queued pick the runner declined to post (mismatch/reset latched after it was queued). */
   | { type: "pick-skipped" }
+  /** The undo of this pick has its turn: the next pick refills the number. */
+  | { type: "undo-reserve"; overall: number }
   | { type: "undo-result"; ok: boolean; error?: string }
   | { type: "resume" }
   /** The user declined to link the room in `unbound`; its frames stay shelved. */
@@ -135,7 +140,7 @@ export type SyncEvent =
   | { type: "draft-timeout"; requestId: string };
 
 export type SyncEffect =
-  | { kind: "sync-init"; payload: string; leagueId: number | null; teamId: number | null }
+  | { kind: "sync-init"; payload: string; openedAt: number | null; leagueId: number | null; teamId: number | null }
   | {
       kind: "pick";
       espnPlayerId: number;
@@ -145,7 +150,7 @@ export type SyncEffect =
       /** Set when this SELECTED is the echo of a pick this room sent. */
       sentRequestId?: string;
     }
-  | { kind: "undo"; pickNumber: number }
+  | { kind: "undo"; pickNumber: number; live: boolean }
   /** ESPN says the draft is over: close the session. */
   | { kind: "complete" };
 
@@ -167,6 +172,7 @@ export function initialState(): SyncState {
     initSeen: false,
     reconciled: "none",
     front: null,
+    made: new Map(),
     onClock: null,
     reset: false,
     unbound: null,
@@ -272,6 +278,7 @@ function applyRecord(
       reconciled: "none",
       reset: false,
       front: null,
+      made: new Map(),
       onClock: null,
       draftState: null,
       stateHeard: false,
@@ -310,6 +317,7 @@ function applyRecord(
       effects.push({
         kind: "sync-init",
         payload: frame.payload,
+        openedAt: state.room?.openedAt ?? null,
         leagueId: state.room?.leagueId ?? header?.leagueId ?? null,
         teamId: header?.teamId ?? null,
       });
@@ -348,9 +356,9 @@ function applyRecord(
     }
     case "UNDONE": {
       if (!acting(state, ctx)) return { ...withTime, stats: bump(withTime.stats, "pausedFrames") };
-      effects.push({ kind: "undo", pickNumber: frame.pickNumber });
-      // The next pick refills the hole the undo left.
-      return { ...withTime, front: withTime.front === null ? frame.pickNumber : Math.min(withTime.front, frame.pickNumber) };
+      // The front moves when the undo has its turn (`undo-reserve`), after the picks before it have their numbers
+      effects.push({ kind: "undo", pickNumber: frame.pickNumber, live });
+      return withTime;
     }
     case "RESET":
       // Nothing destructive: pause and let the user decide (Resume reconnects).
@@ -421,15 +429,17 @@ export function reduce(state: SyncState, event: SyncEvent, ctx: SyncContext): { 
     case "record":
       return { state: applyRecord(state, event.record, ctx, effects, true), effects };
     case "init-result": {
+      // Another socket has opened since: its own INIT is on the way, or being read
+      if (event.openedAt !== (state.room?.openedAt ?? null)) return { state, effects };
       if (event.ok) {
         return {
           state: {
             ...state,
             reconciled: "ok",
             front: event.front,
+            made: event.made,
             myTeamId: event.myTeamId,
-            // The snapshot is from when the socket opened: a STATE frame that came since is newer. Without one the
-            // last INIT to answer counts, or that of a socket now gone would keep a draft paused
+            // The snapshot is from when the socket opened: a STATE frame that came since is newer
             draftState: state.stateHeard ? state.draftState : (event.draftState ?? state.draftState),
           },
           effects,
@@ -455,7 +465,12 @@ export function reduce(state: SyncState, event: SyncEvent, ctx: SyncContext): { 
     case "pick-skipped":
       return { state: { ...state, stats: bump(state.stats, "pausedFrames") }, effects };
     case "pick-reserve":
-      return { state: { ...state, front: event.overall + 1 }, effects };
+      return { state: { ...state, front: event.overall + 1, made: new Map(state.made).set(event.overall, event.espnPlayerId) }, effects };
+    case "undo-reserve": {
+      const made = new Map(state.made);
+      made.delete(event.overall);
+      return { state: { ...state, front: Math.min(state.front ?? event.overall, event.overall), made }, effects };
+    }
     case "pick-result": {
       let stats = state.stats;
       if (event.outcome === "inserted") stats = bump(stats, "picks");
@@ -506,6 +521,39 @@ export function reduce(state: SyncState, event: SyncEvent, ctx: SyncContext): { 
 export function frontFromSession(session: Pick<DraftSession, "picks" | "next_overall_pick">): number {
   const played = (session.picks ?? []).filter((p) => p.source !== "keeper").map((p) => p.overall_pick);
   return played.length ? Math.max(...played) + 1 : session.next_overall_pick;
+}
+
+// ---------------------------- undos in the queue ------------------------- //
+
+/** Who ESPN's snapshot has at each number: what the room has there, but for the picks the two disagree about. */
+export function madeInSnapshot(answer: Pick<DraftInitSync, "session" | "conflicts" | "espn_front">): Map<number, number> {
+  const made = new Map<number, number>();
+  for (const p of answer.session.picks) if (p.espn_player_id != null && p.overall_pick < answer.espn_front) made.set(p.overall_pick, p.espn_player_id);
+  for (const c of answer.conflicts) made.set(c.pick_number, c.espn_player_id);
+  return made;
+}
+
+/** The work of `rest` up to ESPN's next snapshot, which numbers the picks afresh. */
+const sameSnapshot = (rest: readonly SyncEffect[]) => {
+  const next = rest.findIndex((e) => e.kind === "sync-init");
+  return next < 0 ? rest : rest.slice(0, next);
+};
+
+/** Whether the work after a pick that gets the number `overall` undoes it again: it needn't be recorded then. */
+export function undoneLater(overall: number, rest: readonly SyncEffect[]): boolean {
+  return sameSnapshot(rest).some((e) => e.kind === "undo" && e.pickNumber === overall);
+}
+
+/** Who gets the number `overall` in the work after its undo (his ESPN id), or null while that hasn't come. */
+export function madeAgain(overall: number, rest: readonly SyncEffect[]): number | null {
+  let front = overall;
+  for (const e of sameSnapshot(rest)) {
+    if (e.kind === "undo") front = Math.min(front, e.pickNumber);
+    if (e.kind !== "pick") continue;
+    if (front === overall) return e.espnPlayerId;
+    front += 1;
+  }
+  return null;
 }
 
 // ------------------------------- the clock ------------------------------ //
