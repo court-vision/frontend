@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Stack, router, useLocalSearchParams, type Href } from "expo-router";
 import { AI_DESK, WEEK_DESK, deskHref } from "@cv/core/desks/desk/routes";
 import { SportProvider, useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import { hasSlate, type ActivityRead, type DuelRead, type HomeModel } from "@cv/core/desks/home/model";
@@ -81,7 +81,7 @@ function TeamPage({ team, model }: { team: TeamOverview; model: HomeModel }) {
 
       {last ? (
         <Section title="Dime" aside={`checked in ${localWeekdayTime(Date.parse(last.at), { tz })}`}>
-          <CheckIn last={last} date={team.nba_date} tz={tz} onOpen={() => (model.demo ? onSite(AI_DESK) : openOnSite(`${AI_DESK}?c=${last.conversationId}`))} />
+          <CheckIn last={last} date={team.nba_date} tz={tz} onOpen={() => router.navigate((model.demo ? AI_DESK : `${AI_DESK}?c=${last.conversationId}`) as Href)} />
         </Section>
       ) : null}
 

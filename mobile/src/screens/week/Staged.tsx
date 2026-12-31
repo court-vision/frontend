@@ -164,7 +164,7 @@ function Day({ of: d, model, first }: { of: TrayDay; model: WeekModel; first: bo
 }
 
 /** On a full lineup, whether the pickup of that day starts over a starter with no game, and what that means after it. */
-function StartBox({ of, onChange }: { of: PickupStart; onChange: (start: boolean) => void }) {
+export function StartBox({ of, onChange }: { of: PickupStart; onChange: (start: boolean) => void }) {
   const { c } = useTheme();
   const on = !of.bench;
   const note = startNote(of);

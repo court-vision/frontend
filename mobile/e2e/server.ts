@@ -7,6 +7,7 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { demoActivity } from "../../packages/core/src/lib/home-activity-demo";
+import { dime } from "./dime";
 import { HOME_DEMO, HOME_DEMO_CHECKINS, HOME_DEMO_DATE, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "../../packages/core/src/lib/home-demo";
 
 const OUT = process.argv[2] ?? "out";
@@ -160,13 +161,15 @@ async function answer(req: Request): Promise<Response> {
     if (req.headers.get("authorization") !== `Bearer ${KEY}` || !signedIn) return json(null, 401, "APP_KEY_INVALID", "This phone is signed out. Sign in again.");
     if (at.endsWith("/app/me")) {
       if (req.method === "DELETE") signedIn = false;
-      return json(req.method === "DELETE" ? null : { user_id: 1, email: "fan@example.com", name: phone, signed_in_at: new Date().toISOString() });
+      return json(req.method === "DELETE" ? null : { user_id: 1, email: "fan@example.com", name: phone, signed_in_at: new Date().toISOString(), may_move: true });
     }
     if (at.endsWith("/teams/")) return json(TEAMS.teams.map((t, i) => ({ team_id: t.team_id, league_info: { provider: "espn", team_name: t.team_name }, league: i ? null : { id: LEAGUE, provider: "espn" } })));
     if (at.endsWith("/teams/overview")) return json({ ...TEAMS, as_of: new Date().toISOString() });
     if (at.endsWith("/ai/usage")) return json({ access: true, cap_usd: 5, month_usd: 1, model: "m", effort: "low" });
     if (at.endsWith("/ai/checkins"))
-      return json({ checkins: [...HOME_DEMO_CHECKINS].map(([team_id, c]) => ({ team_id, title: c.title, conversation_id: 7, state: "done", started_at: moved(c.at), finished_at: moved(c.at) })) });
+      return json({ ...DIME.runs, checkins: [...HOME_DEMO_CHECKINS].map(([team_id, c]) => ({ team_id, title: c.title, conversation_id: 7, state: "done", started_at: moved(c.at), finished_at: moved(c.at) })) });
+    const dimes = await DIME.route(req, at.slice("/v1/internal".length), searchParams);
+    if (dimes) return dimes;
     const asked = at.match(/\/teams\/\d+\/(.+)$/);
     const weekly = asked && (await week(req, asked[1]!, search));
     if (weekly) return weekly;
@@ -177,6 +180,8 @@ async function answer(req: Request): Promise<Response> {
   }
   return json(null, 404, "NOT_FOUND", `No ${at} here`);
 }
+
+const DIME = dime(TEAMS.teams[0]!.team_id, { moved, json, say });
 
 /** Ends the phone's key from outside, as the Account desk does. */
 Bun.serve({
