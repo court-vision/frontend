@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAiCheckinsQuery, useAiUsageQuery } from "@cv/core/hooks/useAi";
 import { useGamesOnDateQuery } from "@cv/core/hooks/useGames";
 import { useLiveMatchupQuery } from "@cv/core/hooks/useMatchup";
 import { useNow } from "@cv/core/hooks/useNow";
 import { useTeamActivityQuery } from "@cv/core/hooks/useTeamActivity";
-import { useTeamsOverviewQuery } from "@cv/core/hooks/useTeamsOverview";
+import { overviewKeys, useTeamsOverviewQuery } from "@cv/core/hooks/useTeamsOverview";
 import { toApiError, userMessage } from "@cv/core/lib/api-error";
 import { DEMO_TEAMS } from "@cv/core/lib/demo-team";
 import { duelOf, isOld, latestCheckins, type Duel, type LastCheckin } from "@cv/core/lib/home";
@@ -75,7 +76,11 @@ export const hasSlate = (team: TeamOverview): boolean => sportOf(team.sport).doe
 function useLiveDuel(team: TeamOverview | null): DuelRead {
   const live = useLiveMatchupQuery(team?.tonight && team.matchup ? team.team_id : null);
   const slate = useGamesOnDateQuery(team && hasSlate(team) ? (team.nba_date ?? "") : "");
-  const duel = useMemo(() => (team ? duelOf(team, live.data, slate.data, live.isError) : null), [team, live.data, slate.data, live.isError]);
+  const { userId } = useViewer();
+  const board = useQueryClient().getQueryState(overviewKeys.mine(userId));
+  // One failed read is made good by the next, seconds later: only a board read since the last good one is newer
+  const behind = live.isError && (board?.dataUpdatedAt ?? 0) > live.dataUpdatedAt;
+  const duel = useMemo(() => (team ? duelOf(team, live.data, slate.data, behind) : null), [team, live.data, slate.data, behind]);
   // Pending, not loading: with the last visit's teams on screen the read waits for Clerk before it starts
   return { duel, loading: live.isPending && !!team?.tonight && !!team.matchup };
 }

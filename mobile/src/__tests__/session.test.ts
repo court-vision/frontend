@@ -183,6 +183,18 @@ describe("signing out", () => {
     expect(auth.currentKey()).toBe("cva_2");
   });
 
+  test("a phone whose notes can't be read opens all the same, with its person signed in", async () => {
+    await signIn();
+    auth.setSession({ key: null, userId: null });
+    const real = settings.get.bind(settings);
+    settings.get = () => {
+      throw new Error("The database is damaged");
+    };
+    await openSession();
+    expect(auth.currentKey()).toBe("cva_1");
+    settings.get = real;
+  });
+
   test("a phone too full to keep the note signs in and out all the same", async () => {
     const real = settings.set.bind(settings);
     settings.set = () => {

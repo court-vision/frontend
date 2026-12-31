@@ -547,7 +547,7 @@ function sumSide(cells: Array<DuelCell | null>): DuelSideSum {
  * Tonight's two lineups as the Week desk's matchup view pairs them: your starting seats in the
  * board's order, each against the opponent's player in the same slot (the first not yet paired).
  * Without the opponent's roster (`live` not read yet) the rows carry your side alone.
- * `behind`: the last read of `live` failed. The board has gone on without it, so your side is the board's.
+ * `behind`: `live` can't be read, and the board was read since it last was. Your side is then the board's.
  */
 export function duelOf(team: TeamOverview, live: LiveMatchupData | null | undefined, slate: GamesOnDateData | null | undefined, behind = false): Duel | null {
   const tonight = team.tonight;

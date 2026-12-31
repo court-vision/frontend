@@ -43,6 +43,15 @@ function note(write: () => void): void {
   }
 }
 
+/** Whether what the Keychain holds is marked so. A phone whose notes can't be read has no mark: the app has to open there too. */
+function isLeft(): boolean {
+  try {
+    return localStorage.getItem(LEFT) != null;
+  } catch {
+    return false;
+  }
+}
+
 /** Takes the session out of the Keychain. One that stays there is marked as nobody's. */
 const dropKept = () =>
   SecureStore.deleteItemAsync(KEPT_AS, HOW).then(
@@ -52,8 +61,9 @@ const dropKept = () =>
 
 /** Reads who is signed in, once, as the app starts. A Keychain that can't be read is nobody. */
 export async function openSession(): Promise<void> {
-  if (localStorage.getItem(LEFT)) await dropKept();
-  const kept = localStorage.getItem(LEFT) ? null : await SecureStore.getItemAsync(KEPT_AS, HOW).then(keptSession, () => null);
+  const left = isLeft();
+  if (left) await dropKept();
+  const kept = left ? null : await SecureStore.getItemAsync(KEPT_AS, HOW).then(keptSession, () => null);
   setSession(kept ?? { key: null, userId: null });
 }
 
