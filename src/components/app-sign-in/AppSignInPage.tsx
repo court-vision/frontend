@@ -2,9 +2,10 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth, useClerk, useUser } from "@clerk/nextjs";
+import { useAuth, useUser } from "@clerk/nextjs";
 import { AuthFrame } from "@/components/auth/AuthFrame";
 import { useAllowApp } from "@cv/core/hooks/useAppSignIn";
+import { useSignOut } from "@/hooks/useSignOut";
 import { userMessage } from "@cv/core/lib/api-error";
 import { appSignInPath, type AppSignInAsked } from "@cv/core/lib/app-sign-in";
 import { AppSignInCard, type AppSignInView } from "./AppSignInCard";
@@ -16,7 +17,7 @@ import { AppSignInCard, type AppSignInView } from "./AppSignInCard";
 export function AppSignInPage({ asked }: { asked: AppSignInAsked | null }) {
   const router = useRouter();
   const { isLoaded, isSignedIn } = useAuth();
-  const { signOut } = useClerk();
+  const signOut = useSignOut();
   const { user } = useUser();
   const allow = useAllowApp();
 
@@ -42,7 +43,7 @@ export function AppSignInPage({ asked }: { asked: AppSignInAsked | null }) {
           if (asked) allow.mutate(asked, { onSuccess: ({ return_to }) => window.location.assign(return_to) });
         }}
         onOtherAccount={() => {
-          if (here) void signOut({ redirectUrl: `/sign-in?redirect_url=${encodeURIComponent(here)}` });
+          if (here) signOut(`/sign-in?redirect_url=${encodeURIComponent(here)}`);
         }}
       />
     </AuthFrame>

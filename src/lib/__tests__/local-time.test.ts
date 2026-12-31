@@ -4,6 +4,7 @@ import {
   etInstant,
   localClock,
   localClockAhead,
+  localClockBack,
   localDate,
   localDateTime,
   localStamp,
@@ -120,6 +121,14 @@ describe("instants", () => {
     expect(localClockAhead(at, hours(2), { tz: ET_ZONE })).toBe("7:00 PM");
     expect(localClockAhead(at, hours(19), { tz: ET_ZONE })).toBe("7:00 PM");
     expect(localClockAhead(at, hours(24), { tz: ET_ZONE })).toBe("Wed 7:00 PM");
+  });
+
+  test("gone by, a clock names its weekday once the viewer's day has turned", () => {
+    const min = 60_000;
+    // 7:00 PM ET on Wed Oct 21 is 6:00 PM in Chicago
+    expect(localClockBack(at, at + 90 * min, { tz: ET_ZONE })).toBe("7:00 PM");
+    expect(localClockBack(at, at + 330 * min, { tz: ET_ZONE })).toBe("Wed 7:00 PM");
+    expect(localClockBack(at, at + 330 * min, { tz: CHI })).toBe("6:00 PM");
   });
 
   test("with the date", () => {

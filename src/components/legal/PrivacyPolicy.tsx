@@ -154,7 +154,9 @@ export function PrivacyPolicy() {
           <h2>Cookies and storage</h2>
           <p>
             Clerk sets the cookies that keep you signed in. Court Vision itself keeps a few settings in your browser,
-            such as your theme, and a guest&apos;s key while you look around without an account. There are no advertising or tracking cookies.
+            such as your theme, and a guest&apos;s key while you look around without an account. It also keeps what your
+            Home page last showed (your teams, their scores and moves), so the next visit opens on it at once, until you
+            sign out. There are no advertising or tracking cookies.
           </p>
         </section>
 
