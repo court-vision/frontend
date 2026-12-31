@@ -11,7 +11,7 @@ const team = (id: number): TeamOverview => HOME_DEMO.teams.find((t) => t.team_id
 const [BEASTS, LIVES, CLEANERS, FORGET] = [team(25), team(21), team(23), team(30)];
 const GAMES = gamesOf(HOME_DEMO_SLATE);
 const rows = (on: TeamOverview) => needsOf(on, GAMES, gameTime);
-const short = (n: ReturnType<typeof rows>["open"][number]) => [n.slot, n.soft, n.who?.name ?? null, n.flag?.say ?? null, n.rest, [n.act.say, n.act.who?.name].filter(Boolean).join(" "), n.ready];
+const short = (n: ReturnType<typeof rows>["open"][number]) => [n.slot, n.soft, n.who?.short ?? null, n.flag?.say ?? null, n.rest, [n.act.say, n.act.who?.short].filter(Boolean).join(" "), n.ready];
 const only = (on: TeamOverview, item: OverviewItem): TeamOverview => ({ ...on, items: [item] });
 
 describe("a team's matchup as a band", () => {
