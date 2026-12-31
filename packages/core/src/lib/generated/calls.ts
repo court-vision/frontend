@@ -310,15 +310,15 @@ export const updateDraftSession = /* @__PURE__ */ caller("PATCH /v1/internal/dra
  * far the roster trails an average team in each category. The punts are part of the score (`punts`);
  * the needs are shown on every recommendation as `category_fit` and deliberately left out of it. Rows
  * with market data carry `availability` (`likely`/`tossup`/`gone`) for the caller's next pick — the
- * pick after that while the caller is on the clock. Rows come back in the order `meta.rank_basis`
- * names: ESPN's published rank for the league's format in an ESPN room (a league ESPN runs, a room
- * with no league, or one following an ESPN draft), with `board_rank` as each row's place and players
- * ESPN does not rank trailing in CV order; Court Vision's rank for a league elsewhere, or while no
- * market snapshot exists; `room_rank` when `board=my_team` asked for it. `meta.rank_basis_reason` says
- * which. `rank_source` chooses what orders the recommendations: Court Vision's room-aware pick (the
- * default), or the best remaining on ESPN's board. Every component is computed either way, so
- * switching views never changes the numbers on a card — only which of the two opinions put it at the
- * top.
+ * pick after that while the caller is on the clock. In a draft held in season it goes by ESPN's rank
+ * that morning, not by the preseason's ADP. Rows come back in the order `meta.rank_basis` names:
+ * ESPN's published rank for the league's format in an ESPN room (a league ESPN runs, a room with no
+ * league, or one following an ESPN draft), with `board_rank` as each row's place and players ESPN does
+ * not rank trailing in CV order; Court Vision's rank for a league elsewhere, or while no market
+ * snapshot exists; `room_rank` when `board=my_team` asked for it. `meta.rank_basis_reason` says which.
+ * `rank_source` chooses what orders the recommendations: Court Vision's room-aware pick (the default),
+ * or the best remaining on ESPN's board. Every component is computed either way, so switching views
+ * never changes the numbers on a card — only which of the two opinions put it at the top.
  */
 export const getDraftSessionBoard = /* @__PURE__ */ caller("GET /v1/internal/drafts/{session_id}/board");
 
@@ -391,20 +391,21 @@ export const importDraft = /* @__PURE__ */ caller("POST /v1/internal/drafts/{ses
  * including — your next pick, so the room lands on the clock at your pick; with no turn of yours left
  * it runs to the end, which is how a mock finishes on that button alone. `until: end` runs every
  * remaining pick, yours included, and completes the session. Each seat takes the best available by ADP
- * (ESPN's editorial rank where there is no ADP), with a small preference for reaching a few names down
- * the board, and never past a hard position cap — if every remaining player would break the caps of
- * the seat on the clock, the run stops and says so rather than breaching one. There is no roster-need
- * modelling: the other seats are a clock, not opponents, and neither is your own seat under `end`.
- * Stop at your turn and read the board if you want the pick made well. Deterministic: every pick is
- * seeded from `(session_id, overall_pick)`, so advancing a room turn by turn produces exactly the
- * draft advancing it in one call would, and a mock replays identically. A different room drafts
- * differently, on purpose. Mock rooms only, and only ones following nothing. A manual or live room is
- * tracking a real draft, and a mock room already linked to an ESPN lobby takes its picks from there —
- * simulating over either would be fiction. Picks are recorded `source: mock` and undo one by one like
- * any other. Before ESPN publishes a market snapshot for the season the seats fall back to CV value
- * and the response says so (`fallback`). The seats' picks are decided by the features service. When it
- * can't answer, nothing is simulated and the room is as it was (503). The board for the pick the room
- * lands on is its own read, with its own 503: the picks an advance recorded stay recorded.
+ * (ESPN's editorial rank where there is no ADP), or in season by ESPN's rank that morning
+ * (`drafted_by`), with a small preference for reaching a few names down the board, and never past a
+ * hard position cap — if every remaining player would break the caps of the seat on the clock, the run
+ * stops and says so rather than breaching one. There is no roster-need modelling: the other seats are
+ * a clock, not opponents, and neither is your own seat under `end`. Stop at your turn and read the
+ * board if you want the pick made well. Deterministic: every pick is seeded from `(session_id,
+ * overall_pick)`, so advancing a room turn by turn produces exactly the draft advancing it in one call
+ * would, and a mock replays identically. A different room drafts differently, on purpose. Mock rooms
+ * only, and only ones following nothing. A manual or live room is tracking a real draft, and a mock
+ * room already linked to an ESPN lobby takes its picks from there — simulating over either would be
+ * fiction. Picks are recorded `source: mock` and undo one by one like any other. Before ESPN publishes
+ * a market snapshot for the season the seats fall back to CV value and the response says so
+ * (`fallback`). The seats' picks are decided by the features service. When it can't answer, nothing is
+ * simulated and the room is as it was (503). The board for the pick the room lands on is its own read,
+ * with its own 503: the picks an advance recorded stay recorded.
  */
 export const advanceMockDraft = /* @__PURE__ */ caller("POST /v1/internal/drafts/{session_id}/mock/advance");
 
@@ -436,16 +437,18 @@ export const removeDraftPick = /* @__PURE__ */ caller("DELETE /v1/internal/draft
  * recorded (by hand, from a live ESPN room, from an import, or by the autopicker). Each pick carries
  * `value_over_slot`: what the player was worth against the player CV ranked at that pick number.
  * `surplus_cv` and `surplus_market` say the same in rank terms, against our board and against ESPN's
- * ADP. Seats are graded A–F on the sum of their picks' `value_over_slot`, **ranked against the other
- * seats in this room only** — a grade says who drafted best here, not how the room compares to any
- * other league. An auction has no value ladder to price a pick number against, so those rooms grade on
- * total value instead (`meta.graded_by`). Category leagues also project the standings: each seat's
- * per-category z-sum ranked into roto points, plus the categories it would win against every other
- * seat. That is an approximation from the draft, not a season simulation (`meta.standings_basis`).
- * Points leagues get projected season value per seat. A pick whose player never resolved, or who has
- * no line to value, is listed with a null `value` and left out of its seat's sums — never dropped, and
- * never charged to the seat. Available before a draft finishes as well: `meta.complete` and
- * `picks_made` say how far it got.
+ * ADP. ESPN's ranks and prices are those of the day the room was drafted when that was in season
+ * (`meta.espn_ranks_as_of`), so the grade goes by the list the room drafted from; ADP is always the
+ * preseason's. Seats are graded A–F on the sum of their picks' `value_over_slot`, **ranked against the
+ * other seats in this room only** — a grade says who drafted best here, not how the room compares to
+ * any other league. An auction has no value ladder to price a pick number against, so those rooms
+ * grade on total value instead (`meta.graded_by`). Category leagues also project the standings: each
+ * seat's per-category z-sum ranked into roto points, plus the categories it would win against every
+ * other seat. That is an approximation from the draft, not a season simulation
+ * (`meta.standings_basis`). Points leagues get projected season value per seat. A pick whose player
+ * never resolved, or who has no line to value, is listed with a null `value` and left out of its
+ * seat's sums — never dropped, and never charged to the seat. Available before a draft finishes as
+ * well: `meta.complete` and `picks_made` say how far it got.
  */
 export const getDraftRecap = /* @__PURE__ */ caller("GET /v1/internal/drafts/{session_id}/recap");
 
@@ -484,9 +487,6 @@ export const aiBill = /* @__PURE__ */ caller("GET /v1/internal/jobs/ai/bill");
  */
 export const aiCap = /* @__PURE__ */ caller("PUT /v1/internal/jobs/ai/caps");
 
-/** Gone: the calendar's flow redacts old questions. @deprecated It is going away. */
-export const redactQuestions = /* @__PURE__ */ caller("POST /v1/internal/jobs/ai/questions/redact");
-
 /**
  * What AI has spent, for the data platform's AI spend page: this month against each line's cap (the
  * desk, Dime's check-ins, the analyst) and against the whole app's, the ledger over the window split
@@ -513,28 +513,20 @@ export const analystRead = /* @__PURE__ */ caller("POST /v1/internal/jobs/analys
  */
 export const analystSpend = /* @__PURE__ */ caller("GET /v1/internal/jobs/analyst/spend");
 
-/** Gone: a team's flow starts Dime's check-ins. @deprecated It is going away. */
-export const runCheckins = /* @__PURE__ */ caller("POST /v1/internal/jobs/checkins/run");
-
 /**
  * Make one team's daily actions at Act: the Week desk's IR moves and a free agent for each open roster
- * spot, never a drop. Called by data-platform's daily_actions pipeline once a day per team at Act,
- * before the first tip. The outcome is reported in `data.outcome`, never raised: applied (with the IR
- * moves and pickups made, and `held` when something was left), noop, skipped (why), rejected or failed
- * (nothing went).
+ * spot, never a drop. Called by data-platform's daily_actions pipeline until its look before the first
+ * tip is gone, as `evaluate_lineup` is. The outcome is reported in `data.outcome`, never raised:
+ * applied (with the IR moves and pickups made, and `held` when something was left), noop, skipped
+ * (why), rejected or failed (nothing went). @deprecated It is going away.
  */
 export const runDailyActions = /* @__PURE__ */ caller("POST /v1/internal/jobs/daily-actions/run");
 
-/** Gone: a source's flow tells Dime's teams what changed. @deprecated It is going away. */
-export const dimeEvents = /* @__PURE__ */ caller("POST /v1/internal/jobs/events/dime");
-
-/** Gone: a late scratch is a flow of its own. @deprecated It is going away. */
-export const lateScratchEvents = /* @__PURE__ */ caller("POST /v1/internal/jobs/events/late-scratch");
-
 /**
  * Plan today's fill-only moves for one team; apply them when `apply` is set. Called by data-platform's
- * lineup-alerts pipeline for every opted-in team. Business outcomes are reported in `data.outcome`,
- * never raised.
+ * lineup-alerts pipeline until its look before the first tip is gone: a team's own look here does the
+ * same (services/pre_game.py), and only one of the two has the team at a time. Business outcomes are
+ * reported in `data.outcome`, never raised. @deprecated It is going away.
  */
 export const evaluateLineup = /* @__PURE__ */ caller("POST /v1/internal/jobs/lineup/evaluate");
 
@@ -1048,12 +1040,6 @@ export const getLeagueTeams = /* @__PURE__ */ caller("GET /v1/internal/yahoo/tea
 export const getLivePlayersToday = /* @__PURE__ */ caller("GET /v1/live/players/today");
 
 /**
- * Get the current NBA scoreboard with live game statuses. Returns each active game's status, period,
- * and game clock. Hits NBA's live CDN directly — reflects near-real-time game state.
- */
-export const getLiveScoreboard = /* @__PURE__ */ caller("GET /v1/live/scoreboard");
-
-/**
  * Returns players with significant ownership changes over a specified period. Uses velocity-based
  * ranking by default, which measures relative change: - 5% → 15% = +200% velocity (breakout player) -
  * 60% → 65% = +8% velocity (established player with small uptick) This surfaces emerging players
@@ -1172,7 +1158,7 @@ export const getLivePlayerRanking = /* @__PURE__ */ caller("GET /v1/rankings/liv
  */
 export const getScheduleWeeks = /* @__PURE__ */ caller("GET /v1/schedule/weeks");
 
-/** Every sport a league here can play. It changes only with a release, so it may be kept a while. */
+/** Every sport people can add a team of. It changes only with a release, so it may be kept a while. */
 export const listSports = /* @__PURE__ */ caller("GET /v1/sports");
 
 export const runQuery = /* @__PURE__ */ caller("POST /v1/sqlmate/query");
