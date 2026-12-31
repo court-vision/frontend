@@ -89,6 +89,12 @@ describe("pages Clerk's middleware no longer sees", () => {
     }
   });
 
+  test("what Apple and a sign-in to the app read is there for anybody, with no redirect", async () => {
+    for (const path of ["/.well-known/apple-app-site-association", "/app/signed-in"]) {
+      for (const cookie of ["", HINT]) expect(await run(path, {}, cookie)).toEqual({ status: 200, location: null, rewrite: null, clerk: null });
+    }
+  });
+
   test("a bare desk flag is still given a value, Clerk or not", async () => {
     for (const cookie of ["", HINT]) {
       expect((await run("/week?demo", DOCUMENT, cookie)).rewrite).toBe(`${ORIGIN}/week?demo=1`);

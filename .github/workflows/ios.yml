@@ -44,7 +44,11 @@ jobs:
         run: cp e2e/env .env.local
 
       - name: Make the Xcode project
-        run: npx expo prebuild --platform ios --no-install
+        run: |
+          npx expo prebuild --platform ios --no-install
+          # What Apple has to allow an app first, Xcode may not build without a certificate, and there is none here. Nothing of it
+          # is gone through either: against a server on this machine the app signs in by its scheme
+          /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.associated-domains" ios/CourtVision/CourtVision.entitlements
 
       - uses: actions/cache@v4
         with:
