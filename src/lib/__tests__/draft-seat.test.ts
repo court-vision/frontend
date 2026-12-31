@@ -286,6 +286,17 @@ describe("a pick that ESPN undid and the session still has", () => {
     expect(sent(seatMove(undone({ queued, sync: espn({ front: 11 }) }), LAST))).toEqual([4, "dime"]);
   });
 
+  test("nor while the pick itself is still being recorded, with its undo behind it", () => {
+    const queued: SyncEffect[] = [
+      { kind: "pick", espnPlayerId: 104, teamId: ME, bid: null, live: true },
+      { kind: "undo", pickNumber: 10, live: true },
+    ];
+    // Before the pick has its number, and once it has it
+    for (const sync of [espn({ front: 10 }), espn({ front: 11, made: new Map([[10, 104]]) })]) {
+      expect(sent(seatMove(undone({ queued, sync }), LAST))).toEqual([4, "dime"]);
+    }
+  });
+
   test("a pick that another tab recorded first isn't one of those", () => {
     const queued: SyncEffect[] = [{ kind: "pick", espnPlayerId: 104, teamId: ME, bid: null, live: true }];
     expect(sent(seatMove(undone({ queued }), LAST))).toEqual([5, "dime"]);

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  afterQueue,
   canDraft,
   canDraftLabel,
   chipStatus,
@@ -261,6 +262,20 @@ describe("an undo and the picks around it in the queue", () => {
     // Pick 8 is undone as well: the first one after is 8, and the second 9
     expect(madeAgain(9, [undo(8), picked(20), picked(21)])).toBe(21);
     expect(madeAgain(9, [undo(8), picked(20), snapshot, picked(21)])).toBeNull();
+  });
+
+  test("where ESPN stands once the queue is done: the picks before an undo are counted, and those it takes out aren't there", () => {
+    const at = (front: number | null, made: [number, number][] = []) => ({ front, made: new Map(made) });
+    expect(afterQueue(at(9), [])).toEqual({ front: 9, picked: [] });
+    expect(afterQueue(at(9), [picked(20), picked(21)])).toEqual({ front: 11, picked: [20, 21] });
+    expect(afterQueue(at(9), [picked(20), picked(21), undo(10)])).toEqual({ front: 10, picked: [20] });
+    expect(afterQueue(at(9), [picked(20), undo(9), picked(22)])).toEqual({ front: 10, picked: [22] });
+    // The first of them is running, and has its number
+    expect(afterQueue(at(10, [[9, 20]]), [picked(20), picked(21)])).toEqual({ front: 11, picked: [20, 21] });
+    // Nothing says where it stands until ESPN's snapshot is in, or an undo names a number
+    expect(afterQueue(at(null), [picked(20)])).toEqual({ front: null, picked: [20] });
+    expect(afterQueue(at(9), [snapshot, picked(20)])).toEqual({ front: null, picked: [20] });
+    expect(afterQueue(at(null), [snapshot, undo(9), picked(20)])).toEqual({ front: 10, picked: [20] });
   });
 
   test("ESPN's snapshot says who has each number, where the room disagrees too", () => {

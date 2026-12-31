@@ -16,7 +16,7 @@
  */
 import type { SendResult } from "@cv/core/hooks/useEspnDraftSync";
 import { dimePickFor, upToDate, withoutUndone } from "@cv/core/lib/draft-dime";
-import { canDraft, canDraftLabel, type DraftGate, type SyncEffect, type SyncState } from "@cv/core/lib/espn-draft/sync-state";
+import { afterQueue, canDraft, canDraftLabel, type DraftGate, type SyncEffect, type SyncState } from "@cv/core/lib/espn-draft/sync-state";
 import type { DimeDraftRoom, DraftBoardResult, DraftBoardRow, DraftSession } from "@cv/core/types/draft";
 
 /** How long before ESPN's clock runs out the room stops waiting (a third of a short clock). */
@@ -94,11 +94,10 @@ function unansweredIn(sync: SyncState, turn: SeatMemory["turn"], began: number):
 export function seatMove(view: SeatView, now: number): SeatMove {
   const { sync, room, board, memory } = view;
   const clock = sync.onClock;
-  // Near the end it goes by what it has, but never by Dime's choice for another of the user's turns. While
-  // picks wait to be recorded the front is behind, and a pick past it is one that another tab recorded
-  const undoing = view.queued.flatMap((e) => (e.kind === "undo" ? [e.pickNumber] : []));
-  const front = Math.min(sync.front ?? Infinity, ...undoing);
-  const session = view.queued.some((e) => e.kind === "pick") ? view.session : withoutUndone(view.session, front);
+  // Near the end it goes by what it has, but never by Dime's choice for another of the user's turns: a pick that
+  // ESPN undid may still be in the session, and in the queue with its undo
+  const ahead = afterQueue(sync, view.queued);
+  const session = withoutUndone(view.session, ahead.front ?? Infinity);
   if (!clock || session.status !== "active" || !canDraft(sync, view.paused, now).ok) return { kind: "none" };
 
   const turn = memory.turn?.id === clock.turn ? memory.turn : null;
@@ -113,7 +112,7 @@ export function seatMove(view: SeatView, now: number): SeatMove {
   const rows = board?.rows ?? [];
   const gone = new Set<number>([
     ...session.picks.map((p) => p.espn_player_id).filter((id): id is number => id != null),
-    ...view.queued.flatMap((e) => (e.kind === "pick" ? [e.espnPlayerId] : [])),
+    ...ahead.picked,
     ...view.keepers,
     ...memory.passed,
   ]);

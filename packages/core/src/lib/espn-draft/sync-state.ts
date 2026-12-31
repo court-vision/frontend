@@ -556,6 +556,28 @@ export function madeAgain(overall: number, rest: readonly SyncEffect[]): number 
   return null;
 }
 
+/**
+ * Where ESPN's draft stands once the work in the queue is done: the number it is on (null while nothing says),
+ * and the ESPN ids of the queued picks that weren't undone again. The work at the head may be running, and then
+ * its pick has its number already.
+ */
+export function afterQueue(sync: Pick<SyncState, "front" | "made">, queued: readonly SyncEffect[]): { front: number | null; picked: number[] } {
+  let { front } = sync;
+  let made: { overall: number | null; espnPlayerId: number }[] = [];
+  queued.forEach((e, i) => {
+    if (e.kind === "sync-init") front = null;
+    if (e.kind === "undo") {
+      front = Math.min(front ?? e.pickNumber, e.pickNumber);
+      made = made.filter((p) => p.overall === null || p.overall < e.pickNumber);
+    }
+    if (e.kind !== "pick") return;
+    const numbered = i === 0 && front !== null && sync.made.get(front - 1) === e.espnPlayerId;
+    if (front !== null && !numbered) front += 1;
+    made.push({ overall: front === null ? null : front - 1, espnPlayerId: e.espnPlayerId });
+  });
+  return { front, picked: made.map((p) => p.espnPlayerId) };
+}
+
 // ------------------------------- the clock ------------------------------ //
 
 /**
