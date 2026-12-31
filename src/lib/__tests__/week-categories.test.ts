@@ -116,6 +116,12 @@ describe("a day's totals", () => {
     expect(columnEdge(column("pts"), you, you, categories)).toEqual({ text: "even", leader: null });
   });
 
+  test("a lead too small to print is still a lead", () => {
+    const [a, b] = [line({ fgm: 50.06, fga: 100 }), line({ fgm: 50.04, fga: 100 })];
+    expect(columnEdge(column("fg"), a, b, categories)).toEqual({ text: "+.000", leader: "you" });
+    expect(columnEdge(column("pts"), line({ pts: 100.1 }), line({ pts: 100.12 }), categories)).toEqual({ text: "−0.0", leader: "opp" });
+  });
+
   test("none where the league doesn't score the column", () => {
     expect(columnEdge(column("reb"), you, opp, categories)).toBeNull();
     expect(columnEdge(column("min"), you, opp, categories)).toBeNull();

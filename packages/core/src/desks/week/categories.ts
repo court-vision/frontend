@@ -74,7 +74,10 @@ export function columnTotal({ category, get }: Pick<StatColumn, "category" | "ge
   return total == null ? get(line) : rateText(total);
 }
 
-/** You minus them in one column, and who that puts ahead: null where the league doesn't score it, or neither has it. */
+/**
+ * You minus them in one column, and who that puts ahead: null where the league doesn't score it, or neither has it.
+ * The one ahead by less than a digit shows is still ahead ("+.000"), as he is in the day's count of categories.
+ */
 export function columnEdge(
   { category }: Pick<StatColumn, "category">,
   you: StatLine,
@@ -84,10 +87,9 @@ export function columnEdge(
   const scored = category && categories.find((c) => c.key === category.key);
   const [a, b] = category ? [category.of(you), category.of(opp)] : [null, null];
   if (!scored || a == null || b == null) return null;
-  const digits = scored.isRate ? 3 : 1;
-  const gap = Number((a - b).toFixed(digits));
-  if (gap === 0) return { text: "even", leader: null };
-  const size = Math.abs(gap);
-  const text = scored.isRate ? rateText(size) : Number.isInteger(size) || size >= 100 ? String(Math.round(size)) : size.toFixed(1);
-  return { text: `${gap > 0 ? "+" : "−"}${text}`, leader: gap > 0 === scored.higherIsBetter ? "you" : "opp" };
+  if (a === b) return { text: "even", leader: null };
+  const size = Number(Math.abs(a - b).toFixed(scored.isRate ? 3 : 1));
+  const whole = size > 0 && (Number.isInteger(size) || size >= 100);
+  const text = scored.isRate ? rateText(size) : whole ? String(Math.round(size)) : size.toFixed(1);
+  return { text: `${a > b ? "+" : "−"}${text}`, leader: a > b === scored.higherIsBetter ? "you" : "opp" };
 }
