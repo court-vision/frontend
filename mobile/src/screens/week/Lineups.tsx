@@ -8,24 +8,26 @@ import type { SymbolViewProps } from "expo-symbols";
 import { useSport } from "@cv/core/desks/desk/useSport";
 import { signed } from "@cv/core/desks/week/format";
 import { gainSign } from "@cv/core/desks/week/market";
-import { fixesOf, tradesOf, yourSpots, type Fix, type Spot } from "@cv/core/desks/week/spots";
+import { fixesOf, sideSpots, tradesOf, versus, yourSpots, type Fix, type Versus } from "@cv/core/desks/week/spots";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import { pinTitle, pinsByDay } from "@cv/core/lib/steering";
 import { samePlace, withTrade } from "@cv/core/lib/week-desk";
 import type { DeskView, WeekGrid } from "@cv/core/types/week-desk";
+import { openPlayer } from "~/player";
 import { Bust, Icon, T } from "~/ui/bits";
 import { alpha, useGrounds, useTheme } from "~/ui/theme";
 import { SetToRun } from "./SetToRun";
-import { Game, HEADS, Heads, ROW, Row, SUM, Slot, Total, starters } from "./Table";
+import { Game, HEADS, ROW, SUM, Slot, Table, starters, topOf } from "./Table";
 import type { WeekModel } from "./model";
 import { useDragScroll, type Scroller } from "./scroller";
+import { useSide, type Seam } from "./seam";
 
 /** Where the slab starts: beside the spot's name, which stays. */
 const [IN, SETTLE] = [34, { duration: 230, dampingRatio: 0.85 }];
 /** Slid this far and let go of on nobody, his options open; less than that puts him back. */
 const SLID = 22;
 
-interface RosterProps {
+interface LineupsProps {
   model: WeekModel;
   desk: DeskView;
   grid: WeekGrid;
@@ -33,8 +35,9 @@ interface RosterProps {
   width: number;
   /** The day by name, over the table. */
   word: string;
-  /** Room at the right for the edge of the matchup's sheet. */
-  right: number;
+  seam: Seam;
+  /** Room for the edge of the other side's; none without an opponent. */
+  peek: number;
   scroller: Scroller;
   /** One of yours is pressed, or slid and let go of. */
   onPlayer: (player: number) => void;
@@ -51,36 +54,39 @@ interface Shown {
 type Going = Shown & { on: string };
 
 /**
- * Your lineup of a day. A row slides under a finger: over a row that would take him the two trade places at once, and
- * letting go there stages that. Let go of anywhere else, or only pressed, his options open.
+ * The day's lineups. On your roster a row slides under a finger: over a row that would take him the two trade places at
+ * once, and letting go there stages that. Let go of anywhere else, or only pressed, his options open.
  */
-export function Roster({ model, desk, grid, day, width, word, right, scroller, onPlayer, onAdd }: RosterProps) {
+export function Lineups({ model, desk, grid, day, width, word, seam, peek, scroller, onPlayer, onAdd }: LineupsProps) {
   const { you: mine, page, them } = useGrounds();
-  const { words, does } = useSport();
+  const { does } = useSport();
   const { beside, tray } = model;
+  const duel = desk.matchup?.days[day] ?? null;
+  const side = useSide(seam);
   const { slots } = grid.lineups;
-  const [held, setHeld] = useState<{ player: number; row: number } | null>(null);
+  const [held, setHeld] = useState<{ player: number; row: string } | null>(null);
   // The same two as they are now: a quick finger is ahead of what was last drawn
   const inHand = useRef<typeof held>(null);
-  const aim = useRef<number | null>(null);
-  const [over, setOver] = useState<number | null>(null);
+  const aim = useRef<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
   const [going, setGoing] = useState<Going | null>(null);
 
   const spots = useMemo(() => yourSpots(grid, day), [grid, day]);
-  const active = starters(spots);
+  const theirs = useMemo(() => (duel ? sideSpots(duel, "opp", grid.days[day]?.date ?? null) : []), [duel, grid.days, day]);
   const trades = useMemo(() => (held ? tradesOf(desk, grid, day, held.player) : null), [held, desk, grid, day]);
-  const onto = over != null ? trades?.get(slots[over]!.key) : undefined;
+  const onto = over != null ? trades?.get(over) : undefined;
   const shown: Shown | null = onto ? { day, from: onto.from, to: onto.to } : going?.day === day && going.on === samePlace(desk.choices.staged[day]) ? going : null;
   const [from, to] = [shown?.from, shown?.to];
   const drawn = useMemo(() => (from && to ? yourSpots(withTrade(grid, day, from, to), day) : spots), [from, to, grid, day, spots]);
+  const rows = useMemo(() => versus(drawn, theirs), [drawn, theirs]);
+  const active = starters(rows);
 
   const pins = useMemo(() => pinsByDay(beside.holds, grid.days.map((d) => d.date))[day], [beside.holds, grid.days, day]);
   const fixes = useMemo(() => fixesOf(desk, day, spots, slots), [desk, day, spots, slots]);
   const nameOf = (id: number) => spots.find((s) => s.player?.id === id)?.player;
 
   // ---- the slide ----
-  const count = spots.length;
-  const topOf = (row: number) => HEADS + row * ROW + (row >= active ? SUM : 0);
+  const count = rows.length;
   const slide = useSharedValue(0);
   const top = useSharedValue(0);
   const up = useSharedValue(0);
@@ -88,27 +94,29 @@ export function Roster({ model, desk, grid, day, width, word, right, scroller, o
   const lies = useSharedValue(0);
   const start = useSharedValue(0);
   const finger = useDragScroll(scroller);
+  const high = (key: string) => topOf(rows.findIndex((r) => r.key === key), active);
   const lift = useLatestCallback((row: number) => {
-    const player = spots[row]?.player;
-    if (!player || going) return;
-    top.value = topOf(row);
+    const { key, you } = rows[row] ?? {};
+    if (!key || !you?.player || going) return;
+    top.value = high(key);
     up.value = 1;
     lies.value = 0;
     void impactAsync(ImpactFeedbackStyle.Medium);
-    inHand.current = { player: player.id, row };
+    inHand.current = { player: you.player.id, row: key };
     aim.current = null;
     setHeld(inHand.current);
   });
   /** Whom the player in hand would trade places with on this row. */
-  const tradeAt = (row: number, player: number) => (trades ?? tradesOf(desk, grid, day, player))?.get(slots[row]?.key ?? "");
+  const tradeAt = (row: string, player: number) => (trades ?? tradesOf(desk, grid, day, player)).get(row);
   const pass = useLatestCallback((row: number) => {
     const his = inHand.current;
     if (!his) return;
-    const to = tradeAt(row, his.player) ? row : null;
+    const key = rows[row]?.key;
+    const to = key && tradeAt(key, his.player) ? key : null;
     if (to === aim.current) return;
     aim.current = to;
     if (to != null) void selectionAsync();
-    top.value = withSpring(topOf(to ?? his.row), SETTLE);
+    top.value = withSpring(high(to ?? his.row), SETTLE);
     lies.value = withSpring(to != null ? 1 : 0, SETTLE);
     setOver(to);
   });
@@ -126,7 +134,7 @@ export function Roster({ model, desk, grid, day, width, word, right, scroller, o
       void impactAsync(ImpactFeedbackStyle.Light);
       void tray.press({ do: "move", day, moves: trade.place.target.moves }).finally(() => setGoing(null));
     } else {
-      top.value = topOf(his.row);
+      top.value = high(his.row);
       if (!off && Math.abs(slid) > SLID) onPlayer(his.player);
     }
     setHeld(null);
@@ -148,12 +156,14 @@ export function Roster({ model, desk, grid, day, width, word, right, scroller, o
     }
   );
   const pan = usePanGesture({
+    enabled: side === 0,
     activeOffsetX: [-12, 12],
     failOffsetY: [-10, 10],
     onActivate: (e) => {
       start.value = e.translationX;
       const row = rowAt(e.y);
-      if (row < 0) return;
+      // Nobody is slid while the other side is on its way in
+      if (row < 0 || seam.at.value > 0.02) return;
       finger.take(e.absoluteY, e.y);
       scheduleOnRN(lift, row);
     },
@@ -170,53 +180,48 @@ export function Roster({ model, desk, grid, day, width, word, right, scroller, o
     },
   });
   const slab = useAnimatedStyle(() => ({ opacity: up.value, transform: [{ translateY: top.value }, { translateX: slide.value * (1 - lies.value) }] }));
-  const holds = held && (onto ? over! : held.row);
+  const holds = held && (onto ? over : held.row);
 
   // ---- the rows ----
-  const row = (spot: Spot, i: number) => {
-    const { player: p } = spot;
-    const pin = (p && pins?.get(p.id)) ?? null;
-    const shielded = !!p && beside.protectedIds.has(p.id);
-    const fix = shown ? undefined : fixes.get(spot.key);
-    const trade = trades?.get(spot.key);
-    if (i === holds) {
-      return (
-        <View key={spot.key} style={{ height: ROW, flexDirection: "row", alignItems: "center", gap: 9, paddingLeft: 5, backgroundColor: them.bg }}>
-          <Slot soft={spot.group !== "active"} on={!!onto} ground={them}>{spot.slot}</Slot>
-          {onto ? null : <T size={15} face="semi" grows={1.05} style={{ color: them.ink }}>Options</T>}
-        </View>
-      );
-    }
-    return (
-      <View key={spot.key} style={{ opacity: held && !trade && !(onto && i === held.row) ? 0.32 : 1 }}>
-        <Row
-          spot={spot}
-          width={width}
-          ground={page}
-          right={right}
-          onPress={p ? () => onPlayer(p.id) : spot.group === "active" && model.market ? onAdd : undefined}
-          mark={shielded || pin ? <>{shielded ? <Icon name="shield.fill" size={10} color={page.ink2} /> : null}{pin ? <Icon name="pin.fill" size={10} color={page.ink2} /> : null}</> : undefined}
-          says={[shielded && "protected", pin && pinTitle(pin)]}
-          end={trade && !(onto && i === held?.row) ? <Worth gain={trade.place.target.gain} /> : fix && !held ? <FixIt fix={fix} name={nameOf(fix.comesIn)?.short ?? "him"} onPress={() => void tray.press({ do: "move", day, moves: fix.target.moves })} /> : undefined}
-        />
-      </View>
-    );
+  const shielded = ({ you }: Versus) => !!you?.player && beside.protectedIds.has(you.player.id);
+  const pinned = ({ you }: Versus) => (you?.player && pins?.get(you.player.id)) ?? null;
+  /** The row he was slid from, while he lies on another. */
+  const left = (key: string) => onto != null && key === held?.row;
+  const end = ({ key }: Versus) => {
+    if (key === holds) return null;
+    const [trade, fix] = [trades?.get(key), shown || held ? undefined : fixes.get(key)];
+    if (trade && !left(key)) return <Worth gain={trade.place.target.gain} />;
+    return fix ? <FixIt fix={fix} name={nameOf(fix.comesIn)?.short ?? "him"} onPress={() => void tray.press({ do: "move", day, moves: fix.target.moves })} /> : undefined;
   };
   const who = held && drawn.find((s) => s.player?.id === held.player);
-  const sum = desk.matchup?.days[day] ?? null;
-  const total = grid.you[day];
-  const kind = grid.days[day]?.kind;
-  const open = grid.lineups.editable[day] && kind !== "past";
-  const weekly = grid.days.length > 1;
+  const under = holds != null ? rows.findIndex((r) => r.key === holds) : -1;
   return (
-    <View style={{ width }}>
-      <GestureDetector gesture={pan}>
-        <View collapsable={false}>
-          <Heads width={width} word={word} ground={page} right={right} />
-          {drawn.slice(0, active).map(row)}
-          <Total day={sum} side={sum?.you ?? null} points={(kind === "future" ? total?.projected : total?.actual) ?? null} width={width} ground={mine} right={right} />
-          {drawn.slice(active).map((s, i) => row(s, active + i))}
-          <Animated.View pointerEvents="none" style={[{ position: "absolute", left: IN, top: 0, width: width - IN - right, height: ROW - 1, flexDirection: "row", alignItems: "center", paddingLeft: 4, paddingRight: 12, gap: 4, backgroundColor: mine.bg }, slab]}>
+    <GestureDetector gesture={pan}>
+      <View collapsable={false}>
+        <Table
+          seam={seam}
+          rows={rows}
+          duel={duel}
+          total={grid.you[day] ?? null}
+          kind={grid.days[day]?.kind ?? "future"}
+          width={width}
+          word={word}
+          peek={peek}
+          mark={(r) => (shielded(r) || pinned(r) ? <>{shielded(r) ? <Icon name="shield.fill" size={10} color={page.ink2} /> : null}{pinned(r) ? <Icon name="pin.fill" size={10} color={page.ink2} /> : null}</> : null)}
+          says={(r) => [shielded(r) && "protected", pinned(r) && pinTitle(pinned(r)!)]}
+          end={end}
+          faint={({ key }) => held != null && !trades?.get(key) && !left(key)}
+          away={held?.row ?? null}
+          onYours={({ you }) => (you?.player ? () => onPlayer(you.player!.id) : you?.group === "active" && model.market ? onAdd : undefined)}
+          onTheirs={({ opp }) => (opp?.player?.nbaId != null && does.scout ? () => openPlayer(opp.player!.nbaId!) : undefined)}
+        >
+          {under >= 0 ? (
+            <View pointerEvents="none" style={{ position: "absolute", left: 0, top: topOf(under, active), width: width - peek, height: ROW, flexDirection: "row", alignItems: "center", gap: 9, paddingLeft: 5, backgroundColor: them.bg }}>
+              <Slot soft={rows[under]!.group !== "active"} on={!!onto} ground={them}>{rows[under]!.slot}</Slot>
+              {onto ? null : <T size={15} face="semi" grows={1.05} style={{ color: them.ink }}>Options</T>}
+            </View>
+          ) : null}
+          <Animated.View pointerEvents="none" style={[{ position: "absolute", left: IN, top: 0, width: width - IN - peek, height: ROW - 1, flexDirection: "row", alignItems: "center", paddingLeft: 4, paddingRight: 12, gap: 4, backgroundColor: mine.bg }, slab]}>
             {who?.player ? (
               <>
                 <Bust id={who.player.nbaId} name={who.player.name} width={38} height={ROW - 3} faded={who.state === "out"} />
@@ -228,8 +233,20 @@ export function Roster({ model, desk, grid, day, width, word, right, scroller, o
               </>
             ) : null}
           </Animated.View>
-        </View>
-      </GestureDetector>
+        </Table>
+      </View>
+    </GestureDetector>
+  );
+}
+
+/** Under your roster: what else there is to do with the day's lineup, and what is set to run. */
+export function Doing({ model, desk, grid, day, word, onAdd }: Pick<LineupsProps, "model" | "desk" | "grid" | "day" | "word" | "onAdd">) {
+  const { words, does } = useSport();
+  const { beside, tray } = model;
+  const open = grid.lineups.editable[day] && grid.days[day]?.kind !== "past";
+  const weekly = grid.days.length > 1;
+  return (
+    <>
       {open ? (
         <>
           {does.market && model.market ? <Do icon="plus" label="Add a player" onPress={onAdd} /> : null}
@@ -240,7 +257,7 @@ export function Roster({ model, desk, grid, day, width, word, right, scroller, o
         </>
       ) : null}
       <SetToRun desk={desk} grid={grid} day={day} beside={beside} />
-    </View>
+    </>
   );
 }
 

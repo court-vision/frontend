@@ -66,7 +66,9 @@ export function Staged({ model }: { model: WeekModel }) {
   });
 
   if (!isStaged(model)) return null;
-  const gain = desk.data?.desk.gains.staged ?? 0;
+  // An add that is staged is still a preview to the server: what it brings is told apart from the lineup moves
+  const { staged = 0, preview = null } = desk.data?.desk.gains ?? {};
+  const gain = staged + (preview ?? 0);
   const title = days.length ? trayTitle(days) : "Sending";
   return (
     <>
