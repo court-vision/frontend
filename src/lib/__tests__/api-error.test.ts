@@ -7,8 +7,8 @@ import {
   toApiError,
   userMessage,
   type ApiErrorKind,
-} from "../api-error";
-import type { ApiStatus } from "../../types/auth";
+} from "@cv/core/lib/api-error";
+import type { ApiStatus } from "@cv/core/types/auth";
 
 function response(body: unknown, status: number, headers: Record<string, string> = {}) {
   return new Response(typeof body === "string" ? body : JSON.stringify(body), {

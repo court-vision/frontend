@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { AppSignInPage } from "@/components/app-sign-in/AppSignInPage";
-import { appSignInAsked } from "@/lib/app-sign-in";
+import { appSignInAsked } from "@cv/core/lib/app-sign-in";
 
 export const metadata: Metadata = {
   title: "Sign in to the app",

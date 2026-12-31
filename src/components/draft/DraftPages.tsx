@@ -4,12 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { DeskBar } from "@/components/desk/DeskBar";
 import dk from "@/components/desk/desk.module.css";
-import { demoIdFromSlug } from "@/lib/draft-demo";
+import { demoIdFromSlug } from "@cv/core/lib/draft-demo";
 import { Lobby } from "./Lobby";
 import { RecapView } from "./Recap";
 import { RoomView } from "./RoomView";
 import { useDemoLobby, useDemoRecap, useDemoRoom, useLiveLobby, useLiveRecap, useLiveRoom } from "./useRoomModels";
-import { DRAFT_DESK } from "@/components/desk/routes";
+import { DRAFT_DESK } from "@cv/core/desks/desk/routes";
 
 /** A room is a session id, or `demo-N` for a room that lives in the browser. */
 function parseSlug(slug: string): { demo: number } | { live: number } | null {

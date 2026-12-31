@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { aiLocation, aiSearch, draftsRedirect, modelLabel, nextExpand, type AiLocation } from "../ai-desk";
+import { aiLocation, aiSearch, draftsRedirect, modelLabel, nextExpand, type AiLocation } from "@cv/core/lib/ai-desk";
 
 describe("the AI desk's URL", () => {
   test("reads the left pane, the open conversation and the day", () => {

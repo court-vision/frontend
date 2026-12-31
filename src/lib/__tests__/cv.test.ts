@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import type { CvLogin } from "@/types/cv";
-import { ApiError } from "../api-error";
-import { cvCode, cvLoginAskAgain, cvLoginGone, cvPagePath, deviceSub } from "../cv";
+import type { CvLogin } from "@cv/core/types/cv";
+import { ApiError } from "@cv/core/lib/api-error";
+import { cvCode, cvLoginAskAgain, cvLoginGone, cvPagePath, deviceSub } from "@cv/core/lib/cv";
 
 describe("cvCode", () => {
   test("reads the code however it was typed", () => {

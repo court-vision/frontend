@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { backoffDelay, chromeRuntimeAvailable, connectToExtension } from "../espn-draft/extension";
+import { backoffDelay, chromeRuntimeAvailable, connectToExtension } from "@cv/core/lib/espn-draft/extension";
 
 // A minimal chrome.runtime stub with a controllable port.
 function stubChrome() {
@@ -181,7 +181,7 @@ function stubInstalled(installed: Set<string>) {
 
 describe("connectToAnyExtension", () => {
   test("falls through a missing id to the next, and sends on the one that answers", async () => {
-    const { connectToAnyExtension } = await import("../espn-draft/extension");
+    const { connectToAnyExtension } = await import("@cv/core/lib/espn-draft/extension");
     const rt = stubInstalled(new Set(["dev-id"]));
     const got: unknown[] = [];
     const drops: string[] = [];
@@ -196,7 +196,7 @@ describe("connectToAnyExtension", () => {
   });
 
   test("not-installed only once every id is missing", async () => {
-    const { connectToAnyExtension } = await import("../espn-draft/extension");
+    const { connectToAnyExtension } = await import("@cv/core/lib/espn-draft/extension");
     const rt = stubInstalled(new Set());
     const drops: string[] = [];
     connectToAnyExtension(["a", "b"], { onMessage() {}, onDisconnect: (r) => drops.push(r) });
@@ -207,7 +207,7 @@ describe("connectToAnyExtension", () => {
   });
 
   test("a drop after an answer is a drop, not a reason to try the next id", async () => {
-    const { connectToAnyExtension } = await import("../espn-draft/extension");
+    const { connectToAnyExtension } = await import("@cv/core/lib/espn-draft/extension");
     const rt = stubInstalled(new Set(["a", "b"]));
     const drops: string[] = [];
     connectToAnyExtension(["a", "b"], { onMessage() {}, onDisconnect: (r) => drops.push(r) });
@@ -218,7 +218,7 @@ describe("connectToAnyExtension", () => {
   });
 
   test("the id that answered last time is tried first", async () => {
-    const { connectToAnyExtension } = await import("../espn-draft/extension");
+    const { connectToAnyExtension } = await import("@cv/core/lib/espn-draft/extension");
     let rt = stubInstalled(new Set(["dev-id"]));
     connectToAnyExtension(["store-id", "dev-id"], { onMessage() {}, onDisconnect() {} });
     rt.settle();

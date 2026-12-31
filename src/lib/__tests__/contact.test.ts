@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { askForDimeLink, CONTACT_EMAIL } from "@/lib/contact";
+import { askForDimeLink, CONTACT_EMAIL } from "@cv/core/lib/contact";
 
 const read = (link: string) => {
   const url = new URL(link);

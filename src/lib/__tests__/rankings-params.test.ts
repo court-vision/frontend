@@ -3,7 +3,7 @@ import {
   normalizeParams,
   paramsKey,
   toApiQuery,
-} from "../rankings-params";
+} from "@cv/core/lib/rankings-params";
 
 describe("rankings scope", () => {
   test("defaults to global, and anything unrecognised is global", () => {

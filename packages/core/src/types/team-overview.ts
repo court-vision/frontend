@@ -1,0 +1,19 @@
+/**
+ * Every team in the account in one read (`GET /teams/overview`): shims over the
+ * generated OpenAPI schemas (`bun run generate:api`). The Home desk's whole model.
+ */
+import type { components } from "@cv/core/types/generated/api";
+
+type S = components["schemas"];
+
+export type TeamsOverviewData = S["TeamsOverviewData"];
+export type TeamOverview = S["TeamOverview"];
+export type TeamState = TeamOverview["state"];
+export type OverviewItem = S["OverviewItem"];
+export type CoveredBy = NonNullable<OverviewItem["covered_by"]>;
+export type OverviewAutomation = S["OverviewAutomation"];
+export type AutomationLevel = OverviewAutomation["lineup"];
+export type OverviewSeat = S["OverviewSeat"];
+export type SeatMark = OverviewSeat["mark"];
+export type OverviewDay = S["OverviewDay"];
+export type OverviewNext = S["OverviewNext"];

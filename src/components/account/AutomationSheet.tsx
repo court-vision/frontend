@@ -1,6 +1,6 @@
 "use client";
 
-import type { AccountModel } from "./model";
+import type { AccountModel } from "@cv/core/desks/account/model";
 import { TeamAutomations } from "./TeamAutomations";
 import s from "./account.module.css";
 

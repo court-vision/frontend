@@ -17,8 +17,8 @@ import {
   spreadLabels,
   xTickIndexes,
   type Plot,
-} from "@/lib/ai-chart";
-import type { AiChart, AiPlace, AiTable } from "@/types/ai";
+} from "@cv/core/lib/ai-chart";
+import type { AiChart, AiPlace, AiTable } from "@cv/core/types/ai";
 import dk from "@/components/desk/desk.module.css";
 import s from "./ai.module.css";
 

@@ -3,7 +3,7 @@
 import { X, Columns3, Pin } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { TeamLogo } from "@/components/desk/TeamLogo";
-import { sameFocus, shortName, type Focus } from "@/lib/scout";
+import { sameFocus, shortName, type Focus } from "@cv/core/lib/scout";
 import dk from "@/components/desk/desk.module.css";
 import s from "./scout.module.css";
 

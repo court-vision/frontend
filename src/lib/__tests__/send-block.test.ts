@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { WRITE_BLOCKED_COPY, type WriteBlockedReason } from "@/types/lineup-editor";
-import { GUEST_BLOCK, isReadOnly, sendBlock } from "../send-block";
+import { WRITE_BLOCKED_COPY, type WriteBlockedReason } from "@cv/core/types/lineup-editor";
+import { GUEST_BLOCK, isReadOnly, sendBlock } from "@cv/core/lib/send-block";
 
 describe("why nothing staged can be sent", () => {
   test("a guest is told what an account is for, with the way to one", () => {

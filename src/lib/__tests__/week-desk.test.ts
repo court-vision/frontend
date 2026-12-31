@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { addCopy, laneNote, moveOnto, movesBySlot, movesLeft, openGrid, rowOf, spotsOf, weekRoster, withTrade, yourPlayers } from "../week-desk";
-import type { DailyAction } from "@/types/daily-actions";
-import type { LineupState } from "@/types/lineup-editor";
-import type { StreamerPlayer } from "@/types/streamer";
-import type { DeskSource, DeskTrayDay, DeskView, GridCell, LaneCell, MoveTarget, SourcePlayer, WeekDay } from "@/types/week-desk";
+import { addCopy, laneNote, moveOnto, movesBySlot, movesLeft, openGrid, rowOf, spotsOf, weekRoster, withTrade, yourPlayers } from "@cv/core/lib/week-desk";
+import type { DailyAction } from "@cv/core/types/daily-actions";
+import type { LineupState } from "@cv/core/types/lineup-editor";
+import type { StreamerPlayer } from "@cv/core/types/streamer";
+import type { DeskSource, DeskTrayDay, DeskView, GridCell, LaneCell, MoveTarget, SourcePlayer, WeekDay } from "@cv/core/types/week-desk";
 
 const C = 4, UT = 11, BE = 12, IR = 13;
 const player = (id: number, name: string, over: Partial<SourcePlayer> = {}) => ({ id, name, ...over }) as SourcePlayer;

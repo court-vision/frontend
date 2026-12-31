@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { appSignInAsked, appSignInPath } from "../app-sign-in";
+import { appSignInAsked, appSignInPath } from "@cv/core/lib/app-sign-in";
 
 const challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 

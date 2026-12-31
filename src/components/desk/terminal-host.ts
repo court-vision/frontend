@@ -9,14 +9,14 @@
  */
 
 import type { QueryClient } from "@tanstack/react-query";
-import { aiKeys, aiMessage, aiTurnUrl } from "@/hooks/useAi";
-import { lineupKeys } from "@/hooks/useLineupEditor";
-import { matchupKeys } from "@/hooks/useMatchup";
-import { readPlayerStats } from "@/hooks/usePlayer";
-import { invalidateProtected, protectionKeys } from "@/hooks/useRosterProtections";
-import { invalidateRoster, pickupKeys } from "@/hooks/useScheduledPickups";
-import { teamDeskKeys } from "@/hooks/useTeamDesk";
-import { overviewKeys } from "@/hooks/useTeamsOverview";
+import { aiKeys, aiMessage, aiTurnUrl } from "@cv/core/hooks/useAi";
+import { lineupKeys } from "@cv/core/hooks/useLineupEditor";
+import { matchupKeys } from "@cv/core/hooks/useMatchup";
+import { readPlayerStats } from "@cv/core/hooks/usePlayer";
+import { invalidateProtected, protectionKeys } from "@cv/core/hooks/useRosterProtections";
+import { invalidateRoster, pickupKeys } from "@cv/core/hooks/useScheduledPickups";
+import { teamDeskKeys } from "@cv/core/hooks/useTeamDesk";
+import { overviewKeys } from "@cv/core/hooks/useTeamsOverview";
 import {
   createConversation,
   deleteTerminalPlan,
@@ -34,20 +34,20 @@ import {
   postTerminalPlan,
   postTerminalSend,
   searchPlayers,
-} from "@/lib/generated/calls";
-import { toApiError, userMessage } from "@/lib/api-error";
-import { StreamCut, streamTurn } from "@/lib/ai-stream";
-import { catchUp, catchUpDelays } from "@/lib/catch-up-reads";
-import { ofOpenSports } from "@/lib/home";
-import type { GetTokenFn } from "@/lib/http";
-import { viewerZone } from "@/lib/local-time";
-import { getTodayDate } from "@/lib/nba-date";
+} from "@cv/core/lib/generated/calls";
+import { toApiError, userMessage } from "@cv/core/lib/api-error";
+import { StreamCut, streamTurn } from "@cv/core/lib/ai-stream";
+import { catchUp, catchUpDelays } from "@cv/core/lib/catch-up-reads";
+import { ofOpenSports } from "@cv/core/lib/home";
+import type { GetTokenFn } from "@cv/core/lib/http";
+import { viewerZone } from "@cv/core/lib/local-time";
+import { getTodayDate } from "@cv/core/lib/nba-date";
 import { followPlays, type Followed } from "@/lib/terminal-plays";
 import { readTerminal, terminalAsk } from "@/lib/terminal-reads";
-import { LIVE_WIRE_URL, browserStream, canStream, followVisibility } from "@/lib/wire-stream";
-import type { components, routes } from "@/types/generated/api";
-import type { SampleSent } from "@/types/week-desk";
-import { WEEK_DESK } from "./routes";
+import { LIVE_WIRE_URL, browserStream, canStream, followVisibility } from "@cv/core/lib/wire-stream";
+import type { components, routes } from "@cv/core/types/generated/api";
+import type { SampleSent } from "@cv/core/types/week-desk";
+import { WEEK_DESK } from "@cv/core/desks/desk/routes";
 import { currentPage, terminalDropped, useTerminal, type PageContext } from "./useTerminal";
 
 /** What the host reads from the page it is on: set by the pane on each render. */
@@ -255,7 +255,7 @@ const pause = (ms: unknown) => new Promise((done) => setTimeout(done, Math.max(0
 
 /** The demo's sends so far: its server works the sample week out after them. Lazy: only the demo carries its week. */
 async function demoSent(): Promise<SampleSent[]> {
-  const { useDemoWeek } = await import("@/components/week/useDemoWeek");
+  const { useDemoWeek } = await import("@cv/core/desks/week/useDemoWeek");
   return useDemoWeek.getState().sent;
 }
 
@@ -357,7 +357,7 @@ async function send(a: Record<string, unknown>, deps: HostDeps): Promise<Sent> {
   const t0 = performance.now();
   const took = () => Math.round(performance.now() - t0);
   if (kept.sample) {
-    const { demoSendPlanned } = await import("@/components/week/useDemoWeek");
+    const { demoSendPlanned } = await import("@cv/core/desks/week/useDemoWeek");
     try {
       // The sample may have moved since (the Week desk's demo): what is sent is what was printed, or nothing.
       const again = await planSample(kept.sample.asked).catch(() => null);

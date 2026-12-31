@@ -5,10 +5,10 @@ import { useAuth, useClerk, useUser } from "@clerk/nextjs";
 import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { create } from "zustand";
-import { useAiCheckinsQuery, useAiUsageQuery, useSetAiAutopilot, useSetAiFeatures } from "@/hooks/useAi";
-import { useConnectEspnMutation, useConnectionsQuery, useDeleteConnectionMutation, useEspnAccountTeamsQuery, useVerifyConnectionMutation } from "@/hooks/useConnections";
-import { appKeys, useAppPhonesQuery, useRevokeAppPhone } from "@/hooks/useAppSignIn";
-import { cvKeys, useCvTerminalsQuery, useRevokeCvTerminal } from "@/hooks/useCv";
+import { useAiCheckinsQuery, useAiUsageQuery, useSetAiAutopilot, useSetAiFeatures } from "@cv/core/hooks/useAi";
+import { useConnectEspnMutation, useConnectionsQuery, useDeleteConnectionMutation, useEspnAccountTeamsQuery, useVerifyConnectionMutation } from "@cv/core/hooks/useConnections";
+import { appKeys, useAppPhonesQuery, useRevokeAppPhone } from "@cv/core/hooks/useAppSignIn";
+import { cvKeys, useCvTerminalsQuery, useRevokeCvTerminal } from "@cv/core/hooks/useCv";
 import {
   notificationKeys,
   useBrowserPushQuery,
@@ -17,10 +17,10 @@ import {
   usePushStateQuery,
   useTeamNotificationPreferencesQuery,
   useUpsertTeamPreferenceMutation,
-} from "@/hooks/useNotificationPreferences";
-import { useSeason } from "@/hooks/useSeason";
-import { teamsKeys, useAddTeamMutation, useDeleteTeamMutation, useSyncTeamLeagueMutation, useTeamLeagueQuery, useTeamsQuery, useUpdateTeamMutation } from "@/hooks/useTeams";
-import { useYahooLeagues, useYahooTeams } from "@/hooks/useYahoo";
+} from "@cv/core/hooks/useNotificationPreferences";
+import { useSeason } from "@cv/core/hooks/useSeason";
+import { teamsKeys, useAddTeamMutation, useDeleteTeamMutation, useSyncTeamLeagueMutation, useTeamLeagueQuery, useTeamsQuery, useUpdateTeamMutation } from "@cv/core/hooks/useTeams";
+import { useYahooLeagues, useYahooTeams } from "@cv/core/hooks/useYahoo";
 import {
   addPushDevice,
   getPreferences,
@@ -29,14 +29,14 @@ import {
   testPush,
   updatePreferences,
   yahooAuthorize,
-} from "@/lib/generated/calls";
-import { ApiError, userMessage } from "@/lib/api-error";
-import { unwrapWithMessage } from "@/lib/http";
-import { scoringLabel } from "@/lib/category-format";
-import { seasonLabel } from "@/lib/account";
-import { autopilotLive } from "@/lib/ai-autonomy";
-import { withPick } from "@/lib/alert-channels";
-import { browserEnv, deviceLabel, pushSupport, subscribeBrowser, unsubscribeBrowser, type BrowserPush } from "@/lib/push";
+} from "@cv/core/lib/generated/calls";
+import { ApiError, userMessage } from "@cv/core/lib/api-error";
+import { unwrapWithMessage } from "@cv/core/lib/http";
+import { scoringLabel } from "@cv/core/lib/category-format";
+import { seasonLabel } from "@cv/core/lib/account";
+import { autopilotLive } from "@cv/core/lib/ai-autonomy";
+import { withPick } from "@cv/core/lib/alert-channels";
+import { browserEnv, deviceLabel, pushSupport, subscribeBrowser, unsubscribeBrowser, type BrowserPush } from "@cv/core/platform/device-push";
 import {
   DEMO_ACCOUNT_TEAMS,
   DEMO_CAPS,
@@ -60,17 +60,17 @@ import {
   idleDemoDime,
   demoLeagueDetail,
   type DemoDime,
-} from "@/lib/account-demo";
-import { sportOf } from "@/lib/sports";
-import { useUIStore } from "@/stores/useUIStore";
-import type { AiFeatures } from "@/types/ai";
-import type { EspnAccountTeam, ProviderConnection } from "@/types/connections";
-import type { AppPhone } from "@/types/app-sign-in";
-import type { CvTerminal } from "@/types/cv";
-import type { NotificationPreference, NotificationTeamPreference, PushDevice, PushState } from "@/types/notifications";
-import type { LeagueDetail, LeagueInfoRequest, TeamResponseData } from "@/types/team";
-import type { YahooLeague, YahooTeam } from "@/types/yahoo";
-import type { AccountModel, AddTeamModel, DimeState, Loaded, ModelStatus } from "./model";
+} from "@cv/core/lib/account-demo";
+import { sportOf } from "@cv/core/lib/sports";
+import { useUIStore } from "@cv/core/stores/useUIStore";
+import type { AiFeatures } from "@cv/core/types/ai";
+import type { EspnAccountTeam, ProviderConnection } from "@cv/core/types/connections";
+import type { AppPhone } from "@cv/core/types/app-sign-in";
+import type { CvTerminal } from "@cv/core/types/cv";
+import type { NotificationPreference, NotificationTeamPreference, PushDevice, PushState } from "@cv/core/types/notifications";
+import type { LeagueDetail, LeagueInfoRequest, TeamResponseData } from "@cv/core/types/team";
+import type { YahooLeague, YahooTeam } from "@cv/core/types/yahoo";
+import type { AccountModel, AddTeamModel, DimeState, Loaded, ModelStatus } from "@cv/core/desks/account/model";
 
 function loaded<T>(q: UseQueryResult<T | null>): Loaded<NonNullable<T>> {
   return {

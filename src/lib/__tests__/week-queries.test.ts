@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { lastUpdatedAt } from "@/hooks/useDataUpdatedAt";
-import { lineupKeys } from "@/hooks/useLineupEditor";
-import { matchupKeys } from "@/hooks/useMatchup";
-import { shareActions, shareLineup } from "@/lib/lineup-sharing";
-import type { DailyActionsData } from "@/types/daily-actions";
-import type { LineupState } from "@/types/lineup-editor";
+import { lastUpdatedAt } from "@cv/core/hooks/useDataUpdatedAt";
+import { lineupKeys } from "@cv/core/hooks/useLineupEditor";
+import { matchupKeys } from "@cv/core/hooks/useMatchup";
+import { shareActions, shareLineup } from "@cv/core/lib/lineup-sharing";
+import type { DailyActionsData } from "@cv/core/types/daily-actions";
+import type { LineupState } from "@cv/core/types/lineup-editor";
 import * as F from "./week-api-fixtures";
 
 let client: QueryClient;

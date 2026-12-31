@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { formatReportAge } from "../injury-report";
+import { formatReportAge } from "@cv/core/lib/injury-report";
 
 describe("formatReportAge", () => {
   test("reads the backend's age in days", () => {

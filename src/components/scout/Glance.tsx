@@ -3,14 +3,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { TeamLogo } from "@/components/desk/TeamLogo";
-import { usePlayerNewsQuery } from "@/hooks/usePlayerNews";
+import { usePlayerNewsQuery } from "@cv/core/hooks/usePlayerNews";
 import { usePhone } from "@/hooks/usePhone";
-import { useViewerZone } from "@/hooks/useViewerZone";
-import { kindLabel, newsAge, newsStories } from "@/lib/player-news";
-import { averageLine, dow, fmtDelta, fmtPct, fmtStat, gameFocus, monthDay, deltaSign, type Focus, type StatLine, type Window } from "@/lib/scout";
-import { MESH, dayAt, dayAtX, dayIndex, gameResult, gamesIn, meshParts, meshRange, moveSpan, nearerHandle, niceStep, rangeOf, spanDays, spanOf, startFor, type DateSpan, type Handle, type Span } from "@/lib/scout-glance";
-import type { ScheduleGame } from "@/types/games";
-import type { GameLog, PlayerStatusData, PointWeights } from "@/types/player";
+import { useViewerZone } from "@cv/core/hooks/useViewerZone";
+import { kindLabel, newsAge, newsStories } from "@cv/core/lib/player-news";
+import { averageLine, dow, fmtDelta, fmtPct, fmtStat, gameFocus, monthDay, deltaSign, type Focus, type StatLine, type Window } from "@cv/core/lib/scout";
+import { MESH, dayAt, dayAtX, dayIndex, gameResult, gamesIn, meshParts, meshRange, moveSpan, nearerHandle, niceStep, rangeOf, spanDays, spanOf, startFor, type DateSpan, type Handle, type Span } from "@cv/core/lib/scout-glance";
+import type { ScheduleGame } from "@cv/core/types/games";
+import type { GameLog, PlayerStatusData, PointWeights } from "@cv/core/types/player";
 import { StatusChip } from "./blocks";
 import g from "./glance.module.css";
 

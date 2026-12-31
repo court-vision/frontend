@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import { DeskDialog } from "@/components/desk/DeskDialog";
 import { Headshot } from "@/components/desk/Headshot";
 import dk from "@/components/desk/desk.module.css";
-import type { DraftBoardRow, DraftKeeper, DraftSession } from "@/types/draft";
+import type { DraftBoardRow, DraftKeeper, DraftSession } from "@cv/core/types/draft";
 import s from "./draft.module.css";
 
 // ---------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { getTodayDate } from "../nba-date";
+import { getTodayDate } from "@cv/core/lib/nba-date";
 
 describe("getTodayDate: the NBA game date flips at 6 AM ET", () => {
   test("after midnight ET it is still last night", () => {

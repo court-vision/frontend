@@ -3,7 +3,7 @@
  * the `terminal` call of features/terminal/src/shell/mod.rs) and the server lays the answer out; this
  * only picks the route: a team's, everyone's (no team), or in the demo the sample week's.
  */
-import type { SampleSent } from "@/types/week-desk";
+import type { SampleSent } from "@cv/core/types/week-desk";
 import {
   getTerminalFreeAgents,
   getTerminalGames,
@@ -17,8 +17,8 @@ import {
   getTerminalToday,
   getTerminalWhereis,
   postSampleTerminalRead,
-} from "./generated/calls";
-import type { GetTokenFn } from "./http";
+} from "@cv/core/lib/generated/calls";
+import type { GetTokenFn } from "@cv/core/lib/http";
 
 /** Every command the shell may ask for of a team, and the ones that need none. */
 const READS = {

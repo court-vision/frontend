@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { typedWindow, windowGames, windowLabel, type StatWindow } from "@/lib/statWindow";
+import { typedWindow, windowGames, windowLabel, type StatWindow } from "@cv/core/lib/statWindow";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
-import { useStatWindow } from "./useStatWindow";
+import { useStatWindow } from "@cv/core/desks/week/useStatWindow";
 
 const PRESETS: readonly StatWindow[] = ["season", "l5", "l10", "l15"];
 /** A number still being typed waits this long, so "12" doesn't stop at 1 on its way. */

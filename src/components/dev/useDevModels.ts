@@ -2,11 +2,11 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { useApiKeysQuery, useCreateApiKeyMutation, useRevokeApiKeyMutation } from "@/hooks/useApiKeys";
-import { useDeleteTablesMutation, useRunQueryMutation, useSaveTableMutation, useSavedTableQuery, useSavedTablesQuery, useSqlmateSchemaQuery } from "@/hooks/useDev";
-import { userMessage } from "@/lib/api-error";
-import { DEMO_KEYS, DEMO_SCHEMA, demoRawKey, demoRows, demoSavedTable, runDemoQuery } from "@/lib/dev-demo";
-import type { ApiKeyListItem, CreateApiKeyRequest } from "@/types/api-keys";
+import { useApiKeysQuery, useCreateApiKeyMutation, useRevokeApiKeyMutation } from "@cv/core/hooks/useApiKeys";
+import { useDeleteTablesMutation, useRunQueryMutation, useSaveTableMutation, useSavedTableQuery, useSavedTablesQuery, useSqlmateSchemaQuery } from "@cv/core/hooks/useDev";
+import { userMessage } from "@cv/core/lib/api-error";
+import { DEMO_KEYS, DEMO_SCHEMA, demoRawKey, demoRows, demoSavedTable, runDemoQuery } from "@cv/core/lib/dev-demo";
+import type { ApiKeyListItem, CreateApiKeyRequest } from "@cv/core/types/api-keys";
 import type { QueryRequest, QueryResponse, SchemaTable, UserTable } from "typestry/sqlmate";
 
 /** Everything the Keys view needs, from the API or from the demo. */

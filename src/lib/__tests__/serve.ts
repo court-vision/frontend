@@ -1,5 +1,5 @@
 import { spyOn } from "bun:test";
-import type { Route } from "../api";
+import type { Route } from "@cv/core/lib/api";
 
 /** What a call was asked with. */
 type Asked = { route: Route; path: string; body: unknown };

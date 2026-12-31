@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { lastGames, typedWindow, windowGames, windowLabel } from "../statWindow";
+import { lastGames, typedWindow, windowGames, windowLabel } from "@cv/core/lib/statWindow";
 
 describe("windowGames", () => {
   test("any last-N window the :window command accepts", () => {

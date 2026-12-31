@@ -6,7 +6,7 @@
  *
  * Every player, team and score here is sample data.
  */
-import type { LineupPlayer, LineupState } from "../../types/lineup-editor";
+import type { LineupPlayer, LineupState } from "@cv/core/types/lineup-editor";
 import type {
   CategoryComparison,
   DailyMatchupFuturePlayer,
@@ -17,7 +17,7 @@ import type {
   MatchupPlayer,
   PlayerLiveStats,
   WeeklyMatchupData,
-} from "../../types/matchup";
+} from "@cv/core/types/matchup";
 
 export const DATES = ["2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30", "2026-10-31", "2026-11-01"];
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];

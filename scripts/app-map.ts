@@ -31,7 +31,7 @@ import { appendFileSync, mkdtempSync, readdirSync, readFileSync, statSync, write
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Cookie, type Page, type Request, type Response as PageResponse } from "playwright";
-import { ALL_DESKS } from "@/components/desk/routes";
+import { ALL_DESKS } from "@cv/core/desks/desk/routes";
 import {
   controlsOf, fingerprint, fresh, INPUTS, parseSnapshot, parts, prune, render, searchable, structure, within,
   type AriaNode, type Control,
@@ -82,7 +82,7 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-const files = walk(join(ROOT, "src")).filter(sweptFile);
+const files = [...walk(join(ROOT, "src")), ...walk(join(ROOT, "packages/core/src"))].filter(sweptFile);
 const copyByFile = files.map((file) => ({ file, strings: copyOf(file, readFileSync(file, "utf8")) })).filter((c) => c.strings.length > 0);
 const isChrome = chromeTest(copyByFile.flatMap((c) => c.strings));
 /** The app's own words about the demo ("Reset demo", the demo badge): left out of the map, never clicked. */

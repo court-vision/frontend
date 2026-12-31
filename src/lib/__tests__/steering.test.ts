@@ -12,10 +12,10 @@ import {
   pinsByDay,
   rowHolds,
   steerHow,
-} from "../steering";
-import { shortDay } from "../ai-timeline";
-import type { AiHoldChange, AiLaneAction, AiProposalChip, AiSteerAction } from "@/types/ai";
-import type { TeamHold } from "@/types/team-hold";
+} from "@cv/core/lib/steering";
+import { shortDay } from "@cv/core/lib/ai-timeline";
+import type { AiHoldChange, AiLaneAction, AiProposalChip, AiSteerAction } from "@cv/core/types/ai";
+import type { TeamHold } from "@cv/core/types/team-hold";
 
 const EDWARDS = { espn_id: 4594268, nba_player_id: 1630162, name: "Anthony Edwards", team: "MIN" };
 

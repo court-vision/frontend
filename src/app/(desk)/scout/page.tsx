@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ScoutPage } from "@/components/scout/ScoutPage";
-import { focusFromSearch } from "@/lib/scout";
+import { focusFromSearch } from "@cv/core/lib/scout";
 
 export const metadata: Metadata = {
   title: "Scout",

@@ -1,11 +1,11 @@
 import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { userMessage } from "@/lib/api-error";
-import type { PlayerLine } from "@/types/player-lines";
-import type { StreamerPlayer } from "@/types/streamer";
-import type { TerminalData } from "./WeekPage";
-import type { MarketFailed } from "./useWeekDesk";
-import { useStatWindow } from "./useStatWindow";
+import { userMessage } from "@cv/core/lib/api-error";
+import type { PlayerLine } from "@cv/core/types/player-lines";
+import type { StreamerPlayer } from "@cv/core/types/streamer";
+import type { TerminalData } from "@/components/week/WeekPage";
+import type { MarketFailed } from "@cv/core/desks/week/useWeekDesk";
+import { useStatWindow } from "@cv/core/desks/week/useStatWindow";
 
 export interface MarketStats {
   /** By nba.com id; a player with no game that season has none. */

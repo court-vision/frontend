@@ -14,8 +14,8 @@ import {
   teamChannel,
   teamPick,
   withPick,
-} from "../alert-channels";
-import type { AlertChannels, NotificationTeamPreference } from "@/types/notifications";
+} from "@cv/core/lib/alert-channels";
+import type { AlertChannels, NotificationTeamPreference } from "@cv/core/types/notifications";
 
 const team = (channels: AlertChannels | null, has_override = true): Pick<NotificationTeamPreference, "channels" | "has_override"> => ({ channels, has_override });
 

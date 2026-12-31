@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
-import { overviewKeys } from "@/hooks/useTeamsOverview";
-import { teamsKeys } from "@/hooks/useTeams";
-import { useUIStore } from "@/stores/useUIStore";
-import { ApiError, GUEST_EXPIRED, GUEST_NEEDS_ACCOUNT, needsAccount, toApiError, userMessage } from "../api-error";
-import { listHolds } from "../generated/calls";
-import { beGuest, endGuest, forgetGuest, useGuest } from "../guest";
+import { overviewKeys } from "@cv/core/hooks/useTeamsOverview";
+import { teamsKeys } from "@cv/core/hooks/useTeams";
+import { useUIStore } from "@cv/core/stores/useUIStore";
+import { ApiError, GUEST_EXPIRED, GUEST_NEEDS_ACCOUNT, needsAccount, toApiError, userMessage } from "@cv/core/lib/api-error";
+import { listHolds } from "@cv/core/lib/generated/calls";
+import { beGuest, endGuest, forgetGuest, useGuest } from "@cv/core/lib/guest";
 
 const GUEST = { token: "cvg_test", teamId: 41 };
 let client: QueryClient;

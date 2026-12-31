@@ -7,7 +7,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink } from "@/components/desk/PlayerLink";
-import { AI_DESK } from "@/components/desk/routes";
+import { AI_DESK } from "@cv/core/desks/desk/routes";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import dk from "@/components/desk/desk.module.css";
 import {
@@ -31,14 +31,14 @@ import {
   sortStandings,
   standingsMode,
   type PickColumn,
-} from "@/lib/draft-recap";
-import { useDimeDraftQuery } from "@/hooks/useDimeDraft";
+} from "@cv/core/lib/draft-recap";
+import { useDimeDraftQuery } from "@cv/core/hooks/useDimeDraft";
 import { usePhone } from "@/hooks/usePhone";
-import { failedLine, noteLabel, notePreview } from "@/lib/draft-dime";
-import type { DimeDraftNote, DraftRecapResult, PickSortKey, RecapPick, RecapSeat, SortDirection } from "@/types/draft";
-import { num, shortName, signed } from "./format";
+import { failedLine, noteLabel, notePreview } from "@cv/core/lib/draft-dime";
+import type { DimeDraftNote, DraftRecapResult, PickSortKey, RecapPick, RecapSeat, SortDirection } from "@cv/core/types/draft";
+import { num, shortName, signed } from "@cv/core/desks/draft/format";
 import { roomFacts, roomTitle } from "./RoomView";
-import { recapExit, type RecapModel } from "./model";
+import { recapExit, type RecapModel } from "@cv/core/desks/draft/model";
 import s from "./draft.module.css";
 
 const PICK_WIDTH: Partial<Record<PickSortKey, string>> = {

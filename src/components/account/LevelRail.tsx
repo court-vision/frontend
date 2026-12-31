@@ -2,8 +2,8 @@
 
 import { toast } from "sonner";
 import { SegRail } from "@/components/desk/SegRail";
-import { LEVEL_HELP, LEVEL_LABEL } from "@/lib/ai-autonomy";
-import type { AiLevel, AiLevelOption } from "@/types/ai";
+import { LEVEL_HELP, LEVEL_LABEL } from "@cv/core/lib/ai-autonomy";
+import type { AiLevel, AiLevelOption } from "@cv/core/types/ai";
 import dk from "@/components/desk/desk.module.css";
 
 /**

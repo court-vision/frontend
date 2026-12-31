@@ -2,11 +2,11 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { PlayKind } from "@/lib/game-plays";
-import type { LiveSort } from "@/lib/live-rankings";
-import { focusKey, sameFocus, type Focus, type Lens, type PoolSort, type PosFilter, type Window } from "@/lib/scout";
-import type { RankingsScope, RankingsWindow } from "@/types/rankings";
-import type { ScoringFormat } from "@/types/scoring";
+import type { PlayKind } from "@cv/core/lib/game-plays";
+import type { LiveSort } from "@cv/core/lib/live-rankings";
+import { focusKey, sameFocus, type Focus, type Lens, type PoolSort, type PosFilter, type Window } from "@cv/core/lib/scout";
+import type { RankingsScope, RankingsWindow } from "@cv/core/types/rankings";
+import type { ScoringFormat } from "@cv/core/types/scoring";
 
 export const MAX_PINNED = 8;
 const MAX_RECENT = 10;

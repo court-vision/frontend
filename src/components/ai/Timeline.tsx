@@ -6,13 +6,13 @@ import { Check, ChevronLeft, ChevronRight, Loader2, Maximize2, MessageSquare, Mi
 import { toast } from "sonner";
 import { SegRail } from "@/components/desk/SegRail";
 import type { DeskTeam } from "@/components/desk/TeamSwitch";
-import { monthDay } from "@/components/week/format";
-import { aiMessage, useAiDecisionVerdict, useAiNotesQuery, useAiTimelineQuery, useRunAiCheckin } from "@/hooks/useAi";
-import { useNow } from "@/hooks/useNow";
-import { useViewerZone } from "@/hooks/useViewerZone";
-import { actionLine } from "@/lib/ai-autonomy";
-import { AREA_LABEL, eventsShown, KIND_LABEL } from "@/lib/ai-checkins";
-import { PANE_LABEL, type AiPaneView } from "@/lib/ai-desk";
+import { monthDay } from "@cv/core/desks/week/format";
+import { aiMessage, useAiDecisionVerdict, useAiNotesQuery, useAiTimelineQuery, useRunAiCheckin } from "@cv/core/hooks/useAi";
+import { useNow } from "@cv/core/hooks/useNow";
+import { useViewerZone } from "@cv/core/hooks/useViewerZone";
+import { actionLine } from "@cv/core/lib/ai-autonomy";
+import { AREA_LABEL, eventsShown, KIND_LABEL } from "@cv/core/lib/ai-checkins";
+import { PANE_LABEL, type AiPaneView } from "@cv/core/lib/ai-desk";
 import {
   askClosedLine,
   callResult,
@@ -25,11 +25,11 @@ import {
   stateLine,
   timelineRows,
   unsentLine,
-} from "@/lib/ai-timeline";
-import { WINDOW_LABELS, kindLabel } from "@/lib/dime";
-import { localClock, localizeProseClocks } from "@/lib/local-time";
-import { addDays } from "@/lib/calendar-day";
-import type { AiAsk, AiCheckinKind, AiCheckinSlot, AiNote, AiTimelineCall, AiTimelineCheckin, AiVerdict } from "@/types/ai";
+} from "@cv/core/lib/ai-timeline";
+import { WINDOW_LABELS, kindLabel } from "@cv/core/lib/dime";
+import { localClock, localizeProseClocks } from "@cv/core/lib/local-time";
+import { addDays } from "@cv/core/lib/calendar-day";
+import type { AiAsk, AiCheckinKind, AiCheckinSlot, AiNote, AiTimelineCall, AiTimelineCheckin, AiVerdict } from "@cv/core/types/ai";
 import { ASK_SPEND, AskActions, AskStateChip } from "./Asks";
 import { DimeMemory } from "./DimeNotes";
 import { MoveResults } from "./MoveLedger";

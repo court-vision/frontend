@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import type { LiveSheet, LiveSheetGame, LiveSheetLine } from "typestry/data-platform";
-import { gamesKeys } from "@/hooks/useGames";
-import { matchupKeys } from "@/hooks/useMatchup";
+import { gamesKeys } from "@cv/core/hooks/useGames";
+import { matchupKeys } from "@cv/core/hooks/useMatchup";
 import {
   LEADERS_KEY,
   LIVE_MATCHUPS_KEY,
@@ -15,11 +15,11 @@ import {
   slateKey,
   type LeadersData,
   type WireDeps,
-} from "../live-wire";
-import { WIRE_GRACE, WIRE_RETRY } from "../wire-stream";
-import { FakeSource } from "../../__fixtures__/fakeSource";
-import type { GamesOnDateData } from "@/types/games";
-import type { LiveMatchupData } from "@/types/matchup";
+} from "@cv/core/lib/live-wire";
+import { WIRE_GRACE, WIRE_RETRY } from "@cv/core/lib/wire-stream";
+import { FakeSource } from "@cv/core/__fixtures__/fakeSource";
+import type { GamesOnDateData } from "@cv/core/types/games";
+import type { LiveMatchupData } from "@cv/core/types/matchup";
 
 const DATE = "2026-12-11";
 const SPURS = "0022600400";

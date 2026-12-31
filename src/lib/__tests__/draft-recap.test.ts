@@ -20,13 +20,13 @@ import {
   sortSeats,
   sortStandings,
   standingsMode,
-} from "../draft-recap";
+} from "@cv/core/lib/draft-recap";
 import type {
   RecapMeta,
   RecapPick,
   RecapSeat,
   RecapStanding,
-} from "../../types/draft";
+} from "@cv/core/types/draft";
 
 // Factories list every wire field, so a schema change trips here before it
 // reaches a component.

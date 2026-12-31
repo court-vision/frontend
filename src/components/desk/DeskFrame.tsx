@@ -6,7 +6,7 @@ import { AlertTriangle, CheckCircle2, Info, Loader2, XCircle } from "lucide-reac
 import { Snowfall } from "./Christmas";
 import { LeafFall } from "./FallLeaves";
 import { Tooltip } from "./Tooltip";
-import { themeChristmas, themeLeaves } from "./themes";
+import { themeChristmas, themeLeaves } from "@cv/core/desks/desk/themes";
 import { useDeskScheme, useDeskTheme } from "./useDeskTheme";
 import dk from "./desk.module.css";
 

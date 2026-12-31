@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { readEspnLink } from "../espn-link";
-import { openSports } from "../sports";
+import { readEspnLink } from "@cv/core/lib/espn-link";
+import { openSports } from "@cv/core/lib/sports";
 
 describe("readEspnLink", () => {
   test("a team's page names the league and the team", () => {

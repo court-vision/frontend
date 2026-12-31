@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import { DEFAULT_DARK, DEFAULT_LIGHT, isDeskTheme, themePair, themeScheme, type DeskScheme, type DeskThemeId } from "./themes";
+import { DEFAULT_DARK, DEFAULT_LIGHT, isDeskTheme, themePair, themeScheme, type DeskScheme, type DeskThemeId } from "@cv/core/desks/desk/themes";
 
 interface DeskThemeStore {
   theme: DeskThemeId;

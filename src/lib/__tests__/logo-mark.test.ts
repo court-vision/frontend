@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
 import { MARK_BOX_LIST, NEUTRAL_MARK, markLayout, markSvg } from "@/components/brand/mark";
-import { DESK_THEMES } from "@/components/desk/themes";
+import { DESK_THEMES } from "@cv/core/desks/desk/themes";
 
 describe("the scoreboard mark", () => {
   test("lights CV in 5 by 7 bulbs, each letter in a full grid of its own box", () => {

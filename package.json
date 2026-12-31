@@ -29,11 +29,12 @@
     "lucide-react": "^0.562.0",
     "motion": "^14.0.0",
     "next": "^16.4.6",
-    "react": "^19.2.3",
-    "react-dom": "^19.2.3",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
     "sonner": "^2.0.7",
     "zod": "^4.3.5",
-    "zustand": "^4.5.7"
+    "zustand": "^4.5.7",
+    "@cv/core": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "^1.4.0",
@@ -52,5 +53,8 @@
   },
   "trustedDependencies": [
     "@sentry/cli"
+  ],
+  "workspaces": [
+    "packages/*"
   ]
 }

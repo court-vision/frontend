@@ -4,10 +4,10 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, ChevronRight, MessagesSquare } from "lucide-react";
 import dk from "@/components/desk/desk.module.css";
-import { ACCOUNT } from "@/components/desk/routes";
+import { ACCOUNT } from "@cv/core/desks/desk/routes";
 import { Credit } from "@/components/desk/Credit";
-import { SportProvider, useSport } from "@/components/desk/useSport";
-import { pts, signed } from "@/components/week/format";
+import { SportProvider, useSport } from "@cv/core/desks/desk/useSport";
+import { pts, signed } from "@cv/core/desks/week/format";
 import {
   STATE_WORD,
   chanceText,
@@ -34,12 +34,12 @@ import {
   type Tape,
   type Tier,
   type TierCount,
-} from "@/lib/home";
-import { ordinal } from "@/lib/draft-recap";
-import { diffWords, moveDiff, type MoveDiff, type MoveGame } from "@/lib/home-moves";
-import { localClock, localClockAhead, localizeEtClocks, localizeProseClocks, localWeekdayTime } from "@/lib/local-time";
-import { sportOf, type SportWords } from "@/lib/sports";
-import type { TeamOverview, TeamsOverviewData } from "@/types/team-overview";
+} from "@cv/core/lib/home";
+import { ordinal } from "@cv/core/lib/draft-recap";
+import { diffWords, moveDiff, type MoveDiff, type MoveGame } from "@cv/core/lib/home-moves";
+import { localClock, localClockAhead, localizeEtClocks, localizeProseClocks, localWeekdayTime } from "@cv/core/lib/local-time";
+import { sportOf, type SportWords } from "@cv/core/lib/sports";
+import type { TeamOverview, TeamsOverviewData } from "@cv/core/types/team-overview";
 import { MoveRows } from "./MoveRows";
 import { DoorMarks, Parts, stageHint, type Doors } from "./TeamSide";
 import s from "./home.module.css";

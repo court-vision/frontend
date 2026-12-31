@@ -3,8 +3,8 @@
 import { useCallback, useMemo } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
-import { userMessage } from "@/lib/api-error";
-import { importFailure } from "@/lib/draft-import";
+import { userMessage } from "@cv/core/lib/api-error";
+import { importFailure } from "@cv/core/lib/draft-import";
 import {
   DemoRefusal,
   demoAdvance,
@@ -15,8 +15,8 @@ import {
   demoSlug,
   demoUndo,
   type DemoRoom,
-} from "@/lib/draft-demo";
-import { useEspnDraftSync } from "@/hooks/useEspnDraftSync";
+} from "@cv/core/lib/draft-demo";
+import { useEspnDraftSync } from "@cv/core/hooks/useEspnDraftSync";
 import {
   useCreateDraftSessionMutation,
   useDeleteDraftSessionMutation,
@@ -29,17 +29,17 @@ import {
   useMockAdvanceMutation,
   useUndoDraftPickMutation,
   useUpdateDraftSessionMutation,
-} from "@/hooks/useDrafts";
-import { useSelectedTeam } from "@/hooks/useSelectedTeam";
-import { useDraftRoomStore } from "@/stores/useDraftRoomStore";
-import { updateDraftSession } from "@/lib/generated/calls";
-import { notYet, sportOf } from "@/lib/sports";
+} from "@cv/core/hooks/useDrafts";
+import { useSelectedTeam } from "@cv/core/hooks/useSelectedTeam";
+import { useDraftRoomStore } from "@cv/core/stores/useDraftRoomStore";
+import { updateDraftSession } from "@cv/core/lib/generated/calls";
+import { notYet, sportOf } from "@cv/core/lib/sports";
 import { useQueryClient } from "@tanstack/react-query";
-import { draftKeys } from "@/hooks/useDrafts";
-import type { DraftSession, DraftSessionUpdate } from "@/types/draft";
+import { draftKeys } from "@cv/core/hooks/useDrafts";
+import type { DraftSession, DraftSessionUpdate } from "@cv/core/types/draft";
 import { useDemoDrafts, useDemoFixtures, useDemoReady } from "./useDemoDrafts";
-import type { LobbyModel, RecapModel, RoomModel, TeamChoice } from "./model";
-import { DRAFT_DESK } from "@/components/desk/routes";
+import type { LobbyModel, RecapModel, RoomModel, TeamChoice } from "@cv/core/desks/draft/model";
+import { DRAFT_DESK } from "@cv/core/desks/desk/routes";
 
 const liveHrefs = (id: number) => ({ lobby: DRAFT_DESK, room: `${DRAFT_DESK}/${id}`, recap: `${DRAFT_DESK}/${id}/recap` });
 const demoHrefs = (id: number) => ({

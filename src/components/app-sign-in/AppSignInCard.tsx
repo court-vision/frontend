@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
-import { ACCOUNT_DESK, HOME_DESK } from "@/components/desk/routes";
+import { ACCOUNT_DESK, HOME_DESK } from "@cv/core/desks/desk/routes";
 import dk from "@/components/desk/desk.module.css";
 // The card is the approve page's of `cv login`: the same yes, for another kind of device
 import s from "@/components/cv/cv.module.css";

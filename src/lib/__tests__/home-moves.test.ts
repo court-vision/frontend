@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { HOME_DEMO, HOME_DEMO_DATE, HOME_DEMO_SLATE } from "../home-demo";
-import { diffWords, flagOf, gameWords, gamesOf, moveDiff, rosterOf, rowEnd, rowFacts, slotChange, type MoveRow } from "../home-moves";
-import { SPORTS } from "../sports";
-import type { DailyAction } from "@/types/daily-actions";
-import type { TeamOverview } from "@/types/team-overview";
+import { HOME_DEMO, HOME_DEMO_DATE, HOME_DEMO_SLATE } from "@cv/core/lib/home-demo";
+import { diffWords, flagOf, gameWords, gamesOf, moveDiff, rosterOf, rowEnd, rowFacts, slotChange, type MoveRow } from "@cv/core/lib/home-moves";
+import { SPORTS } from "@cv/core/lib/sports";
+import type { DailyAction } from "@cv/core/types/daily-actions";
+import type { TeamOverview } from "@cv/core/types/team-overview";
 
 const ET = "America/New_York";
 const team = (id: number): TeamOverview => HOME_DEMO.teams.find((t) => t.team_id === id)!;

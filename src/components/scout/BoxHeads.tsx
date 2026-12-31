@@ -1,6 +1,6 @@
 "use client";
 
-import { BOX_HEADS, sortBy, sortSays, type BoxCol, type BoxSort } from "@/lib/box-sort";
+import { BOX_HEADS, sortBy, sortSays, type BoxCol, type BoxSort } from "@cv/core/lib/box-sort";
 import s from "./scout.module.css";
 
 /** A box score's column heads, each a button that sorts the table by it (again: the other way round). */

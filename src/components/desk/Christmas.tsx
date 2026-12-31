@@ -1,6 +1,6 @@
 "use client";
 
-import { themeChristmas } from "./themes";
+import { themeChristmas } from "@cv/core/desks/desk/themes";
 import { useDeskTheme } from "./useDeskTheme";
 import dk from "./desk.module.css";
 

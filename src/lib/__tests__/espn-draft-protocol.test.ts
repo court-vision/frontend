@@ -7,7 +7,7 @@ import {
   TapRecordSchema,
   type DraftFrame,
   type TapRecord,
-} from "../espn-draft/protocol";
+} from "@cv/core/lib/espn-draft/protocol";
 
 // The first ~24 base64 chars of a room-open INIT payload: league 35392660, team 5.
 const INIT_ROOMOPEN_PREFIX = "AAAAAQAAAAECHAyUAAAABQ";

@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { deskHref } from "@/components/desk/routes";
+import { deskHref } from "@cv/core/desks/desk/routes";
 import { viewsFor } from "@/components/week/Chrome";
-import type { StatLine } from "@/types/week-desk";
-import { statLabel } from "../category-format";
-import { demoSport } from "../demo-team";
-import { SPORT_TABLES, type SportKey } from "../generated/sports";
-import { isOpen, leagueTag, notYet, OPEN_SPORTS, openSports, SPORT_NAMES, sportOf, SPORTS, wordsOf } from "../sports";
-import { sayLine } from "../sports/nfl";
+import type { StatLine } from "@cv/core/types/week-desk";
+import { statLabel } from "@cv/core/lib/category-format";
+import { demoSport } from "@cv/core/lib/demo-team";
+import { SPORT_TABLES, type SportKey } from "@cv/core/lib/generated/sports";
+import { isOpen, leagueTag, notYet, OPEN_SPORTS, openSports, SPORT_NAMES, sportOf, SPORTS, wordsOf } from "@cv/core/lib/sports";
+import { sayLine } from "@cv/core/lib/sports/nfl";
 
 const { nba, nfl } = SPORTS;
 const line = (stats: Record<string, number>): StatLine => ({ stats }) as unknown as StatLine;

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LIGHT, DESK_THEMES, type DeskThemeId } from "@/components/desk/themes";
+import { DEFAULT_LIGHT, DESK_THEMES, type DeskThemeId } from "@cv/core/desks/desk/themes";
 import { LANDING_DESKS, LANDING_SHOT_SIZE, LANDING_SHOT_THEMES, landingShot } from "../landing";
 
 const PUBLIC = join(import.meta.dir, "..", "..", "..", "public");

@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Copy } from "lucide-react";
-import { localStamp } from "@/lib/local-time";
-import type { Method, TreeNode } from "@/lib/openapi";
+import { localStamp } from "@cv/core/lib/local-time";
+import type { Method, TreeNode } from "@cv/core/lib/openapi";
 import dk from "@/components/desk/desk.module.css";
 import s from "./dev.module.css";
 

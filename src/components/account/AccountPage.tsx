@@ -6,10 +6,10 @@ import { usePathname } from "next/navigation";
 import { LayoutList } from "lucide-react";
 import { toast } from "sonner";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
-import { deskHref } from "@/components/desk/routes";
+import { deskHref } from "@cv/core/desks/desk/routes";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
-import { autopilotLive, prefsTable, tableLine } from "@/lib/ai-autonomy";
-import { accountChannel, alertKinds, alertsGlance, channelsLine } from "@/lib/alert-channels";
+import { autopilotLive, prefsTable, tableLine } from "@cv/core/lib/ai-autonomy";
+import { accountChannel, alertKinds, alertsGlance, channelsLine } from "@cv/core/lib/alert-channels";
 import {
   NOTIFICATION_FIELDS,
   effectivePrefs,
@@ -25,9 +25,9 @@ import {
   type AccountFocus,
   type IssueTarget,
   type YahooReturn,
-} from "@/lib/account";
-import type { SportKey } from "@/lib/sports";
-import { yahooConnectErrorMessage } from "@/lib/yahoo-connect";
+} from "@cv/core/lib/account";
+import type { SportKey } from "@cv/core/lib/sports";
+import { yahooConnectErrorMessage } from "@cv/core/lib/yahoo-connect";
 import { AccountSheet } from "./AccountSheet";
 import { AddTeamTray, type AddStart } from "./AddTeamTray";
 import { AutomationSheet } from "./AutomationSheet";
@@ -36,7 +36,7 @@ import { Ledger, ledgerRows, type LedgerAction } from "./Ledger";
 import { NotificationsSheet } from "./NotificationsSheet";
 import { Overview } from "./Overview";
 import { TeamSheet } from "./TeamSheet";
-import type { AccountModel } from "./model";
+import type { AccountModel } from "@cv/core/desks/account/model";
 import { useDemoAccount, useLiveAccount } from "./useAccountModels";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";

@@ -1,0 +1,12 @@
+/**
+ * Protected players on a team (`/v1/internal/teams/{id}/protections`; the roster
+ * lock). A protected player is never dropped, or suggested as a drop, by Court
+ * Vision (the Week desk, scheduled pickups, stream lanes, Dime) until the user
+ * unprotects him. Protecting cancels what would drop him: the answer names what
+ * it cancelled, and what was already being sent. Shims over the generated schemas.
+ */
+import type { components } from "@cv/core/types/generated/api";
+
+type S = components["schemas"];
+
+export type RosterProtections = S["RosterProtectionsData"];

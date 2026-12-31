@@ -45,7 +45,7 @@ jobs:
         run: bun test src/lib
 
       - name: Typecheck against the API as the backend's main has it
-        # The app's own copy of the API's types (src/types/generated/api.ts) may be behind the
+        # The app's own copy of the API's types (packages/core/src/types/generated/api.ts) may be behind the
         # backend's, which is harmless, but not ahead: a page that reads something the API doesn't
         # serve fails here, or that calls a route by a name the backend has changed. Not on a pull request, whose backend half may not have merged yet.
         #
@@ -76,7 +76,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Say which messages the app uses
-        uses: court-vision/typestry/uses@3c8577fb8677cdf47c2d91f06f528e8372203232
+        uses: court-vision/typestry/uses@9649abf8f9e6e43913d54ad7376765740c81ea73
         with:
           reader: frontend
 
@@ -90,7 +90,7 @@ jobs:
 
     steps:
       - name: Tell the type registry
-        uses: court-vision/typestry/tell@3c8577fb8677cdf47c2d91f06f528e8372203232
+        uses: court-vision/typestry/tell@9649abf8f9e6e43913d54ad7376765740c81ea73
         with:
           reader: frontend
           key: ${{ secrets.TYPESTRY_DEPLOY_KEY }}
@@ -102,7 +102,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      # src/endpoints.tsx falls back to the PRODUCTION API when this is unset.
+      # packages/core/src/endpoints.ts falls back to the PRODUCTION API when this is unset.
       # Point it at a dead port, so nothing in the build can call it.
       NEXT_PUBLIC_API_BASE: "http://127.0.0.1:9"
       # pk_test publishable keys are public by design — repo variable, not a secret.

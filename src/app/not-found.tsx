@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Notice, noticeButton } from "@/components/desk/Notice";
-import { SCOUT_DESK } from "@/components/desk/routes";
+import { SCOUT_DESK } from "@cv/core/desks/desk/routes";
 
 export default function NotFound() {
   return (

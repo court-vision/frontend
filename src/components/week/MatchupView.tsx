@@ -6,12 +6,12 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
 import { Credit } from "@/components/desk/Credit";
-import { useGameTime, useSport } from "@/components/desk/useSport";
+import { useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import dk from "@/components/desk/desk.module.css";
-import { healthOf } from "@/lib/week-grid";
-import type { DeskSource, DuelDay, DuelRow, DuelView, Fighter, StatBar, WeekScorer, WeekSide, WeekSummary } from "@/types/week-desk";
-import type { StatColumn } from "@/lib/sports";
-import { oppShort, periodRange, pts } from "./format";
+import { healthOf } from "@cv/core/lib/week-grid";
+import type { DeskSource, DuelDay, DuelRow, DuelView, Fighter, StatBar, WeekScorer, WeekSide, WeekSummary } from "@cv/core/types/week-desk";
+import type { StatColumn } from "@cv/core/lib/sports";
+import { oppShort, periodRange, pts } from "@cv/core/desks/week/format";
 import s from "./week.module.css";
 
 const NAME = "minmax(190px, 1fr)";

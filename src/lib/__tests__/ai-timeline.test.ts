@@ -15,8 +15,8 @@ import {
   timelineVerdictOf,
   timelineWithVerdict,
   unsentLine,
-} from "../ai-timeline";
-import type { AiAsk, AiAutopilotTeam, AiNote, AiTimeline, AiTimelineCall, AiTimelineCheckin } from "@/types/ai";
+} from "@cv/core/lib/ai-timeline";
+import type { AiAsk, AiAutopilotTeam, AiNote, AiTimeline, AiTimelineCall, AiTimelineCheckin } from "@cv/core/types/ai";
 
 function checkin(over: Partial<AiTimelineCheckin> = {}): AiTimelineCheckin {
   return {

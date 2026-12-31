@@ -1,13 +1,13 @@
 "use client";
 
-import { useGamesOnDateQuery } from "@/hooks/useGames";
-import { useOwnershipTrendingQuery } from "@/hooks/useOwnershipTrending";
+import { useGamesOnDateQuery } from "@cv/core/hooks/useGames";
+import { useOwnershipTrendingQuery } from "@cv/core/hooks/useOwnershipTrending";
 import { Headshot } from "@/components/desk/Headshot";
 import { TeamLogo } from "@/components/desk/TeamLogo";
-import type { LiveBoard } from "@/lib/live-rankings";
-import { dayName, fmtDelta, gameState, shortName, type Focus } from "@/lib/scout";
-import type { LivePlayerData } from "@/types/live";
-import type { RankingsPlayer } from "@/types/rankings";
+import type { LiveBoard } from "@cv/core/lib/live-rankings";
+import { dayName, fmtDelta, gameState, shortName, type Focus } from "@cv/core/lib/scout";
+import type { LivePlayerData } from "@cv/core/types/live";
+import type { RankingsPlayer } from "@cv/core/types/rankings";
 import { Block, Skeleton } from "./blocks";
 import { LiveMovers } from "./LiveRankings";
 const TRENDING_PARAMS = { days: 7, limit: 50, sort_by: "change" as const, direction: "both" as const };

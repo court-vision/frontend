@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { demoSend, demoSendPlanned, useDemoWeek } from "@/components/week/useDemoWeek";
-import { DEMO_ROSTER, DEMO_STREAMERS, DEMO_TODAY, demoAssignment, demoRosterOn, demoTransact } from "@/lib/week-demo";
-import type { SampleSent } from "@/types/week-desk";
+import { demoSend, demoSendPlanned, useDemoWeek } from "@cv/core/desks/week/useDemoWeek";
+import { DEMO_ROSTER, DEMO_STREAMERS, DEMO_TODAY, demoAssignment, demoRosterOn, demoTransact } from "@cv/core/lib/week-demo";
+import type { SampleSent } from "@cv/core/types/week-desk";
 import { serve } from "./serve";
 
 const START = useDemoWeek.getState();

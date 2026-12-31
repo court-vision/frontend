@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Download, PanelRight, Play, Plus, Save, Trash2, X } from "lucide-react";
 import { DeskDialog } from "@/components/desk/DeskDialog";
-import { useViewerZone } from "@/hooks/useViewerZone";
+import { useViewerZone } from "@cv/core/hooks/useViewerZone";
 import { useDeskPortal } from "@/components/desk/DeskFrame";
 import {
   AGGREGATES,
@@ -44,7 +44,7 @@ import {
   type CanvasTable,
   type Operator,
   type Sort,
-} from "@/lib/sqlmate-query";
+} from "@cv/core/lib/sqlmate-query";
 import type { QueryRequest, QueryResponse, SchemaTable, Table, UserTable } from "typestry/sqlmate";
 import { Block, Code, Skeleton, stamp } from "./blocks";
 import type { QueryModel } from "./useDevModels";

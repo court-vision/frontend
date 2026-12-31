@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
 import { answer, type HostDeps } from "@/components/desk/terminal-host";
-import * as demoWeek from "@/components/week/useDemoWeek";
+import * as demoWeek from "@cv/core/desks/week/useDemoWeek";
 import { onTerminalDrop } from "@/components/desk/useTerminal";
-import { cancelCatchUp, catchUpPending } from "@/lib/catch-up-reads";
-import type { components } from "@/types/generated/api";
+import { cancelCatchUp, catchUpPending } from "@cv/core/lib/catch-up-reads";
+import type { components } from "@cv/core/types/generated/api";
 import { serve } from "./serve";
 
 type S = components["schemas"];

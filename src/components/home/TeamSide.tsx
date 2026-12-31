@@ -3,17 +3,17 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, MessagesSquare } from "lucide-react";
 import dk from "@/components/desk/desk.module.css";
-import { pts, shortName, signed } from "@/components/week/format";
-import { ordinal } from "@/lib/draft-recap";
-import { COVER_WORD, STATE_WORD, benchPlaying, nextWord, stageable, untilText, type CountPart, type Duel, type DuelCell, type LastCheckin } from "@/lib/home";
-import { ACTIVITY_DAYS_OPEN, activityDays, linesIn } from "@/lib/home-activity";
-import { diffWords, moveDiff, type MoveGame } from "@/lib/home-moves";
-import { localClock, localClockAhead, localDate, localizeProseClocks, localWeekdayTime } from "@/lib/local-time";
-import type { TeamActivityData } from "@/types/team-activity";
-import type { AutomationLevel, OverviewItem, TeamOverview } from "@/types/team-overview";
+import { pts, shortName, signed } from "@cv/core/desks/week/format";
+import { ordinal } from "@cv/core/lib/draft-recap";
+import { COVER_WORD, STATE_WORD, benchPlaying, nextWord, stageable, untilText, type CountPart, type Duel, type DuelCell, type LastCheckin } from "@cv/core/lib/home";
+import { ACTIVITY_DAYS_OPEN, activityDays, linesIn } from "@cv/core/lib/home-activity";
+import { diffWords, moveDiff, type MoveGame } from "@cv/core/lib/home-moves";
+import { localClock, localClockAhead, localDate, localizeProseClocks, localWeekdayTime } from "@cv/core/lib/local-time";
+import type { TeamActivityData } from "@cv/core/types/team-activity";
+import type { AutomationLevel, OverviewItem, TeamOverview } from "@cv/core/types/team-overview";
 import { Credit } from "@/components/desk/Credit";
 import { PlayerLink } from "@/components/desk/PlayerLink";
-import { useGameTime, useSport } from "@/components/desk/useSport";
+import { useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import { MoveRows } from "./MoveRows";
 import s from "./home.module.css";
 

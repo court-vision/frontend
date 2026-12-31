@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { sendAiComment } from "@/hooks/useAi";
-import { prose, spans } from "../ai-prose";
-import { SseParser, StreamCut, streamTurn, type AiStreamEvent } from "../ai-stream";
+import { sendAiComment } from "@cv/core/hooks/useAi";
+import { prose, spans } from "@cv/core/lib/ai-prose";
+import { SseParser, StreamCut, streamTurn, type AiStreamEvent } from "@cv/core/lib/ai-stream";
 
 describe("SseParser", () => {
   test("reads events split across chunks, in order", () => {
@@ -249,7 +249,7 @@ describe("drafts", () => {
   }
 
   test("one per conversation and user; blank removes it", async () => {
-    const { draftKey, loadDraft, saveDraft } = await import("../ai-drafts");
+    const { draftKey, loadDraft, saveDraft } = await import("@cv/core/lib/ai-drafts");
     fakeStorage();
     expect(draftKey(null, 3)).toBeNull();
     const a = draftKey("user_1", 3);
@@ -266,14 +266,14 @@ describe("drafts", () => {
   });
 
   test("keeps only the newest drafts", async () => {
-    const { draftKey, saveDraft } = await import("../ai-drafts");
+    const { draftKey, saveDraft } = await import("@cv/core/lib/ai-drafts");
     const store = fakeStorage();
     for (let i = 1; i <= 45; i++) saveDraft(draftKey("u", i), `draft ${i}`);
     expect(store.size).toBe(40);
   });
 
   test("blocked storage loses the draft, never the page", async () => {
-    const { draftKey, loadDraft, saveDraft } = await import("../ai-drafts");
+    const { draftKey, loadDraft, saveDraft } = await import("@cv/core/lib/ai-drafts");
     fakeStorage(true);
     expect(() => saveDraft(draftKey("u", 1), "x")).not.toThrow();
     // and says so, so whoever asked can keep the words another way

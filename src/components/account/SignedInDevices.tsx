@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { useNow } from "@/hooks/useNow";
-import { userMessage } from "@/lib/api-error";
-import { deviceSub } from "@/lib/cv";
-import type { SignedInDevice } from "@/types/cv";
-import type { Loaded } from "./model";
+import { useNow } from "@cv/core/hooks/useNow";
+import { userMessage } from "@cv/core/lib/api-error";
+import { deviceSub } from "@cv/core/lib/cv";
+import type { SignedInDevice } from "@cv/core/types/cv";
+import type { Loaded } from "@cv/core/desks/account/model";
 import { Block } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";

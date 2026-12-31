@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { rowButton, type RowButton } from "../daily-actions";
-import { afterSend, arrivalOf, broughtRow, leavesTrip, type BroughtMove } from "../week-trip";
-import { useWeekStage } from "@/stores/useWeekStage";
-import type { DailyAction, DailyActionKind } from "../../types/daily-actions";
+import { rowButton, type RowButton } from "@cv/core/lib/daily-actions";
+import { afterSend, arrivalOf, broughtRow, leavesTrip, type BroughtMove } from "@cv/core/lib/week-trip";
+import { useWeekStage } from "@cv/core/stores/useWeekStage";
+import type { DailyAction, DailyActionKind } from "@cv/core/types/daily-actions";
 
 const BE = 12, UT = 11;
 

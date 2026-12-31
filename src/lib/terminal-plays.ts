@@ -6,7 +6,7 @@
  * game_view.rs). The stream reconnects itself (wire-stream.ts).
  */
 import type { LiveSheet, PlaysChange } from "typestry/data-platform";
-import { WireStream, type StreamDeps } from "@/lib/wire-stream";
+import { WireStream, type StreamDeps } from "@cv/core/lib/wire-stream";
 
 /** The sheet's events: the whole of it, what changed of it, and a game that went final. */
 const SHEET_EVENTS = ["snapshot", "lines", "final"] as const;
