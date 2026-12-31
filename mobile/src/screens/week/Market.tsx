@@ -11,7 +11,7 @@ import { useWeekMarket, type MarketFailed } from "@cv/core/desks/week/useWeekDes
 import { oneDayTarget, type BreakoutRow, type MarketCol } from "@cv/core/lib/market";
 import { fmtStat } from "@cv/core/lib/scout";
 import { windowLabel } from "@cv/core/lib/statWindow";
-import { weekRoster, type Pick } from "@cv/core/lib/week-desk";
+import { pickAgain, weekRoster, type Pick } from "@cv/core/lib/week-desk";
 import type { DeskView, MarketRow, StripState, WeekDay, WeekMarketAsk } from "@cv/core/types/week-desk";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
 import { openPlayer } from "~/player";
@@ -396,7 +396,7 @@ function Opened({ fa, model, io, desk, target, cols, stats, replacing, onPick, o
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
                   accessibilityLabel={[o.drop == null ? "Add him into the open roster spot" : `Add him, drop ${name}`, facts, signed(gain)].filter(Boolean).join(", ")}
-                  onPress={() => onPick({ player: fa.player_id, drop: o.drop, from: on ? staged.from : null })}
+                  onPress={() => onPick(pickAgain({ player: fa.player_id, drop: o.drop }, staged))}
                   style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 9, minHeight: 46, borderBottomWidth: 1, borderColor: c.line, opacity: pressed ? 0.6 : 1 })}
                 >
                   <T size={15} face="medium" lines={1} style={{ flexShrink: 1 }}>{o.drop == null ? name : `Drop ${shortName(name)}`}</T>

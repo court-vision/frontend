@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { addCopy, laneNote, moveOnto, movesBySlot, movesLeft, openGrid, rowOf, spotsOf, weekRoster, withTrade, yourPlayers } from "@cv/core/lib/week-desk";
+import { addCopy, laneNote, moveOnto, movesBySlot, movesLeft, openGrid, pickAgain, rowOf, spotsOf, weekRoster, withTrade, yourPlayers } from "@cv/core/lib/week-desk";
 import { startLine, startNote } from "@cv/core/desks/week/tray";
 import type { DailyAction } from "@cv/core/types/daily-actions";
 import type { LineupState } from "@cv/core/types/lineup-editor";
@@ -189,6 +189,13 @@ describe("the add's card", () => {
     expect([startLine(shift), startNote(shift)]).toEqual(["Start him: the others shift to make room", null]);
     expect(startNote({ ...ticked.start!, bench: true })).toBeNull();
   });
+});
+
+test("the same free agent picked again, for another drop, keeps his day and his unticked box", () => {
+  const last = { player: 9, drop: 2, from: 3, bench: true, took: 2 };
+  expect(pickAgain({ player: 9, drop: 3 }, last)).toEqual({ player: 9, drop: 3, from: 3, bench: true });
+  expect(pickAgain({ player: 8, drop: 3 }, last)).toEqual({ player: 8, drop: 3, from: null });
+  expect(pickAgain({ player: 9, drop: null }, null)).toEqual({ player: 9, drop: null, from: null });
 });
 
 describe("a lane's day in words", () => {

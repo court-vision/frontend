@@ -165,6 +165,10 @@ export function movesLeft(board: LineupState, staged: Readonly<Staged>): LineupM
  */
 export type Pick = Omit<WeekAdd, "took" | "bench"> & { bench?: boolean };
 
+/** The same free agent picked again, with somebody else to drop, keeps his day and his box; a new one is made now. */
+export const pickAgain = (pick: Omit<Pick, "from">, last: WeekAdd | null): Pick =>
+  last?.player === pick.player ? { ...pick, from: last.from, bench: last.bench } : { ...pick, from: null };
+
 export const addOf = (pick: Pick): WeekAdd => ({ player: pick.player, drop: pick.drop, from: pick.from, bench: pick.bench ?? false, took: null });
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;

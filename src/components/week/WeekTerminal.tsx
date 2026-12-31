@@ -17,7 +17,7 @@ import type {
   WeekDay,
   WeekMarketAsk,
 } from "@cv/core/types/week-desk";
-import { addOf, moveOnto, movesOf, openGrid, rowOf, samePlace, spotsOf, weekRoster, withTrade, type Pick } from "@cv/core/lib/week-desk";
+import { addOf, moveOnto, movesOf, openGrid, pickAgain, rowOf, samePlace, spotsOf, weekRoster, withTrade, type Pick } from "@cv/core/lib/week-desk";
 import { nothingStaged, type DeskView } from "@cv/core/lib/week-desk-link";
 import type { WeekKind } from "@cv/core/lib/season-weeks";
 import { oneDayTarget } from "@cv/core/lib/market";
@@ -1312,11 +1312,10 @@ export function WeekTerminal({
         pinned={pinned}
         pinnedBlocked={answer?.tray.find((c) => c.add)?.add?.refusal ?? null}
         scheduled={scheduledFa}
-        // A pick keeps its day while it stays on the same free agent; a new one is made now.
-        onHover={(pick) => setHover(pick ? { ...pick, ...(pinned?.player === pick.player ? { from: pinned.from, bench: pinned.bench } : { from: null }) } : null)}
+        onHover={(pick) => setHover(pick ? pickAgain(pick, pinned) : null)}
         onPin={(pick) => {
           setHover(null);
-          void pin(pick ? { ...pick, from: pinned?.player === pick.player ? pinned.from : null } : null);
+          void pin(pick ? pickAgain(pick, pinned) : null);
         }}
         onClose={closeMarket}
         statsId={stats?.id ?? null}
