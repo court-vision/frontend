@@ -41,7 +41,10 @@ export function Staged({ model }: { model: WeekModel }) {
   if (view && view !== last) setLast(view);
 
   const ready = sendableDays(days);
-  const ask = askFirst(days.filter((d) => ready.includes(d.day)));
+  const going = days.filter((d) => ready.includes(d.day));
+  const ask = askFirst(going);
+  // The question is the last thing read before a pickup goes, so its box is there too: the list may never have been open
+  const start = going.find((d) => d.swap?.start)?.swap?.start;
   const blocked = model.readOnly ?? stagedBlock(desk.data, team?.id ?? null);
   const wrong = days.find((d) => d.error || d.problems.length);
   const close = () => setView(null);
@@ -103,7 +106,12 @@ export function Staged({ model }: { model: WeekModel }) {
           )
         }
       >
-        {last === "list" ? days.map((d, i) => <Day key={d.day} of={d} model={model} first={i === 0} />) : last === "ask" ? <T size={16} ink="text2" style={{ padding: 16, lineHeight: 23 }}>{ask?.say}</T> : null}
+        {last === "list" ? days.map((d, i) => <Day key={d.day} of={d} model={model} first={i === 0} />) : last === "ask" ? (
+          <View style={{ paddingVertical: 12, gap: 6 }}>
+            <T size={16} ink="text2" style={{ paddingHorizontal: 16, paddingVertical: 4, lineHeight: 23 }}>{ask?.say}</T>
+            {start ? <StartBox of={start} onChange={tray.startScheduled} /> : null}
+          </View>
+        ) : null}
       </Tray>
     </>
   );
