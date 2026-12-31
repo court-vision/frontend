@@ -1,45 +1,64 @@
-import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { ActivityIndicator, RefreshControl, ScrollView, View, useWindowDimensions } from "react-native";
+import { GestureDetector } from "react-native-gesture-handler";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ACCOUNT } from "@cv/core/desks/desk/routes";
-import { SportProvider, useSport } from "@cv/core/desks/desk/useSport";
+import { SportProvider } from "@cv/core/desks/desk/useSport";
+import { pts } from "@cv/core/desks/week/format";
 import { userMessage } from "@cv/core/lib/api-error";
 import { openGrid } from "@cv/core/lib/week-desk";
 import { toast } from "@cv/core/platform/toast";
+import type { WeekGrid } from "@cv/core/types/week-desk";
 import { openOnSite } from "~/site";
+import { Choose } from "~/ui/choose";
 import { Say } from "~/ui/page";
 import { useTheme } from "~/ui/theme";
-import { Pages, Strip, useDayTabs, type Tab } from "./Days";
-import { Head, type WeekView } from "./Head";
-import { LineupDay } from "./Lineup";
-import { Market } from "./Market";
-import { MatchupDay, MatchupWeek } from "./Matchup";
+import { MarketSheet, type Replacing } from "./Market";
+import { Matchup } from "./Matchup";
+import { Options } from "./Options";
+import { Roster } from "./Roster";
+import { STAGED_BAR, Staged, isStaged } from "./Staged";
+import { Theirs } from "./Theirs";
+import { Top, useDayWord } from "./Top";
 import type { WeekModel } from "./model";
+import { useScroller } from "./scroller";
+import { Band, PEEK, Pane, Panes, useSeam, useSeamPull, type BandTeam, type Seam } from "./seam";
 
-/** A team's week: the lineup of each day, the matchup and the market. Everything in it is the server's answer; moves are made on the website for now. */
+/** A team's week: its lineup of a day as a table, and over it the matchup and the opponent's lineup, each pulled in from the right. */
 export function WeekScreen({ model }: { model: WeekModel }) {
   const { c } = useTheme();
   const top = useSafeAreaInsets().top;
-  const [view, setView] = useState<WeekView>("lineup");
-  const picked = model.weeks?.picked ?? null;
   return (
     <SportProvider sport={model.sport}>
       <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: top }}>
-        <Body key={`${model.team?.id}-${picked?.period ?? "now"}`} model={model} view={view === "market" && !model.market ? "lineup" : view} onView={setView} />
+        <Body key={`${model.team?.id}-${model.weeks?.picked?.period ?? "now"}`} model={model} />
       </View>
     </SportProvider>
   );
 }
 
-function Body({ model, view, onView }: { model: WeekModel; view: WeekView; onView: (v: WeekView) => void }) {
+/** What each side has: so far, at the end of a finished week, or as it is expected of a later one. */
+function scoresOf({ kind, weeks, desk }: WeekModel, grid: WeekGrid | null): readonly [Omit<BandTeam, "name">, Omit<BandTeam, "name">] {
+  const none = { score: null };
+  if (!grid) return [none, none];
+  if (kind === "ahead") return [{ score: pts(grid.projected.you), soon: true }, { score: pts(grid.projected.opp), soon: true }];
+  const result = kind === "past" ? weeks?.choices.find((w) => w.kind === "past" && w.period === weeks.picked?.period)?.result : null;
+  const say = result && desk.data?.desk.source.format === "categories" ? (n: number) => String(Math.round(n)) : pts;
+  const { you, opp } = result ?? grid.now;
+  return [{ score: say(you) }, { score: say(opp) }];
+}
+
+function Body({ model }: { model: WeekModel }) {
   const { c } = useTheme();
-  const { status, desk: line, again } = model;
+  const { width } = useWindowDimensions();
+  const { status, desk: line, again, team, teams, weeks } = model;
   const { link } = line;
   const data = status === "ready" ? line.data : null;
   const desk = data?.desk ?? null;
   const grid = useMemo(() => (desk ? openGrid(desk) : null), [desk]);
-  // The matchup, player against player, comes only when it is looked at
-  useEffect(() => link.setLook({ matchup: view === "matchup" }), [link, view]);
+  // The matchup stands ready beside the roster: a finger can bring it in at any time
+  useEffect(() => link.setLook({ matchup: true }), [link]);
   // The open lanes' players are named with every ask, and what the server reads itself is told of when it changes
   const { lanes } = model.beside;
   const { marks, seen } = model;
@@ -57,26 +76,28 @@ function Body({ model, view, onView }: { model: WeekModel; view: WeekView; onVie
   // A day is one of its own matchup's: when the next one starts, the desk opens on that one's today
   const period = desk?.source.period ?? null;
   const [asked, setAsked] = useState<{ period: number | null; day: number } | null>(null);
-  const setDay = (to: number) => setAsked({ period, day: to });
+  const setDay = useCallback((to: number) => setAsked({ period, day: to }), [period]);
   const day = (asked?.period === period ? asked.day : null) ?? desk?.source.todayIndex ?? data?.today_day ?? desk?.grid.viewDay ?? 0;
-  const days = desk?.source.days ?? [];
-  const tabs = useDayTabs(days, desk?.source.todayIndex ?? null);
-  const { words } = useSport();
-  // The matchup's tabs start with the week as a whole, which a finished one opens on
-  const [summed, setSummed] = useState(model.weeks?.picked?.kind === "past");
-  const whole = view === "matchup" && days.length > 1;
-  const week: Tab = { key: "week", top: words.spans[1], under: String(desk?.source.period ?? ""), say: "The whole week", today: false };
-  const at = !whole ? day : summed ? 0 : day + 1;
-  const turn = (i: number) => {
-    if (whole) setSummed(i === 0);
-    if (!whole || i > 0) setDay(whole ? i - 1 : i);
-  };
-  const head = <Head model={model} grid={grid} view={view} onView={onView} />;
+  const dayWord = useDayWord();
+
+  const seam = useSeam(width);
+  const scroller = useScroller();
+  const [player, setPlayer] = useState<number | null>(null);
+  const [market, setMarket] = useState<{ open: boolean; replacing: Replacing | null }>({ open: false, replacing: null });
+  const [picking, setPicking] = useState(false);
+  const closeMarket = useCallback(() => setMarket((m) => ({ ...m, open: false })), []);
+
+  const theirName = desk?.source.opp.name || weeks?.choices.find((w) => w.period === weeks.picked?.period)?.opp || null;
+  const [yours, theirs] = scoresOf(model, grid);
+  const top = <Top model={model} desk={desk} width={width} day={day} onDay={setDay} />;
+  const band = team ? <Band seam={seam} you={{ name: team.name, ...yours }} opp={theirName && desk ? { name: theirName, ...theirs } : null} onTeam={teams.length > 1 ? () => setPicking(true) : undefined} /> : null;
+  const pick = <Choose title="Your teams" open={picking} onClose={() => setPicking(false)} of={teams.map((t) => ({ key: t.id, title: t.name, say: t.tag }))} value={team?.id ?? null} onPick={model.selectTeam} />;
 
   if (!desk || !grid) {
     return (
       <ScrollView contentInsetAdjustmentBehavior="automatic">
-        {head}
+        {top}
+        {band}
         {status === "loading" ? (
           <ActivityIndicator color={c.text3} accessibilityLabel="Reading the week" style={{ paddingVertical: 90 }} />
         ) : status === "no-team" ? (
@@ -86,33 +107,68 @@ function Body({ model, view, onView }: { model: WeekModel; view: WeekView; onVie
         ) : (
           <Say title="No week to show" say="This team has no matchup now." door="Look again" onPress={() => void pull()} busy={pulled} />
         )}
+        {pick}
       </ScrollView>
     );
   }
-  if (view === "market" && model.market) return <Market model={model} io={model.market} desk={desk} day={day} onDay={setDay} head={head} />;
+
+  const { matchup, source } = desk;
+  const here = source.days[day];
+  const word = here ? dayWord(here, source.todayIndex) : "";
+  const duel = matchup?.days[day];
+  const peek = theirName ? PEEK : 0;
+  const unread = line.undrawn ? (
+    <Say title="The matchup could not be read" say={userMessage(line.undrawn, "Check your connection.")} door="Try again" onPress={() => link.redraw()} />
+  ) : (
+    <ActivityIndicator color={c.text3} accessibilityLabel="Reading the matchup" style={{ paddingVertical: 90 }} />
+  );
   return (
-    <ScrollView
-      stickyHeaderIndices={days.length > 1 ? [1] : undefined}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ paddingBottom: 28 }}
-      refreshControl={model.demo ? undefined : <RefreshControl refreshing={pulled} onRefresh={pull} tintColor={c.text3} />}
-    >
-      {head}
-      {days.length > 1 ? <Strip tabs={whole ? [week, ...tabs] : tabs} at={at} onAt={turn} /> : null}
-      <Pages
-        // The two views have pages of their own, and so has each matchup
-        key={`${view}-${period}`}
-        count={tabs.length + (whole ? 1 : 0)}
-        at={at}
-        onAt={turn}
-        page={(i) => {
-          if (view === "lineup") return <LineupDay desk={desk} grid={grid} day={i} beside={model.beside} />;
-          if (!desk.matchup && line.undrawn) return <Say title="The matchup could not be read" say={userMessage(line.undrawn, "Check your connection.")} door="Try again" onPress={() => link.redraw()} />;
-          if (!desk.matchup) return <ActivityIndicator color={c.text3} accessibilityLabel="Reading the matchup" style={{ paddingVertical: 60 }} />;
-          const on = whole ? i - 1 : i;
-          return on < 0 ? <MatchupWeek view={desk.matchup} source={desk.source} /> : <MatchupDay view={desk.matchup} source={desk.source} day={on} />;
-        }}
+    <>
+      <Animated.ScrollView
+        ref={scroller.ref}
+        {...scroller.measures}
+        stickyHeaderIndices={[1]}
+        scrollEventThrottle={16}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ paddingBottom: 28 + (isStaged(model) ? STAGED_BAR : 0) }}
+        refreshControl={model.demo ? undefined : <RefreshControl refreshing={pulled} onRefresh={pull} tintColor={c.text3} />}
+      >
+        {top}
+        <View style={{ zIndex: 1 }}>{band}</View>
+        <Panes seam={seam} least={320}>
+          <Pane seam={seam} of={0}>
+            <Roster key={day} model={model} desk={desk} grid={grid} day={day} width={width} word={word} right={peek} scroller={scroller} onPlayer={setPlayer} onAdd={() => setMarket({ open: true, replacing: null })} />
+          </Pane>
+          <Pane seam={seam} of={1}>
+            <Pulls seam={seam}>{matchup ? <Matchup view={matchup} source={source} day={day} width={width} word={word} onYours={setPlayer} /> : unread}</Pulls>
+          </Pane>
+          <Pane seam={seam} of={2}>
+            <Pulls seam={seam}>{duel ? <Theirs day={duel} date={here?.date ?? null} width={width} word={word} left={peek} /> : unread}</Pulls>
+          </Pane>
+        </Panes>
+      </Animated.ScrollView>
+      <Staged model={model} />
+      <Options
+        model={model}
+        desk={desk}
+        grid={grid}
+        day={day}
+        player={player}
+        onClose={() => setPlayer(null)}
+        onMarket={(drop, from) => setMarket({ open: true, replacing: drop != null ? { player: drop, from } : null })}
       />
-    </ScrollView>
+      <MarketSheet open={market.open} model={model} io={model.market} desk={desk} day={day} onDay={setDay} replacing={market.replacing} onClose={closeMarket} />
+      {pick}
+    </>
+  );
+}
+
+/** A sheet that a finger anywhere on it moves: on, or back to the one under it. */
+function Pulls({ seam, children }: { seam: Seam; children: ReactNode }) {
+  const { c } = useTheme();
+  return (
+    <GestureDetector gesture={useSeamPull(seam, true)}>
+      <View collapsable={false} style={{ backgroundColor: c.bg, minHeight: 320 }}>{children}</View>
+    </GestureDetector>
   );
 }

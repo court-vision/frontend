@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from "react";
-import { ActivityIndicator, FlatList, Pressable, ScrollView, TextInput, View } from "react-native";
-import { WEEK_DESK, deskHref } from "@cv/core/desks/desk/routes";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSport } from "@cv/core/desks/desk/useSport";
-import { monthDay, pts, signed } from "@cv/core/desks/week/format";
+import { monthDay, pts, shortName, signed } from "@cv/core/desks/week/format";
 import { MARKET_MODES, MARKET_POSITIONS, agentFacts, breakoutSignals, breakoutWhy, emptySay, gainFor, gainSign, injuryTag, marketSummary, useMarketList, waiversTag, windowWords, type MarketMode } from "@cv/core/desks/week/market";
 import type { MarketIo } from "@cv/core/desks/week/io";
 import { usePlayerLines, type MarketStats } from "@cv/core/desks/week/usePlayerLines";
@@ -11,13 +11,13 @@ import { useWeekMarket, type MarketFailed } from "@cv/core/desks/week/useWeekDes
 import { oneDayTarget, type BreakoutRow, type MarketCol } from "@cv/core/lib/market";
 import { fmtStat } from "@cv/core/lib/scout";
 import { windowLabel } from "@cv/core/lib/statWindow";
-import { weekRoster } from "@cv/core/lib/week-desk";
-import type { DeskView, MarketRow, StripState, WeekDay } from "@cv/core/types/week-desk";
+import { weekRoster, type Pick } from "@cv/core/lib/week-desk";
+import type { DeskView, MarketRow, StripState, WeekDay, WeekMarketAsk } from "@cv/core/types/week-desk";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
 import { openPlayer } from "~/player";
-import { openOnSite } from "~/site";
 import { Btn, Face, Icon, Label, Rule, Segments, T } from "~/ui/bits";
 import { Choose } from "~/ui/choose";
+import { MainButton } from "~/ui/main-button";
 import { Quiet } from "~/ui/page";
 import { FACE, alpha, mix, useTheme } from "~/ui/theme";
 import { Strip, useDayTabs } from "./Days";
@@ -30,20 +30,55 @@ const GAIN_INK = { none: "text3", flat: "text3", up: "up", down: "down" } as con
 
 type Item = { key: string; fa: StreamerPlayer; row: MarketRow; breakout?: undefined } | { key: string; fa: StreamerPlayer | null; row: MarketRow | undefined; breakout: BreakoutRow };
 
-/** The free agents, by what each adds to the week or to one day of it. A tap opens who would leave for him. */
-export function Market({ model, io, desk, day, onDay, head }: { model: WeekModel; io: MarketIo; desk: DeskView; day: number; onDay: (day: number) => void; head: ReactElement }) {
+/** Whose place a free agent is looked for: made now, or for the later day (`from`). */
+export interface Replacing {
+  player: number;
+  from: number | null;
+}
+
+interface MarketProps {
+  model: WeekModel;
+  io: MarketIo;
+  desk: DeskView;
+  day: number;
+  onDay: (day: number) => void;
+  /** Null: whoever adds the most, for anybody of yours. */
+  replacing: Replacing | null;
+  /** Puts it away, for what comes after it. */
+  onClose: () => void;
+}
+
+/** The free agents on a sheet over the page. */
+export function MarketSheet({ open, ...rest }: Omit<MarketProps, "io" | "desk"> & { open: boolean; io: MarketIo | null; desk: DeskView | null }) {
+  const { c } = useTheme();
+  const { io, desk, onClose } = rest;
+  return (
+    <Modal visible={open && io != null && desk != null} onRequestClose={onClose} animationType="slide" presentationStyle="pageSheet">
+      <View style={{ flex: 1, backgroundColor: c.bg }}>{io && desk ? <Market {...rest} io={io} desk={desk} /> : null}</View>
+    </Modal>
+  );
+}
+
+/** The free agents, by what each adds to the week or to one day of it. A tap opens who would leave for him, and one of those stages the two. */
+function Market({ model, io, desk, day, onDay, replacing, onClose }: MarketProps) {
   const { c } = useTheme();
   const { source, addsFrom } = desk;
   const { days } = source;
   const tabs = useDayTabs(days, source.todayIndex);
+  const under = useSafeAreaInsets().bottom;
   const [mode, setMode] = useState<MarketMode>("week");
+  const out = replacing ? weekRoster(source).find((p) => p.id === replacing.player) : null;
   const [open, setOpen] = useState<number | null>(null);
   const [sheet, setSheet] = useState<"sort" | "window" | null>(null);
   const { window, setWindow } = useStatWindow();
   useEffect(() => void useStatWindow.persist.rehydrate(), []);
   // Never a day an add made now no longer reaches
   const target = mode === "day" ? oneDayTarget(days, day, addsFrom) : null;
-  const read = useWeekMarket(model.desk, io.marketKey, mode !== "day" ? { ask: "week" } : target != null ? { ask: "day", day: target } : null, model.marks);
+  const ask = useMemo<WeekMarketAsk | null>(
+    () => (replacing ? { ask: "replace", ...replacing } : mode !== "day" ? { ask: "week" } : target != null ? { ask: "day", day: target } : null),
+    [replacing, mode, target]
+  );
+  const read = useWeekMarket(model.desk, io.marketKey, ask, model.marks);
   const pool = read.data?.pool ?? NOBODY;
   const stats = usePlayerLines(io, pool, true);
   const list = useMarketList({ mode, answer: read.data?.market ?? null, pool, lines: stats.lines, categories: source.format === "categories", breakouts: model.breakouts.rows });
@@ -62,11 +97,17 @@ export function Market({ model, io, desk, day, onDay, head }: { model: WeekModel
   );
   const waiting = read.loading || (mode === "breakouts" && model.breakouts.loading);
 
+  const { tray } = model;
+  const pick = (add: Pick) => {
+    void tray.pick(add);
+    onClose();
+  };
+  const later = replacing?.from != null ? days[replacing.from]?.dow : null;
+
   const top = (
     <>
-      {head}
       <View style={{ paddingHorizontal: 16, gap: 11, paddingBottom: 12 }}>
-        <Segments value={mode} onChange={setMode} of={MODES} />
+        {replacing ? null : <Segments value={mode} onChange={setMode} of={MODES} />}
         {mode === "breakouts" ? (
           <Quiet>A starter is out and his minutes go to someone.</Quiet>
         ) : (
@@ -102,7 +143,7 @@ export function Market({ model, io, desk, day, onDay, head }: { model: WeekModel
       ) : null}
       <View style={{ paddingHorizontal: 18, paddingTop: 12, paddingBottom: 8, gap: 4 }}>
         {addsFrom != null ? <T size={12.5} ink="warn">Today&apos;s games have started, so an add counts from {days[addsFrom] ? `${days[addsFrom].dow} ${monthDay(days[addsFrom].date)}` : "next week"}.</T> : null}
-        <T size={12.5} ink="text3">{read.data ? marketSummary({ mode, found: pool.length, breakouts: model.breakouts.rows, room: read.data.market.room }) : " "}</T>
+        <T size={12.5} ink="text3">{read.data ? out ? `What each would add in place of ${out.name}.` : marketSummary({ mode, found: pool.length, breakouts: model.breakouts.rows, room: read.data.market.room }) : " "}</T>
         {stats.failed ? <Failed {...stats.failed} /> : null}
       </View>
       <Rule />
@@ -120,6 +161,15 @@ export function Market({ model, io, desk, day, onDay, head }: { model: WeekModel
 
   const failed = read.failed ?? null;
   return (
+    <>
+      <View style={{ flexDirection: "row", alignItems: "center", paddingLeft: 20, paddingRight: 8, paddingTop: 14, paddingBottom: 8 }}>
+        <View accessible accessibilityRole="header" style={{ flex: 1 }}>
+          <T size={19} face="semi" lines={1} fits={0.75}>{out ? `Replace ${shortName(out.name)}${later ? ` from ${later}` : ""}` : "Add a player"}</T>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+          <Icon name="xmark" size={16} />
+        </Pressable>
+      </View>
     <FlatList
       data={failed ? [] : items}
       keyExtractor={(it) => it.key}
@@ -136,6 +186,12 @@ export function Market({ model, io, desk, day, onDay, head }: { model: WeekModel
           stats={stats}
           open={item.fa != null && item.fa.player_id === open}
           onOpen={() => item.fa && setOpen(item.fa.player_id === open ? null : item.fa.player_id)}
+          replacing={replacing}
+          onPick={pick}
+          onScout={(id) => {
+            onClose();
+            openPlayer(id);
+          }}
         />
       )}
       ItemSeparatorComponent={Rule}
@@ -156,11 +212,12 @@ export function Market({ model, io, desk, day, onDay, head }: { model: WeekModel
       }
       style={{ flex: 1, backgroundColor: c.bg }}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ paddingBottom: 28 }}
+      contentContainerStyle={{ paddingBottom: under + 28 }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       initialNumToRender={12}
     />
+    </>
   );
 }
 
@@ -195,6 +252,10 @@ interface AgentProps {
   stats: MarketStats;
   open: boolean;
   onOpen: () => void;
+  replacing: Replacing | null;
+  /** Stages him, and who leaves for him. */
+  onPick: (add: Pick) => void;
+  onScout: (nbaId: number) => void;
 }
 
 function Agent({ item, open, onOpen, ...rest }: AgentProps) {
@@ -207,26 +268,26 @@ function Agent({ item, open, onOpen, ...rest }: AgentProps) {
           <T size={12.5} ink="text2"><T size={11} face="monoMed" ink="down">{breakout.candidate.injured_player.status}</T>  {breakoutWhy(breakout.candidate)}</T>
         </View>
       ) : null}
-      {fa && row ? <Row fa={fa} row={row} open={open} onOpen={onOpen} {...rest} /> : breakout ? <Elsewhere breakout={breakout} /> : null}
+      {fa && row ? <Row fa={fa} row={row} open={open} onOpen={onOpen} {...rest} /> : breakout ? <Elsewhere breakout={breakout} onScout={rest.onScout} /> : null}
       {breakout ? <T size={12} ink="text3" style={{ paddingHorizontal: 16, paddingBottom: 11 }}>{breakoutSignals(breakout.candidate)}</T> : null}
       {open && fa && row ? <Opened fa={fa} {...rest} /> : null}
     </View>
   );
 }
 
-function Row({ fa, row, desk, target, sort, stats, open, onOpen }: { fa: StreamerPlayer; row: MarketRow } & Omit<AgentProps, "item" | "model" | "io" | "cols">) {
+function Row({ fa, row, desk, target, sort, stats, open, onOpen }: { fa: StreamerPlayer; row: MarketRow } & Omit<AgentProps, "item" | "model" | "io" | "cols" | "replacing" | "onPick" | "onScout">) {
   const gain = row.best ? gainFor(row.best, target) : null;
   const waivers = waiversTag(fa);
   const injured = injuryTag(fa);
   const line = fa.nba_player_id != null ? stats.lines.get(fa.nba_player_id) : undefined;
-  // The last window's stand in, pale, while the one picked is read
-  const stat = sort && line ? fmtStat(line[sort.key], sort.digits) : null;
+  // The last window's would be read as the new one's: nothing until those are in
+  const stat = sort && line && !stats.stale ? fmtStat(line[sort.key], sort.digits) : null;
   const added = gain == null ? "–" : signed(gain);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ expanded: open }}
-      accessibilityLabel={[fa.name, agentFacts(fa, row), waivers, injured, stat && !stats.stale && `${stat} ${sort!.name}`, gain != null && `${added} to your ${target != null ? "day" : "week"}`].filter(Boolean).join(", ")}
+      accessibilityLabel={[fa.name, agentFacts(fa, row), waivers, injured, stat && `${stat} ${sort!.name}`, gain != null && `${added} to your ${target != null ? "day" : "week"}`].filter(Boolean).join(", ")}
       onPress={onOpen}
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 16, minHeight: 62, opacity: pressed ? 0.6 : 1 })}
     >
@@ -242,7 +303,7 @@ function Row({ fa, row, desk, target, sort, stats, open, onOpen }: { fa: Streame
       <View style={{ width: 58, alignItems: "flex-end", gap: 1 }}>
         {sort ? (
           <>
-            <T size={15} face="monoMed" style={{ opacity: stats.stale ? 0.4 : 1 }}>{stat ?? "–"}</T>
+            <T size={15} face="monoMed">{stat ?? "–"}</T>
             <T size={11} face="mono" ink={GAIN_INK[gainSign(gain)]}>{added}</T>
           </>
         ) : (
@@ -268,11 +329,11 @@ function DaysOf({ states, days, target }: { states: readonly StripState[]; days:
 }
 
 /** A breakout who isn't on the team's market: somebody in the league has him, or the search didn't reach him. */
-function Elsewhere({ breakout: { candidate } }: { breakout: BreakoutRow }) {
+function Elsewhere({ breakout: { candidate }, onScout }: { breakout: BreakoutRow; onScout: (nbaId: number) => void }) {
   const b = candidate.beneficiary;
   const opens = b.nba_player_id != null;
   return (
-    <Pressable disabled={!opens} accessibilityRole={opens ? "link" : undefined} onPress={() => openPlayer(b.nba_player_id!)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 16, minHeight: 56, opacity: pressed ? 0.6 : 1 })}>
+    <Pressable disabled={!opens} accessibilityRole={opens ? "link" : undefined} onPress={() => onScout(b.nba_player_id!)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 16, minHeight: 56, opacity: pressed ? 0.6 : 1 })}>
       <Face id={b.nba_player_id} name={b.name} size={36} />
       <View style={{ flex: 1, gap: 2 }}>
         <T size={15} face="medium" ink="text2" lines={1}>{b.name}</T>
@@ -284,20 +345,24 @@ function Elsewhere({ breakout: { candidate } }: { breakout: BreakoutRow }) {
 }
 
 /** Under a free agent: his averages, and everyone he could take the place of, the least to lose first. */
-function Opened({ fa, model, io, desk, target, cols, stats }: { fa: StreamerPlayer } & Omit<AgentProps, "item" | "open" | "onOpen" | "sort">) {
+function Opened({ fa, model, io, desk, target, cols, stats, replacing, onPick, onScout }: { fa: StreamerPlayer } & Omit<AgentProps, "item" | "open" | "onOpen" | "sort">) {
   const { c } = useTheme();
   const { does } = useSport();
   const window = useStatWindow((s) => s.window);
   const roster = useMemo(() => new Map(weekRoster(desk.source).map((p) => [p.id, p])), [desk.source]);
-  const offers = useWeekMarket(model.desk, io.marketKey, { ask: "drops", player: fa.player_id, day: target, from: null }, model.marks);
+  const asked = useMemo<WeekMarketAsk | null>(() => (replacing ? null : { ask: "drops", player: fa.player_id, day: target, from: null }), [replacing, fa.player_id, target]);
+  const offers = useWeekMarket(model.desk, io.marketKey, asked, model.marks);
+  const staged = model.desk.choices.add;
   const line = fa.nba_player_id != null ? stats.lines.get(fa.nba_player_id) : undefined;
   const market = offers.data?.market;
   return (
     <View style={{ paddingHorizontal: 16, paddingBottom: 16, paddingTop: 2, gap: 14 }}>
-      {line ? (
+      {stats.stale ? (
+        <ActivityIndicator color={c.text3} accessibilityLabel={`Reading ${windowWords(window, "his")}`} style={{ alignSelf: "flex-start", paddingVertical: 8 }} />
+      ) : line ? (
         <View style={{ gap: 7 }}>
-          <Label>{stats.stale ? `Reading ${windowWords(window, "his")}` : `A game, ${windowWords(window, "his")}`}</Label>
-          <View accessibilityElementsHidden={stats.stale} style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 9, opacity: stats.stale ? 0.4 : 1 }}>
+          <Label>A game, {windowWords(window, "his")}</Label>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 9 }}>
             {cols.map((s) => (
               <View key={s.key} accessible accessibilityLabel={`${fmtStat(line[s.key], s.digits)} ${s.name}`} style={{ width: "16.66%", gap: 1 }}>
                 <T size={14} face="mono">{fmtStat(line[s.key], s.digits)}</T>
@@ -309,31 +374,42 @@ function Opened({ fa, model, io, desk, target, cols, stats }: { fa: StreamerPlay
       ) : stats.season ? (
         <Quiet>No games in {stats.season}.</Quiet>
       ) : null}
-      <View style={{ gap: 7 }}>
-        <Label>Make room{market ? ` · ${market.priced ? "least to lose the rest of the season" : "your weakest players"}` : ""}</Label>
-        {offers.failed ? (
-          <Failed {...offers.failed} />
-        ) : !market ? (
-          <ActivityIndicator color={c.text3} style={{ alignSelf: "flex-start", paddingVertical: 8 }} />
-        ) : (
-          market.drops.map((o) => {
-            const p = o.drop != null ? roster.get(o.drop) : null;
-            const gain = gainFor(o, target);
-            const facts = [p && (p.season != null ? `${pts(p.season)} rest of season` : `${pts(p.avg)} a game`), target != null && `${signed(o.week)} week`].filter(Boolean).join(" · ");
-            return (
-              <View key={o.drop ?? "open"} accessible style={{ flexDirection: "row", alignItems: "center", gap: 9, minHeight: 34 }}>
-                <T size={14} face="medium" lines={1} style={{ flexShrink: 1 }}>{o.drop == null ? "Open roster spot" : (p?.name ?? `#${o.drop}`)}</T>
-                <T size={12} ink="text3" lines={1} style={{ flex: 1 }}>{facts}</T>
-                <T size={14} face="monoMed" ink={GAIN_INK[gainSign(gain)]}>{signed(gain)}</T>
-              </View>
-            );
-          })
-        )}
-      </View>
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        <Btn primary onPress={() => openOnSite(model.demo ? deskHref(WEEK_DESK, "nba") : `${WEEK_DESK}?market&team=${model.team!.id}`)}>Add him on the website</Btn>
-        {fa.nba_player_id != null && does.scout ? <Btn onPress={() => openPlayer(fa.nba_player_id!)}>Scout him</Btn> : null}
-      </View>
+      {replacing ? (
+        <MainButton onPress={() => onPick({ player: fa.player_id, drop: replacing.player, from: replacing.from })}>{`Add him, drop ${shortName(roster.get(replacing.player)?.name ?? "him")}`}</MainButton>
+      ) : (
+        <View>
+          <Label>Make room{market ? ` · ${market.priced ? "least to lose the rest of the season" : "your weakest players"}` : ""}</Label>
+          {offers.failed ? (
+            <Failed {...offers.failed} />
+          ) : !market ? (
+            <ActivityIndicator color={c.text3} style={{ alignSelf: "flex-start", paddingVertical: 8 }} />
+          ) : (
+            market.drops.map((o) => {
+              const p = o.drop != null ? roster.get(o.drop) : null;
+              const gain = gainFor(o, target);
+              const facts = [p && (p.season != null ? `${pts(p.season)} rest of season` : `${pts(p.avg)} a game`), target != null && `${signed(o.week)} week`].filter(Boolean).join(" · ");
+              const name = o.drop == null ? "Open roster spot" : (p?.name ?? `#${o.drop}`);
+              const on = staged?.player === fa.player_id && staged.drop === o.drop;
+              return (
+                <Pressable
+                  key={o.drop ?? "open"}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={[o.drop == null ? "Add him into the open roster spot" : `Add him, drop ${name}`, facts, signed(gain)].filter(Boolean).join(", ")}
+                  onPress={() => onPick({ player: fa.player_id, drop: o.drop, from: on ? staged.from : null })}
+                  style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 9, minHeight: 46, borderBottomWidth: 1, borderColor: c.line, opacity: pressed ? 0.6 : 1 })}
+                >
+                  <T size={15} face="medium" lines={1} style={{ flexShrink: 1 }}>{o.drop == null ? name : `Drop ${shortName(name)}`}</T>
+                  <T size={12} ink="text3" lines={1} style={{ flex: 1 }}>{facts}</T>
+                  <T size={15} face="monoMed" ink={GAIN_INK[gainSign(gain)]}>{signed(gain)}</T>
+                  <Icon name={on ? "checkmark" : "chevron.right"} size={12} ink={on ? "text" : "text3"} />
+                </Pressable>
+              );
+            })
+          )}
+        </View>
+      )}
+      {fa.nba_player_id != null && does.scout ? <View style={{ flexDirection: "row" }}><Btn onPress={() => onScout(fa.nba_player_id!)}>Scout him</Btn></View> : null}
     </View>
   );
 }

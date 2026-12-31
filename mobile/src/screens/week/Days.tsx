@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { useSport } from "@cv/core/desks/desk/useSport";
 import { monthDay } from "@cv/core/desks/week/format";
@@ -56,56 +56,5 @@ export function Strip({ tabs, at, onAt, shut }: { tabs: readonly Tab[]; at: numb
     <View accessibilityRole="tablist" style={{ backgroundColor: c.bg, borderTopWidth: 0.5, borderBottomWidth: 0.5, borderColor: c.line2 }}>
       {tabs.length > FIT ? <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false}>{row}</ScrollView> : <View style={{ flexDirection: "row" }}>{row}</View>}
     </View>
-  );
-}
-
-/**
- * One page a tab, side by side: a swipe turns to the next. Only the one in view and its neighbours are drawn. The
- * strip follows the finger, and a tab pressed takes the pages there without the ones passed on the way counting.
- */
-export function Pages({ count, at, onAt, page }: { count: number; at: number; onAt: (i: number) => void; page: (i: number) => ReactNode }) {
-  const { width } = useWindowDimensions();
-  const pager = useRef<ScrollViewInstance>(null);
-  const [start] = useState({ x: at * width, y: 0 });
-  const shown = useRef(at);
-  // Where the pages are on their way to: the first one shown, until they are laid out and there
-  const goingTo = useRef<number | null>(at);
-  const placed = useRef(false);
-  useEffect(() => {
-    if (shown.current === at) return;
-    shown.current = goingTo.current = at;
-    pager.current?.scrollTo({ x: at * width, animated: true });
-  }, [at, width]);
-  const settle = (x: number) => {
-    const i = Math.max(0, Math.min(count - 1, Math.round(x / width)));
-    if (goingTo.current != null) {
-      if (i !== goingTo.current) return;
-      goingTo.current = null;
-    }
-    if (i === shown.current) return;
-    shown.current = i;
-    onAt(i);
-  };
-  return (
-    <ScrollView
-      ref={pager}
-      horizontal
-      pagingEnabled
-      showsHorizontalScrollIndicator={false}
-      contentOffset={start}
-      onContentSizeChange={() => {
-        if (!placed.current) pager.current?.scrollTo({ x: shown.current * width, animated: false });
-        placed.current = true;
-      }}
-      scrollEventThrottle={16}
-      onScroll={(e) => settle(e.nativeEvent.contentOffset.x)}
-      // A finger on the pages takes over from a tab's own scroll
-      onScrollBeginDrag={() => (goingTo.current = null)}
-      contentContainerStyle={{ alignItems: "flex-start" }}
-    >
-      {Array.from({ length: count }, (_, i) => (
-        <View key={i} accessibilityElementsHidden={i !== at} style={{ width }}>{Math.abs(i - at) <= 1 ? page(i) : null}</View>
-      ))}
-    </ScrollView>
   );
 }
