@@ -528,8 +528,8 @@ export interface AiAsksData {
 }
 
 /**
- * Something the user asked Dime to do at a time (services/ai/asks.py). It runs as a check-in of kind
- * ask at `due_at`, one Dime turn on the check-ins budget.
+ * Something the user asked Dime to do at a time. It runs as a check-in of kind ask at `due_at`, one
+ * Dime turn on the check-ins budget.
  */
 export interface AiAskView {
   ask_id: number;
@@ -623,8 +623,8 @@ export interface AiCheckinSlot {
 }
 
 /**
- * One automation on the team (services/ai/autonomy.py): off, notify (an email), act (Court Vision does
- * it, no AI) or ai (Dime does it).
+ * One automation on the team: off, notify (an email), act (Court Vision does it, no AI) or ai (Dime
+ * does it).
  */
 export interface AiAutomationRow {
   label: string;
@@ -736,7 +736,7 @@ export interface AiCheckinSummary {
 
 /**
  * Something that came in about a rostered player that this check-in was told about (the Dime autopilot
- * plan, step 6; services/ai/events.py).
+ * plan, step 6).
  */
 export interface AiCheckinEvent {
   /** news: the item's id */
@@ -752,7 +752,7 @@ export interface AiCheckinEvent {
   verdict: string | null;
 }
 
-/** The user's AI features, for the whole account (services/ai/ai_settings.py). */
+/** The user's AI features, for the whole account. */
 export interface AiFeatures {
   /** Dime's side of the Draft desk */
   draft_rooms: boolean;
@@ -3681,7 +3681,7 @@ export interface AnalystSpendData {
   read_max_micros: number;
 }
 
-/** One team's pass, once a day before the first tip (services/pre_game.py). */
+/** One team's pass, once a day before the first tip. */
 export interface DailyActionsRunReq {
   /** (YYYY-MM-DD) */
   nba_date: string;
@@ -4395,9 +4395,9 @@ export interface TeamResponse {
 }
 
 /**
- * What this team's provider can do for it (services.providers.capabilities). The client reads these
- * instead of branching on the provider name: a feature is offered when its capability is true and
- * renders the empty state with `write_blocked_reason` otherwise.
+ * What this team's provider can do for it. The client reads these instead of branching on the provider
+ * name: a feature is offered when its capability is true and renders the empty state with
+ * `write_blocked_reason` otherwise.
  */
 export interface ProviderCapabilitiesResp {
   account_teams: boolean;
@@ -4764,7 +4764,7 @@ export interface LineupState {
 /**
  * ESPN's limits on adds and what this team has used: `settings.acquisitionSettings` (mSettings) and
  * the team's `transactionCounter` (mTeam). Either kind of limit is a matchup total the team may use on
- * any day: `per` says how ESPN sets it (`services.acquisitions`).
+ * any day: `per` says how ESPN sets it.
  */
 export interface AcquisitionState {
   game_days: number | null;
@@ -9759,8 +9759,8 @@ export interface routes {
   /**
    * Plan today's fill-only moves for one team; apply them when `apply` is set. Called by
    * data-platform's lineup-alerts pipeline until its look before the first tip is gone: a team's own
-   * look here does the same (services/pre_game.py), and only one of the two has the team at a time.
-   * Business outcomes are reported in `data.outcome`, never raised. @deprecated It is going away.
+   * look here does the same, and only one of the two has the team at a time. Business outcomes are
+   * reported in `data.outcome`, never raised. @deprecated It is going away.
    */
   "POST /v1/internal/jobs/lineup/evaluate": {
     path: undefined;
