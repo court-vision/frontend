@@ -28,7 +28,7 @@ export function Name({ of, lead, right, size = 15, grows = 1.35, fits = 0.8, sty
   const word = (say: string, more: TextStyle, smaller?: number) => <T {...type} size={size} grows={grows} fits={smaller} lines={1} style={[{ lineHeight: line }, style, more]}>{say}</T>;
   return (
     <View accessible accessibilityLabel={[lead, name.short].filter(Boolean).join(" ")} style={{ flexDirection: "row", flexShrink: 1, justifyContent: right ? "flex-end" : "flex-start" }}>
-      {lead ? word(lead, { marginRight: space }) : null}
+      {lead ? word(lead, { marginRight: space, flexShrink: 0 }) : null}
       <View style={{ height: line * scale, flexShrink: 1, flexDirection: "row", flexWrap: "wrap", alignContent: "flex-end", justifyContent: right ? "flex-end" : "flex-start", overflow: "hidden" }}>
         {initial ? word(initial, { marginRight: space }) : null}
         {word(name.last, { maxWidth: "100%" }, fits)}
