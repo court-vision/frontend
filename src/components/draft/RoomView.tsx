@@ -282,7 +282,7 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
     choosing: dime.choosing,
     leaving: dime.leaving,
     keepers: keeperEspnIds,
-    stillHeld: dime.stillHeld,
+    readAgain: dime.readAgain,
     send: async (row, by) => {
       const result = await sendToEspn(row);
       if (by === "board" && result.outcome === "echoed") {

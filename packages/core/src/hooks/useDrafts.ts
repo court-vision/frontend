@@ -426,10 +426,15 @@ export function useUndoDraftPickMutation(sessionId: number, opts: { silent?: boo
 
   return useMutation<number, Error, number>({
     mutationKey: ["drafts", "undo-pick", sessionId],
-    mutationFn: (overallPick) =>
-      removeDraftPick({ getToken, path: { session_id: sessionId, overall_pick: overallPick } }),
     // Silent for the live feeder: an ESPN undo it mirrors should not toast, and
-    // a 404 (already gone) is success it swallows.
+    // a 404 (already gone) is success it swallows. The server takes one of ESPN's
+    // own picks out only when it is told that ESPN undid it.
+    mutationFn: (overallPick) =>
+      removeDraftPick({
+        getToken,
+        path: { session_id: sessionId, overall_pick: overallPick },
+        query: { undone_on_espn: opts.silent ?? false },
+      }),
     meta: opts.silent ? { toast: false } : undefined,
     onSuccess: (overallPick) => {
       if (!opts.silent) toast.success(`Pick ${overallPick} undone`);

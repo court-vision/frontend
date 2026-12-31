@@ -94,12 +94,15 @@ export function settled(session: Pick<DraftSession, "picks">): boolean {
 /**
  * Whether the session has every pick the room has heard of from ESPN. No work left in the sync doesn't
  * say so: when another tab records a pick first, this one's own row is taken back until the session is
- * read again. So the last pick ESPN made has to be in it too.
+ * read again. And after ESPN undoes one, the session still has it until then. So the last pick ESPN made
+ * has to be in it, and the one it waits for must not.
  */
 export function upToDate(sync: Pick<SyncState, "reconciled" | "front">, queued: readonly SyncEffect[], session: Pick<DraftSession, "picks">): boolean {
   if (queued.length > 0 || sync.reconciled === "pending" || !settled(session)) return false;
-  const last = (sync.front ?? 1) - 1;
-  return last < 1 || session.picks.some((p) => p.overall_pick === last);
+  const { front } = sync;
+  if (front == null) return true;
+  const has = (overall: number) => session.picks.some((p) => p.overall_pick === overall && (overall < front || p.source !== "keeper"));
+  return (front <= 1 || has(front - 1)) && !has(front);
 }
 
 /**

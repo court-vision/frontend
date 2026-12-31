@@ -80,12 +80,15 @@ export interface SyncState {
   reconciled: Reconciled;
   /** The next ESPN pick number to assign, or null until an INIT settles it. */
   front: number | null;
-  onClock: { teamId: number; msRemaining: number; at: number } | null;
+  /** Whose turn it is. `at` is from when `msRemaining` counts, which a pause moves on; `turn` is when the turn began, which it doesn't. */
+  onClock: { teamId: number; msRemaining: number; at: number; turn: number } | null;
   reset: boolean;
   /** An ESPN room this (still unlinked) session has seen but not adopted. */
   unbound: { espnLeagueId: number; dismissed: boolean } | null;
   /** ESPN's own draft-state code, from INIT or a STATE frame; 2 means the draft is over, 3 that it is paused. */
   draftState: number | null;
+  /** A STATE frame has come since the socket opened, so `draftState` is newer than any INIT's. */
+  stateHeard: boolean;
   /** The ESPN teams whose autodraft is on: ESPN picks for them the moment they are on the clock. */
   autodraft: number[];
   lastFrameAt: number | null;
@@ -103,6 +106,7 @@ export interface SyncState {
     outcome: SendOutcome;
     reason: string | null;
     detail: string | null;
+    sentAt: number;
     at: number;
   } | null;
 }
@@ -167,6 +171,7 @@ export function initialState(): SyncState {
     reset: false,
     unbound: null,
     draftState: null,
+    stateHeard: false,
     autodraft: [],
     lastFrameAt: null,
     stats: {
@@ -205,12 +210,12 @@ function settle(
   at: number
 ): SyncState {
   if (!state.pending) return state;
-  const { requestId, playerId } = state.pending;
+  const { requestId, playerId, since: sentAt } = state.pending;
   return {
     ...state,
     pending: null,
     stats: outcome === "echoed" ? state.stats : bump(state.stats, "sendFailed"),
-    lastSend: { requestId, playerId, outcome, reason, detail, at },
+    lastSend: { requestId, playerId, outcome, reason, detail, sentAt, at },
   };
 }
 
@@ -269,6 +274,7 @@ function applyRecord(
       front: null,
       onClock: null,
       draftState: null,
+      stateHeard: false,
       autodraft: [],
     };
   }
@@ -350,7 +356,7 @@ function applyRecord(
       // Nothing destructive: pause and let the user decide (Resume reconnects).
       return { ...withTime, reset: true };
     case "SELECTING":
-      return { ...withTime, onClock: { teamId: frame.teamId, msRemaining: frame.msRemaining, at: record.ts } };
+      return { ...withTime, onClock: { teamId: frame.teamId, msRemaining: frame.msRemaining, at: record.ts, turn: record.ts } };
     case "STATE": {
       // ESPN's word that the draft is over closes the session — once.
       if (
@@ -370,7 +376,7 @@ function applyRecord(
       if (frame.draftState === ESPN_AFTER_DRAFT) onClock = null;
       else if (clock && pausing) onClock = { ...clock, msRemaining: Math.max(0, clock.at + clock.msRemaining - record.ts), at: record.ts };
       else if (clock && resuming) onClock = { ...clock, at: record.ts };
-      return { ...withTime, draftState: frame.draftState, onClock };
+      return { ...withTime, draftState: frame.draftState, stateHeard: true, onClock };
     }
     case "ERROR":
       // ESPN refuses out loud only in answer to something; while nothing is
@@ -422,8 +428,9 @@ export function reduce(state: SyncState, event: SyncEvent, ctx: SyncContext): { 
             reconciled: "ok",
             front: event.front,
             myTeamId: event.myTeamId,
-            // The snapshot is from when the socket opened: a STATE frame that came since is newer
-            draftState: state.draftState ?? event.draftState ?? null,
+            // The snapshot is from when the socket opened: a STATE frame that came since is newer. Without one the
+            // last INIT to answer counts, or that of a socket now gone would keep a draft paused
+            draftState: state.stateHeard ? state.draftState : (event.draftState ?? state.draftState),
           },
           effects,
         };

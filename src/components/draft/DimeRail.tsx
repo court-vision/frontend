@@ -63,8 +63,8 @@ export interface RoomDime {
   settingSeat: boolean;
   /** The user has asked for the seat back, and the server hasn't answered yet. */
   leaving: boolean;
-  /** Reads the seat of an ESPN draft again: false once it isn't Dime's, null when the read failed and says nothing. */
-  stillHeld: () => Promise<boolean | null>;
+  /** Reads this view from the server again; null when that failed. */
+  readAgain: () => Promise<DimeDraftRoom | null>;
 }
 
 export function useRoomDime(model: RoomModel, session: DraftSession): RoomDime {
@@ -137,10 +137,10 @@ export function useRoomDime(model: RoomModel, session: DraftSession): RoomDime {
   }, [dueKey, asks, askM.isPending, ask]);
   const choosingNow = askM.isPending && askM.variables === "pick";
   const pick = useMemo(() => dimePickFor(room, session, drafted), [room, session, drafted]);
-  const stillHeld = useLatestCallback(async () => {
+  const readAgain = useLatestCallback(async () => {
     const asked = Date.now();
     const read = await query.refetch();
-    return read.isError || read.dataUpdatedAt < asked ? null : holdsEspnSeat(read.data);
+    return read.isError || read.dataUpdatedAt < asked ? null : (read.data ?? null);
   });
 
   return {
@@ -167,7 +167,7 @@ export function useRoomDime(model: RoomModel, session: DraftSession): RoomDime {
       }),
     settingSeat: seatM.isPending,
     leaving: seatM.isPending && seatM.variables === false,
-    stillHeld,
+    readAgain,
   };
 }
 

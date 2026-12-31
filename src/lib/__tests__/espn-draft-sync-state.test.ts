@@ -106,7 +106,7 @@ describe("record folding", () => {
 
   test("SELECTING sets the clock", () => {
     const { state } = run([openRec(), frameRec("SELECTING 8 30000")]);
-    expect(state.onClock).toEqual({ teamId: 8, msRemaining: 30000, at: expect.any(Number) });
+    expect(state.onClock).toEqual({ teamId: 8, msRemaining: 30000, at: expect.any(Number), turn: expect.any(Number) });
   });
 });
 
@@ -373,7 +373,7 @@ describe("a sent pick", () => {
     expect(s.pending).not.toBeNull();
     s = reduce(s, { type: "draft-timeout", requestId: "req-1" }, CTX({ now: 11_000 })).state;
     expect(s.pending).toBeNull();
-    expect(s.lastSend).toMatchObject({ outcome: "timeout", reason: "timeout", at: 11_000 });
+    expect(s.lastSend).toMatchObject({ outcome: "timeout", reason: "timeout", sentAt: sent(onClock(liveState())).pending!.since, at: 11_000 });
     expect(s.stats.sendFailed).toBe(1);
   });
 
@@ -399,7 +399,7 @@ describe("the clock", () => {
   });
 
   test("the countdown runs on the wall clock from the frame's timestamp, in whole seconds", () => {
-    const clock = { teamId: 3, msRemaining: 90_000, at: 10_000 };
+    const clock = { teamId: 3, msRemaining: 90_000, at: 10_000, turn: 10_000 };
     expect(secondsOnClock(clock, 10_000)).toBe(90);
     expect(secondsOnClock(clock, 10_400)).toBe(90); // 89.6 s rounds back up
     expect(secondsOnClock(clock, 10_600)).toBe(89);
@@ -407,7 +407,7 @@ describe("the clock", () => {
   });
 
   test("an expired clock reads zero, never negative", () => {
-    const clock = { teamId: 3, msRemaining: 5_000, at: 0 };
+    const clock = { teamId: 3, msRemaining: 5_000, at: 0, turn: 0 };
     expect(secondsOnClock(clock, 5_000)).toBe(0);
     expect(secondsOnClock(clock, 60_000)).toBe(0);
   });
@@ -493,20 +493,30 @@ describe("ESPN's draft state", () => {
   });
 
   test("STATE 3 holds the clock and the write path until the draft goes on", () => {
-    const clock = { teamId: 3, msRemaining: 30_000, at: 1_000 };
+    const clock = { teamId: 3, msRemaining: 30_000, at: 1_000, turn: 1_000 };
     const on: SyncState = { ...initialState(), draftState: 1, onClock: clock };
     const held = run([frameRec("STATE 3", { ts: 11_000 })], CTX(), on).state;
-    expect(held.onClock).toEqual({ teamId: 3, msRemaining: 20_000, at: 11_000 });
+    expect(held.onClock).toEqual({ teamId: 3, msRemaining: 20_000, at: 11_000, turn: 1_000 });
     const again = run([frameRec("STATE 1", { ts: 500_000 })], CTX(), held).state;
-    expect(again.onClock).toEqual({ teamId: 3, msRemaining: 20_000, at: 500_000 });
+    expect(again.onClock).toEqual({ teamId: 3, msRemaining: 20_000, at: 500_000, turn: 1_000 });
     // ESPN naming the clock again wins
-    expect(run([frameRec("SELECTING 3 60000", { ts: 500_001 })], CTX(), again).state.onClock).toEqual({ teamId: 3, msRemaining: 60_000, at: 500_001 });
+    expect(run([frameRec("SELECTING 3 60000", { ts: 500_001 })], CTX(), again).state.onClock).toEqual({ teamId: 3, msRemaining: 60_000, at: 500_001, turn: 500_001 });
   });
 
   test("a STATE frame is newer than the snapshot the room is still reading", () => {
     const s = run([openRec(), INIT(), frameRec("STATE 1")]).state;
     const read = reduce(s, { type: "init-result", ok: true, front: 5, myTeamId: 3, draftState: 3 }, CTX()).state;
     expect(read.draftState).toBe(1);
+  });
+
+  test("a snapshot from a socket now gone doesn't outlive the next one's", () => {
+    const answer = (s: SyncState, draftState: number) => reduce(s, { type: "init-result", ok: true, front: 5, myTeamId: 3, draftState }, CTX()).state;
+    // The first socket's INIT is still being read when the second opens, and says "paused"
+    const reopened = run([openRec(), INIT(), openRec(), INIT()]).state;
+    expect(answer(answer(reopened, 3), 1).draftState).toBe(1);
+    // A STATE frame on the second is newer than both
+    const heard = run([frameRec("STATE 3")], CTX(), reopened).state;
+    expect(answer(answer(heard, 1), 1).draftState).toBe(3);
   });
 
   test("AUTODRAFT is kept per team, and a new connection starts over", () => {

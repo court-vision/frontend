@@ -9541,14 +9541,18 @@ export interface routes {
    * is re-recorded in place. A room that follows an ESPN draft may only undo what Court Vision
    * recorded itself — a hand-entered pick or the autopicker's. A pick ESPN reported is ESPN's record:
    * removing it here would change nothing on their side and the next sync would restore it, so it is
-   * refused with `DRAFT_PICK_NOT_UNDOABLE`.
+   * refused with `DRAFT_PICK_NOT_UNDOABLE`. The room that hears ESPN say a pick was undone sends
+   * `undone_on_espn`, and then ESPN's pick goes too.
    */
   "DELETE /v1/internal/drafts/{session_id}/picks/{overall_pick}": {
     path: {
       session_id: number;
       overall_pick: number;
     };
-    query: undefined;
+    query: {
+      /** ESPN's draft room says its commissioner undid this pick, and the room follows it */
+      undone_on_espn?: boolean;
+    };
     security: "HTTPBearer";
     takes: undefined;
     answers: DraftPickDeleteResponse;

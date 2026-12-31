@@ -5,18 +5,21 @@ import { holdInOneTab } from "@cv/core/platform/tab-lock";
 import type { EspnDraftSync, SendResult } from "@cv/core/hooks/useEspnDraftSync";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import { holdsEspnSeat } from "@cv/core/lib/draft-dime";
-import { afterSend, ASK_AGAIN_MS, askAgain, freshMemory, lastWord, seatMove, seatTrouble } from "@cv/core/lib/draft-seat";
+import { afterSend, ASK_AGAIN_MS, askAgain, freshMemory, lastWord, seatMove, seatTrouble, type SeatMove, type SentBy } from "@cv/core/lib/draft-seat";
+import type { SyncState } from "@cv/core/lib/espn-draft/sync-state";
 import type { DimeDraftRoom, DraftBoardResult, DraftBoardRow, DraftSession } from "@cv/core/types/draft";
 
 /** How long one read of whose seat it is may take: less once the clock is nearly out. */
 const ANSWER_MS = { most: 8_000, least: 2_000 };
 
 /** What `asked` answers within `ms`, or null. */
-async function within(asked: Promise<boolean | null>, ms: number): Promise<boolean | null> {
+async function within<T>(asked: Promise<T | null>, ms: number): Promise<T | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const none = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), ms)));
   return Promise.race([asked, none]).finally(() => clearTimeout(timer));
 }
+
+type OnClock = NonNullable<SyncState["onClock"]>;
 
 export interface DimeSeatInput {
   /** The Draft Tap, for a room that follows an ESPN draft; null where there is none (the demo). */
@@ -30,10 +33,10 @@ export interface DimeSeatInput {
   leaving: boolean;
   /** ESPN ids of the user's keepers that aren't recorded yet. */
   keepers: ReadonlySet<number>;
-  /** Reads the seat from the server again: false once it isn't Dime's (taken back on another device), null when the server didn't say. */
-  stillHeld: () => Promise<boolean | null>;
+  /** Reads Dime's view from the server again, with whose seat it is; null when the server didn't say. */
+  readAgain: () => Promise<DimeDraftRoom | null>;
   /** Sends the pick to ESPN and says so. `by` "board": Dime had nobody ready. */
-  send: (row: DraftBoardRow, by: "dime" | "board") => Promise<SendResult>;
+  send: (row: DraftBoardRow, by: SentBy) => Promise<SendResult>;
   /** Nobody could be sent this turn: the user has to pick. */
   onStuck: () => void;
 }
@@ -78,21 +81,33 @@ export function useDimeSeat(input: DimeSeatInput): DimeSeat {
     memory.current = freshMemory();
   }, [session.id]);
 
-  /** Whether the turn that began at `clock` is still on, and Dime's to pick in, as of the last render. */
-  const stillOn = useLatestCallback((clock: number) => held && here && sync?.state.onClock?.at === clock);
-  const act = useLatestCallback(async (row: DraftBoardRow, by: "dime" | "board", clock: number, until: number) => {
-    if (row.espn_id == null) return;
+  /** Whether the same clock still runs, and it is Dime's to pick, as of the last render. */
+  const stillOn = useLatestCallback((clock: OnClock) => held && here && sync?.state.onClock?.at === clock.at);
+  /** What to do now, as of the last render. `seen`: Dime's view when it was read since. */
+  const plan = useLatestCallback((seen: DimeDraftRoom | null = null): SeatMove => {
+    const view = seen ?? room;
+    if (!sync || !view) return { kind: "none" };
+    return seatMove(
+      { sync: sync.state, paused: sync.paused, queued: sync.queued, session, room: view, board, choosing, keepers, memory: memory.current },
+      Date.now()
+    );
+  });
+  const act = useLatestCallback(async (clock: OnClock) => {
     sending.current = true;
     try {
-      const yes = await within(input.stillHeld(), Math.min(ANSWER_MS.most, Math.max(ANSWER_MS.least, until - Date.now())));
-      if (yes === false || !stillOn(clock)) return;
-      const now = Date.now();
-      if (yes === null && now < until) {
-        memory.current = askAgain(memory.current, clock, now + ASK_AGAIN_MS);
+      const until = lastWord(clock);
+      const seen = await within(input.readAgain(), Math.min(ANSWER_MS.most, Math.max(ANSWER_MS.least, until - Date.now())));
+      if ((seen && !holdsEspnSeat(seen)) || !stillOn(clock)) return;
+      const at = Date.now();
+      if (!seen && at < until) {
+        memory.current = askAgain(memory.current, clock.turn, at + ASK_AGAIN_MS);
         return;
       }
-      const result = await input.send(row, by);
-      memory.current = afterSend(memory.current, clock, row.espn_id, now, result, Date.now());
+      // Decided again: while the server answered, Dime may have chosen or a pick been undone
+      const move = plan(seen);
+      if (move.kind !== "send" || move.row.espn_id == null) return;
+      const result = await input.send(move.row, move.by);
+      memory.current = afterSend(memory.current, clock.turn, { espnId: move.row.espn_id, by: move.by, at }, result, Date.now());
     } finally {
       sending.current = false;
       look();
@@ -101,21 +116,16 @@ export function useDimeSeat(input: DimeSeatInput): DimeSeat {
 
   // After every render: all it reads can change what to do, and a look costs nothing
   useEffect(() => {
-    if (!held || !here || !sync || !room || sending.current) return;
-    const now = Date.now();
-    const move = seatMove(
-      { sync: sync.state, paused: sync.paused, queued: sync.queued, session, room, board, choosing, keepers, memory: memory.current },
-      now
-    );
-    const { onClock } = sync.state;
-    const clock = onClock?.at ?? 0;
+    const clock = sync?.state.onClock;
+    if (!held || !here || !clock || sending.current) return;
+    const move = plan();
     if (move.kind === "wait") {
-      const timer = setTimeout(look, move.until - now);
+      const timer = setTimeout(look, move.until - Date.now());
       return () => clearTimeout(timer);
     }
-    if (move.kind === "send" && onClock) void act(move.row, move.by, clock, lastWord(onClock));
-    if (move.kind === "stuck" && stuckAt.current !== clock) {
-      stuckAt.current = clock;
+    if (move.kind === "send") void act(clock);
+    if (move.kind === "stuck" && stuckAt.current !== clock.turn) {
+      stuckAt.current = clock.turn;
       input.onStuck();
     }
   });

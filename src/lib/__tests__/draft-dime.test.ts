@@ -174,6 +174,10 @@ describe("whether the session has every pick ESPN made", () => {
   test("not while the last one is missing", () => {
     expect(upToDate(sync(3), [], picks([1, at]))).toBe(false);
     expect(upToDate(sync(1), [], picks())).toBe(true);
+    // ESPN undid pick 2, and the session hasn't been read since. A keeper's pick is spent from the start
+    expect(upToDate(sync(2), [], picks([1, at], [2, at]))).toBe(false);
+    const kept = { picks: [...picks([1, at]).picks, { overall_pick: 2, created_at: at, source: "keeper" }] } as unknown as DraftSession;
+    expect(upToDate(sync(2), [], kept)).toBe(true);
     // The room hasn't heard of ESPN yet: there is nothing to miss
     expect(upToDate(sync(null, "none"), [], picks())).toBe(true);
   });
