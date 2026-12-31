@@ -655,6 +655,13 @@
   color: var(--text);
 }
 
+/* A category league: a game as its line in short ("28/7/5"), where a points league has one number. */
+.cellLine {
+  font-size: 11.5px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
 .cell[data-state="upcoming"] .cellMain {
   color: var(--text-2);
 }
@@ -818,6 +825,7 @@ button.headCell:hover {
 .footSub {
   font-size: 10px;
   color: var(--text-3);
+  white-space: nowrap;
 }
 
 .footLabel {
@@ -1235,6 +1243,11 @@ button.headCell:hover {
   background: var(--today-head);
 }
 
+/* The day in full in a category league: its categories under the names, its stats under their columns. */
+.footPair[data-half] {
+  grid-column: span 1;
+}
+
 /* ---------------------------------------------------------------- focused day + status strips */
 
 button.dayHead {
@@ -1322,8 +1335,44 @@ button.dayHead:hover {
 }
 
 .statCell[data-tag="SITS"] .statFpts,
+.statCell[data-tag="SITS"][data-stats] .statRow,
 .statCell[data-tag="DROP"] .statRow {
   text-decoration: line-through;
+}
+
+/* A category league's stats are the numbers themselves, not what stands behind the points. */
+.statCell[data-stats] .statRow {
+  color: var(--text);
+}
+
+.statCell[data-stats][data-counts="false"] .statRow {
+  color: var(--text-3);
+}
+
+.statCell[data-stats][data-tag="BENCH"]::after {
+  left: 6px;
+  width: auto;
+}
+
+.statRow[data-projected] {
+  font-style: italic;
+}
+
+.statCell[data-stats] .statRow[data-projected] {
+  color: var(--text-2);
+}
+
+.statCell[data-stats][data-counts="false"] .statRow[data-projected] {
+  color: var(--text-3);
+}
+
+.statCell[data-foot] .statRow {
+  font-size: 11px;
+  letter-spacing: -0.02em;
+}
+
+.statCell[data-foot] {
+  background: var(--today-edge-r, none), var(--today-head);
 }
 
 .statCell[data-incoming="true"] .statRow {
@@ -1839,6 +1888,12 @@ button.dayHead:hover {
   color: var(--text-3);
 }
 
+/* A category league has no points to stand between the stats and the spot: only a phone, which has no room for the stats, keeps the place. */
+.muShort,
+.mwList[data-stats] .mwShort {
+  display: none;
+}
+
 /* Off the lineup (bench, IR, no game): shown, never counted. */
 .muStat[data-counts="false"],
 .muFpts[data-counts="false"] {
@@ -2076,6 +2131,10 @@ button.dayHead:hover {
   border-bottom: 1px solid var(--line);
 }
 
+.mwBox {
+  container-type: inline-size;
+}
+
 .mwList[data-side="you"] {
   border-right: 1px solid var(--line-2);
 }
@@ -2087,6 +2146,20 @@ button.dayHead:hover {
   align-items: center;
   min-height: 48px;
   border-bottom: 1px solid var(--line);
+}
+
+/* A category league: a column a stat. */
+.mwList[data-stats] .mwRow {
+  grid-template-columns: minmax(0, 1fr) var(--mw-stats) 6px;
+  padding-left: 12px;
+}
+
+.mwList[data-stats] .mwAvg {
+  color: var(--text);
+}
+
+.mwList[data-stats] .mwAvg[data-live="true"] {
+  color: var(--live);
 }
 
 .mwRow:hover {
@@ -2221,6 +2294,23 @@ button.dayHead:hover {
   font-size: 14px;
 }
 
+/* No room for every stat beside the names: his line in short. */
+@container (max-width: 1179.98px) {
+  .mwList[data-stats] .mwRow {
+    grid-template-columns: minmax(0, 1fr) 92px;
+  }
+
+  .mwList[data-stats] .mwStat {
+    display: none;
+  }
+
+  .mwList[data-stats] .mwShort {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
 /* Side by side, the opponent's list reads from the middle out, like the day's spots. */
 @media (min-width: 768px) {
   .mwList[data-side="opp"] .mwRow {
@@ -2296,6 +2386,19 @@ button.dayHead:hover {
 
   .muRow {
     grid-template-columns: minmax(0, 1fr) 44px 38px 44px minmax(0, 1fr);
+  }
+
+  .muTable[data-stats] .muRow {
+    grid-template-columns: minmax(0, 1fr) 58px 34px 58px minmax(0, 1fr);
+  }
+
+  .muShort {
+    display: flex;
+  }
+
+  .muShort.muFpts {
+    font-size: 11.5px;
+    letter-spacing: -0.02em;
   }
 
   /* The names get the portraits' room: the spine between them already says whose spot it is. */

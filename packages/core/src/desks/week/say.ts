@@ -1,5 +1,6 @@
 /** What the Week desk says of its lineups and its matchup, in words: the website and the app both print these. Pure. */
-import { oppShort, pts, shortName, signed, whenTime } from "@cv/core/desks/week/format";
+import { gainText, lineOf } from "@cv/core/desks/week/categories";
+import { oppShort, pts, shortName, whenTime } from "@cv/core/desks/week/format";
 import { laneReason } from "@cv/core/lib/lanes";
 import type { PickupView } from "@cv/core/lib/pickups";
 import type { BoxScore, Sport } from "@cv/core/lib/sports";
@@ -30,15 +31,25 @@ export const GROUP_SAY = {
   drop: { label: "Dropping", note: "leaves the roster: his games stop counting" },
 } as const;
 
-/** A seat's number where there is room for one: his points (or the projection) and what stands under them, or why there are none. */
+/**
+ * A seat's number where there is room for one: his points (or the projection) and what stands under them, or why there
+ * are none. In a category league, `byStats`, his line in short instead of points.
+ */
 export type SeatSay = { points: string; under: string; live: boolean } | { points: null; why: string };
 
-export function seatSay(cell: GridCell, box: BoxScore): SeatSay {
+export function seatSay(cell: GridCell, box: BoxScore, byStats: boolean = false): SeatSay {
   if (cell.state === "none") return { points: null, why: "no game" };
   if (cell.state === "out") return { points: null, why: "out" };
   if (cell.state === "dnp") return { points: null, why: "didn't play" };
-  const under = cell.state === "upcoming" ? "proj" : ((cell.line ? box.brief(cell.line) : null) ?? "fpts");
-  return { points: pts(cell.value), under, live: cell.state === "live" };
+  const ahead = cell.state === "upcoming";
+  const live = cell.state === "live";
+  const brief = cell.line ? box.brief(cell.line) : null;
+  if (byStats) {
+    const line = lineOf(cell);
+    if (!line || !box.short) return { points: null, why: ahead ? "" : live ? "live" : "played" };
+    return { points: box.short.get(line), under: ahead ? "proj" : brief ?? box.short.label, live };
+  }
+  return { points: pts(cell.value), under: ahead ? "proj" : brief ?? "fpts", live };
 }
 
 /** His line in words, for a sport whose box score has no columns: it goes under his name, where whom he played was. */
@@ -96,8 +107,8 @@ export const LANE_TAG: Record<LaneCell["state"], string> = {
   projected: "",
 };
 
-/** Where a lane stands: "+18.4 projected · 3 adds planned of 4 left · as of Tue 3:05 PM", or why it is paused. */
-export function laneSummary(lane: StreamLane, tz: string): string {
+/** Where a lane stands: "+18.4 projected · 3 adds planned of 4 left · as of Tue 3:05 PM", or why it is paused. A category league's (`byStats`) is "+18.4 value projected". */
+export function laneSummary(lane: StreamLane, tz: string, byStats: boolean = false): string {
   if (lane.status === "paused") return `paused: ${laneReason(lane.reason) ?? "paused"}`;
   const proj = lane.projection;
   if (!proj) return "waiting for its first decision";
@@ -107,7 +118,7 @@ export function laneSummary(lane: StreamLane, tz: string): string {
   const adds = `${proj.adds} add${proj.adds === 1 ? "" : "s"} planned${proj.adds_left != null ? ` of ${proj.adds_left} left${shared}` : ""}`;
   // One zone label for the line, on its last clock.
   const next = lane.next_decision_at ? ` · next decision ${whenTime(lane.next_decision_at, undefined, { tz, label: true })}` : "";
-  return `${signed(proj.gain)} projected · ${adds} · as of ${whenTime(proj.as_of, undefined, { tz, label: !next })}${next} · re-planned before each day`;
+  return `${gainText(proj.gain, byStats)} projected · ${adds} · as of ${whenTime(proj.as_of, undefined, { tz, label: !next })}${next} · re-planned before each day`;
 }
 
 // ---- a day's matchup ----
@@ -132,11 +143,14 @@ export function gameNote(game: Fighter["game"], { weekly }: Pick<Sport, "weekly"
   return `${oppShort(game.opp)}${game.time ? `${dated ? " " : " · "}${gameTime(game.time, game.date ?? date)}` : ""}`;
 }
 
-/** A side's day: its points (projected for a day ahead), and "proj 212.4 · 2 live · 5 to play". */
-export function daySide(side: DuelDay["you"], kind: DuelDay["kind"]): { points: number | null; projected: boolean; facts: string } {
+/**
+ * A side's day: its points (projected for a day ahead), and "proj 212.4 · 2 live · 5 to play". A category league's,
+ * `byStats`, has no points to project.
+ */
+export function daySide(side: DuelDay["you"], kind: DuelDay["kind"], byStats: boolean = false): { points: number | null; projected: boolean; facts: string } {
   const facts = joined(
     [
-      kind === "today" && side.projected != null && `proj ${pts(side.projected)}`,
+      kind === "today" && !byStats && side.projected != null && `proj ${pts(side.projected)}`,
       side.live > 0 && `${side.live} live`,
       side.done > 0 && kind === "today" && `${side.done} final`,
       side.toPlay > 0 && `${side.toPlay} to play`,
@@ -156,10 +170,11 @@ export function spotsNote({ spotsAsToday: { you, opp }, kind }: Pick<DuelDay, "s
 
 // ---- the whole week ----
 
-/** Under a side's score for the week: "proj 1,537.9 · 3 live"; `projected` null once it is over. */
-export function weekSide(side: WeekSide, projected: number | null): string {
+/** Under a side's score for the week: "proj 1,537.9 · 3 live"; `projected` null once it is over, and in words where it isn't points. */
+export function weekSide(side: WeekSide, projected: number | string | null): string {
   const live = side.players.filter((p) => p.live).length;
-  return joined([projected == null ? "final" : `proj ${pts(projected)}`, live > 0 && `${live} live`], " · ");
+  const ends = projected == null ? "final" : projected === "" ? null : `proj ${typeof projected === "string" ? projected : pts(projected)}`;
+  return joined([ends, live > 0 && `${live} live`], " · ");
 }
 
 /** What a player had of the week: "3 games · 1 on bench". */
@@ -168,6 +183,10 @@ export function scorerFacts(p: WeekScorer): string {
     joined([p.games > 0 && `${p.games} ${p.games === 1 ? "game" : "games"}`, p.benchGames > 0 && `${p.benchGames} on bench`], " · ") || "no games"
   );
 }
+
+/** The matchup's whole week, the choice beside its days. */
+export const weekScopeTitle = (byStats: boolean): string =>
+  `The week so far: each side's players ${byStats ? "and their stats in the games that counted" : "ranked by the points that counted"} (W)`;
 
 /** What the week's list can't say exactly, and why; null when it can. */
 export function weekNote(summary: WeekSummary, source: DeskSource, now: { you: number; opp: number }, dayName: Sport["dayName"]): string | null {
@@ -178,7 +197,7 @@ export function weekNote(summary: WeekSummary, source: DeskSource, now: { you: n
   return (
     joined(
       [
-        cats && "Your league scores categories: players are ranked by fantasy points.",
+        cats && "Your league scores categories, so each player shows his stats. The order goes by ESPN's standard points scoring.",
         unsure.length > 0 && `No lineup is on record for ${unsure.join(", ")}, so who counted ${unsure.length > 1 ? "those days" : "that day"} is approximate.`,
         (off(summary.you, now.you) || off(summary.opp, now.opp)) &&
           `Players' counted points add up to ${pts(summary.you.counted)} and ${pts(summary.opp.counted)}; ESPN's score is ${pts(now.you)} to ${pts(now.opp)}.`,

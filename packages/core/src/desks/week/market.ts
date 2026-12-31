@@ -118,8 +118,25 @@ export const gainFor = (g: Gain, day: number | null): number => (day != null ? (
 export const gainSign = (gain: number | null): "none" | "up" | "down" | "flat" =>
   gain == null ? "none" : gain > 0.05 ? "up" : gain < -0.05 ? "down" : "flat";
 
-/** "LAL · PG/SG · 24.1 exp": the price his gain is built on, or his recent average when no live projection has him. */
-export const agentFacts = (fa: StreamerPlayer, { worth }: MarketRow): string => `${fa.team} · ${positionLabel(fa)} · ${pts(worth.value)}${worth.live ? " exp" : "/g"}`;
+/**
+ * "LAL · PG/SG · 24.1 exp": the price his gain is built on, or his recent average when no live projection has him.
+ * In a category league (`byStats`) both are his value over all of its categories, "31.4 val": no points, and no
+ * longer than those, since his injury and waivers tags share the line.
+ */
+export const agentFacts = (fa: StreamerPlayer, { worth }: MarketRow, byStats: boolean = false): string =>
+  `${fa.team} · ${positionLabel(fa)} · ${pts(worth.value)}${byStats ? " val" : worth.live ? " exp" : "/g"}`;
+
+/** The same price in full: `over` says of which games, "a game over his games left this week". */
+export function worthTitle({ live }: MarketRow["worth"], over: string, byStats: boolean): string {
+  if (byStats) return `${live ? `Expected value ${over}` : "Value a game: his recent average"}. Value is how much he helps over all of your league's categories at once`;
+  return live ? `Expected points ${over}` : "Points a game: his recent average";
+}
+
+/** What dropping a player gives up a game: over the rest of the season ("24.1 ROS"), or his average when nothing prices that ("24.1/g"). */
+export function dropFacts({ season, avg }: { season: number | null; avg: number | null }, byStats: boolean): string {
+  const [price, over] = season != null ? [season, " ROS"] : [avg, byStats ? "" : "/g"];
+  return `${pts(price)}${byStats ? " value" : ""}${over}`;
+}
 
 /** "WAIVERS 11/12": he is on waivers, and until when. Null when he is free now. */
 export const waiversTag = (fa: StreamerPlayer): string | null =>
@@ -133,7 +150,7 @@ export function breakoutWhy({ injured_player: p }: BreakoutCandidateResp): strin
   return `${p.name} · ${p.avg_min.toFixed(0)} min · ${p.expected_return ? `back ${monthDay(p.expected_return)}` : "no return date"}`;
 }
 
-/** What says that he does: "#2 on the depth chart · +6.1 min · 24.0 FP/g in 5 games without him". */
-export function breakoutSignals({ signals: g }: BreakoutCandidateResp): string {
-  return `#${g.depth_rank} on the depth chart · +${g.projected_min_boost.toFixed(1)} min${g.opp_fpts_avg != null ? ` · ${g.opp_fpts_avg.toFixed(1)} FP/g in ${g.opp_game_count} games without him` : ""}`;
+/** What says that he does: "#2 on the depth chart · +6.1 min · 24.0 FP/g in 5 games without him". A category league (`byStats`) has no use for the points. */
+export function breakoutSignals({ signals: g }: BreakoutCandidateResp, byStats: boolean = false): string {
+  return `#${g.depth_rank} on the depth chart · +${g.projected_min_boost.toFixed(1)} min${g.opp_fpts_avg != null && !byStats ? ` · ${g.opp_fpts_avg.toFixed(1)} FP/g in ${g.opp_game_count} games without him` : ""}`;
 }

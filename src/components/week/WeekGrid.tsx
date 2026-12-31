@@ -16,7 +16,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { ArrowLeftRight, BarChart3, Lock, Repeat2, Shield } from "lucide-react";
-import { healthOf } from "@cv/core/lib/week-grid";
+import { healthOf, peaksOf } from "@cv/core/lib/week-grid";
 import type { GridCell, GridRow, LineupMode, WeekGrid as Grid } from "@cv/core/types/week-desk";
 import type { LineupPlayer } from "@cv/core/types/lineup-editor";
 import { Headshot } from "@/components/desk/Headshot";
@@ -24,7 +24,8 @@ import { useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
 import { gridCellTitle } from "@cv/core/lib/availability";
 import type { Sport } from "@cv/core/lib/sports";
-import { oppShort, pts, signed } from "@cv/core/desks/week/format";
+import { gainText, ledMargin, ledText, lineTitle, scoreAtEnd, shortLine } from "@cv/core/desks/week/categories";
+import { marginText, oppShort, pts, signed } from "@cv/core/desks/week/format";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 
@@ -119,7 +120,8 @@ export function WeekGrid({
   const cols = `minmax(272px, 304px) repeat(${n}, minmax(88px, 1fr)) minmax(92px, 104px)`;
   // A phone: a narrow name column (no portrait), so two or three days show beside it.
   const phoneCols = `136px repeat(${n}, 72px) 76px`;
-  const peak = Math.max(1, ...grid.rows.flatMap((r) => r.cells.map((c) => (c.counts ? c.value ?? 0 : 0))));
+  const byStats = !!grid.categories;
+  const peakOf = peaksOf(grid.rows.flatMap((r) => r.cells), byStats);
   const sport = useSport();
   const groups = rowGroups(grid.rows, sport);
   const isToday = grid.viewDay === todayIndex;
@@ -191,7 +193,8 @@ export function WeekGrid({
           cursor={cursor?.key === row.key ? cursor.col : null}
           hotCol={hotCol}
           heat={heat}
-          peak={peak}
+          peakOf={peakOf}
+          byStats={byStats}
           lastCol={n + 1}
           onCursor={onCursor}
           onHotCol={setHotCol}
@@ -283,7 +286,7 @@ export function WeekGrid({
             })}
             <div className={s.weekCell} role="columnheader" onMouseEnter={() => setHotCol(n + 1)}>
               <span className={s.headDow} style={{ color: "var(--text-2)" }}>WEEK</span>
-              <span className={s.headSub}>projected</span>
+              <span className={s.headSub}>{byStats ? sport.box.short?.label : "projected"}</span>
             </div>
           </div>
 
@@ -294,24 +297,26 @@ export function WeekGrid({
           <div className={s.foot}>
             {/* Players leaving the roster stay in view, pinned above the totals. */}
             {grid.rows.map((row, i) => (groups[i] === "drop" ? renderRow(row, i) : null))}
-            <FootRow label={youName} sub="you" totals={grid.you} todayIndex={todayIndex} week={grid.projected.you} />
-            <FootRow label={oppName} sub="opponent" totals={grid.opp} todayIndex={todayIndex} week={grid.projected.opp} />
+            <FootRow label={youName} sub="you" grid={grid} todayIndex={todayIndex} />
+            <FootRow label={oppName} sub="opponent" grid={grid} todayIndex={todayIndex} />
             <div className={s.footRow} role="row">
               <div className={s.rosterCell} role="rowheader">
                 <span className={s.footLabel}>EDGE</span>
               </div>
               {grid.days.map((d, i) => {
-                const m = (grid.you[i].projected ?? 0) - (grid.opp[i].projected ?? 0);
+                const points = (grid.you[i].projected ?? 0) - (grid.opp[i].projected ?? 0);
+                const { margin: m, text } = byStats ? ledMargin(grid.you[i], grid.opp[i]) : { margin: points, text: signed(points) };
                 return (
                   <div key={d.date} className={s.footCell} data-today={i === todayIndex} role="gridcell">
-                    <span className={`${s.footMain} ${m > 0.05 ? s.pos : m < -0.05 ? s.neg : ""}`}>{signed(m)}</span>
+                    <span className={`${s.footMain} ${m > 0.05 ? s.pos : m < -0.05 ? s.neg : ""}`}>{text}</span>
                   </div>
                 );
               })}
               <div className={s.weekCell} role="gridcell">
                 {(() => {
-                  const m = grid.projected.you - grid.projected.opp;
-                  return <span className={m > 0 ? s.pos : m < 0 ? s.neg : ""}>{signed(m)}</span>;
+                  const end = scoreAtEnd(grid);
+                  const m = byStats ? (end ? end.you - end.opp : 0) : grid.projected.you - grid.projected.opp;
+                  return <span className={m > 0 ? s.pos : m < 0 ? s.neg : ""}>{!byStats ? signed(m) : end ? marginText(m, 0) : "—"}</span>;
                 })()}
               </div>
             </div>
@@ -335,7 +340,7 @@ export function WeekGrid({
             </span>
             {overTarget ? (
               <span className={`${dk.chip} ${overTarget.delta > 0.05 ? dk.up : overTarget.delta < -0.05 ? dk.down : dk.flat}`}>
-                {signed(overTarget.delta)} wk
+                {gainText(overTarget.delta, byStats, "wk")}
               </span>
             ) : null}
           </div>
@@ -397,7 +402,9 @@ interface GridRowViewProps {
   cursor: number | null;
   hotCol: number | null;
   heat: boolean;
-  peak: number;
+  peakOf: (cell: GridCell) => number;
+  /** A category league: a game is its stats, with no fantasy points. */
+  byStats: boolean;
   lastCol: number;
   onCursor: (c: Cursor) => void;
   onHotCol: (col: number) => void;
@@ -420,7 +427,8 @@ function GridRowView({
   cursor,
   hotCol,
   heat,
-  peak,
+  peakOf,
+  byStats,
   lastCol,
   onCursor,
   onHotCol,
@@ -430,6 +438,7 @@ function GridRowView({
   readOnly,
 }: GridRowViewProps) {
   const { setNodeRef } = useDroppable({ id: row.key, disabled: !droppable });
+  const sport = useSport();
   return (
     <motion.div
       ref={setNodeRef}
@@ -465,13 +474,14 @@ function GridRowView({
           today={i === todayIndex}
           hot={hotCol === i + 1}
           cursor={cursor === i + 1}
-          heat={heat && cell.counts && cell.value != null ? Math.min(0.32, (cell.value / peak) * 0.32) : 0}
+          byStats={byStats}
+          heat={heat && cell.counts && cell.value != null ? Math.min(0.32, (cell.value / peakOf(cell)) * 0.32) : 0}
           onEnter={onHotCol}
           onClick={() => onCursor({ key: row.key, col: i + 1 })}
         />
       ))}
       <div
-        className={s.weekCell}
+        className={byStats ? `${s.weekCell} ${s.cellLine}` : s.weekCell}
         role="gridcell"
         data-col={lastCol}
         data-cursor={cursor === lastCol}
@@ -479,39 +489,40 @@ function GridRowView({
         onClick={() => onCursor({ key: row.key, col: lastCol })}
         style={row.outgoing ? { color: "var(--text-3)", textDecoration: "line-through" } : row.kind === "incoming" ? { color: "var(--preview)" } : undefined}
       >
-        {row.player ? pts(row.total) : ""}
+        {!row.player ? "" : byStats ? weekLine(row, sport) : pts(row.total)}
       </div>
     </motion.div>
   );
 }
 
-function FootRow({
-  label,
-  sub,
-  totals,
-  todayIndex,
-  week,
-}: {
-  label: string;
-  sub: string;
-  totals: Grid["you"];
-  todayIndex: number | null;
-  week: number;
-}) {
+/** A category league: his games that count, added up. */
+const weekLine = (row: GridRow, { box }: Sport): string => (row.line && row.cells.some((c) => c.counts) && box.short?.get(row.line)) || "—";
+
+function FootRow({ label, sub, grid, todayIndex }: { label: string; sub: "you" | "opponent"; grid: Grid; todayIndex: number | null }) {
+  const side = sub === "you" ? "you" : "opp";
+  const end = scoreAtEnd(grid);
   return (
     <div className={s.footRow} role="row">
       <div className={s.rosterCell} role="rowheader">
         <span className={s.footLabel}>{sub === "you" ? "YOU" : "OPP"}</span>
         <span className={s.name} style={{ color: "var(--text-2)", fontSize: 12 }}>{label}</span>
       </div>
-      {totals.map((t, i) => (
-        <div key={i} className={s.footCell} data-today={i === todayIndex} role="gridcell">
-          <span className={s.footMain}>{pts(t.projected)}</span>
-          {i === todayIndex && t.actual != null ? <span className={s.footSub}>now {pts(t.actual)}</span> : null}
-        </div>
-      ))}
+      {grid[side].map((t, i) =>
+        grid.categories ? (
+          <div key={i} className={s.footCell} data-today={i === todayIndex} role="gridcell">
+            <span className={s.footMain}>{ledText(t)}</span>
+            {t.led != null ? <span className={s.footSub}>{grid.days[i].kind === "past" ? "cats" : "cats proj"}</span> : null}
+          </div>
+        ) : (
+          <div key={i} className={s.footCell} data-today={i === todayIndex} role="gridcell">
+            <span className={s.footMain}>{pts(t.projected)}</span>
+            {i === todayIndex && t.actual != null ? <span className={s.footSub}>now {pts(t.actual)}</span> : null}
+          </div>
+        )
+      )}
       <div className={s.weekCell} role="gridcell">
-        {pts(week)}
+        {grid.categories ? end?.[side] ?? "—" : pts(grid.projected[side])}
+        {grid.categories && end ? <span className={s.footSub}>{grid.days.every((d) => d.kind === "past") ? "cats" : "cats proj"}</span> : null}
       </div>
     </div>
   );
@@ -673,6 +684,8 @@ const RosterCell = memo(function RosterCell({ row, group, board, shielded, isTod
 
 interface DayCellProps {
   cell: GridCell;
+  /** A category league: his stats, not his points. */
+  byStats?: boolean;
   col: number;
   incoming: boolean;
   today: boolean;
@@ -691,6 +704,7 @@ interface DayCellProps {
 
 export const DayCell = memo(function DayCell({
   cell,
+  byStats = false,
   col,
   incoming,
   today,
@@ -709,6 +723,7 @@ export const DayCell = memo(function DayCell({
   const [flash, setFlash] = useState(0);
   const tz = useViewerZone();
   const gameTime = useGameTime();
+  const { box } = useSport();
   useEffect(() => {
     if (cell.state === "live" && prev.current != null && cell.value != null && cell.value !== prev.current) {
       setFlash((f) => f + 1);
@@ -726,7 +741,7 @@ export const DayCell = memo(function DayCell({
       main = "—";
       break;
     default:
-      main = pts(cell.value);
+      main = byStats ? shortLine(cell, box) : pts(cell.value);
   }
 
   // Status is carried by styling (the bench outline, strike-throughs, the row's strip), not words.
@@ -754,7 +769,7 @@ export const DayCell = memo(function DayCell({
       data-today={today}
       data-hotcol={hot}
       data-cursor={cursor}
-      title={gridCellTitle(cell, { tz })}
+      title={[gridCellTitle(cell, { tz }), byStats && lineTitle(cell, box)].filter(Boolean).join(" · ") || undefined}
       onMouseEnter={() => onEnter(col)}
       onClick={onClick}
     >
@@ -765,7 +780,7 @@ export const DayCell = memo(function DayCell({
           {right}
         </span>
       ) : null}
-      <span key={flash} className={`${s.cellMain} ${flash ? s.flash : ""}`} style={{ position: "relative" }}>
+      <span key={flash} className={`${s.cellMain} ${byStats ? s.cellLine : ""} ${flash ? s.flash : ""}`} style={{ position: "relative" }}>
         {main}
       </span>
     </div>

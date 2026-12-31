@@ -13,7 +13,7 @@ import {
   type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { menuSeated } from "@cv/core/lib/week-grid";
+import { menuSeated, peaksOf } from "@cv/core/lib/week-grid";
 import type { SlotRowDef, WeekGrid as Grid } from "@cv/core/types/week-desk";
 import type { PickupView } from "@cv/core/lib/pickups";
 import type { TeamHold } from "@cv/core/types/team-hold";
@@ -26,6 +26,7 @@ import { HoldRow, PickupRow, SeatPair, parseId, type SeatDragApi } from "./Daily
 import type { DropTarget } from "./WeekGrid";
 import { LaneGroupRow, LaneRow, type LaneRowModel } from "./LaneRow";
 import { useReducedMotion } from "./TickBox";
+import { gainText, ledMargin, ledText } from "@cv/core/desks/week/categories";
 import { monthDay, pts, shortName, signed } from "@cv/core/desks/week/format";
 import { GROUP_SAY, playingText } from "@cv/core/desks/week/say";
 import dk from "@/components/desk/desk.module.css";
@@ -166,7 +167,8 @@ export function PhoneDays({
   const barRef = useRef<HTMLDivElement>(null);
   const pagerRef = useRef<HTMLDivElement>(null);
   const still = useReducedMotion();
-  const peak = Math.max(1, ...seats.flatMap((d) => d.map((st) => (st?.cell.counts ? st.cell.value ?? 0 : 0))));
+  const byStats = !!grid.categories;
+  const peakOf = peaksOf(seats.flatMap((d) => d.map((st) => st?.cell)), byStats);
 
   // ---- the pages follow the day, and a swipe moves the day ----
   const shown = useRef(day);
@@ -293,9 +295,12 @@ export function PhoneDays({
     return key === overKey ? "over" : "valid";
   };
 
-  const you = grid.you[day]?.projected ?? 0;
-  const opp = grid.opp[day]?.projected ?? 0;
-  const edge = you - opp;
+  const [yours, theirs] = [grid.you[day], grid.opp[day]];
+  const points = (yours?.projected ?? 0) - (theirs?.projected ?? 0);
+  // The day's score: points, or in a category league the categories each side leads.
+  const score = byStats
+    ? { you: ledText(yours ?? {}), opp: ledText(theirs ?? {}), ...ledMargin(yours ?? {}, theirs ?? {}) }
+    : { you: pts(yours?.projected ?? 0), opp: pts(theirs?.projected ?? 0), margin: points, text: signed(points) };
 
   // One lineup spot on one day (the group's label first when it starts a group), and his drawer under it.
   const renderRow = (def: SlotRowDef, r: number, i: number) => {
@@ -341,7 +346,8 @@ export function PhoneDays({
             hot={false}
             cursor={open}
             heat={heat}
-            peak={peak}
+            peak={peakOf(seat?.cell)}
+            byStats={byStats}
             locked={!!seat && !!boards[i]?.players.find((p) => p.player_id === seat.player.id)?.locked}
             shielded={!!seat && !seat.incoming && protectedIds.has(seat.player.id)}
             pin={seat && !seat.incoming ? pins[i]?.get(seat.player.id) ?? null : null}
@@ -429,18 +435,19 @@ export function PhoneDays({
                     targets?.size ? `${targets.size} spot${targets.size === 1 ? "" : "s"} he can take` : "nowhere he can go"
                   }`}
           </span>
-          <span className={s.phoneScore} title="Projected for the day: you, then them">
-            {pts(you)} <span className={s.vs}>vs</span> {pts(opp)}
+          <span className={s.phoneScore} title={`${days[day]?.kind === "past" ? "The" : "Projected for the"} day${byStats ? "'s categories" : ""}: you, then them`}>
+            {score.you} <span className={s.vs}>vs</span> {score.opp}
+            {byStats ? <span className={s.vs}> cats</span> : null}
           </span>
           {overTarget ? (
             <span
               className={`${dk.chip} ${overTarget.delta > 0.05 ? dk.up : overTarget.delta < -0.05 ? dk.down : dk.flat}`}
               title="The move's change to your week"
             >
-              {signed(overTarget.delta)} wk
+              {gainText(overTarget.delta, byStats, "wk")}
             </span>
           ) : (
-            <span className={`${dk.chip} ${edge > 0.05 ? dk.up : edge < -0.05 ? dk.down : dk.flat}`}>{signed(edge)}</span>
+            <span className={`${dk.chip} ${score.margin > 0.05 ? dk.up : score.margin < -0.05 ? dk.down : dk.flat}`}>{score.text}</span>
           )}
         </div>
       </div>

@@ -48,6 +48,8 @@ export interface StatColumn {
   get: (line: StatLine) => string;
   /** It says the whole line in words, not one stat of it: read from the left, and nothing to total. */
   words?: boolean;
+  /** The category a league may score by this column, and its number there; null with nothing to work it out from. */
+  category?: { key: string; of: (line: StatLine) => number | null };
 }
 
 /** A column of the app's table, on a phone 390 wide. `under` shares the column, on a second line. */
@@ -67,6 +69,8 @@ export interface BoxScore {
   phone: readonly PhoneColumn[];
   /** The one thing a phone's narrow column adds under his points: "34 min". */
   brief: (line: StatLine) => string | null;
+  /** The line where there is room for one number, in a category league, which has no points to show. None in a sport without such leagues. */
+  short?: { label: string; get: (line: StatLine) => string };
 }
 
 /** What the app does for the sport yet. A desk that doesn't do it says so instead of guessing. */

@@ -19,7 +19,9 @@ import { addsSummary } from "@cv/core/lib/matchup-adds";
 import { weekResult, type WeekKind } from "@cv/core/lib/season-weeks";
 import type { WeekFinal } from "@cv/core/types/matchup";
 import type { BarNotice, TeamOption } from "./WeekPage";
-import { periodRange, pts, signed } from "@cv/core/desks/week/format";
+import { gainText, scoreAtEnd, scoreNote, scoreNow, type CategoryScore } from "@cv/core/desks/week/categories";
+import { weekScopeTitle } from "@cv/core/desks/week/say";
+import { marginText, periodRange, pts, signed } from "@cv/core/desks/week/format";
 import { WeekPicker, type WeekLabel, type WeekPickerModel } from "./WeekPicker";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
@@ -109,10 +111,25 @@ interface TapeProps {
   adds?: MatchupAdds | null;
 }
 
-function Diff({ value, className, pin = false }: { value: number; className?: string; pin?: boolean }) {
+function Diff({ value, className, pin = false, text }: { value: number; className?: string; pin?: boolean; text?: string }) {
   const cls = className ?? (value > 0.05 ? dk.up : value < -0.05 ? dk.down : dk.flat);
   // Pinned: on a phone the margin sits at the end of the tick's label, so the figures keep the line.
-  return <span className={`${dk.chip} ${cls}${pin ? ` ${s.tickPin}` : ""}`}>{signed(value)}</span>;
+  return <span className={`${dk.chip} ${cls}${pin ? ` ${s.tickPin}` : ""}`}>{text ?? signed(value)}</span>;
+}
+
+/** A category league's score: the categories each side has. Null: the week can't be projected right now. */
+function Categories({ score }: { score: CategoryScore | null }) {
+  if (!score) return <span className={s.tickSub} title="The projection isn't available right now">—</span>;
+  const margin = score.you - score.opp;
+  return (
+    <>
+      {score.you}
+      <span className={s.vs}>vs</span>
+      <span className={s.tickSub}>{score.opp}</span>
+      <Diff value={margin} text={marginText(margin, 0)} pin />
+      <span className={s.tickNote}>{scoreNote(score)}</span>
+    </>
+  );
 }
 
 /**
@@ -152,17 +169,24 @@ function ProjectedTick({ grid }: { grid: WeekGrid }) {
         Projected<span className={dk.wideOnly}> finish</span>
       </span>
       <span className={s.tickValue}>
-        {pts(grid.projected.you)}
-        <span className={s.vs}>vs</span>
-        <span className={s.tickSub}>{pts(grid.projected.opp)}</span>
-        <Diff value={grid.projected.you - grid.projected.opp} pin />
+        {grid.categories ? (
+          <Categories score={scoreAtEnd(grid)} />
+        ) : (
+          <>
+            {pts(grid.projected.you)}
+            <span className={s.vs}>vs</span>
+            <span className={s.tickSub}>{pts(grid.projected.opp)}</span>
+            <Diff value={grid.projected.you - grid.projected.opp} pin />
+          </>
+        )}
       </span>
     </div>
   );
 }
 
-/** The plain edge bar, where the race can't be drawn. */
+/** The plain edge bar, where the race can't be drawn. A category league has no points to share out. */
 function EdgeBar({ grid }: { grid: WeekGrid }) {
+  if (grid.categories) return null;
   const share = grid.projected.you + grid.projected.opp > 0 ? grid.projected.you / (grid.projected.you + grid.projected.opp) : 0.5;
   const shown = Math.min(1, Math.max(0, 0.5 + (share - 0.5) * 4));
   return (
@@ -192,21 +216,21 @@ function StartsTick({ grid, label }: { grid: WeekGrid; label: string }) {
 }
 
 /** What is staged and what is previewed, each with its change to the week. */
-function PendingTick({ staged, stagedDelta, previewDelta }: { staged: string; stagedDelta: number; previewDelta: number | null }) {
+function PendingTick({ staged, stagedDelta, previewDelta, byStats }: { staged: string; stagedDelta: number; previewDelta: number | null; byStats: boolean }) {
   return (
-    <div className={s.tick} data-tick="pending">
+    <div className={s.tick} data-tick="pending" title={byStats ? "What it adds over all of your league's categories at once. Projected says what that does to the week." : undefined}>
       <span className={dk.label}>Pending</span>
       <span className={s.tickValue} style={{ fontSize: 15 }}>
         {staged ? (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
             <span className={s.tickSub}>{staged}</span>
-            <Diff value={stagedDelta} />
+            <Diff value={stagedDelta} text={gainText(stagedDelta, byStats)} />
           </span>
         ) : null}
         {previewDelta != null ? (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
             <span className={s.tickSub}>preview</span>
-            <Diff value={previewDelta} className={dk.pv} />
+            <Diff value={previewDelta} text={gainText(previewDelta, byStats)} className={dk.pv} />
           </span>
         ) : null}
       </span>
@@ -234,6 +258,7 @@ export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDel
   const pending = [movesWord(stagedCount), dropCount > 0 ? `${dropCount} drop${dropCount === 1 ? "" : "s"}` : ""]
     .filter(Boolean)
     .join(" · ");
+  const score = scoreNow(grid);
   const nowDiff = grid.now.you - grid.now.opp;
   // A phone shows the score now and where it's headed (and today's moves while there are any); the
   // rest of the tape folds under them.
@@ -244,10 +269,16 @@ export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDel
       <div className={s.tick} data-tick="now">
         <span className={dk.label}>Now</span>
         <span className={s.tickValue}>
-          {pts(grid.now.you)}
-          <span className={s.vs}>vs</span>
-          <span className={s.tickSub}>{pts(grid.now.opp)}</span>
-          <Diff value={nowDiff} pin />
+          {score ? (
+            <Categories score={score} />
+          ) : (
+            <>
+              {pts(grid.now.you)}
+              <span className={s.vs}>vs</span>
+              <span className={s.tickSub}>{pts(grid.now.opp)}</span>
+              <Diff value={nowDiff} pin />
+            </>
+          )}
         </span>
       </div>
       <ProjectedTick grid={grid} />
@@ -278,7 +309,7 @@ export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDel
         </span>
       </div>
       {today}
-      {pending || previewDelta != null ? <PendingTick staged={pending} stagedDelta={stagedDelta} previewDelta={previewDelta} /> : null}
+      {pending || previewDelta != null ? <PendingTick staged={pending} stagedDelta={stagedDelta} previewDelta={previewDelta} byStats={!!grid.categories} /> : null}
     </section>
   );
 }
@@ -293,7 +324,7 @@ export function AheadTape({ grid, stagedDelta, stagedCount, edge, onBack }: { gr
       <ProjectedTick grid={grid} />
       <StartsTick grid={grid} label="Starts" />
       {edge ?? <EdgeBar grid={grid} />}
-      {stagedCount > 0 ? <PendingTick staged={movesWord(stagedCount)} stagedDelta={stagedDelta} previewDelta={null} /> : null}
+      {stagedCount > 0 ? <PendingTick staged={movesWord(stagedCount)} stagedDelta={stagedDelta} previewDelta={null} byStats={!!grid.categories} /> : null}
       <BackTick onBack={onBack} />
     </section>
   );
@@ -379,8 +410,10 @@ interface ToolbarProps {
   note: string | null;
   mode: LineupMode;
   onMode: () => void;
-  /** Projected points the best lineup each day adds over the lineup as set. */
+  /** Projected points the best lineup each day adds over the lineup as set (a category league: value). */
   bestGain: number;
+  /** A category league: nothing here is points. */
+  byStats: boolean;
   view: WeekView;
   onView: (view: WeekView) => void;
   /** The market pane, open or not. */
@@ -414,6 +447,7 @@ export function Toolbar({
   mode,
   onMode,
   bestGain,
+  byStats,
   view,
   onView,
   market,
@@ -503,7 +537,7 @@ export function Toolbar({
               {on ? <motion.span layoutId="mode-pill" className={dk.segPill} transition={{ type: "spring", stiffness: 600, damping: 45 }} /> : null}
               <span className={dk.segLabel}>
                 {m === "espn" ? "AS SET" : "BEST"}
-                {m === "best" && bestGain > 0.05 ? <span className={`${dk.chip} ${dk.up}`}>{signed(bestGain)}</span> : null}
+                {m === "best" && bestGain > 0.05 ? <span className={`${dk.chip} ${dk.up}`}>{gainText(bestGain, byStats)}</span> : null}
               </span>
             </button>
           );
@@ -518,7 +552,7 @@ export function Toolbar({
       {rail ? (
         <>
           <span className={`${dk.label} ${dk.wideOnly}`}>Day</span>
-          <DayRail days={days} todayIndex={todayIndex} rail={rail} />
+          <DayRail days={days} todayIndex={todayIndex} byStats={byStats} rail={rail} />
           <span className={`${dk.divider} ${dk.wideOnly}`} />
         </>
       ) : null}
@@ -566,7 +600,7 @@ export function Toolbar({
       </>
       )}
       {view !== "matchup" ? (
-        <button type="button" className={`${dk.btn} ${heat ? dk.toggleOn : ""}`} onClick={onHeat} aria-pressed={heat} title="Shade cells by points (H)">
+        <button type="button" className={`${dk.btn} ${heat ? dk.toggleOn : ""}`} onClick={onHeat} aria-pressed={heat} title={`Shade cells by ${byStats ? "how good each game is" : "points"} (H)`}>
           <Flame size={13} />
           Heat
           <span className={`${dk.kbd} ${dk.wideOnly}`}>H</span>
@@ -587,6 +621,8 @@ export function Toolbar({
 interface DayRailProps {
   days: WeekDay[];
   todayIndex: number | null;
+  /** A category league: a week is each player's stats, not his points. */
+  byStats: boolean;
   rail: {
     day: number;
     enabled: ReadonlySet<number> | null;
@@ -603,7 +639,7 @@ const PILL = { type: "spring", stiffness: 600, damping: 45 } as const;
  * toolbar is short of room (a long matchup, a narrow window) the days scroll inside the rail, behind
  * the week, which stays pinned to its left end.
  */
-function DayRail({ days, todayIndex, rail }: DayRailProps) {
+function DayRail({ days, todayIndex, byStats, rail }: DayRailProps) {
   const { dayTab, words } = useSport();
   const box = useRef<HTMLDivElement>(null);
   const weekOn = !!rail.week?.on;
@@ -673,7 +709,7 @@ function DayRail({ days, todayIndex, rail }: DayRailProps) {
           data-pinned
           className={`${dk.seg} ${weekOn ? dk.segOn : ""} ${s.dayRailWeek}`}
           onClick={() => !weekOn && rail.week!.onSelect()}
-          title="The week so far: each side's players ranked by the points that counted (W)"
+          title={weekScopeTitle(byStats)}
         >
           {weekOn ? <motion.span layoutId="day-pill" className={dk.segPill} transition={PILL} /> : null}
           <span className={dk.segLabel}>{words.spans[1]}</span>

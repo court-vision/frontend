@@ -54,7 +54,8 @@ import { WeekGrid, type Cursor, type DragApi, type DropTarget } from "./WeekGrid
 import { DailyGrid, type SeatDragApi } from "./DailyGrid";
 import { PhoneDays } from "./PhoneDays";
 import type { TerminalData } from "./WeekPage";
-import { monthDay, shortName, signed, whenTime } from "@cv/core/desks/week/format";
+import { gainText } from "@cv/core/desks/week/categories";
+import { monthDay, shortName, whenTime } from "@cv/core/desks/week/format";
 import { laneSummary, tonightOf } from "@cv/core/desks/week/say";
 import { shellDays } from "@/lib/terminal";
 import { onTerminalDrop, useTerminal, useTerminalPage, type PageContext } from "@/components/desk/useTerminal";
@@ -610,6 +611,7 @@ export function WeekTerminal({
 
   // ---- the edge's race: the margin across the week ----
   // A category league's race is its standing after each day played, so a week to come has none.
+  const byStats = !!grid?.categories;
   const race = ahead && source?.format === "categories" ? null : answer?.race ?? null;
 
   // ---- cursor and menus ----
@@ -884,7 +886,7 @@ export function WeekTerminal({
         {
           lane,
           cells,
-          summary: laneSummary(lane, tz),
+          summary: laneSummary(lane, tz, byStats),
           history: [...lane.events].sort((a, b) => b.id - a.id).map((e) => eventLine(e, label)),
           busy: data.laneBusy,
           container: root,
@@ -900,7 +902,7 @@ export function WeekTerminal({
         },
       ];
     });
-  }, [openLanes, source, lanesDrawn, data.laneBusy, root, wantPool, updateLane, tz, playerDoor]);
+  }, [openLanes, source, lanesDrawn, data.laneBusy, root, wantPool, updateLane, tz, byStats, playerDoor]);
   const stoppingLane = confirm ? openLanes.find((l) => l.id === confirm.stopLane) ?? null : null;
   // A poll can end the lane under its dialog, which closes without onOpenChange: let go of the
   // confirmation so the desk keys work again.
@@ -1171,15 +1173,19 @@ export function WeekTerminal({
   const toolbarNote = past
     ? view === "matchup"
       ? matchupScope === "week"
-        ? "The week: each side's players by the points that counted · bench points apart"
-        : "Spot against spot, as the lineups stood · the leader is underlined"
-      : `${oneDay ? "Your lineup as it" : `Each ${span} as its lineup`} stood · bench and IR points didn't count`
+        ? byStats
+          ? "The week: each side's players and their stats in the games that counted"
+          : "The week: each side's players by the points that counted · bench points apart"
+        : `Spot against spot, as the lineups stood${byStats ? "" : " · the leader is underlined"}`
+      : `${oneDay ? "Your lineup as it" : `Each ${span} as its lineup`} stood · ${byStats ? "stats on the bench and IR" : "bench and IR points"} didn't count`
     : view === "matchup"
       ? matchupScope === "week"
-        ? "The week so far: each side's players by the points that counted · bench points apart"
+        ? byStats
+          ? "The week so far: each side's players and their stats in the games that counted"
+          : "The week so far: each side's players by the points that counted · bench points apart"
         : todayIndex != null && (focusDay ?? defaultFocus) === todayIndex
-        ? `Live box scores${sport.weekly ? "" : ", refreshed every 15 s"} while games are on · the spot's leader is underlined`
-        : "Spot against spot · the leader is underlined"
+        ? `Live box scores${sport.weekly ? "" : ", refreshed every 15 s"} while games are on · ${byStats ? "stats in italics are projected" : "the spot's leader is underlined"}`
+        : `Spot against spot · ${byStats ? "stats in italics are projected" : "the leader is underlined"}`
       : view === "daily"
       ? mode === "best"
         ? oneDay
@@ -1187,7 +1193,7 @@ export function WeekTerminal({
           : `Each ${span} shows its best lineup for that ${span}'s games`
         : oneDay
           ? "Your lineup as set on ESPN"
-          : `Each ${span} as set on ESPN · an edit carries into later ${span}s until a ${span} has its own`
+          : `Each ${span} as set on ESPN · an edit carries into later ${span}s until a ${span} has its own${byStats ? " · stats in italics are projected" : ""}`
       : mode === "best"
         ? viewDay !== todayIndex
           ? `Planned: the best lineup for that ${span}'s games`
@@ -1199,6 +1205,7 @@ export function WeekTerminal({
   const playerMenu =
     menu?.type === "move" && menuPlayer && options && source ? (
       <MoveMenu
+        byStats={byStats}
         anchor={menu.anchor}
         inline={phoneDaily}
         container={root}
@@ -1244,6 +1251,7 @@ export function WeekTerminal({
       />
     ) : menu?.type === "replace" && menuPlayer && source ? (
       <ReplaceMenu
+        byStats={byStats}
         anchor={menu.anchor}
         inline={phoneDaily}
         onBack={
@@ -1365,6 +1373,7 @@ export function WeekTerminal({
         race={race}
         format={source.format === "categories" && source.categories?.length ? "categories" : "points"}
         categories={source.categories ?? []}
+        finish={past ? null : grid.finish}
         columns={race.columns}
         days={grid.days}
         youName={source.you.name}
@@ -1442,6 +1451,7 @@ export function WeekTerminal({
         mode={mode}
         onMode={toggleMode}
         bestGain={mode === "espn" ? answer?.gains.best ?? 0 : 0}
+        byStats={byStats}
         autoslotting={autoslotting}
         onAutoslot={autoslot}
         heat={heat}
@@ -1591,6 +1601,7 @@ export function WeekTerminal({
             onCancelSwap={() => void pin(null)}
             onSend={tray.send}
             onHeight={setTrayHeight}
+            byStats={byStats}
             playerDoor={playerDoor}
           />
         ) : null}
@@ -1669,6 +1680,7 @@ export function WeekTerminal({
         player={laneFor}
         container={root}
         demo={data.demo}
+        byStats={byStats}
         onClose={closeLaneSheet}
         load={data.planLane}
         onStart={(notify, plan) => data.startLane(laneFor!.id, notify, plan)}
@@ -1687,7 +1699,7 @@ export function WeekTerminal({
         }
         lines={
           stoppingLane?.projection
-            ? [{ key: "gain", left: <span className={dk.sub}>Its projection for the rest of the matchup</span>, right: <span className={`${dk.chip} ${dk.pv}`}>{signed(stoppingLane.projection.gain)}</span> }]
+            ? [{ key: "gain", left: <span className={dk.sub}>Its projection for the rest of the matchup</span>, right: <span className={`${dk.chip} ${dk.pv}`}>{gainText(stoppingLane.projection.gain, byStats)}</span> }]
             : []
         }
         confirmLabel="Stop the lane"

@@ -10,7 +10,8 @@ import { usePlayerOwnershipQuery } from "@cv/core/hooks/usePlayerOwnership";
 import { usePhone } from "@/hooks/usePhone";
 import { LINE_COLS, averageLine, dow, fmtPct, fmtStat, lastGamesOf, lineFromAvg, sortLogs, windowLabel, monthDay as isoMonthDay } from "@cv/core/lib/scout";
 import { userMessage } from "@cv/core/lib/api-error";
-import type { SourcePlayer, WeekDay } from "@cv/core/types/week-desk";
+import { useSport } from "@cv/core/desks/desk/useSport";
+import type { DayGame, SourcePlayer, WeekDay } from "@cv/core/types/week-desk";
 import { weekSummary, type StatsKind } from "@cv/core/lib/player-stats";
 import type { GameLog } from "@cv/core/types/player";
 import { Block, Pair, Skeleton, StatTile } from "@/components/scout/blocks";
@@ -28,7 +29,7 @@ export interface PlayerStatsProps {
   kind: StatsKind;
   days: WeekDay[];
   todayIndex: number | null;
-  /** Category leagues: fantasy points aren't the measure, so they don't lead. */
+  /** Category leagues: fantasy points aren't the measure, so there are none here. */
   categories: boolean;
   /** Stands beside the market: the market keeps the shadow off it. */
   besideMarket: boolean;
@@ -125,8 +126,8 @@ export function PlayerStats({ player, kind, days, todayIndex, categories, beside
           )}
         </div>
 
-        <Block title={kind === "fa" ? "If added now" : "This week"} note={weekNote(player, days, todayIndex, kind)}>
-          <WeekStrip player={player} days={days} todayIndex={todayIndex} />
+        <Block title={kind === "fa" ? "If added now" : "This week"} note={weekNote(player, days, todayIndex, kind, categories)}>
+          <WeekStrip player={player} days={days} todayIndex={todayIndex} byStats={categories} />
         </Block>
 
         {loading ? (
@@ -159,13 +160,15 @@ export function PlayerStats({ player, kind, days, todayIndex, categories, beside
                 ))}
               </div>
             </Block>
-            <Block title="Form" note={`fantasy points by game · ${logs.length} games`}>
-              <div className={s.statsForm}>
-                <FormChart logs={logs} window={window} mean={seasonLine?.fpts ?? null} />
-              </div>
-            </Block>
+            {categories ? null : (
+              <Block title="Form" note={`fantasy points by game · ${logs.length} games`}>
+                <div className={s.statsForm}>
+                  <FormChart logs={logs} window={window} mean={seasonLine?.fpts ?? null} />
+                </div>
+              </Block>
+            )}
             <Block title="Recent games" note="newest first">
-              <RecentGames logs={logs} count={8} />
+              <RecentGames logs={logs} count={8} byStats={categories} />
             </Block>
           </>
         )}
@@ -174,16 +177,20 @@ export function PlayerStats({ player, kind, days, todayIndex, categories, beside
   );
 }
 
-/** "1 played · 41.5 · 3 games left · 172.5 proj"; a free agent's is only what's left. */
-function weekNote(player: SourcePlayer, days: WeekDay[], todayIndex: number | null, kind: StatsKind): string {
+/** "1 played · 41.5 · 3 games left · 172.5 proj"; a free agent's is only what's left. A category league's has no points in it. */
+function weekNote(player: SourcePlayer, days: WeekDay[], todayIndex: number | null, kind: StatsKind, byStats: boolean): string {
   const w = weekSummary(player, days, todayIndex);
-  const ahead = `${w.left} game${w.left === 1 ? "" : "s"} left · ${pts(w.projected)} proj`;
-  return kind === "fa" || w.played === 0 ? ahead : `${w.played} played · ${pts(w.scored)} · ${ahead}`;
+  const left = `${w.left} game${w.left === 1 ? "" : "s"} left`;
+  const ahead = byStats ? left : `${left} · ${pts(w.projected)} proj`;
+  if (kind === "fa" || w.played === 0) return ahead;
+  return [`${w.played} played`, byStats ? null : pts(w.scored), ahead].filter(Boolean).join(" · ");
 }
 
-/** His games this week, one cell a day: the score once played, the opponent and tip before. */
-function WeekStrip({ player, days, todayIndex }: { player: SourcePlayer; days: WeekDay[]; todayIndex: number | null }) {
+/** His games this week, one cell a day: the score once played (a category league: his line in short), the opponent and tip before. */
+function WeekStrip({ player, days, todayIndex, byStats }: { player: SourcePlayer; days: WeekDay[]; todayIndex: number | null; byStats: boolean }) {
   const tz = useViewerZone();
+  const { box } = useSport();
+  const had = (g: DayGame) => (byStats ? (g.line && box.short?.get(g.line)) ?? "—" : pts(g.fpts));
   return (
     <div className={s.statsWeek}>
       {days.map((d, i) => {
@@ -193,7 +200,7 @@ function WeekStrip({ player, days, todayIndex }: { player: SourcePlayer; days: W
           <div key={d.date} className={s.statsDay} data-state={state} data-today={i === todayIndex}>
             <span className={s.statsDow}>{d.dow.toUpperCase()}</span>
             <span className={s.statsOpp}>{g ? oppShort(g.opp) || "game" : "·"}</span>
-            <span className={s.statsVal}>{!g ? "" : g.out ? "OUT" : g.status === "scheduled" ? tip(g.time, d.date, { tz }) : pts(g.fpts)}</span>
+            <span className={s.statsVal}>{!g ? "" : g.out ? "OUT" : g.status === "scheduled" ? tip(g.time, d.date, { tz }) : had(g)}</span>
           </div>
         );
       })}
@@ -201,7 +208,7 @@ function WeekStrip({ player, days, todayIndex }: { player: SourcePlayer; days: W
   );
 }
 
-function RecentGames({ logs, count }: { logs: GameLog[]; count: number }) {
+function RecentGames({ logs, count, byStats }: { logs: GameLog[]; count: number; byStats: boolean }) {
   const phone = usePhone();
   const recent = [...logs].reverse().slice(0, count);
   if (!recent.length) return <div className={sc.blockEmpty}>No games yet.</div>;
@@ -218,7 +225,7 @@ function RecentGames({ logs, count }: { logs: GameLog[]; count: number }) {
           <th>STL</th>
           <th>BLK</th>
           <th>TO</th>
-          <th>FPTS</th>
+          {byStats ? null : <th>FPTS</th>}
         </tr>
       </thead>
       <tbody>
@@ -248,7 +255,7 @@ function RecentGames({ logs, count }: { logs: GameLog[]; count: number }) {
               <td>{g.stl}</td>
               <td>{g.blk}</td>
               <td>{g.tov}</td>
-              <td className={sc.strong}>{g.fpts.toFixed(1)}</td>
+              {byStats ? null : <td className={sc.strong}>{g.fpts.toFixed(1)}</td>}
             </tr>
           );
         })}

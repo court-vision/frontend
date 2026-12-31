@@ -8,9 +8,11 @@ import type { MarketRow, MoveTarget, SourcePlayer, WeekDay } from "@cv/core/type
 import type { StreamerPlayer } from "@cv/core/types/streamer";
 import { Headshot } from "@/components/desk/Headshot";
 import { useSport } from "@cv/core/desks/desk/useSport";
+import { gainText, priceText } from "@cv/core/desks/week/categories";
 import { monthDay, pts, shortName, signed } from "@cv/core/desks/week/format";
 import { OPTION_SAY, type PlayerOptions } from "@cv/core/desks/week/options";
 import dk from "@/components/desk/desk.module.css";
+import { worthTitle } from "@cv/core/desks/week/market";
 import type { MarketFailed } from "@cv/core/desks/week/useWeekDesk";
 import s from "./week.module.css";
 
@@ -79,6 +81,8 @@ function DrawerClose({ onClose }: { onClose: () => void }) {
 // ---------------------------------------------------------------------------
 
 interface MoveMenuProps extends Anchored {
+  /** A category league: his price is a value, not points. */
+  byStats: boolean;
   player: SourcePlayer;
   currentSlot: string;
   /** What he can do that day. */
@@ -99,7 +103,7 @@ interface MoveMenuProps extends Anchored {
   onStats?: () => void;
 }
 
-export function MoveMenu({ player, currentSlot, options, days, nameOf, busy, onPick, onReplace, onDrop, onStream, onProtect, onUnpin, onStats, ...shell }: MoveMenuProps) {
+export function MoveMenu({ byStats, player, currentSlot, options, days, nameOf, busy, onPick, onReplace, onDrop, onStream, onProtect, onUnpin, onStats, ...shell }: MoveMenuProps) {
   const { slotName } = useSport();
   // Protected, he can't be replaced, dropped or streamed over: one line says so in place of the three.
   const { blocked, targets, shielded, replace, drop, stream, protect, pin } = options;
@@ -144,7 +148,7 @@ export function MoveMenu({ player, currentSlot, options, days, nameOf, busy, onP
           // His row is right above, face and name: the drawer says only where he sits.
           <div className={`${dk.menuHead} ${s.drawerHead}`}>
             <span className={dk.sub}>
-              {currentSlot} · {player.team} · {pts(player.avg)} proj
+              {currentSlot} · {player.team} · {priceText(player.avg, byStats)}
             </span>
             <DrawerClose onClose={onClose} />
           </div>
@@ -154,7 +158,7 @@ export function MoveMenu({ player, currentSlot, options, days, nameOf, busy, onP
             <span className={s.who}>
               <span className={dk.menuTitle}>{player.name}</span>
               <span className={dk.sub}>
-                {currentSlot} · {player.team} · {pts(player.avg)} proj
+                {currentSlot} · {player.team} · {priceText(player.avg, byStats)}
               </span>
             </span>
           </div>
@@ -185,7 +189,7 @@ export function MoveMenu({ player, currentSlot, options, days, nameOf, busy, onP
                   </span>
                   <span className={`${dk.grow} ${dk.sub}`}>{who(t) ? `swap with ${who(t)}` : "open"}</span>
                   <span className={`${dk.chip} ${t.gain > 0.05 ? dk.up : t.gain < -0.05 ? dk.down : dk.flat}`}>
-                    {signed(t.gain)}
+                    {gainText(t.gain, byStats)}
                   </span>
                 </Command.Item>
               ))}
@@ -208,7 +212,7 @@ export function MoveMenu({ player, currentSlot, options, days, nameOf, busy, onP
                 <UserMinus size={14} style={{ color: "var(--down)" }} />
                 <span className={dk.grow}>Drop {short}</span>
                 <span className={`${dk.chip} ${drop.gain > 0.05 ? dk.up : drop.gain < -0.05 ? dk.down : dk.flat}`}>
-                  {signed(drop.gain)}
+                  {gainText(drop.gain, byStats)}
                 </span>
                 {inline ? null : <span className={dk.kbd}>X</span>}
               </Command.Item>
@@ -278,6 +282,8 @@ export interface ReplaceOption {
 }
 
 interface ReplaceMenuProps extends Anchored {
+  /** A category league: prices and gains are value over its categories. */
+  byStats: boolean;
   player: SourcePlayer;
   days: WeekDay[];
   options: ReplaceOption[];
@@ -295,6 +301,7 @@ interface ReplaceMenuProps extends Anchored {
 }
 
 export function ReplaceMenu({
+  byStats,
   player,
   days,
   options,
@@ -402,7 +409,7 @@ export function ReplaceMenu({
                 <span
                   className={dk.mono}
                   style={{ width: 40, textAlign: "right", color: "var(--text-2)" }}
-                  title={worth.live ? "Expected points a game over the games this pickup reaches" : "Points a game: his recent average"}
+                  title={worthTitle(worth, "a game over the games this pickup reaches", byStats)}
                 >
                   {pts(worth.value)}
                 </span>
@@ -417,12 +424,10 @@ export function ReplaceMenu({
           })}
         </Command.List>
         <div className={dk.menuFoot}>
-          Sorted by projected change to your week · bars are his games left · column is{" "}
+          Sorted by {byStats ? "the value each adds" : "projected change"} to your week · bars are his games left · column is{" "}
           {live === 0
-            ? "his recent average"
-            : live === options.length
-              ? "his expected points a game"
-              : "his expected points a game, or his recent average where he has no price"}
+            ? `his recent average${byStats ? " value" : ""}`
+            : `his expected ${byStats ? "value" : "points"} a game${live === options.length ? "" : ", or his recent average where he has no price"}`}
         </div>
       </Command>
     </Shell>

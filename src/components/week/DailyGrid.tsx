@@ -16,7 +16,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { Lock, Pin, Shield, X } from "lucide-react";
-import { healthOf, menuSeated } from "@cv/core/lib/week-grid";
+import { healthOf, menuSeated, peaksOf } from "@cv/core/lib/week-grid";
 import type { GridCell, Seat, SlotRowDef, WeekGrid as Grid } from "@cv/core/types/week-desk";
 import type { PickupView } from "@cv/core/lib/pickups";
 import { daySpan, holdDays, holdTag, pinTitle, pinsByDay, rowHolds } from "@cv/core/lib/steering";
@@ -28,9 +28,10 @@ import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
 import { useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
 import { gridCellTitle } from "@cv/core/lib/availability";
-import type { Sport } from "@cv/core/lib/sports";
+import type { Sport, StatColumn } from "@cv/core/lib/sports";
 import { type Cursor, type DropTarget } from "./WeekGrid";
 import { monthDay, oppShort, pts, shortName, signed, weekdayTime } from "@cv/core/desks/week/format";
+import { columnEdge, columnTotal, gainText, ledMargin, ledText, lineOf, lineTitle, shortLine } from "@cv/core/desks/week/categories";
 import { PICKUP_TAG, lineSay, pickupFor, seatSay } from "@cv/core/desks/week/say";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
@@ -90,10 +91,12 @@ const NO_LANES: ReadonlyArray<LaneRowModel> = [];
 const NO_HOLDS: ReadonlyArray<TeamHold> = [];
 const NO_PROTECTED: ReadonlySet<number> = new Set();
 // The focused day's box score, FPTS after it: equal cells, so the spacing is even, unless one says the line in words.
+// A category league has no FPTS: its stats share the same width.
 const STAT_CELL = 34;
 const WORDS_WIDTH = 340;
 const inWords = ({ box }: Sport) => box.grid.some((c) => c.words);
-const statTracks = (sport: Sport) => (inWords(sport) ? `minmax(0, 1fr) ${STAT_CELL}px` : `repeat(${sport.box.grid.length + 1}, minmax(0, 1fr))`);
+const statTracks = (sport: Sport, byStats: boolean) =>
+  inWords(sport) ? `minmax(0, 1fr) ${STAT_CELL}px` : `repeat(${sport.box.grid.length + (byStats ? 0 : 1)}, minmax(0, 1fr))`;
 const statWidth = (sport: Sport) => (inWords(sport) ? WORDS_WIDTH + STAT_CELL : STAT_CELL * (sport.box.grid.length + 1)) + 16;
 const FOCUS_NAME = "minmax(140px, 168px)";
 const FOCUS_NAME_MIN = 140;
@@ -101,6 +104,8 @@ const FOCUS_NAME_MIN = 140;
 const ONLY_NAME = "minmax(140px, 1fr)";
 const DAY_NAME_MIN = 76;
 const DAY_VALUE = 58;
+/** The same in a category league: a played game is its line in short, "31/12/10". */
+const DAY_VALUE_STATS = 68;
 /** The same where a game's start carries its weekday ("Sun 12:00P"). */
 const DAY_VALUE_WEEKLY = 84;
 
@@ -138,6 +143,7 @@ export function DailyGrid({
 }: DailyGridProps) {
   const { slots, seats, asItStood } = grid.lineups;
   const days = grid.days;
+  const byStats = !!grid.categories;
   const sport = useSport();
   const wrapRef = useRef<HTMLDivElement>(null);
   // A pin is a mark on the player's row, like the Protect shield; the other holds keep their rows.
@@ -148,7 +154,7 @@ export function DailyGrid({
   // A focused day gets a whole name and the box score; the other days share what's left.
   // With no focused day, every day is collapsed and they share the whole width.
   const boxWidth = statWidth(sport);
-  const dayValue = sport.weekly ? DAY_VALUE_WEEKLY : DAY_VALUE;
+  const dayValue = sport.weekly ? DAY_VALUE_WEEKLY : byStats ? DAY_VALUE_STATS : DAY_VALUE;
   const cols =
     focusDay == null
       ? `56px repeat(${days.length}, minmax(${DAY_NAME_MIN}px, 1.5fr) minmax(${dayValue}px, 1fr))`
@@ -159,7 +165,7 @@ export function DailyGrid({
     focusDay == null
       ? 56 + days.length * (DAY_NAME_MIN + dayValue)
       : 56 + (days.length - 1) * (DAY_NAME_MIN + dayValue) + FOCUS_NAME_MIN + boxWidth;
-  const peak = Math.max(1, ...seats.flatMap((day) => day.map((st) => (st?.cell.counts ? st.cell.value ?? 0 : 0))));
+  const peakOf = peaksOf(seats.flatMap((day) => day.map((st) => st?.cell)), byStats);
 
   // ---- drag ----
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
@@ -255,7 +261,8 @@ export function DailyGrid({
               hot={hotDay === i}
               cursor={cursor?.key === def.key && cursor.col === i}
               heat={heat}
-              peak={peak}
+              peak={peakOf(seats[i][r]?.cell)}
+              byStats={byStats}
               locked={!!seats[i][r] && !!boards[i]?.players.find((p) => p.player_id === seats[i][r]!.player.id)?.locked}
               shielded={!!seats[i][r] && !seats[i][r]!.incoming && protectedIds.has(seats[i][r]!.player.id)}
               pin={seats[i][r] && !seats[i][r]!.incoming ? pins[i]?.get(seats[i][r]!.player.id) ?? null : null}
@@ -330,13 +337,13 @@ export function DailyGrid({
                   </button>
                   {focused ? (
                     <div className={s.statHead} role="columnheader" data-today={d.index === todayIndex}>
-                      <span className={s.statRow} style={{ gridTemplateColumns: statTracks(sport) }}>
+                      <span className={s.statRow} style={{ gridTemplateColumns: statTracks(sport, byStats) }}>
                         {sport.box.grid.map((x) => (
                           <span key={x.key} data-words={x.words}>
                             {x.label}
                           </span>
                         ))}
-                        <span>FPTS</span>
+                        {byStats ? null : <span>FPTS</span>}
                       </span>
                     </div>
                   ) : null}
@@ -427,6 +434,7 @@ export function DailyGrid({
                   <span className={s.footLabel}>{line === "you" ? "YOU" : line === "opp" ? "OPP" : "EDGE"}</span>
                 </div>
                 {days.map((d, i) => {
+                  if (grid.categories) return <CategoryFoot key={d.date} grid={grid} day={i} line={line} focused={i === focusDay} today={d.index === todayIndex} />;
                   if (line === "edge") {
                     const m = (grid.you[i].projected ?? 0) - (grid.opp[i].projected ?? 0);
                     return (
@@ -450,9 +458,49 @@ export function DailyGrid({
       </div>
 
       <DragOverlay dropAnimation={null}>
-        {dragSeat ? <DragChip seat={dragSeat} target={overTarget} targets={targets} /> : null}
+        {dragSeat ? <DragChip seat={dragSeat} target={overTarget} targets={targets} byStats={byStats} /> : null}
       </DragOverlay>
     </DndContext>
+  );
+}
+
+/**
+ * A category league's day at the foot of the grid: the categories each side leads, and on the day in full both
+ * sides' stats that say so, with your lead in each the league scores.
+ */
+function CategoryFoot({ grid, day, line, focused, today }: { grid: Grid; day: number; line: "you" | "opp" | "edge"; focused: boolean; today: boolean }) {
+  const sport = useSport();
+  const { you, opp, days } = grid;
+  const over = days[day].kind === "past";
+  const lead = ledMargin(you[day], opp[day]);
+  const total = line === "edge" ? null : grid[line][day];
+  const said = total ? ledText(total) : lead.text;
+  const head = (
+    <>
+      <span className={`${s.footMain} ${total || lead.margin === 0 ? "" : lead.margin > 0 ? s.pos : s.neg}`}>{said}</span>
+      {total && total.led != null ? <span className={s.footSub}>{over ? "cats" : "cats proj"}</span> : null}
+    </>
+  );
+  const title = said === "—" ? undefined : `${over ? "" : "Projected: "}${total ? "the categories led that day" : "your lead that day, in categories"}`;
+  const pair = { className: s.footPair, "data-today": today, role: "gridcell", title } as const;
+  if (!focused) return <div {...pair}>{head}</div>;
+  const [a, b] = [you[day].line, opp[day].line];
+  return (
+    <>
+      <div {...pair} data-half>
+        {head}
+      </div>
+      <div className={s.statCell} data-today={today} data-foot role="gridcell">
+        <StatRow
+          projected={!over}
+          cell={(x) => {
+            if (total) return total.line ? columnTotal(x, total.line) : "—";
+            const edge = a && b ? columnEdge(x, a, b, grid.categories ?? []) : null;
+            return edge ? <span className={edge.leader === "you" ? s.pos : edge.leader === "opp" ? s.neg : undefined}>{edge.text}</span> : "";
+          }}
+        />
+      </div>
+    </>
   );
 }
 
@@ -715,7 +763,10 @@ interface SeatPairProps {
   hot: boolean;
   cursor: boolean;
   heat: boolean;
+  /** The best number he is shaded against. */
   peak: number;
+  /** A category league: his game is its stats, with no fantasy points. */
+  byStats: boolean;
   locked: boolean;
   /** He is protected (the roster lock). */
   shielded: boolean;
@@ -736,12 +787,14 @@ function DragChip({
   seat,
   target,
   targets,
+  byStats,
   className,
   style,
 }: {
   seat: Seat;
   target: DropTarget | null;
   targets: Map<string, DropTarget> | null;
+  byStats: boolean;
   className?: string;
   style?: React.CSSProperties;
 }) {
@@ -761,7 +814,7 @@ function DragChip({
       </span>
       {target ? (
         <span className={`${dk.chip} ${target.delta > 0.05 ? dk.up : target.delta < -0.05 ? dk.down : dk.flat}`}>
-          {signed(target.delta)} wk
+          {gainText(target.delta, byStats, "wk")}
         </span>
       ) : null}
     </div>
@@ -780,6 +833,7 @@ export const SeatPair = memo(function SeatPair({
   cursor,
   heat,
   peak,
+  byStats,
   locked,
   shielded,
   pin = null,
@@ -820,6 +874,7 @@ export const SeatPair = memo(function SeatPair({
   // A phone has no box score: a line in words goes under his name, where whom he played was.
   const said = phone ? lineSay(cell, box) : null;
   const health = p ? healthOf(p.injury) : undefined;
+  const cellTitle = [gridCellTitle(cell, { tz }), byStats && lineTitle(cell, box)].filter(Boolean).join(" · ") || undefined;
   const statusTitle = p?.injury ? p.injury.replace(/_/g, " ").toLowerCase() : "active";
   const heatLevel = heat && cell.counts && cell.value != null ? Math.min(0.32, (cell.value / peak) * 0.32) : 0;
 
@@ -915,7 +970,7 @@ export const SeatPair = memo(function SeatPair({
           }}
         >
           {heatLevel > 0 ? <span className={s.heat} style={{ opacity: heatLevel }} /> : null}
-          <PhoneValue cell={cell} hasPlayer={!!p} />
+          <PhoneValue cell={cell} hasPlayer={!!p} byStats={byStats} />
         </div>
       ) : focused ? (
         <div
@@ -927,14 +982,15 @@ export const SeatPair = memo(function SeatPair({
           data-state={cell.state}
           data-counts={cell.counts}
           data-tag={cell.tag ?? undefined}
+          data-stats={byStats || undefined}
           data-drop={drop}
           data-incoming={seat?.incoming}
           onMouseEnter={() => onHot(day)}
           onClick={() => onCursor({ key: def.key, col: day })}
-          title={gridCellTitle(cell, { tz })}
+          title={cellTitle}
         >
           {heatLevel > 0 ? <span className={s.heat} style={{ opacity: heatLevel }} /> : null}
-          <FocusStats cell={cell} hasPlayer={!!p} />
+          <FocusStats cell={cell} hasPlayer={!!p} byStats={byStats} />
         </div>
       ) : (
         <div
@@ -950,19 +1006,22 @@ export const SeatPair = memo(function SeatPair({
           data-drop={drop}
           onMouseEnter={() => onHot(day)}
           onClick={() => onCursor({ key: def.key, col: day })}
-          title={gridCellTitle(cell, { tz })}
+          title={cellTitle}
         >
           {heatLevel > 0 ? <span className={s.heat} style={{ opacity: heatLevel }} /> : null}
-          <CompactValue cell={cell} />
+          <CompactValue cell={cell} byStats={byStats} />
         </div>
       )}
     </>
   );
 });
 
-/** A narrow day: points if the game has started, else the opponent and tip. */
-function CompactValue({ cell }: { cell: GridCell }) {
+/** A narrow day: points if the game has started (a category league: his line in short), else the opponent and tip. */
+function CompactValue({ cell, byStats }: { cell: GridCell; byStats: boolean }) {
   const gameTime = useGameTime();
+  const { box } = useSport();
+  const said = byStats ? shortLine(cell, box) : pts(cell.value);
+  const main = byStats ? `${s.cellMain} ${s.cellLine}` : s.cellMain;
   switch (cell.state) {
     case "none":
       return <span className={s.cellMain} style={{ textAlign: "center", opacity: 0.5 }}>·</span>;
@@ -978,25 +1037,25 @@ function CompactValue({ cell }: { cell: GridCell }) {
       );
     case "live":
       return (
-        <span className={s.cellMain} style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 5 }}>
+        <span className={main} style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 5 }}>
           <span className={dk.liveDot} style={{ width: 5, height: 5 }} />
-          {pts(cell.value)}
+          {said}
         </span>
       );
     default:
-      return <span className={s.cellMain}>{pts(cell.value)}</span>;
+      return <span className={main}>{said}</span>;
   }
 }
 
-/** A phone's one day: his points (or the projection ahead), and the minutes he played. */
-function PhoneValue({ cell, hasPlayer }: { cell: GridCell; hasPlayer: boolean }) {
+/** A phone's one day: his points or, in a category league, his line in short (or the projection ahead), and the minutes he played. */
+function PhoneValue({ cell, hasPlayer, byStats }: { cell: GridCell; hasPlayer: boolean; byStats: boolean }) {
   const { box } = useSport();
   if (!hasPlayer) return null;
-  const say = seatSay(cell, box);
+  const say = seatSay(cell, box, byStats);
   if (say.points == null) return <span className={s.statNote}>{say.why}</span>;
   return (
     <span className={s.phonePts}>
-      <span className={s.phonePtsMain}>
+      <span className={s.phonePtsMain} data-stats={byStats || undefined}>
         {say.live ? <span className={dk.liveDot} style={{ width: 5, height: 5 }} /> : null}
         {say.points}
       </span>
@@ -1005,17 +1064,35 @@ function PhoneValue({ cell, hasPlayer }: { cell: GridCell; hasPlayer: boolean })
   );
 }
 
-/** The focused day: the box score so far, or the matchup and projection ahead. */
-function FocusStats({ cell, hasPlayer }: { cell: GridCell; hasPlayer: boolean }) {
+/** Something in each of the focused day's columns, with no points to follow: a category league's. */
+function StatRow({ projected, cell }: { projected: boolean; cell: (column: StatColumn) => React.ReactNode }) {
+  const sport = useSport();
+  return (
+    <span className={s.statRow} data-projected={projected || undefined} style={{ gridTemplateColumns: statTracks(sport, true) }}>
+      {sport.box.grid.map((x) => (
+        <span key={x.key} data-words={x.words}>
+          {cell(x)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** The focused day: the box score so far, or the matchup and projection ahead. In a category league the projection is his stats. */
+function FocusStats({ cell, hasPlayer, byStats }: { cell: GridCell; hasPlayer: boolean; byStats: boolean }) {
   const sport = useSport();
   const gameTime = useGameTime();
   if (!hasPlayer) return null;
   if (cell.state === "none") return <span className={s.statNote}>no game</span>;
   if (cell.state === "out") return <span className={s.statNote}>out</span>;
   if (cell.state === "dnp") return <span className={s.statNote}>didn&apos;t play</span>;
+  if (byStats) {
+    const line = lineOf(cell);
+    return <StatRow projected={cell.state === "upcoming"} cell={(x) => (line ? x.get(line) : "—")} />;
+  }
   if (cell.state === "upcoming") {
     return (
-      <span className={s.statRow} style={{ gridTemplateColumns: statTracks(sport) }}>
+      <span className={s.statRow} style={{ gridTemplateColumns: statTracks(sport, false) }}>
         <span className={s.statAhead} style={{ gridColumn: `1 / ${sport.box.grid.length + 1}` }}>
           {cell.opp} · {gameTime(cell.note, cell.date)} · projected
         </span>
@@ -1025,7 +1102,7 @@ function FocusStats({ cell, hasPlayer }: { cell: GridCell; hasPlayer: boolean })
   }
   const line = cell.line;
   return (
-    <span className={s.statRow} style={{ gridTemplateColumns: statTracks(sport) }}>
+    <span className={s.statRow} style={{ gridTemplateColumns: statTracks(sport, false) }}>
       {sport.box.grid.map((x) => (
         <span key={x.key} data-words={x.words}>
           {line ? x.get(line) : "—"}

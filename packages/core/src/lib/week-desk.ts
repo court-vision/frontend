@@ -47,6 +47,8 @@ export function openGrid(desk: DeskView): WeekGrid {
   return {
     ...grid,
     sport: sportOf(source.sport),
+    categories: source.format === "categories" ? source.categories ?? [] : null,
+    finish: desk.finish ?? null,
     rows: grid.rows.map(({ playerId, ...row }) => ({ ...row, player: playerId == null ? null : who(playerId, row.kind === "incoming") })),
     lineups: {
       ...grid.lineups,

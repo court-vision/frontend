@@ -7,6 +7,7 @@ import type { SendBlock } from "@cv/core/lib/send-block";
 import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
 import { useSport } from "@cv/core/desks/desk/useSport";
 import { sendableDays, trayCount, type TrayDay } from "@cv/core/desks/week/tray";
+import { gainText } from "@cv/core/desks/week/categories";
 import { shortName, signed } from "@cv/core/desks/week/format";
 import { SlideToSend } from "./SlideToSend";
 import dk from "@/components/desk/desk.module.css";
@@ -34,6 +35,8 @@ interface TrayProps {
   onSend: (days: number[]) => Promise<void>;
   /** The tray floats over the view: its height, so the view can scroll its last rows clear of it. */
   onHeight?: (px: number) => void;
+  /** A category league: what a day adds is value over its categories. */
+  byStats?: boolean;
   /** Opens a staged player in the stats pane (every one of them is the desk's). */
   playerDoor?: PlayerDoor;
 }
@@ -50,7 +53,7 @@ const keyOf = (d: TrayDay) =>
  * end) writes the confirmed days, earliest first, since each day's edit carries
  * into the days after it.
  */
-export function Tray({ days, blocked, waiting = null, sendingDay, onUnstage, onUndrop, onDiscardDay, onDiscardAll, onTiming, onCancelSwap, onSend, onHeight, playerDoor }: TrayProps) {
+export function Tray({ days, blocked, waiting = null, sendingDay, onUnstage, onUndrop, onDiscardDay, onDiscardAll, onTiming, onCancelSwap, onSend, onHeight, byStats = false, playerDoor }: TrayProps) {
   const { slotName } = useSport();
   const rootRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -153,8 +156,8 @@ export function Tray({ days, blocked, waiting = null, sendingDay, onUnstage, onU
                   <span className={s.trayDow}>{d.dow}</span>
                   <span className={dk.sub}>{d.date}</span>
                 </button>
-                <span className={`${dk.chip} ${d.delta > 0.05 ? dk.up : d.delta < -0.05 ? dk.down : dk.flat}`} title="Change to your week">
-                  {signed(d.delta)}
+                <span className={`${dk.chip} ${d.delta > 0.05 ? dk.up : d.delta < -0.05 ? dk.down : dk.flat}`} title={byStats ? "Change to your week, over all of your league's categories at once" : "Change to your week"}>
+                  {gainText(d.delta, byStats)}
                 </span>
                 <button
                   type="button"

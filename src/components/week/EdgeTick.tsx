@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import type { CategoryColumn, MatchupCategory, Race, RacePoint, WeekDay } from "@cv/core/types/week-desk";
+import type { CategoryColumn, CategoryFinish, MatchupCategory, Race, RacePoint, WeekDay } from "@cv/core/types/week-desk";
 import { marginText } from "@cv/core/desks/week/format";
 import { TickBox, useReducedMotion, useTickHover, type TickOpen } from "./TickBox";
 import dk from "@/components/desk/desk.module.css";
@@ -14,6 +14,8 @@ export interface EdgeTickProps {
   format: "points" | "categories";
   /** Category leagues: the categories and each day's standing in them. */
   categories: MatchupCategory[];
+  /** Category leagues: where each category is projected to end. */
+  finish: CategoryFinish | null;
   columns: CategoryColumn[];
   days: WeekDay[];
   youName: string;
@@ -161,7 +163,7 @@ function fmt(n: number, cats: boolean) {
   return cats ? String(n) : n.toFixed(1);
 }
 
-function RaceBox({ race, format, categories, columns, days, youName, oppName, lineupNote, open, onOpen, container, anchor, reduced, hover }: BoxProps) {
+function RaceBox({ race, format, categories, finish, columns, days, youName, oppName, lineupNote, open, onOpen, container, anchor, reduced, hover }: BoxProps) {
   const cats = format === "categories";
   const id = useId().replace(/:/g, "");
   const sc = scaleFor(race.points, days.length, CHART_W, CHART_H, PAD, cats ? 2 : 10);
@@ -256,7 +258,7 @@ function RaceBox({ race, format, categories, columns, days, youName, oppName, li
         ))}
         {at != null ? <circle cx={sc.x(shown.x)} cy={sc.y(shown.margin)} r={4} fill="none" stroke="var(--accent)" strokeWidth={1.5} /> : null}
       </svg>
-      {cats ? <CategoryTable categories={categories} columns={columns} days={days} /> : <LineScore race={race} />}
+      {cats ? <CategoryTable categories={categories} finish={finish} columns={columns} days={days} /> : <LineScore race={race} />}
     </TickBox>
   );
 }
@@ -307,18 +309,34 @@ function LineScore({ race }: { race: Race }) {
   );
 }
 
-/** Who led each category at the end of each day (and now), and the day's standing. */
-function CategoryTable({ categories, columns, days }: { categories: MatchupCategory[]; columns: CategoryColumn[]; days: WeekDay[] }) {
-  if (!columns.length) return <div className={s.todayEmpty}>No day has finished yet: the first standing lands the morning after opening night&apos;s games.</div>;
+/** Who led each category at the end of each day (and now), the day's standing, and both sides' totals as the week is projected to end. */
+function CategoryTable({ categories, finish, columns, days }: { categories: MatchupCategory[]; finish: CategoryFinish | null; columns: CategoryColumn[]; days: WeekDay[] }) {
+  if (!columns.length && !finish) return <div className={s.todayEmpty}>No day has finished yet: the first standing lands the morning after opening night&apos;s games.</div>;
   const fmtVal = (c: MatchupCategory, v: number | null) => (v == null ? "—" : c.isRate ? v.toFixed(3).replace(/^0/, "") : String(Math.round(v * 10) / 10));
+  const ends = new Map(finish?.categories.map((c) => [c.key, c]));
+  const aheadIn = (c: MatchupCategory) => {
+    const end = ends.get(c.key);
+    return !end || end.you === end.opp ? null : end.you > end.opp === c.higherIsBetter ? "you" : "opp";
+  };
+  const tracks = (label: number, end: number) => [`${label}px`, columns.length && `repeat(${columns.length}, minmax(0, 1fr))`, finish && (columns.length ? `${end}px ${end}px` : "1fr 1fr")].filter(Boolean).join(" ");
   return (
-    <div className={s.raceTable} role="table" aria-label="Categories by day" style={{ ["--race-cols" as string]: `52px repeat(${columns.length}, minmax(0, 1fr))`, ["--race-cols-phone" as string]: `34px repeat(${columns.length}, minmax(0, 1fr))` }}>
+    <div className={s.raceTable} role="table" aria-label="Categories by day" style={{ ["--race-cols" as string]: tracks(52, 64), ["--race-cols-phone" as string]: tracks(34, 42) }}>
       <span role="columnheader" />
       {columns.map((c) => (
         <span key={c.x} role="columnheader" className={s.raceHead} data-today={c.kind === "now" || undefined}>
           {c.kind === "now" ? "NOW" : (days[c.day]?.dow ?? "").toUpperCase()}
         </span>
       ))}
+      {finish ? (
+        <>
+          <span role="columnheader" className={s.raceHead} title="Your total as the week is projected to end">
+            PROJ
+          </span>
+          <span role="columnheader" className={s.raceHead} title="Theirs">
+            OPP
+          </span>
+        </>
+      ) : null}
       {categories.map((cat) => (
         <div key={cat.key} role="row" className={s.raceRow}>
           <span role="rowheader" className={dk.label}>
@@ -337,6 +355,16 @@ function CategoryTable({ categories, columns, days }: { categories: MatchupCateg
               </span>
             );
           })}
+          {finish ? (
+            <>
+              <span role="cell" className={`${s.raceCell} ${aheadIn(cat) === "you" ? s.raceUp : aheadIn(cat) === "opp" ? s.raceDown : ""}`} data-projected>
+                {fmtVal(cat, ends.get(cat.key)?.you ?? null)}
+              </span>
+              <span role="cell" className={s.raceCell} data-projected>
+                {fmtVal(cat, ends.get(cat.key)?.opp ?? null)}
+              </span>
+            </>
+          ) : null}
         </div>
       ))}
       <div role="row" className={s.raceRow}>
@@ -348,6 +376,14 @@ function CategoryTable({ categories, columns, days }: { categories: MatchupCateg
             {c.won}-{c.lost}-{c.tied}
           </span>
         ))}
+        {finish ? (
+          <>
+            <span role="cell" className={`${s.raceCell} ${s.raceTotal}`} data-projected>
+              {finish.record.wins}-{finish.record.losses}-{finish.record.ties}
+            </span>
+            <span role="cell" />
+          </>
+        ) : null}
       </div>
     </div>
   );

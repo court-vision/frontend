@@ -13,13 +13,14 @@ import type { Pick } from "@cv/core/lib/week-desk";
 import type { LineupMode, MarketAnswer, MarketRow, StripState, WeekAdd, WeekDay } from "@cv/core/types/week-desk";
 import type { BreakoutCandidateResp } from "@cv/core/types/breakout";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
-import { monthDay, pts, signed } from "@cv/core/desks/week/format";
+import { monthDay, signed } from "@cv/core/desks/week/format";
 import {
   MARKET_MODES,
   MARKET_POSITIONS,
   agentFacts,
   breakoutSignals,
   breakoutWhy,
+  dropFacts,
   emptySay,
   gainFor,
   gainSign,
@@ -28,6 +29,7 @@ import {
   useMarketList,
   waiversTag,
   windowWords,
+  worthTitle,
   type MarketMode,
 } from "@cv/core/desks/week/market";
 import type { MarketStats } from "@cv/core/desks/week/usePlayerLines";
@@ -120,6 +122,12 @@ export function MarketPane(props: MarketProps) {
   const loading = props.loading || (mode === "breakouts" && props.breakoutsLoading);
   const remaining = days.filter((d) => d.kind !== "past");
   const dayInfo = day != null ? days[day] : undefined;
+  // A category league's gains are value over all of its categories: the heading of the column says so for each row.
+  const valueNote = categories ? (
+    <span className={dk.sub} style={{ display: "block", textTransform: "none", letterSpacing: 0, marginTop: 2 }}>
+      value
+    </span>
+  ) : null;
 
   return (
     <motion.aside
@@ -274,6 +282,7 @@ export function MarketPane(props: MarketProps) {
         {mode === "breakouts" ? (
           <span className={dk.label} style={{ textAlign: "right" }}>
             Week
+            {valueNote}
           </span>
         ) : (
           <button
@@ -284,6 +293,7 @@ export function MarketPane(props: MarketProps) {
             title={sort ? `Back to the order by what each adds to your ${mode}` : `In order of what each adds to your ${mode}`}
           >
             {mode === "day" ? "Day" : "Week"}
+            {valueNote}
           </button>
         )}
         <span className={s.marketLine} role="group" aria-label={`Stats, ${windowWords(window, "each player's")}`}>
@@ -413,7 +423,7 @@ interface ItemProps extends MarketProps, StatShow {
 }
 
 function FaItem(props: ItemProps) {
-  const { fa, row, target, selected, onHover, onPin, statsId, statsFollow, onStats } = props;
+  const { fa, row, target, categories, selected, onHover, onPin, statsId, statsFollow, onStats } = props;
   // `worth` is the price his gain is built on: the day's expected points, or those of the games an
   // add made now still reaches, when the live projection has them; his recent average when it does not.
   const { best, worth } = row;
@@ -449,8 +459,8 @@ function FaItem(props: ItemProps) {
         <span className={s.marketWho}>
           <span className={s.marketName}>{fa.name}</span>
           <span className={s.marketMeta}>
-            <span title={worth.live ? (target != null ? "Expected points that day: his role and his chance of playing counted" : "Expected points a game over his games left this week: his role and his chance of playing counted") : "Points a game: his recent average"}>
-              {agentFacts(fa, row)}
+            <span title={worthTitle(worth, `${target != null ? "that day" : "a game over his games left this week"}: his role and his chance of playing counted`, categories)}>
+              {agentFacts(fa, row, categories)}
             </span>
             {fa.has_b2b ? <span className={s.marketTag}>B2B</span> : null}
             {waivers ? (
@@ -488,7 +498,7 @@ function FaItem(props: ItemProps) {
 }
 
 /** The selected free agent: everyone he could replace, in the server's order, and the add. */
-function DropOptions({ fa, target, days, offers, offersFailed, nameOf, avgOf, seasonOf, pinned, pinnedBlocked, onHover, onPin }: ItemProps) {
+function DropOptions({ fa, target, categories, days, offers, offersFailed, nameOf, avgOf, seasonOf, pinned, pinnedBlocked, onHover, onPin }: ItemProps) {
   const pick = pinned && pinned.player === fa.player_id ? pinned : null;
   const day = pick?.from != null ? days[pick.from] : null;
   if (!offers) {
@@ -517,9 +527,9 @@ function DropOptions({ fa, target, days, offers, offersFailed, nameOf, avgOf, se
               <span className={s.marketOptionName}>{o.drop == null ? "Open roster spot" : nameOf(o.drop)}</span>
               <span
                 className={dk.sub}
-                title={season != null ? "Expected points a game over the rest of the season, the games he is expected to miss counted" : undefined}
+                title={season != null ? worthTitle({ value: season, live: true }, "a game over the rest of the season, the games he is expected to miss counted", categories) : undefined}
               >
-                {o.drop == null ? "" : season != null ? `${pts(season)} ROS` : `${pts(avgOf(o.drop))}/g`}
+                {o.drop == null ? "" : dropFacts({ season, avg: avgOf(o.drop) }, categories)}
                 {target != null ? ` · ${signed(o.week)} wk` : ""}
               </span>
               <span className={s.marketGain} data-sign={gainSign(value)}>
@@ -565,7 +575,7 @@ function BreakoutItem({ breakout, row, ...props }: MarketProps & Omit<StatShow, 
           <span />
         </div>
       )}
-      <div className={s.breakoutSignals}>{breakoutSignals(candidate)}</div>
+      <div className={s.breakoutSignals}>{breakoutSignals(candidate, props.categories)}</div>
     </div>
   );
 }

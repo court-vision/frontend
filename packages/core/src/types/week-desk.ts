@@ -8,10 +8,12 @@
  * players in the grid, where the answer names them by id (`openGrid`, packages/core/src/lib/week-desk.ts).
  */
 import type {
+  CategoryFinish,
   Choices,
   DailyLineups as WireLineups,
   GridRow as WireRow,
   GridSeat as WireSeat,
+  MatchupCategory,
   SourcePlayer,
   WeekGrid as WireGrid,
 } from "typestry/features";
@@ -24,8 +26,10 @@ export type {
   AddPick as WeekAdd,
   BoxScore as StatLine,
   CategoryColumn,
+  CategoryFinish,
   Choices as WeekChoices,
   DayGame,
+  DayTotal,
   DeskMatchup as DuelView,
   DuelDay,
   DuelPlayer as Fighter,
@@ -86,5 +90,15 @@ export type SampleSent = NonNullable<S["SampleDeskReq"]["sent"]>[number];
 export type GridRow = Omit<WireRow, "playerId"> & { player: SourcePlayer | null };
 export type Seat = Omit<WireSeat, "playerId"> & { player: SourcePlayer };
 export type DailyLineups = Omit<WireLineups, "seats"> & { seats: Array<Array<Seat | null>> };
-/** `sport` says what the slot ids in it mean. */
-export type WeekGrid = Omit<WireGrid, "rows" | "lineups"> & { sport: Sport; rows: GridRow[]; lineups: DailyLineups };
+/**
+ * `sport` says what the slot ids in it mean. `categories`: the league's, null in a points league. A league that has
+ * them counts nothing in fantasy points: a game is its stats, a day the categories led, and the week ends on `finish`
+ * (null while the server can't project it), never on `projected`, which only tells two lineups apart there.
+ */
+export type WeekGrid = Omit<WireGrid, "rows" | "lineups"> & {
+  sport: Sport;
+  categories: MatchupCategory[] | null;
+  finish: CategoryFinish | null;
+  rows: GridRow[];
+  lineups: DailyLineups;
+};
