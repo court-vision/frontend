@@ -17,9 +17,10 @@ import type { ComposerHandle } from "@/components/ai/Composer";
 import { mockAdvanceToast, mockBlocker, mockMyTurnBlocker, needsSeatConfirm } from "@cv/core/lib/draft-mock";
 import { keeperStatuses, lastPick, myRoster, samePlayer } from "@cv/core/lib/draft-roster";
 import { buildTape, myUpcoming } from "@cv/core/lib/draft-tape";
-import { pickIsUndoable, undoBlocker } from "@cv/core/lib/draft-undo";
+import { followsEspnDraft, pickIsUndoable, undoBlocker } from "@cv/core/lib/draft-undo";
 import { canDraftLabel, secondsOnClock, sendFailureMessage, type SyncState } from "@cv/core/lib/espn-draft/sync-state";
-import { sendToastId } from "@cv/core/hooks/useEspnDraftSync";
+import { useDimeSeat } from "@cv/core/hooks/useDimeSeat";
+import { sendToastId, type SendResult } from "@cv/core/hooks/useEspnDraftSync";
 import { useVisibleRows } from "@cv/core/hooks/useBoardView";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import { useDraftRoomStore } from "@cv/core/stores/useDraftRoomStore";
@@ -149,7 +150,7 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
   const simBlocker = mockBlocker(session);
   const myTurnBlocker = mockMyTurnBlocker(session);
   const completed = session.status === "completed";
-  // Dime in the room: its pick for the user's next pick, and the user's seat in a mock while Dime drafts it
+  // Dime in the room: its pick for the user's next pick, and the user's seat while Dime drafts it
   const dime = useRoomDime(model, session);
   const dimeSeat = dime.drafting ? "Dime has your seat: take it back first" : null;
 
@@ -228,6 +229,22 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
     [model, completed, isPendingKeeper, dimeSeat]
   );
 
+  /** One player to ESPN, with a toast that says how it goes. */
+  const sendToEspn = useCallback(
+    async (row: DraftBoardRow): Promise<SendResult> => {
+      if (!sync || row.espn_id == null) return { outcome: "failed", reason: "no-espn-id", detail: null };
+      const id = sendToastId(row.espn_id);
+      toast.loading(`Sending ${row.name} to ESPN…`, { id });
+      const result = await sync.draftPlayer(row);
+      if (result.outcome === "echoed") toast.success(`ESPN has ${row.name}`, { id });
+      else if (result.outcome === "refused") toast.error(canDraftLabel(result.reason), { id });
+      else if (result.outcome === "timeout") toast.error(`No answer from ESPN for ${row.name} — check the ESPN tab`, { id });
+      else toast.error(sendFailureMessage(result.reason, result.detail), { id });
+      return result;
+    },
+    [sync]
+  );
+
   const draftOnEspn = useCallback(
     async (row: DraftBoardRow) => {
       if (!sync) return;
@@ -247,16 +264,34 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
         toast.error(`${row.name} would break your ${row.primary_position ?? "position"} cap`);
         return;
       }
-      const id = sendToastId(row.espn_id);
-      toast.loading(`Sending ${row.name} to ESPN…`, { id });
-      const result = await sync.draftPlayer(row);
-      if (result.outcome === "echoed") toast.success(`ESPN has ${row.name}`, { id });
-      else if (result.outcome === "refused") toast.error(canDraftLabel(result.reason), { id });
-      else if (result.outcome === "timeout") toast.error(`No answer from ESPN for ${row.name} — check the ESPN tab`, { id });
-      else toast.error(sendFailureMessage(result.reason, result.detail), { id });
+      await sendToEspn(row);
     },
-    [sync, isPendingKeeper]
+    [sync, isPendingKeeper, sendToEspn]
   );
+
+  // ---- Dime drafting the user's seat on ESPN: its pick goes the way the user's own does ----
+  const keeperEspnIds = useMemo(
+    () => new Set(pendingKeepers.length ? rows.filter(isPendingKeeper).flatMap((r) => (r.espn_id != null ? [r.espn_id] : [])) : []),
+    [pendingKeepers, rows, isPendingKeeper]
+  );
+  const espnSeat = useDimeSeat({
+    sync,
+    session,
+    board,
+    room: dime.room,
+    choosing: dime.choosing,
+    leaving: dime.leaving,
+    keepers: keeperEspnIds,
+    readAgain: dime.readAgain,
+    send: async (row, by) => {
+      const result = await sendToEspn(row);
+      if (by === "board" && result.outcome === "echoed") {
+        toast.message(`Dime had nobody ready in time, so the board's top call went: ${row.name}`, { duration: 15_000 });
+      }
+      return result;
+    },
+    onStuck: () => toast.error("Dime couldn't make this pick. Pick in ESPN's room before the clock runs out", { duration: 30_000 }),
+  });
 
   const rowFor = useCallback(
     (rec: DraftRecommendation) => {
@@ -582,7 +617,7 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
     ["⏎", "taken"],
     ["⇧⏎", "mine"],
     ...(writeUi ? ([["D", "ESPN"]] as Array<[string, string]>) : []),
-    ["⌘Z", "undo"],
+    ...(followsEspnDraft(session) ? [] : ([["⌘Z", "undo"]] as Array<[string, string]>)),
     ...(mock && !simBlocker ? ([["S", "sim to me"]] as Array<[string, string]>) : []),
     ["B", "board"],
     ...(cats ? ([["F", "fit"]] as Array<[string, string]>) : []),
@@ -670,10 +705,13 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
               </button>
             </>
           ) : null}
-          <button type="button" className={dk.btn} disabled={model.undoing || session.picks.length === 0 || !!dimeSeat} onClick={undoLast} title={dimeSeat ?? "Undo the last pick (⌘Z)"}>
-            <RotateCcw size={13} />
-            Undo
-          </button>
+          {/* ESPN makes the picks in a room that follows its draft, and only its commissioner can undo one. ⌘Z still takes back one marked by hand */}
+          {followsEspnDraft(session) ? null : (
+            <button type="button" className={dk.btn} disabled={model.undoing || session.picks.length === 0 || !!dimeSeat} onClick={undoLast} title={dimeSeat ?? "Undo the last pick (⌘Z)"}>
+              <RotateCcw size={13} />
+              Undo
+            </button>
+          )}
           {completed ? (
             <Link href={model.hrefs.recap} className={`${dk.btn} ${dk.btnPrimary}`}>
               Recap <span className={`${dk.kbd} ${dk.wideOnly}`}>R</span>
@@ -687,7 +725,7 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
       {sync?.state.reset ? (
         <div className={s.banner}>
           <span className={dk.grow}>
-            <strong>ESPN reset this draft.</strong> Sync is paused so nothing is deleted on its own — undo picks by hand or start a new room, then resume.
+            <strong>ESPN reset this draft.</strong> Sync is paused so nothing is deleted on its own. Start a new room for the new draft, or resume to go on in this one.
           </span>
           <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={sync.resume}>
             Resume sync
@@ -771,7 +809,7 @@ function Room({ model, session, board }: { model: RoomModel; session: DraftSessi
             loading={model.boardLoading}
             dimeId={boardDimePick?.playerId ?? null}
           />
-          <DimeRail dime={dime} session={session} onFocus={focusPlayer} box={dimeBox} onAsk={fillDimeBox} />
+          <DimeRail dime={dime} espnSeat={espnSeat} canSend={writeUi} session={session} onFocus={focusPlayer} box={dimeBox} onAsk={fillDimeBox} />
           <Needs board={board} onPunt={completed ? null : togglePunt} saving={model.updating} />
           <Roster
             session={session}

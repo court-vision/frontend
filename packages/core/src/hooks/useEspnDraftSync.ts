@@ -17,7 +17,10 @@ import {
   canDraft as canDraftGate,
   frontFromSession,
   initialState,
+  madeAgain,
+  madeInSnapshot,
   reduce,
+  undoneLater,
   type DraftGate,
   type DraftGateReason,
   type SyncEffect,
@@ -29,7 +32,7 @@ import {
   draftKeys,
   useDraftInitSyncMutation,
   useDraftPickMutation,
-  useUndoDraftPickMutation,
+  useEspnUndoMutation,
   useUpdateDraftSessionMutation,
 } from "@cv/core/hooks/useDrafts";
 import { useDraftSyncStore } from "@cv/core/stores/useDraftSyncStore";
@@ -62,6 +65,8 @@ export interface EspnDraftSyncInput {
 
 export interface EspnDraftSync {
   state: SyncState;
+  /** ESPN's events the room hasn't recorded yet, in order: until it is empty the session is behind ESPN. */
+  queued: readonly SyncEffect[];
   paused: boolean;
   setPaused: (paused: boolean) => void;
   reconnect: () => void;
@@ -109,7 +114,7 @@ export function useEspnDraftSync(input: EspnDraftSyncInput): EspnDraftSync {
   const paused = pausedMap[String(sessionId)] ?? false;
 
   const syncPick = useDraftPickMutation(sessionId, { silent: true });
-  const syncUndo = useUndoDraftPickMutation(sessionId, { silent: true });
+  const syncUndo = useEspnUndoMutation(sessionId);
   const syncInit = useDraftInitSyncMutation(sessionId);
   const updateSession = useUpdateDraftSessionMutation(sessionId);
 
@@ -124,6 +129,14 @@ export function useEspnDraftSync(input: EspnDraftSyncInput): EspnDraftSync {
   const refs = useRef({ paused, expectedLeagueId, bindable, syncPick, syncUndo, syncInit, updateSession });
   refs.current = { paused, expectedLeagueId, bindable, syncPick, syncUndo, syncInit, updateSession };
 
+  const [queued, setQueued] = useState<readonly SyncEffect[]>([]);
+  const queueRef = useRef(queued);
+  const changeQueue = useCallback((change: (queue: readonly SyncEffect[]) => readonly SyncEffect[]) => {
+    queueRef.current = change(queueRef.current);
+    setQueued(queueRef.current);
+  }, []);
+  /** The work that waits behind `eff`, which is being done. */
+  const after = useCallback((eff: SyncEffect) => queueRef.current.slice(queueRef.current.indexOf(eff) + 1), []);
   const chain = useRef<Promise<void>>(Promise.resolve());
   const genRef = useRef(0);
   const handleRef = useRef<PortHandle | null>(null);
@@ -194,12 +207,14 @@ export function useEspnDraftSync(input: EspnDraftSyncInput): EspnDraftSync {
     }
 
     const gen = genRef.current;
+    if (effects.length) changeQueue((q) => [...q, ...effects]);
     for (const eff of effects) {
       // A stale effect (queued under an earlier generation) is dropped unrun.
-      const run = () => (gen === genRef.current ? runEffectRef.current(eff, gen) : Promise.resolve());
+      const run = () =>
+        (gen === genRef.current ? runEffectRef.current(eff, gen) : Promise.resolve()).finally(() => changeQueue((q) => q.filter((e) => e !== eff)));
       chain.current = chain.current.then(run, run);
     }
-  }, []);
+  }, [changeQueue]);
 
   // ---- effect runners ----
 
@@ -222,7 +237,9 @@ export function useEspnDraftSync(input: EspnDraftSyncInput): EspnDraftSync {
         dispatch({
           type: "init-result",
           ok: true,
+          openedAt: eff.openedAt,
           front: result.espn_front,
+          made: madeInSnapshot(result),
           myTeamId: result.espn_team_id,
           draftState: result.draft_state,
         });
@@ -235,6 +252,7 @@ export function useEspnDraftSync(input: EspnDraftSyncInput): EspnDraftSync {
         dispatch({
           type: "init-result",
           ok: false,
+          openedAt: eff.openedAt,
           error: userMessage(error),
           code: toApiError(error).code ?? undefined,
           fallbackFront: session ? frontFromSession(session) : null,
@@ -257,20 +275,31 @@ export function useEspnDraftSync(input: EspnDraftSyncInput): EspnDraftSync {
         const session = cachedSession();
         front = session ? frontFromSession(session) : 1;
       }
+      // One that ESPN undoes further down the queue is only counted: his number
+      // may be somebody else's in the room by now, and that isn't a conflict.
+      if (!eff.sentRequestId && undoneLater(front, after(eff))) {
+        dispatch({ type: "pick-reserve", overall: front, espnPlayerId: eff.espnPlayerId });
+        return;
+      }
       // A pick the session already holds needs no round trip: a replay after a
       // reload re-delivers every pick the room synced live, and posting each
       // one only to be told "already drafted" is what made catching up slow.
-      // The number is still reserved, so the front stays honest.
+      // The number is still reserved, so the front stays honest. But one that
+      // was made just now, at the very number the session has him at, may be the
+      // same player again after an undo the session hasn't been read since.
       const held = cachedSession()?.picks.find((p) => p.espn_player_id === eff.espnPlayerId);
-      if (held && !eff.sentRequestId) {
-        dispatch({ type: "pick-reserve", overall: Math.max(front, held.overall_pick) });
+      if (held && !eff.sentRequestId && !(eff.live && held.overall_pick === front)) {
+        // With no snapshot to go by, the front is past every pick the session has, and a replay starts over
+        const past = !eff.live && stateRef.current.reconciled !== "ok";
+        const overall = past ? held.overall_pick : Math.max(front, held.overall_pick);
+        dispatch({ type: "pick-reserve", overall, espnPlayerId: eff.espnPlayerId });
         dispatch({ type: "pick-result", outcome: "duplicate" });
         return;
       }
       const overall = front;
       // Reserve the number synchronously, before the await, so the next queued
       // pick sees the advance (trap T1: never let the backend pick the number).
-      dispatch({ type: "pick-reserve", overall });
+      dispatch({ type: "pick-reserve", overall, espnPlayerId: eff.espnPlayerId });
 
       const row = cachedBoard()?.rows.find((r) => r.espn_id === eff.espnPlayerId);
       const name = row?.name ?? `Player ${eff.espnPlayerId}`;
@@ -327,26 +356,42 @@ export function useEspnDraftSync(input: EspnDraftSyncInput): EspnDraftSync {
         if (sent) unrecorded();
       }
     },
-    [cachedSession, cachedBoard, dispatch]
+    [after, cachedSession, cachedBoard, dispatch]
   );
 
   const runUndo = useCallback(
     async (eff: Extract<SyncEffect, { kind: "undo" }>, gen: number) => {
+      const overall = eff.pickNumber;
+      // ESPN names only the number, and the room may have somebody else there by now: a replay brings an old
+      // undo again, and another tab may be ahead of this one. So the undo says whose pick it was. A live one that
+      // no frame here told of is of whoever the room has there
+      const inRoom = cachedSession()?.picks.find((p) => p.overall_pick === overall)?.espn_player_id;
+      const espnPlayerId = stateRef.current.made.get(overall) ?? (eff.live ? inRoom : null);
+      dispatch({ type: "undo-reserve", overall });
+      if (espnPlayerId == null) {
+        const error = `ESPN undid pick ${overall}, and the room doesn't know whose it was — Resync`;
+        dispatch(inRoom == null ? { type: "undo-result", ok: true } : { type: "undo-result", ok: false, error });
+        return;
+      }
+      if (madeAgain(overall, after(eff)) === espnPlayerId) {
+        dispatch({ type: "undo-result", ok: true }); // the same player again: his pick stands
+        return;
+      }
       try {
-        await refs.current.syncUndo.mutateAsync(eff.pickNumber);
+        await refs.current.syncUndo.mutateAsync({ overall, espnPlayerId });
         if (gen !== genRef.current) return;
         dispatch({ type: "undo-result", ok: true });
       } catch (error) {
         if (gen !== genRef.current) return;
         const api = toApiError(error);
         if (api.status === 404) {
-          dispatch({ type: "undo-result", ok: true }); // already gone
+          dispatch({ type: "undo-result", ok: true }); // already gone, or another player's by now
           return;
         }
         dispatch({ type: "undo-result", ok: false, error: userMessage(error) });
       }
     },
-    [dispatch]
+    [after, cachedSession, dispatch]
   );
 
   // ESPN says the draft is over: close the session. The backend also closes a
@@ -410,9 +455,10 @@ export function useEspnDraftSync(input: EspnDraftSyncInput): EspnDraftSync {
     genRef.current += 1;
     stateRef.current = initialState();
     setState(stateRef.current);
+    changeQueue(() => []);
     chain.current = Promise.resolve();
     abandonSend("disconnected");
-  }, [sessionId, abandonSend]);
+  }, [sessionId, abandonSend, changeQueue]);
 
   // ---- port lifecycle ----
 
@@ -509,6 +555,7 @@ export function useEspnDraftSync(input: EspnDraftSyncInput): EspnDraftSync {
       // Orphan whatever this connection queued: a reconnect's replay re-delivers
       // it, and a disabled room must post nothing further.
       genRef.current += 1;
+      changeQueue(() => []);
       if (timer) clearTimeout(timer);
       abandonSend("disconnected");
       handleRef.current?.disconnect();
@@ -519,6 +566,7 @@ export function useEspnDraftSync(input: EspnDraftSyncInput): EspnDraftSync {
 
   return {
     state,
+    queued,
     paused,
     setPaused,
     reconnect,

@@ -6,14 +6,17 @@
  * Dime's pick (James, 2026-11-26) is one player for the user's next pick, the
  * one on the clock included, with one line on why for this roster: the board
  * highlights him with that line under his row. The room asks for it once the
- * pick is `lead` picks away, and once more if another seat drafts him first.
- * Nothing here decides for the user: the user makes the pick.
+ * pick is `lead` picks away, and again if another seat drafts him first.
+ * The user makes the pick, unless they handed Dime their seat: then the server
+ * makes it in a mock, and in a room that follows an ESPN draft this room sends
+ * it to ESPN (`draft-seat.ts`).
  *
  * The room's chat (step 2) is one AI desk conversation per room. Ask Dime on a
  * board row, and Ask why on Dime's pick, put a question in its box and send
  * nothing: each message the user sends is a turn on the AI desk's budget.
  */
 import { prose } from "@cv/core/lib/ai-prose";
+import type { SyncEffect, SyncState } from "@cv/core/lib/espn-draft/sync-state";
 import type { DimeDraftNote, DimeDraftRoom, DraftSession } from "@cv/core/types/draft";
 
 /** What a recap note read of the user's seat. */
@@ -34,7 +37,10 @@ export interface DimePick {
 }
 
 /** How many times the server lets Dime pick again for one pick after its player went first (backend RETAKES). */
-export const RETAKES = 1;
+export const RETAKES = 2;
+
+/** How many times the room asks for a pick that fails while Dime holds the seat in an ESPN draft. */
+export const SEAT_ASKS = 2;
 
 export function recapFacts(note: Pick<DimeDraftNote, "facts">): DimeRecapFacts {
   const { grade, place, seats, by_dime } = note.facts;
@@ -54,14 +60,19 @@ export function noteForPick(notes: readonly DimeDraftNote[], pick: number | null
   return notes.find((n) => n.kind === "pick" && !n.seat && n.for_pick === pick) ?? null;
 }
 
-/** The picks Dime made holding the seat, oldest first. */
+/** The picks Dime made holding the seat, in a mock or on ESPN, oldest first. */
 export function seatPicks(notes: readonly DimeDraftNote[]): DimeDraftNote[] {
-  return notes.filter((n) => n.kind === "pick" && n.seat && n.state === "done" && n.took).reverse();
+  return notes.filter((n) => n.kind === "pick" && n.state === "done" && n.took).reverse();
 }
 
-/** Whether Dime is drafting the seat now (asked to stop counts until its pick is in). */
+/** Whether the server is drafting the seat now, in a mock (asked to stop counts until its pick is in). */
 export function seatBusy(room: Pick<DimeDraftRoom, "seat"> | null | undefined): boolean {
-  return !!room && room.seat.state !== "off" && room.seat.live;
+  return !!room && room.seat.state !== "off" && room.seat.live && !room.seat.espn;
+}
+
+/** Whether Dime holds the seat in a room that follows an ESPN draft: the room sends its picks. */
+export function holdsEspnSeat(room: Pick<DimeDraftRoom, "seat" | "available"> | null | undefined): boolean {
+  return !!room && room.available && room.seat.espn && room.seat.state === "drafting" && room.seat.live;
 }
 
 type PickSession = Pick<DraftSession, "status" | "my_next_pick" | "picks_until_my_turn" | "picks">;
@@ -69,6 +80,39 @@ type PickSession = Pick<DraftSession, "status" | "my_next_pick" | "picks_until_m
 /** The players drafted in the room so far, keepers included. */
 export function draftedIds(session: Pick<DraftSession, "picks">): Set<number> {
   return new Set(session.picks.map((p) => p.player_id).filter((id): id is number => id != null));
+}
+
+/**
+ * Whether the session has been read from the server since the last pick. A pick shows in the room at
+ * once, before the server has it, and until the session is read again its `my_next_pick` can be the
+ * pick just made. Such a row has no `created_at`.
+ */
+export function settled(session: Pick<DraftSession, "picks">): boolean {
+  return session.picks.every((p) => p.created_at !== null);
+}
+
+/**
+ * Whether the session has every pick the room has heard of from ESPN. No work left in the sync doesn't
+ * say so: when another tab records a pick first, this one's own row is taken back until the session is
+ * read again. And after ESPN undoes one, the session still has it until then. So the last pick ESPN made
+ * has to be in it, and the one it waits for must not.
+ */
+export function upToDate(sync: Pick<SyncState, "reconciled" | "front">, queued: readonly SyncEffect[], session: Pick<DraftSession, "picks">): boolean {
+  if (queued.length > 0 || sync.reconciled === "pending" || !settled(session)) return false;
+  const { front } = sync;
+  if (front == null) return true;
+  const has = (overall: number) => session.picks.some((p) => p.overall_pick === overall && (overall < front || p.source !== "keeper"));
+  return (front <= 1 || has(front - 1)) && !has(front);
+}
+
+/**
+ * The session as it is once the picks ESPN undid are out of it, for the user on the clock at `front`. Until
+ * it is read again it still has them, and names the user's turn after this one as the next.
+ */
+export function withoutUndone<S extends PickSession>(session: S, front: number): S {
+  const undone = (p: S["picks"][number]) => p.overall_pick >= front && p.source !== "keeper";
+  if (!session.picks.some(undone)) return session;
+  return { ...session, my_next_pick: front, picks: session.picks.filter((p) => !undone(p)) };
 }
 
 /**
@@ -89,23 +133,41 @@ export function retakesFor(notes: readonly DimeDraftNote[], pick: number): numbe
   return notes.filter((n) => n.kind === "pick" && !n.seat && n.for_pick === pick && n.state === "failed" && n.reason === "taken").length;
 }
 
+/** How many times Dime was asked about `pick` and chose nobody. */
+function missesFor(notes: readonly DimeDraftNote[], pick: number): number {
+  return notes.filter((n) => n.kind === "pick" && !n.seat && n.for_pick === pick && n.state === "failed" && n.reason !== "taken" && n.reason !== "superseded").length;
+}
+
 /**
  * The pick the room should ask Dime about now, or null. It asks once the
  * user's pick is `lead` picks away or nearer (the pick on the clock included),
  * once per pick: a note already there (even a failed one; the user asks again
  * by hand) or one running anywhere in the room holds it, and so does Dime
  * drafting the seat. The one exception is the player Dime chose being drafted
- * by another seat first: then it asks once more (the server retires the old
+ * by another seat first: then it asks again (the server retires the old
  * pick and Dime picks again, `RETAKES` times at most). A pick note from before
  * Dime chose players (done, with no player) gives way too.
+ *
+ * While Dime holds the seat in an ESPN draft nobody is there to ask again by
+ * hand, so a pick that failed is asked for once more, and `onClock` (ESPN says
+ * it is the user's turn) asks whatever the count of picks says: after a trade
+ * of picks the count goes by the snake and can be wrong.
  */
-export function pickToAsk(room: DimeDraftRoom | null | undefined, session: PickSession | null | undefined, drafted?: ReadonlySet<number>): number | null {
+export function pickToAsk(
+  room: DimeDraftRoom | null | undefined,
+  session: PickSession | null | undefined,
+  drafted?: ReadonlySet<number>,
+  onClock = false
+): number | null {
   if (!room || !session || !room.available) return null;
   if (session.status !== "active" || session.my_next_pick == null || session.picks_until_my_turn == null) return null;
-  if (session.picks_until_my_turn > room.lead) return null;
+  if (!settled(session)) return null;
+  const seat = holdsEspnSeat(room);
+  if (session.picks_until_my_turn > room.lead && !(seat && onClock)) return null;
   if (room.running != null || seatBusy(room)) return null;
   const held = noteForPick(room.notes, session.my_next_pick);
   if (!held) return session.my_next_pick;
+  if (seat && held.state === "failed" && missesFor(room.notes, session.my_next_pick) < SEAT_ASKS) return session.my_next_pick;
   const pick = pickOf(held);
   // A note written before Dime chose players (finished, nobody in it): the server replaces it
   if (held.state === "done" && !pick) return session.my_next_pick;
@@ -126,9 +188,9 @@ export function roomSignature(room: DimeDraftRoom | null | undefined): string {
   return `${done}:${room.running ?? "-"}:${room.seat.state}:${room.seat.live}`;
 }
 
-/** Whether the view should be read again soon: a note is being written, or Dime holds the seat. */
+/** Whether the view should be read again soon: a note is being written, or the server drafts the seat of a mock. */
 export function shouldPoll(room: DimeDraftRoom | null | undefined): boolean {
-  return !!room && room.available && (room.running != null || room.seat.state !== "off");
+  return !!room && room.available && (room.running != null || (room.seat.state !== "off" && !room.seat.espn));
 }
 
 const SEAT_REASON: Record<string, string> = {

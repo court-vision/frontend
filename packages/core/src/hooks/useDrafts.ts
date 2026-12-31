@@ -1,7 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useAuth } from "@cv/core/platform/auth";
 import { toast } from "@cv/core/platform/toast";
 
+import { apiFault } from "@cv/core/lib/api-error";
 import {
   addDraftPick,
   advanceMockDraft,
@@ -64,6 +65,12 @@ export function useDraftSessionsQuery() {
   });
 }
 
+/**
+ * A room under way is read again when the API failed (a deploy cuts a read now and then): nothing else
+ * reads it until the next pick, and Dime may hold the seat with nobody there to press Refresh.
+ */
+const againOnFault = (failures: number, error: Error) => failures < 2 && apiFault(error);
+
 export function useDraftSessionQuery(sessionId: number | null) {
   const { getToken, isSignedIn } = useAuth();
 
@@ -72,6 +79,7 @@ export function useDraftSessionQuery(sessionId: number | null) {
     queryFn: () => getDraftSession({ getToken, path: { session_id: sessionId! } }),
     enabled: !!sessionId && isSignedIn === true,
     staleTime: 1000 * 30,
+    retry: againOnFault,
   });
 }
 
@@ -103,6 +111,7 @@ export function useDraftBoardQuery(sessionId: number | null) {
       previousQuery?.queryKey[2] === sessionId ? previous : undefined,
     enabled: !!sessionId && isSignedIn === true,
     staleTime: 1000 * 30,
+    retry: againOnFault,
   });
 }
 
@@ -262,6 +271,10 @@ export function useDraftPickMutation(sessionId: number, opts: { silent?: boolean
     // it treats as success) and reports them in the sync chip, so it opts out
     // of the global mutation-error toast.
     meta: opts.silent ? { toast: false } : undefined,
+    // It also sends a pick again that the API failed to take: nobody presses anything for it, a pick left
+    // out stays out until a resync, and one that did arrive is only refused as a duplicate
+    retry: (failures, error) => !!opts.silent && againOnFault(failures, error),
+    retryDelay: 1_000,
 
     onMutate: async (pick) => {
       const boardKey = draftKeys.board(sessionId, boardSource, playoffWeight);
@@ -359,6 +372,9 @@ export function useDraftInitSyncMutation(sessionId: number) {
     mutationKey: ["drafts", "sync-init", sessionId],
     mutationFn: (payload) => syncDraftInit({ getToken, path: { session_id: sessionId }, body: { payload } }),
     meta: { toast: false },
+    // Every pick after it goes by its numbers, and the same snapshot twice changes nothing
+    retry: againOnFault,
+    retryDelay: 1_000,
     onSuccess: (result) => {
       queryClient.setQueryData(draftKeys.detail(sessionId), result.session);
       queryClient.invalidateQueries({ queryKey: draftKeys.board(sessionId) });
@@ -403,11 +419,16 @@ export function useMockAdvanceMutation(sessionId: number) {
   });
 }
 
-/**
- * Undo a pick. Never `removeQueries` — the board row has to come *back*, so the
- * board is invalidated and refetched.
- */
-export function useUndoDraftPickMutation(sessionId: number, opts: { silent?: boolean } = {}) {
+/** What an undo changes: read again, never `removeQueries`, since the board row has to come *back*. */
+function readAfterUndo(queryClient: QueryClient, sessionId: number) {
+  queryClient.invalidateQueries({ queryKey: draftKeys.board(sessionId) });
+  queryClient.invalidateQueries({ queryKey: draftKeys.detail(sessionId) });
+  queryClient.invalidateQueries({ queryKey: draftKeys.recap(sessionId) });
+  queryClient.invalidateQueries({ queryKey: draftKeys.lists() });
+}
+
+/** Undo a pick the room recorded itself. */
+export function useUndoDraftPickMutation(sessionId: number) {
   const queryClient = useQueryClient();
   const { getToken } = useAuth();
 
@@ -415,18 +436,37 @@ export function useUndoDraftPickMutation(sessionId: number, opts: { silent?: boo
     mutationKey: ["drafts", "undo-pick", sessionId],
     mutationFn: (overallPick) =>
       removeDraftPick({ getToken, path: { session_id: sessionId, overall_pick: overallPick } }),
-    // Silent for the live feeder: an ESPN undo it mirrors should not toast, and
-    // a 404 (already gone) is success it swallows.
-    meta: opts.silent ? { toast: false } : undefined,
     onSuccess: (overallPick) => {
-      if (!opts.silent) toast.success(`Pick ${overallPick} undone`);
-      queryClient.invalidateQueries({ queryKey: draftKeys.board(sessionId) });
-      queryClient.invalidateQueries({ queryKey: draftKeys.detail(sessionId) });
-      queryClient.invalidateQueries({ queryKey: draftKeys.recap(sessionId) });
-      queryClient.invalidateQueries({ queryKey: draftKeys.lists() });
+      toast.success(`Pick ${overallPick} undone`);
+      readAfterUndo(queryClient, sessionId);
     },
     onError: (error) => {
       console.error("Undo draft pick error:", error);
     },
+  });
+}
+
+/**
+ * Follow an undo that ESPN's commissioner made, for the live feeder. It names the player, and the server
+ * takes the pick out only while it is still his: a 404 says that it is gone, or another player's by now.
+ * Silent, and sent again when the API failed: a pick that stays in keeps the room behind ESPN.
+ */
+export function useEspnUndoMutation(sessionId: number) {
+  const queryClient = useQueryClient();
+  const { getToken } = useAuth();
+
+  return useMutation<number, Error, { overall: number; espnPlayerId: number }>({
+    mutationKey: ["drafts", "espn-undo", sessionId],
+    mutationFn: ({ overall, espnPlayerId }) =>
+      removeDraftPick({
+        getToken,
+        path: { session_id: sessionId, overall_pick: overall },
+        query: { undone_on_espn: espnPlayerId },
+      }),
+    meta: { toast: false },
+    retry: againOnFault,
+    retryDelay: 1_000,
+    // After a 404 too: the room may still show him there
+    onSettled: () => readAfterUndo(queryClient, sessionId),
   });
 }

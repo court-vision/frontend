@@ -4,6 +4,7 @@ import {
   espnProse,
   isEmptyResult,
   isProviderAuthError,
+  apiFault,
   toApiError,
   userMessage,
   type ApiErrorKind,
@@ -331,5 +332,17 @@ describe("espnProse", () => {
     expect(espnProse(JSON.stringify({ details: [{ shortMessage: "", message: "" }], messages: [""] }))).toBeNull();
     expect(espnProse(JSON.stringify({ details: 1, messages: 7 }))).toBeNull();
     expect(espnProse(JSON.stringify({}))).toBeNull();
+  });
+});
+
+describe("apiFault", () => {
+  test("the API failed or didn't answer: worth the same request again", () => {
+    for (const status of [500, 502, 503]) expect(apiFault(new ApiError({ message: "", status }))).toBe(true);
+    expect(apiFault(new TypeError("Failed to fetch"))).toBe(true);
+  });
+
+  test("an answer isn't, nor is no error", () => {
+    for (const status of [401, 404, 409, 422]) expect(apiFault(new ApiError({ message: "", status }))).toBe(false);
+    expect(apiFault(null)).toBe(false);
   });
 });

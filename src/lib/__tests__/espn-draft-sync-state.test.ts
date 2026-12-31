@@ -1,13 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import {
+  afterQueue,
   canDraft,
   canDraftLabel,
   chipStatus,
   frontFromSession,
   sendFailureMessage,
   initialState,
+  madeAgain,
+  madeInSnapshot,
   reduce,
   secondsOnClock,
+  undoneLater,
   type SyncContext,
   type SyncEffect,
   type SyncEvent,
@@ -24,6 +28,7 @@ const CTX = (over: Partial<SyncContext> = {}): SyncContext => ({
   ...over,
 });
 
+const NOBODY: ReadonlyMap<number, number> = new Map();
 let ts = 0;
 const openRec = (over: Partial<TapRecord> = {}): TapRecord => ({ ts: ts++, kind: "open", url: "wss://fantasydraft.espn.com/game-3/league-9/JOIN", tab: 1, transport: "ws", ...over });
 const frameRec = (frame: string, over: Partial<TapRecord> = {}): TapRecord => ({ ts: ts++, kind: "frame", dir: "in", transport: "ws", tab: 1, frame, ...over });
@@ -54,7 +59,7 @@ describe("record folding", () => {
     const { state, effects } = run([openRec(), frameRec("AUTODRAFT 3 false"), INIT()]);
     expect(state.initSeen).toBe(true);
     expect(state.reconciled).toBe("pending");
-    expect(state.stats.ignored).toBe(1); // the AUTODRAFT
+    expect(state.autodraft).toEqual([]);
     expect(effects.filter((e) => e.kind === "sync-init")).toHaveLength(1);
   });
 
@@ -89,12 +94,14 @@ describe("record folding", () => {
     expect(effects.filter((e) => e.kind === "pick")).toHaveLength(0);
   });
 
-  test("UNDONE emits an undo and pulls the front back", () => {
+  test("UNDONE emits an undo, and the front goes back when that has its turn", () => {
     let state = run([openRec(), INIT()]).state;
-    state = reduce(state, { type: "init-result", ok: true, front: 20, myTeamId: 5 }, CTX()).state;
+    state = reduce(state, { type: "init-result", ok: true, made: NOBODY, openedAt: state.room!.openedAt, front: 20, myTeamId: 5 }, CTX()).state;
     const r = reduce(state, { type: "record", record: frameRec("UNDONE 12") }, CTX());
-    expect(r.effects).toContainEqual({ kind: "undo", pickNumber: 12 });
-    expect(r.state.front).toBe(12);
+    expect(r.effects).toContainEqual({ kind: "undo", pickNumber: 12, live: true });
+    expect(r.state.front).toBe(20);
+    state = reduce(r.state, { type: "undo-reserve", overall: 12 }, CTX()).state;
+    expect(state.front).toBe(12);
   });
 
   test("RESET latches and shelves everything after it", () => {
@@ -106,7 +113,7 @@ describe("record folding", () => {
 
   test("SELECTING sets the clock", () => {
     const { state } = run([openRec(), frameRec("SELECTING 8 30000")]);
-    expect(state.onClock).toEqual({ teamId: 8, msRemaining: 30000, at: expect.any(Number) });
+    expect(state.onClock).toEqual({ teamId: 8, msRemaining: 30000, at: expect.any(Number), turn: expect.any(Number) });
   });
 });
 
@@ -137,14 +144,14 @@ describe("numbering across a reconnect (second open)", () => {
 
 describe("init-result and pick-reserve", () => {
   test("ok sets the authoritative front and team", () => {
-    const s = reduce(initialState(), { type: "init-result", ok: true, front: 46, myTeamId: 4 }, CTX()).state;
+    const s = reduce(initialState(), { type: "init-result", ok: true, made: NOBODY, openedAt: null, front: 46, myTeamId: 4 }, CTX()).state;
     expect(s.front).toBe(46);
     expect(s.myTeamId).toBe(4);
     expect(s.reconciled).toBe("ok");
   });
 
   test("fail falls back and marks unreconciled", () => {
-    const s = reduce(initialState(), { type: "init-result", ok: false, error: "x", fallbackFront: 1 }, CTX()).state;
+    const s = reduce(initialState(), { type: "init-result", ok: false, openedAt: null, error: "x", fallbackFront: 1 }, CTX()).state;
     expect(s.front).toBe(1);
     expect(s.reconciled).toBe("failed");
     expect(s.mismatch).toBeNull();
@@ -155,7 +162,7 @@ describe("init-result and pick-reserve", () => {
     const ctx = CTX({ expectedLeagueId: 111 });
     const s = reduce(
       opened,
-      { type: "init-result", ok: false, error: "wrong league", code: "DRAFT_INIT_LEAGUE_MISMATCH", fallbackFront: 1 },
+      { type: "init-result", ok: false, openedAt: opened.room!.openedAt, error: "wrong league", code: "DRAFT_INIT_LEAGUE_MISMATCH", fallbackFront: 1 },
       ctx
     ).state;
     expect(s.mismatch).toEqual({ espnLeagueId: 9, expected: 111 });
@@ -172,8 +179,9 @@ describe("init-result and pick-reserve", () => {
 
   test("pick-reserve advances the front", () => {
     let s: SyncState = { ...initialState(), front: 5 };
-    s = reduce(s, { type: "pick-reserve", overall: 5 }, CTX()).state;
+    s = reduce(s, { type: "pick-reserve", overall: 5, espnPlayerId: 100 }, CTX()).state;
     expect(s.front).toBe(6);
+    expect(s.made.get(5)).toBe(100);
   });
 
   test("pick-result counts inserted, duplicate, conflict, failed", () => {
@@ -234,6 +242,62 @@ describe("chipStatus", () => {
   });
 });
 
+// --------------------------- undos in the queue -------------------------- //
+
+describe("an undo and the picks around it in the queue", () => {
+  const picked = (espnPlayerId: number): SyncEffect => ({ kind: "pick", espnPlayerId, teamId: 3, bid: null, live: false });
+  const undo = (pickNumber: number): SyncEffect => ({ kind: "undo", pickNumber, live: false });
+  const snapshot: SyncEffect = { kind: "sync-init", payload: "x", openedAt: 1, leagueId: 9, teamId: 3 };
+
+  test("a pick that is undone further down needn't be recorded", () => {
+    expect(undoneLater(9, [picked(20), undo(10), undo(9), picked(21)])).toBe(true);
+    expect(undoneLater(9, [picked(20), undo(10)])).toBe(false);
+    // The next snapshot numbers the picks afresh
+    expect(undoneLater(9, [snapshot, picked(20), undo(9)])).toBe(false);
+  });
+
+  test("who gets the number next: the same player again, somebody else, or nobody yet", () => {
+    expect(madeAgain(9, [picked(20), picked(21)])).toBe(20);
+    expect(madeAgain(9, [])).toBeNull();
+    // Pick 8 is undone as well: the first one after is 8, and the second 9
+    expect(madeAgain(9, [undo(8), picked(20), picked(21)])).toBe(21);
+    expect(madeAgain(9, [undo(8), picked(20), snapshot, picked(21)])).toBeNull();
+  });
+
+  test("where ESPN stands once the queue is done: the picks before an undo are counted, and those it takes out aren't there", () => {
+    const at = (front: number | null, made: [number, number][] = []) => ({ front, made: new Map(made) });
+    expect(afterQueue(at(9), [])).toEqual({ front: 9, picked: [] });
+    expect(afterQueue(at(9), [picked(20), picked(21)])).toEqual({ front: 11, picked: [20, 21] });
+    expect(afterQueue(at(9), [picked(20), picked(21), undo(10)])).toEqual({ front: 10, picked: [20] });
+    expect(afterQueue(at(9), [picked(20), undo(9), picked(22)])).toEqual({ front: 10, picked: [22] });
+    // The first of them is running, and has its number
+    expect(afterQueue(at(10, [[9, 20]]), [picked(20), picked(21)])).toEqual({ front: 11, picked: [20, 21] });
+    // Nothing says where it stands until ESPN's snapshot is in, or an undo names a number
+    expect(afterQueue(at(null), [picked(20)])).toEqual({ front: null, picked: [20] });
+    expect(afterQueue(at(9), [snapshot, picked(20)])).toEqual({ front: null, picked: [20] });
+    expect(afterQueue(at(null), [snapshot, undo(9), picked(20)])).toEqual({ front: 10, picked: [20] });
+  });
+
+  test("ESPN's snapshot says who has each number, where the room disagrees too", () => {
+    const at = (overall_pick: number, espn_player_id: number | null) => ({ overall_pick, espn_player_id });
+    const answer = {
+      session: { picks: [at(1, 11), at(2, 12), at(3, null), at(4, 14)] },
+      conflicts: [{ pick_number: 2, espn_player_id: 99 }],
+      espn_front: 4,
+    } as unknown as Parameters<typeof madeInSnapshot>[0];
+    expect([...madeInSnapshot(answer)]).toEqual([[1, 11], [2, 99]]);
+  });
+
+  test("an undone number belongs to nobody until it is made again", () => {
+    let s: SyncState = { ...initialState(), front: 9 };
+    s = reduce(s, { type: "pick-reserve", overall: 9, espnPlayerId: 20 }, CTX()).state;
+    s = reduce(s, { type: "undo-reserve", overall: 9 }, CTX()).state;
+    expect([s.front, s.made.has(9)]).toEqual([9, false]);
+    s = reduce(s, { type: "pick-reserve", overall: 9, espnPlayerId: 21 }, CTX()).state;
+    expect([s.front, s.made.get(9)]).toEqual([10, 21]);
+  });
+});
+
 // ------------------------------- write path ------------------------------ //
 
 /** A connected, reconciled room: team 3 is us, and the extension allows writes. */
@@ -241,7 +305,7 @@ function liveState(): SyncState {
   let s = reduce(initialState(), { type: "port", status: "connected" }, CTX()).state;
   s = reduce(s, { type: "capabilities", capabilities: ["read", "write"] }, CTX()).state;
   s = run([openRec(), INIT()], CTX(), s).state;
-  s = reduce(s, { type: "init-result", ok: true, front: 5, myTeamId: 3 }, CTX()).state;
+  s = reduce(s, { type: "init-result", ok: true, made: NOBODY, openedAt: s.room!.openedAt, front: 5, myTeamId: 3 }, CTX()).state;
   return s;
 }
 const onClock = (s: SyncState, teamId = 3, ms = 30_000) => run([frameRec(`SELECTING ${teamId} ${ms}`)], CTX(), s).state;
@@ -296,7 +360,7 @@ describe("canDraft", () => {
   test("every reason has a label", () => {
     const reasons = [
       "no-write", "not-connected", "no-room", "unlinked", "room-closed", "sse", "paused",
-      "mismatch", "reset", "draft-over", "pending", "no-team", "not-on-clock", "clock-stale",
+      "mismatch", "reset", "draft-over", "draft-paused", "pending", "no-team", "not-on-clock", "clock-stale",
     ] as const;
     for (const r of reasons) expect(canDraftLabel(r).length).toBeGreaterThan(0);
   });
@@ -373,7 +437,7 @@ describe("a sent pick", () => {
     expect(s.pending).not.toBeNull();
     s = reduce(s, { type: "draft-timeout", requestId: "req-1" }, CTX({ now: 11_000 })).state;
     expect(s.pending).toBeNull();
-    expect(s.lastSend).toMatchObject({ outcome: "timeout", reason: "timeout", at: 11_000 });
+    expect(s.lastSend).toMatchObject({ outcome: "timeout", reason: "timeout", sentAt: sent(onClock(liveState())).pending!.since, at: 11_000 });
     expect(s.stats.sendFailed).toBe(1);
   });
 
@@ -399,7 +463,7 @@ describe("the clock", () => {
   });
 
   test("the countdown runs on the wall clock from the frame's timestamp, in whole seconds", () => {
-    const clock = { teamId: 3, msRemaining: 90_000, at: 10_000 };
+    const clock = { teamId: 3, msRemaining: 90_000, at: 10_000, turn: 10_000 };
     expect(secondsOnClock(clock, 10_000)).toBe(90);
     expect(secondsOnClock(clock, 10_400)).toBe(90); // 89.6 s rounds back up
     expect(secondsOnClock(clock, 10_600)).toBe(89);
@@ -407,7 +471,7 @@ describe("the clock", () => {
   });
 
   test("an expired clock reads zero, never negative", () => {
-    const clock = { teamId: 3, msRemaining: 5_000, at: 0 };
+    const clock = { teamId: 3, msRemaining: 5_000, at: 0, turn: 0 };
     expect(secondsOnClock(clock, 5_000)).toBe(0);
     expect(secondsOnClock(clock, 60_000)).toBe(0);
   });
@@ -492,6 +556,39 @@ describe("ESPN's draft state", () => {
     expect(chipStatus({ ...after.state, reconciled: "ok", initSeen: true }, false).label).toBe("ESPN draft complete");
   });
 
+  test("STATE 3 holds the clock and the write path until the draft goes on", () => {
+    const clock = { teamId: 3, msRemaining: 30_000, at: 1_000, turn: 1_000 };
+    const on: SyncState = { ...initialState(), draftState: 1, onClock: clock };
+    const held = run([frameRec("STATE 3", { ts: 11_000 })], CTX(), on).state;
+    expect(held.onClock).toEqual({ teamId: 3, msRemaining: 20_000, at: 11_000, turn: 1_000 });
+    const again = run([frameRec("STATE 1", { ts: 500_000 })], CTX(), held).state;
+    expect(again.onClock).toEqual({ teamId: 3, msRemaining: 20_000, at: 500_000, turn: 1_000 });
+    // ESPN naming the clock again wins
+    expect(run([frameRec("SELECTING 3 60000", { ts: 500_001 })], CTX(), again).state.onClock).toEqual({ teamId: 3, msRemaining: 60_000, at: 500_001, turn: 500_001 });
+  });
+
+  test("a STATE frame is newer than the snapshot the room is still reading", () => {
+    const s = run([openRec(), INIT(), frameRec("STATE 1")]).state;
+    const read = reduce(s, { type: "init-result", ok: true, made: NOBODY, openedAt: s.room!.openedAt, front: 5, myTeamId: 3, draftState: 3 }, CTX()).state;
+    expect(read.draftState).toBe(1);
+  });
+
+  test("the answer about a socket now gone says nothing about the one that is open", () => {
+    const { state, effects } = run([openRec(), INIT(), openRec(), INIT()]);
+    const [first, second] = effects.flatMap((e) => (e.kind === "sync-init" ? [e.openedAt] : []));
+    const answer = (s: SyncState, openedAt: number | null, draftState: number) =>
+      reduce(s, { type: "init-result", ok: true, made: NOBODY, openedAt, front: 5, myTeamId: 3, draftState }, CTX()).state;
+    expect(answer(state, first, 3)).toBe(state);
+    expect(reduce(state, { type: "init-result", ok: false, openedAt: first, error: "x", fallbackFront: 1 }, CTX()).state).toBe(state);
+    expect(answer(answer(state, first, 3), second, 1)).toMatchObject({ reconciled: "ok", front: 5, draftState: 1 });
+  });
+
+  test("AUTODRAFT is kept per team, and a new connection starts over", () => {
+    const s = run([openRec(), frameRec("AUTODRAFT 3 true"), frameRec("AUTODRAFT 4 true"), frameRec("AUTODRAFT 3 false")]).state;
+    expect(s.autodraft).toEqual([4]);
+    expect(run([openRec()], CTX(), s).state.autodraft).toEqual([]);
+  });
+
   test("STATE 2 while paused or unlinked is remembered but not acted on", () => {
     const paused = run([openRec(), INIT(), frameRec("STATE 2")], CTX({ paused: true }));
     expect(paused.effects).toHaveLength(0);
@@ -501,7 +598,7 @@ describe("ESPN's draft state", () => {
   });
 
   test("the INIT result carries ESPN's state too", () => {
-    const s = reduce(initialState(), { type: "init-result", ok: true, front: 5, myTeamId: 3, draftState: 1 }, CTX()).state;
+    const s = reduce(initialState(), { type: "init-result", ok: true, made: NOBODY, openedAt: null, front: 5, myTeamId: 3, draftState: 1 }, CTX()).state;
     expect(s.draftState).toBe(1);
   });
 });

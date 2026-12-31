@@ -289,6 +289,13 @@ export function toApiError(error: unknown): ApiError {
   });
 }
 
+/** The API failed or never answered, so the same request may well go through a moment later. */
+export function apiFault(error: unknown): boolean {
+  if (error == null) return false;
+  const { status } = toApiError(error);
+  return status === 0 || status >= 500;
+}
+
 /** ESPN cookies / Yahoo refresh token rejected by the provider (not a dead Clerk session). */
 export function isProviderAuthError(error: unknown): boolean {
   return toApiError(error).code === PROVIDER_AUTH_EXPIRED;
