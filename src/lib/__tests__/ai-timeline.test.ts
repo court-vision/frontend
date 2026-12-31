@@ -195,6 +195,11 @@ describe("what a check-in did", () => {
     expect(didChip(checkin({ state: "missed", reason: "window_closed" })).tone).toBe("warn");
     expect(stateLine(checkin({ state: "missed", reason: "window_closed" }))).toBe("Missed: its window closed before it could run");
     expect(stateLine(checkin({ state: "failed", reason: null }))).toBe("Failed");
+    // One with nothing new to decide is an ordinary day, not a warning; any other skip still is one
+    const quiet = checkin({ state: "skipped", reason: "nothing_new" });
+    expect(didChip(quiet)).toEqual({ text: "Nothing new", tone: "flat" });
+    expect(stateLine(quiet)).toBe("Nothing to decide that Dime hadn't already weighed, so it sat this one out.");
+    expect(didChip(checkin({ state: "skipped", reason: "budget" }))).toEqual({ text: "Skipped", tone: "warn" });
     expect(stateLine(checkin())).toBeNull();
   });
 

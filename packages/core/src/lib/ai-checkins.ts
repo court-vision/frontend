@@ -34,7 +34,14 @@ export const STATE_LABEL: Record<AiCheckinState, string> = {
 };
 
 /** Why a check-in didn't run (or didn't finish), in a few words. */
+/**
+ * Why Dime sat a check-in out: its board held nothing Dime hadn't weighed that day (the backend's QUIET,
+ * services/ai/checkins.py). About half of them, so it is said as the ordinary thing it is, not as a "Skipped".
+ */
+export const QUIET = "nothing_new";
+
 const REASONS: Record<string, string> = {
+  [QUIET]: "nothing new to decide",
   window_closed: "its window closed before it could run",
   budget: "this month's check-in budget is used up",
   daily_cap: "the team had its check-ins for the day",

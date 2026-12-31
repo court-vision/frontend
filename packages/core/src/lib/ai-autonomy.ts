@@ -69,7 +69,7 @@ export const ROW_HELP: Record<AiAutomationName, string> = {
   daily_actions: "The Week desk's IR moves and the day's pickups. Act makes the IR moves and fills open roster spots with the day's best free agents before the first game, never a drop; at AI Dime makes its own adds and drops and may cancel a pickup you scheduled",
   lanes: "Your lanes run as you set them; at AI Dime also starts, pauses, stops and steers them",
   late_scratch: "A starter ruled out or a bench player cleared before his game. Notify sends the swap it calls for, Act makes it; at AI an event check-in answers it before the game locks",
-  checkins: "Dime's morning, pre-lock, night and weekly check-ins. AI needs them",
+  checkins: "Dime looks at the team every morning, and before lock, after the night and on news when there is something new to decide. AI needs them",
 };
 
 /** What a row doesn't offer, and why (the server's NOT_OFFERED); a team's table without CV AI reads it. */

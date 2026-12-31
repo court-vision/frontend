@@ -7,7 +7,7 @@
  * ran them.
  */
 import { anyAtAi, pauseLine } from "@cv/core/lib/ai-autonomy";
-import { KIND_LABEL, reasonWords, STATE_LABEL } from "@cv/core/lib/ai-checkins";
+import { KIND_LABEL, QUIET, reasonWords, STATE_LABEL } from "@cv/core/lib/ai-checkins";
 import { windowOf, windowResult, type Tone } from "@cv/core/lib/dime";
 import { addDays } from "@cv/core/lib/calendar-day";
 import type {
@@ -88,6 +88,7 @@ function count(n: number, one: string, many = `${one}s`): string {
  */
 export function didChip(c: AiTimelineCheckin): { text: string; tone: Tone | "warn" | "pv" } {
   if (c.state === "running") return { text: "Thinking…", tone: "pv" };
+  if (c.state === "skipped" && c.reason === QUIET) return { text: "Nothing new", tone: "flat" };
   if (c.state === "missed" || c.state === "skipped") return { text: STATE_LABEL[c.state], tone: "warn" };
   if (c.state === "failed" && c.calls.length === 0) return { text: "Failed", tone: "down" };
   const sent = c.calls.filter((x) => x.action?.outcome === "sent").length;
@@ -147,6 +148,7 @@ export function askSoon(asks: readonly Pick<AiAsk, "state" | "due_at">[] | null 
 /** Why a check-in has nothing to show: missed, skipped or failed, with the reason. */
 export function stateLine(c: Pick<AiTimelineCheckin, "state" | "reason">): string | null {
   if (c.state !== "missed" && c.state !== "skipped" && c.state !== "failed") return null;
+  if (c.reason === QUIET) return "Nothing to decide that Dime hadn't already weighed, so it sat this one out.";
   const why = reasonWords(c.reason);
   return why ? `${STATE_LABEL[c.state]}: ${why}` : STATE_LABEL[c.state];
 }
