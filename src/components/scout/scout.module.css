@@ -2092,6 +2092,15 @@ th:first-child .pair {
     display: none;
   }
 
+  /* With no portrait to wear it, the on-court dot stands before the name. */
+  .lineTable [data-court-face] {
+    display: contents;
+  }
+
+  .lineTable [data-corner] {
+    position: static;
+  }
+
   .injTable td {
     overflow-wrap: anywhere;
   }

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { deltaSign, fmtDelta, fmtStat, tier } from "@cv/core/lib/scout";
 import { useReturnText } from "@cv/core/hooks/useSeason";
 import { formatReportAge } from "@cv/core/lib/injury-report";
+import { CourtDot } from "@/components/desk/CourtDot";
 import { Headshot } from "@/components/desk/Headshot";
 import type { PlayerStatusData } from "@cv/core/types/player";
 import dk from "@/components/desk/desk.module.css";
@@ -36,15 +37,29 @@ export function Block({
 }
 
 /** The player a table row is about. On a phone his name can be `short`, and `sub` is what goes under it for want of a column. */
-export function RowPlayer({ id, name, short, size = 22, sub }: { id: number; name: string; short?: string; size?: number; sub?: React.ReactNode }) {
+export function RowPlayer({ id, name, short, size = 22, sub, onCourt }: { id: number; name: string; short?: string; size?: number; sub?: React.ReactNode; onCourt?: boolean }) {
   return (
     <span className={s.inline}>
-      <Headshot nbaId={id} name={name} size={size} />
+      <Headshot nbaId={id} name={name} size={size} onCourt={onCourt} />
       <span className={s.who}>
         <span className={s.rowName}>{short ?? name}</span>
         {sub ? <span className={s.under}>{sub}</span> : null}
       </span>
     </span>
+  );
+}
+
+/** A box score's note: how many have a line and, while anybody is on the court, what the dot beside a name says. */
+export function LinesNote({ count, playing }: { count: string; playing: number }) {
+  if (!playing) return count;
+  return (
+    <>
+      {count} ·{" "}
+      <span aria-hidden>
+        <CourtDot />
+      </span>{" "}
+      on the court
+    </>
   );
 }
 

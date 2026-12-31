@@ -99,6 +99,17 @@ describe("sheets", () => {
     expect(leaders.players.map((p) => p.fpts)).toEqual([50, 41]);
     expect(leaders.liveAgeMs).toBe(0);
   });
+
+  test("a leader is on the court when his line says so, and off it when the line says nothing", () => {
+    const leaders = leadersFrom(sheet({ lines: [line({ on_court: true }), fox({ on_court: false }), fox({ player_id: 1, fpts: 5 })] }));
+    expect(leaders.players.map((p) => p.on_court)).toEqual([true, false, false]);
+  });
+
+  test("a substitution at a dead ball is a line that moved", () => {
+    const next = sheet({ lines: [line({ on_court: false }), fox({ on_court: true })] });
+    const prev = sheet({ lines: [line({ on_court: true }), fox({ on_court: true })] });
+    expect(changedLines(prev, next).map((l) => l.player_name)).toEqual(["Victor Wembanyama"]);
+  });
 });
 
 describe("patchSlate", () => {

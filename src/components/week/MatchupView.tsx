@@ -513,7 +513,7 @@ function Side({
           }
         : {})}
     >
-      <Headshot nbaId={side.nbaId} name={side.name} size={28} />
+      <Headshot nbaId={side.nbaId} name={side.name} size={28} onCourt={g?.onCourt ?? false} />
       <span className={s.muWho}>
         <span className={s.muPlayer}>{side.name}</span>
         <span className={s.muMeta} data-dated={dated || undefined}>
