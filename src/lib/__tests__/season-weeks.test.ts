@@ -9,14 +9,14 @@ const FINAL: WeekFinal = {
 
 describe("weekResult", () => {
   test("points and categories", () => {
-    expect(weekResult(FINAL)).toEqual({ kind: "loss", letter: "L", score: "104.0–107.5" });
+    expect(weekResult(FINAL)).toEqual({ kind: "loss", letter: "L", score: "104.0–107.5", you: 104, opp: 107.5 });
     expect(weekResult({ ...FINAL, your_score: 1040, opponent_score: 1040, result: "tie" })?.score).toBe("1,040.0–1,040.0");
     expect(
       weekResult({
         ...FINAL, scoring_format: "categories", your_score: 5, opponent_score: 3, result: "win",
         category_comparison: { wins: 5, losses: 3, ties: 1, items: [] },
       })
-    ).toEqual({ kind: "win", letter: "W", score: "5–3–1" });
+    ).toEqual({ kind: "win", letter: "W", score: "5–3–1", you: 5, opp: 3 });
     // No comparison: the ties aren't known, so none are claimed.
     expect(
       weekResult({ ...FINAL, scoring_format: "categories", your_score: 5, opponent_score: 3, result: "win" })?.score

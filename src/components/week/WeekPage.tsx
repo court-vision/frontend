@@ -6,26 +6,16 @@ import { LayoutGroup } from "motion/react";
 import { keepPreviousData, useQuery, type QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { matchupKeys, usePastWeeksQuery, useUpcomingWeeksQuery } from "@cv/core/hooks/useMatchup";
-import { useCancelPickupMutation, useScheduledPickupsQuery } from "@cv/core/hooks/useScheduledPickups";
-import { useClearHoldMutation, useTeamHoldsQuery } from "@cv/core/hooks/useTeamHolds";
-import { useRosterProtectionsQuery, useSetProtectionMutation } from "@cv/core/hooks/useRosterProtections";
+import { useScheduledPickupsQuery } from "@cv/core/hooks/useScheduledPickups";
+import { useTeamHoldsQuery } from "@cv/core/hooks/useTeamHolds";
+import { useRosterProtectionsQuery } from "@cv/core/hooks/useRosterProtections";
 import { useAiCheckinsQuery } from "@cv/core/hooks/useAi";
 import { autopilotLive } from "@cv/core/lib/ai-autonomy";
 import { useViewer } from "@cv/core/lib/viewer";
-import { GUEST_BLOCK, isReadOnly, sendBlock, type SendBlock } from "@cv/core/lib/send-block";
+import { GUEST_BLOCK, sendBlock, type SendBlock } from "@cv/core/lib/send-block";
 import type { TeamHold } from "@cv/core/types/team-hold";
-import {
-  useStartStreamLaneMutation,
-  useStopStreamLaneMutation,
-  useStreamLanesQuery,
-  useUpdateStreamLaneMutation,
-} from "@cv/core/hooks/useStreamLanes";
-import {
-  getSampleWeek,
-  planStreamLane,
-  postSampleActions,
-  postSampleLanePlan,
-} from "@cv/core/lib/generated/calls";
+import { useStreamLanesQuery } from "@cv/core/hooks/useStreamLanes";
+import { getSampleWeek, postSampleActions } from "@cv/core/lib/generated/calls";
 import { useConnectionsQuery } from "@cv/core/hooks/useConnections";
 import { useDailyActionsQuery } from "@cv/core/hooks/useDailyActions";
 import { useSelectedTeam } from "@cv/core/hooks/useSelectedTeam";
@@ -45,18 +35,20 @@ import type { BreakoutCandidateResp } from "@cv/core/types/breakout";
 import type { DailyActionsData } from "@cv/core/types/daily-actions";
 import type { PastWeek, WeekFinal } from "@cv/core/types/matchup";
 import type { ScheduledPickupList } from "@cv/core/types/scheduled-pickup";
-import type { LaneNotify, StreamLaneList, StreamLanePlan, StreamLaneUpdateRequest } from "@cv/core/types/stream-lane";
+import type { StreamLaneList } from "@cv/core/types/stream-lane";
 import type { WeekDeskData } from "@cv/core/types/week-desk";
 import { useBreakoutStreamersQuery } from "@cv/core/hooks/useBreakoutStreamers";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import { begun, currentWeek, standing, type WeekPick } from "@cv/core/lib/season-weeks";
 import { weekAddress, withoutWeekAddress } from "@cv/core/lib/week-address";
 import { NO_PROTECTED, nothingStaged } from "@cv/core/lib/week-desk-link";
+import { NOT_YET, OVER, noDeals, noLineups, useDemoTeam, useTeamDeals, type WeekDeals } from "@cv/core/desks/week/deals";
 import { marksOf } from "@cv/core/desks/week/marks";
+import { readOnlyBlock } from "@cv/core/desks/week/tray";
 import { DEMO_KEY, DEMO_MARKET_IO, demoIo, demoLookIo, teamIo, teamMarketIo, type MarketIo } from "@cv/core/desks/week/io";
 import type { MarketMode } from "@cv/core/desks/week/market";
 import { useLineupWrites, useRosterWrites, type LineupWrites, type RosterWrites } from "@cv/core/desks/week/useTeamWrites";
-import { DEMO_TEAM, demoSend, useDemoWeek, useDemoWrites } from "@cv/core/desks/week/useDemoWeek";
+import { DEMO_TEAM, useDemoWeek } from "@cv/core/desks/week/useDemoWeek";
 import { deskStatus, useWeekDesk, type WeekDesk } from "@cv/core/desks/week/useWeekDesk";
 import { WeekTerminal } from "./WeekTerminal";
 import type { WeekView } from "./Chrome";
@@ -83,7 +75,7 @@ export interface TodayActions {
 }
 
 /** Everything the Week desk needs from outside: its line to the server, the lists beside the week, and the writes. */
-export interface TerminalData extends RosterWrites, MarketIo {
+export interface TerminalData extends RosterWrites, WeekDeals, MarketIo {
   demo: boolean;
   status: TerminalStatus;
   message: string | null;
@@ -120,30 +112,8 @@ export interface TerminalData extends RosterWrites, MarketIo {
   breakouts: BreakoutCandidateResp[];
   breakoutsLoading: boolean;
   requestBreakouts: () => void;
-  cancelPickup: (id: number) => void;
-  /** The pickup being cancelled, while that request is out. */
-  cancelling: number | null;
-  /** What a lane on this player's spot would do (a dry run). */
-  planLane: (playerId: number) => Promise<StreamLanePlan>;
-  /** Start one. Resolves "ok", or "refused" with `laneError` set. */
-  startLane: (playerId: number, notify: LaneNotify, plan: StreamLanePlan) => Promise<"ok" | "refused">;
-  startingLane: boolean;
-  laneError: string | null;
-  clearLaneError: () => void;
-  /** Pause, resume, or change how it tells you. */
-  updateLane: (laneId: number, body: StreamLaneUpdateRequest) => void;
-  stopLane: (laneId: number) => Promise<"ok" | "refused">;
-  /** A lane change (pause, resume, notify, stop) while that request is out. */
-  laneBusy: boolean;
   /** Dime's holds (ESPN teams): one player over some days each, with its reason. */
   holds: readonly TeamHold[];
-  clearHold: (holdId: number) => void;
-  /** The hold being cleared, while that request is out. */
-  clearingHold: number | null;
-  /** Protect or unprotect him. Protecting cancels the pickups dropping him and stops the lanes on his spot. */
-  setProtected: (playerId: number, on: boolean) => Promise<"ok" | "refused">;
-  /** The player being protected or unprotected, while that request is out. */
-  protecting: number | null;
   /** Today's moves (ESPN teams); null where there are none to read. */
   actions: TodayActions | null;
   /** The bar's week picker (ESPN teams); null where no other week can be opened. */
@@ -170,43 +140,18 @@ const NO_HOLDS: readonly TeamHold[] = [];
 /** The demo's status line watches no query (and a signed-out desk has none to watch). */
 const NOTHING_WATCHED: readonly QueryKey[] = [];
 
-const refused = () => Promise.resolve("refused" as const);
-const OVER = "A finished week can't be changed";
-const NOT_YET = "Adds, drops and lanes are made on the week under way";
 const NO_PICKUPS: ScheduledPickupList = { pending: [], recent: [] };
 const NO_LANES: StreamLaneList = { open: [], recent: [] };
-
-/** A week whose lineups take no changes. */
-const noLineups = (why: string): LineupWrites => ({
-  apply: () => Promise.reject(new Error(why)),
-  settle: () => {},
-  refresh: async () => null,
-});
 
 /** Nothing is made of free agents here (adds, drops, pickups, lanes, today's moves): each is refused with `why`. */
 const undealt = (why: string) =>
   ({
+    ...noDeals(why),
     breakouts: NO_BREAKOUTS,
     breakoutsLoading: false,
     requestBreakouts: () => {},
-    transact: () => Promise.resolve({ status: "refused", message: why }),
     pickups: NO_PICKUPS,
-    schedulePickup: refused,
-    scheduleError: null,
-    clearScheduleError: () => {},
-    cancelPickup: () => {},
-    cancelling: null,
     lanes: NO_LANES,
-    planLane: () => Promise.reject(new Error(why)),
-    startLane: refused,
-    startingLane: false,
-    laneError: null,
-    clearLaneError: () => {},
-    updateLane: () => {},
-    stopLane: refused,
-    laneBusy: false,
-    setProtected: refused,
-    protecting: null,
     actions: null,
   }) satisfies Partial<TerminalData>;
 
@@ -288,8 +233,8 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const pickups = useDemoWeek((s) => s.pickups);
   const lanes = useDemoWeek((s) => s.lanes);
   const protectedIds = useDemoWeek((s) => s.protectedIds);
-  const writes = useDemoWrites();
   const desk = useWeekDesk(DEMO_NOW);
+  const team = useDemoTeam(desk);
   const aboutRead = useQuery({
     queryKey: [...DEMO_KEY, "about"],
     queryFn: ({ signal }) => getSampleWeek({ signal }),
@@ -305,61 +250,6 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     placeholderData: keepPreviousData,
     meta: { toast: false },
   });
-  const [laneOut, setLaneOut] = useState(false);
-  const [laneError, setLaneError] = useState<string | null>(null);
-
-  const scheduleWrite = writes.roster.schedulePickup;
-  const dayName = useLatestCallback((day: number) => desk.data?.desk.source.days[day]?.dow ?? "that day");
-  const schedulePickup = useCallback<RosterWrites["schedulePickup"]>(
-    async (add, drop, day) => {
-      const r = await scheduleWrite(add, drop, day);
-      if (r === "ok") toast.success(`Pickup of ${add.name} scheduled for ${dayName(day)} (demo)`);
-      return r;
-    },
-    [scheduleWrite, dayName]
-  );
-  /** Send something that isn't the tray's, and say how it went. */
-  const send = useCallback(async (what: Parameters<typeof demoSend>[0], done: string) => {
-    try {
-      await demoSend(what);
-      toast.success(`${done} (demo)`);
-      return "ok" as const;
-    } catch (err) {
-      toast.error(userMessage(err));
-      return "refused" as const;
-    }
-  }, []);
-  const startLane = useCallback(async (player: number, notify: LaneNotify, plan: StreamLanePlan) => {
-    setLaneOut(true);
-    setLaneError(null);
-    try {
-      await demoSend({ do: "lane", player, notify, plan: { ...plan } });
-      toast.success(`Streaming ${plan.holder.name}'s spot (demo: nothing runs)`);
-      return "ok" as const;
-    } catch (err) {
-      setLaneError(userMessage(err));
-      return "refused" as const;
-    } finally {
-      setLaneOut(false);
-    }
-  }, []);
-  // The roster lock, as the server does it: protecting cancels his pickups and stops the lanes on his spot.
-  const setProtected = useCallback(
-    (player: number, on: boolean) => {
-      const name = desk.data?.desk.source.mine.find((p) => p.id === player)?.name ?? "the player";
-      const gone = on
-        ? [
-            ...lanes.open.filter((l) => l.holder.player_id === player).map(() => `the stream lane on ${name}'s spot`),
-            ...pickups.filter((p) => p.drop?.player_id === player && p.lane_id == null).map((p) => `the pickup of ${p.add.name}`),
-          ]
-        : [];
-      return send(
-        { do: on ? "protect" : "unprotect", player },
-        on ? `Protected ${name}${gone.length ? `; cancelled ${gone.join(" and ")}` : ""}` : `${name} is no longer protected`
-      );
-    },
-    [desk.data, lanes.open, pickups, send]
-  );
 
   // The week picker: the demo's finished weeks, always at hand. It has none still to come.
   const [pastPick, setPastPick] = useState<number | null>(null);
@@ -398,8 +288,9 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     desk,
     ...DEMO_MARKET_IO,
     marks: String(sent.length),
-    lineup: writes.lineup,
-    ...writes.roster,
+    lineup: team.lineup,
+    ...team.roster,
+    ...team.deals,
     pickups: useMemo(() => ({ pending: pickups, recent: [] }), [pickups]),
     lanes,
     protectedIds,
@@ -414,26 +305,7 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     breakouts,
     breakoutsLoading: about === undefined,
     requestBreakouts: () => {},
-    schedulePickup,
-    cancelPickup: (id) => void send({ do: "cancel_pickup", id }, "Pickup cancelled"),
-    cancelling: null,
-    planLane: (player) => postSampleLanePlan({ body: { player_id: player, sent } }),
-    startLane,
-    startingLane: laneOut,
-    laneError,
-    clearLaneError: useCallback(() => setLaneError(null), []),
-    updateLane: (id, body) =>
-      void send(
-        { do: "update_lane", id, status: body.status, notify: body.notify },
-        body.status === "paused" ? "Stream lane paused" : body.status === "active" ? "Stream lane resumed" : "Stream lane updated"
-      ),
-    stopLane: (id) => send({ do: "stop_lane", id }, "Stream lane stopped"),
-    laneBusy: false,
     holds: NO_HOLDS,
-    clearHold: () => {},
-    clearingHold: null,
-    setProtected,
-    protecting: null,
     actions: {
       data: actions.data ?? null,
       error: actions.error && !actions.data ? userMessage(actions.error, "Couldn't work out today's moves") : null,
@@ -692,65 +564,12 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     [deals, protectedPlayers]
   );
   const marks = useMemo(() => marksOf({ protectedIds, pickups, lanes }), [protectedIds, pickups, lanes]);
-  const pickupCancel = useCancelPickupMutation(teamId ?? 0);
+  const made = useTeamDeals(teamId);
   const holds = useTeamHoldsQuery(deals ? teamId : null);
   // Dime's teams, read only for an account on the AI desk (the holds say whether this one is), so nobody
   // else's desk asks: the bar carries autopilot's mark while it runs the team in view.
   const dime = useAiCheckinsQuery(holds.data.enabled);
   const autopilot = autopilotLive(dime.data?.teams.find((t) => t.team_id === teamId), dime.data?.acting ?? null);
-  const holdClear = useClearHoldMutation(teamId ?? 0);
-  const protect = useSetProtectionMutation(teamId ?? 0);
-  const laneStart = useStartStreamLaneMutation(teamId ?? 0);
-  const laneUpdate = useUpdateStreamLaneMutation(teamId ?? 0);
-  const laneStop = useStopStreamLaneMutation(teamId ?? 0);
-
-  const cancelMutate = pickupCancel.mutate;
-  const clearHoldMutate = holdClear.mutate;
-  const planLane = useCallback(
-    async (playerId: number) => {
-      if (teamId == null) throw new Error("No team");
-      return planStreamLane({ getToken, path: { team_id: teamId }, body: { player_id: playerId } });
-    },
-    [getToken, teamId]
-  );
-  const startLaneAsync = laneStart.mutateAsync;
-  const startLane = useCallback(
-    async (playerId: number, notify: LaneNotify) => {
-      try {
-        await startLaneAsync({ player_id: playerId, notify });
-        return "ok" as const;
-      } catch {
-        return "refused" as const;
-      }
-    },
-    [startLaneAsync]
-  );
-  const updateLaneMutate = laneUpdate.mutate;
-  const stopLaneAsync = laneStop.mutateAsync;
-  const stopLane = useCallback(
-    async (laneId: number) => {
-      try {
-        await stopLaneAsync(laneId);
-        return "ok" as const;
-      } catch {
-        return "refused" as const;
-      }
-    },
-    [stopLaneAsync]
-  );
-
-  const protectAsync = protect.mutateAsync;
-  const setProtected = useCallback(
-    async (playerId: number, on: boolean) => {
-      try {
-        await protectAsync({ playerId, on });
-        return "ok" as const;
-      } catch {
-        return "refused" as const;
-      }
-    },
-    [protectAsync]
-  );
 
   const connectionData = connections.data;
   const teams = useMemo<TeamOption[]>(
@@ -793,7 +612,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
         : null,
     [browses, teamId, current, pastList, pastListError, refetchPastList, aheadList, aheadListError, refetchAheadList, picked, staged]
   );
-  const shut = todayBoard && !todayBoard.can_write && isReadOnly(todayBoard.write_blocked_reason) ? sendBlock(todayBoard.write_blocked_reason, teamId) : null;
+  const shut = readOnlyBlock(todayBoard, teamId);
   const readOnly = guest ? GUEST_BLOCK : shut;
   const notice: BarNotice | null =
     expired && expired.status === "expired"
@@ -824,6 +643,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     marks,
     lineup,
     ...roster,
+    ...made,
     pickups,
     lanes,
     protectedIds,
@@ -844,21 +664,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
     breakouts: breakouts.data?.candidates ?? NO_BREAKOUTS,
     breakoutsLoading: wantBreakouts && breakouts.isLoading,
     requestBreakouts: () => setWantBreakouts(true),
-    cancelPickup: (id) => cancelMutate(id),
-    cancelling: pickupCancel.isPending ? pickupCancel.variables ?? null : null,
-    planLane,
-    startLane,
-    startingLane: laneStart.isPending,
-    laneError: laneStart.error ? userMessage(laneStart.error) : null,
-    clearLaneError: laneStart.reset,
-    updateLane: (laneId, body) => updateLaneMutate({ laneId, body }),
-    stopLane,
-    laneBusy: laneUpdate.isPending || laneStop.isPending,
     holds: holds.data.holds,
-    clearHold: (holdId) => clearHoldMutate(holdId),
-    clearingHold: holdClear.isPending ? holdClear.variables ?? null : null,
-    setProtected,
-    protecting: protect.isPending ? protect.variables?.playerId ?? null : null,
     actions:
       deals
         ? {

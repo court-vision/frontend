@@ -1,0 +1,185 @@
+/**
+ * One spot of a day's lineup as a phone's table has it: who sits there, how his game stands and what he did. Yours comes
+ * from the week's grid and the opponent's from the matchup, and both are drawn by the same rows. Pure.
+ */
+import { gameState, type GameState, type GameTime } from "@cv/core/desks/week/say";
+import { lastNames } from "@cv/core/lib/scout";
+import { placesOf, type Place } from "@cv/core/desks/week/options";
+import { movesOf, spotsOf } from "@cv/core/lib/week-desk";
+import { healthOf } from "@cv/core/lib/week-grid";
+import type { DeskView, DuelDay, DuelSideDay, Fighter, MoveTarget, Seat, SlotRowDef, StatLine, WeekGrid } from "@cv/core/types/week-desk";
+
+export interface SpotPlayer {
+  id: number;
+  nbaId: number | null;
+  name: string;
+  team: string;
+  /** His surname, or as much more as tells him from the others of the table. */
+  short: string;
+}
+
+export interface Spot {
+  key: string;
+  slot: string;
+  group: SlotRowDef["group"];
+  player: SpotPlayer | null;
+  state: GameState;
+  /** "vs CLE", "@LAL". */
+  opp: string | null;
+  /** The clock of a game that is on; the ET wall time, on `date`, of one to come. */
+  at: string | null;
+  date: string | null;
+  line: StatLine | null;
+  /** His points, or the projection before his game. */
+  points: number | null;
+  /** "DTD", on a day still to play. */
+  doubt: string | null;
+  /** He sits there by a change that isn't sent yet. */
+  staged: boolean;
+  /** A drop is staged for him. */
+  leaving: boolean;
+}
+
+const EMPTY = { player: null, state: "none", opp: null, at: null, date: null, line: null, points: null, doubt: null, staged: false, leaving: false } as const;
+
+/** "@ LAL" → "@LAL"; "vs CLE" stays: with no room for a column of its own, a home game has to say so. */
+const against = (opp: string | null | undefined) => opp?.replace(/^@\s+/, "@") ?? null;
+const doubtOf = (injury: string | null, past: boolean) => (!past && healthOf(injury) === "dtd" ? "DTD" : null);
+
+type Bare = Omit<Spot, "player"> & { player: Omit<SpotPlayer, "short"> | null };
+
+/** The names made short, all of them together. */
+function named(spots: Bare[]): Spot[] {
+  const short = lastNames(spots.flatMap((s) => (s.player ? [s.player.name] : [])));
+  let i = 0;
+  return spots.map((s) => ({ ...s, player: s.player && { ...s.player, short: short[i++]! } }));
+}
+
+function ofSeat({ key, slot, group }: SlotRowDef, seat: Seat | null, past: boolean, date: string | null): Bare {
+  if (!seat) return { key, slot, group, ...EMPTY };
+  const { player: p, cell, staged, incoming, shifted, outgoing, dropped } = seat;
+  return {
+    key,
+    slot,
+    group,
+    player: { id: p.id, nbaId: p.nbaId, name: p.name, team: p.team },
+    state: cell.state,
+    opp: against(cell.opp),
+    at: cell.note,
+    date: cell.date ?? date,
+    line: cell.line ?? null,
+    points: cell.value,
+    doubt: doubtOf(p.injury, past),
+    staged: staged || incoming || !!shifted,
+    leaving: !!outgoing || !!dropped,
+  };
+}
+
+/** Your lineup of a day, spot by spot. */
+export function yourSpots({ days, lineups }: Pick<WeekGrid, "days" | "lineups">, day: number): Spot[] {
+  const past = days[day]?.kind === "past";
+  return named(lineups.slots.map((def, i) => ofSeat(def, lineups.seats[day]?.[i] ?? null, past, days[day]?.date ?? null)));
+}
+
+function ofFighter(row: DuelDay["rows"][number], p: Fighter | null, past: boolean, date: string | null): Bare {
+  const { key, slot, group } = row;
+  if (!p) return { key, slot, group, ...EMPTY };
+  const state = gameState(p.game);
+  return {
+    key,
+    slot,
+    group,
+    player: { id: p.id, nbaId: p.nbaId, name: p.name, team: p.team },
+    state,
+    opp: against(p.game?.opp),
+    at: state === "live" ? (p.game?.clock ?? null) : (p.game?.time ?? null),
+    date: p.game?.date ?? date,
+    line: p.game?.line ?? null,
+    points: p.fpts,
+    doubt: doubtOf(p.injury, past),
+    staged: p.staged || p.incoming || p.shifted,
+    leaving: p.outgoing,
+  };
+}
+
+/** One side of a day's matchup, spot by spot. */
+export function sideSpots(day: DuelDay, side: "you" | "opp", date: string | null): Spot[] {
+  return named(day.rows.map((r) => ofFighter(r, r[side], day.kind === "past", date)));
+}
+
+/** Under his name: "vs CLE", then how it stands ("Q3 5:40", "6:30P", "final"); one of the two alone where there is no more. */
+export function spotSay(spot: Spot, gameTime: GameTime): { opp: string; at: string } {
+  const { state, opp, at, date } = spot;
+  if (state === "none") return { opp: "", at: "No game" };
+  if (state === "out") return { opp: opp ?? "", at: "Out" };
+  if (state === "dnp") return { opp: opp ?? "", at: "didn't play" };
+  if (state === "final") return { opp: opp ?? "", at: "final" };
+  if (state === "live") return { opp: opp ?? "", at: at ?? "live" };
+  return { opp: opp ?? "", at: at ? gameTime(at, date) : "" };
+}
+
+/** How a side's day stands, under its total: "2 to play · proj 268.5"; nothing once it is over. */
+export function sideSay({ live, toPlay, projected }: Pick<DuelSideDay, "live" | "toPlay" | "projected">, kind: DuelDay["kind"], print: (n: number) => string): string {
+  if (kind !== "today") return "";
+  const togo = toPlay ? `${toPlay} to play` : live ? `${live} live` : "";
+  return [togo, togo && projected != null && `proj ${print(projected)}`].filter(Boolean).join(" · ");
+}
+
+/** Where a player can be let go of on the table: the row, what that would add, and the lineup's two spots it trades. */
+export interface Trade {
+  place: Place;
+  from: string;
+  to: string;
+}
+
+/** Every row of a day's lineup that would take `player`, by its key. A spare spot that has no row is left out: his options have it. */
+export function tradesOf(desk: DeskView, grid: WeekGrid, day: number, player: number): Map<string, Trade> {
+  const { slots, seats } = grid.lineups;
+  const own = slots[(seats[day] ?? []).findIndex((s) => s?.player.id === player)]?.key;
+  const out = new Map<string, Trade>();
+  for (const place of placesOf(desk, day, player)) {
+    const spots = spotsOf(grid, day, place.mover, place.target);
+    const row = spots && (spots.from === own ? spots.to : spots.from);
+    if (spots && row && row !== own && !out.has(row) && slots.some((s) => s.key === row)) out.set(row, { place, ...spots });
+  }
+  return out;
+}
+
+/** A swap one tap makes: who comes in, and what it adds. */
+export interface Fix {
+  target: MoveTarget;
+  comesIn: number;
+}
+
+const WORTH = 0.05;
+
+/**
+ * For each starter's spot that will score nothing (nobody in it, or a player who is out or has no game), the bench player
+ * still to play who would add the most there, by the spot's key. Each of the bench is offered once, where he adds the most:
+ * for somebody who is out before one with no game. Nothing on a day that takes no more moves.
+ */
+export function fixesOf(desk: DeskView, day: number, spots: readonly Spot[], slots: readonly SlotRowDef[]): Map<string, Fix> {
+  const bench = new Set(spots.flatMap((s) => (s.group === "bench" && s.player && s.state === "upcoming" ? [s.player.id] : [])));
+  const found = spots.flatMap((spot, i) => {
+    if (spot.group !== "active" || (spot.player && spot.state !== "out" && spot.state !== "none")) return [];
+    const into = spot.player
+      ? placesOf(desk, day, spot.player.id).flatMap(({ with: other, target }) => (other != null && bench.has(other) ? [{ target, comesIn: other }] : []))
+      : [...bench].flatMap((id) => movesOf(desk, day, id).flatMap((target) => (target.slot === slots[i]!.slotId && target.with == null ? [{ target, comesIn: id }] : [])));
+    return into.filter(({ target }) => target.gain > WORTH).map((fix) => ({ key: spot.key, first: spot.state === "out" ? 0 : 1, fix }));
+  });
+  const out = new Map<string, Fix>();
+  const taken = new Set<number>();
+  // Gains a rounding apart are the same gain
+  for (const { key, fix } of found.sort((a, b) => Math.round((b.fix.target.gain - a.fix.target.gain) * 10) || a.first - b.first)) {
+    if (out.has(key) || taken.has(fix.comesIn)) continue;
+    out.set(key, fix);
+    taken.add(fix.comesIn);
+  }
+  return out;
+}
+
+/** How far your side of a spot reaches, 0 to 1, by the points that count; null where neither has any. */
+export const shareOf = (you: number | null, opp: number | null): number | null => {
+  const [a, b] = [Math.max(0, you ?? 0), Math.max(0, opp ?? 0)];
+  return a + b > 0 ? a / (a + b) : null;
+};

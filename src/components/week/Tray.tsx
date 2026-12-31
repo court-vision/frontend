@@ -6,7 +6,7 @@ import { Check, ChevronDown, ChevronUp, Lock, X } from "lucide-react";
 import type { SendBlock } from "@cv/core/lib/send-block";
 import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
 import { useSport } from "@cv/core/desks/desk/useSport";
-import type { SwapTiming, TrayDay, TrayMove, TraySwap } from "@cv/core/desks/week/tray";
+import { sendableDays, trayCount, type TrayDay } from "@cv/core/desks/week/tray";
 import { shortName, signed } from "@cv/core/desks/week/format";
 import { SlideToSend } from "./SlideToSend";
 import dk from "@/components/desk/desk.module.css";
@@ -62,7 +62,7 @@ export function Tray({ days, blocked, waiting = null, sendingDay, onUnstage, onU
   }, [onHeight]);
   const sending = sendingDay != null;
   const locked = sending || !!blocked || !!waiting;
-  const sendable = useMemo(() => new Set(days.filter((d) => d.problems.length === 0).map((d) => d.day)), [days]);
+  const sendable = useMemo(() => new Set(sendableDays(days)), [days]);
   // Days ticked by hand (or kept from a slide let go of early), and days the slider has passed.
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
   const [passed, setPassed] = useState<ReadonlySet<number>>(() => new Set());
@@ -104,17 +104,7 @@ export function Tray({ days, blocked, waiting = null, sendingDay, onUnstage, onU
 
   // Folded away to see the grid; everything staged (and ticked) stays.
   const [collapsed, setCollapsed] = useState(false);
-  const moveCount = days.reduce((n, d) => n + d.moves.length, 0);
-  const dropCount = days.reduce((n, d) => n + d.drops.length, 0);
-  const swap = days.find((d) => d.swap)?.swap ?? null;
-  const what = [
-    moveCount ? `${moveCount} move${moveCount === 1 ? "" : "s"}` : "",
-    dropCount ? `${dropCount} drop${dropCount === 1 ? "" : "s"}` : "",
-    swap ? (swap.from != null ? "1 pickup" : swap.drop ? "1 add / drop" : "1 add") : "",
-    `${days.length} day${days.length === 1 ? "" : "s"}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const what = trayCount(days);
 
   if (collapsed) {
     return (

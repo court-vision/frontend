@@ -4,11 +4,12 @@ import { useEffect, useRef } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import { BarChart3, ChevronLeft, PinOff, Radio, Repeat2, Shield, ShieldOff, Undo2, UserMinus, X } from "lucide-react";
-import type { MarketRow, SourcePlayer, WeekDay } from "@cv/core/types/week-desk";
+import type { MarketRow, MoveTarget, SourcePlayer, WeekDay } from "@cv/core/types/week-desk";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
 import { Headshot } from "@/components/desk/Headshot";
 import { useSport } from "@cv/core/desks/desk/useSport";
 import { monthDay, pts, shortName, signed } from "@cv/core/desks/week/format";
+import { OPTION_SAY, type PlayerOptions } from "@cv/core/desks/week/options";
 import dk from "@/components/desk/desk.module.css";
 import type { MarketFailed } from "@cv/core/desks/week/useWeekDesk";
 import s from "./week.module.css";
@@ -77,92 +78,34 @@ function DrawerClose({ onClose }: { onClose: () => void }) {
 // Move
 // ---------------------------------------------------------------------------
 
-export interface MoveTarget {
-  slotId: number;
-  /** Who swaps back, when the slot is full. */
-  partner: string | null;
-  /** Change to today's projected total. */
-  delta: number;
-}
-
 interface MoveMenuProps extends Anchored {
   player: SourcePlayer;
   currentSlot: string;
-  targets: MoveTarget[];
-  /** Why the lineup can't be edited from here, if it can't. */
-  blocked: string | null;
-  onPick: (slotId: number) => void;
-  /** Replace him with a free agent; omitted where the market isn't (a later week). */
-  onReplace?: () => void;
-  /** A later day's spot: replacing him schedules a pickup for that day (its name, "Thu"). */
-  scheduleFor?: string | null;
-  /** Stream his spot for the rest of the matchup (a stream lane); omitted when it can't be offered. */
-  onStream?: () => void;
-  /** The matchup's last day ("Sun"), for the item's label. */
-  streamThrough?: string | null;
-  /** Why the spot can't be streamed (another lane is open, ...); shown in place of the item. */
-  streamNote?: string | null;
-  /** Dropping him now: the item, or why it can't be offered; omitted where drops aren't. */
-  drop?: MoveMenuDrop | null;
+  /** What he can do that day. */
+  options: PlayerOptions;
+  days: readonly WeekDay[];
+  /** Who swaps back, by name. */
+  nameOf: (playerId: number) => string | null;
+  /** Protecting or unprotecting him, or taking Dime's pin off: that request is out. */
+  busy: { protect: boolean; pin: boolean };
+  onPick: (target: MoveTarget) => void;
+  onReplace: () => void;
+  /** Stage the drop, or take it back. */
+  onDrop: () => void;
+  onStream: () => void;
+  onProtect: () => void;
+  onUnpin: () => void;
   /** Open his stats beside the grid. */
   onStats?: () => void;
-  /** Protecting him (the roster lock); omitted where it can't be set (no ESPN team). */
-  protect?: MoveMenuProtect | null;
-  /** Dime's pin on him that day, to take off; omitted when he has none. */
-  pin?: MoveMenuPin | null;
 }
 
-/** The move menu's unpin item: Dime pinned him that day, so auto-lineup leaves him in his slot. */
-export interface MoveMenuPin {
-  /** That request is out. */
-  busy: boolean;
-  onClear: () => void;
-}
-
-/** The move menu's protect item: a protected player is never dropped, or suggested as a drop. */
-export interface MoveMenuProtect {
-  /** He is protected now. */
-  on: boolean;
-  /** That request is out. */
-  busy: boolean;
-  onToggle: () => void;
-}
-
-/** The move menu's drop: made now, staged in the tray's today column. */
-export interface MoveMenuDrop {
-  /** "K. Murray" */
-  name: string;
-  /** Change to your week. */
-  delta: number;
-  /** Why he can't be dropped; shown in place of the item. */
-  note: string | null;
-  /** Already staged to drop: the menu offers to take it back instead of his moves. */
-  staged: boolean;
-  /** Stage the drop, or take it back. */
-  onToggle: () => void;
-}
-
-export function MoveMenu({
-  player,
-  currentSlot,
-  targets,
-  blocked,
-  onPick,
-  onReplace,
-  scheduleFor = null,
-  onStream,
-  streamThrough = null,
-  streamNote = null,
-  drop = null,
-  onStats,
-  protect = null,
-  pin = null,
-  ...shell
-}: MoveMenuProps) {
+export function MoveMenu({ player, currentSlot, options, days, nameOf, busy, onPick, onReplace, onDrop, onStream, onProtect, onUnpin, onStats, ...shell }: MoveMenuProps) {
   const { slotName } = useSport();
-  const staged = !!drop?.staged;
   // Protected, he can't be replaced, dropped or streamed over: one line says so in place of the three.
-  const shielded = !!protect?.on && !staged;
+  const { blocked, targets, shielded, replace, drop, stream, protect, pin } = options;
+  const staged = !!drop?.staged;
+  const short = shortName(player.name);
+  const who = ({ with: other }: MoveTarget) => (other != null ? nameOf(other) : null);
   const ref = useRef<HTMLDivElement>(null);
   const { inline, onClose } = shell;
   // Typed letters reach the menu. Not a drawer's: a phone types nothing here, and cmdk, seeing its
@@ -172,11 +115,11 @@ export function MoveMenu({
   }, [inline]);
   // The letters on the items work here too, as they do on the grid.
   const shortcuts: Record<string, (() => void) | undefined> = {
-    r: shielded ? undefined : onReplace,
-    x: drop && (staged || !drop.note) ? drop.onToggle : undefined,
-    s: shielded ? undefined : onStream,
+    r: replace && !shielded ? onReplace : undefined,
+    x: drop && (staged || !drop.note) ? onDrop : undefined,
+    s: stream && !stream.note && !shielded ? onStream : undefined,
     i: onStats,
-    k: protect && !protect.busy ? protect.onToggle : undefined,
+    k: protect && !busy.protect ? onProtect : undefined,
   };
   return (
     <Shell {...shell}>
@@ -218,44 +161,42 @@ export function MoveMenu({
         )}
         <Command.List className={dk.menuList}>
           {staged ? (
-            <Command.Group heading={<span className={`${dk.label} ${dk.menuGroupLabel}`}>Staged to drop · leaves the roster when you send</span>}>
-              <Command.Item value="undrop" className={dk.menuItem} onSelect={drop!.onToggle}>
+            <Command.Group heading={<span className={`${dk.label} ${dk.menuGroupLabel}`}>{OPTION_SAY.staged}</span>}>
+              <Command.Item value="undrop" className={dk.menuItem} onSelect={onDrop}>
                 <Undo2 size={14} style={{ color: "var(--text-2)" }} />
-                <span className={dk.grow}>Keep {drop!.name}</span>
+                <span className={dk.grow}>Keep {short}</span>
                 {inline ? null : <span className={dk.kbd}>X</span>}
               </Command.Item>
             </Command.Group>
           ) : null}
           {/* Staged to drop, he can still move on a day before he leaves (dropped after the first tip, today). */}
           {blocked || (staged && targets.length === 0) ? null : (
-            <Command.Group heading={<span className={`${dk.label} ${dk.menuGroupLabel}`}>Move to · change to your week</span>}>
-              {targets.length === 0 ? <div className={dk.menuEmpty}>No open or swappable slot fits him.</div> : null}
+            <Command.Group heading={<span className={`${dk.label} ${dk.menuGroupLabel}`}>{OPTION_SAY.moveTo}</span>}>
+              {targets.length === 0 ? <div className={dk.menuEmpty}>{OPTION_SAY.nowhere}</div> : null}
               {targets.map((t) => (
                 <Command.Item
-                  key={t.slotId}
-                  value={`slot-${t.slotId}`}
+                  key={t.slot}
+                  value={`slot-${t.slot}`}
                   className={dk.menuItem}
-                  onSelect={() => onPick(t.slotId)}
+                  onSelect={() => onPick(t)}
                 >
                   <span className={dk.mono} style={{ width: 30, color: "var(--text)" }}>
-                    {slotName(t.slotId)}
+                    {slotName(t.slot)}
                   </span>
-                  <span className={`${dk.grow} ${dk.sub}`}>{t.partner ? `swap with ${t.partner}` : "open"}</span>
-                  <span className={`${dk.chip} ${t.delta > 0.05 ? dk.up : t.delta < -0.05 ? dk.down : dk.flat}`}>
-                    {signed(t.delta)}
+                  <span className={`${dk.grow} ${dk.sub}`}>{who(t) ? `swap with ${who(t)}` : "open"}</span>
+                  <span className={`${dk.chip} ${t.gain > 0.05 ? dk.up : t.gain < -0.05 ? dk.down : dk.flat}`}>
+                    {signed(t.gain)}
                   </span>
                 </Command.Item>
               ))}
             </Command.Group>
           )}
           {shielded ? (
-            <div className={dk.menuEmpty}>Protected: he can&apos;t be replaced, dropped or streamed over until you unprotect him.</div>
-          ) : onReplace ? (
+            <div className={dk.menuEmpty}>{OPTION_SAY.shielded}</div>
+          ) : replace ? (
             <Command.Item value="replace" className={dk.menuItem} onSelect={onReplace}>
               <Repeat2 size={14} style={{ color: "var(--preview)" }} />
-              <span className={dk.grow}>
-                {scheduleFor ? `Replace him from ${scheduleFor} with a free agent…` : "Replace with a free agent…"}
-              </span>
+              <span className={dk.grow}>{OPTION_SAY.replace(replace, days)}…</span>
               {inline ? null : <span className={dk.kbd}>R</span>}
             </Command.Item>
           ) : null}
@@ -263,45 +204,45 @@ export function MoveMenu({
             drop.note ? (
               <div className={dk.menuEmpty}>{drop.note}</div>
             ) : (
-              <Command.Item value="drop" className={dk.menuItem} onSelect={drop.onToggle}>
+              <Command.Item value="drop" className={dk.menuItem} onSelect={onDrop}>
                 <UserMinus size={14} style={{ color: "var(--down)" }} />
-                <span className={dk.grow}>Drop {drop.name}</span>
-                <span className={`${dk.chip} ${drop.delta > 0.05 ? dk.up : drop.delta < -0.05 ? dk.down : dk.flat}`}>
-                  {signed(drop.delta)}
+                <span className={dk.grow}>Drop {short}</span>
+                <span className={`${dk.chip} ${drop.gain > 0.05 ? dk.up : drop.gain < -0.05 ? dk.down : dk.flat}`}>
+                  {signed(drop.gain)}
                 </span>
                 {inline ? null : <span className={dk.kbd}>X</span>}
               </Command.Item>
             )
           ) : null}
-          {shielded ? null : onStream ? (
+          {shielded || !stream ? null : !stream.note ? (
             <Command.Item value="stream" className={dk.menuItem} onSelect={onStream}>
               <Radio size={14} style={{ color: "var(--accent)" }} />
-              <span className={dk.grow}>Stream this spot{streamThrough ? ` through ${streamThrough}` : ""}…</span>
+              <span className={dk.grow}>{OPTION_SAY.stream(days)}…</span>
               {inline ? null : <span className={dk.kbd}>S</span>}
             </Command.Item>
-          ) : streamNote ? (
-            <div className={dk.menuEmpty}>{streamNote}</div>
-          ) : null}
+          ) : (
+            <div className={dk.menuEmpty}>{stream.note}</div>
+          )}
           {protect ? (
-            <Command.Item value="protect" className={dk.menuItem} onSelect={protect.onToggle} disabled={protect.busy}>
+            <Command.Item value="protect" className={dk.menuItem} onSelect={onProtect} disabled={busy.protect}>
               {protect.on ? (
                 <ShieldOff size={14} style={{ color: "var(--text-2)" }} />
               ) : (
                 <Shield size={14} style={{ color: "var(--accent)" }} />
               )}
               <span className={dk.grow}>
-                {protect.on ? "Unprotect him" : "Protect him"}
-                <span className={dk.sub}>{protect.on ? " · droppable again" : " · never dropped"}</span>
+                {OPTION_SAY.protect(protect)[0]}
+                <span className={dk.sub}>{` · ${OPTION_SAY.protect(protect)[1]}`}</span>
               </span>
               {inline ? null : <span className={dk.kbd}>K</span>}
             </Command.Item>
           ) : null}
           {pin ? (
-            <Command.Item value="unpin" className={dk.menuItem} onSelect={pin.onClear} disabled={pin.busy}>
+            <Command.Item value="unpin" className={dk.menuItem} onSelect={onUnpin} disabled={busy.pin}>
               <PinOff size={14} style={{ color: "var(--text-2)" }} />
               <span className={dk.grow}>
-                Unpin him
-                <span className={dk.sub}> · auto-lineup can move him again</span>
+                {OPTION_SAY.unpin[0]}
+                <span className={dk.sub}>{` · ${OPTION_SAY.unpin[1]}`}</span>
               </span>
             </Command.Item>
           ) : null}

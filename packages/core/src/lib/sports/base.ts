@@ -50,6 +50,11 @@ export interface StatColumn {
   words?: boolean;
 }
 
+/** A column of the app's table, on a phone 390 wide. `under` shares the column, on a second line. */
+export interface PhoneColumn extends StatColumn {
+  under?: StatColumn;
+}
+
 /**
  * How a player's line is laid out. A sport whose players all share the same stats has a column for
  * each. One whose positions don't (a quarterback, a kicker, a defense) has a single one, in words.
@@ -58,6 +63,8 @@ export interface BoxScore {
   /** The lineup grid's columns, and the matchup table's, read outward from the middle. */
   grid: readonly StatColumn[];
   matchup: readonly StatColumn[];
+  /** The app's table of a lineup. None where the line is in words: they go under his name. */
+  phone: readonly PhoneColumn[];
   /** The one thing a phone's narrow column adds under his points: "34 min". */
   brief: (line: StatLine) => string | null;
 }

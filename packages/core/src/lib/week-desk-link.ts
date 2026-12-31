@@ -73,6 +73,10 @@ export function nothingStaged(c: WeekChoices): boolean {
   return !c.add && c.drops.length === 0 && c.held.length === 0 && Object.values(c.staged).every((day) => Object.keys(day).length === 0);
 }
 
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** The same staged, whichever way the week is looked at. */
+const sameStaged = ({ mode: _m, view_day: _v, ...a }: WeekChoices, { mode: _n, view_day: _w, ...b }: WeekChoices) => same(a, b);
+
 /** A free agent as an ask names him: the fields the week's math reads. */
 export function namedAgent(fa: StreamerPlayer): WeekFreeAgent {
   return {
@@ -106,9 +110,10 @@ export interface MarketAnswer {
 }
 
 type Answer = WeekDeskData | null;
-/** An answer, and the switched view it was asked with. */
+/** An answer, and what it was asked with: the choices, and the switched view among them. */
 interface Asked {
   answer: Answer;
+  from: WeekChoices;
   view: Partial<DeskView>;
   act: WeekAct | null;
 }
@@ -141,6 +146,8 @@ export class WeekDeskLink {
   private afterSend: Array<() => void> = [];
   /** What was sent, until an answer has let go of it: whatever fails after a send, it isn't offered again. */
   private owed: WeekAct | null = null;
+  /** What was staged before each press since nothing was, the latest last: where `back` goes. */
+  private steps: WeekChoices[] = [];
   /** The last answer with nothing staged, and when its week was read: what the desk opens on when it is next visited. */
   private rest: { answer: Answer; at: number } = { answer: null, at: 0 };
   /** The desk is no longer on screen: nothing asked for it is drawn. */
@@ -290,27 +297,26 @@ export class WeekDeskLink {
 
   // ---- asks ----
 
-  private named(act: WeekAct | null = null): WeekFreeAgent[] {
-    const { add } = this.choices;
+  private named(act: WeekAct | null = null, { add } = this.choices): WeekFreeAgent[] {
     const picked = act?.do === "add" ? act.pick?.player : undefined;
     const ids = [picked, add?.player, this.look.add?.player, this.look.stats, ...this.listed];
     const named = [...new Set(ids)].flatMap((id) => (id != null && this.known.has(id) ? [namedAgent(this.known.get(id)!)] : []));
     return named.slice(0, MAX_NAMED);
   }
 
-  private async ask(read: WeekRead, press: WeekAct | null = null, signal?: AbortSignal): Promise<Asked> {
+  private async ask(read: WeekRead, press: WeekAct | null = null, signal?: AbortSignal, from = this.choices): Promise<Asked> {
     const held = this.data;
     const view = this.view;
     const act = press ?? this.owed;
     const asked = this.io.desk(
-      { choices: this.choices, look: this.look, rows: [...this.rows], free_agents: this.named(act), act: act ?? undefined, read, boards: held?.boards_id },
+      { choices: from, look: this.look, rows: [...this.rows], free_agents: this.named(act, from), act: act ?? undefined, read, boards: held?.boards_id },
       signal
     );
     const answer = await asked.finally(() => {
       if (read !== "kept") this.liveAt = this.now();
       if (read === "lineup" || read === "all") this.lineupAt = this.now();
     });
-    if (!answer) return { answer: null, view, act };
+    if (!answer) return { answer: null, from, view, act };
     // The same `read_at`: a press, or a read the provider failed, over the week as it was.
     if (answer.read_at !== this.stamp) {
       this.stamp = answer.read_at;
@@ -318,15 +324,19 @@ export class WeekDeskLink {
     }
     if (read === "all") this.fullAt = this.now();
     // The boards come only when they aren't the ones the ask named.
-    return { answer: { ...answer, boards: answer.boards ?? held?.boards ?? [] }, view, act };
+    return { answer: { ...answer, boards: answer.boards ?? held?.boards ?? [] }, from, view, act };
   }
 
   /** An answer goes on screen. A press can switch the view too (autoslot over the week shows the lineups as set). */
-  private drawn({ answer, view, act }: Asked): Answer {
-    if (act === this.owed) this.owed = null;
+  private drawn({ answer, from, view, act }: Asked): Answer {
+    const sent = act != null && act === this.owed;
+    if (sent) this.owed = null;
     const got = answer?.desk.choices;
     if (got && this.view === view && ((view.mode ?? got.mode) !== got.mode || (view.view_day ?? got.view_day) !== got.view_day)) this.setView({});
     if (!answer || nothingStaged(answer.desk.choices)) this.rest = { answer, at: this.readAt };
+    // What was sent is on ESPN: there is no way back over it from here
+    if (!got || nothingStaged(got) || sent) this.steps = [];
+    else if (act && !sameStaged(got, from)) this.steps.push(from);
     return answer;
   }
 
@@ -357,14 +367,30 @@ export class WeekDeskLink {
   }
 
   /** A press: the desk after it, once that is on screen. Rejects with the API's error, the desk left as it was. */
-  async press(act: WeekAct, read: WeekRead = "kept"): Promise<Answer> {
+  press(act: WeekAct, read: WeekRead = "kept"): Promise<Answer> {
+    return this.pressed(() => this.ask(read, act), act);
+  }
+
+  /** One press taken back: what was staged before it is staged again. All of it goes when no step is known. */
+  back(): Promise<Answer> {
+    return this.pressed(async () => {
+      const to = this.steps[this.steps.length - 1];
+      if (!to) return this.ask("kept", { do: "reset" });
+      const { mode, view_day } = this.choices;
+      const asked = await this.ask("kept", null, undefined, { ...to, mode, view_day });
+      this.steps.pop();
+      return asked;
+    });
+  }
+
+  private async pressed(ask: () => Promise<Asked>, act?: WeekAct): Promise<Answer> {
     this.rev++;
     this.presses++;
     this.notify();
     try {
       // One press at a time: what is still owed goes first.
       if (this.owed && act !== this.owed) await this.settled();
-      const answer = await this.next(() => this.ask(read, act));
+      const answer = await this.next(ask);
       // The cache tells its watchers in a task of its own, already in line.
       await new Promise((done) => setTimeout(done, 0));
       return answer;
@@ -382,7 +408,6 @@ export class WeekDeskLink {
   async sent(made: { days: number[]; drops: number[]; add: boolean }, from: WeekChoices): Promise<Answer> {
     await this.queue;
     const now = this.choices;
-    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
     const days = made.days.filter((day) => same(now.staged[day], from.staged[day]));
     this.owed = { do: "sent", days, drops: made.drops, add: made.add && same(now.add, from.add) };
     return this.press(this.owed, "all");

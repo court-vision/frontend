@@ -42,3 +42,15 @@ export function usePlayerLines({ linesKey, readLines }: Pick<MarketIo, "linesKey
   const why = query.isError ? userMessage(query.error, "Couldn't load their stats") : null;
   return useMemo(() => ({ lines, season: data?.season ?? null, stale, failed: why ? { why, again } : null }), [lines, data, stale, why, again]);
 }
+
+/** One player's averages over the season: null until they are in, or where they can't be read. `line` is null when he has played no game. */
+export function useSeasonLine({ linesKey, readLines }: Pick<MarketIo, "linesKey" | "readLines">, nbaId: number | null): { line: PlayerLine | null; season: string | null } | null {
+  const { data } = useQuery({
+    queryKey: [...linesKey, "season", String(nbaId)],
+    queryFn: ({ signal }) => readLines([nbaId!], "season", signal),
+    enabled: nbaId != null,
+    staleTime: FRESH_MS,
+    meta: { toast: false },
+  });
+  return data ? { line: data.lines.find((l) => l.nba_player_id === nbaId) ?? null, season: data.season } : null;
+}
