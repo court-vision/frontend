@@ -1,4 +1,4 @@
-import type { EspnDraftSync } from "@cv/core/hooks/useEspnDraftSync";
+import { toApiError } from "@cv/core/lib/api-error";
 import type {
   DraftBoardResult,
   DraftKind,
@@ -8,15 +8,17 @@ import type {
   DraftSession,
   DraftSessionCreate,
   DraftSessionUpdate,
+  DraftType,
   MockAdvance,
   MockUntil,
+  ScoringFormat,
 } from "@cv/core/types/draft";
 
 export type ModelStatus = "loading" | "signed-out" | "error" | "ready";
 
 /**
  * Everything a draft room needs from outside: the session, its board, and the
- * writes. The live room reads and writes the API (and the Draft Tap); the demo
+ * writes. The live room reads and writes the API; the demo
  * runs the same draft in the browser. Writes reject on failure after the model
  * has said why (a toast), so callers only report success.
  */
@@ -31,14 +33,13 @@ export interface RoomModel {
   boardError: string | null;
   pick: (body: DraftPickCreate) => Promise<DraftPick>;
   picking: boolean;
-  undo: (overall: number) => Promise<void>;
+  /** `andLater`: every pick after it goes too, so the draft is back where it was made. */
+  undo: (overall: number, andLater?: boolean) => Promise<void>;
   undoing: boolean;
   advance: (until: NonNullable<MockUntil>) => Promise<MockAdvance>;
   advancing: boolean;
   update: (body: DraftSessionUpdate) => Promise<DraftSession>;
   updating: boolean;
-  /** The Draft Tap, for a room that follows an ESPN draft; null in the demo. */
-  sync: EspnDraftSync | null;
   refetch: () => void;
   hrefs: { lobby: string; room: string; recap: string };
 }
@@ -111,4 +112,40 @@ export function importFormStart(teams: readonly TeamChoice[], selectedTeamId: nu
  */
 export function recapExit(kind: DraftKind | null | undefined, hrefs: RecapModel["hrefs"]): { href: string; label: string } {
   return kind === "import" ? { href: hrefs.lobby, label: "all rooms" } : { href: hrefs.room, label: "back to the room" };
+}
+
+/** What a new room is asked with, however the form that asks looks. */
+export interface NewRoom {
+  name?: string;
+  /** The team whose league it goes by, or none. */
+  team: TeamChoice | null;
+  kind: DraftKind;
+  draftType: DraftType | null;
+  /** How many teams, where no league says it. */
+  seats: number | null;
+  slot: number | null;
+  /** Null for as many as the league's roster takes. */
+  rounds: number | null;
+  format: ScoringFormat;
+  demo: boolean;
+}
+
+export const newRoomBody = ({ name, team, kind, draftType, seats, slot, rounds, format, demo }: NewRoom): DraftSessionCreate => ({
+  name: name?.trim() || null,
+  team_id: team?.id ?? null,
+  kind: demo ? "mock" : kind,
+  draft_type: demo ? "snake" : draftType,
+  my_slot: slot,
+  rounds,
+  // Seats for a team-less room: positional ids, only their count matters.
+  pick_order: team || seats == null ? null : Array.from({ length: seats }, (_, i) => i + 1),
+  scoring_format: team ? null : format,
+  keepers: [],
+});
+
+/** The room that already follows a league's draft, when that is why a second one was refused. */
+export function roomInTheWay(error: unknown): number | null {
+  const api = toApiError(error);
+  const id = (api.data as { existing_session_id?: number } | null)?.existing_session_id;
+  return api.code === "DRAFT_ROOM_ALREADY_LINKED" && id ? id : null;
 }

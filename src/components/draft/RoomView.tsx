@@ -31,32 +31,14 @@ import { DimeRail, useRoomDime } from "./DimeRail";
 import { KeepersDialog, SeatDialog } from "./RoomDialogs";
 import { PickTape } from "./Tape";
 import { SyncPill } from "./SyncPill";
-import { pickSource } from "@cv/core/desks/draft/format";
-import type { RoomModel } from "@cv/core/desks/draft/model";
+import { roomFacts, roomTitle } from "@cv/core/desks/draft/format";
+import type { DeskRoom } from "./useLiveRoom";
 import s from "./draft.module.css";
 import { DRAFT_DESK } from "@cv/core/desks/desk/routes";
 
 const SOURCES: BoardSource[] = ["espn", "cv", "my_team"];
 
-export function roomTitle(session: Pick<DraftSession, "id" | "name" | "kind">): string {
-  if (session.name) return session.name;
-  if (session.kind === "mock") return "Mock draft";
-  if (session.kind === "live") return "Live draft";
-  if (session.kind === "import") return "Imported draft";
-  return `Draft #${session.id}`;
-}
-
-export function roomFacts(session: DraftSession): string {
-  const parts = [
-    pickSource(session),
-    session.league_size ? `${session.league_size} teams` : null,
-    session.scoring_format === "categories" ? "9-cat" : session.scoring_format === "points" ? "points" : null,
-    session.draft_type,
-  ];
-  return parts.filter(Boolean).join(" · ");
-}
-
-export function RoomView({ model }: { model: RoomModel }) {
+export function RoomView({ model }: { model: DeskRoom }) {
   const { session, board } = model;
   if (model.status !== "ready" || !session) {
     return (
@@ -69,7 +51,7 @@ export function RoomView({ model }: { model: RoomModel }) {
   return <Room model={model} session={session} board={board} />;
 }
 
-function RoomState({ model }: { model: RoomModel }) {
+function RoomState({ model }: { model: DeskRoom }) {
   if (model.status === "loading") {
     return (
       <div className={dk.desk} aria-busy>
@@ -114,7 +96,7 @@ function RoomState({ model }: { model: RoomModel }) {
   );
 }
 
-function Room({ model, session, board }: { model: RoomModel; session: DraftSession; board: RoomModel["board"] }) {
+function Room({ model, session, board }: { model: DeskRoom; session: DraftSession; board: DeskRoom["board"] }) {
   const router = useRouter();
   const toggleTheme = useDeskTheme((st) => st.toggle);
   const { highlightId, setHighlight, search, setSearch, boardSource, setBoardSource, toggleSort, setPositionFilter, onlyLikelyGone, setOnlyLikelyGone } =

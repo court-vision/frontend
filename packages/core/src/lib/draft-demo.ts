@@ -149,6 +149,7 @@ export function demoSession(room: DemoRoom, fixture: DemoFixture): DraftSession 
         espn_player_id: row?.espn_id ?? null,
         espn_team_id: null,
         player_name: row?.name ?? null,
+        position: row?.primary_position ?? null,
         by_me: p.byMe,
         source: p.source,
         bid: null,
@@ -410,7 +411,7 @@ export function demoBoard(room: DemoRoom, fixture: DemoFixture, source: BoardSou
     .flatMap((p) => {
       const r = byId.get(p.playerId);
       return r
-        ? [{ player_id: r.player_id, name: r.name, team: r.team, primary_position: r.primary_position, positions: r.positions, value: r.value, value_source: r.value_source, injury_status: r.injury_status }]
+        ? [{ player_id: r.player_id, name: r.name, team: r.team, primary_position: r.primary_position, positions: r.positions, value: r.value, value_source: r.value_source, injury_status: r.injury_status, projected_gp: r.projected_gp, categories: r.categories }]
         : [];
     });
   const meta: DraftBoardMeta = {
@@ -471,6 +472,12 @@ export function demoPick(room: DemoRoom, fixture: DemoFixture, body: DraftPickCr
 export function demoUndo(room: DemoRoom, overall: number, now = Date.now()): DemoRoom {
   if (!room.picks.some((p) => p.overall === overall)) throw new DemoRefusal(`Pick ${overall} is not recorded`);
   return { ...room, picks: room.picks.filter((p) => p.overall !== overall), status: "active", updatedAt: now };
+}
+
+/** Back to where a pick was made: it goes, and every later one with it but the keepers. */
+export function demoUndoFrom(room: DemoRoom, overall: number, now = Date.now()): DemoRoom {
+  const back = demoUndo(room, overall, now);
+  return { ...back, picks: back.picks.filter((p) => p.overall < overall || p.source === "keeper") };
 }
 
 /** A deterministic 0..1 from a pick number, so a re-run picks the same way. */

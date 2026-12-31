@@ -32,6 +32,7 @@ function pick(overrides: Partial<DraftPick> & { overall_pick: number }): DraftPi
     espn_player_id: null,
     espn_team_id: null,
     player_name: null,
+    position: null,
     by_me: false,
     source: "manual",
     bid: null,
@@ -144,7 +145,7 @@ describe("keeperStatuses", () => {
 describe("myRoster and lastPick", () => {
   const entry = (player_id: number, extra: Partial<DraftRosterEntry> = {}): DraftRosterEntry => ({
     player_id, name: `P${player_id}`, team: "DEN", primary_position: "C", positions: ["C", "UT"],
-    value: 40, value_source: "baseline", injury_status: null, ...extra,
+    value: 40, value_source: "baseline", injury_status: null, projected_gp: null, categories: null, ...extra,
   });
 
   test("my picks in order, joined to the board's roster entries; a pick with no entry still shows", () => {

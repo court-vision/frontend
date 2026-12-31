@@ -208,6 +208,7 @@ describe("frontFromSession", () => {
     espn_player_id: null,
     espn_team_id: null,
     player_name: null,
+    position: null,
     by_me: false,
     source,
     bid: null,
