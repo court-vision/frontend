@@ -32,6 +32,8 @@ export interface Spot {
   line: StatLine | null;
   /** His points, or the projection before his game. */
   points: number | null;
+  /** What he is expected to have once his game is over, until it is. */
+  finish: number | null;
   /** "DTD", on a day still to play. */
   doubt: string | null;
   /** He sits there by a change that isn't sent yet. */
@@ -40,7 +42,7 @@ export interface Spot {
   leaving: boolean;
 }
 
-const EMPTY = { player: null, state: "none", opp: null, at: null, date: null, line: null, points: null, doubt: null, staged: false, leaving: false } as const;
+const EMPTY = { player: null, state: "none", opp: null, at: null, date: null, line: null, points: null, finish: null, doubt: null, staged: false, leaving: false } as const;
 
 /** "@ LAL" → "@LAL"; "vs CLE" stays: with no room for a column of its own, a home game has to say so. */
 const against = (opp: string | null | undefined) => opp?.replace(/^@\s+/, "@") ?? null;
@@ -69,16 +71,19 @@ function ofSeat({ key, slot, group }: SlotRowDef, seat: Seat | null, past: boole
     date: cell.date ?? date,
     line: cell.line ?? null,
     points: cell.value,
+    finish: cell.state === "upcoming" ? cell.value : null,
     doubt: doubtOf(p.injury, past),
     staged: staged || incoming || !!shifted,
     leaving: !!outgoing || !!dropped,
   };
 }
 
-/** Your lineup of a day, spot by spot. */
-export function yourSpots({ days, lineups }: Pick<WeekGrid, "days" | "lineups">, day: number): Spot[] {
+/** Your lineup of a day, spot by spot. Only the day's matchup, `duel`, knows what a game that is on is heading for. */
+export function yourSpots({ days, lineups }: Pick<WeekGrid, "days" | "lineups">, day: number, duel?: DuelDay | null): Spot[] {
   const past = days[day]?.kind === "past";
-  return named(lineups.slots.map((def, i) => ofSeat(def, lineups.seats[day]?.[i] ?? null, past, days[day]?.date ?? null)));
+  const heading = new Map(duel?.rows.map((r) => [r.you?.id, r.you?.finishFpts]));
+  const spots = lineups.slots.map((def, i) => ofSeat(def, lineups.seats[day]?.[i] ?? null, past, days[day]?.date ?? null));
+  return named(spots.map((s) => ({ ...s, finish: heading.get(s.player?.id) ?? s.finish })));
 }
 
 function ofFighter(row: DuelDay["rows"][number], p: Fighter | null, past: boolean, date: string | null): Bare {
@@ -96,6 +101,7 @@ function ofFighter(row: DuelDay["rows"][number], p: Fighter | null, past: boolea
     date: p.game?.date ?? date,
     line: p.game?.line ?? null,
     points: p.fpts,
+    finish: state === "upcoming" ? p.fpts : (p.finishFpts ?? null),
     doubt: doubtOf(p.injury, past),
     staged: p.staged || p.incoming || p.shifted,
     leaving: p.outgoing,
@@ -116,6 +122,36 @@ export function spotSay(spot: Spot, gameTime: GameTime): { opp: string; at: stri
   if (state === "final") return { opp: opp ?? "", at: "final" };
   if (state === "live") return { opp: opp ?? "", at: at ?? "live" };
   return { opp: opp ?? "", at: at ? gameTime(at, date) : "" };
+}
+
+/** What he has scored, for a column that is read down: "–" while his game is still to start, nothing where there is none. */
+export function scoreSay({ player, state, points }: Pick<Spot, "player" | "state" | "points">, print: (n: number | null) => string): string {
+  if (!player) return "";
+  if (state === "upcoming") return "–";
+  return state === "live" || state === "final" || points ? print(points) : "";
+}
+
+/** A row of the day's table: a spot, and who is in it on either side. */
+export interface Versus {
+  key: string;
+  slot: string;
+  group: SlotRowDef["group"];
+  /** Null for a spot only they have. */
+  you: Spot | null;
+  opp: Spot | null;
+}
+
+const RANK: Record<SlotRowDef["group"], number> = { active: 0, bench: 1, ir: 1, drop: 1 };
+
+/**
+ * Your lineup with theirs beside it, spot against spot. A player of theirs in a spot you don't have comes after yours: at
+ * the end of the starters if he starts, else at the end of the table.
+ */
+export function versus(yours: readonly Spot[], theirs: readonly Spot[]): Versus[] {
+  const [opp, mine] = [new Map(theirs.map((s) => [s.key, s])), new Set(yours.map((s) => s.key))];
+  const row = ({ key, slot, group }: Spot, you: Spot | null): Versus => ({ key, slot, group, you, opp: opp.get(key) ?? null });
+  const rows = [...yours.map((s) => row(s, s)), ...theirs.filter((s) => !mine.has(s.key) && s.player).map((s) => row(s, null))];
+  return rows.sort((a, b) => RANK[a.group] - RANK[b.group]);
 }
 
 /** How a side's day stands, under its total: "2 to play · proj 268.5"; nothing once it is over. */
@@ -177,9 +213,3 @@ export function fixesOf(desk: DeskView, day: number, spots: readonly Spot[], slo
   }
   return out;
 }
-
-/** How far your side of a spot reaches, 0 to 1, by the points that count; null where neither has any. */
-export const shareOf = (you: number | null, opp: number | null): number | null => {
-  const [a, b] = [Math.max(0, you ?? 0), Math.max(0, opp ?? 0)];
-  return a + b > 0 ? a / (a + b) : null;
-};

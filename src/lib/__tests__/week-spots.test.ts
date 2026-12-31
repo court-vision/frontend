@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { fixesOf, shareOf, spotSay, tradesOf, yourSpots } from "@cv/core/desks/week/spots";
+import { fixesOf, scoreSay, sideSpots, spotSay, tradesOf, versus, yourSpots } from "@cv/core/desks/week/spots";
 import { sportOf } from "@cv/core/lib/sports";
 import { withTrade } from "@cv/core/lib/week-desk";
-import type { DeskView, MoveTarget, Seat, SlotRowDef, WeekGrid } from "@cv/core/types/week-desk";
+import type { DeskView, DuelDay, MoveTarget, Seat, SlotRowDef, WeekGrid } from "@cv/core/types/week-desk";
 
 const [C, UT, BE] = [4, 11, 12];
 const [WEMBY, DANIELS, POELTL, JOKIC] = [1, 2, 3, 4];
@@ -80,6 +80,38 @@ describe("a spot that will score nothing", () => {
   });
 });
 
-test("your part of a spot is what your points are of the two's", () => {
-  expect([shareOf(30, 10), shareOf(0, 10), shareOf(null, null), shareOf(-3, 10), shareOf(12, null)]).toEqual([0.75, 0, null, 0, 1]);
+describe("the matchup's side of the table", () => {
+  const game = (status: string, more = {}) => ({ status, opp: "@ LAL", time: "7:30P", clock: null, fpts: null, line: null, out: false, remaining: 0, ...more });
+  const his = (id: number, name: string, on: ReturnType<typeof game> | null, more = {}) => ({ id, nbaId: id, name, team: "SAS", injury: null, game: on, counts: true, fpts: on?.fpts ?? 30, projected: false, staged: false, incoming: false, shifted: false, outgoing: false, ...more });
+  const row = (key: string, slot: string, group: string, you: unknown, opp: unknown) => ({ key, slot, group, you, opp, edge: null });
+  const duel = {
+    kind: "today",
+    rows: [
+      row("C-0", "C", "active", his(WEMBY, "Victor Wembanyama", game("live", { clock: "Q3 4:12", fpts: 28 }), { finishFpts: 44.5 }), his(JOKIC, "Nikola Jokić", game("scheduled"))),
+      row("opp-9", "UT", "active", null, his(9, "Paolo Banchero", game("final", { fpts: 12 }))),
+      row("BE-0", "BE", "bench", his(DANIELS, "Dyson Daniels", null), null),
+      row("opp-8", "BE", "bench", null, his(8, "Alex Sarr", game("scheduled", { out: true }), { fpts: null })),
+    ],
+  } as unknown as DuelDay;
+  const grid = gridOf([wemby("live"), null, daniels, poeltl]);
+  const yours = yourSpots(grid, 0, duel);
+  const theirs = sideSpots(duel, "opp", "2026-11-10");
+
+  test("what a game that is on is heading for comes from the matchup; before it, it is the projection, and after it nothing", () => {
+    expect(yours.map((s) => s.finish)).toEqual([44.5, null, 30, 30]);
+    expect(theirs.map((s) => s.finish)).toEqual([30, null, null, null]);
+    expect(yourSpots(grid, 0)[0]!.finish).toBeNull();
+  });
+
+  test("your rows stay as they are, and a spot only they have comes after its kind", () => {
+    const rows = versus(yours, theirs);
+    expect(rows.map((r) => [r.key, r.you?.player?.id ?? null, r.opp?.player?.id ?? null])).toEqual([["C-0", WEMBY, JOKIC], ["UT-0", null, null], ["opp-9", null, 9], ["BE-0", DANIELS, null], ["BE-1", POELTL, null], ["opp-8", null, 8]]);
+    expect(versus(yours, []).map((r) => r.key)).toEqual(["C-0", "UT-0", "BE-0", "BE-1"]);
+  });
+
+  test("read down, the scores tell who has played, who will and who won't", () => {
+    const say = (spots: typeof yours) => spots.map((s) => scoreSay(s, (n) => String(n)));
+    expect(say(theirs)).toEqual(["–", "12", "", ""]);
+    expect(say(yours)).toEqual(["30", "", "–", "–"]);
+  });
 });

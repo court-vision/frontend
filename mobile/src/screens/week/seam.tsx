@@ -1,61 +1,88 @@
-import { useCallback, useRef, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
+import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Pressable, View } from "react-native";
 import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
-import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, type SharedValue } from "react-native-reanimated";
+import Animated, { Easing, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { Icon, T } from "~/ui/bits";
 import { mix, useGrounds } from "~/ui/theme";
 
-/** The week's three screens, side by side: your roster, the matchup, their roster. */
+/** The week's three views of one table: your roster, the matchup, their roster. */
 export type Side = 0 | 1 | 2;
 
-/** How much of the way of the screen that comes in, the one under it goes. */
-const UNDER = 0.3;
+/** A tap: quick, and still seen to move. */
+const TAP = { duration: 260, easing: Easing.bezier(0.3, 0, 0.12, 1) };
 const SETTLE = { mass: 0.6, damping: 26, stiffness: 260, overshootClamping: true };
-/** A flick this fast goes on to the next screen, however short it was. */
+/** A flick this fast goes on to the next view, however short it was. */
 const FLICK = 450;
-
-const part = (at: number, from: number) => {
-  "worklet";
-  return Math.min(1, Math.max(0, at - from));
-};
+/** Pulled this much of the way it goes on by itself. */
+const FAR = 0.2;
 
 export interface Seam {
-  /** Which screen is on, and where the finger has it in between. */
+  /** Which view is on, and where the finger has it in between. */
   at: SharedValue<number>;
-  side: Side;
   width: number;
+  /** Which one is on, or being moved to. */
+  now: () => Side;
   go: (to: Side) => void;
   /** The finger let go: on to one of them. */
-  settled: (to: Side) => void;
+  leave: (to: Side) => void;
+  /** It lies there. */
+  land: (to: Side) => void;
+  /** Where it last lay. Only what asks is drawn again when that changes (`useSide`), and never on the way. */
+  lain: { get: () => Side; watch: (tell: () => void) => () => void };
 }
 
 export function useSeam(width: number): Seam {
   const at = useSharedValue(0);
-  const [side, setSide] = useState<Side>(0);
-  const on = useRef<Side>(0);
-  const settled = useCallback((to: Side) => {
-    if (on.current === to) return;
-    on.current = to;
-    setSide(to);
-    void impactAsync(ImpactFeedbackStyle.Light);
-  }, []);
-  const go = useCallback(
-    (to: Side) => {
-      at.value = withSpring(to, SETTLE);
-      settled(to);
-    },
-    [at, settled]
-  );
-  return { at, side, width, go, settled };
+  const [kept] = useState(() => {
+    let [on, lies]: [Side, Side] = [0, 0];
+    const watchers = new Set<() => void>();
+    return {
+      now: () => on,
+      leave: (to: Side) => {
+        if (on === to) return;
+        on = to;
+        void impactAsync(ImpactFeedbackStyle.Light);
+      },
+      land: (to: Side) => {
+        if (lies === to) return;
+        lies = to;
+        for (const tell of watchers) tell();
+      },
+      lain: {
+        get: () => lies,
+        watch: (tell: () => void) => {
+          watchers.add(tell);
+          return () => void watchers.delete(tell);
+        },
+      },
+    };
+  });
+  return useMemo(() => {
+    const { land, leave } = kept;
+    const go = (to: Side) => {
+      leave(to);
+      at.value = withTiming(to, TAP, (done) => {
+        if (done) scheduleOnRN(land, to);
+      });
+    };
+    return { ...kept, at, width, go };
+  }, [kept, at, width]);
 }
 
-/** Pulled this much of the way it goes on by itself. */
-const FAR = 0.2;
+/** Which view the table lies on. */
+export const useSide = ({ lain }: Seam): Side => useSyncExternalStore(lain.watch, lain.get, lain.get);
 
-/** A finger that takes the sheets along, to the next one either way. */
-export function useSeamPull({ at, width, settled }: Seam, enabled: boolean, start = 14) {
+/** Where their side starts on the table, from the left: at its right edge, in the middle, at its left edge. */
+export const edgeAt = (at: number, width: number, peek: number) => {
+  "worklet";
+  const [from, to] = at <= 1 ? [width - peek, width / 2] : [width / 2, peek];
+  return from + (to - from) * (at <= 1 ? at : at - 1);
+};
+
+/** A finger that takes the edge between the two along, to the next view either way. */
+export function useSeamPull({ at, width, leave, land }: Seam, enabled: boolean, start = 14) {
   const from = useSharedValue(0);
   return usePanGesture({
     enabled,
@@ -65,38 +92,64 @@ export function useSeamPull({ at, width, settled }: Seam, enabled: boolean, star
       from.value = Math.round(at.value);
     },
     onUpdate: (e) => {
-      at.value = Math.min(2, from.value + 1, Math.max(0, from.value - 1, from.value - e.translationX / width));
+      // From one view to the next the edge goes half the screen, and the finger with it
+      at.value = Math.min(2, from.value + 1, Math.max(0, from.value - 1, from.value - e.translationX / (width / 2)));
     },
     onDeactivate: (e) => {
       const by = at.value - from.value;
       const on = Math.abs(e.velocityX) > FLICK ? -Math.sign(e.velocityX) : Math.abs(by) > FAR ? Math.sign(by) : 0;
       const to = Math.min(2, Math.max(0, from.value + (on * by >= 0 ? on : 0))) as Side;
-      at.value = withSpring(to, SETTLE);
-      scheduleOnRN(settled, to);
+      at.value = withSpring(to, SETTLE, (done) => {
+        if (done) scheduleOnRN(land, to);
+      });
+      scheduleOnRN(leave, to);
     },
   });
 }
 
-/** One of the three, sliding over the one before it. The edge it comes in by stays in view beside your roster; the matchup has the whole width. */
-export function Pane({ seam: { at, side, width }, of, children, style }: { seam: Seam; of: Side; children: ReactNode; style?: ViewStyle }) {
-  const { them } = useGrounds();
-  // Wholly under the next one it isn't drawn: that one may be shorter
-  const moved = useAnimatedStyle(() => ({ opacity: at.value >= of + 0.999 ? 0 : 1, transform: [{ translateX: (of === 0 ? 0 : width * (1 - part(at.value, of - 1))) - width * UNDER * part(at.value, of) }] }));
-  const edge = useAnimatedStyle(() => ({ opacity: of === 1 || at.value > 1 ? 1 : 0 }));
-  const on = side === of;
+/** What is under the table in one of its views. The next one's comes in beside their side of the table, and this one's goes. */
+function Under({ seam, of, children }: { seam: Seam; of: Side; children: ReactNode }) {
+  const { at, width } = seam;
+  const on = useSide(seam) === of;
+  const moved = useAnimatedStyle(() => {
+    const off = of - at.value;
+    return { opacity: Math.max(0, 1 - Math.abs(off) * 1.6), transform: [{ translateX: (off * width) / 2 }] };
+  });
   return (
-    <Animated.View accessibilityElementsHidden={!on} importantForAccessibility={on ? "auto" : "no-hide-descendants"} pointerEvents={on ? "auto" : "none"} style={[{ width }, style, moved]}>
-      {of > 0 ? <Animated.View style={[{ position: "absolute", left: -PEEK, top: 0, bottom: 0, width: PEEK, backgroundColor: them.bg, borderLeftWidth: StyleSheet.hairlineWidth, borderColor: them.line }, edge]} /> : null}
+    <Animated.View accessibilityElementsHidden={!on} importantForAccessibility={on ? "auto" : "no-hide-descendants"} pointerEvents={on ? "auto" : "none"} style={[{ width }, moved]}>
       {children}
+    </Animated.View>
+  );
+}
+
+/** Whichever of two views it is between, the higher one's height: what is in it is laid out once a move, not on every frame of it. */
+export const highOf = (at: number, highs: readonly number[]) => {
+  "worklet";
+  return Math.max(highs[Math.floor(at)] ?? 0, highs[Math.ceil(at)] ?? 0);
+};
+
+/** The box what is under the table is in, a view each. */
+export function Unders({ seam, children }: { seam: Seam; children: readonly [ReactNode, ReactNode, ReactNode] }) {
+  const { at, width } = seam;
+  const [first, second, third] = [useSharedValue(0), useSharedValue(0), useSharedValue(0)];
+  const highs = [first, second, third];
+  const high = useAnimatedStyle(() => ({ height: highOf(at.value, [first.value, second.value, third.value]) }));
+  return (
+    <Animated.View style={[{ width, overflow: "hidden" }, high]}>
+      {children.map((under, i) => (
+        <View key={i} pointerEvents="box-none" onLayout={(e) => (highs[i]!.value = e.nativeEvent.layout.height)} style={{ position: "absolute", left: 0, top: 0, width }}>
+          <Under seam={seam} of={i as Side}>{under}</Under>
+        </View>
+      ))}
     </Animated.View>
   );
 }
 
 /** How high the two teams' band is. */
 export const BAND = 42;
-/** How much of the next sheet is in view beside yours, and of yours beside theirs. */
+/** How much of their side is in view beside your roster, and of yours beside theirs. */
 export const PEEK = 5;
-/** The corner of theirs that stands out over your roster, and what is left of yours over theirs. */
+/** The corner of theirs that stands over your roster, and what is left of yours over theirs. */
 const [EAR, OWN] = [132, 152];
 export interface BandTeam {
   name: string;
@@ -107,26 +160,29 @@ export interface BandTeam {
 
 /**
  * The two teams over the table: your ground from the left, theirs from the right, each with its name and score. The line
- * between them is the edge of the sheet that comes in, so either side is what its roster is pulled by, or pressed for.
+ * between them is the one between the two sides of the table, so either is what its roster is pulled by, or pressed for.
  */
 export function Band({ seam, you, opp, onTeam }: { seam: Seam; you: BandTeam; opp: BandTeam | null; onTeam?: () => void }) {
   const { you: mine, them } = useGrounds();
-  const { at, side, width, go } = seam;
-  // A press is of what stood there when the finger came down, whatever it pulled in since
-  const from = useRef<Side>(side);
+  const { at, width, now, go } = seam;
+  const side = useSide(seam);
+  // A press is of what stood there when the finger came down, whatever it pulled in since. VoiceOver's has no finger
+  const came = useRef<Side | null>(null);
   const down = () => {
-    from.current = side;
+    came.current = now();
+  };
+  const press = (then: (from: Side) => void) => () => {
+    then(came.current ?? now());
+    came.current = null;
   };
   const pull = useSeamPull(seam, opp != null, 4);
-  // Their corner goes ahead of the matchup until it is under your half; their roster's own edge takes the rest of that
   const line = useDerivedValue(() => {
-    const p = at.value;
-    const half = width / 2;
-    return p <= 1 ? Math.min(width - EAR, Math.max(half, width * (1 - p) - EAR)) : Math.min(half, Math.max(OWN, width * (2 - p)));
+    const [p, half] = [at.value, width / 2];
+    return p <= 1 ? half + (half - EAR) * (1 - p) : half + (OWN - half) * (p - 1);
   });
   const theirs = useAnimatedStyle(() => ({ transform: [{ translateX: line.value }] }));
-  const mineGrip = useAnimatedStyle(() => ({ opacity: part(at.value, 0), transform: [{ translateX: line.value - 11 }] }));
-  const theirGrip = useAnimatedStyle(() => ({ opacity: 1 - part(at.value, 1), transform: [{ translateX: line.value + 8 }] }));
+  const mineGrip = useAnimatedStyle(() => ({ opacity: Math.min(1, at.value), transform: [{ translateX: line.value - 11 }] }));
+  const theirGrip = useAnimatedStyle(() => ({ opacity: Math.min(1, 2 - at.value), transform: [{ translateX: line.value + 8 }] }));
   const grip = { position: "absolute", left: 0, top: (BAND - 18) / 2, width: 3, height: 18, borderRadius: 1.5 } as const;
   // How wide each one's part is where it rests
   const [left, right] = side === 0 ? [width - (opp ? EAR : 0), EAR] : side === 1 ? [width / 2, width / 2] : [OWN, width - OWN];
@@ -148,7 +204,7 @@ export function Band({ seam, you, opp, onTeam }: { seam: Seam; you: BandTeam; op
           accessibilityLabel={`${you.name}, your team, ${you.score ?? "no score"}`}
           accessibilityHint={side > 0 ? (side === 1 ? "Opens your roster" : "Back to the matchup") : picks ? "Pick a team" : undefined}
           onPressIn={down}
-          onPress={() => (from.current > 0 ? go((from.current - 1) as Side) : side === 0 ? onTeam?.() : undefined)}
+          onPress={press((from) => (from > 0 ? go((from - 1) as Side) : now() === 0 ? onTeam?.() : undefined))}
           style={({ pressed }) => ({ position: "absolute", left: 0, top: 0, bottom: 0, width: left, paddingLeft: 12, paddingRight: opp && side > 0 ? 17 : 12, justifyContent: "center", alignItems: "flex-start", opacity: pressed ? 0.6 : 1 })}
         >
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -168,7 +224,7 @@ export function Band({ seam, you, opp, onTeam }: { seam: Seam; you: BandTeam; op
             accessibilityLabel={`${opp.name}, your opponent, ${opp.score ?? "no score"}`}
             accessibilityHint={side === 0 ? "Opens the matchup" : side === 1 ? "Opens their roster" : undefined}
             onPressIn={down}
-            onPress={() => go(Math.min(2, from.current + 1) as Side)}
+            onPress={press((from) => go(Math.min(2, from + 1) as Side))}
             style={({ pressed }) => ({ position: "absolute", right: 0, top: 0, bottom: 0, width: right, paddingLeft: 17, paddingRight: 12, justifyContent: "center", alignItems: "flex-end", opacity: pressed ? 0.6 : 1 })}
           >
             <T size={12.5} face="display" lines={1} grows={1.05} style={{ color: them.ink }}>{opp.name}</T>
@@ -177,23 +233,5 @@ export function Band({ seam, you, opp, onTeam }: { seam: Seam; you: BandTeam; op
         ) : null}
       </View>
     </GestureDetector>
-  );
-}
-
-/** The box the three are in: as high as the one in view, in between on the way, and never less than `least`. */
-export function Panes({ seam: { at, width }, least, children }: { seam: Seam; least: number; children: readonly [ReactNode, ReactNode, ReactNode] }) {
-  const heights = [useSharedValue(least), useSharedValue(least), useSharedValue(least)] as const;
-  const [first, second, third] = heights;
-  const high = useAnimatedStyle(() => {
-    const p = at.value;
-    const now = p <= 1 ? first.value + (second.value - first.value) * p : second.value + (third.value - second.value) * (p - 1);
-    return { height: Math.max(least, now) };
-  });
-  return (
-    <Animated.View style={[{ width, overflow: "hidden" }, high]}>
-      {children.map((pane, i) => (
-        <View key={i} pointerEvents="box-none" onLayout={(e) => (heights[i]!.value = e.nativeEvent.layout.height)} style={{ position: "absolute", left: 0, top: 0, width }}>{pane}</View>
-      ))}
-    </Animated.View>
   );
 }
