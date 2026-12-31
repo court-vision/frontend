@@ -30,6 +30,7 @@ export type {
   DuelDay,
   DuelPlayer as Fighter,
   DuelRow,
+  DuelSideDay,
   FreeAgentDay as StripState,
   Gain,
   GridCell,

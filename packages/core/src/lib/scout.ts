@@ -882,6 +882,16 @@ export function shortNames(names: readonly string[]): string[] {
   return short.map((n, i) => (short.indexOf(n) === short.lastIndexOf(n) ? n : names[i]));
 }
 
+/**
+ * One list's names where there is room for a surname: "Jokić", and "A. Thompson" beside another Thompson. Those that
+ * would still read the same are whole.
+ */
+export function lastNames(names: readonly string[]): string[] {
+  const short = shortNames(names);
+  const last = short.map((n) => n.replace(/^\S\. /, ""));
+  return last.map((n, i) => (last.indexOf(n) === last.lastIndexOf(n) ? n : short[i]));
+}
+
 /** 23.4 → "23.4%", null → "—". Ownership and other whole-scale percentages. */
 export function fmtPct(value: number | null | undefined, digits: number = 1): string {
   if (value == null || Number.isNaN(value)) return "—";

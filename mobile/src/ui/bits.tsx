@@ -7,10 +7,24 @@ import { FACE, alpha, useTheme } from "./theme";
 type FaceName = keyof typeof FACE;
 type Ink = "text" | "text2" | "text3" | "up" | "down" | "warn" | "live" | "accent" | "accentInk" | "slotInk" | "primaryInk";
 
-export function T({ children, size = 15, face = "sans", ink = "text", style, lines, caps }: { children: ReactNode; size?: number; face?: FaceName; ink?: Ink; style?: StyleProp<TextStyle>; lines?: number; caps?: boolean }) {
+interface TProps {
+  children: ReactNode;
+  size?: number;
+  face?: FaceName;
+  ink?: Ink;
+  style?: StyleProp<TextStyle>;
+  lines?: number;
+  caps?: boolean;
+  /** How far the phone's own text size may take it: less where it has a place to fit in. */
+  grows?: number;
+  /** Made smaller, down to this share, before it is cut. */
+  fits?: number;
+}
+
+export function T({ children, size = 15, face = "sans", ink = "text", style, lines, caps, grows = 1.35, fits }: TProps) {
   const { c } = useTheme();
   return (
-    <Text numberOfLines={lines} maxFontSizeMultiplier={1.35} style={[{ fontFamily: FACE[face], fontSize: size, color: c[ink], fontVariant: face.startsWith("mono") ? ["tabular-nums"] : undefined }, caps && { textTransform: "uppercase", letterSpacing: size * 0.08 }, style]}>
+    <Text numberOfLines={lines} maxFontSizeMultiplier={grows} adjustsFontSizeToFit={fits != null} minimumFontScale={fits} style={[{ fontFamily: FACE[face], fontSize: size, color: c[ink], fontVariant: face.startsWith("mono") ? ["tabular-nums"] : undefined }, caps && { textTransform: "uppercase", letterSpacing: size * 0.08 }, style]}>
       {children}
     </Text>
   );
@@ -24,9 +38,9 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 }
 
 /** One of Apple's own symbols (SF Symbols). It says nothing to a screen reader: what it stands in does. */
-export function Icon({ name, size = 18, ink = "text2" }: { name: SymbolViewProps["name"]; size?: number; ink?: Ink }) {
+export function Icon({ name, size = 18, ink = "text2", color }: { name: SymbolViewProps["name"]; size?: number; ink?: Ink; color?: string }) {
   const { c } = useTheme();
-  return <SymbolView name={name} size={size} tintColor={c[ink]} weight="medium" accessibilityElementsHidden />;
+  return <SymbolView name={name} size={size} tintColor={color ?? c[ink]} weight="medium" accessibilityElementsHidden />;
 }
 
 export function Chip({ children, tone }: { children: ReactNode; tone: "up" | "down" | "warn" | "text3" }) {
@@ -71,6 +85,26 @@ export function Face({ id, name, size = 36 }: { id: number | null | undefined; n
     <View accessibilityElementsHidden style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.surface2, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
       <T size={size * 0.33} face="medium" ink="text3">{initials}</T>
       {src && failed !== src ? <Image alt="" source={{ uri: src }} onError={() => setFailed(src)} style={{ position: "absolute", width: size * 1.36, height: size, top: size * 0.05, backgroundColor: c.surface2 }} resizeMode="cover" /> : null}
+    </View>
+  );
+}
+
+/** The same portrait as it is cut out: head and shoulders on the row's own ground. */
+export function Bust({ id, name, width, height, faded }: { id: number | null | undefined; name: string; width: number; height: number; faded?: boolean }) {
+  const { c, dark } = useTheme();
+  const sport = useSport();
+  const [failed, setFailed] = useState<string | null>(null);
+  const src = id != null ? sport.headshot(id, dark ? "dark" : "light") : null;
+  const initials = name.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]).join("");
+  return (
+    <View accessibilityElementsHidden style={{ width, height, overflow: "hidden", alignItems: "center", justifyContent: "center", opacity: faded ? 0.45 : 1 }}>
+      {src && failed !== src ? (
+        <Image alt="" source={{ uri: src }} onError={() => setFailed(src)} style={{ position: "absolute", bottom: 0, width: height * 1.37, height }} resizeMode="cover" />
+      ) : (
+        <View style={{ width: width - 4, height: width - 4, borderRadius: width / 2, backgroundColor: c.surface2, alignItems: "center", justifyContent: "center" }}>
+          <T size={width * 0.33} face="medium" ink="text3" grows={1}>{initials}</T>
+        </View>
+      )}
     </View>
   );
 }

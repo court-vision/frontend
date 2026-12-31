@@ -51,6 +51,9 @@ export interface WeekResult {
   letter: string;
   /** "1,040.0–1,072.0" (points), "5–3–1" (categories: won, lost, tied; "5–3" when ties aren't known). */
   score: string;
+  /** Each side's part of it. */
+  you: number;
+  opp: number;
 }
 
 const LETTER: Record<WeekFinal["result"], string> = { win: "W", loss: "L", tie: "T" };
@@ -66,7 +69,7 @@ export function weekResult(final: WeekFinal | null | undefined): WeekResult | nu
           .map((n) => Math.round(n))
           .join("–")
       : `${points(final.your_score)}–${points(final.opponent_score)}`;
-  return { kind: final.result, letter: LETTER[final.result], score };
+  return { kind: final.result, letter: LETTER[final.result], score, you: final.your_score, opp: final.opponent_score };
 }
 
 /**

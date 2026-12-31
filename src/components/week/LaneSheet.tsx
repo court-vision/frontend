@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { userMessage } from "@cv/core/lib/api-error";
 import type { LaneNotify, StreamLanePlan } from "@cv/core/types/stream-lane";
 import { Headshot } from "@/components/desk/Headshot";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
-import { monthDay, pts, shortName, signed, whenTime } from "@cv/core/desks/week/format";
+import { monthDay, pts, shortName, signed } from "@cv/core/desks/week/format";
+import { LANE_SAY, laneDow, useLanePlan } from "@cv/core/desks/week/lane-plan";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 
@@ -17,7 +17,7 @@ interface LaneSheetProps {
   demo: boolean;
   onClose: () => void;
   /** The projection for his spot (a dry run). */
-  load: () => Promise<StreamLanePlan>;
+  load: (player: number) => Promise<StreamLanePlan>;
   onStart: (notify: LaneNotify, plan: StreamLanePlan) => Promise<"ok" | "refused">;
   starting: boolean;
   error: string | null;
@@ -32,34 +32,11 @@ interface LaneSheetProps {
 export function LaneSheet({ player, container, demo, onClose, load, onStart, starting, error }: LaneSheetProps) {
   const open = player != null;
   const tz = useViewerZone();
-  const [plan, setPlan] = useState<StreamLanePlan | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [notify, setNotify] = useState<LaneNotify>("email");
 
   // A fresh projection each time the sheet opens on a player.
-  const playerId = player?.id ?? null;
-  useEffect(() => {
-    if (playerId == null) return;
-    let live = true;
-    setPlan(null);
-    setLoadError(null);
-    load().then(
-      (p) => live && setPlan(p),
-      (err) => live && setLoadError(userMessage(err, "Couldn't plan this spot"))
-    );
-    return () => {
-      live = false;
-    };
-    // `load` is rebuilt every render upstream; the player is what asks for a new plan.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playerId]);
-
+  const { plan, error: loadError } = useLanePlan(player?.id ?? null, load);
   const proj = plan?.projection ?? null;
-  const short = player ? shortName(player.name) : "";
-  const lastDay = proj?.days[proj.days.length - 1];
-  const addsLine = proj
-    ? `${proj.adds} add${proj.adds === 1 ? "" : "s"}${proj.adds_left != null ? ` of ${proj.adds_left} left` : ""}`
-    : "";
   // Older servers don't send `others`.
   const others = plan?.others ?? [];
 
@@ -70,24 +47,19 @@ export function LaneSheet({ player, container, demo, onClose, load, onStart, sta
         <Dialog.Content className={`${dk.dialog} ${dk.dialogWide}`}>
           <div className={dk.dialogBody}>
             <Dialog.Title className={dk.dialogTitle}>
-              Stream {short}&apos;s spot{lastDay ? ` through ${dowOf(lastDay.nba_date)}` : ""}
+              {LANE_SAY.title(player?.name ?? "", proj)}
             </Dialog.Title>
-            <Dialog.Description className={dk.dialogText}>
-              Before each day&apos;s games the lane re-checks the free agents and your adds, and makes the best move
-              for the rest of the matchup: it brings in a free agent on days one adds more than whoever holds the spot,
-              and keeps him otherwise. Below is the plan if nobody else touched the market. It will change as the market
-              does.
-            </Dialog.Description>
+            <Dialog.Description className={dk.dialogText}>{LANE_SAY.how}</Dialog.Description>
 
             {loadError ? <span className={dk.error}>{loadError}</span> : null}
-            {!proj && !loadError ? <div className={s.laneSheetEmpty}>Planning the rest of the matchup…</div> : null}
+            {!proj && !loadError ? <div className={s.laneSheetEmpty}>{LANE_SAY.planning}</div> : null}
             {proj ? (
               <>
                 <div className={s.laneSheetDays} role="table" aria-label="The projection, day by day">
                   {proj.days.map((d) => (
                     <div key={d.nba_date} className={s.laneSheetDay} role="row" data-switch={d.switch}>
                       <span className={s.laneSheetDow} role="cell">
-                        {dowOf(d.nba_date).toUpperCase()} {monthDay(d.nba_date)}
+                        {laneDow(d.nba_date).toUpperCase()} {monthDay(d.nba_date)}
                       </span>
                       <span className={s.laneSheetWho} role="cell">
                         <Headshot nbaId={d.player.nba_player_id ?? null} name={d.player.name} size={22} />
@@ -95,7 +67,7 @@ export function LaneSheet({ player, container, demo, onClose, load, onStart, sta
                         <span className={dk.sub}>{d.player.team}</span>
                       </span>
                       <span className={s.laneSheetTag} role="cell">
-                        {d.switch ? "PICK UP" : d.player.player_id === plan!.holder.player_id ? "KEEP" : ""}
+                        {LANE_SAY.tag(plan!, d)}
                       </span>
                       <span className={`${s.laneSheetValue} ${dk.mono}`} role="cell">
                         {d.value > 0 ? `+${pts(d.value)}` : "—"}
@@ -106,21 +78,18 @@ export function LaneSheet({ player, container, demo, onClose, load, onStart, sta
                 <div className={s.laneSheetSum}>
                   <span className={`${dk.chip} ${proj.gain > 0.05 ? dk.up : dk.flat}`}>{signed(proj.gain)}</span>
                   <span className={dk.sub}>
-                    over keeping {short} · {addsLine} · first decision {whenTime(plan!.first_decision_at, undefined, { tz, label: true })}
+                    {LANE_SAY.sum(plan!, player?.name ?? "", tz)}
                     {demo ? " · demo: planned on a sample week" : ""}
                   </span>
                 </div>
                 {others.length ? (
                   <div className={s.laneSheetOthers}>
-                    <span className={dk.sub}>
-                      Planned with your {others.length === 1 ? "lane" : "lanes"} deciding the same days, which share
-                      the adds left. With this one, {others.length === 1 ? "its projection becomes" : "theirs become"}:
-                    </span>
+                    <span className={dk.sub}>{LANE_SAY.others(others.length)}</span>
                     {others.map((o) => (
                       <div key={o.lane_id} className={s.laneSheetOther}>
                         <span className={s.name}>{shortName(o.holder.name)}&apos;s spot</span>
                         <span className={dk.sub}>
-                          {o.projection.adds} add{o.projection.adds === 1 ? "" : "s"}
+                          {LANE_SAY.adds(o.projection.adds)}
                         </span>
                         <span className={`${dk.chip} ${o.projection.gain > 0.05 ? dk.up : dk.flat}`}>{signed(o.projection.gain)}</span>
                       </div>
@@ -129,14 +98,12 @@ export function LaneSheet({ player, container, demo, onClose, load, onStart, sta
                 ) : null}
                 <fieldset className={s.laneNotify}>
                   <legend className={dk.label}>Tell me</legend>
-                  <label>
-                    <input type="radio" name="lane-notify" checked={notify === "email"} onChange={() => setNotify("email")} />
-                    Tell me each move it makes, and if it can&apos;t act (by email, push or both, as Notifications says)
-                  </label>
-                  <label>
-                    <input type="radio" name="lane-notify" checked={notify === "desk"} onChange={() => setNotify("desk")} />
-                    Desk only: no alerts
-                  </label>
+                  {LANE_SAY.notify.map(([to, say]) => (
+                    <label key={to}>
+                      <input type="radio" name="lane-notify" checked={notify === to} onChange={() => setNotify(to)} />
+                      {say}
+                    </label>
+                  ))}
                 </fieldset>
               </>
             ) : null}
@@ -164,8 +131,4 @@ export function LaneSheet({ player, container, demo, onClose, load, onStart, sta
       </Dialog.Portal>
     </Dialog.Root>
   );
-}
-
-function dowOf(date: string): string {
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
 }

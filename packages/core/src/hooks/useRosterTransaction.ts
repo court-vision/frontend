@@ -46,17 +46,20 @@ export function rereadMarketAfterRefusal(queryClient: QueryClient, teamId: numbe
  * so the roster's other reads (the later days, the matchup, the week) go
  * again a few seconds on, and today's board with them, twice, when the
  * transaction came back not confirmed (`catchUp`).
+ *
+ * The team rides with each write: a mutation's options are the latest render's, so a send still at its first
+ * step when another team is opened would make its next one there.
  */
 export function useRosterTransactionMutation(teamId: number) {
   const queryClient = useQueryClient();
   const { getToken } = useViewer();
 
-  return useMutation<RosterTransactionData, Error, RosterTransactionRequest>({
+  return useMutation<RosterTransactionData, Error, { teamId: number; body: RosterTransactionRequest }>({
     mutationKey: ["roster", "transaction", teamId],
-    mutationFn: (body) => applyRosterTransaction({ getToken, path: { team_id: teamId }, body }),
+    mutationFn: (sent) => applyRosterTransaction({ getToken, path: { team_id: sent.teamId }, body: sent.body }),
     meta: { toast: false },
 
-    onSuccess: async (data) => {
+    onSuccess: async (data, { teamId }) => {
       // A read of today's board that went out before the transaction answers with the roster from
       // before it: landing after the board below, it would put the old roster back on screen. Call it
       // off, as `writeLineupDay` does; the reads after the transaction go out fresh.
@@ -87,7 +90,7 @@ export function useRosterTransactionMutation(teamId: number) {
       else toast.warning(message);
     },
 
-    onError: (error) => {
+    onError: (error, { teamId }) => {
       const err = toApiError(error);
       const fresh = staleLineup(err);
       if (fresh) {
