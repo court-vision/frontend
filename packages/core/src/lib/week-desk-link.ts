@@ -135,6 +135,8 @@ export class WeekDeskLink {
   private busy = 0;
   /** Presses whose answer isn't on screen yet. */
   private presses = 0;
+  /** Presses that failed, since the desk was opened. */
+  private missedPresses = 0;
   private queue: Promise<unknown> = Promise.resolve();
   /** The view the user last switched to; every ask carries it. */
   private view: Partial<DeskView> = {};
@@ -394,6 +396,9 @@ export class WeekDeskLink {
       // The cache tells its watchers in a task of its own, already in line.
       await new Promise((done) => setTimeout(done, 0));
       return answer;
+    } catch (err) {
+      this.missedPresses++;
+      throw err;
     } finally {
       this.presses--;
       this.notify();
@@ -417,6 +422,21 @@ export class WeekDeskLink {
   async settled(): Promise<Answer> {
     if (this.owed) await this.draw();
     return this.data;
+  }
+
+  /** The week a send goes by, once every press is answered and it is settled. Null when one of them failed: what it was to take back is still in there. */
+  async ready(): Promise<Answer> {
+    const { missedPresses } = this;
+    if (this.presses) {
+      await new Promise<void>((done) => {
+        const off = this.watch(() => {
+          if (this.presses) return;
+          off();
+          done();
+        });
+      });
+    }
+    return this.missedPresses === missedPresses ? this.settled() : null;
   }
 
   /** What the last send made is still in the week on screen. */

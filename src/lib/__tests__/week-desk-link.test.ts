@@ -430,6 +430,31 @@ describe("reads", () => {
     expect(s.asks).toHaveLength(4);
   });
 
+  test("a send waits for the presses still out, and goes by the week after them", async () => {
+    const s = await opened();
+    void s.link.press(staging(1, 11, 4)!);
+    await settle();
+    await s.asks[1].answer();
+    void s.link.back();
+    const ready = s.link.ready();
+    await settle();
+    await s.asks[2].answer();
+    expect((await ready)?.desk.choices.staged).toEqual({});
+  });
+
+  test("a press that fails under a send stops it: what it was to take back is still staged", async () => {
+    const s = await opened();
+    void s.link.press(staging(1, 11, 4)!);
+    await settle();
+    await s.asks[1].answer();
+    void s.link.back().catch(() => {});
+    const ready = s.link.ready();
+    await settle();
+    await s.asks[2].fail(new Error("offline"));
+    expect(await ready).toBeNull();
+    expect((await s.link.ready())?.desk.choices.staged).toEqual({ 1: { 11: 4 } });
+  });
+
   test("what was changed while the tray went out stays staged", async () => {
     const s = await opened();
     void s.link.press(staging(1, 11, 4)!);

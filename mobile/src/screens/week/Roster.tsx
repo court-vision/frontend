@@ -58,8 +58,9 @@ export function Roster({ model, desk, grid, day, width, word, right, scroller, o
   const { beside, tray } = model;
   const { slots } = grid.lineups;
   const [held, setHeld] = useState<{ player: number; row: number } | null>(null);
-  // The same, for a flick that is over before the table was drawn with him in hand
+  // The same two as they are now: a quick finger is ahead of what was last drawn
   const inHand = useRef<typeof held>(null);
+  const aim = useRef<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
   const [going, setGoing] = useState<Shown | null>(null);
 
@@ -93,22 +94,29 @@ export function Roster({ model, desk, grid, day, width, word, right, scroller, o
     lies.value = 0;
     void impactAsync(ImpactFeedbackStyle.Medium);
     inHand.current = { player: player.id, row };
+    aim.current = null;
     setHeld(inHand.current);
   });
+  /** Whom the player in hand would trade places with on this row. */
+  const tradeAt = (row: number, player: number) => (trades ?? tradesOf(desk, grid, day, player))?.get(slots[row]?.key ?? "");
   const pass = useLatestCallback((row: number) => {
-    if (!held || !trades) return;
-    const onto = trades.has(slots[row]?.key ?? "") ? row : null;
-    if (onto === over) return;
-    if (onto != null) void selectionAsync();
-    top.value = withSpring(topOf(onto ?? held.row), SETTLE);
-    lies.value = withSpring(onto != null ? 1 : 0, SETTLE);
-    setOver(onto);
-  });
-  const down = useLatestCallback((slid: number, off: boolean) => {
     const his = inHand.current;
     if (!his) return;
+    const to = tradeAt(row, his.player) ? row : null;
+    if (to === aim.current) return;
+    aim.current = to;
+    if (to != null) void selectionAsync();
+    top.value = withSpring(topOf(to ?? his.row), SETTLE);
+    lies.value = withSpring(to != null ? 1 : 0, SETTLE);
+    setOver(to);
+  });
+  const down = useLatestCallback((row: number, slid: number, off: boolean) => {
+    const his = inHand.current;
+    if (!his) return;
+    if (!off) pass(row);
+    const trade = off || aim.current == null ? undefined : tradeAt(aim.current, his.player);
     inHand.current = null;
-    const trade = off ? undefined : onto;
+    aim.current = null;
     slide.value = withTiming(0, { duration: 160 });
     up.value = withTiming(0, { duration: 200 });
     if (trade) {
@@ -123,13 +131,15 @@ export function Roster({ model, desk, grid, day, width, word, right, scroller, o
     setHeld(null);
     setOver(null);
   });
-  const rowUnder = useDerivedValue(() => {
-    const y = finger.y.value - HEADS;
-    if (!finger.on.value) return -1;
-    if (y < active * ROW) return Math.max(0, Math.floor(y / ROW));
+  /** The row at this height of the table; -1 over what is none: the stats' names, the total, past either end. */
+  const rowAt = (high: number) => {
+    "worklet";
+    const y = high - HEADS;
     const under = y - active * ROW - SUM;
-    return under < 0 ? -1 : Math.min(count - 1, active + Math.floor(under / ROW));
-  });
+    const row = y < active * ROW ? Math.floor(y / ROW) : under < 0 ? -1 : active + Math.floor(under / ROW);
+    return row < 0 || row >= count ? -1 : row;
+  };
+  const rowUnder = useDerivedValue(() => (finger.on.value ? rowAt(finger.y.value) : -1));
   useAnimatedReaction(
     () => rowUnder.value,
     (row, last) => {
@@ -141,9 +151,8 @@ export function Roster({ model, desk, grid, day, width, word, right, scroller, o
     failOffsetY: [-10, 10],
     onActivate: (e) => {
       start.value = e.translationX;
-      const y = e.y - HEADS;
-      const row = y < 0 ? -1 : y < active * ROW ? Math.floor(y / ROW) : y < active * ROW + SUM ? -1 : active + Math.floor((y - active * ROW - SUM) / ROW);
-      if (row < 0 || row >= count) return;
+      const row = rowAt(e.y);
+      if (row < 0) return;
       finger.take(e.absoluteY, e.y);
       scheduleOnRN(lift, row);
     },
@@ -154,8 +163,9 @@ export function Roster({ model, desk, grid, day, width, word, right, scroller, o
     },
     onDeactivate: (e) => {
       if (!finger.on.value) return;
+      const row = rowAt(finger.y.value);
       finger.drop();
-      scheduleOnRN(down, e.translationX - start.value, e.canceled);
+      scheduleOnRN(down, row, e.translationX - start.value, e.canceled);
     },
   });
   const slab = useAnimatedStyle(() => ({ opacity: up.value, transform: [{ translateY: top.value }, { translateX: slide.value * (1 - lies.value) }] }));

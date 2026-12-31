@@ -45,12 +45,16 @@ export function Staged({ model }: { model: WeekModel }) {
   const blocked = model.readOnly ?? stagedBlock(desk.data, team?.id ?? null);
   const wrong = days.find((d) => d.error || d.problems.length);
   const close = () => setView(null);
+  // With a change still on its way, what is shown isn't what would be staged: nothing is sent until it is
+  const busy = sending || desk.pressing;
   const go = () => {
+    if (busy) return;
     close();
     void tray.send(ready);
   };
   /** The next thing in the way of sending, or the send itself. It is called again once a sign-in is through. */
   const send = useLatestCallback((signedIn = false) => {
+    if (busy) return;
     // What can't go says why first: the rest of it is sent from the list
     if (blocked || !ready.length || (ready.length < days.length && !view)) return setView("list");
     if (!mayMove && !signedIn) return setView("sign");
@@ -76,7 +80,7 @@ export function Staged({ model }: { model: WeekModel }) {
           <Pressable accessibilityRole="button" accessibilityLabel="Undo the last change" disabled={sending} onPress={() => void tray.back()} style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 11, justifyContent: "center", opacity: pressed || sending ? 0.5 : 1 })}>
             <T size={16} face="semi" ink="text2" lines={1} grows={1.15}>Undo</T>
           </Pressable>
-          <MainButton busy={sending} onPress={() => send()}>{sending ? "Sending…" : "Send"}</MainButton>
+          <MainButton busy={busy} onPress={() => send()}>{sending ? "Sending…" : "Send"}</MainButton>
         </View>
       </View>
       <Tray
@@ -88,14 +92,14 @@ export function Staged({ model }: { model: WeekModel }) {
           last === "sign" ? (
             <SignInAgain then={() => send(true)} />
           ) : last === "ask" ? (
-            <Two left={<Btn large onPress={close}>Not now</Btn>} right={<MainButton wide danger={ask?.leaves} onPress={go}>{ask?.yes ?? ""}</MainButton>} />
+            <Two left={<Btn large onPress={close}>Not now</Btn>} right={<MainButton wide busy={busy} danger={ask?.leaves} onPress={go}>{ask?.yes ?? ""}</MainButton>} />
           ) : blocked ? (
             <View style={{ gap: 12 }}>
               <T size={15} ink="text2" style={{ lineHeight: 21 }}><T size={15} face="semi">{blocked.title}.</T> {blocked.why}</T>
               {blocked.door ? <MainButton wide onPress={() => openOnSite(blocked.door!.href)}>{blocked.door.label}</MainButton> : null}
             </View>
           ) : (
-            <Two left={<Btn large onPress={() => { tray.clearAll(); close(); }}>Undo all</Btn>} right={ready.length ? <MainButton wide onPress={() => send()}>{ready.length < days.length ? "Send the rest" : "Send to ESPN"}</MainButton> : null} />
+            <Two left={<Btn large onPress={() => { tray.clearAll(); close(); }}>Undo all</Btn>} right={ready.length ? <MainButton wide busy={busy} onPress={() => send()}>{ready.length < days.length ? "Send the rest" : "Send to ESPN"}</MainButton> : null} />
           )
         }
       >

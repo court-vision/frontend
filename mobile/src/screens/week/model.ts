@@ -135,7 +135,9 @@ export function useLiveWeek(seen: boolean): WeekModel {
   const [asked, setAsked] = useState<(WeekPick & { team: number }) | null>(null);
   const picked = useMemo(() => (browses && asked?.team === teamId ? standing({ period: asked.period, kind: asked.kind }, current) : null), [browses, asked, teamId, current]);
   const over = picked?.kind === "past";
-  const past = useWeekDesk(useMemo(() => (teamId != null && picked?.kind === "past" ? teamIo(getToken, teamId, picked) : null), [getToken, teamId, picked]), seen);
+  // By its number: `picked` is a new one whenever the week under way is read again
+  const pastPeriod = over ? picked.period : null;
+  const past = useWeekDesk(useMemo(() => (teamId != null && pastPeriod != null ? teamIo(getToken, teamId, { period: pastPeriod, kind: "past" }) : null), [getToken, teamId, pastPeriod]), seen);
   const ahead = useAheadWeeks(teamId, current, picked?.kind === "ahead" ? picked.period : null);
   const desk = over ? past : now;
   const today = now.data?.today_day ?? null;

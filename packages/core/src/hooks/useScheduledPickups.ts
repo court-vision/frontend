@@ -71,17 +71,18 @@ export function invalidateRoster(queryClient: ReturnType<typeof useQueryClient>,
  * Schedule a pickup for a later ESPN day. Reports its own outcome: success as a
  * toast (the server's sentence names the first attempt); a refusal it can
  * explain (422 SCHEDULED_PICKUP_INVALID, 409 SCHEDULED_PICKUP_DUPLICATE) stays
- * on the mutation error for the dialog; anything else is a toast too.
+ * on the mutation error for the dialog; anything else is a toast too. The team
+ * rides with each one, as with `useRosterTransactionMutation`.
  */
 export function useSchedulePickupMutation(teamId: number) {
   const queryClient = useQueryClient();
   const { getToken } = useViewer();
-  return useMutation<{ data: ScheduledPickup; message: string }, Error, SchedulePickupRequest>({
+  return useMutation<{ data: ScheduledPickup; message: string }, Error, { teamId: number; body: SchedulePickupRequest }>({
     mutationKey: ["pickups", "schedule", teamId],
-    mutationFn: async (body) =>
-      unwrapWithMessage(await schedulePickup.whole({ getToken, path: { team_id: teamId }, body })),
+    mutationFn: async (sent) =>
+      unwrapWithMessage(await schedulePickup.whole({ getToken, path: { team_id: sent.teamId }, body: sent.body })),
     meta: { toast: false },
-    onSuccess: ({ data: pickup, message }) => {
+    onSuccess: ({ data: pickup, message }, { teamId }) => {
       queryClient.setQueryData<ScheduledPickupList>(pickupKeys.team(teamId), (prev) => ({
         pending: [...(prev?.pending ?? []).filter((p) => p.id !== pickup.id), pickup].sort(
           (a, b) => a.scoring_period_id - b.scoring_period_id || a.id - b.id
@@ -90,7 +91,7 @@ export function useSchedulePickupMutation(teamId: number) {
       }));
       toast.success(message);
     },
-    onError: (error) => {
+    onError: (error, { teamId }) => {
       if (needsAccount(error)) return;
       // A duplicate is one the list doesn't show yet, and a request that got no
       // answer may have been stored: either way the lane must show what will run.

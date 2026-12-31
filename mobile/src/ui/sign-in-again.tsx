@@ -8,6 +8,7 @@ import { T } from "./bits";
 import { MainButton } from "./main-button";
 
 const CANT = "This phone can only look at your team. Make this move on courtvision.dev.";
+const ANOTHER = "You signed in to another account, so that move wasn't made.";
 
 /** This phone's key only reads: signing in again gives it one that may change the team, and what was asked for goes on (`then`). */
 export function SignInAgain({ then }: { then: () => void }) {
@@ -17,9 +18,13 @@ export function SignInAgain({ then }: { then: () => void }) {
   const start = async () => {
     setBusy(true);
     setFailed(null);
+    const { userId } = currentSession();
     try {
       if (await signInAgain(queryClient)) {
-        if (currentSession().mayMove) then();
+        const now = currentSession();
+        // What was asked for was about a team of the account before
+        if (now.userId !== userId) setFailed(ANOTHER);
+        else if (now.mayMove) then();
         else setFailed(CANT);
       }
     } catch (error) {

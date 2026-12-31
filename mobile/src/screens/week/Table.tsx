@@ -82,8 +82,8 @@ export function useSpotLabel() {
     const { player: p, points, line } = spot;
     if (!p) return `${spot.slot}, empty`;
     const { opp, at } = spotSay(spot, gameTime);
-    const did = played(spot) && line ? box.phone.map((col) => `${col.label} ${col.get(line)}${col.under ? `, ${col.under.label} ${col.under.get(line)}` : ""}`).join(", ") : null;
-    return [spot.slot, p.name, spot.doubt, [opp, at].filter(Boolean).join(" "), points != null && `${pts(points)} ${spot.state === "upcoming" ? "projected" : "points"}`, did, ...more].filter(Boolean).join(", ");
+    const did = !played(spot) || !line ? null : box.phone.length ? box.phone.map((col) => `${col.label} ${col.get(line)}${col.under ? `, ${col.under.label} ${col.under.get(line)}` : ""}`).join(", ") : box.grid.find((col) => col.words)?.get(line);
+    return [spot.slot, p.name, spot.doubt, [opp, at].filter(Boolean).join(" "), points != null && `${pts(points)} ${spot.state === "upcoming" ? "projected" : "points"}`, did, spot.leaving && "drop not sent yet", ...more].filter(Boolean).join(", ");
   };
 }
 

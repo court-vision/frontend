@@ -138,7 +138,7 @@ export function useTray({ desk, lineup, roster, demo }: { desk: WeekDesk; lineup
       let clean = false;
       let empty = false;
       try {
-        const week = await link.settled();
+        const week = await link.ready();
         if (!week) return;
         keep(() => ({ made: NOTHING_MADE }));
         link.hold();
