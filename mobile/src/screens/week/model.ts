@@ -11,6 +11,7 @@ import { useScheduledPickupsQuery } from "@cv/core/hooks/useScheduledPickups";
 import { useSelectedTeam } from "@cv/core/hooks/useSelectedTeam";
 import { useStreamLanesQuery } from "@cv/core/hooks/useStreamLanes";
 import { useTeamHoldsQuery } from "@cv/core/hooks/useTeamHolds";
+import { useTeamsQuery } from "@cv/core/hooks/useTeams";
 import { teamName, teamTag } from "@cv/core/lib/account";
 import { userMessage } from "@cv/core/lib/api-error";
 import { getSampleWeek } from "@cv/core/lib/generated/calls";
@@ -54,6 +55,8 @@ export interface WeekModel {
   selectTeam: (id: number) => void;
   /** The week on screen: the one under way, or the one picked. */
   desk: WeekDesk;
+  /** Reads again what is on screen, or the teams where those are what couldn't be read. */
+  again: () => Promise<{ error: unknown }>;
   weeks: Weeks | null;
   beside: Beside;
   /** Where the market asks; null where there is none (another week, Yahoo, a sport without one). */
@@ -71,6 +74,9 @@ const NOBODY: BreakoutCandidateResp[] = [];
 export function useLiveWeek(seen: boolean): WeekModel {
   const { getToken } = useViewer();
   const { teamId: saved, teams, isLoading, teamsError } = useSelectedTeam();
+  const { refetch: readTeams } = useTeamsQuery();
+  // Teams read before stay good when reading them again fails
+  const noTeams = teams.length ? null : teamsError;
   const selectTeam = useUIStore((s) => s.setSelectedTeam);
   const team = teams.find((t) => t.team_id === saved) ?? teams[0] ?? null;
   const teamId = team?.team_id ?? null;
@@ -107,8 +113,8 @@ export function useLiveWeek(seen: boolean): WeekModel {
     demo: false,
     ...(isLoading
       ? { status: "loading", message: null }
-      : teamsError
-        ? { status: "error", message: userMessage(teamsError, "Your teams could not be read.") }
+      : noTeams
+        ? { status: "error", message: userMessage(noTeams, "Your teams could not be read.") }
         : teamId == null
           ? { status: "no-team", message: null }
           : read),
@@ -117,6 +123,7 @@ export function useLiveWeek(seen: boolean): WeekModel {
     teams: useMemo(() => teams.map((t) => ({ id: t.team_id, name: teamName(t), tag: teamTag(t) })), [teams]),
     selectTeam,
     desk,
+    again: noTeams ? readTeams : desk.refetch,
     weeks: browses
       ? {
           choices,
@@ -154,6 +161,7 @@ export function useSampleWeek(seen: boolean): WeekModel {
     teams: [DEMO_TEAM],
     selectTeam: () => {},
     desk,
+    again: desk.refetch,
     weeks: {
       choices: useMemo(() => weekChoices(current, about.data?.past_weeks ?? []), [current, about.data]),
       reading: about.isLoading,

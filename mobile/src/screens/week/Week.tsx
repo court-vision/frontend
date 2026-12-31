@@ -33,8 +33,8 @@ export function WeekScreen({ model }: { model: WeekModel }) {
 
 function Body({ model, view, onView }: { model: WeekModel; view: WeekView; onView: (v: WeekView) => void }) {
   const { c } = useTheme();
-  const { status, desk: line } = model;
-  const { link, refetch } = line;
+  const { status, desk: line, again } = model;
+  const { link } = line;
   const data = status === "ready" ? line.data : null;
   const desk = data?.desk ?? null;
   const grid = useMemo(() => (desk ? openGrid(desk) : null), [desk]);
@@ -48,12 +48,15 @@ function Body({ model, view, onView }: { model: WeekModel; view: WeekView; onVie
   const [pulled, setPulled] = useState(false);
   const pull = async () => {
     setPulled(true);
-    const { error } = await refetch();
+    const { error } = await again();
     setPulled(false);
     if (error) toast.error(userMessage(error, "The week could not be read again."));
   };
-  const [asked, setDay] = useState<number | null>(null);
-  const day = asked ?? desk?.source.todayIndex ?? data?.today_day ?? desk?.grid.viewDay ?? 0;
+  // A day is one of its own matchup's: when the next one starts, the desk opens on that one's today
+  const period = desk?.source.period ?? null;
+  const [asked, setAsked] = useState<{ period: number | null; day: number } | null>(null);
+  const setDay = (to: number) => setAsked({ period, day: to });
+  const day = (asked?.period === period ? asked.day : null) ?? desk?.source.todayIndex ?? data?.today_day ?? desk?.grid.viewDay ?? 0;
   const days = desk?.source.days ?? [];
   const tabs = useDayTabs(days, desk?.source.todayIndex ?? null);
   const { words } = useSport();
@@ -95,8 +98,8 @@ function Body({ model, view, onView }: { model: WeekModel; view: WeekView; onVie
       {head}
       {days.length > 1 ? <Strip tabs={whole ? [week, ...tabs] : tabs} at={at} onAt={turn} /> : null}
       <Pages
-        // The two views have pages of their own
-        key={view}
+        // The two views have pages of their own, and so has each matchup
+        key={`${view}-${period}`}
         count={tabs.length + (whole ? 1 : 0)}
         at={at}
         onAt={turn}
