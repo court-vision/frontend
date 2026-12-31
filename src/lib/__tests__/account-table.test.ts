@@ -1,21 +1,30 @@
 import { describe, expect, test } from "bun:test";
 import {
   accountPick,
+  afterAccount,
+  afterEarly,
   afterWrite,
   alertBand,
   alertBandPick,
+  alertBandSay,
   alertOf,
   alertPick,
   allOf,
   autoBand,
   autoBandPick,
+  autoBandSay,
   autoPick,
   autoRows,
   autoSay,
+  earlyLine,
+  featuresLine,
+  headSub,
   hearRows,
   levelOf,
   levelsFor,
+  pushNo,
   quietWhy,
+  same,
   waySays,
   type TeamSettings,
   type TeamWrite,
@@ -222,5 +231,60 @@ describe("the words", () => {
       both: "Push and email",
     });
     expect(waySays(plain({ email: "team@example.com" }), "fan@example.com", { devices: [] })).toMatchObject({ email: "team@example.com", push: "No device takes push yet" });
+  });
+});
+
+describe("a pick for every team", () => {
+  const every = { ...BASE, ...accountPick(null, "push", true)(BASE) };
+
+  test("moves the teams without their own, and leaves the others to picks of their own", () => {
+    const follows = afterAccount(read(start()), every);
+    expect(alertBand(follows)).toBe("push");
+    expect(alertBandPick("push", follows)).toBeNull();
+    const own = afterAccount(read(start({ channels: { stream_lane: "off" } })), every);
+    expect(alertBand(own)).toBeNull();
+    expect(alertBandPick("push", own)).toEqual({ channels: { stream_lane: "push" } });
+    // Dime's rows below AI read the account's settings, and what is at AI stays
+    const ai = pick(start(), { dime: { levels: { daily_actions: "ai" } } });
+    const after = afterAccount(read(ai), { ...every, late_scratch_level: "act" });
+    expect(ROWS.map((r) => levelOf(r, after))).toEqual(["off", "ai", "act", "act", "ai"]);
+  });
+
+  test("how early goes the same way", () => {
+    const [plainOne, own] = [plain(), afterEarly(plain({ late_scratch_level: "act" }), 120)];
+    expect(earlyLine([plainOne], BASE)).toBe("90 min before the first game");
+    expect(earlyLine([plainOne, own], BASE)).toBe("90 to 120 min before");
+    expect(levelOf("late_scratch", own)).toBe("act");
+    expect(earlyLine([afterAccount(plainOne, { alert_minutes_before: 30 }), afterAccount(own, { alert_minutes_before: 30 })], BASE)).toBe("30 to 120 min before");
+    expect(earlyLine([afterEarly(own, null)], BASE)).toBe("90 min before the first game");
+    expect(earlyLine([], BASE)).toBe("90 min before the first game");
+  });
+});
+
+describe("what a column says of its team", () => {
+  const acting = { available: true };
+  const at = (s: Stored) => read(s).pilot;
+
+  test("what is the matter before how its league scores", () => {
+    expect(headSub(null, null, "categories", false)).toEqual({ say: "Categories", tone: "plain" });
+    expect(headSub(at(start()), acting, "points", false)).toEqual({ say: "Points", tone: "plain" });
+    const pilot = pick(start(), { dime: { autopilot: true } });
+    expect(headSub(at(pilot), acting, "points", false)).toEqual({ say: "Autopilot", tone: "dime" });
+    expect(headSub(at(pilot), { available: false }, "points", false).say).toBe("Dime is off");
+    expect(headSub(at(pick(pilot, { dime: { checkins: false } })), acting, "points", false)).toEqual({ say: "Paused", tone: "warn" });
+    expect(headSub({ ...at(pilot)!, on: false, paused_by: "system" }, acting, "points", false).say).toBe("Dime paused");
+    expect(headSub(at(pilot), acting, "points", true)).toEqual({ say: "Signed out", tone: "out" });
+  });
+
+  test("the top rows' trays, Dime's page and push", () => {
+    expect(autoBandSay(true, null)).toBe("All five automations, mixed now");
+    expect(autoBandSay(false, "act")).toBe("All four automations, at Act now");
+    expect(alertBandSay(true, "push")).toBe("All six alerts, by push now");
+    expect(featuresLine({ memory: true, draft_rooms: true })).toBe("Memory and draft rooms");
+    expect(featuresLine({ memory: false, draft_rooms: false })).toBe("Off");
+    expect(pushNo({ enabled: true, devices: 1 })).toBeNull();
+    expect(pushNo({ enabled: true, devices: 0 })).toBe("No device takes push yet");
+    expect(same(["ai", "ai"])).toBe("ai");
+    expect(same(["ai", "off"])).toBeNull();
   });
 });

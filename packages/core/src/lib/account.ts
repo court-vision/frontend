@@ -142,6 +142,9 @@ export function ownAlerts(base: NotificationPreference, override: NotificationTe
   return hasOwn(override, NOTIFICATION_FIELDS) || rows.some((r) => ownAlert(r.row, base, override, inForce));
 }
 
+/** How early the tip-off alert can be picked to go. */
+export const EARLY_MINUTES: readonly number[] = [30, 60, 90, 120, 150];
+
 /** How early the tip-off alert goes, in minutes, within what the pipeline honours. */
 export function alertMinutes(prefs: Pick<NotificationPreference, "alert_minutes_before">): number {
   return Math.min(150, Math.max(15, prefs.alert_minutes_before));

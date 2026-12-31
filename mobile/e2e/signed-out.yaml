@@ -14,11 +14,30 @@ appId: dev.jlkendrick.vision
 - takeScreenshot: 2-sample-teams
 - tapOn: "Account and appearance"
 - extendedWaitUntil:
-    visible: "Paper and Ember"
+    visible: "Paint Beasts, Lineup: Off.*"
     timeout: 30000
+- tapOn: "Paint Beasts, Lineup: Off.*"
+- extendedWaitUntil:
+    visible: "On every team"
+    timeout: 30000
+- tapOn: "Act"
+- extendedWaitUntil:
+    visible: "Paint Beasts, Lineup: Act.*"
+    timeout: 30000
+- takeScreenshot: 3a-account
+- scrollUntilVisible:
+    element: "Signed-in devices.*"
+    direction: DOWN
+- tapOn: "Appearance, .*"
 - tapOn: "Light"
 - takeScreenshot: 3-light
 - tapOn: "Automatic"
+- swipe:
+    start: 1%, 50%
+    end: 90%, 50%
+- extendedWaitUntil:
+    visible: "Appearance, .*"
+    timeout: 30000
 - tapOn: "Done"
 - tapOn: "Week"
 - extendedWaitUntil:

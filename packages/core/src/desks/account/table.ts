@@ -21,8 +21,8 @@ import {
   type ChannelChange,
   type PushRead,
 } from "@cv/core/lib/alert-channels";
-import { AI_ROWS, ROWS, belowAi, lineupPrefs, runLevel, type RunLevel } from "@cv/core/lib/ai-autonomy";
-import type { AiAutomationName, AiAutopilotChange, AiAutopilotTeam, AiLevel } from "@cv/core/types/ai";
+import { AI_ROWS, LEVEL_LABEL, ROWS, anyAtAi, autopilotLive, belowAi, lineupPrefs, runLevel, type RunLevel } from "@cv/core/lib/ai-autonomy";
+import type { AiActing, AiAutomationName, AiAutopilotChange, AiAutopilotTeam, AiFeatures, AiLevel } from "@cv/core/types/ai";
 import type { AlertChannel, NotificationPreference, NotificationTeamPreference, NotificationTeamPreferenceRequest } from "@cv/core/types/notifications";
 
 /** What a team's column is read from. */
@@ -264,9 +264,21 @@ function dimeAfter(pilot: AiAutopilotTeam, change: AiAutopilotChange): AiAutopil
   return { ...pilot, rows, on, paused_at: on ? null : pilot.paused_at, autopilot: change.autopilot ?? (pilot.autopilot && !change.levels) };
 }
 
+const ownOf = (t: TeamSettings): NotificationTeamPreference => (t.override?.has_override ? t.override : { ...BLANK, team_id: t.teamId });
+
+/** Dime's table after the settings under it changed: the rows below AI read them. */
+function reread(t: TeamSettings): TeamSettings {
+  if (!t.pilot) return t;
+  const prefs = inForce(t);
+  return { ...t, pilot: { ...t.pilot, rows: t.pilot.rows.map((r) => (r.level === "ai" || r.row === "checkins" ? r : { ...r, level: belowAi(r.row, prefs) })) } };
+}
+
+/** The same after a change to the account's own settings, which every team without its own follows. */
+export const afterAccount = (t: TeamSettings, patch: Partial<NotificationPreference>): TeamSettings => reread({ ...t, base: { ...t.base, ...patch } });
+
 /** The team as it will stand once a write has gone through, so the table can show the pick at once. */
 export function afterWrite(t: TeamSettings, write: TeamWrite): TeamSettings {
-  const before = t.override?.has_override ? t.override : { ...BLANK, team_id: t.teamId };
+  const before = ownOf(t);
   const dimeLevels = write.dime?.levels ?? {};
   const fields = Object.entries({ ...dimeLevels, ...(write.dime?.autopilot ? { lineup: "ai" as const } : {}) }).flatMap(([row, level]) =>
     level && (row === "lineup" || level !== "ai") ? [levelFields(row as AiAutomationName, level)] : []
@@ -274,14 +286,12 @@ export function afterWrite(t: TeamSettings, write: TeamWrite): TeamSettings {
   const override: NotificationTeamPreference = Object.assign({}, before, ...fields, write.levels ?? {}, {
     channels: write.channels ? withPicks(before.channels, write.channels) : before.channels,
   });
-  let pilot = t.pilot && write.dime ? dimeAfter(t.pilot, write.dime) : t.pilot;
-  if (pilot && write.levels) {
-    // The rows below AI read the settings that were just written
-    const prefs = effectivePrefs(t.base, override);
-    pilot = { ...pilot, rows: pilot.rows.map((r) => (r.level === "ai" || r.row === "checkins" ? r : { ...r, level: belowAi(r.row, prefs) })) };
-  }
-  return { ...t, override, pilot };
+  const after = { ...t, override, pilot: t.pilot && write.dime ? dimeAfter(t.pilot, write.dime) : t.pilot };
+  return write.levels ? reread(after) : after;
 }
+
+/** The same after its lineup alert's minutes were picked; null takes the account's again. */
+export const afterEarly = (t: TeamSettings, minutes: number | null): TeamSettings => ({ ...t, override: { ...ownOf(t), alert_minutes_before: minutes } });
 
 // ---------------------------------------------------------------------------
 // Words
@@ -291,10 +301,47 @@ const COUNT = ["no", "one", "two", "three", "four", "five", "six"];
 /** "all five": how much a top row sets. */
 export const allOf = (n: number) => `all ${COUNT[n] ?? n}`;
 
+/** The value every one of them has; null where they differ. */
+export const same = <V>(values: readonly V[]): V | null => (values.length && values.every((v) => v === values[0]) ? values[0] : null);
+
+export interface HeadSub {
+  say: string;
+  /** `dime`: autopilot runs the team, in the spectrum. `out`: nothing runs till its person signs in again. */
+  tone: "plain" | "dime" | "warn" | "out";
+}
+
+/** Under a team's name: what is the matter, that autopilot runs it, or else how its league scores. */
+export function headSub(pilot: AiAutopilotTeam | null, acting: Pick<AiActing, "available"> | null, scoring: string | null | undefined, out: boolean): HeadSub {
+  if (out) return { say: "Signed out", tone: "out" };
+  if (autopilotLive(pilot, acting)) return { say: "Autopilot", tone: "dime" };
+  if (pilot && (pilot.autopilot || anyAtAi(pilot))) {
+    if (!acting?.available) return { say: "Dime is off", tone: "warn" };
+    if (!pilot.on) return { say: pilot.paused_by === "system" ? "Dime paused" : "Paused", tone: "warn" };
+  }
+  return { say: scoring === "categories" ? "Categories" : scoring === "roto" ? "Roto" : "Points", tone: "plain" };
+}
+
 /** What a tray is about, under the team's name. */
 export const autoSay = (info: AutoRowInfo, t: TeamSettings): string => `${info.label}, ${info.row === "lineup" ? earlySay(inForce(t)) : info.sub}`;
 
 export const earlySay = (prefs: Pick<NotificationPreference, "alert_minutes_before">): string => `${alertMinutes(prefs)} min before the first game`;
+
+/** What a top row's tray is about: "All five automations, mixed now". */
+export const autoBandSay = (dime: boolean, value: RunLevel | null): string =>
+  `All ${COUNT[autoRows(dime).length]} automations, ${value == null ? "mixed" : value === "off" ? "off" : `at ${LEVEL_LABEL[value]}`} now`;
+const BY: Record<AlertChannel, string> = { off: "off", email: "by email", push: "by push", both: "by push and email" };
+export const alertBandSay = (dime: boolean, value: AlertChannel | null): string => `All ${COUNT[hearRows(dime).length]} alerts, ${value == null ? "mixed" : BY[value]} now`;
+
+/** How early over all the teams, which may each have their own. */
+export function earlyLine(teams: readonly TeamSettings[], base: Pick<NotificationPreference, "alert_minutes_before">): string {
+  const all = teams.length ? teams.map((t) => alertMinutes(inForce(t))) : [alertMinutes(base)];
+  const [least, most] = [Math.min(...all), Math.max(...all)];
+  return least === most ? `${least} min before the first game` : `${least} to ${most} min before`;
+}
+
+/** What Dime has a hand in besides the teams' moves. */
+export const featuresLine = (f: AiFeatures): string =>
+  f.memory && f.draft_rooms ? "Memory and draft rooms" : f.memory ? "Memory" : f.draft_rooms ? "Draft rooms" : "Off";
 
 /** What a level means for a whole team. */
 export const bandSays = (dime: boolean): Record<RunLevel, string> => ({
@@ -304,12 +351,12 @@ export const bandSays = (dime: boolean): Record<RunLevel, string> => ({
 });
 
 /** What each way of an alert means: the address, and the devices a push goes to. */
-export function waySays(t: Pick<TeamSettings, "base" | "override">, signIn: string | null, push: { devices: ReadonlyArray<{ label: string }> } | null): Record<AlertChannel, string> {
+export function waySays(t: Pick<TeamSettings, "base" | "override">, signIn: string | null, push: { devices: ReadonlyArray<{ label?: string | null }> } | null): Record<AlertChannel, string> {
   const n = push?.devices.length ?? 0;
   return {
     off: "You won't hear of it",
     email: (t.override?.has_override ? t.override.email : null) ?? t.base.email ?? signIn ?? "Your sign-in address",
-    push: n === 1 ? push!.devices[0].label : n ? `On ${n} devices` : "No device takes push yet",
+    push: n === 1 ? (push!.devices[0].label ?? "On one device") : n ? `On ${n} devices` : "No device takes push yet",
     both: "Push and email",
   };
 }
@@ -317,3 +364,25 @@ export function waySays(t: Pick<TeamSettings, "base" | "override">, signIn: stri
 /** The push read as the ways' rule takes it (`pushBlocked`). */
 export const reachOf = (push: { data: { enabled: boolean; devices: readonly unknown[] } | null; error: string | null }): PushRead =>
   push.data ? { enabled: push.data.enabled, devices: push.data.devices.length } : push.error ? "failed" : "loading";
+
+/** Why Push and Both can't be picked, in a row's few words; null when they can. */
+export function pushNo(push: PushRead): string | null {
+  if (push === "loading") return "Checking your devices…";
+  if (push === "failed") return "Your devices couldn't be read";
+  if (!push.enabled) return "Push isn't on for Court Vision yet";
+  return push.devices ? null : "No device takes push yet";
+}
+
+/** Dime's features, and what each means on and off. */
+export const FEATURE_SAY: Record<keyof AiFeatures, { label: string; on: string; off: string }> = {
+  memory: {
+    label: "Memory",
+    on: "Dime keeps notes on your teams, your leagues and how its moves went, and reads them every time.",
+    off: "Dime neither reads nor writes notes. The ones it has stay.",
+  },
+  draft_rooms: {
+    label: "Draft rooms",
+    on: "Dime plans your draft, says something as each of your picks comes up, and looks back on it after.",
+    off: "Dime stays out of your draft rooms. The notes on finished ones stay.",
+  },
+};

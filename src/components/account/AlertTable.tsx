@@ -5,7 +5,7 @@ import { ChevronRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { SegRail } from "@/components/desk/SegRail";
 import { userMessage } from "@cv/core/lib/api-error";
-import { alertMinutes, alertsBack, effectivePrefs, ownAlerts, quietTeam, teamAlertsLine, teamLine, teamName } from "@cv/core/lib/account";
+import { EARLY_MINUTES, alertMinutes, alertsBack, effectivePrefs, ownAlerts, quietTeam, teamAlertsLine, teamLine, teamName } from "@cv/core/lib/account";
 import {
   CHANNEL_LABEL,
   DELIVERIES,
@@ -35,8 +35,6 @@ import type { AiAutopilotTeam } from "@cv/core/types/ai";
 import { Block, Skeleton, QuietTeam } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
-
-const MINUTES = [30, 60, 90, 120, 150];
 
 /** What the two tables read: the account's settings, the teams' own, push, and whether the account has CV AI. */
 function useAlertReads(model: AccountModel) {
@@ -172,7 +170,7 @@ function MinutesRow({
         <span className={s.toggleHelp}>{help}</span>
       </div>
       <SegRail label="Minutes before the first tip-off" active={value}>
-        {MINUTES.map((m) => (
+        {EARLY_MINUTES.map((m) => (
           <button
             key={m}
             type="button"

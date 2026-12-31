@@ -114,10 +114,30 @@ appId: dev.jlkendrick.vision
     end: 90%, 50%
 - tapOn: "Account and appearance"
 - extendedWaitUntil:
-    visible: "fan@example.com, .*"
+    visible: "Paint Beasts, Lineup: Off.*"
     timeout: 30000
-- tapOn: "Paper and Ember"
+# Every team is a column, the one whose ESPN sign-in has ended too
+- assertVisible: "Sign in to ESPN for Set and Forget"
 - takeScreenshot: 15-account
+- tapOn: "Paint Beasts, Lineup: Off.*"
+- extendedWaitUntil:
+    visible: "On every team"
+    timeout: 30000
+- takeScreenshot: 15b-account-lineup
+- tapOn: "Close"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "fan@example.com"
+    direction: DOWN
+- tapOn: "Appearance, .*"
+- tapOn: "Paper and Ember"
+- takeScreenshot: 15c-account-appearance
+- swipe:
+    start: 1%, 50%
+    end: 90%, 50%
+- extendedWaitUntil:
+    visible: "Appearance, .*"
+    timeout: 30000
 - tapOn: "Done"
 - launchApp:
     stopApp: true
