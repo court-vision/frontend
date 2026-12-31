@@ -647,6 +647,7 @@ function AiDesk({ initial, monthUsd, capUsd, model, demo = false }: { initial: A
         waiting={tray.waiting}
         sendingDay={tray.sendingDay}
         onCancelSwap={tray.cancelSwap}
+        onStart={tray.setStart}
         onUndrop={tray.undrop}
         onUnstageMove={tray.unstageMove}
         onDiscardDay={tray.discardDay}

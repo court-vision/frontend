@@ -154,10 +154,10 @@ export function useDemoWrites(): { lineup: LineupWrites; roster: RosterWrites } 
     }
   }, []);
 
-  const schedulePickup = useCallback(async (add: StreamerPlayer, drop: number | null, day: number) => {
+  const schedulePickup = useCallback(async (add: StreamerPlayer, drop: number | null, day: number, start: boolean) => {
     setScheduleError(null);
     try {
-      await demoSend({ do: "pickup", add: add.player_id, drop, day });
+      await demoSend({ do: "pickup", add: add.player_id, drop, day, start_over_idle: start });
       return "ok" as const;
     } catch (err) {
       setScheduleError(userMessage(err));

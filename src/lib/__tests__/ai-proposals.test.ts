@@ -10,6 +10,8 @@ import {
   patchChip,
   sendOrder,
   stageProblem,
+  startOf,
+  startWords,
   swapChipOf,
   timingOf,
   trayDaysOf,
@@ -37,6 +39,7 @@ function chip(over: Partial<AiProposalChip> = {}): AiProposalChip {
     add: { espn_id: 6450, nba_player_id: 202695, name: "Kawhi Leonard", team: "LAC" },
     drop: { espn_id: 4594268, nba_player_id: 1630162, name: "Anthony Edwards", team: "MIN" },
     moves: [],
+    start: null,
     summary: "Add Kawhi Leonard, drop Anthony Edwards, today. Goes to ESPN when you send it.",
     reason: "4 games left at 2.4 blocks",
     change: 1.5,
@@ -239,6 +242,29 @@ describe("words", () => {
   });
 });
 
+describe("the box of a scheduled chip", () => {
+  const over = { espn_id: 3112335, nba_player_id: 203999, name: "Nikola Jokic", team: "DEN" };
+  const later = (bench: boolean) => chip({ kind: "scheduled", day: 3, date: "2026-10-22", dow: "Thu", start: { over, bench } });
+
+  test("is as Dime proposed it until the user says otherwise", () => {
+    expect(startOf(staged(later(false)))).toEqual({ over: "Nikola Jokic", bench: false });
+    expect(startOf(staged(later(true)))).toEqual({ over: "Nikola Jokic", bench: true });
+    expect(startOf(staged(later(false), { start: false }))?.bench).toBe(true);
+    expect(startOf(staged(later(true), { start: true }))?.bench).toBe(false);
+    expect(startOf(staged(chip(), { start: true }))).toBeNull();
+  });
+
+  test("is in the tray and in the chip's words", () => {
+    const swap = (over: Partial<StagedChip>) => trayDaysOf([staged(later(false), over)], NOW)[0].swap;
+    expect(swap({})).toMatchObject({ start: { bench: false }, timing: "Made for you before Thursday's games" });
+    expect(swap({ start: false })).toMatchObject({ start: { bench: true }, timing: "Made for you before Thursday's games · he joins your bench" });
+    expect(startWords(later(false))).toBe("starts over N. Jokic, who has no game");
+    expect(startWords(later(true))).toBe("joins your bench that day");
+    expect(startWords(chip({ start: { over: null, bench: false } }))).toBe("starts: the others shift to make room");
+    expect(startWords(chip())).toBeNull();
+  });
+});
+
 describe("trayDaysOf", () => {
   test("one column per day: the add / drop as the swap, lone drops in drops, problems and errors carried", () => {
     const today = chip();
@@ -256,6 +282,7 @@ describe("trayDaysOf", () => {
       from: null,
       timings: [],
       timing: null,
+      start: null,
     });
     expect(wed.drops).toEqual([{ id: 3112335, name: "Nikola Jokic" }]);
     expect(wed.problems).toEqual(["Kawhi Leonard is on waivers"]);

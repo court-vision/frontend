@@ -120,13 +120,13 @@ export async function sendTray({ desk, boards, today_day: todayDay }: WeekDeskDa
   let made = out.drops.length === drops.length;
 
   if (adding?.add) {
-    const { player, drop, from, rides } = adding.add;
+    const { player, drop, from, rides, choice, benched } = adding.add;
     io.onSending?.(adding.day);
     await readToday();
     const fa = io.freeAgent(player.id);
     const r =
       from != null
-        ? { status: fa ? await io.roster.schedulePickup(fa, drop?.id ?? null, from) : ("refused" as const) }
+        ? { status: fa ? await io.roster.schedulePickup(fa, drop?.id ?? null, from, choice && !benched) : ("refused" as const) }
         : today
           ? await io.roster.transact(player.id, drop?.id ?? null, today)
           : ({ status: "refused" } as const);

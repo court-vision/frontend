@@ -16,9 +16,10 @@
  * other lineup chip, since the first write would make the second impossible.
  * The replaced chip stays proposed in the thread.
  */
-import type { TrayDay, TrayMove } from "@cv/core/desks/week/tray";
-import { monthDay, signed } from "@cv/core/desks/week/format";
+import type { PickupStart, TrayDay, TrayMove } from "@cv/core/desks/week/tray";
+import { monthDay, shortName, signed } from "@cv/core/desks/week/format";
 import { diff } from "@cv/core/lib/lineup-editor";
+import { joinsBench } from "@cv/core/lib/week-desk";
 import type { AiProposalChip, AiProposalMove, AiProposalState } from "@cv/core/types/ai";
 import type { LineupMove, LineupState } from "@cv/core/types/lineup-editor";
 import type { Staged } from "@cv/core/types/week-desk";
@@ -32,6 +33,8 @@ export interface StagedChip {
   error: string | null;
   /** The check hasn't answered yet. */
   checking: boolean;
+  /** The tray's box as the user left it (ticked: he starts); none: as Dime proposed. */
+  start?: boolean;
 }
 
 /** What the desk learned about a chip since the turn stored it: sent or dismissed here, before the server's copy arrives. */
@@ -110,6 +113,18 @@ export function timingOf(chip: Pick<AiProposalChip, "kind" | "date">): string | 
   return chip.kind === "scheduled" ? `Made for you before ${weekdayOf(chip.date)}'s games` : null;
 }
 
+/** The box of a scheduled chip whose player can start on a full lineup, as the tray shows it; null: nothing to choose. */
+export function startOf({ chip, start }: Pick<StagedChip, "chip" | "start">): PickupStart | null {
+  return chip.start ? { over: chip.start.over?.name ?? null, bench: start == null ? chip.start.bench : !start } : null;
+}
+
+/** What the box says of a chip that isn't in the tray. */
+export function startWords(chip: Pick<AiProposalChip, "start">): string | null {
+  if (!chip.start) return null;
+  if (chip.start.bench) return "joins your bench that day";
+  return chip.start.over ? `starts over ${shortName(chip.start.over.name)}, who has no game` : "starts: the others shift to make room";
+}
+
 /** A lineup chip's slot moves as the tray lists them (ESPN ids, as the board keys players). */
 export function movesOf(chip: Pick<AiProposalChip, "moves">): TrayMove[] {
   return chip.moves.map((m) => ({ playerId: m.espn_id, name: m.name, from: m.from_slot_id, to: m.to_slot_id, role: m.role }));
@@ -179,7 +194,8 @@ export function trayDaysOf(staged: readonly StagedChip[], now: number = Date.now
         drop: c.drop ? { id: c.drop.espn_id, name: c.drop.name } : null,
         from: c.kind === "scheduled" ? c.day : null,
         timings: [],
-        timing: timingOf(c),
+        timing: joinsBench(timingOf(c), !!startOf(item)?.bench),
+        start: startOf(item),
       };
     } else if (c.drop) {
       col.drops = [...col.drops, { id: c.drop.espn_id, name: c.drop.name }];
