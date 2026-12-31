@@ -7,7 +7,7 @@ import { useTeamActivityQuery } from "@cv/core/hooks/useTeamActivity";
 import { useTeamsOverviewQuery } from "@cv/core/hooks/useTeamsOverview";
 import { toApiError, userMessage } from "@cv/core/lib/api-error";
 import { DEMO_TEAMS } from "@cv/core/lib/demo-team";
-import { duelOf, latestCheckins, type Duel, type LastCheckin } from "@cv/core/lib/home";
+import { duelOf, isOld, latestCheckins, type Duel, type LastCheckin } from "@cv/core/lib/home";
 import { demoActivity } from "@cv/core/lib/home-activity-demo";
 import { HOME_DEMO_CHECKINS, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup, homeDemo } from "@cv/core/lib/home-demo";
 import { gamesOf, type MoveGame } from "@cv/core/lib/home-moves";
@@ -43,8 +43,12 @@ export interface HomeModel {
   status: "signed-out" | "loading" | "error" | "ready";
   message: string | null;
   data: TeamsOverviewData | null;
+  /** What is shown is the last visit's: this one's first read isn't in yet. */
+  kept: boolean;
   /** A read is under way behind what is shown. */
   fetching: boolean;
+  /** What is shown is old enough to say so while it is read again: the last visit's, or a tab's that was left alone. */
+  syncing: boolean;
   /** The last read failed; what is shown is the one before it. */
   stale: boolean;
   refetch: () => Promise<{ error: unknown }>;
@@ -72,7 +76,8 @@ function useLiveDuel(team: TeamOverview | null): DuelRead {
   const live = useLiveMatchupQuery(team?.tonight && team.matchup ? team.team_id : null);
   const slate = useGamesOnDateQuery(team && hasSlate(team) ? (team.nba_date ?? "") : "");
   const duel = useMemo(() => (team ? duelOf(team, live.data, slate.data) : null), [team, live.data, slate.data]);
-  return { duel, loading: live.isLoading };
+  // Pending, not loading: with the last visit's teams on screen the read waits for Clerk before it starts
+  return { duel, loading: live.isPending && !!team?.tonight && !!team.matchup };
 }
 
 /**
@@ -82,7 +87,7 @@ function useLiveDuel(team: TeamOverview | null): DuelRead {
 function useLiveActivity(team: TeamOverview | null): ActivityRead | null {
   const read = useTeamActivityQuery(team?.team_id ?? null);
   if (!read.data && read.error && toApiError(read.error).status === 404) return null;
-  return { data: read.data ?? null, loading: read.isLoading };
+  return { data: read.data ?? null, loading: read.isPending };
 }
 
 /** The same slate the picked team's matchup reads: one request between them. */
@@ -91,7 +96,14 @@ function useLiveGames(date: string): Map<string, MoveGame> | null {
   return useMemo(() => (slate.data ? gamesOf(slate.data) : null), [slate.data]);
 }
 
-export function useLiveHome(): HomeModel {
+/**
+ * The numbers of the last visit, for the time this one has none of its own (`fresh`), or null. The website keeps them
+ * in the browser (`src/hooks/useLastVisit.ts`).
+ */
+export type UseLastVisit = (fresh: TeamsOverviewData | undefined, now: number) => { data: TeamsOverviewData; guest: boolean } | null;
+const nothingKept: UseLastVisit = () => null;
+
+export function useLiveHome(useLastVisit: UseLastVisit = nothingKept): HomeModel {
   const { isLoaded, isSignedIn, guest } = useViewer();
   const overview = useTeamsOverviewQuery();
   const usage = useAiUsageQuery();
@@ -101,16 +113,20 @@ export function useLiveHome(): HomeModel {
   const now = useNow(30_000);
   const selected = useUIStore((st) => st.selectedTeam);
   const pick = useUIStore((st) => st.setSelectedTeam);
-  const { data, error, isFetching, refetch } = overview;
+  const { data: fresh, error, isFetching, refetch } = overview;
+  const last = useLastVisit(fresh, now);
+  const data = fresh ?? last?.data;
   const teams = data?.teams;
   const picked = teams?.length ? (teams.some((t) => t.team_id === selected) ? selected : teams[0].team_id) : null;
   return {
     demo: null,
-    guest,
-    status: !isLoaded ? "loading" : !isSignedIn ? "signed-out" : data ? "ready" : error ? "error" : "loading",
+    guest: guest || last?.guest === true,
+    status: !isLoaded ? (data ? "ready" : "loading") : !isSignedIn ? "signed-out" : data ? "ready" : error ? "error" : "loading",
     message: error ? userMessage(error, "Your teams could not be read.") : null,
     data: data ?? null,
+    kept: last != null,
     fetching: isFetching,
+    syncing: last ? !error : !!data && isFetching && isOld(data, now),
     stale: !!error && !!data,
     refetch: () => refetch(),
     now,
@@ -154,7 +170,9 @@ export function useDemoHome(sport: SportKey): HomeModel {
     status: "ready",
     message: null,
     data,
+    kept: false,
     fetching: false,
+    syncing: false,
     stale: false,
     refetch: async () => ({ error: null }),
     now: HOME_DEMO_NOW,

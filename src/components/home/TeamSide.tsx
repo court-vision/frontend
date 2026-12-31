@@ -21,8 +21,11 @@ import s from "./home.module.css";
 /** A team's doors: its Week desk, the Week desk with one of its moves in the tray, and Dime. `from` is what grows into the desk. */
 export interface Doors {
   week: (team: TeamOverview, from: HTMLElement | null) => void;
-  /** Opens the Week desk with this move staged in its tray. Nothing is sent from here. */
-  stage: (team: TeamOverview, item: OverviewItem, from: HTMLElement | null) => void;
+  /**
+   * Opens the Week desk with this move staged in its tray. Nothing is sent from here. Null while the numbers
+   * on screen are the last visit's: a move may be gone since, so it waits for the current ones.
+   */
+  stage: ((team: TeamOverview, item: OverviewItem, from: HTMLElement | null) => void) | null;
   dime: (team: TeamOverview, from: HTMLElement | null, conversationId?: number | null) => void;
   /** What the mark under the pointer opens, for the status line; null when the pointer leaves. */
   hint: (text: string | null) => void;
@@ -166,8 +169,32 @@ function DuelView({ team, duel, loading, hint }: { team: TeamOverview; duel: Due
   );
 }
 
-/** What a Stage in Week door does, for the status line. */
-export const stageHint = (team: TeamOverview) => `Opens ${team.team_name} in the Week desk with this move in the tray. Nothing is sent until you send it there.`;
+/** Stages one of the team's moves in its Week desk. Shut, and in its place, while the numbers are the last visit's. */
+export function StageDoor({ team, item, doors, from, className = "" }: { team: TeamOverview; item: OverviewItem; doors: Doors; from: () => HTMLElement | null; className?: string }) {
+  const { stage } = doors;
+  const say = stage
+    ? `Opens ${team.team_name} in the Week desk with this move in the tray. Nothing is sent until you send it there.`
+    : "This move waits for the current numbers.";
+  return (
+    <button
+      type="button"
+      className={`${s.door} ${className}`}
+      // Not `disabled`: it keeps its place in the tab order for the second or two this lasts, and can say why
+      aria-disabled={!stage}
+      onClick={(e) => {
+        e.stopPropagation();
+        stage?.(team, item, from());
+      }}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onMouseEnter={() => doors.hint(say)}
+      onMouseLeave={() => doors.hint(null)}
+      onFocus={() => doors.hint(say)}
+      onBlur={() => doors.hint(null)}
+    >
+      Stage in Week <ChevronRight size={11} />
+    </button>
+  );
+}
 
 /**
  * One of today's moves as a diff of its players: who comes in, who goes out, and in grey who only
@@ -195,19 +222,7 @@ function ItemRow({ team, item, now, tz, games, doors, from }: { team: TeamOvervi
         // A move with no player to show: its sentence is all there is
         <span className={s.itemSay}>{item.action.title}</span>
       )}
-      {stageable(team, item) ? (
-        <button
-          type="button"
-          className={`${s.door} ${s.itemDoor}`}
-          onClick={() => doors.stage(team, item, from())}
-          onMouseEnter={() => doors.hint(stageHint(team))}
-          onMouseLeave={() => doors.hint(null)}
-          onFocus={() => doors.hint(stageHint(team))}
-          onBlur={() => doors.hint(null)}
-        >
-          Stage in Week <ChevronRight size={11} />
-        </button>
-      ) : null}
+      {stageable(team, item) ? <StageDoor team={team} item={item} doors={doors} from={from} className={s.itemDoor} /> : null}
     </div>
   );
 }

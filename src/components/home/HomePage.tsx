@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { RotateCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import { ACCOUNT, AI_DESK, HOME_DESK, WEEK_DESK, deskHref } from "@cv/core/desks/desk/routes";
@@ -10,16 +11,18 @@ import { SportProvider } from "@cv/core/desks/desk/useSport";
 import { hasSlate, useDemoHome, useLiveHome, type HomeModel } from "@cv/core/desks/home/model";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { SignedOut } from "@/components/guest/SignedOut";
+import { useLastVisitHome } from "@/hooks/useLastVisit";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
 import { zoomTo } from "@/lib/desk-zoom";
 import { leadMove, nextNeeding } from "@cv/core/lib/home";
-import { localClock } from "@cv/core/lib/local-time";
+import { localClockBack } from "@cv/core/lib/local-time";
 import { sportOf, type SportKey } from "@cv/core/lib/sports";
 import { useDimeAsk } from "@cv/core/stores/useDimeAsk";
 import { useWeekStage } from "@cv/core/stores/useWeekStage";
 import type { TeamOverview } from "@cv/core/types/team-overview";
 import { Board, HomeTape, rowEl, teamEl, weekEl } from "./Board";
 import { useTerminalPage, type PageContext } from "@/components/desk/useTerminal";
+import { LastVisitGuard } from "./LastVisit";
 import { TeamSide, type Doors } from "./TeamSide";
 import dk from "@/components/desk/desk.module.css";
 import s from "./home.module.css";
@@ -69,7 +72,15 @@ export function HomePage({ demo }: { demo: SportKey | null }) {
 }
 
 function LiveHome() {
-  return <HomeDesk model={useLiveHome()} />;
+  return (
+    <LastVisitGuard>
+      <LiveHomeDesk />
+    </LastVisitGuard>
+  );
+}
+
+function LiveHomeDesk() {
+  return <HomeDesk model={useLiveHome(useLastVisitHome)} />;
 }
 
 function DemoHome({ sport }: { sport: SportKey }) {
@@ -87,7 +98,7 @@ function HomeDesk({ model }: { model: HomeModel }) {
   const [askFor, setAskFor] = useState<number | null>(null);
   const [question, setQuestion] = useState("");
   const askInput = useRef<HTMLInputElement>(null);
-  const { guest, data, now, pick, picked } = model;
+  const { guest, data, now, pick, picked, kept, syncing } = model;
   const demo = model.demo != null;
   const teams = data?.teams ?? NO_TEAMS;
   const team = teams.find((t) => t.team_id === picked) ?? null;
@@ -117,20 +128,25 @@ function HomeDesk({ model }: { model: HomeModel }) {
         pick(t.team_id);
         zoomTo(from, () => router.push(deskHref(WEEK_DESK, demo && t.sport)));
       },
-      stage: (t, item, from) => {
-        pick(t.team_id);
-        // Handed to the Week desk, which stages its own row for it. Home itself sends nothing anywhere.
-        useWeekStage.getState().put(demo ? null : t.team_id, { id: item.action.id, kind: item.action.kind, title: item.action.title });
-        zoomTo(from, () => router.push(deskHref(WEEK_DESK, demo && t.sport)));
-      },
+      stage: kept
+        ? null
+        : (t, item, from) => {
+            pick(t.team_id);
+            // Handed to the Week desk, which stages its own row for it. Home itself sends nothing anywhere.
+            useWeekStage.getState().put(demo ? null : t.team_id, { id: item.action.id, kind: item.action.kind, title: item.action.title });
+            zoomTo(from, () => router.push(deskHref(WEEK_DESK, demo && t.sport)));
+          },
       dime: (t, from, conversationId) => {
         pick(t.team_id);
         zoomTo(from, () => router.push(demo ? deskHref(AI_DESK, model.demo) : conversationId ? `${AI_DESK}?c=${conversationId}` : AI_DESK));
       },
       hint: setHint,
     }),
-    [demo, model.demo, pick, router]
+    [demo, kept, model.demo, pick, router]
   );
+
+  // A door under the pointer when the current numbers come in no longer waits for them
+  useEffect(() => setHint(null), [kept]);
 
   // ---- the team's page where it takes the screen: opening it is a step Back undoes
 
@@ -264,7 +280,7 @@ function HomeDesk({ model }: { model: HomeModel }) {
       } else if (e.key === "s" || e.key === "S") {
         const t = L.teams[i];
         const move = t ? leadMove(t) : null;
-        if (!t || !move) return;
+        if (!t || !move || !L.doors.stage) return;
         e.preventDefault();
         L.doors.stage(t, move, L.pane === "team" ? document.getElementById("home-team-page") : weekEl(t.team_id));
       } else if (e.key === "d" || e.key === "D") {
@@ -284,6 +300,18 @@ function HomeDesk({ model }: { model: HomeModel }) {
   }, [pick, toggleTheme]);
 
   // ---- the body
+
+  const read = data ? localClockBack(Date.parse(data.as_of), now, { tz }) : null;
+  const asOf = syncing ? (
+    <span className={s.asOf}>
+      <RotateCw size={10} className={dk.spin} aria-hidden />
+      <span>
+        as of {read} · syncing<span className={s.syncWhat}> your {teams.length === 1 ? "league" : "leagues"}</span>…
+      </span>
+    </span>
+  ) : (
+    `as of ${read}`
+  );
 
   let body: React.ReactNode;
   if (model.status === "signed-out") {
@@ -335,7 +363,7 @@ function HomeDesk({ model }: { model: HomeModel }) {
       <>
         <HomeTape data={data} now={now} tz={tz} picked={picked} onJump={(t) => onPick(t, true)} hint={doors.hint} />
         <div className={s.body} data-pane={pane}>
-          <Board data={data} picked={picked} lasts={model.lasts} now={now} tz={tz} demo={demo} guest={guest} games={games} doors={doors} onPick={onPick} />
+          <Board data={data} picked={picked} lasts={model.lasts} now={now} tz={tz} demo={demo} guest={guest} games={games} doors={doors} asOf={asOf} onPick={onPick} />
           {team ? (
             <SportProvider key={team.team_id} sport={team.sport}>
               <TeamSide team={team} duel={duel} duelLoading={duelLoading} activity={activity} last={model.lasts.get(team.team_id)} now={now} tz={tz} guest={guest} games={games} doors={doors} onBack={back} />
@@ -346,18 +374,18 @@ function HomeDesk({ model }: { model: HomeModel }) {
     );
   }
 
-  const canStage = team != null && leadMove(team) != null;
+  const canStage = !kept && team != null && leadMove(team) != null;
   const canAsk = team == null || sportOf(team.sport).does.dime;
   const keys = useMemo(() => {
     const base = (narrow ? KEYS_NARROW : KEYS).filter((k) => canAsk || k !== DIME_KEY);
     return canStage ? withStage(base) : base;
   }, [narrow, canStage, canAsk]);
-  const read = data ? localClock(Date.parse(data.as_of), { tz }) : null;
-  const report = hint ?? (model.stale ? `couldn't be read again · showing ${read}` : model.fetching && data ? "reading again…" : read ? `read ${read}` : "");
+  // While the bar says that old numbers are being read again, this line has nothing to add
+  const report = hint ?? (model.stale ? `couldn't be read again · showing ${read}` : syncing ? "" : model.fetching && data ? "reading again…" : read ? `as of ${read}` : "");
 
   return (
-    <div className={dk.desk}>
-      <DeskBar desk="home" demo={model.demo} onRefresh={demo || model.status !== "ready" ? undefined : model.refetch}>
+    <div className={dk.desk} data-kept={kept ? "" : undefined}>
+      <DeskBar desk="home" demo={model.demo} onRefresh={demo || model.status !== "ready" || (kept && syncing) ? undefined : model.refetch}>
         {askTeam ? (
           <form className={s.ask} onSubmit={onAsk}>
             <span className={dk.sub} style={{ whiteSpace: "nowrap" }}>
@@ -388,8 +416,15 @@ function HomeDesk({ model }: { model: HomeModel }) {
           </form>
         ) : (
           <>
-            <span style={{ fontWeight: 600 }}>Your teams</span>
-            <span className={dk.sub}>{data ? `${teams.length} ${teams.length === 1 ? "team" : "teams"}` : ""}</span>
+            <span className={s.barTitle} data-under={syncing && pane === "team" ? "" : undefined} style={{ fontWeight: 600 }}>
+              Your teams
+            </span>
+            <span className={`${dk.sub} ${s.barTitle}`} data-under={syncing && pane === "team" ? "" : undefined}>
+              {data ? `${teams.length} ${teams.length === 1 ? "team" : "teams"}` : ""}
+            </span>
+            <span className={`${dk.sub} ${s.barSync}`} data-pane={pane} role="status">
+              {syncing ? asOf : null}
+            </span>
           </>
         )}
       </DeskBar>

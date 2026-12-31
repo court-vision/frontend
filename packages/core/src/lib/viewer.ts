@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useAuth } from "@cv/core/platform/auth";
 import type { DeskAuth } from "@cv/core/lib/demo-auth";
-import { useGuest } from "@cv/core/lib/guest";
+import { guestViewer, useGuest } from "@cv/core/lib/guest";
 
 export interface Viewer extends DeskAuth {
   /** Looking at their own league without an account: everything reads, and every write is refused by the API. */
@@ -20,7 +20,7 @@ export function useViewer(): Viewer {
   return useMemo(
     () =>
       isLoaded && !isSignedIn && guest
-        ? { isLoaded, isSignedIn: true, userId: `guest:${guest.teamId}`, getToken: async () => guest.token, guest: true }
+        ? { isLoaded, isSignedIn: true, userId: guestViewer(guest), getToken: async () => guest.token, guest: true }
         : { isLoaded, isSignedIn, userId, getToken, guest: false },
     [isLoaded, isSignedIn, userId, getToken, guest]
   );

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useAuth, useClerk } from "@clerk/nextjs";
+import { useAuth } from "@clerk/nextjs";
 import { Command } from "cmdk";
 import {
   Activity,
@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { useDebouncedValue } from "@cv/core/hooks/useDebouncedValue";
 import { usePlayerSearchQuery } from "@cv/core/hooks/useScout";
+import { useSignOut } from "@/hooks/useSignOut";
 import { useTeamsQuery } from "@cv/core/hooks/useTeams";
 import { leagueName, teamName, teamTag } from "@cv/core/lib/account";
 import { demoSport } from "@cv/core/lib/demo-team";
@@ -146,7 +147,7 @@ function PaletteBody({ close }: { close: () => void }) {
     return isDeskDemo(window.location.pathname, search) && demoSport(search.get("demo"));
   });
   const { isSignedIn } = useAuth();
-  const { signOut } = useClerk();
+  const signOut = useSignOut();
   const theme = useDeskTheme((s) => s.theme);
   const setTheme = useDeskTheme((s) => s.setTheme);
   const toggleTheme = useDeskTheme((s) => s.toggle);
@@ -238,7 +239,7 @@ function PaletteBody({ close }: { close: () => void }) {
           run: go(ACCOUNT_DESK),
         });
       }
-      out.push({ id: "account-sign-out", label: "Sign out", icon: <LogOut size={14} />, group: "Account", keywords: ["sign out", "log out", "logout", "exit"], run: () => void signOut({ redirectUrl: "/" }) });
+      out.push({ id: "account-sign-out", label: "Sign out", icon: <LogOut size={14} />, group: "Account", keywords: ["sign out", "log out", "logout", "exit"], run: () => signOut("/") });
     } else {
       out.push({ id: "account-sign-in", label: "Sign in", note: "Your teams, your week", icon: <LogIn size={14} />, group: "Account", keywords: ["sign in", "log in", "login", "account"], run: go("/sign-in") });
     }

@@ -399,6 +399,23 @@
 .door:hover {
   text-decoration: underline;
 }
+.door[aria-disabled="true"] {
+  color: var(--text-3);
+  text-decoration: none;
+  cursor: default;
+}
+
+/* the numbers' time, while they are read again */
+.asOf {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.asOf svg {
+  flex: none;
+  color: var(--accent);
+}
 
 /* tonight's starting seats, one mark each */
 .dots {
@@ -1473,6 +1490,15 @@
   .cards {
     display: flex;
     flex-direction: column;
+  }
+  /* Over the cards the numbers' time stands with them. On a team's page it takes the title's place in the
+     bar, which has no room for both */
+  .barSync[data-pane="board"],
+  .barTitle[data-under] {
+    display: none;
+  }
+  .barSync .syncWhat {
+    display: none;
   }
 }
 

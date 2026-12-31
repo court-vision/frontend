@@ -36,7 +36,7 @@ import { localClockAhead, localWeekdayTime } from "@cv/core/lib/local-time";
 import { sportOf, type SportWords } from "@cv/core/lib/sports";
 import type { TeamOverview, TeamsOverviewData } from "@cv/core/types/team-overview";
 import { MoveRows } from "./MoveRows";
-import { DoorMarks, Parts, stageHint, type Doors } from "./TeamSide";
+import { DoorMarks, Parts, StageDoor, type Doors } from "./TeamSide";
 import s from "./home.module.css";
 
 /** A team's row, and the week strip in it: what grows into the desk the row opens. */
@@ -374,21 +374,7 @@ function TeamRow({ team, demo, guest, picked, last, now, tz, games, doors, onPic
         )}
         <div className={`${s.ln} ${s.m}`}>
           {move ? (
-            <button
-              type="button"
-              className={s.door}
-              onClick={(e) => {
-                e.stopPropagation();
-                doors.stage(team, move, strip());
-              }}
-              onDoubleClick={(e) => e.stopPropagation()}
-              onMouseEnter={() => doors.hint(stageHint(team))}
-              onMouseLeave={() => doors.hint(null)}
-              onFocus={() => doors.hint(stageHint(team))}
-              onBlur={() => doors.hint(null)}
-            >
-              Stage in Week <ChevronRight size={11} />
-            </button>
+            <StageDoor team={team} item={move} doors={doors} from={strip} />
           ) : row.open ? (
             // A move that can't be staged as it stands (the roster is full): the Week desk is where it is sorted out
             <button
@@ -614,6 +600,8 @@ interface BoardProps {
   /** The night's games by NBA team. */
   games: Map<string, MoveGame> | null;
   doors: Doors;
+  /** When the numbers are from, and that they are being read again while they are. */
+  asOf: React.ReactNode;
   /** `open`: the pick came from a click or tap, which also opens the team's page where the page takes the screen. */
   onPick: (team: TeamOverview, open: boolean) => void;
 }
@@ -623,7 +611,7 @@ export function HomeTape({ data, now, tz, ...severity }: { data: TeamsOverviewDa
   return <TapeStrip data={data} tape={tapeOf(data, now)} now={now} tz={tz} severity={severity} />;
 }
 
-export function Board({ data, picked, lasts, now, tz, demo, guest, games, doors, onPick }: BoardProps) {
+export function Board({ data, picked, lasts, now, tz, demo, guest, games, doors, asOf, onPick }: BoardProps) {
   const tape = tapeOf(data, now);
   const line: string[] = [];
   if (tape.ahead || tape.behind) line.push(`${tape.ahead} ahead`, `${tape.behind} behind`);
@@ -678,7 +666,7 @@ export function Board({ data, picked, lasts, now, tz, demo, guest, games, doors,
 
       <div className={s.cards}>
         <div className={s.verdictCard}>
-          <span className={dk.label}>Right now · {localWeekdayTime(now, { tz })}</span>
+          <span className={dk.label}>{asOf}</span>
           <Severity data={data} words={tape.words} picked={picked} now={now} tz={tz} onJump={(t) => onPick(t, true)} hint={doors.hint} />
           {line.length ? (
             <div className={s.m} style={{ marginTop: 7 }}>

@@ -4,6 +4,7 @@ import { TerminalKeys } from "@/components/desk/Terminal";
 import { ZoomArrival } from "@/components/desk/ZoomArrival";
 import { LeagueWatch } from "@/components/desk/LeagueWatch";
 import { GuestEnds } from "@/components/guest/GuestEnds";
+import { LastVisitEnds } from "@/components/home/LastVisit";
 import { ACCOUNT_DESK, HOME_DESK } from "@cv/core/desks/desk/routes";
 
 /**
@@ -30,6 +31,8 @@ export default function DeskLayout({ children }: { children: React.ReactNode }) 
       <LeagueWatch />
       {/* Signing in ends the look around without an account. */}
       <GuestEnds />
+      {/* What Home kept of a visit goes with whose it was. */}
+      <LastVisitEnds />
     </ClerkProvider>
   );
 }
