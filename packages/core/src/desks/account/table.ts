@@ -4,11 +4,12 @@
  * Push or Both), and each half has a top row that sets it whole. Here are its rows, words and rules, and
  * what every pick writes; the app draws it, and the website's two sheets pick by the same rules. Pure.
  *
- * An alert says nothing of who does the work, and an automation nothing of who hears: switching one
- * leaves the other as it stood. The server keeps the two together for the lineup and late scratches (its
- * level notify is Off with the alert on), so a pick there may write both.
+ * An alert says nothing of who does the work, and an automation nothing of who hears: a pick of one never
+ * changes the other. The server keeps the two together for the lineup and late scratches (its level notify
+ * is Off with the alert on), so a pick there may write both. Where nothing runs and nobody asked to hear of
+ * it the alert reads Off without having been picked so: once Act comes on it goes the account's way.
  */
-import { effectivePrefs, alertMinutes } from "@cv/core/lib/account";
+import { alertMinutes, effectivePrefs, fillsWithAccount } from "@cv/core/lib/account";
 import {
   accountAlertPatch,
   alertRows,
@@ -40,6 +41,13 @@ export interface TeamWrite {
   levels?: AlertLevels & Pick<NotificationTeamPreferenceRequest, "daily_actions_level">;
   dime?: AiAutopilotChange;
 }
+
+/**
+ * A pick on a team: what it writes, or null when the team stands so already. It is worked out from the
+ * settings as they are stored when it is saved, never from those on the screen, which may have been read
+ * before somebody changed them elsewhere: an alert's pick would then switch off an automation set since.
+ */
+export type TeamPick = (stored: TeamSettings) => TeamWrite | null;
 
 // ---------------------------------------------------------------------------
 // The automations
@@ -220,11 +228,13 @@ export function alertBand(t: TeamSettings): AlertChannel | null {
   return ways.size === 1 ? [...ways][0] : null;
 }
 
+/** Court Vision or Dime does on this team what the alert tells of: then a pick is only a way, and asks for nothing. */
+export const alertRuns = (row: AlertRow, t: TeamSettings): boolean => (row === "lineup" || row === "late_scratch" ? levelOf(row, t) !== "off" : true);
+
 /** What picking a way for one alert writes, or null when it goes that way already. */
 export function alertPick(row: AlertRow, way: AlertChannel, t: TeamSettings): TeamWrite | null {
   if (alertOf(row, t).way === way) return null;
-  const at = row === "lineup" || row === "late_scratch" ? levelOf(row, t) : "act";
-  const { channels, levels } = teamAlertWrite(row, way, at !== "off");
+  const { channels, levels } = teamAlertWrite(row, way, alertRuns(row, t));
   return Object.keys(levels).length ? { channels, levels } : { channels };
 }
 
@@ -274,7 +284,10 @@ function reread(t: TeamSettings): TeamSettings {
 }
 
 /** The same after a change to the account's own settings, which every team without its own follows. */
-export const afterAccount = (t: TeamSettings, patch: Partial<NotificationPreference>): TeamSettings => reread({ ...t, base: { ...t.base, ...patch } });
+export function afterAccount(t: TeamSettings, patch: Partial<NotificationPreference>): TeamSettings {
+  const override = t.override && patch.lineup_alerts_enabled && !t.base.lineup_alerts_enabled && fillsWithAccount(t.override) ? { ...t.override, auto_lineup_enabled: false } : t.override;
+  return reread({ ...t, base: { ...t.base, ...patch }, override });
+}
 
 /** The team as it will stand once a write has gone through, so the table can show the pick at once. */
 export function afterWrite(t: TeamSettings, write: TeamWrite): TeamSettings {

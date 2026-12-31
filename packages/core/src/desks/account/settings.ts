@@ -4,7 +4,7 @@
  * keeps every change in this page's memory.
  */
 import { useMemo } from "react";
-import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { create } from "zustand";
 import { useAuth } from "@cv/core/platform/auth";
 import { toast } from "@cv/core/platform/toast";
@@ -20,8 +20,8 @@ import {
   useUpsertTeamPreferenceMutation,
 } from "@cv/core/hooks/useNotificationPreferences";
 import type { DimeState, Loaded, SettingsModel } from "@cv/core/desks/account/model";
-import type { TeamWrite } from "@cv/core/desks/account/table";
-import { AUTOMATION_FIELDS } from "@cv/core/lib/account";
+import type { TeamPick, TeamSettings } from "@cv/core/desks/account/table";
+import { AUTOMATION_FIELDS, alertsBack, fillsWithAccount } from "@cv/core/lib/account";
 import {
   DEMO_ACCOUNT_TEAMS,
   DEMO_ACTING,
@@ -41,7 +41,8 @@ import {
 } from "@cv/core/lib/account-demo";
 import { withPicks } from "@cv/core/lib/alert-channels";
 import { userMessage } from "@cv/core/lib/api-error";
-import { getPreferences, getTeamPreferences, updatePreferences } from "@cv/core/lib/generated/calls";
+import { getPreferences, getTeamPreferences, listCheckins, updatePreferences } from "@cv/core/lib/generated/calls";
+import type { GetTokenFn } from "@cv/core/lib/http";
 import type { AiAutopilotChange, AiAutopilotTeam, AiFeatures } from "@cv/core/types/ai";
 import type { AppPhone } from "@cv/core/types/app-sign-in";
 import type { EspnAccountTeam, ProviderConnection } from "@cv/core/types/connections";
@@ -60,13 +61,14 @@ export function loaded<T>(q: UseQueryResult<T | null>): Loaded<NonNullable<T>> {
 }
 
 /** A pick, saved in its order: the team's own settings first (alerts' ways over the ones it has), then Dime's side. */
-async function saveWrite(
-  { channels, levels, dime }: TeamWrite,
-  stored: () => Promise<NotificationTeamPreference | undefined>,
+async function savePick(
+  pick: TeamPick,
+  stored: TeamSettings,
   save: (data: NotificationTeamPreferenceRequest) => Promise<unknown>,
   change: (change: AiAutopilotChange) => Promise<unknown>
 ): Promise<void> {
-  if (channels || levels) await save({ ...levels, ...(channels ? { channels: withPicks((await stored())?.channels, channels) } : {}) });
+  const { channels, levels, dime } = pick(stored) ?? {};
+  if (channels || levels) await save({ ...levels, ...(channels ? { channels: withPicks(stored.override?.channels, channels) } : {}) });
   if (dime) await change(dime);
 }
 
@@ -100,6 +102,89 @@ function useLiveDime(): Loaded<DimeState> {
   );
 }
 
+interface Writers {
+  getToken: GetTokenFn;
+  userId: string | null | undefined;
+  queryClient: QueryClient;
+  saveTeam: (save: { teamId: number; data: NotificationTeamPreferenceRequest }) => Promise<unknown>;
+  clearTeam: (teamId: number) => Promise<unknown>;
+  setAutopilot: (save: { teamId: number; change: AiAutopilotChange }) => Promise<unknown>;
+}
+
+/** The saves of the account's settings and of a team's, each worked out from what is stored when it is made. */
+export function liveSaves({ getToken, userId, queryClient, saveTeam, clearTeam, setAutopilot }: Writers): Pick<SettingsModel, "patchPrefs" | "saveTeamPrefs" | "changeTeam" | "clearTeamAlerts"> {
+  const keys = { prefs: notificationKeys.preferences(), teams: notificationKeys.teamPreferences(), dime: aiKeys.checkins(userId) };
+  /** Dime's table holds the levels below AI too, so it is read again once one of them was written here. */
+  const levelsRead = async (written: object) => {
+    if (AUTOMATION_FIELDS.some((f) => f in written)) await queryClient.invalidateQueries({ queryKey: keys.dime });
+  };
+  const saveLevels = async (teamId: number, data: NotificationTeamPreferenceRequest) => {
+    await saveTeam({ teamId, data });
+    await levelsRead(data);
+  };
+  /** A team as it is stored now. The screen takes what was read too. */
+  const readTeam = async (teamId: number): Promise<TeamSettings> => {
+    const [base, teams, dime] = await Promise.all([
+      getPreferences({ getToken }),
+      getTeamPreferences({ getToken }, []),
+      // An account with CV AI has read it before, since nothing can be picked until it has
+      queryClient.getQueryData(keys.dime) ? listCheckins({ getToken }) : null,
+    ]);
+    queryClient.setQueryData(keys.prefs, base);
+    queryClient.setQueryData(keys.teams, teams);
+    if (dime) queryClient.setQueryData(keys.dime, dime);
+    return { teamId, base, override: teams.find((p) => p.team_id === teamId), pilot: dime?.teams.find((t) => t.team_id === teamId) ?? null };
+  };
+  /** A save that failed may be stored all the same, whole or in part (its answer was lost), so what is stored is read again. */
+  const orReread =
+    <Asked extends unknown[]>(save: (...asked: Asked) => Promise<void>) =>
+    async (...asked: Asked): Promise<void> => {
+      try {
+        await save(...asked);
+      } catch (error) {
+        for (const queryKey of Object.values(keys)) void queryClient.invalidateQueries({ queryKey, exact: true });
+        throw error;
+      }
+    };
+  return {
+    patchPrefs: orReread(async (patch: (current: NotificationPreference) => Partial<NotificationPreference>) => {
+      // The stored set as it stands, so a change lands on what is stored now and nothing else moves. The
+      // delivery goes back only when the patch names it: read back, an account that never picked would
+      // store "email", and its first device turning push on would then leave it on email.
+      const current = await getPreferences({ getToken });
+      const { delivery: _read, ...rest } = current;
+      void _read;
+      const change = patch(current);
+      if (change.lineup_alerts_enabled && !current.lineup_alerts_enabled) {
+        const hung = (await getTeamPreferences({ getToken }, [])).filter(fillsWithAccount);
+        for (const { team_id } of hung) await saveTeam({ teamId: team_id, data: { auto_lineup_enabled: false } });
+      }
+      const saved = await updatePreferences({ getToken, body: { ...rest, ...change } });
+      // A read still on its way began before this save: drop it, so it can't land over what was saved
+      await queryClient.cancelQueries({ queryKey: keys.prefs, exact: true });
+      queryClient.setQueryData(keys.prefs, saved);
+      if ("delivery" in change) void queryClient.invalidateQueries({ queryKey: notificationKeys.push(), exact: true });
+      await levelsRead(change);
+    }),
+    saveTeamPrefs: orReread(saveLevels),
+    changeTeam: orReread(async (teamId: number, pick: TeamPick) =>
+      savePick(
+        pick,
+        await readTeam(teamId),
+        (data) => saveLevels(teamId, data),
+        (change) => setAutopilot({ teamId, change })
+      )
+    ),
+    clearTeamAlerts: orReread(async (teamId: number) => {
+      const { base, override } = await readTeam(teamId);
+      const patch = alertsBack(base, override);
+      if (patch) return saveLevels(teamId, patch);
+      await clearTeam(teamId);
+      await queryClient.invalidateQueries({ queryKey: keys.dime });
+    }),
+  };
+}
+
 /** `silent`: a team's save says nothing by itself. */
 export function useLiveSettings({ silent = false }: { silent?: boolean } = {}): SettingsModel {
   const { getToken, userId } = useAuth();
@@ -111,50 +196,13 @@ export function useLiveSettings({ silent = false }: { silent?: boolean } = {}): 
   const { mutateAsync: revokeTerminal } = useRevokeCvTerminal();
   const { mutateAsync: revokePhone } = useRevokeAppPhone();
 
-  return useMemo<SettingsModel>(() => {
-    /** Dime's table holds the levels below AI too, so it is read again once one of them was written here. */
-    const levelsRead = async (written: object) => {
-      if (AUTOMATION_FIELDS.some((f) => f in written)) await queryClient.invalidateQueries({ queryKey: aiKeys.checkins(userId) });
-    };
-    const saveTeamPrefs: SettingsModel["saveTeamPrefs"] = async (teamId, data) => {
-      await saveTeam({ teamId, data });
-      await levelsRead(data);
-    };
-    const setDime: SettingsModel["setDime"] = (teamId, change) => setAutopilot({ teamId, change });
-    return {
+  return useMemo<SettingsModel>(
+    () => ({
+      ...liveSaves({ getToken, userId, queryClient, saveTeam, clearTeam, setAutopilot }),
       usePrefs: useLivePrefs,
-      patchPrefs: async (patch) => {
-        // The stored set as it stands, so a change lands on what is stored now and nothing else moves. The
-        // delivery goes back only when the patch names it: read back, an account that never picked would
-        // store "email", and its first device turning push on would then leave it on email.
-        const current = await getPreferences({ getToken });
-        const { delivery: _read, ...rest } = current;
-        void _read;
-        const change = patch(current);
-        const saved = await updatePreferences({ getToken, body: { ...rest, ...change } });
-        // A read still on its way began before this save: drop it, so it can't land over what was saved
-        await queryClient.cancelQueries({ queryKey: notificationKeys.preferences(), exact: true });
-        queryClient.setQueryData(notificationKeys.preferences(), saved);
-        if ("delivery" in change) void queryClient.invalidateQueries({ queryKey: notificationKeys.push(), exact: true });
-        await levelsRead(change);
-      },
       useTeamPrefs: useLiveTeamPrefs,
-      saveTeamPrefs,
-      changeTeam: (teamId, write) =>
-        saveWrite(
-          write,
-          // As stored now, not as this page last read them (the save sends the whole map)
-          async () => (await getTeamPreferences({ getToken }, [])).find((p) => p.team_id === teamId),
-          (data) => saveTeamPrefs(teamId, data),
-          (change) => setDime(teamId, change)
-        ),
-      clearTeamPrefs: async (teamId) => {
-        await clearTeam(teamId);
-        await queryClient.invalidateQueries({ queryKey: aiKeys.checkins(userId) });
-      },
       usePush: useLivePush,
       useDime: useLiveDime,
-      setDime,
       setFeatures: async (change) => {
         await setFeatures(change);
       },
@@ -162,8 +210,9 @@ export function useLiveSettings({ silent = false }: { silent?: boolean } = {}): 
       revokeTerminal: (terminalId) => revokeTerminal(terminalId),
       usePhones: useLivePhones,
       revokePhone: (phoneId) => revokePhone(phoneId),
-    };
-  }, [getToken, userId, queryClient, saveTeam, clearTeam, setAutopilot, setFeatures, revokeTerminal, revokePhone]);
+    }),
+    [getToken, userId, queryClient, saveTeam, clearTeam, setAutopilot, setFeatures, revokeTerminal, revokePhone]
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -286,6 +335,11 @@ function demoSetDime(teamId: number, change: AiAutopilotChange): AiAutopilotTeam
   return dimeTeam(dime);
 }
 
+const demoTeam = (teamId: number): TeamSettings => {
+  const { prefs, teamPrefs, dime } = useDemoStore.getState();
+  return { teamId, base: prefs, override: teamPrefs.find((p) => p.team_id === teamId), pilot: dimeTeam(dime.find((d) => d.team_id === teamId) ?? idleDemoDime(teamId)) };
+};
+
 const demoSettings = (silent: boolean): SettingsModel => ({
   usePrefs: useDemoPrefs,
   patchPrefs: async (patch) => {
@@ -298,11 +352,11 @@ const demoSettings = (silent: boolean): SettingsModel => ({
     demoSaveTeam(teamId, data);
     if (!silent) toast.success("Team settings saved (demo)");
   },
-  changeTeam: async (teamId, write) => {
+  changeTeam: async (teamId, pick) => {
     await wait(300);
-    await saveWrite(
-      write,
-      async () => useDemoStore.getState().teamPrefs.find((p) => p.team_id === teamId),
+    await savePick(
+      pick,
+      demoTeam(teamId),
       async (data) => {
         demoSaveTeam(teamId, data);
         if (!silent) toast.success("Team settings saved (demo)");
@@ -310,17 +364,16 @@ const demoSettings = (silent: boolean): SettingsModel => ({
       async (change) => demoSetDime(teamId, change)
     );
   },
-  clearTeamPrefs: async (teamId) => {
+  clearTeamAlerts: async (teamId) => {
     await wait(300);
-    set((s) => ({ teamPrefs: s.teamPrefs.map((p) => (p.team_id === teamId ? { ...NO_OVERRIDE, team_id: teamId } : p)) }));
+    const { base, override } = demoTeam(teamId);
+    const patch = alertsBack(base, override);
+    if (patch) demoSaveTeam(teamId, patch);
+    else set((s) => ({ teamPrefs: s.teamPrefs.map((p) => (p.team_id === teamId ? { ...NO_OVERRIDE, team_id: teamId } : p)) }));
     toast.success("Back to the account's settings (demo)");
   },
   usePush: useDemoPush,
   useDime: useDemoDime,
-  setDime: async (teamId, change) => {
-    await wait(300);
-    return demoSetDime(teamId, change);
-  },
   setFeatures: async (change) => {
     await wait(300);
     set((s) => ({ features: { ...s.features, ...change } }));

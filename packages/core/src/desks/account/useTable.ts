@@ -23,8 +23,8 @@ import {
   autoPick,
   headSub,
   type HeadSub,
+  type TeamPick,
   type TeamSettings,
-  type TeamWrite,
 } from "@cv/core/desks/account/table";
 import { connectionForTeam, quietTeam, teamName } from "@cv/core/lib/account";
 import { DEMO_USER } from "@cv/core/lib/account-demo";
@@ -178,7 +178,20 @@ export function useTable(source: AccountSource): AccountTable {
   }, [isReady, list, stored, overrides, dimeState, linked, jobs]);
 
   const asked = (teamId: number | null) => columns.filter((c) => !c.quiet && (teamId == null || c.teamId === teamId));
-  const teamJob = ({ teamId, name }: Column, write: TeamWrite): Job => ({ teamId, whose: name, lay: (t) => afterWrite(t, write), save: () => changeTeam(teamId, write) });
+  const teamJob = ({ teamId, name }: Column, pick: TeamPick): Job => ({
+    teamId,
+    whose: name,
+    lay: (t) => {
+      const write = pick(t);
+      return write ? afterWrite(t, write) : t;
+    },
+    save: () => changeTeam(teamId, pick),
+  });
+  /** A pick on one team that shows it already is none. On every team each is asked: one may have been changed elsewhere since. */
+  const teamJobs = (teamId: number | null, pick: TeamPick) =>
+    asked(teamId)
+      .filter((col) => teamId == null || pick(col.settings))
+      .map((col) => teamJob(col, pick));
 
   return {
     status: error ? "error" : isReady ? "ready" : "loading",
@@ -189,28 +202,13 @@ export function useTable(source: AccountSource): AccountTable {
     base,
     columns,
     push,
-    setAuto: (teamId, row, to) =>
-      add(
-        asked(teamId).flatMap((col) => {
-          const write = row === "all" ? autoBandPick(to, col.settings) : autoPick(row, to, col.settings);
-          return write ? [teamJob(col, write)] : [];
-        })
-      ),
+    setAuto: (teamId, row, to) => add(teamJobs(teamId, (t) => (row === "all" ? autoBandPick(to, t) : autoPick(row, to, t)))),
     setAlert: (teamId, row, way) => {
-      const next: Array<Job> = [];
-      let after = (t: TeamSettings) => t;
-      if (teamId == null && base) {
-        // Every team: the account's own pick, which a team added later starts from, and then the teams that go their own way
-        const patch = accountPick(row === "all" ? null : row, way, dime);
-        after = (t) => afterAccount(t, patch(t.base));
-        next.push({ teamId: null, whose: "Every team", lay: after, save: () => patchPrefs(patch) });
-      }
-      for (const col of asked(teamId)) {
-        const now = after(col.settings);
-        const write = row === "all" ? alertBandPick(way, now) : alertPick(row, way, now);
-        if (write) next.push(teamJob(col, write));
-      }
-      add(next);
+      const teamsOwn = teamJobs(teamId, (t) => (row === "all" ? alertBandPick(way, t) : alertPick(row, way, t)));
+      if (teamId != null || !base) return add(teamsOwn);
+      // Every team: the account's own pick, which a team added later starts from, and then the teams that go their own way
+      const patch = accountPick(row === "all" ? null : row, way, dime);
+      add([{ teamId: null, whose: "Every team", lay: (t) => afterAccount(t, patch(t.base)), save: () => patchPrefs(patch) }, ...teamsOwn]);
     },
     setEarly: (teamId, minutes) => {
       if (teamId != null) {
