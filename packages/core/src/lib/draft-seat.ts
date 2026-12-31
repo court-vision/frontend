@@ -131,8 +131,11 @@ export function seatMove(view: SeatView, now: number): SeatMove {
     const silent = (sync.lastFrameAt ?? 0) <= asked.since;
     const him = rows.find((r) => r.espn_id === asked.espnId);
     const beforePause = asked.since < clock.at;
-    if (free(him) && (asked.times < 2 || beforePause || (silent && late))) return { kind: "send", row: him, by: asked.by };
-    if (silent && !late) return wait;
+    const again = asked.times < 2 || beforePause || (silent && late);
+    if (again && free(him)) return { kind: "send", row: him, by: asked.by };
+    // Nobody has drafted him, but the board lacks him or blocks him now: nobody else goes while there is time
+    const offBoard = (!him || him.cap_blocked) && !gone.has(asked.espnId);
+    if (!late && (silent || (again && offBoard))) return wait;
     gone.add(asked.espnId);
   }
 

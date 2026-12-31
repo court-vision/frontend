@@ -238,6 +238,20 @@ describe("after a send", () => {
     expect(sent(seatMove(view({ memory: since, sync: goneOn(310) }), at(311)))).toEqual([2, "board"]);
   });
 
+  test("nobody else goes either while the board lacks him or blocks him, until the clock runs out", () => {
+    const once = afterSend(freshMemory(), START, { espnId: 104, by: "dime", at: at(1) }, { outcome: "timeout" }, at(11));
+    const twice = afterSend(once, START, { espnId: 104, by: "dime", at: at(11) }, { outcome: "timeout" }, at(21));
+    const goneOn = espn({ lastFrameAt: at(300), onClock: { teamId: ME, msRemaining: CLOCK, at: at(300), turn: START } });
+    const without = [1, 2, 3, 5, 6].map((id) => row(id));
+    for (const rows of [without, [...without, row(4, { cap_blocked: true })]]) {
+      const left = view({ memory: twice, sync: goneOn, board: board(rows) });
+      expect(seatMove(left, at(301)).kind).toBe("wait");
+      expect(sent(seatMove(left, at(350)))).toEqual([2, "board"]);
+      // Drafted in the meantime: there is no pick of his left to wait for
+      expect(sent(seatMove({ ...left, session: session({ picks: [pick(4)] }) }, at(301)))).toEqual([2, "board"]);
+    }
+  });
+
   test("a turn has only so many sends, and the next one starts over", () => {
     let memory = freshMemory();
     for (let i = 0; i < MAX_SENDS; i++) memory = afterSend(memory, START, { espnId: 104, by: "dime", at: at(0) }, { outcome: "failed", reason: "no-socket", detail: null }, at(0) - RETRY_MS);
