@@ -3,7 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { answer, type HostDeps } from "@/components/desk/terminal-host";
 import * as demoWeek from "@cv/core/desks/week/useDemoWeek";
 import { onTerminalDrop } from "@/components/desk/useTerminal";
-import { cancelCatchUp, catchUpPending } from "@cv/core/lib/catch-up-reads";
+import { lineupKeys } from "@cv/core/hooks/useLineupEditor";
 import type { components } from "@cv/core/types/generated/api";
 import { serve } from "./serve";
 
@@ -71,32 +71,38 @@ describe("a send the terminal made", () => {
   afterEach(() => {
     stop();
     spies.splice(0).forEach((s) => s.mockRestore());
-    cancelCatchUp(TEAM);
   });
+
+  /** Whether today's board was read again: what a send that changed the roster has done. */
+  let readAgain: boolean;
 
   async function planAndSend(plan: S["KeptWritePlan"]) {
     spies.push(serve({ [PLAN]: () => ({ plan }), [SEND]: made }));
-    const d = deps(new QueryClient());
+    const queryClient = new QueryClient();
+    const read = spyOn(queryClient, "invalidateQueries");
+    const d = deps(queryClient);
     await answer("plan", { teamId: TEAM, day: null, op: { kind: "add", fa: 77, drop: WEMBY } }, d);
-    return JSON.parse(await answer("send", { id: plan.id, teamId: TEAM }, d));
+    const sent = JSON.parse(await answer("send", { id: plan.id, teamId: TEAM }, d));
+    readAgain = read.mock.calls.some(([f]) => (f as { queryKey: unknown[] }).queryKey.join() === lineupKeys.state(TEAM).join());
+    return sent;
   }
 
-  test("an add made now tells the Week desks of the drop, and reads the team again a few seconds on", async () => {
+  test("an add made now tells the Week desks of the drop, and has the team read again", async () => {
     expect((await planAndSend(addPlan(501, false))).ok.ok).toBe(true);
     expect(dropped).toEqual([[TEAM, WEMBY]]);
-    expect(catchUpPending(TEAM)).toBe(true);
+    expect(readAgain).toBe(true);
   });
 
   test("a pickup scheduled for a later day drops nobody now and reads nothing again", async () => {
     expect((await planAndSend(addPlan(502, true))).ok.ok).toBe(true);
     expect(dropped).toEqual([]);
-    expect(catchUpPending(TEAM)).toBe(false);
+    expect(readAgain).toBe(false);
   });
 
   test("a pickup called off drops nobody: the player it would have dropped stays", async () => {
     expect((await planAndSend({ ...addPlan(503, false), kind: "cancel", day: "Thu 12/24" })).ok.ok).toBe(true);
     expect(dropped).toEqual([]);
-    expect(catchUpPending(TEAM)).toBe(false);
+    expect(readAgain).toBe(false);
   });
 });
 
@@ -126,8 +132,6 @@ describe("the roster lock from the terminal", () => {
       expect(keys).toContainEqual(["rosterProtections", TEAM]);
       expect(keys).toContainEqual(["pickups", TEAM]);
       expect(dropped).toEqual([]);
-      // ESPN has no part in it: nothing to wait for.
-      expect(catchUpPending(TEAM)).toBe(false);
     });
   }
 });
@@ -136,7 +140,6 @@ describe("a send with no answer, and plans from another world", () => {
   const spies: Array<{ mockRestore: () => void }> = [];
   afterEach(() => {
     spies.splice(0).forEach((s) => s.mockRestore());
-    cancelCatchUp(TEAM);
   });
 
   test("a scheduled pickup whose send went unanswered has the pickups read again, and is not sent again", async () => {
@@ -194,7 +197,6 @@ describe("a move Dime proposed", () => {
   const spies: Array<{ mockRestore: () => void }> = [];
   afterEach(() => {
     spies.splice(0).forEach((s) => s.mockRestore());
-    cancelCatchUp(TEAM);
   });
 
   test("is planned by its chip and, once sent, has the AI desk read its chips again", async () => {
