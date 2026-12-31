@@ -5,7 +5,8 @@ import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, MessagesSquare } 
 import dk from "@/components/desk/desk.module.css";
 import { shortName, signed } from "@cv/core/desks/week/format";
 import type { ActivityRead } from "@cv/core/desks/home/model";
-import { LEVEL_WORD, benchSay, cellValue, itemWhen, levelsOf, matchupLine, scoreParts } from "@cv/core/desks/home/say";
+import { benchSay, cellValue, itemWhen, levelsOf, matchupLine, scoreParts } from "@cv/core/desks/home/say";
+import { LEVEL_LABEL } from "@cv/core/lib/ai-autonomy";
 import { ordinal } from "@cv/core/lib/draft-recap";
 import { STATE_WORD, benchPlaying, nextWord, stageable, type CountPart, type Duel, type LastCheckin } from "@cv/core/lib/home";
 import { ACTIVITY_DAYS_OPEN, activityDays, linesIn } from "@cv/core/lib/home-activity";
@@ -365,7 +366,7 @@ export function TeamSide({ team, duel, duelLoading, activity, last, now, tz, gue
               .filter(([, level]) => level !== "off")
               .map(([name, level]) => (
                 <span key={name} className={s.chipOl}>
-                  {name} · <span className={level === "notify" ? s.warnText : undefined}>{LEVEL_WORD[level]}</span>
+                  {name} · {LEVEL_LABEL[level]}
                 </span>
               ))}
             {levels.every(([, level]) => level === "off") ? <span className={s.chipOl}>No automation on this team</span> : null}

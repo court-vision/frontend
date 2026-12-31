@@ -7,7 +7,7 @@
 import type { EspnAccountTeam, ProviderConnection } from "@cv/core/types/connections";
 import type { components } from "@cv/core/types/generated/api";
 import type { NotificationPreference, NotificationTeamPreference, NotificationTeamPreferenceRequest } from "@cv/core/types/notifications";
-import { cleanPicks, ownPicksLine, type AlertKindInfo } from "@cv/core/lib/alert-channels";
+import { alertWay, cleanPicks, ownAlert, ownWaysLine, rowRuns, type AlertRowInfo } from "@cv/core/lib/alert-channels";
 import type { FantasyProvider, LeagueInfoRequest, LeagueSummary, TeamResponseData } from "@cv/core/types/team";
 import { formatRelativeTime } from "@cv/core/lib/relative-time";
 import { leagueTag, sportOf } from "@cv/core/lib/sports";
@@ -85,9 +85,11 @@ export type PrefField = Exclude<keyof NotificationPreference, "delivery">;
  * table), how early before tip-off, and the address. AI and automation is set per
  * team only, so it writes only a team's own fields (since backend migration 0049 the
  * account's auto-lineup, Late scratches and Daily actions stay off, where a new team
- * starts). The tip-off alert is Lineup's Notify, so a team's Lineup level (Off,
- * Notify, Act) writes it with auto-lineup; a team without its own follows the
- * account's. Late scratches' and Daily actions' levels are their own fields.
+ * starts). The tip-off alert and auto-lineup are one level on the server (off,
+ * notify, act), and so is Late scratches': who does it is picked in AI and
+ * automation, and whether you hear of what is due while nothing runs in
+ * Notifications (lib/alert-channels.ts), which then writes these fields too.
+ * A team without its own follows the account's.
  */
 export const NOTIFICATION_FIELDS = ["alert_minutes_before", "email", "channels"] as const satisfies readonly PrefField[];
 
@@ -121,13 +123,23 @@ export function hasOwn(override: NotificationTeamPreference | null | undefined, 
 }
 
 /**
- * The write that hands `fields` back to the account: those fields cleared
- * while the team keeps settings of its own elsewhere, or null when nothing of
- * its own would be left, and the team's override can go altogether.
+ * The write that hands a team's alerts back to the account: how they go, when and where to, and
+ * whether one is asked for while its automation is off. Its automations stay. Null when nothing of its
+ * own would be left, and the team's override can go altogether.
  */
-export function clearPatch(override: NotificationTeamPreference | null | undefined, fields: PrefFields): NotificationTeamPreferenceRequest | null {
+export function alertsBack(base: NotificationPreference, override: NotificationTeamPreference | null | undefined): NotificationTeamPreferenceRequest | null {
+  const inForce = effectivePrefs(base, override);
+  const fields: PrefField[] = [...NOTIFICATION_FIELDS];
+  if (!rowRuns("lineup", inForce)) fields.push("lineup_alerts_enabled", "auto_lineup_enabled");
+  if (!rowRuns("late_scratch", inForce)) fields.push("late_scratch_level");
   const others = PREF_FIELDS.filter((f) => !fields.includes(f));
   return hasOwn(override, others) ? (Object.fromEntries(fields.map((f) => [f, null])) as NotificationTeamPreferenceRequest) : null;
+}
+
+/** Whether the team holds alerts of its own: a way, a time, an address, or one asked for unlike the account. */
+export function ownAlerts(base: NotificationPreference, override: NotificationTeamPreference | null | undefined, rows: readonly AlertRowInfo[]): boolean {
+  const inForce = effectivePrefs(base, override);
+  return hasOwn(override, NOTIFICATION_FIELDS) || rows.some((r) => ownAlert(r.row, base, override, inForce));
 }
 
 /** How early the tip-off alert goes, in minutes, within what the pipeline honours. */
@@ -151,21 +163,20 @@ export function lineupTeams(base: NotificationPreference, overrides: readonly No
 
 /**
  * A team's line on Notifications: "the account's settings" when it holds nothing of its own there,
- * else what it holds: its own picks by way, its own timing, its own address.
+ * else what it holds: its own alerts by way, its own timing, its own address.
  */
 export function teamAlertsLine(
   base: NotificationPreference,
   override: NotificationTeamPreference | null | undefined,
-  kinds: readonly AlertKindInfo[]
+  rows: readonly AlertRowInfo[]
 ): string {
-  if (!hasOwn(override, NOTIFICATION_FIELDS)) return "the account's settings";
-  const picks = cleanPicks(override?.channels);
-  const parts = ownPicksLine(picks, kinds);
-  if (override?.alert_minutes_before != null) parts.push(`${alertMinutes(effectivePrefs(base, override))} min before`);
-  if (override?.email) parts.push(`to ${override.email}`);
-  return parts.join(" · ");
+  const inForce = effectivePrefs(base, override);
+  const own = new Map(rows.filter((r) => ownAlert(r.row, base, override, inForce)).map((r) => [r.row, alertWay(r.row, inForce)]));
+  const parts = ownWaysLine(own, rows);
+  if (override?.has_override && override.alert_minutes_before != null) parts.push(`${alertMinutes(inForce)} min before`);
+  if (override?.has_override && override.email) parts.push(`to ${override.email}`);
+  return parts.length ? parts.join(" · ") : "the account's settings";
 }
-
 
 // ---------------------------------------------------------------------------
 // Providers

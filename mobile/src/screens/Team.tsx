@@ -4,9 +4,10 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import { AI_DESK, WEEK_DESK, deskHref } from "@cv/core/desks/desk/routes";
 import { SportProvider, useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import { hasSlate, type ActivityRead, type DuelRead, type HomeModel } from "@cv/core/desks/home/model";
-import { LEVEL_WORD, benchSay, cellValue, itemWhen, levelsOf, matchupLine, scoreParts } from "@cv/core/desks/home/say";
+import { benchSay, cellValue, itemWhen, levelsOf, matchupLine, scoreParts } from "@cv/core/desks/home/say";
 import { shortName, signed } from "@cv/core/desks/week/format";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
+import { LEVEL_LABEL } from "@cv/core/lib/ai-autonomy";
 import { STATE_WORD, nextWord, stageable, type CountPart, type Duel, type DuelCell, type LastCheckin } from "@cv/core/lib/home";
 import { ACTIVITY_DAYS_OPEN, activityDays, linesIn, type ActivityTone } from "@cv/core/lib/home-activity";
 import { moveDiff, type MoveGame } from "@cv/core/lib/home-moves";
@@ -93,7 +94,7 @@ function TeamPage({ team, model }: { team: TeamOverview; model: HomeModel }) {
                 {i ? <Rule /> : null}
                 <View accessible style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 42 }}>
                   <T size={14.5}>{name}</T>
-                  <T size={14.5} face={level === "off" ? "sans" : "medium"} ink={level === "off" ? "text3" : level === "notify" ? "warn" : "up"}>{LEVEL_WORD[level]}</T>
+                  <T size={14.5} face={level === "off" ? "sans" : "medium"} ink={level === "off" ? "text3" : "up"}>{LEVEL_LABEL[level]}</T>
                 </View>
               </View>
             ))}
