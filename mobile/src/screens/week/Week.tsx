@@ -15,6 +15,7 @@ import { Choose } from "~/ui/choose";
 import { Say } from "~/ui/page";
 import { useTheme } from "~/ui/theme";
 import { MarketSheet, type Replacing } from "./Market";
+import { useBrought } from "./brought";
 import { Doing, Lineups } from "./Lineups";
 import { Facts } from "./Matchup";
 import { Options } from "./Options";
@@ -68,13 +69,6 @@ function Body({ model }: { model: WeekModel }) {
   const grid = useMemo(() => (desk ? openGrid(desk) : null), [desk]);
   // The matchup stands ready beside the roster: a finger can bring it in at any time
   useEffect(() => link.setLook({ matchup: true }), [link]);
-  // The open lanes' players are named with every ask, and what the server reads itself is told of when it changes
-  const { lanes } = model.beside;
-  const { marks, seen } = model;
-  useEffect(() => {
-    if (seen) link.setKnown([], lanes.open.flatMap((l) => (l.projection?.days ?? []).map((d) => d.player.player_id)), marks);
-  }, [link, lanes, marks, seen]);
-
   const [pulled, setPulled] = useState(false);
   const pull = async () => {
     setPulled(true);
@@ -98,6 +92,13 @@ function Body({ model }: { model: WeekModel }) {
   const [tall, setTall] = useState(0);
   const add = useCallback(() => setMarket({ open: true, replacing: null }), []);
   const closeMarket = useCallback(() => setMarket((m) => ({ ...m, open: false })), []);
+
+  useBrought(model, useCallback(() => {
+    seam.go(0);
+    setAsked(null);
+    setPlayer(null);
+    closeMarket();
+  }, [seam, closeMarket]));
 
   const theirName = desk?.source.opp.name || weeks?.choices.find((w) => w.period === weeks.picked?.period)?.opp || null;
   // A week with nobody across from you has only your roster

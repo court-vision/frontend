@@ -2,18 +2,18 @@ import s from "./landing.module.css";
 
 /**
  * What runs on its own: the jobs a team's automation table holds (Account →
- * AI and automation; lib/ai-autonomy.ts), each with the levels it offers, then
- * autopilot, which puts them all at AI. Off isn't drawn: it is what the
- * account's own settings start from.
+ * AI and automation; lib/ai-autonomy.ts), each with the levels it offers and
+ * whether an alert says what is due while it is off (Notifications), then
+ * autopilot, which puts them all at AI.
  */
-const LEVELS = ["Notify", "Act", "AI"] as const;
+const LEVELS = ["Alert", "Act", "AI"] as const;
 type Level = (typeof LEVELS)[number];
 
 const JOBS: Array<{ name: string; what: string; levels: Level[] }> = [
   {
     name: "Lineup",
     what: "Fills each day's lineup before the first tip, so everyone with a game starts.",
-    levels: ["Notify", "Act", "AI"],
+    levels: ["Alert", "Act", "AI"],
   },
   {
     name: "Daily actions",
@@ -28,12 +28,12 @@ const JOBS: Array<{ name: string; what: string; levels: Level[] }> = [
   {
     name: "Late scratches",
     what: "A starter ruled out before his game: an alert with the swap it calls for, or the swap made.",
-    levels: ["Notify", "Act", "AI"],
+    levels: ["Alert", "Act", "AI"],
   },
 ];
 
 const LEGEND: Record<Level, string> = {
-  Notify: "an alert says what is due",
+  Alert: "an alert says what is due",
   Act: "Court Vision does it, no AI",
   AI: "Dime does it and logs the call",
 };

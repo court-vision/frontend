@@ -13,17 +13,18 @@ import {
   ROW_HELP,
   autopilotLive,
   checkinsLabels,
-  lineupPrefs,
   pauseLine,
   policyLine,
   prefsTable,
   tableLine,
+  type RunLevel,
 } from "@cv/core/lib/ai-autonomy";
 import { effectivePrefs, quietTeam, teamLine, teamName } from "@cv/core/lib/account";
-import type { AiActing, AiAutomationRow, AiAutopilotChange, AiAutopilotTeam, AiFeatures, AiLevel } from "@cv/core/types/ai";
-import type { DailyActionsLevel, LateScratchLevel, NotificationPreference } from "@cv/core/types/notifications";
+import type { AiActing, AiAutomationRow, AiAutopilotTeam, AiFeatures } from "@cv/core/types/ai";
+import type { NotificationPreference, NotificationTeamPreference } from "@cv/core/types/notifications";
 import type { TeamResponseData } from "@cv/core/types/team";
 import type { AccountModel } from "@cv/core/desks/account/model";
+import { autoBandPick, autoPick, type TeamSettings, type TeamWrite } from "@cv/core/desks/account/table";
 import { Block, Skeleton, QuietTeam, Toggle } from "./blocks";
 import { LevelRail } from "./LevelRail";
 import dk from "@/components/desk/desk.module.css";
@@ -37,7 +38,7 @@ const ENGAGE_MS = 1400;
 /**
  * AI and automation's teams: each team folds to one row (its name, the autopilot pill
  * while the switch is on, and its levels in a line) and opens to its whole table, every
- * automation at Off, Notify, Act or AI with the levels it can't do dimmed and saying
+ * automation at Off, Act or AI with the levels it can't do dimmed and saying
  * why, and, on an account with CV AI, the autopilot switch and Dime's check-ins. There
  * is no account-wide table: each team holds its own. Under the teams, Dime's features,
  * which are the account's (they aren't tied to a team).
@@ -113,7 +114,8 @@ export function TeamAutomations({
                   key={team.team_id}
                   model={model}
                   team={team}
-                  prefs={effectivePrefs(base, overrides.find((p) => p.team_id === team.team_id))}
+                  base={base}
+                  override={overrides.find((p) => p.team_id === team.team_id)}
                   pilot={pilots.find((p) => p.team_id === team.team_id) ?? null}
                   acting={acting}
                   open={open.has(team.team_id)}
@@ -155,7 +157,8 @@ function AutopilotPill({ pilot, acting }: { pilot: AiAutopilotTeam; acting: AiAc
 function TeamAutomation({
   model,
   team,
-  prefs,
+  base,
+  override,
   pilot,
   acting,
   open,
@@ -163,8 +166,9 @@ function TeamAutomation({
 }: {
   model: AccountModel;
   team: TeamResponseData;
-  /** The preferences in force on the team: its own over the account's. */
-  prefs: NotificationPreference;
+  /** The account's settings, and the team's own over them. */
+  base: NotificationPreference;
+  override: NotificationTeamPreference | undefined;
   /** The team as Dime reads it, on an account with CV AI; null without. */
   pilot: AiAutopilotTeam | null;
   acting: AiActing | null;
@@ -188,31 +192,25 @@ function TeamAutomation({
     return () => window.clearTimeout(done);
   }, [engage]);
 
-  const rows: AiAutomationRow[] = pilot ? pilot.rows : prefsTable(prefs);
+  const settings: TeamSettings = { teamId: team.team_id, base, override, pilot };
+  const rows: AiAutomationRow[] = pilot ? pilot.rows : prefsTable(effectivePrefs(base, override));
 
-  const run = (write: Promise<unknown>, done?: string) => {
+  const change = (write: TeamWrite | null, done?: string) => {
+    if (!write) return;
     setPending(true);
-    write
+    model
+      .changeTeam(team.team_id, write)
       .then(() => (done ? toast.success(model.demo ? `${done} (demo)` : done) : undefined))
       .catch((err: unknown) => toast.error(aiMessage(err, "Couldn't change that")))
       .finally(() => setPending(false));
   };
-  const change = (c: AiAutopilotChange, done?: string) => {
-    if (pilot) run(model.setDime(team.team_id, c), done);
-  };
-  const pick = (r: AiAutomationRow, level: AiLevel) => {
-    if (!pilot) {
-      // Without CV AI a level is the team's own preference: lineup's alert and fill, late scratches' and daily actions' levels
-      if (r.row === "lineup") run(model.saveTeamPrefs(team.team_id, lineupPrefs(level)));
-      else if (r.row === "late_scratch") run(model.saveTeamPrefs(team.team_id, { late_scratch_level: level as LateScratchLevel }));
-      else if (r.row === "daily_actions") run(model.saveTeamPrefs(team.team_id, { daily_actions_level: level as DailyActionsLevel }));
-      return;
-    }
+  const pick = (r: AiAutomationRow, level: RunLevel) => {
     // Pausing check-ins leaves the switch on; any other row changed under it turns it off, the rest staying at AI
-    if (r.row === "checkins") {
-      const on = level === "ai";
-      change({ checkins: on }, on ? `Check-ins on for ${name}` : `Check-ins off on ${name}`);
-    } else change({ levels: { [r.row]: level } }, pilot.autopilot ? `Autopilot is off on ${name}; the other automations stay at AI` : undefined);
+    const said =
+      r.row === "checkins"
+        ? level === "ai" ? `Check-ins on for ${name}` : `Check-ins off on ${name}`
+        : pilot?.autopilot ? `Autopilot is off on ${name}; the other automations stay at AI` : undefined;
+    change(autoPick(r.row, level, settings), said);
   };
   const labels = pilot ? checkinsLabels(pilot) : undefined;
 
@@ -250,7 +248,7 @@ function TeamAutomation({
           checked={pilot.autopilot}
           disabled={pending}
           onChange={(on) =>
-            change({ autopilot: on }, on ? `Autopilot on for ${name}: every automation at AI` : `Autopilot off on ${name}: the automations are back where they were`)
+            change(on ? autoBandPick("ai", settings) : { dime: { autopilot: false } }, on ? `Autopilot on for ${name}: every automation at AI` : `Autopilot off on ${name}: the automations are back where they were`)
           }
         />
       ) : null}

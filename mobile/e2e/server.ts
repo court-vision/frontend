@@ -6,6 +6,7 @@
  */
 import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
+import { DEMO_ACTING, DEMO_CONNECTIONS, DEMO_FEATURES, DEMO_PHONES, DEMO_PREFS, DEMO_PUSH_DEVICES, DEMO_TERMINALS, demoDime, demoDimeTeam, idleDemoDime } from "../../packages/core/src/lib/account-demo";
 import { demoActivity } from "../../packages/core/src/lib/home-activity-demo";
 import { HOME_DEMO, HOME_DEMO_CHECKINS, HOME_DEMO_DATE, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "../../packages/core/src/lib/home-demo";
 
@@ -118,6 +119,20 @@ const sample = (path: string, body?: object) => fetch(SAMPLE + path, body && { m
 const passOn = async (res: Response) => new Response(await res.text(), { status: res.status, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
 const data = async (res: Promise<Response>) => ((await (await res).json()) as { data: any }).data;
 
+/** Home's teams. The first one's moves are the sample week's own, so that Week can stage the one Home hands it. */
+let mine: Promise<typeof TEAMS.teams> | null = null;
+const teams = () => (mine ??= withMoves().catch(() => ((mine = null), TEAMS.teams)));
+async function withMoves(): Promise<typeof TEAMS.teams> {
+  const { actions, lineup, scoring_period_id } = await data(sample("/actions", { sent: SENT }));
+  const [first, ...others] = TEAMS.teams;
+  const items = [["start", "needs_you"], ["add_drop", "your_call"]].map(([kind, standing]) => ({ action: actions.find((a: any) => a.kind === kind), standing, covered_by: null, deadline_at: null, deadline_et: null }));
+  const named = new Set(items.map((i) => i.action.counterpart.player_id));
+  const seats = lineup.players
+    .filter((p: any) => named.has(p.player_id))
+    .map((p: any) => ({ slot: p.lineup_slot, slot_id: p.lineup_slot_id, player_id: p.player_id, nba_player_id: p.nba_player_id, name: p.name, team: p.team, opponent: null, game_time_et: null, game_date: null, injury_status: p.injury_status, points: null, mark: "idle" }));
+  return [{ ...first!, items: items as typeof first.items, scoring_period_id, tonight: { ...first!.tonight!, bench: [...first!.tonight!.bench, ...seats] } }, ...others];
+}
+
 /** What the Week screen reads of a signed-in team. */
 async function week(req: Request, ask: string, query: string): Promise<Response | null> {
   if (ask === "desk" || ask === "desk/market") {
@@ -144,6 +159,18 @@ async function week(req: Request, ask: string, query: string): Promise<Response 
   if (ask === "protections") return json({ players: [{ espn_id: PROTECTED, name: "Nikola Jokić", nba_player_id: 203999, protected_at: new Date().toISOString(), team: "DEN" }], cancelled: [], not_cancelled: [] });
   return null;
 }
+
+/** What Account reads: the first two teams are set as the website's sample ones are, the last one's ESPN sign-in has ended. */
+const IDS = TEAMS.teams.map((t) => t.team_id);
+const DIME = IDS.map((team_id, i) => demoDimeTeam({ ...(demoDime()[i] ?? idleDemoDime(team_id)), team_id }, DEMO_PREFS, undefined));
+const SETTINGS: Record<string, unknown> = {
+  "/notifications/preferences": DEMO_PREFS,
+  "/notifications/team-preferences": [],
+  "/notifications/push": { enabled: true, public_key: "k", delivery: DEMO_PREFS.delivery, devices: DEMO_PUSH_DEVICES },
+  "/connections/": [{ ...DEMO_CONNECTIONS[0], id: 9, status: "expired", teams: [{ team_id: IDS.at(-1), team_name: "", league_name: null }] }],
+  "/cv/terminals": DEMO_TERMINALS,
+  "/app/phones": DEMO_PHONES,
+};
 
 async function answer(req: Request): Promise<Response> {
   const { pathname: at, searchParams, search } = new URL(req.url);
@@ -178,11 +205,13 @@ async function answer(req: Request): Promise<Response> {
       if (req.method === "DELETE") signedIn = false;
       return json(req.method === "DELETE" ? null : { user_id: 1, email: "fan@example.com", name: phone, signed_in_at: new Date().toISOString(), may_move: true });
     }
+    const setting = SETTINGS[at.slice("/v1/internal".length)];
+    if (setting && req.method === "GET") return json(setting);
     if (at.endsWith("/teams/")) return json(TEAMS.teams.map((t, i) => ({ team_id: t.team_id, league_info: { provider: "espn", team_name: t.team_name }, league: i ? null : { id: LEAGUE, provider: "espn" } })));
-    if (at.endsWith("/teams/overview")) return json({ ...TEAMS, as_of: new Date().toISOString() });
+    if (at.endsWith("/teams/overview")) return json({ ...TEAMS, teams: await teams(), as_of: new Date().toISOString() });
     if (at.endsWith("/ai/usage")) return json({ access: true, cap_usd: 5, month_usd: 1, model: "m", effort: "low" });
     if (at.endsWith("/ai/checkins"))
-      return json({ checkins: [...HOME_DEMO_CHECKINS].map(([team_id, c]) => ({ team_id, title: c.title, conversation_id: 7, state: "done", started_at: moved(c.at), finished_at: moved(c.at) })) });
+      return json({ teams: DIME, acting: DEMO_ACTING, features: DEMO_FEATURES, checkins: [...HOME_DEMO_CHECKINS].map(([team_id, c]) => ({ team_id, title: c.title, conversation_id: 7, state: "done", started_at: moved(c.at), finished_at: moved(c.at) })) });
     const asked = at.match(/\/teams\/\d+\/(.+)$/);
     const weekly = asked && (await week(req, asked[1]!, search));
     if (weekly) return weekly;

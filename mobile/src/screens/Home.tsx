@@ -1,30 +1,28 @@
 import { useMemo, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Image, Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from "react-native";
 import { router, type Href } from "expo-router";
 import { ACCOUNT, HOME_DESK } from "@cv/core/desks/desk/routes";
-import { SportProvider } from "@cv/core/desks/desk/useSport";
+import { SportProvider, useGameTime } from "@cv/core/desks/desk/useSport";
+import { bandOf, countsOf, needsOf, noBandSay } from "@cv/core/desks/home/bands";
 import { hasSlate, type HomeModel } from "@cv/core/desks/home/model";
-import { ROW_LINES, TIER_LABEL, plural, rowSay, scoreParts, tierHint, tierSub } from "@cv/core/desks/home/say";
-import { signed } from "@cv/core/desks/week/format";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
 import { userMessage } from "@cv/core/lib/api-error";
-import { STATE_WORD, chanceText, edgeOf, nextInTier, seatParts, tapeOf, tiersOf, untilText, weekCells, type LastCheckin, type Tier } from "@cv/core/lib/home";
-import { diffWords, type MoveGame } from "@cv/core/lib/home-moves";
+import type { MoveGame } from "@cv/core/lib/home-moves";
 import { localClock, localClockBack, localDate } from "@cv/core/lib/local-time";
 import { toast } from "@cv/core/platform/toast";
 import type { TeamOverview, TeamsOverviewData } from "@cv/core/types/team-overview";
 import { setDemo } from "~/demo";
 import { openOnSite } from "~/site";
-import { Btn, Card, Chip, Icon, Label, Rule, T } from "~/ui/bits";
-import { MoveRows } from "~/ui/moves";
+import { toWeek } from "~/to-week";
+import { Btn, Icon, T } from "~/ui/bits";
 import { Note, Say } from "~/ui/page";
-import { alpha, mix, useTheme } from "~/ui/theme";
+import { useGrounds, useTheme } from "~/ui/theme";
+import { BAND, Band, holds } from "./home/Band";
+import { Counts } from "./home/Counts";
+import { CoveredNeed, Need } from "./home/Need";
 
-export const STATE_TONE = { needs_you: "warn", your_call: "warn", set: "up", autopilot: "up", cant_read: "down" } as const;
-const TIER_INK = { lineup: "down", cant_read: "down", pickup: "warn", ir: "text", covered: "up" } as const satisfies Record<Tier, string>;
+const mark = require("../../assets/mark.png") as number;
 
-const at = (iso: string) => new Date(`${iso}T12:00:00Z`);
-const DAY = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" });
 const DATE = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
 export const teamHref = (teamId: number) => `${HOME_DESK}/${teamId}` as Href;
@@ -33,18 +31,14 @@ export const teamHref = (teamId: number) => `${HOME_DESK}/${teamId}` as Href;
 export const syncSay = ({ data, syncing, now }: HomeModel, tz: string): string | null =>
   data && syncing ? `as of ${localClockBack(Date.parse(data.as_of), now, { tz })} · syncing…` : null;
 
-/** Every team at a glance: what needs its person, how each matchup stands, and what is set to run without them. */
+/** Every team at a glance: how each matchup stands, and under it what there is to do. Week does it. */
 export function HomeScreen({ model }: { model: HomeModel }) {
   const { c } = useTheme();
   const tz = useViewerZone();
   const { data, now, demo } = model;
-  const teams = data?.teams ?? [];
-  const games = model.useGames(teams.find((t) => t.nba_date && hasSlate(t))?.nba_date ?? "");
+  const teams = data?.teams;
   const [pulled, setPulled] = useState(false);
-  const open = (team: TeamOverview) => {
-    model.pick(team.team_id);
-    router.push(teamHref(team.team_id));
-  };
+  const when = syncSay(model, tz) ?? DATE.format(new Date(`${localDate(now, tz)}T12:00:00Z`));
   const pull = async () => {
     setPulled(true);
     const { error } = await model.refetch();
@@ -56,40 +50,33 @@ export function HomeScreen({ model }: { model: HomeModel }) {
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       style={{ flex: 1, backgroundColor: c.bg }}
-      contentContainerStyle={{ paddingTop: 8, paddingBottom: 24, paddingHorizontal: 16, gap: 12 }}
+      contentContainerStyle={{ paddingBottom: 24 }}
       refreshControl={demo ? undefined : <RefreshControl refreshing={pulled} onRefresh={pull} tintColor={c.text3} />}
     >
-      <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
-        <View accessible accessibilityRole="header">
-          <Label>{syncSay(model, tz) ?? DATE.format(at(localDate(now, tz)))}</Label>
-          <T size={32} face="display">Home</T>
+      <View style={{ height: 44, flexDirection: "row", alignItems: "center", gap: 9, paddingLeft: 12, paddingRight: 10 }}>
+        <Image source={mark} alt="" accessibilityIgnoresInvertColors style={{ width: 30, height: 30 }} />
+        <View accessible accessibilityRole="header" accessibilityLabel={`Home, ${when}`} style={{ flex: 1 }}>
+          <T size={15} face="medium" ink="text2" lines={1} grows={1.15}>{when}</T>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Account and appearance" hitSlop={8} onPress={() => router.push(ACCOUNT.href as Href)} style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: c.surface2, opacity: pressed ? 0.6 : 1, marginBottom: 4 })}>
-          <Icon name="person.crop.circle" size={21} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Account and appearance" hitSlop={8} onPress={() => router.push(ACCOUNT.href as Href)} style={({ pressed }) => ({ width: 38, height: 38, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+          <Icon name="person.crop.circle" size={24} />
         </Pressable>
       </View>
 
-      {demo ? (
-        <Note say="These are sample teams." door="Sign in" onPress={() => setDemo(false)} />
-      ) : model.stale && data ? (
-        <Note say={`Your teams couldn't be read again. Showing ${localClock(Date.parse(data.as_of), { tz })}.`} door="Try again" onPress={() => void pull()} />
+      {demo || (model.stale && data) ? (
+        <View style={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 6 }}>
+          {demo ? <Note say="These are sample teams." door="Sign in" onPress={() => setDemo(false)} /> : <Note say={`Your teams couldn't be read again. Showing ${localClock(Date.parse(data!.as_of), { tz })}.`} door="Try again" onPress={() => void pull()} />}
+        </View>
       ) : null}
 
       {model.status === "error" ? (
         <Unread message={model.message} busy={pulled} onAgain={() => void pull()} />
       ) : !data ? (
         <Waiting />
-      ) : !teams.length ? (
+      ) : !teams!.length ? (
         <Say title="No teams yet" say="Add an ESPN or Yahoo team on the website and it shows here, with every other team you add after it." door="Add a team" onPress={() => openOnSite(`${ACCOUNT.href}?add`)} />
       ) : (
-        <>
-          <Tonight data={data} now={now} tz={tz} picked={model.picked} onOpen={open} />
-          {teams.map((team) => (
-            <SportProvider key={team.team_id} sport={team.sport}>
-              <TeamCard team={team} last={model.lasts.get(team.team_id)} now={now} tz={tz} games={games} onOpen={() => open(team)} />
-            </SportProvider>
-          ))}
-        </>
+        <Teams model={model} data={data} tz={tz} />
       )}
     </ScrollView>
   );
@@ -100,164 +87,106 @@ export const Unread = ({ message, busy, onAgain }: { message: string | null; bus
   <Say title="Your teams could not be read" say={message} door="Try again" onPress={onAgain} busy={busy} />
 );
 
-/** Three cards' worth of blanks while the first read is out. */
+/** Bands with nothing in them while the first read is out. */
 function Waiting() {
   const { c } = useTheme();
-  const bar = (width: `${number}%`, height: number) => <View style={{ width, height, borderRadius: 5, backgroundColor: c.surface2 }} />;
   return (
-    <View accessible accessibilityLabel="Reading your teams" style={{ gap: 12 }}>
-      {[0, 1, 2].map((i) => (
-        <Card key={i} style={{ padding: 14, gap: 14 }}>
-          {bar(`${52 - i * 8}%`, 17)}
-          {bar("72%", 26)}
-          {bar("100%", 5)}
-          {bar("60%", 14)}
-        </Card>
-      ))}
+    <View accessible accessibilityLabel="Reading your teams" style={{ gap: 8, paddingTop: 86 }}>
+      {[0, 1, 2, 3].map((i) => <View key={i} style={{ height: BAND, backgroundColor: c.surface2, opacity: 1 - i * 0.2 }} />)}
     </View>
   );
 }
 
-/** Across the teams: what stands, most severe first, and the night's next lock. */
-function Tonight({ data, now, tz, picked, onOpen }: { data: TeamsOverviewData; now: number; tz: string; picked: number | null; onOpen: (team: TeamOverview) => void }) {
-  const { c } = useTheme();
-  const tape = tapeOf(data, now);
-  const tiers = tiersOf(data, now);
-  const { seats, words } = tape;
-  const playing = [seats.live && `${seats.live} live`, seats.toCome && `${seats.toCome} to come`, seats.final && `${seats.final} final`].filter(Boolean).join(" · ");
-  const lock = tape.nextLockAt != null ? `${tape.lockSeats ? plural(tape.lockSeats, "starter locks", "starters lock") : "Next lock"} ${untilText(tape.nextLockAt - now) ?? "now"}` : null;
+/** Up to so many teams the bands have room to be tall: on any night, and on one with nothing to do. */
+const [COUPLE, FEW] = [2, 5];
+
+function Teams({ model, data, tz }: { model: HomeModel; data: TeamsOverviewData; tz: string }) {
+  const { teams } = data;
+  const { now } = model;
+  const games = model.useGames(teams.find((t) => t.nba_date && hasSlate(t))?.nba_date ?? "");
+  const [covers, setCovers] = useState(false);
+  const counts = useMemo(() => countsOf(data, now, tz), [data, now, tz]);
+  const quiet = counts.every((t) => t.tier === "covered");
+  // The points of a night are green while any game of it is on
+  const on = teams.some((t) => t.tonight?.counts.live) || [...(games?.values() ?? [])].some((g) => g.state === "live");
   return (
-    <View style={{ gap: 10 }}>
-      <Card style={{ flexDirection: "row" }}>
-        {tiers.map((t, i) => {
-          const to = nextInTier(t, data.teams, picked);
-          const team = data.teams.find((x) => x.team_id === to);
-          const sub = tierSub(t, now, tz);
-          return (
-            <Pressable
-              key={t.tier}
-              disabled={!team}
-              onPress={() => team && onOpen(team)}
-              accessibilityRole="button"
-              accessibilityLabel={`${TIER_LABEL[t.tier]}: ${t.n}, ${sub}`}
-              accessibilityHint={tierHint(t.tier, words)}
-              style={({ pressed }) => ({ flex: 1, alignItems: "center", gap: 2, paddingVertical: 11, paddingHorizontal: 3, opacity: pressed ? 0.6 : 1, borderLeftWidth: i ? 0.5 : 0, borderColor: c.line2 })}
-            >
-              <T size={11.5} ink="text2" lines={1}>{TIER_LABEL[t.tier]}</T>
-              <T size={24} face="mono" ink={t.n ? TIER_INK[t.tier] : "text3"}>{t.n}</T>
-              <T size={11} ink="text3" lines={1}>{sub}</T>
-            </Pressable>
-          );
-        })}
-      </Card>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 2 }}>
-        <T size={13} ink="text2">{lock ?? (seats.playing ? (tape.lockPending ? `More starters ${words.start} later` : `Every game of yours has ${words.started}`) : `No games ${words.during}`)}</T>
-        <T size={13} ink="text3">{playing}</T>
+    <>
+      <Counts data={data} counts={counts} now={now} tz={tz} open={covers} onOpen={() => setCovers(!covers)} />
+      {teams.some((t) => bandOf(t, on)) ? <Heads /> : null}
+      <View style={{ gap: 8 }}>
+        {teams.map((team) => (
+          <SportProvider key={team.team_id} sport={team.sport}>
+            <Team team={team} model={model} games={games} on={on} covers={covers} tall={teams.length <= (quiet ? FEW : COUPLE)} />
+          </SportProvider>
+        ))}
       </View>
+    </>
+  );
+}
+
+/** What stands where on the bands under it. */
+function Heads() {
+  const word = (say: string, textAlign: "left" | "center" | "right") => <T size={11.5} face="semi" ink="text2" lines={1} grows={1.15} style={{ flex: 1, textAlign }}>{say}</T>;
+  return (
+    <View accessibilityElementsHidden style={{ flexDirection: "row", alignItems: "center", minHeight: 22, paddingHorizontal: 12 }}>
+      {word("You", "left")}
+      {word("To win", "center")}
+      {word("Them", "right")}
     </View>
   );
 }
 
-interface TeamCardProps {
+/** Moves under a team, until the rest are asked for. */
+const MOST = 3;
+
+interface TeamProps {
   team: TeamOverview;
-  last: LastCheckin | undefined;
-  now: number;
-  tz: string;
+  model: HomeModel;
   games: Map<string, MoveGame> | null;
-  onOpen: () => void;
+  on: boolean;
+  covers: boolean;
+  tall: boolean;
 }
 
-function TeamCard({ team, last, now, tz, games, onOpen }: TeamCardProps) {
-  const { c } = useTheme();
-  const row = useMemo(() => rowSay(team, last, now, tz, games), [team, last, now, tz, games]);
-  const m = team.matchup;
-  const score = scoreParts(team);
-  const cats = team.scoring_format === "categories";
-  const lead = m ? (cats ? Number(score!.you) - Number(score!.opp) : m.your_score - m.opponent_score) : 0;
-  const stands = m && score ? ` ${score.you} to ${score.opp}${score.ties ? `, ${score.ties} tied` : ""} against ${m.opponent_name}${m.win_chance != null ? `, ${chanceText(m.win_chance)}` : ""}.` : "";
-  const week = weekCells(team.week);
-  const live = (team.tonight?.counts.live ?? 0) > 0;
+function Team({ team, model, games, on, covers, tall }: TeamProps) {
+  const { width } = useWindowDimensions();
+  const { page } = useGrounds();
+  const gameTime = useGameTime();
+  const band = useMemo(() => bandOf(team, on), [team, on]);
+  const { open, covered } = useMemo(() => needsOf(team, games, gameTime), [team, games, gameTime]);
+  const [all, setAll] = useState(false);
+  const more = all ? 0 : open.length - MOST;
+  const week = () => toWeek(model, team);
+  const log = () => {
+    model.pick(team.team_id);
+    router.push(teamHref(team.team_id));
+  };
   return (
-    <Pressable
-      testID={`team-${team.team_id}`}
-      accessibilityRole="button"
-      accessibilityLabel={`${team.team_name}: ${STATE_WORD[team.state]}.${stands} ${row.say}${row.diff ? ` (${diffWords(row.diff)})` : ""}`}
-      accessibilityHint="Opens the team"
-      onPress={onOpen}
-      style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
-    >
-      <Card>
-        <View style={{ padding: 14, gap: 10 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <T size={17} face="semi" lines={1} style={{ flexShrink: 1 }}>{team.team_name}</T>
-            <T size={12} ink="text3" lines={1} style={{ flex: 1 }}>{team.league_name}</T>
-            <Chip tone={STATE_TONE[team.state]}>{STATE_WORD[team.state]}</Chip>
-          </View>
-          {m && score ? (
-            <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-              {live ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c.live, alignSelf: "center" }} /> : null}
-              <T size={26} face="mono">{score.you}</T>
-              <T size={15} face="mono" ink="text3">{[score.opp, score.ties].filter(Boolean).join(" – ")}</T>
-              <T size={13} ink="text2" lines={1} style={{ flex: 1 }}>{m.opponent_name}</T>
-              <T size={14} face="monoMed" ink={Math.abs(lead) < 0.05 ? "text3" : lead > 0 ? "up" : "down"}>{cats ? (lead ? `${lead > 0 ? "+" : "−"}${Math.abs(lead)}` : "level") : signed(lead)}</T>
-            </View>
-          ) : team.state !== "cant_read" ? (
-            <T size={14} ink="text3">No matchup this week</T>
-          ) : null}
-          {m?.win_chance != null ? <Chance chance={m.win_chance} say={seatParts(team.tonight?.counts).slice(0, 3).map((p) => `${p.n} ${p.word}`).join(" · ")} /> : null}
-        </View>
-        <Rule />
-        <View style={{ paddingHorizontal: 14, paddingVertical: 11, gap: 6, backgroundColor: row.open ? alpha(c.warn, 0.07) : "transparent" }}>
-          {row.before ? (
-            <T size={12.5} ink="text2"><T size={12.5} face="semi">{row.before}</T> · {row.until}</T>
-          ) : row.quiet && row.diff ? (
-            <T size={12.5} ink="text2">{row.quiet}</T>
-          ) : null}
-          {row.diff ? (
-            <>
-              <MoveRows rows={row.diff.rows} date={team.nba_date} tz={tz} max={ROW_LINES} linked={false} />
-              {row.diff.rows.length < ROW_LINES && row.diff.note ? <T size={12.5} ink="text3">{row.diff.note}</T> : null}
-            </>
-          ) : (
-            <>
-              <T size={14} ink={team.state === "cant_read" ? "text" : "text2"}>{row.say}</T>
-              {row.detail ? <T size={12.5} ink="text3" lines={3}>{row.detail}</T> : null}
-            </>
-          )}
-        </View>
-        {week.length > 1 ? (
-          <>
-            <Rule />
-            <View style={{ flexDirection: "row" }}>
-              {week.map((d) => (
-                <View key={d.date} style={{ flex: 1, alignItems: "center", paddingVertical: 8, gap: 2, backgroundColor: d.kind === "today" ? c.today : "transparent" }}>
-                  <T size={10} face="mono" ink="text3">{DAY.format(at(d.date))}</T>
-                  <T size={12} face="monoMed" ink={d.tone === "up" || d.tone === "hi" ? "up" : d.tone === "down" || d.tone === "lo" ? "down" : "text2"}>{d.text}</T>
-                </View>
-              ))}
-            </View>
-          </>
-        ) : null}
-      </Card>
-    </Pressable>
+    <View>
+      {band ? <Band band={band} width={width} tall={tall} testID={`team-${team.team_id}`} onPress={week} onHold={log} /> : <NoBand team={team} onPress={team.state === "cant_read" ? log : week} onHold={log} />}
+      {open.slice(0, all ? undefined : MOST).map((need) => <Need key={need.key} need={need} onPress={() => toWeek(model, team, need.item)} />)}
+      {more > 0 ? (
+        <Pressable accessibilityRole="button" onPress={() => setAll(true)} style={({ pressed }) => ({ minHeight: 40, justifyContent: "center", paddingHorizontal: 12, borderBottomWidth: 1, borderColor: page.line, opacity: pressed ? 0.6 : 1 })}>
+          <T size={14} face="medium" ink="text2">{more} more</T>
+        </Pressable>
+      ) : null}
+      {covers ? covered.map((need) => <CoveredNeed key={need.key} need={need} onPress={log} />) : null}
+    </View>
   );
 }
 
-/** The chance to win the week as a bar, in the same colours the website's rows take from it. Without `say` it is the bar alone. */
-export function Chance({ chance, say }: { chance: number; say?: string }) {
-  const { c } = useTheme();
-  const edge = edgeOf(chance);
+/** A team with no matchup to show: it has none this week, or it can't be read. */
+function NoBand({ team, onPress, onHold }: { team: TeamOverview; onPress: () => void; onHold: () => void }) {
+  const { page } = useGrounds();
+  const { say, detail, signIn } = noBandSay(team);
   return (
-    <View style={{ gap: 5 }}>
-      <View style={{ height: 5, borderRadius: 3, backgroundColor: c.surface2, overflow: "hidden" }}>
-        <View style={{ width: `${Math.max(2, chance * 100)}%`, height: 5, borderRadius: 3, backgroundColor: edge ? mix(c[edge.tone], c.warn, edge.lean / 100) : c.text3 }} />
-      </View>
-      {say != null ? (
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <T size={12} ink="text2">{chanceText(chance)}</T>
-          <T size={12} ink="text3">{say}</T>
-        </View>
-      ) : null}
+    <View style={{ minHeight: BAND, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: 1, borderBottomWidth: 1, borderColor: page.line }}>
+      <Pressable testID={`team-${team.team_id}`} accessible accessibilityRole="button" accessibilityLabel={[team.team_name, say, detail].filter(Boolean).join(", ")} {...holds(onHold)} onPress={onPress} style={({ pressed }) => ({ flex: 1, gap: 3, opacity: pressed ? 0.6 : 1 })}>
+        <T size={13.5} face="display" lines={1} grows={1.15}>{team.team_name}</T>
+        <T size={13} ink={team.state === "cant_read" ? "text" : "text2"} grows={1.15}>{say}</T>
+        {detail ? <T size={12} ink="text2" grows={1.15}>{detail}</T> : null}
+      </Pressable>
+      {signIn ? <Btn onPress={() => openOnSite(`${ACCOUNT.href}?t=${team.team_id}`)}>Sign in</Btn> : null}
     </View>
   );
 }
