@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { createHash, randomBytes } from "node:crypto";
 import { QueryClient } from "@tanstack/react-query";
+import { forgiving } from "../settings-file";
 
 // ---- the phone: its Keychain, its random bytes and its sign-in sheet
 
@@ -22,7 +23,7 @@ mock.module("expo-secure-store", () => ({
 }));
 mock.module("expo-web-browser", () => ({ openAuthSessionAsync: (url: string, back: string) => sheet(url, back) }));
 const settings = new Map<string, string>();
-globalThis.localStorage = { getItem: (k: string) => settings.get(k) ?? null, setItem: (k: string, v: string) => void settings.set(k, v), removeItem: (k: string) => void settings.delete(k) } as Storage;
+globalThis.localStorage = forgiving({ getItem: (k: string) => settings.get(k) ?? null, setItem: (k: string, v: string) => void settings.set(k, v), removeItem: (k: string) => void settings.delete(k) } as Storage);
 const auth = await import("../../../packages/core/src/platform/auth.native");
 mock.module("@cv/core/platform/auth", () => auth);
 const { openSession, sessionEnded, signIn, signOut, useKeyEnded } = await import("../session");
