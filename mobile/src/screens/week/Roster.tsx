@@ -11,7 +11,7 @@ import { gainSign } from "@cv/core/desks/week/market";
 import { fixesOf, tradesOf, yourSpots, type Fix, type Spot } from "@cv/core/desks/week/spots";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import { pinTitle, pinsByDay } from "@cv/core/lib/steering";
-import { withTrade } from "@cv/core/lib/week-desk";
+import { samePlace, withTrade } from "@cv/core/lib/week-desk";
 import type { DeskView, WeekGrid } from "@cv/core/types/week-desk";
 import { Bust, Icon, T } from "~/ui/bits";
 import { alpha, useGrounds, useTheme } from "~/ui/theme";
@@ -47,6 +47,8 @@ interface Shown {
   from: string;
   to: string;
 }
+/** Let go of: it stands while what is staged on its day is what it was (`samePlace`). */
+type Going = Shown & { on: string };
 
 /**
  * Your lineup of a day. A row slides under a finger: over a row that would take him the two trade places at once, and
@@ -62,13 +64,13 @@ export function Roster({ model, desk, grid, day, width, word, right, scroller, o
   const inHand = useRef<typeof held>(null);
   const aim = useRef<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
-  const [going, setGoing] = useState<Shown | null>(null);
+  const [going, setGoing] = useState<Going | null>(null);
 
   const spots = useMemo(() => yourSpots(grid, day), [grid, day]);
   const active = starters(spots);
   const trades = useMemo(() => (held ? tradesOf(desk, grid, day, held.player) : null), [held, desk, grid, day]);
   const onto = over != null ? trades?.get(slots[over]!.key) : undefined;
-  const shown: Shown | null = onto ? { day, from: onto.from, to: onto.to } : going?.day === day ? going : null;
+  const shown: Shown | null = onto ? { day, from: onto.from, to: onto.to } : going?.day === day && going.on === samePlace(desk.choices.staged[day]) ? going : null;
   const [from, to] = [shown?.from, shown?.to];
   const drawn = useMemo(() => (from && to ? yourSpots(withTrade(grid, day, from, to), day) : spots), [from, to, grid, day, spots]);
 
@@ -120,8 +122,7 @@ export function Roster({ model, desk, grid, day, width, word, right, scroller, o
     slide.value = withTiming(0, { duration: 160 });
     up.value = withTiming(0, { duration: 200 });
     if (trade) {
-      const next = { day, from: trade.from, to: trade.to };
-      setGoing(next);
+      setGoing({ day, from: trade.from, to: trade.to, on: samePlace(desk.choices.staged[day]) });
       void impactAsync(ImpactFeedbackStyle.Light);
       void tray.press({ do: "move", day, moves: trade.place.target.moves }).finally(() => setGoing(null));
     } else {

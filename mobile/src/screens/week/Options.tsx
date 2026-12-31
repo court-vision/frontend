@@ -112,7 +112,7 @@ export function Options({ model, desk, grid, day, player, onClose, onMarket }: O
           <Who player={p} spot={spot} day={source.days[day]!.dow} today={day === source.todayIndex} />
         )
       }
-      foot={waits ? <SignInAgain then={waits} /> : streaming ? <MainButton wide busy={!lane.plan || deals.startingLane} onPress={start}>{deals.startingLane ? "Starting…" : "Start streaming"}</MainButton> : undefined}
+      foot={waits ? <SignInAgain open={player != null} then={waits} /> : streaming ? <MainButton wide busy={!lane.plan || deals.startingLane} onPress={start}>{deals.startingLane ? "Starting…" : "Start streaming"}</MainButton> : undefined}
     >
       {streaming ? (
         <LanePlan name={p.name} read={lane} error={deals.laneError} notify={notify} onNotify={setNotify} />

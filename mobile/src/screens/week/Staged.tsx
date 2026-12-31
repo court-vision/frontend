@@ -90,7 +90,7 @@ export function Staged({ model }: { model: WeekModel }) {
         head={<View accessible accessibilityRole="header"><T size={20} face="semi" lines={2} grows={1.2}>{last === "ask" ? ask?.title : last === "sign" ? "Sign in again to send" : "Ready to send"}</T></View>}
         foot={
           last === "sign" ? (
-            <SignInAgain then={() => send(true)} />
+            <SignInAgain open={view === "sign"} then={() => send(true)} />
           ) : last === "ask" ? (
             <Two left={<Btn large onPress={close}>Not now</Btn>} right={<MainButton wide busy={busy} danger={ask?.leaves} onPress={go}>{ask?.yes ?? ""}</MainButton>} />
           ) : blocked ? (

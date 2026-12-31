@@ -14,11 +14,10 @@ import type {
   MoveTarget as Target,
   SourceOpponent,
   SourcePlayer,
-  Staged,
   WeekDay,
   WeekMarketAsk,
 } from "@cv/core/types/week-desk";
-import { addOf, moveOnto, movesOf, openGrid, rowOf, spotsOf, weekRoster, withTrade, type Pick } from "@cv/core/lib/week-desk";
+import { addOf, moveOnto, movesOf, openGrid, rowOf, samePlace, spotsOf, weekRoster, withTrade, type Pick } from "@cv/core/lib/week-desk";
 import { nothingStaged, type DeskView } from "@cv/core/lib/week-desk-link";
 import type { WeekKind } from "@cv/core/lib/season-weeks";
 import { oneDayTarget } from "@cv/core/lib/market";
@@ -116,8 +115,6 @@ function dimeDetail(o: { teamId: number; team: string; period: number; kind: Wee
   const lineups = o.mode === "best" ? "lineups shown at their best" : "lineups as set on ESPN";
   return `the Week desk: team ${o.teamId} (${o.team}), week ${o.period}${KIND_WORD[o.kind]}, ${day}, ${VIEW_WORDS[o.view]} view, ${lineups}`;
 }
-
-const samePlace = (staged: Staged | undefined) => JSON.stringify(staged ?? {});
 
 export function WeekTerminal({
   data,
