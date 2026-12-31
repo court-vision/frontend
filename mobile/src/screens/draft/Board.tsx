@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { boardItems, catColumns, catSay, gamesOf, isMyTurn, positionsOf, valueSay, type BoardItem, type CatColumn } from "@cv/core/desks/draft/tables";
-import { shortName } from "@cv/core/desks/draft/format";
+import { listNames, type PrintedName } from "@cv/core/lib/names";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import type { DraftBoardMeta, DraftBoardRow, DraftSession } from "@cv/core/types/draft";
 import { Icon, T } from "~/ui/bits";
@@ -53,6 +53,7 @@ export function Board({ session, rows, meta, error, loading, onAgain, seam, slid
   // Everybody who is likely gone was asked for once, for this wait
   const [all, setAll] = useState<number | null>(null);
   const items = useMemo(() => boardItems(rows, session, { position, search, all: all != null && all === session.my_next_pick }), [rows, session, position, search, all]);
+  const names = useMemo(() => { const list = listNames(rows.map((r) => r.name)); return new Map(rows.map((r, i) => [r.player_id, list[i]!])); }, [rows]);
   const cats = useMemo(() => catColumns(meta), [meta]);
   const lay = useMemo(() => (cats.length ? layOut(width, catNums(cats, rows.map((r) => r.categories)), null, true) : layOut(width, POINTS, FPTS, false)), [cats, rows, width]);
 
@@ -120,7 +121,7 @@ export function Board({ session, rows, meta, error, loading, onAgain, seam, slid
               </View>
             );
           }
-          return <Row row={item.row} gone={item.gone} top={item.top} mine={mine} lay={lay} cats={cats} slide={slide} onPress={show} onDraft={onDraft && item.top ? take : null} busy={busy} />;
+          return <Row row={item.row} print={names.get(item.row.player_id)!} gone={item.gone} top={item.top} mine={mine} lay={lay} cats={cats} slide={slide} onPress={show} onDraft={onDraft && item.top ? take : null} busy={busy} />;
         }}
       />
       <Choose title="Position" open={picking} onClose={() => setPicking(false)} of={choices} value={position ?? ""} onPick={(p) => setPosition(p || null)} />
@@ -140,6 +141,7 @@ function More({ n, onPress }: { n: number; onPress: () => void }) {
 
 interface RowProps {
   row: DraftBoardRow;
+  print: PrintedName;
   gone: boolean;
   /** The one to draft now. */
   top: boolean;
@@ -166,7 +168,7 @@ const says = (r: DraftBoardRow, gone: boolean, cats: readonly CatColumn[]) =>
     ...(cats.length ? cats.map((col) => `${col.label} ${catSay(r.categories, col)}`) : [r.value != null && `${valueSay(r.value)} fantasy points`]),
   ].filter(Boolean).join(", ");
 
-const Row = memo(function Row({ row: r, gone, top, mine, lay, cats, slide, onPress, onDraft, busy }: RowProps) {
+const Row = memo(function Row({ row: r, print, gone, top, mine, lay, cats, slide, onPress, onDraft, busy }: RowProps) {
   const { page } = useGrounds();
   const { c } = useTheme();
   const bg = top ? mix(c.text, c.bg, 0.09) : page.bg;
@@ -175,7 +177,7 @@ const Row = memo(function Row({ row: r, gone, top, mine, lay, cats, slide, onPre
   const sub = [r.team, cats.length > 0 && rank, r.cap_blocked && "cap full"].filter(Boolean).join(" · ");
   const value = (n: Num): string => (n.key === "espn" ? dash(r.market_rank) : n.key === "cv" ? dash(r.cv_rank) : n.key === "gp" ? dash(gamesOf(r)) : n.key === "fpts" ? valueSay(r.value) : catSay(r.categories, cats.find((col) => col.key === n.key)!));
   const beside = lay.last != null;
-  const button = top && onDraft ? <Small busy={busy} onPress={() => onDraft(r)}>{`Draft ${shortName(r.name)}`}</Small> : null;
+  const button = top && onDraft ? <Small busy={busy} onPress={() => onDraft(r)}>{`Draft ${print.short}`}</Small> : null;
   // The button stands beside the row's press, not in it, so that a screen reader has both
   const [wide, setWide] = useState(0);
   const at = slide.at;
@@ -190,7 +192,7 @@ const Row = memo(function Row({ row: r, gone, top, mine, lay, cats, slide, onPre
           lead={slide.lead}
           fades={slide.fades}
           trail={button && beside ? makesRoom : undefined}
-          who={<Who lay={lay} slot={r.primary_position ?? "-"} id={r.player_id} name={r.name} sub={sub} ground={page} faint={faint} />}
+          who={<Who lay={lay} slot={r.primary_position ?? "-"} id={r.player_id} name={r.name} print={print} sub={sub} ground={page} faint={faint} />}
           num={(n) => <Value n={n} ground={page} faint={faint || (n.key === "fpts" && r.value == null)}>{value(n)}</Value>}
         />
       </Pressable>

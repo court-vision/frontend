@@ -72,3 +72,10 @@ export const roomsInOrder = (rooms: readonly DraftSession[]): DraftSession[] =>
     if (a.status !== b.status) return a.status === "active" ? -1 : b.status === "active" ? 1 : 0;
     return apiTime(b.updated_at ?? b.created_at) - apiTime(a.updated_at ?? a.created_at);
   });
+
+/** An ESPN draft counts as going on for so long after its last pick: some are left standing halfway. */
+const QUIET = 20 * 60_000;
+
+/** ESPN is drafting right now in one of these rooms: a mock waits for its owner, a draft doesn't. */
+export const draftingNow = (rooms: readonly DraftSession[], now: number): boolean =>
+  rooms.some((r) => r.kind === "live" && r.status === "active" && r.pick_count > 0 && now - apiTime(r.updated_at ?? r.created_at) < QUIET);

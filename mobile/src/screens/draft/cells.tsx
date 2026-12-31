@@ -2,9 +2,10 @@ import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { catSay, type CatColumn } from "@cv/core/desks/draft/tables";
-import { shortName } from "@cv/core/desks/draft/format";
+import type { PrintedName } from "@cv/core/lib/names";
 import type { DraftRosterEntry } from "@cv/core/types/draft";
 import { Bust, T } from "~/ui/bits";
+import { Name } from "~/ui/name";
 import { useGrounds, useTheme, type Ground } from "~/ui/theme";
 import { Slot } from "../week/Table";
 import type { Slide } from "./seam";
@@ -122,6 +123,8 @@ interface WhoProps {
   slot: string;
   id: number | null;
   name: string;
+  /** The same as his list prints it: two that would read alike are told apart. */
+  print: PrintedName;
   sub: string;
   ground: Ground;
   faint?: boolean;
@@ -130,25 +133,15 @@ interface WhoProps {
   soft?: boolean;
 }
 
-/** About how wide a letter is, for its font size: a little more than it is, so that what is said to fit does. */
-const letter = (ch: string) => (/[ijl.,' ]/.test(ch) ? 0.27 : /[frtI-]/.test(ch) ? 0.38 : /[mwMW]/.test(ch) ? 0.87 : /[A-Z]/.test(ch) ? 0.68 : 0.58);
-
-/** "C. Cunningham", and "Cunningham" where even a slightly smaller one has no room. */
-function nameIn(name: string, width: number, size: number): string {
-  const short = shortName(name);
-  const wide = [...short].reduce((sum, ch) => sum + letter(ch) * size - 0.3, 0);
-  return wide * 0.92 <= width ? short : short.replace(/^\S\. /, "");
-}
-
-/** A slot, a face, a name with a first initial, and a line under it. */
-export function Who({ lay, slot, id, name, sub, ground, faint, on, soft }: WhoProps) {
+/** A slot, a face, a name and a line under it. */
+export function Who({ lay, slot, id, name, print, sub, ground, faint, on, soft }: WhoProps) {
   return (
     <>
       <Slot width={lay.chip} soft={soft} on={on} ground={ground}>{slot}</Slot>
       <View style={{ width: lay.gap }} />
       {lay.face ? <View style={{ alignSelf: "flex-end", marginRight: lay.gap }}><Bust id={id} name={name} width={lay.face} height={ROW - 4} faded={faint} /></View> : null}
       <View style={{ width: lay.name, gap: 1, opacity: faint ? 0.5 : 1 }}>
-        <T size={lay.size} face="semi" lines={1} grows={1.05} fits={0.8} style={{ letterSpacing: -0.3, color: ground.ink }}>{nameIn(name, lay.name, lay.size)}</T>
+        <Name of={print} size={lay.size} face="semi" grows={1.05} style={{ letterSpacing: -0.3, color: ground.ink }} />
         <T size={11} lines={1} grows={1.05} fits={0.85} style={{ color: ground.ink2 }}>{sub}</T>
       </View>
     </>
