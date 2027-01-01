@@ -4,6 +4,7 @@ import { selectionAsync } from "expo-haptics";
 import { useTable, type AccountSource } from "@cv/core/desks/account/useTable";
 import { EARLY_MINUTES, alertMinutes, effectivePrefs } from "@cv/core/lib/account";
 import { T } from "~/ui/bits";
+import { Say } from "~/ui/page";
 import { useTheme } from "~/ui/theme";
 import { Tray } from "~/ui/tray";
 import { Heading } from "./Appearance";
@@ -13,7 +14,7 @@ import { Choice, Foot } from "./parts";
 /** How long before the first game the lineup is set or its alert goes: for every team, and for one that has its own. */
 export function EarlyScreen({ source }: { source: AccountSource }) {
   const { c } = useTheme();
-  const { base, columns, setEarly } = useTable(source);
+  const { base, columns, setEarly, status, message, retry } = useTable(source);
   const { may, ask, door } = useGate(source.demo);
   const [teamId, setTeamId] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
@@ -32,7 +33,13 @@ export function EarlyScreen({ source }: { source: AccountSource }) {
     else next.current = () => pick(id, minutes);
     setOpen(false);
   };
-  if (!base) return <View style={{ flex: 1, backgroundColor: c.bg }} />;
+  if (!base || status !== "ready") {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.bg }}>
+        {status === "error" ? <Say title="Your settings could not be read" say={message} door="Try again" onPress={retry} /> : <T size={15} ink="text2" style={{ padding: 16 }}>Reading…</T>}
+      </View>
+    );
+  }
   const all = alertMinutes(base);
   return (
     <>
