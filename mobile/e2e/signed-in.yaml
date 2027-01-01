@@ -149,8 +149,9 @@ appId: dev.jlkendrick.vision
 # What it did and knows is in the sidebar, by its handle and by a finger
 - tapOn: "Dime's day, memory and your chats.*"
 - extendedWaitUntil:
-    visible: "New chat"
+    visible: "How its moves went.*"
     timeout: 30000
+- waitForAnimationToEnd
 - takeScreenshot: 14h-dime-sidebar
 - tapOn: "How its moves went.*"
 - extendedWaitUntil:
