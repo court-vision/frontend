@@ -33,7 +33,13 @@ export function Moves({ model, onHeight }: { model: DimeModel; onHeight: (high: 
   }, [any]);
 
   const waits = busy || checking || tray.waiting != null;
-  const go = useLatestCallback(() => void tray.sendDays(ready));
+  const go = useLatestCallback(() => {
+    if (!waits) void tray.sendDays(ready);
+  });
+  /** Changes what is staged, from the list. On its way down after a slide in it, the list changes nothing any more. */
+  const change = (how: () => void) => () => {
+    if (!busy) how();
+  };
   /** The next thing in the way of sending, or the send itself. */
   const send = useLatestCallback((): boolean => {
     if (waits || blocked || !ready.length) return false;
@@ -74,7 +80,7 @@ export function Moves({ model, onHeight }: { model: DimeModel; onHeight: (high: 
         head={
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
             <View accessible accessibilityRole="header" style={{ flexShrink: 1 }}><T size={20} face="semi" lines={2} grows={1.2}>Ready to send</T></View>
-            <Pressable accessibilityRole="button" onPress={() => { setOpen(false); tray.discardAll(); }} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+            <Pressable accessibilityRole="button" onPress={change(() => { setOpen(false); tray.discardAll(); })} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
               <T size={15} face="semi" ink="text2" lines={1} grows={1.15}>Undo all</T>
             </Pressable>
           </View>
@@ -96,11 +102,11 @@ export function Moves({ model, onHeight }: { model: DimeModel; onHeight: (high: 
                     {offer.when}
                   </T>
                 </View>
-                <Pressable accessibilityRole="button" accessibilityLabel={`Take out ${offer.title}`} onPress={() => tray.unstage(x.chip.proposal_id)} style={({ pressed }) => ({ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Take out ${offer.title}`} onPress={change(() => tray.unstage(x.chip.proposal_id))} style={({ pressed }) => ({ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
                   <Icon name="xmark" size={15} />
                 </Pressable>
               </View>
-              {start ? <StartBox of={start} onChange={(on) => tray.setStart(x.chip.day, on)} /> : null}
+              {start ? <StartBox of={start} onChange={(on) => change(() => tray.setStart(x.chip.day, on))()} /> : null}
               {wrong ? <T size={14} ink="down" style={{ paddingHorizontal: 16, paddingBottom: 10, lineHeight: 20 }}>{wrong}</T> : null}
             </View>
           );

@@ -8,39 +8,37 @@ import { View } from "react-native";
 export type Sign = (then: () => void, not?: () => void) => void;
 
 export function useSign(mayMove: boolean): { sign: Sign; tray: ReactNode } {
-  const [then, setThen] = useState<{ go: () => void; not?: () => void } | null>(null);
+  // What was asked for, done once: its button can be pressed again while the sheet goes down
+  const asked = useRef<{ go: () => void; not?: () => void } | null>(null);
   const [open, setOpen] = useState(false);
   const sign = useCallback<Sign>(
     (go, not) => {
       if (mayMove) return go();
-      setThen({ go, not });
+      asked.current = { go, not };
       setOpen(true);
     },
     [mayMove]
   );
+  const shut = useCallback((how: "go" | "not") => {
+    const was = asked.current;
+    asked.current = null;
+    setOpen(false);
+    was?.[how]?.();
+  }, []);
   const tray = useMemo(
     () => (
       <Tray
         open={open}
-        onClose={() => {
-          setOpen(false);
-          then?.not?.();
-        }}
+        onClose={() => shut("not")}
         label="Sign in again"
         head={<T size={17} face="semi">Sign in again</T>}
       >
         <View style={{ padding: 16 }}>
-          <SignInAgain
-            open={open}
-            then={() => {
-              setOpen(false);
-              then?.go();
-            }}
-          />
+          <SignInAgain open={open} then={() => shut("go")} />
         </View>
       </Tray>
     ),
-    [open, then]
+    [open, shut]
   );
   return { sign, tray };
 }

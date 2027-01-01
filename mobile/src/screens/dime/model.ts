@@ -150,8 +150,23 @@ export function useDime(seen: boolean, demo: boolean): DimeModel {
   // A chat is about its own team, a page about the one that is picked
   const about = (page === "chat" ? teams.find((t) => t.id === (conversation ?? chats.find((x) => x.id === chat))?.team_id) : null) ?? team;
   // One tray for the team on the screen, whichever chat a move of its was offered in
-  const tray = useChipTray(chat, about?.id ?? null);
-  const { patches, stagedIds, busy, stage, unstage, applying, apply, dismiss } = tray;
+  const owner = about?.id ?? null;
+  const [held, setHeld] = useState(owner);
+  const tray = useChipTray(chat, held);
+  const { staged, patches, stagedIds, busy, stage, unstage, applying, apply, dismiss } = tray;
+  // What is being sent keeps its tray until the answer is in, also where a chat about another team was opened meanwhile.
+  // That tray goes then, and with it the place where a refusal stands, so it is said here
+  const sending = useRef(false);
+  useEffect(() => {
+    if (busy || owner === held) {
+      sending.current = busy;
+      return;
+    }
+    const refused = sending.current ? staged.find((x) => x.error) : null;
+    sending.current = false;
+    if (refused) toast.error(`Not sent: ${refused.chip.summary}`, { description: refused.error });
+    setHeld(owner);
+  }, [busy, owner, held, staged]);
   const { sign, tray: sheet } = useSign(mayMove);
   const acts = useMemo<ChatActs>(
     () => ({ demo, now, openChat, sign, tray: { patches, stagedIds, busy, stage, unstage, applying, apply, dismiss } }),

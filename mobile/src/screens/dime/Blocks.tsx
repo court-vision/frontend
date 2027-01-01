@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { router, type Href } from "expo-router";
-import { ACCOUNT_DESK, AI_DESK, HOME_DESK, SCOUT_DESK, WEEK_DESK } from "@cv/core/desks/desk/routes";
+import { ACCOUNT_DESK, AI_DESK, DRAFT_DESK, HOME_DESK, SCOUT_DESK, WEEK_DESK } from "@cv/core/desks/desk/routes";
 import { APP_PATH, ASK_SPEND } from "@cv/core/desks/dime/say";
 import { aiMessage, useAiAsksQuery, useCancelAiAsk } from "@cv/core/hooks/useAi";
 import { actionLine } from "@cv/core/lib/ai-autonomy";
@@ -16,7 +16,13 @@ import type { Sign } from "./Sign";
 
 /** The desks the app has itself; every other opens on the website. */
 const HERE = [HOME_DESK, WEEK_DESK, SCOUT_DESK, AI_DESK, ACCOUNT_DESK];
-const openPath = (path: string) => (HERE.some((d) => path === d || path.startsWith(`${d}?`)) ? router.navigate(path as Href) : openOnSite(path));
+/** The drafts stand under Home here; a room has the website's own address. */
+const LOBBY = `${HOME_DESK}/draft`;
+const openPath = (at: string) => {
+  const path = at === DRAFT_DESK ? LOBBY : at;
+  const here = path === LOBBY || /^\/draft\/\d+(\/recap)?$/.test(path) || HERE.some((d) => path === d || path.startsWith(`${d}?`));
+  return here ? router.navigate(path as Href) : openOnSite(path);
+};
 
 const box = { gap: 6, paddingHorizontal: 16, paddingVertical: 11 } as const;
 
