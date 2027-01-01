@@ -138,7 +138,7 @@ function EmptyWall({ size, rounds, mine, width, onSeat }: { size: number; rounds
             {row.map((n, i) => {
               const own = i + 1 === mine;
               return (
-                <Pressable key={n} testID={`seat-${r + 1}-${i + 1}`} onPress={() => onSeat(i + 1)} style={({ pressed }) => ({ width: width / size, height: ROUND, alignItems: "center", justifyContent: "center", borderTopWidth: 1, borderColor: own ? you.line : page.line, backgroundColor: own ? you.bg : pressed ? c.surface2 : page.bg })}>
+                <Pressable key={n} onPress={() => onSeat(i + 1)} style={({ pressed }) => ({ width: width / size, height: ROUND, alignItems: "center", justifyContent: "center", borderTopWidth: 1, borderColor: own ? you.line : page.line, backgroundColor: own ? you.bg : pressed ? c.surface2 : page.bg })}>
                   <T size={size > 12 ? 11 : 12} face={own ? "monoSemi" : "mono"} lines={1} grows={1} style={{ color: own ? you.ink : page.ink2, letterSpacing: -0.4, opacity: own ? 1 : 0.75 }}>{String(n)}</T>
                 </Pressable>
               );

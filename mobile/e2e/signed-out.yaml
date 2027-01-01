@@ -119,9 +119,12 @@ appId: dev.jlkendrick.vision
     visible:
       id: "to-draft"
     timeout: 30000
-- scrollUntilVisible:
-    element: "These are sample teams."
-    direction: UP
+# Home is still scrolled down a little: its first row is under the title then, where the phone finds it and a finger doesn't
+- swipe:
+    start: 50%, 40%
+    end: 50%, 65%
+    duration: 400
+- waitForAnimationToEnd
 - tapOn: "Sign in"
 - extendedWaitUntil:
     visible: "Look around with sample teams"

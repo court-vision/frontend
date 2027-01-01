@@ -85,7 +85,7 @@ export function isDeskDemo(pathname: string, search: URLSearchParams): boolean {
  */
 export function deskHref(href: string, demo: boolean | SportKey | null | undefined): string {
   if (!demo) return href;
-  return demo === true || demo === "nba" ? `${href}?demo` : `${href}?demo=${demo}`;
+  return `${href}${href.includes("?") ? "&" : "?"}demo${demo === true || demo === "nba" ? "" : `=${demo}`}`;
 }
 
 /**
