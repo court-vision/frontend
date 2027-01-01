@@ -106,6 +106,28 @@ describe("a pick is worked out from what is stored when it is saved", () => {
     expect(phone.queryClient.getQueryData<NotificationPreference>(key)?.alert_minutes_before).toBe(90);
   });
 
+  test("one that was asked before another team's save doesn't land over it", async () => {
+    const page = screen({ dime: true });
+    const key = aiKeys.checkins("me");
+    const real = globalThis.fetch;
+    let arrive = () => {};
+    const held = new Promise<void>((done) => (arrive = done));
+    // What the second team's save read, on its way for longer than the first team's whole save
+    globalThis.fetch = (async (...asked: Parameters<typeof fetch>) => {
+      const answer = await real(...asked);
+      await held;
+      return answer;
+    }) as typeof fetch;
+    const second = page.changeTeam(2, () => null);
+    await new Promise((done) => setTimeout(done, 5));
+    globalThis.fetch = real;
+    const saved = { teams: [], checkins: [] };
+    page.queryClient.setQueryData(key, saved);
+    arrive();
+    await second;
+    expect([page.queryClient.getQueryData<object>(key), page.queryClient.getQueryState(key)?.isInvalidated]).toEqual([saved, true]);
+  });
+
   test("what comes back after its person signed out is not left for the next one", async () => {
     let token: string | null = "key";
     const phone = screen({ dime: true, getToken: async () => token });
