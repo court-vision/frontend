@@ -48,11 +48,11 @@ const YAHOO_CAPS: Capabilities = {
   write_scope: false,
 };
 
-/** What a football team can do here for now: be read. */
-const FOOTBALL_CAPS: Capabilities = { ...ESPN_CAPS, draft_import: false, draft_sync: false, lineup_write: false, transactions: false, daily_lineups: false };
+/** What a team of a sport that is new here can do for now: be read. */
+const READ_CAPS: Capabilities = { ...ESPN_CAPS, draft_import: false, draft_sync: false, lineup_write: false, transactions: false, daily_lineups: false };
 
 /** What an ESPN team of each sport can do in the demo. */
-export const DEMO_CAPS: Record<SportKey, Capabilities> = { nba: ESPN_CAPS, nfl: FOOTBALL_CAPS };
+export const DEMO_CAPS: Record<SportKey, Capabilities> = { nba: ESPN_CAPS, nfl: READ_CAPS, mlb: READ_CAPS };
 
 const POINT_WEIGHTS = { pts: 1, reb: 1, ast: 2, stl: 4, blk: 4, tov: -2, fg3m: 1, fgm: 2, fga: -1, ftm: 1, fta: -1 };
 
@@ -99,6 +99,12 @@ export const DEMO_LEAGUES: Record<SportKey, LeagueSummary> = {
     season: 2026,
     point_weights: { pass_yds: 0.04, pass_td: 4, pass_int: -2, rush_yds: 0.1, rush_td: 6, rec: 1, rec_yds: 0.1, rec_td: 6, fum_lost: -2 },
   },
+  mlb: {
+    ...SUNDAY_RUN,
+    sport: "mlb",
+    season: 2026,
+    point_weights: { tb: 1, r: 1, rbi: 1, bb: 1, so: -1, sb: 1, outs: 1, k: 1, p_h: -1, p_bb: -1, er: -2, w: 2, l: -2, sv: 5, hld: 2 },
+  },
 };
 
 const ROSTERS: Record<SportKey, Pick<LeagueDetail, "roster_slots" | "position_limits" | "matchup_periods" | "unsupported">> = {
@@ -112,6 +118,12 @@ const ROSTERS: Record<SportKey, Pick<LeagueDetail, "roster_slots" | "position_li
     roster_slots: { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, "D/ST": 1, K: 1, BE: 7, IR: 1 },
     position_limits: {},
     matchup_periods: { period_count: 14, period_length: 1, start_week: 1, end_week: 14, playoff_start_week: 15, playoff_team_count: 4, playoff_period_length: 1 },
+    unsupported: [],
+  },
+  mlb: {
+    roster_slots: { C: 1, "1B": 1, "2B": 1, "3B": 1, SS: 1, OF: 3, UTIL: 1, P: 7, BE: 3, IR: 3 },
+    position_limits: {},
+    matchup_periods: { period_count: 22, period_length: 1, start_week: 1, end_week: 22, playoff_start_week: 23, playoff_team_count: 4, playoff_period_length: 1 },
     unsupported: [],
   },
 };

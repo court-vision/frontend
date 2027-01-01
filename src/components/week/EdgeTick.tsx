@@ -3,7 +3,9 @@
 import { useId, useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import type { CategoryColumn, CategoryFinish, MatchupCategory, Race, RacePoint, WeekDay } from "@cv/core/types/week-desk";
+import { useSport } from "@cv/core/desks/desk/useSport";
 import { marginText } from "@cv/core/desks/week/format";
+import { barLabel } from "@cv/core/desks/week/say";
 import { TickBox, useReducedMotion, useTickHover, type TickOpen } from "./TickBox";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
@@ -311,8 +313,10 @@ function LineScore({ race }: { race: Race }) {
 
 /** Who led each category at the end of each day (and now), the day's standing, and both sides' totals as the week is projected to end. */
 function CategoryTable({ categories, finish, columns, days }: { categories: MatchupCategory[]; finish: CategoryFinish | null; columns: CategoryColumn[]; days: WeekDay[] }) {
+  const sport = useSport();
   if (!columns.length && !finish) return <div className={s.todayEmpty}>No day has finished yet: the first standing lands the morning after opening night&apos;s games.</div>;
-  const fmtVal = (c: MatchupCategory, v: number | null) => (v == null ? "—" : c.isRate ? v.toFixed(3).replace(/^0/, "") : String(Math.round(v * 10) / 10));
+  const fmtVal = (c: MatchupCategory, v: number | null) =>
+    v == null ? "—" : sport.figures?.[c.key]?.text(v) ?? (c.isRate ? v.toFixed(3).replace(/^0/, "") : String(Math.round(v * 10) / 10));
   const ends = new Map(finish?.categories.map((c) => [c.key, c]));
   const aheadIn = (c: MatchupCategory) => {
     const end = ends.get(c.key);
@@ -340,7 +344,7 @@ function CategoryTable({ categories, finish, columns, days }: { categories: Matc
       {categories.map((cat) => (
         <div key={cat.key} role="row" className={s.raceRow}>
           <span role="rowheader" className={dk.label}>
-            {cat.label}
+            {barLabel(cat, sport)}
           </span>
           {columns.map((c) => {
             const cell = c.cells[cat.key];

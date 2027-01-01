@@ -58,6 +58,19 @@ const KICKOFFS: Array<[string, string, string, string]> = [
   ["CIN", "WSH", "2026-11-23", "20:15"],
 ];
 
+/** The baseball night's: [away, home, first pitch ET, on?]. */
+const BALLGAMES: Array<[string, string, string, boolean]> = [
+  ["PIT", "NYY", "19:05", true],
+  ["BAL", "BOS", "19:10", true],
+  ["SD", "ATL", "19:15", true],
+  ["NYM", "MIL", "19:40", true],
+  ["SF", "KC", "20:10", false],
+  ["WSH", "COL", "20:40", false],
+  ["ATH", "ARI", "21:40", false],
+  ["CIN", "SEA", "21:40", false],
+  ["STL", "LAD", "22:10", false],
+];
+
 interface DemoGame {
   tip: string;
   on: boolean;
@@ -208,6 +221,37 @@ const NFL_ID: Record<string, number> = {
   "Zay Flowers": 4429615,
 };
 
+/** And the baseball players'. */
+const MLB_ID: Record<string, number> = {
+  "Aroldis Chapman": 30442,
+  "Ben Rice": 5016968,
+  "Bobby Witt Jr.": 42403,
+  "Bryce Harper": 30951,
+  "Cade Smith": 4987924,
+  "Cameron Schlittler": 5134581,
+  "Corbin Carroll": 42404,
+  "David Bednar": 38303,
+  "Elly De La Cruz": 4917694,
+  "Fernando Tatis Jr.": 35983,
+  "Jacob Misiorowski": 5080761,
+  "Jake Bauers": 35013,
+  "James Wood": 4918256,
+  "Juan Soto": 36969,
+  "Junior Caminero": 4905921,
+  "Ketel Marte": 32512,
+  "Logan Gilbert": 41221,
+  "Mason Miller": 4730225,
+  "Matt Olson": 32767,
+  "Paul Skenes": 4719507,
+  "Pete Alonso": 37498,
+  "Raisel Iglesias": 33618,
+  "Randy Arozarena": 36488,
+  "Shohei Ohtani": 39832,
+  "Sonny Gray": 32082,
+  "Tarik Skubal": 42409,
+  "William Contreras": 39895,
+};
+
 /** What the demo's teams of a sport play in: their games, their seats, and who a name is. */
 interface League {
   sport: SportKey;
@@ -240,6 +284,15 @@ const LEAGUES: Record<SportKey, League> = {
     seats: [0, 2, 2, 4, 4, 6, 23, 16, 17],
     idOf: (name) => NFL_ID[name],
     photoOf: (name) => NFL_ID[name],
+  },
+  mlb: {
+    sport: "mlb",
+    day: HOME_DEMO_DATE,
+    matchup: { period: 5, start: "2026-11-16", end: "2026-11-22" },
+    games: byTeam(BALLGAMES.map(([away, home, tip, on]) => ({ away, home, tip, on, date: null }))),
+    seats: [0, 1, 2, 3, 4, 5, 5, 5, 12, 13, 13, 13, 13, 13, 13, 13],
+    idOf: (name) => MLB_ID[name],
+    photoOf: (name) => MLB_ID[name],
   },
 };
 
@@ -373,7 +426,7 @@ function weekOf(past: Array<[number, number]>, today: [number, number], ahead: A
 // ---- today's moves, in the shapes the server sends them
 
 const slotIds = (key: SportKey): Record<string, number> => Object.fromEntries(SPORT_TABLES[key].slots.map((s) => [s.name, s.id]));
-const SLOT_ID: Record<SportKey, Record<string, number>> = { nba: slotIds("nba"), nfl: slotIds("nfl") };
+const SLOT_ID: Record<SportKey, Record<string, number>> = { nba: slotIds("nba"), nfl: slotIds("nfl"), mlb: slotIds("mlb") };
 
 const playerOf = (p: P, slot: string | null, avg: number, league: League = LEAGUES.nba): DailyActionPlayer => ({
   player_id: league.idOf(p[0]),
@@ -556,8 +609,26 @@ const FLEX_SWAP = action({
   game_date: "2026-11-22",
 });
 
+const BASES: Side = {
+  starters: [
+    ["Ben Rice", "NYY", 3], ["Matt Olson", "ATL", 1], ["Ketel Marte", "ARI"], ["Junior Caminero", "TB"], ["Bobby Witt Jr.", "KC"],
+    ["Juan Soto", "NYM", 2], ["Corbin Carroll", "ARI"], ["James Wood", "WSH"], ["Shohei Ohtani", "LAD"],
+    ["Paul Skenes", "PIT", 9], ["Logan Gilbert", "SEA"], ["Aroldis Chapman", "BOS"], ["Mason Miller", "SD"], ["Tarik Skubal", "DET"], ["Cade Smith", "CLE"], ["Jacob Misiorowski", "MIL", 6],
+  ],
+  bench: [["Bryce Harper", "PHI"]],
+};
+const TRACK: Side = {
+  starters: [
+    ["William Contreras", "MIL", 1], ["Pete Alonso", "BAL", 4], null, null, ["Elly De La Cruz", "CIN"],
+    ["Randy Arozarena", "SEA"], ["Fernando Tatis Jr.", "SD", 0], null, null,
+    ["Cameron Schlittler", "NYY", 5], ["Sonny Gray", "BOS", 3], ["David Bednar", "NYY"], ["Raisel Iglesias", "ATL"],
+  ],
+  bench: [["Jake Bauers", "MIL", 0]],
+};
+
 const SIDES: Record<number, { mine: Side; theirs: Side }> = {
   [DEMO_TEAMS.nfl.id]: { mine: LONG, theirs: BLITZ },
+  [DEMO_TEAMS.mlb.id]: { mine: BASES, theirs: TRACK },
   25: { mine: BEASTS, theirs: SPLASH },
   21: { mine: { starters: pick([0, 1, 16, 18, 4, 6, 7, 30, 31, 34]), bench: [POOL[26], POOL[33], HARRIS] }, theirs: { starters: pick([2, 3, 15, 19, 20, 8, 9, 32, 33, 30]), bench: [POOL[10], POOL[27]] } },
   23: { mine: { starters: pick([17, 3, 15, 5, 20, 8, 39, 11, 12, 13]), bench: [POOL[22], POOL[31]] }, theirs: { starters: pick([0, 36, 16, 7, 21, 9, 25, 28, 14, 34]), bench: [POOL[29], POOL[32]] } },
@@ -673,7 +744,7 @@ const TEAMS: TeamOverview[] = [
   }),
 ];
 
-/** The team of each sport the demo shows among the basketball ones (`/home?demo=nfl`). */
+/** The team of each sport the demo shows among the basketball ones (`/home?demo=mlb`). */
 const GUESTS: Partial<Record<SportKey, TeamOverview>> = {
   nfl: team({
     plays: LEAGUES.nfl,
@@ -681,6 +752,14 @@ const GUESTS: Partial<Record<SportKey, TeamOverview>> = {
     score: [0, 0], proj: [131.4, 126.2], win: 0.56, season: [7, 3, 2, 12, 0.93],
     week: [{ date: LEAGUES.nfl.day, kind: "today", your_points: 0, opponent_points: 0, your_games: 8, opponent_games: 8, estimated: false }],
     items: [item("needs_you", FLEX_SWAP, "13:00", null, "2026-11-22")],
+    next: null,
+  }),
+  mlb: team({
+    plays: LEAGUES.mlb,
+    id: DEMO_TEAMS.mlb.id, name: DEMO_TEAMS.mlb.name, league: "Bleacher League · 10 teams", state: "set", opp: "Warning Track",
+    score: [124, 111], proj: [251.3, 240.8], win: 0.57, season: [9, 6, 3, 10, 0.74],
+    week: weekOf([[38, 31], [22, 35], [43, 32]], [21, 13], [[12, 11], [13, 12], [14, 12]]),
+    items: [],
     next: null,
   }),
 };

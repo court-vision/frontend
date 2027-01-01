@@ -1,12 +1,14 @@
 /** What the Week desk says in words, which the website and the app both print. */
 import { describe, expect, test } from "bun:test";
 import { emptySay, gainSign } from "@cv/core/desks/week/market";
-import { barShare, barText, daySide, gameNote, laneSummary, playingText, scorerFacts, spotsNote, tonightOf, type GameTime } from "@cv/core/desks/week/say";
+import { barLabel, barShare, barText, daySide, gameNote, laneSummary, playingText, scorerFacts, spotsNote, tonightOf, type GameTime } from "@cv/core/desks/week/say";
 import { weekOpp, type WeekChoice } from "@cv/core/lib/season-weeks";
+import { SPORTS } from "@cv/core/lib/sports";
 import type { StreamLane } from "@cv/core/types/stream-lane";
 import type { DuelDay, Fighter, GridCell, StatBar, WeekGrid, WeekScorer } from "@cv/core/types/week-desk";
 
 const cell = (state: GridCell["state"], more: Partial<GridCell> = {}) => ({ state, counts: true, value: 0, note: null, date: null, opp: null, line: null, ...more }) as GridCell;
+const { nba, mlb } = SPORTS;
 const time: GameTime = (hhmm, date) => `${hhmm} on ${date}`;
 
 describe("a day's lineup", () => {
@@ -65,7 +67,14 @@ describe("a matchup", () => {
     expect(scorerFacts({ games: 0, benchGames: 0 } as WeekScorer)).toBe("no games");
     const bar = { you: 3, opp: 9, lowerIsBetter: false, isRate: false, headline: false } as StatBar;
     expect([barShare(bar), barShare({ ...bar, lowerIsBetter: true }), barShare({ ...bar, you: 0, opp: 0 })]).toEqual([0.25, 0.75, 0.5]);
-    expect([barText({ ...bar, isRate: true }, 0.4815), barText(bar, 31), barText({ ...bar, headline: true }, 1040)]).toEqual([".481", "31", "1,040.0"]);
+    expect([barText({ ...bar, isRate: true, you: 0.4815 }, "you", nba), barText(bar, "opp", nba), barText({ ...bar, headline: true, you: 1040 }, "you", nba)]).toEqual([".481", "9", "1,040.0"]);
+  });
+
+  test("a bar is written as the sport writes the stat, with a dash and no leader for a side without one", () => {
+    const era = { key: "era", label: "ERA", you: 3.6, opp: 0, lowerIsBetter: true, isRate: true, headline: false, without: { you: false, opp: true } } as StatBar;
+    expect([barText(era, "you", mlb), barText(era, "opp", mlb), barShare(era), barShare({ ...era, without: null })]).toEqual(["3.60", "—", 0.5, 0]);
+    const outs = { ...era, key: "outs", label: "OUTS", isRate: false, you: 20 } as StatBar;
+    expect([barLabel(outs, mlb), barText(outs, "you", mlb), barLabel(era, mlb), barLabel({ ...outs, key: "reb", label: "REB" }, nba)]).toEqual(["IP", "6.2", "ERA", "REB"]);
   });
 });
 

@@ -22,7 +22,7 @@ import { peaksOf } from "@cv/core/lib/week-grid";
 import type { BreakoutCandidateResp } from "@cv/core/types/breakout";
 import type { StreamLane } from "@cv/core/types/stream-lane";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
-import type { CategoryFinish, DeskView, DuelDay, GridCell, MarketRow, MatchupCategory, StatBar, StatLine, WeekSummary } from "@cv/core/types/week-desk";
+import type { CategoryFinish, DeskView, DuelDay, GridCell, MarketRow, MatchupCategory, Race, StatBar, StatLine, WeekSummary } from "@cv/core/types/week-desk";
 
 const line = (over: Partial<StatLine> = {}) =>
   ({ min: 34, pts: 28, reb: 11, ast: 4, stl: 1, blk: 4, tov: 2, fgm: 10, fga: 19, ftm: 6, fta: 7, fg3m: 2, fg3a: 5, ...over }) as StatLine;
@@ -57,6 +57,14 @@ describe("the week's score", () => {
     expect(scoreNow({ categories: null, now: { you: 440.5, opp: 398 } })).toBeNull();
     expect(scoreAtEnd({ categories, finish: null })).toBeNull();
     expect(scoreNow({ categories, now: { you: 0, opp: 0 } })?.tied).toBe(0);
+  });
+
+  test("nor is one that a side has no number in, an ERA before the first out", () => {
+    const cells = { pts: { you: 12, opp: 9, leader: "you" }, fg_pct: { you: 0.5, opp: 0.5, leader: "tie" }, tov: { you: null, opp: 3, leader: null } };
+    const race = { columns: [{ kind: "now", cells }] } as unknown as Race;
+    expect(scoreNow({ categories, now: { you: 1, opp: 0 } }, race)).toEqual({ you: 1, opp: 0, tied: 1 });
+    const bar = (leader: StatBar["leader"], without?: StatBar["without"]) => ({ leader, without }) as StatBar;
+    expect(scoreOf([bar("you"), bar(null), bar(null, { you: true, opp: false })])).toEqual({ you: 1, opp: 0, tied: 1 });
   });
 
   test("a day's comes from its bars, without the one of the whole score", () => {

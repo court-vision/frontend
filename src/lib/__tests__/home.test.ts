@@ -556,3 +556,12 @@ describe("a football team among them", () => {
     expect(at("Bijan Robinson")).toMatchObject({ mark: "idle", tipEt: null });
   });
 });
+
+test("a baseball team among them: a seat for each of its 16 spots, and nobody's until baseball is open", () => {
+  const both = homeDemo("mlb");
+  const baseball = both.teams.find((t) => t.sport === "mlb")!;
+  expect(baseball.tonight!.seats).toHaveLength(16);
+  expect(baseball.week!.reduce((sum, d) => sum + (d.your_points ?? 0), 0)).toBe(baseball.matchup!.your_score!);
+  expect(demoLiveMatchup(baseball.team_id)!.sport).toBe("mlb");
+  expect(ofOpenSports(both)).toEqual(HOME_DEMO);
+});

@@ -5,19 +5,19 @@
  * counts for: `packages/core/src/lib/generated/sports.ts`), and what only a screen needs (`Look`: its words, how a
  * box score reads, where faces and logos come from, which desks do it yet). A component never names a
  * sport. It asks `useSport()` (packages/core/src/desks/desk/useSport.tsx), and a new sport is one more file
- * beside `nba.ts` and `nfl.ts`.
+ * beside `nba.ts`, `nfl.ts` and `mlb.ts`.
  */
 import { SPORT_TABLES, type SportTable } from "@cv/core/lib/generated/sports";
 import { addDays } from "@cv/core/lib/calendar-day";
 import { statLabel } from "@cv/core/lib/category-format";
-import type { StatLine } from "@cv/core/types/week-desk";
+import type { MatchupCategory, StatLine } from "@cv/core/types/week-desk";
 
 /**
  * The sports the app can draw. The server may know one more (`SportTable["key"]`), because its facts and prices
  * are built before its screens. Until it is added here the app reads it as a sport it has never heard of, which is
  * on no screen (`isOpen`). Once it is, the compiler lists what it still needs: a look, and a team for the demo.
  */
-export type SportKey = "nba" | "nfl";
+export type SportKey = "nba" | "nfl" | "mlb";
 
 /** The words a desk says of the lineup day under way and of a game starting. */
 export interface SportWords {
@@ -34,6 +34,8 @@ export interface SportWords {
   starts: string;
   started: string;
   toStart: string;
+  /** The games of players in lineup spots, which each side has so many of left: "Starts", but for baseball, where a start is a pitcher's. */
+  spots: string;
   /** The Week desk's first view: every lineup day, spot by spot. The second part is left out where there is little room. */
   lineups: readonly [string, string];
   /** The lineup day on screen, and the whole matchup: what a switch between the two says, and Autoslot's buttons. */
@@ -48,8 +50,13 @@ export interface StatColumn {
   get: (line: StatLine) => string;
   /** It says the whole line in words, not one stat of it: read from the left, and nothing to total. */
   words?: boolean;
-  /** The category a league may score by this column, and its number there; null with nothing to work it out from. */
-  category?: { key: string; of: (line: StatLine) => number | null };
+  /** Its part of the room where the columns share it, 1 when left out: "0.4-2.3" takes more than a count does. */
+  share?: number;
+  /**
+   * The category a league may score by this column, and its number there; null with nothing to work it out from.
+   * `text`: how the number is written, where it isn't as a count or a share.
+   */
+  category?: { key: string; of: (line: StatLine) => number | null; text?: (n: number) => string };
 }
 
 /** A column of the app's table, on a phone 390 wide. `under` shares the column, on a second line. */
@@ -60,6 +67,7 @@ export interface PhoneColumn extends StatColumn {
 /**
  * How a player's line is laid out. A sport whose players all share the same stats has a column for
  * each. One whose positions don't (a quarterback, a kicker, a defense) has a single one, in words.
+ * Baseball's is in words too, and its two kinds of player have columns where a table is one kind's (`PlayerKind`).
  */
 export interface BoxScore {
   /** The lineup grid's columns, and the matchup table's, read outward from the middle. */
@@ -71,6 +79,29 @@ export interface BoxScore {
   brief: (line: StatLine) => string | null;
   /** The line where there is room for one number, in a category league, which has no points to show. None in a sport without such leagues. */
   short?: { label: string; get: (line: StatLine) => string };
+}
+
+/**
+ * One of the kinds a sport's players come in, each with a box score of its own: a hitter, a pitcher. A lineup's
+ * slots are for one kind or the other (`Sport.kindOf`), so the rows of a kind share its columns.
+ */
+export interface PlayerKind {
+  /** As the server's table of sports names it: "pitcher". */
+  key: string;
+  /** Over his kind's rows: "Pitchers". */
+  label: string;
+  /** His columns in a points league (null), or those a league that scores these categories has. */
+  columns: (categories: readonly MatchupCategory[] | null) => readonly StatColumn[];
+  /** Whether a line holds what his kind does: both kinds' may, for a pitcher who hits. */
+  did: (line: StatLine) => boolean;
+  /** `BoxScore.short` of what his kind does: a pitcher's innings, whatever he hit. */
+  short: (line: StatLine) => string;
+}
+
+/** A stat with a name or a way of writing its number of its own: 20 outs are "6.2" innings. */
+export interface Figure {
+  label?: string;
+  text: (n: number) => string;
 }
 
 /** What the app does for the sport yet. A desk that doesn't do it says so instead of guessing. */
@@ -104,6 +135,10 @@ export type Ground = "dark" | "light";
 export interface Look {
   words: SportWords;
   box: BoxScore;
+  /** The kinds of player, in the order a lineup has them. None where they all share `box`. */
+  kinds?: readonly PlayerKind[];
+  /** The stats that aren't written as a count or as a share ("31", ".482"), by key. */
+  figures?: Readonly<Record<string, Figure>>;
   /** A lineup day by name, where it stands alone: "Tue 11/10". */
   dayName: (day: { dow: string; date: string }) => string;
   /** A lineup day in a row of them: "TUE 10". */
@@ -133,6 +168,10 @@ export interface Sport extends Look {
   slotName: (id: number) => string;
   /** A slot whose player counts. */
   isActiveSlot: (id: number) => boolean;
+  /** The kind of player a slot is for, by its name ("SP"); null where all share a box score, and for the bench. */
+  kindOf: (slot: string) => PlayerKind | null;
+  /** `box` in a row of one kind, where the line in short says what his kind does. */
+  boxOf: (kind: PlayerKind | null) => BoxScore;
   /** A position a player is listed at, not a slot several share ("PG", never "UT"). */
   isPosition: (name: string) => boolean;
   /** A stat as a league's settings name it: "REC YDS". */
@@ -145,6 +184,9 @@ export function sportFrom(key: SportKey, look: Look): Sport {
   const only = (kind: "bench" | "ir") => table.slots.find((s) => s.kind === kind)!.id;
   const positions = new Set(table.positions);
   const stats = new Map(table.stats.map((s) => [s.key, s.label]));
+  const { box } = look;
+  const boxes = new Map(look.kinds?.map((kind) => [kind, { ...box, short: box.short && { ...box.short, get: kind.short } }]));
+  const kinds = new Map(table.slots.map((s) => [s.name, look.kinds?.find((kind) => kind.key === s.player) ?? null]));
   return {
     ...look,
     key,
@@ -156,7 +198,9 @@ export function sportFrom(key: SportKey, look: Look): Sport {
     ir: only("ir"),
     slotName: (id) => slots.get(id)?.name || `Slot ${id}`,
     isActiveSlot: (id) => slots.get(id)?.kind === "start",
+    kindOf: (slot) => kinds.get(slot) ?? null,
+    boxOf: (kind) => (kind && boxes.get(kind)) ?? box,
     isPosition: (name) => positions.has(name),
-    statLabel: (key) => stats.get(key) ?? statLabel(key),
+    statLabel: (key) => look.figures?.[key]?.label ?? stats.get(key) ?? statLabel(key),
   };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { motion } from "motion/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
@@ -10,10 +10,10 @@ import { useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import dk from "@/components/desk/desk.module.css";
 import { healthOf } from "@cv/core/lib/week-grid";
 import type { DeskSource, DuelDay, DuelRow, DuelView, Fighter, StatBar, StatLine, WeekScorer, WeekSide, WeekSummary } from "@cv/core/types/week-desk";
-import type { BoxScore, StatColumn } from "@cv/core/lib/sports";
-import { scoreOf, type CategoryScore } from "@cv/core/desks/week/categories";
+import type { BoxScore, PlayerKind, Sport, StatColumn } from "@cv/core/lib/sports";
+import { columnTotal, scoreOf, type CategoryScore } from "@cv/core/desks/week/categories";
 import { marginText, periodRange, pts } from "@cv/core/desks/week/format";
-import { barShare, barText, daySide, gameNote, gameState, scorerFacts, spotsNote, weekNote, weekScopeTitle, weekSide } from "@cv/core/desks/week/say";
+import { barLabel, barShare, barText, daySide, gameNote, gameState, scorerFacts, spotsNote, weekNote, weekScopeTitle, weekSide } from "@cv/core/desks/week/say";
 import s from "./week.module.css";
 
 const NAME = "minmax(190px, 1fr)";
@@ -28,11 +28,25 @@ const mirrorOf = (cols: readonly StatColumn[]) => [...cols].reverse();
  */
 const tableVars = (cols: readonly StatColumn[], byStats: boolean) => {
   const fpts = byStats ? [] : [`${FPTS}px`];
-  return {
-    ["--mu-cols" as string]: [NAME, statTracks(cols), ...fpts, `${SPINE}px`, ...fpts, statTracks(mirrorOf(cols)), NAME].join(" "),
-    ["--mu-min" as string]: `${2 * (190 + cols.reduce((a, c) => a + c.width, 0) + (byStats ? 0 : FPTS)) + SPINE}px`,
-  } as React.CSSProperties;
+  return { ["--mu-cols" as string]: [NAME, statTracks(cols), ...fpts, `${SPINE}px`, ...fpts, statTracks(mirrorOf(cols)), NAME].join(" ") } as React.CSSProperties;
 };
+/** The table's least width: its widest rows'. */
+const tableMin = (rows: ReadonlyArray<readonly StatColumn[]>, byStats: boolean) =>
+  `${2 * (190 + Math.max(...rows.map((cols) => cols.reduce((a, c) => a + c.width, 0))) + (byStats ? 0 : FPTS)) + SPINE}px`;
+
+/** The starters' spots that share their columns: all of them, or the hitters' and then the pitchers'. */
+interface Section {
+  kind: PlayerKind | null;
+  columns: readonly StatColumn[];
+  rows: DuelRow[];
+}
+
+function sectionsOf({ box, kinds, kindOf }: Sport, categories: DeskSource["categories"] | null, active: DuelRow[]): Section[] {
+  const whole: Section = { kind: null, columns: box.matchup, rows: active };
+  if (!kinds) return [whole];
+  const each = kinds.map((kind) => ({ kind, columns: kind.columns(categories), rows: active.filter((r) => kindOf(r.slot) === kind) }));
+  return [...each, { ...whole, rows: active.filter((r) => !kindOf(r.slot)) }].filter((x) => x.rows.length);
+}
 /** What stands where the points would: a category league's line in short. */
 const inShort = (line: StatLine | null | undefined, { short }: BoxScore) => (line && short?.get(line)) || "—";
 
@@ -55,8 +69,8 @@ interface MatchupViewProps {
 }
 
 export function MatchupView({ view, source, day, todayIndex, onDay, scope: picked = "day", onScope, onPlayer, playerDoor }: MatchupViewProps) {
-  const { box, words, weekly, dayName } = useSport();
-  const columns = box.matchup;
+  const sport = useSport();
+  const { box, words, weekly, dayName } = sport;
   const { days } = view;
   const md = days[day] ?? days[0];
   const [barPick, setBarPick] = useState<"day" | "week">("day");
@@ -81,6 +95,12 @@ export function MatchupView({ view, source, day, todayIndex, onDay, scope: picke
   // A category league: a day is the categories each side leads, and a player his stats.
   const byStats = source.format === "categories";
   const score = byStats ? scoreOf(md.bars) : null;
+  const sections = sectionsOf(sport, byStats ? source.categories : null, active);
+  // A sport with kinds of player has no columns of all: its bench is in words, and each section has a total of its own
+  const columns = box.matchup;
+  const duel = (r: DuelRow, cols: readonly StatColumn[] = columns) => (
+    <Duel key={r.key} row={r} columns={cols} past={md.kind === "past"} date={d?.date} byStats={byStats} onPlayer={onPlayer} />
+  );
   const ends = (side: "you" | "opp") => (over ? null : !byStats ? view.projected[side] : view.finish ? String(view.finish.record[side === "you" ? "wins" : "losses"]) : "");
   const spots = spotsNote(md);
 
@@ -132,42 +152,47 @@ export function MatchupView({ view, source, day, todayIndex, onDay, scope: picke
         <WeekBoard summary={summary} source={source} now={view.now} playerDoor={playerDoor} />
       ) : (
         <>
-          <div className={s.muTable} style={tableVars(columns, byStats)} data-stats={byStats || undefined}>
-            <div className={`${s.muRow} ${s.muHead}`}>
-              <span className={s.muHeadName}>{source.you.name}</span>
-              {columns.map((c) => (
-                <span key={c.key} className={`${s.muHeadCell} ${s.muHeadStat}`} data-words={c.words}>
-                  {c.label}
-                </span>
-              ))}
-              <PointsHead byStats={byStats} />
-              <span className={s.muHeadCell} />
-              <PointsHead byStats={byStats} />
-              {mirrorOf(columns).map((c) => (
-                <span key={c.key} className={`${s.muHeadCell} ${s.muHeadStat}`} data-words={c.words} data-mirror>
-                  {c.label}
-                </span>
-              ))}
-              <span className={s.muHeadName} style={{ textAlign: "right" }}>
-                {source.opp.name}
-              </span>
-            </div>
-            {active.map((r) => (
-              <Duel key={r.key} row={r} past={md.kind === "past"} date={d?.date} byStats={byStats} onPlayer={onPlayer} />
-            ))}
-            <TotalRow md={md} score={score} />
+          <div className={s.muTable} style={{ ...tableVars(columns, byStats), ["--mu-min" as string]: tableMin([columns, ...sections.map((x) => x.columns)], byStats) }} data-stats={byStats || undefined}>
+            {sections.map(({ kind, columns: cols, rows }) => {
+              const part = (
+                <Fragment key="all">
+                  <div className={`${s.muRow} ${s.muHead}`}>
+                    <HeadName name={source.you.name} kind={kind} />
+                    {cols.map((c) => (
+                      <span key={c.key} className={`${s.muHeadCell} ${s.muHeadStat}`} data-words={c.words}>
+                        {c.label}
+                      </span>
+                    ))}
+                    <PointsHead byStats={byStats} />
+                    <span className={s.muHeadCell} />
+                    <PointsHead byStats={byStats} />
+                    {mirrorOf(cols).map((c) => (
+                      <span key={c.key} className={`${s.muHeadCell} ${s.muHeadStat}`} data-words={c.words} data-mirror>
+                        {c.label}
+                      </span>
+                    ))}
+                    <HeadName name={source.opp.name} kind={kind} mirror />
+                  </div>
+                  {rows.map((r) => duel(r, cols))}
+                  {kind ? <KindTotal md={md} label={kind.label} columns={cols} byStats={byStats} /> : null}
+                </Fragment>
+              );
+              // In a box of its own, its head stays in view over its own rows alone
+              return kind ? (
+                <div key={kind.key} style={tableVars(cols, byStats)}>
+                  {part}
+                </div>
+              ) : (
+                part
+              );
+            })}
+            <TotalRow md={md} score={score} columns={columns} />
             {bench.length ? <GroupRow label="Bench" note="games here don't count" /> : null}
-            {bench.map((r) => (
-              <Duel key={r.key} row={r} past={md.kind === "past"} date={d?.date} byStats={byStats} onPlayer={onPlayer} />
-            ))}
+            {bench.map((r) => duel(r))}
             {ir.length ? <GroupRow label="IR" /> : null}
-            {ir.map((r) => (
-              <Duel key={r.key} row={r} past={md.kind === "past"} date={d?.date} byStats={byStats} onPlayer={onPlayer} />
-            ))}
+            {ir.map((r) => duel(r))}
             {drop.length ? <GroupRow label="Dropping" note="leaves the roster for the free agent: his games stop counting" tone="var(--down)" /> : null}
-            {drop.map((r) => (
-              <Duel key={r.key} row={r} past={md.kind === "past"} date={d?.date} byStats={byStats} onPlayer={onPlayer} />
-            ))}
+            {drop.map((r) => duel(r))}
           </div>
 
           {spots ? <div className={s.muNote}>{spots}</div> : null}
@@ -212,6 +237,16 @@ export function MatchupView({ view, source, day, todayIndex, onDay, scope: picke
         </>
       )}
     </div>
+  );
+}
+
+/** Whose side it is, and where the hitters and the pitchers have heads of their own, which they are. */
+function HeadName({ name, kind, mirror = false }: { name: string; kind: PlayerKind | null; mirror?: boolean }) {
+  return (
+    <span className={s.muHeadName} style={mirror ? { textAlign: "right" } : undefined}>
+      {kind ? <span className={s.muHeadTeam}>{name}</span> : name}
+      {kind ? <span>{kind.label}</span> : null}
+    </span>
   );
 }
 
@@ -287,8 +322,8 @@ function WeekBoard({
         <div className={s.mw}>
           {source.format === "categories" ? (
             <>
-              <StatList name={source.you.name} side={summary.you} who="you" playerDoor={playerDoor} />
-              <StatList name={source.opp.name} side={summary.opp} who="opp" playerDoor={playerDoor} />
+              <StatList name={source.you.name} side={summary.you} categories={source.categories} who="you" playerDoor={playerDoor} />
+              <StatList name={source.opp.name} side={summary.opp} categories={source.categories} who="opp" playerDoor={playerDoor} />
             </>
           ) : (
             <>
@@ -334,21 +369,43 @@ function WeekList({ name, side, top, who, playerDoor }: { name: string; side: We
 }
 
 /** The same in a category league: each player's stats in the games that counted. Where there is no room for them all, his line in short. */
-function StatList({ name, side, who, playerDoor }: { name: string; side: WeekSide; who: "you" | "opp"; playerDoor?: PlayerDoor }) {
-  const { box } = useSport();
-  const columns = box.matchup;
+function StatList({ name, side, categories, who, playerDoor }: { name: string; side: WeekSide; categories: DeskSource["categories"]; who: "you" | "opp"; playerDoor?: PlayerDoor }) {
+  const { box, kinds } = useSport();
+  // Who did nothing that counted has no kind here, and no stats to show: he comes last
+  const parts = kinds
+    ? [
+        ...kinds.map((kind) => ({ kind, columns: kind.columns(categories), players: side.players.filter((p) => p.line && kind.did(p.line)) })),
+        { kind: null, columns: [], players: side.players.filter((p) => !p.line || !kinds.some((kind) => kind.did(p.line!))) },
+      ].filter((part) => part.players.length)
+    : [{ kind: null, columns: box.matchup, players: side.players }];
   return (
-    <section className={s.mwList} data-side={who} data-stats aria-label={`${name}: players' stats this week`} style={{ ["--mw-stats" as string]: columns.map((c) => `${c.width + 6}px`).join(" ") }}>
+    <section className={s.mwList} data-side={who} data-stats aria-label={`${name}: players' stats this week`}>
+      {parts.map((part) => (
+        <StatPart key={part.kind?.key ?? "all"} name={name} {...part} playerDoor={playerDoor} />
+      ))}
+    </section>
+  );
+}
+
+/** The players of it who share their columns. */
+function StatPart({ name, kind, columns, players, playerDoor }: { name: string; kind: PlayerKind | null; columns: readonly StatColumn[]; players: WeekScorer[]; playerDoor?: PlayerDoor }) {
+  const { boxOf, kinds } = useSport();
+  const box = boxOf(kind);
+  return (
+    <div style={{ ["--mw-stats" as string]: columns.map((c) => `${c.width + 6}px`).join(" ") }}>
       <div className={`${s.mwRow} ${s.mwHead}`}>
-        <span className={s.mwHeadName}>{name}</span>
+        <span className={s.mwHeadName}>
+          {kinds ? <span className={s.muHeadTeam}>{name}</span> : name}
+          {kinds ? <span>{kind?.label ?? "Not counted"}</span> : null}
+        </span>
         {columns.map((c) => (
           <span key={c.key} className={`${s.mwNum} ${s.mwStat}`}>
             {c.label}
           </span>
         ))}
-        <span className={`${s.mwNum} ${s.mwShort}`}>{box.short?.label}</span>
+        <span className={`${s.mwNum} ${s.mwShort}`}>{columns.length ? box.short?.label : null}</span>
       </div>
-      {side.players.map((p) => (
+      {players.map((p) => (
         <div key={p.id} className={s.mwRow} data-played={p.games + p.benchGames > 0} data-gone={p.gone || undefined}>
           <Scorer p={p} playerDoor={playerDoor} />
           {columns.map((c) => (
@@ -361,7 +418,7 @@ function StatList({ name, side, who, playerDoor }: { name: string; side: WeekSid
           </span>
         </div>
       ))}
-    </section>
+    </div>
   );
 }
 
@@ -431,16 +488,18 @@ function GroupRow({ label, note, tone }: { label: string; note?: string; tone?: 
   );
 }
 
-function Duel({ row, past, date, byStats, onPlayer }: { row: DuelRow; past: boolean; date?: string; byStats: boolean; onPlayer?: (id: number) => void }) {
+function Duel({ row, columns, past, date, byStats, onPlayer }: { row: DuelRow; columns: readonly StatColumn[]; past: boolean; date?: string; byStats: boolean; onPlayer?: (id: number) => void }) {
+  const { boxOf, kindOf } = useSport();
+  const box = boxOf(kindOf(row.slot));
   return (
     <div className={s.muRow} data-group={row.group}>
-      <Side side={row.you} edge={row.edge === "you"} past={past} date={date} byStats={byStats} onPlayer={onPlayer} />
+      <Side side={row.you} box={box} columns={columns} edge={row.edge === "you"} past={past} date={date} byStats={byStats} onPlayer={onPlayer} />
       <span className={s.muSpine}>
         <span className={s.slotChip} data-group={row.group} data-in={row.you?.incoming}>
           {row.slot}
         </span>
       </span>
-      <Side side={row.opp} edge={row.edge === "opp"} past={past} date={date} byStats={byStats} mirror blank={row.group === "drop"} onPlayer={onPlayer} />
+      <Side side={row.opp} box={box} columns={columns} edge={row.edge === "opp"} past={past} date={date} byStats={byStats} mirror blank={row.group === "drop"} onPlayer={onPlayer} />
     </div>
   );
 }
@@ -448,6 +507,8 @@ function Duel({ row, past, date, byStats, onPlayer }: { row: DuelRow; past: bool
 /** A side's cells, built left to right as your side reads; the opponent's are the same, reversed. */
 function Side({
   side,
+  box,
+  columns,
   edge,
   past,
   date,
@@ -457,6 +518,9 @@ function Side({
   onPlayer,
 }: {
   side: Fighter | null;
+  /** Both are his spot's. */
+  box: BoxScore;
+  columns: readonly StatColumn[];
   edge: boolean;
   past: boolean;
   /** The lineup day's date, which a game is on where it carries none of its own. */
@@ -469,8 +533,7 @@ function Side({
   onPlayer?: (id: number) => void;
 }) {
   const sport = useSport();
-  const { weekly, box } = sport;
-  const columns = box.matchup;
+  const { weekly } = sport;
   const gameTime = useGameTime();
   if (!side) {
     const blank = [
@@ -552,12 +615,42 @@ function Side({
   return <>{mirror ? cells.reverse() : cells}</>;
 }
 
+/** What a side's starters did that day, or in a category league are to do. */
+const lineOfDay = (x: DuelDay["you"], future: boolean, byStats: boolean): StatLine | null => (x.hasLine ? x.line : byStats && future ? x.expected : null) ?? null;
+
+/** What the hitters did, or the pitchers, in their own columns. The day's points are both kinds' (`TotalRow`). A phone has no room for it. */
+function KindTotal({ md, label, columns, byStats }: { md: DuelDay; label: string; columns: readonly StatColumn[]; byStats: boolean }) {
+  const future = md.kind === "future";
+  const lines = [lineOfDay(md.you, future, byStats), lineOfDay(md.opp, future, byStats)];
+  if (!lines.some(Boolean)) return null;
+  const side = (line: StatLine | null, mirror: boolean) => {
+    const cells = [
+      <span key="name" className={`${s.muName} ${s.muTotalName}`} data-mirror={mirror}>
+        <span className={dk.label}>{label}</span>
+      </span>,
+      ...columns.map((c) => (
+        <span key={c.key} className={s.muStat} data-total>
+          {line ? columnTotal(c, line) : null}
+        </span>
+      )),
+      <span key="fpts" className={byStats ? `${s.muFpts} ${s.muShort}` : s.muFpts} />,
+    ];
+    return <Fragment key={mirror ? "opp" : "you"}>{mirror ? cells.reverse() : cells}</Fragment>;
+  };
+  return (
+    <div className={`${s.muRow} ${s.muTotal} ${s.muKindTotal}`}>
+      {side(lines[0], false)}
+      <span className={s.muSpine} />
+      {side(lines[1], true)}
+    </div>
+  );
+}
+
 /** `score`: a category league's day, the categories each side leads. */
-function TotalRow({ md, score }: { md: DuelDay; score: CategoryScore | null }) {
-  const columns = useSport().box.matchup;
+function TotalRow({ md, score, columns }: { md: DuelDay; score: CategoryScore | null; columns: readonly StatColumn[] }) {
   const future = md.kind === "future";
   const side = (x: DuelDay["you"], mirror: boolean) => {
-    const line = x.hasLine ? x.line : score && future ? x.expected : null;
+    const line = lineOfDay(x, future, !!score);
     const cells = [
       <span key="name" className={`${s.muName} ${s.muTotalName}`} data-mirror={mirror}>
         <span className={dk.label}>{future ? "Projected" : "Counted"}</span>
@@ -592,15 +685,16 @@ function TotalRow({ md, score }: { md: DuelDay; score: CategoryScore | null }) {
 
 /** One stat: your share from the left, theirs from the right; the longer side is winning. */
 function Bar({ bar }: { bar: StatBar }) {
+  const sport = useSport();
   return (
     <div className={s.muBar} data-headline={bar.headline}>
       <span className={s.muBarLabel}>
-        {bar.label}
+        {barLabel(bar, sport)}
         {bar.lowerIsBetter ? <span className={dk.sub}> ↓</span> : null}
         {bar.projected ? <span className={dk.sub}> proj</span> : null}
       </span>
       <span className={s.muBarValue} data-lead={bar.leader === "you"}>
-        {barText(bar, bar.you)}
+        {barText(bar, "you", sport)}
       </span>
       <span className={s.muTrack}>
         <motion.span className={s.muFillYou} initial={false} animate={{ width: `${barShare(bar) * 100}%` }} transition={{ type: "spring", stiffness: 260, damping: 32 }} />
@@ -608,10 +702,10 @@ function Bar({ bar }: { bar: StatBar }) {
         <span className={s.muMid} />
       </span>
       <span className={s.muBarValue} data-lead={bar.leader === "opp"} data-side="opp">
-        {barText(bar, bar.opp)}
+        {barText(bar, "opp", sport)}
       </span>
       <span className={s.muBarEdge} data-leader={bar.leader ?? "even"}>
-        {bar.leader === "you" ? "you" : bar.leader === "opp" ? "them" : "even"}
+        {bar.leader === "you" ? "you" : bar.leader === "opp" ? "them" : bar.without ? "—" : "even"}
       </span>
     </div>
   );

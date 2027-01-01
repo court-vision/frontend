@@ -36,6 +36,7 @@ export const NBA = sportFrom("nba", {
     starts: "tips",
     started: "tipped",
     toStart: "to tip",
+    spots: "Starts",
     lineups: ["DAILY", " LINEUPS"],
     spans: ["DAY", "WEEK"],
   },

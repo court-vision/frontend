@@ -8059,7 +8059,7 @@ export interface SampleDeskReq {
   rows?: WeekRow[];
   /** What was sent in the demo so far, oldest first */
   sent?: (SentCancel | SentLane | SentLineup | SentLineups | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
-  /** Whose sample week: football's is the one week, to look at. Left out, it reads as "nba". */
+  /** Whose sample week: any but basketball's is one week, to look at. Left out, it reads as "nba". */
   sport?: "nba" | "nfl" | "mlb";
 }
 
