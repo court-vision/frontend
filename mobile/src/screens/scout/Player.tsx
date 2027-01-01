@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
 import { useGameOf, useLeague, usePeople, useToday, useYours } from "@cv/core/desks/scout/model";
 import { hurtOf, nth, signedOr } from "@cv/core/desks/scout/people";
-import { TO_PLAY, beatsRow, gamesOf, lookAt, noneIn, opponentOf, ranksOf, resultOf, ticksOf } from "@cv/core/desks/scout/player";
+import { TO_PLAY, aboutOf, beatsRow, gamesOf, lookAt, noneIn, opponentOf, ranksOf, resultOf, ticksOf } from "@cv/core/desks/scout/player";
 import { averagedOf, averagedRow, countedRow, type Change, type Row } from "@cv/core/desks/scout/rows";
 import { dayWord, nickOf, shortDay, type GameRow } from "@cv/core/desks/scout/slate";
 import { monthsOf, movedOver, type DayValue } from "@cv/core/desks/scout/window";
@@ -58,8 +58,8 @@ export function PlayerPage({ id }: { id: number }) {
   const rank = useLivePlayerRankQuery(id);
   const percentiles = usePlayerPercentilesQuery(id);
   const news = usePlayerNewsQuery(id);
-  // Who hasn't played this season is only in the directory
-  const profile = usePlayerProfileQuery(id, people != null && !person);
+  const profile = usePlayerProfileQuery(id);
+  const about = aboutOf(profile.data?.profile, today);
   const name = person?.name ?? stats.data?.name ?? profile.data?.name ?? "";
   const team = person?.team ?? (stats.data?.team || null);
   const position = person?.position ?? rank.data?.position ?? profile.data?.position ?? null;
@@ -67,7 +67,7 @@ export function PlayerPage({ id }: { id: number }) {
   const leaders = useLiveLeadersQuery(tonight != null && tonight.state !== "scheduled");
   const line = leaders.data?.gameDate === today ? (leaders.data.players.find((p) => p.player_id === id) ?? null) : null;
   const schedule = useTeamScheduleQuery(team, true, 7);
-  const next = useMemo(() => (schedule.data?.schedule ?? []).filter((g) => g.date > today).slice(0, 4), [schedule.data, today]);
+  const next = useMemo(() => (schedule.data?.schedule ?? []).filter((g) => g.date > today).slice(0, 3), [schedule.data, today]);
   const second = schedule.data?.schedule.some((g) => g.date === today && g.back_to_back);
   const stories = useMemo(() => newsStories(news.data?.items ?? [], id), [news.data, id]);
 
@@ -108,7 +108,7 @@ export function PlayerPage({ id }: { id: number }) {
     return [
       ...look.games.map((g): GameBar => ({ key: g.date, label: opponentOf(g).replace("vs ", ""), at: g.fpts, say: String(g.fpts), on: picked === g.date, says: `${opponentOf(g)}, ${shortDay(g.date)}, ${g.fpts} fantasy points`, onPress: () => setPicked((p) => (p === g.date ? null : g.date)) })),
       ...(toToday && tonight && team && !inLog ? [{ key: today, label: against(tonight, team), at: line?.fpts ?? null, soon: out || tonight.state === "final" ? null : mean, say: line ? String(line.fpts) : out ? "Out" : "–", on: !picked, live: tonight.state === "live", says: `Tonight ${against(tonight, team)}, ${line ? `${line.fpts} fantasy points, ` : ""}${tonight.clock}`, onPress: () => toGame(tonight) }] : []),
-      ...(toToday ? next.slice(0, 3) : []).map((g): GameBar => {
+      ...(toToday ? next : []).map((g): GameBar => {
         const away = out && isAway(g.date, returns);
         const soon = away ? null : mean;
         return { key: g.date, label: `${g.home ? "" : "@"}${g.opponent}`, at: null, soon, say: away ? "Out" : soon == null ? "" : String(Math.round(soon)), says: `Next, ${g.home ? "vs" : "at"} ${nickOf(g.opponent)}, ${dayWord(g.date)}${away ? ", out" : soon == null ? "" : `, ${Math.round(soon)} expected`}` };
@@ -126,9 +126,9 @@ export function PlayerPage({ id }: { id: number }) {
   const mineOf = (abbrev: string) => (people?.ofTeam.get(abbrev) ?? []).filter((p) => yours.has(p.nba_player_id)).length;
   const espn = rank.data?.espn?.points?.rank ?? board?.espn_rank;
   const latest = stories[0];
-  // What is to come belongs to a window that runs to today. The newest game is on top of the list, so here it is the furthest
-  const coming = games && !toToday ? [] : [...next].reverse();
+  // What is to come belongs to a window that runs to today: the one game that is next, which is tonight's until it starts
   const onTonight = (!games || toToday) && tonight != null && !inLog && (line != null || tonight.state !== "final");
+  const coming = (games && !toToday) || (onTonight && tonight?.state === "scheduled") ? undefined : next[0];
   const reading = stats.isLoading;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -146,6 +146,7 @@ export function PlayerPage({ id }: { id: number }) {
         </View>
         {say ? <T size={12.5} face={hurt ? "semi" : "sans"} lines={1} grows={1.1} fits={0.8} ink={hurt ? (hurt.out ? "down" : "warn") : "text2"}>{say}</T> : null}
       </Head>
+      {about.length || profile.isLoading ? <About of={about} /> : null}
       {games && look ? (
         <Trimmer first={games.first} today={today} span={look.span} ticks={ticks} months={months} onSpan={(span) => pick(rangeOf(span, games.first, today))} />
       ) : reading ? (
@@ -210,12 +211,10 @@ export function PlayerPage({ id }: { id: number }) {
         <View onLayout={(e) => (newsAt.current = e.nativeEvent.layout.y)}>
           <News stories={stories} reading={news.isLoading} failed={news.isError && !news.data} name={name || "him"} now={now} tz={tz} />
         </View>
-        {coming.length || onTonight || look?.games.length ? (
+        {coming || onTonight || look?.games.length ? (
           <>
             <Heads part of={WIDE}>Games</Heads>
-            {coming.map((g) => (
-              <Line key={g.date} title={g.home ? `vs ${g.opponent}` : `@${g.opponent}`} say={shortDay(g.date)} b2b={g.back_to_back} row={out && isAway(g.date, returns) ? MISSES : TO_PLAY} quiet onPress={() => toTeam(g.opponent)} />
-            ))}
+            {coming ? <Line title={coming.home ? `vs ${coming.opponent}` : `@${coming.opponent}`} say={shortDay(coming.date)} b2b={coming.back_to_back} row={out && isAway(coming.date, returns) ? MISSES : TO_PLAY} quiet onPress={() => toTeam(coming.opponent)} /> : null}
             {onTonight && tonight && team ? <Line title={tonight.home === team ? `vs ${tonight.away}` : `@${tonight.home}`} say={tonight.state === "scheduled" ? shortDay(today) : tonight.clock} b2b={second && tonight.state === "scheduled"} row={line ? countedRow(line) : out ? MISSES : TO_PLAY} quiet={!line} live={tonight.state === "live"} onPress={() => toGame(tonight)} /> : null}
             {[...(look?.games ?? [])].reverse().map((g) => (
               <Line key={g.date} title={opponentOf(g)} say={shortDay(g.date)} result={resultOf(g)} row={countedRow(g)} />
@@ -227,8 +226,23 @@ export function PlayerPage({ id }: { id: number }) {
   );
 }
 
+const ABOUT = 29;
 const MISSES = { ...TO_PLAY, value: "Out" };
 const toneOf = (n: number | null | undefined, least = 0.5): "up" | "down" | null => (n == null || Math.abs(n) < least ? null : n > 0 ? "up" : "down");
+
+/** Who he is, between his name and the slider: as much of it as fits on one line. */
+function About({ of }: { of: readonly string[] }) {
+  const { page } = useGrounds();
+  return (
+    <View accessible={of.length > 0} accessibilityLabel={of.join(", ")} style={{ height: ABOUT, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", columnGap: 12, overflow: "hidden", paddingHorizontal: 12, borderTopWidth: 1, borderColor: page.line }}>
+      {of.map((say) => (
+        <View key={say} style={{ height: ABOUT - 1, justifyContent: "center" }}>
+          <T size={12.5} lines={1} grows={1.05} ink="text2">{say}</T>
+        </View>
+      ))}
+    </View>
+  );
+}
 
 /** A row of his: a time or a game, and its numbers. */
 function Line({ title, say, b2b, row, result, live, quiet, bare, unit, onPress }: { title: string; say: string; b2b?: boolean; row: Row; result?: string | null; live?: boolean; quiet?: boolean; bare?: boolean; unit?: string; onPress?: () => void }) {

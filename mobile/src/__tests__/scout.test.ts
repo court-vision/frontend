@@ -2,13 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { addedBoard, restBoard, tonightBoard } from "@cv/core/desks/scout/boards";
 import { basketsOf, boxOf, missing, toCome } from "@cv/core/desks/scout/game";
 import { hurtOf, namesOf, nth, peopleOf, signedOr, yoursOf, type SeasonPlayer } from "@cv/core/desks/scout/people";
-import { gamesOf, lookAt, ticksOf } from "@cv/core/desks/scout/player";
+import { aboutOf, gamesOf, lookAt, ticksOf } from "@cv/core/desks/scout/player";
 import { averagedRow, changeRow, countedRow, totalRow, worthRow, type Averaged, type Counted } from "@cv/core/desks/scout/rows";
 import { daysOf, gameRow, gameRows, gameSay, gameSpan, mondayOf, nickOf, periodsOf, weeksOf, type GameRow } from "@cv/core/desks/scout/slate";
 import { leagueOf, placeOf, rankOf, recordOf } from "@cv/core/desks/scout/teams";
 import type { GameInfo, GamePlay } from "@cv/core/types/games";
 import type { NBATeamStatsData } from "@cv/core/types/nba-team";
 import type { GameLog, PlayerStats } from "@cv/core/types/player";
+import type { PlayerProfileDetails } from "@cv/core/types/scout";
 import type { TeamsOverviewData } from "@cv/core/types/team-overview";
 import { placeBars } from "../screens/scout/columns";
 
@@ -168,6 +169,15 @@ describe("a player's page", () => {
     const worth = worthRow([logs[2]!], stats.point_weights)!;
     expect(worth.cells).toEqual(["", "31", "5", "8", "4", "0", "0", "−6"]);
     expect(worthRow([], stats.point_weights)).toBeNull();
+  });
+
+  test("who he is, without what the league doesn't tell", () => {
+    const wemby = { birthdate: "2004-01-04", height: "7-4", weight: 235, from_year: 2023, season_exp: 4, draft_year: 2023, draft_number: 1, country: "France", school: "Metropolitans 92" } as PlayerProfileDetails;
+    expect(aboutOf(wemby, TODAY)).toEqual(["22 years", "7′4″", "235 lb", "4th season", "1st pick, 2023", "France"]);
+    // The same season in its first month and his next one, whatever is stored
+    expect([aboutOf(wemby, "2026-10-20")[3], aboutOf(wemby, "2027-10-20")[3]]).toEqual(["4th season", "5th season"]);
+    expect(aboutOf({ ...wemby, birthdate: null, from_year: 2026, draft_year: null, draft_number: null, country: "USA", school: "Duke" }, TODAY)).toEqual(["7′4″", "235 lb", "Rookie", "Undrafted", "Duke"]);
+    expect(aboutOf(null, TODAY)).toEqual([]);
   });
 
   test("more turnovers are bad news, and a change too small to print is none", () => {

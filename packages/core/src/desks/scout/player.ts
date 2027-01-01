@@ -1,8 +1,10 @@
 /** The numbers of a player's page: the span of games it looks at, and what they come to against his season. */
-import { averageLine, lineFromAvg, sortLogs } from "@cv/core/lib/scout";
+import { seasonOf } from "@cv/core/lib/market";
+import { ageOn, averageLine, lineFromAvg, sortLogs } from "@cv/core/lib/scout";
 import { dayAt, dayIndex, gameResult, gamesIn, spanDays, spanOf, startFor, type DateSpan, type Span } from "@cv/core/lib/scout-glance";
 import type { GameLog, PercentileData, PlayerStats } from "@cv/core/types/player";
-import type { LivePlayerRankData } from "@cv/core/types/scout";
+import type { LivePlayerRankData, PlayerProfileDetails } from "@cv/core/types/scout";
+import { nth } from "./people";
 import { CELLS, averagedOf, averagedRow, changeRow, countedRow, worthRow, type Averaged, type Row } from "./rows";
 import { shortDay } from "./slate";
 import { windowWords, type DayValue } from "./window";
@@ -72,6 +74,27 @@ export const opponentOf = (g: Pick<GameLog, "opponent" | "home">): string => (!g
 export function resultOf(g: GameLog): string | null {
   const r = gameResult(g);
   return r && `${r.won ? "Won" : "Lost"} ${r.us}–${r.them}`;
+}
+
+/**
+ * Who he is, in a few words each, what matters most first: "22 years", "7′4″", "235 lb", "4th season", "1st pick, 2023", "France".
+ * What the league doesn't tell is left out.
+ */
+export function aboutOf(p: PlayerProfileDetails | null | undefined, today: string): string[] {
+  if (!p) return [];
+  const age = ageOn(p.birthdate, today);
+  const tall = /^(\d+)-(\d+)$/.exec(p.height ?? "");
+  // Counted here: the years of experience that are stored go up with the calendar's year, in the middle of a season
+  const season = p.from_year && Number(seasonOf(today).slice(0, 4)) - p.from_year + 1;
+  const from = p.country && p.country !== "USA" ? p.country : p.school;
+  return [
+    age != null && `${age} years`,
+    tall && `${tall[1]}′${tall[2]}″`,
+    p.weight && `${p.weight} lb`,
+    season != null && (season > 1 ? `${nth(season)} season` : "Rookie"),
+    p.draft_year == null ? "Undrafted" : p.draft_number != null && `${nth(p.draft_number)} pick, ${p.draft_year}`,
+    from && from !== "-" && from,
+  ].filter((say): say is string => !!say);
 }
 
 /** A game that is still to be played, as a line of its own: every number has its place already. */
