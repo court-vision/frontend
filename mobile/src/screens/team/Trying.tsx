@@ -13,6 +13,8 @@ export interface TryingSay {
   /** "K. George + D. Clingan for L. Ball" */
   title: string;
   gains: Gains | null;
+  /** What they are counted in: "a week". */
+  unit: string;
   /** What else it takes: "They drop J. Hart." */
   also: string | null;
   /** In place of the gains: what is missing, or why there are none. */
@@ -20,7 +22,7 @@ export interface TryingSay {
 }
 
 /** Over the tab bar while a trade is tried: what it is, and what each team gains by it. It is never sent. */
-export function Trying({ of: { title, gains, also, say }, onClear, onHigh }: { of: TryingSay; onClear: () => void; onHigh: (high: number) => void }) {
+export function Trying({ of: { title, gains, unit, also, say }, onClear, onHigh }: { of: TryingSay; onClear: () => void; onHigh: (high: number) => void }) {
   const { c } = useTheme();
   const { you } = useGrounds();
   const under = useSafeAreaInsets().bottom;
@@ -36,7 +38,7 @@ export function Trying({ of: { title, gains, also, say }, onClear, onHigh }: { o
         <View accessible accessibilityLiveRegion="polite" style={{ flex: 1, gap: 3 }}>
           <T size={15.5} face="semi" lines={2} grows={1.15}>{title}</T>
           {gains ? (
-            <T size={14} ink="text2" lines={1} grows={1.15} fits={0.85}>{gainWords(gains)}: you {gain(gains.you)}, they {gain(gains.them)} a week</T>
+            <T size={14} ink="text2" lines={1} grows={1.15} fits={0.8}>{gainWords(gains)}: you {gain(gains.you)}, they {gain(gains.them)} {unit}</T>
           ) : say ? (
             <T size={14} ink="text2" lines={2} grows={1.15}>{say}</T>
           ) : null}

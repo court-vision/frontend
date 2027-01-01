@@ -1,5 +1,5 @@
 import { ActivityIndicator, Pressable, View } from "react-native";
-import { change } from "@cv/core/desks/team/season";
+import { change, foundGains } from "@cv/core/desks/team/season";
 import { printedName } from "@cv/core/lib/names";
 import type { FoundTrade, MovePlayer } from "@cv/core/types/team-desk";
 import { Bust, Icon, T } from "~/ui/bits";
@@ -11,6 +11,9 @@ const FACE = 32;
 
 interface TradesProps {
   trades: readonly FoundTrade[];
+  /** What their gains are spread over, and what that makes of them. */
+  over: number;
+  unit: string;
   /** Whose they are, where only one team's are asked for. */
   partner: string | null;
   width: number;
@@ -21,15 +24,15 @@ interface TradesProps {
 }
 
 /** The trades both teams gain from: what you give on your half of a row, what you get on theirs. A touch tries one on. */
-export function Trades({ trades, partner, width, none, loading, onTry }: TradesProps) {
+export function Trades({ trades, over, unit, partner, width, none, loading, onTry }: TradesProps) {
   const { page } = useGrounds();
   return (
     <View style={{ width, backgroundColor: page.bg }}>
       <View style={{ minHeight: 40, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderBottomWidth: 1, borderColor: page.line }}>
         <View accessible accessibilityRole="header" style={{ flex: 1 }}><T size={14} face="semi" lines={1} grows={1.15} fits={0.8} style={{ color: page.ink }}>{partner ? `Trades you and ${partner} gain from` : "Trades you both gain from"}</T></View>
-        <T size={12} lines={1} grows={1.1} style={{ color: page.ink2 }}>points a week</T>
+        <T size={12} lines={1} grows={1.1} style={{ color: page.ink2 }}>points {unit}</T>
       </View>
-      {trades.map((t, i) => <Trade key={`${t.partner_league_team_id}-${[...t.give, ...t.get].map((p) => p.espn_id ?? p.name).join("-")}-${i}`} trade={t} width={width} onPress={() => onTry(t)} />)}
+      {trades.map((t, i) => <Trade key={`${t.partner_league_team_id}-${[...t.give, ...t.get].map((p) => p.espn_id ?? p.name).join("-")}-${i}`} trade={t} over={over} unit={unit} width={width} onPress={() => onTry(t)} />)}
       {trades.length ? null : loading ? (
         <ActivityIndicator color={page.ink2} accessibilityLabel="Looking for trades" style={{ paddingVertical: 28 }} />
       ) : none ? (
@@ -41,10 +44,10 @@ export function Trades({ trades, partner, width, none, loading, onTry }: TradesP
 
 const named = (players: readonly MovePlayer[]) => players.map((p) => printedName(p.name)[players.length > 1 ? "last" : "short"]).join(" + ");
 
-function Trade({ trade: t, width, onPress }: { trade: FoundTrade; width: number; onPress: () => void }) {
+function Trade({ trade: t, over, unit, width, onPress }: Pick<TradesProps, "over" | "unit" | "width"> & { trade: FoundTrade; onPress: () => void }) {
   const { page, theirs } = useGrounds();
   const { c } = useTheme();
-  const [you, them] = [t.you_gain_week ?? 0, t.them_gain_week ?? 0];
+  const { you, them } = foundGains(t, over);
   const full = (players: readonly MovePlayer[]) => players.map((p) => p.name).join(" and ");
   const side = (players: readonly MovePlayer[], who: string, gain: number, g: Ground, right: boolean) => (
     <View style={{ width: width / 2, height: TRADE, flexDirection: right ? "row-reverse" : "row", alignItems: "flex-end", backgroundColor: right ? g.bg : undefined, borderBottomWidth: 1, borderColor: g.line, paddingHorizontal: 2 }}>
@@ -58,7 +61,7 @@ function Trade({ trade: t, width, onPress }: { trade: FoundTrade; width: number;
     </View>
   );
   return (
-    <Pressable accessible accessibilityRole="button" accessibilityLabel={`${full(t.give)} for ${full(t.get)} of ${t.partner_name}: you ${change(you)}, they ${change(them)} a week`} accessibilityHint="Tries the trade" onPress={onPress} style={({ pressed }) => ({ width, height: TRADE, flexDirection: "row", opacity: pressed ? 0.6 : 1 })}>
+    <Pressable accessible accessibilityRole="button" accessibilityLabel={`${full(t.give)} for ${full(t.get)} of ${t.partner_name}: you ${change(you)}, they ${change(them)} ${unit}`} accessibilityHint="Tries the trade" onPress={onPress} style={({ pressed }) => ({ width, height: TRADE, flexDirection: "row", opacity: pressed ? 0.6 : 1 })}>
       {side(t.give, "you", you, page, false)}
       {side(t.get, t.partner_name, them, theirs, true)}
       <View pointerEvents="none" style={{ position: "absolute", left: width / 2 - 13, top: (TRADE - 22) / 2, width: 26, height: 21, alignItems: "center", justifyContent: "center", borderRadius: 5 * c.round, borderWidth: 1, borderColor: c.slotLine, backgroundColor: c.slotBg }}>

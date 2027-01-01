@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
-import { change, tenths, whole, type Nth, type Pickup, type Season, type SeasonPlayer, type SeasonTeam, type Tried } from "@cv/core/desks/team/season";
+import { change, gainUnit, tenths, whole, type Nth, type Pickup, type Season, type SeasonPlayer, type SeasonTeam, type Tried } from "@cv/core/desks/team/season";
 import { listNames, printedName, type PrintedName } from "@cv/core/lib/names";
 import { ordinal } from "@cv/core/lib/team-desk";
 import { Bust, T } from "~/ui/bits";
@@ -346,7 +346,7 @@ function Doors({ seam, season, you, them, rows, tops, width, right, own, pickup,
             <View style={{ flexDirection: "row", height: ROW }}>
               {door(p, i, "give")}
               {side === 1 && them ? door(them.players[i], i, "get") : null}
-              {it ? <Animated.View pointerEvents="box-none" style={[{ height: ROW, justifyContent: "center", paddingRight: right }, own]}><Add of={it} onPress={() => onPickup(it)} /></Animated.View> : null}
+              {it ? <Animated.View pointerEvents="box-none" style={[{ height: ROW, justifyContent: "center", paddingRight: right }, own]}><Add of={it} unit={gainUnit(season.unit)} onPress={() => onPickup(it)} /></Animated.View> : null}
             </View>
           );
         }}
@@ -357,12 +357,12 @@ function Doors({ seam, season, you, them, rows, tops, width, right, own, pickup,
 }
 
 /** One press for the player a free agent would do better than. */
-function Add({ of: { add, gain }, onPress }: { of: Pickup; onPress: () => void }) {
+function Add({ of: { add, gain }, unit, onPress }: { of: Pickup; unit: string; onPress: () => void }) {
   const { c } = useTheme();
   const { you } = useGrounds();
   const name = printedName(add.name).short;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Add ${name}, ${change(gain)} a week`} accessibilityHint="Opens Week's free agents" onPress={onPress} hitSlop={{ top: 6, bottom: 6, left: 6 }} style={({ pressed }) => ({ height: 31, paddingHorizontal: 11, justifyContent: "center", borderRadius: 7 * c.round, backgroundColor: you.bg, opacity: pressed ? 0.7 : 1 })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Add ${name}, ${change(gain)} ${unit}`} accessibilityHint="Opens Week's free agents" onPress={onPress} hitSlop={{ top: 6, bottom: 6, left: 6 }} style={({ pressed }) => ({ height: 31, paddingHorizontal: 11, justifyContent: "center", borderRadius: 7 * c.round, backgroundColor: you.bg, opacity: pressed ? 0.7 : 1 })}>
       <T size={14} face="semi" lines={1} grows={1.05} style={{ letterSpacing: -0.2, color: you.ink }}>Add {name} {change(gain)}</T>
     </Pressable>
   );

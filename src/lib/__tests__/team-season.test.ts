@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { MOST, besides, change, foundIn, gainWords, hurtSay, pickupsOf, seasonOf, shortSay, standSay, toggled, tradesWith, triedOf, weeksOf, whole, tenths, windowsOf } from "@cv/core/desks/team/season";
+import { MOST, besides, change, foundGains, foundIn, foundOver, gainUnit, gainWords, hurtSay, pickupsOf, seasonOf, shortSay, standSay, testedGains, toggled, tradesWith, triedOf, weeksOf, whole, tenths, windowsOf } from "@cv/core/desks/team/season";
 import { TEAM_DEMO } from "@cv/core/lib/team-desk-demo";
-import type { FreeAgentMove, LeagueProjectionData, ValueWindowKey } from "@cv/core/types/team-desk";
+import type { FreeAgentMove, LeagueMoveTestData, LeagueProjectionData, ValueWindowKey } from "@cv/core/types/team-desk";
 
 const P = TEAM_DEMO.projections;
 const season = (window: ValueWindowKey, p: LeagueProjectionData = P) => seasonOf(p, TEAM_DEMO.values(window));
@@ -122,8 +122,34 @@ describe("trades and pickups", () => {
 
   test("a pickup stands by who would leave, and only where there is somebody", () => {
     const move = { add: one.get[0]!, drop: one.give[0]!, gain: 190, gain_week: 13.7 } as FreeAgentMove;
-    const at = pickupsOf([move, { ...move, drop: null }, { ...move, gain_week: null }]);
-    expect([...at]).toEqual([[one.give[0]!.espn_id!, { add: { espnId: one.get[0]!.espn_id!, name: one.get[0]!.name }, drop: one.give[0]!.espn_id!, gain: 13.7 }]]);
+    const at = pickupsOf([move, { ...move, drop: null }, { ...move, gain: null }], 10);
+    expect([...at]).toEqual([[one.give[0]!.espn_id!, { add: { espnId: one.get[0]!.espn_id!, name: one.get[0]!.name }, drop: one.give[0]!.espn_id!, gain: 19 }]]);
+  });
+
+  test("what a trade gains is spread over the table's own weeks, so it adds to the total", () => {
+    for (const key of ["this_week", ...WINDOWS] as const) {
+      const [v, d, s] = [TEAM_DEMO.values(key), TEAM_DEMO.trades(key, null), season(key)];
+      expect(foundOver(P, v, d)).toBe(s.over);
+      for (const t of d.trades) expect(foundGains(t, s.over).you * s.over).toBeCloseTo(t.you_gain!, 6);
+    }
+    // points still to come this week are not a rate
+    expect([season("this_week").over, gainUnit("to come"), gainUnit("a week")]).toEqual([1, "this week", "a week"]);
+    // the trades of the stretch before, while the table has the next one already
+    expect(foundOver(P, TEAM_DEMO.values("this_week"), TEAM_DEMO.trades("rest_of_season", null))).toBeGreaterThan(5);
+  });
+
+  test("a trade that wasn't found gains what its matchups of the stretch do, for both", () => {
+    const now = P.current_matchup!;
+    const matchups = P.matchups.filter((m) => m.status !== "final").map(({ matchup }) => ({ matchup, before: { you: 1000, partner: 900 }, after: { you: matchup === now ? 1010 : 1030, partner: matchup === now ? 896 : 880 } }));
+    const tested = { matchups } as unknown as LeagueMoveTestData;
+    const of = (key: ValueWindowKey) => testedGains(tested, TEAM_DEMO.values(key), season(key).over)!;
+    expect(of("this_week")).toEqual({ you: 10, them: -4 });
+    expect(of("playoffs")).toEqual({ you: 30, them: -20 });
+    const v = TEAM_DEMO.values("next_4");
+    const count = v.window.last_matchup - v.window.first_matchup + 1;
+    const first = v.window.first_matchup === now ? 10 : 30;
+    expect(of("next_4").you * season("next_4").over).toBeCloseTo(first + (count - 1) * 30, 6);
+    expect(testedGains({ matchups: [{ ...matchups[0]!, after: { you: 1, partner: null } }] } as unknown as LeagueMoveTestData, TEAM_DEMO.values("this_week"), 1)).toBeNull();
   });
 });
 

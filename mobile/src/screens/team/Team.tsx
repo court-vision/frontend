@@ -5,7 +5,7 @@ import { GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ACCOUNT, WEEK_DESK } from "@cv/core/desks/desk/routes";
 import type { PartnerPickState, TeamModel } from "@cv/core/desks/team/model";
-import { besides, change, foundIn, pickupsOf, seasonOf, shortSay, toggled, tradesWith, triedOf, weeksOf, whole, windowsOf, type SeasonTeam, type Tried } from "@cv/core/desks/team/season";
+import { besides, change, foundGains, foundIn, foundOver, gainUnit, pickupsOf, seasonOf, shortSay, testedGains, toggled, tradesWith, triedOf, weeksOf, whole, windowsOf, type SeasonTeam, type Tried } from "@cv/core/desks/team/season";
 import { useDebouncedValue } from "@cv/core/hooks/useDebouncedValue";
 import { useMoveTestQuery } from "@cv/core/hooks/useTeamDesk";
 import { userMessage } from "@cv/core/lib/api-error";
@@ -52,7 +52,8 @@ export function TeamScreen({ model, window, onWindow, onPick }: TeamScreenProps)
 
   const season = useMemo(() => (p && v ? seasonOf(p, v) : null), [p, v]);
   const weeks = useMemo(() => (p ? weeksOf(p, v?.window ?? null, partner) : null), [p, v, partner]);
-  const pickups = useMemo(() => pickupsOf(found?.free_agent_moves ?? []), [found]);
+  const over = p && v && found ? foundOver(p, v, found) : 1;
+  const pickups = useMemo(() => pickupsOf(found?.free_agent_moves ?? [], over), [found, over]);
   const you = season?.you ?? null;
   const them = season?.teams.find((t) => t.id === partner) ?? null;
 
@@ -70,21 +71,19 @@ export function TeamScreen({ model, window, onWindow, onPick }: TeamScreenProps)
   };
 
   // ---- a trade that is tried ----
-  const [asked, setTried] = useState<Tried | null>(null);
-  const tried = asked && asked.partner === partner ? asked : null;
+  // Every league numbers its teams from 1, so a trade is one team's of yours, not only its partner's
+  const [asked, setAsked] = useState<{ teamId: number | null; of: Tried } | null>(null);
+  const setTried = (of: Tried | null) => setAsked(of && { teamId, of });
+  const tried = asked && asked.teamId === teamId && asked.of.partner === partner ? asked.of : null;
   const trades = tradesWith(found, partner);
-  const known = tried && foundIn(trades, tried);
+  // What was found over another stretch says nothing of this one
+  const known = tried && found?.window.key === v?.window.key ? foundIn(trades, tried) : null;
   const both = tried != null && tried.give.length > 0 && tried.get.length > 0;
   const move = useMemo(() => (tried && both && !known && !demo ? { give: [...tried.give], get: [...tried.get], partner_league_team_id: tried.partner } : null), [tried, both, known, demo]);
   const held = useDebouncedValue(move, HELD);
-  const test = useMoveTestQuery(teamId, held);
+  const test = useMoveTestQuery(teamId, held === move ? held : null);
   const answer = held && held === move ? test.data : undefined;
-  const week = p?.in_playoffs || window === "playoffs" ? "playoff_week" : "regular_season_week";
-  const gains = known
-    ? { you: known.you_gain_week ?? 0, them: known.them_gain_week ?? 0 }
-    : answer?.partner && answer.you.change[week] != null && answer.partner.change[week] != null
-      ? { you: answer.you.change[week]!, them: answer.partner.change[week]! }
-      : null;
+  const gains = known ? foundGains(known, over) : answer && v && season ? testedGains(answer, v, season.over) : null;
   const short = (name: string) => printedName(name).short;
   // A whole trade stands on one line, and with more than two in it there is only room for last names
   const many = tried != null && tried.give.length + tried.get.length > 2;
@@ -101,7 +100,7 @@ export function TeamScreen({ model, window, onWindow, onPick }: TeamScreenProps)
           : held === move && test.error
             ? userMessage(test.error, "This trade could not be worked out.")
             : "Working it out…";
-    return { title: give && get ? `${give} for ${get}` : give || get, gains, also: gains ? besides(known ?? answer!.move, short) : null, say: gains ? null : say };
+    return { title: give && get ? `${give} for ${get}` : give || get, gains, unit: gainUnit(season!.unit), also: gains ? besides(known ?? answer!.move, short) : null, say: gains ? null : say };
   })();
 
   // ---- the way around ----
@@ -184,6 +183,8 @@ export function TeamScreen({ model, window, onWindow, onPick }: TeamScreenProps)
             </View>
             <Trades
               trades={trades}
+              over={over}
+              unit={found?.window.key === "this_week" ? "this week" : "a week"}
               partner={them?.name ?? null}
               width={width}
               none={none}

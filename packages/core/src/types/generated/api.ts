@@ -5397,6 +5397,7 @@ export interface MoveMatchup {
 
 export interface MatchupView {
   opponent_score: number | null;
+  partner: number | null;
   rank: number | null;
   win_chance: number | null;
   you: number | null;

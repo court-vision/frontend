@@ -5,7 +5,7 @@
  */
 import { flagOf } from "@cv/core/lib/home-moves";
 import { WINDOWS, dayLabel, ordinal, tradeMoves, type WindowDef } from "@cv/core/lib/team-desk";
-import type { FoundTrade, FreeAgentMove, LeagueProjectionData, LeagueTradesData, LeagueValuesData, MatchupBenchmark, PlayerWindowValue, TeamProjection } from "@cv/core/types/team-desk";
+import type { FoundTrade, FreeAgentMove, LeagueMoveTestData, LeagueProjectionData, LeagueTradesData, LeagueValuesData, MatchupBenchmark, PlayerWindowValue, TeamProjection } from "@cv/core/types/team-desk";
 
 const DAY = 86_400_000;
 const at = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
@@ -78,6 +78,8 @@ export interface Nth {
 export interface Season {
   /** What the numbers are: points "a week", or what is "to come" of the week under way. */
   unit: "a week" | "to come";
+  /** So many weeks the points of its stretch are spread over. */
+  over: number;
   teams: SeasonTeam[];
   you: SeasonTeam | null;
   /** What the league's teams average. */
@@ -87,8 +89,12 @@ export interface Season {
   cut: number;
 }
 
-/** How many weeks a window has, the one under way by its days left. */
-function weeksIn(p: LeagueProjectionData, { window, today }: Pick<LeagueValuesData, "window" | "today">): number {
+/** A stretch of the season that numbers are over, as the values and the trades each say it. */
+type Stretch = Pick<LeagueValuesData, "today"> & { window: Pick<LeagueValuesData["window"], "key" | "start" | "first_matchup" | "last_matchup" | "days"> };
+
+/** How many weeks the points of a stretch are spread over, the one under way by its days left. Of this week alone they are what is to come. */
+export function weeksIn(p: LeagueProjectionData, { window, today }: Stretch): number {
+  if (window.key === "this_week") return 1;
   const from = window.start && window.start > today ? window.start : today;
   const each = p.matchups
     .filter((m) => m.matchup >= window.first_matchup && m.matchup <= window.last_matchup && m.start && m.end && m.end >= from)
@@ -100,7 +106,7 @@ const recordOf = ({ wins, losses, ties }: TeamProjection) => [wins, losses, ...(
 
 export function seasonOf(p: LeagueProjectionData, v: LeagueValuesData): Season {
   const now = v.window.key === "this_week";
-  const weeks = now ? 1 : weeksIn(p, v);
+  const weeks = weeksIn(p, v);
   const player = (x: PlayerWindowValue): SeasonPlayer => ({
     key: String(x.espn_id ?? x.name),
     espnId: x.espn_id,
@@ -124,6 +130,7 @@ export function seasonOf(p: LeagueProjectionData, v: LeagueValuesData): Season {
     .sort((a, b) => (a.place ?? Infinity) - (b.place ?? Infinity) || b.week - a.week);
   return {
     unit: now ? "to come" : "a week",
+    over: weeks,
     teams,
     you: teams.find((t) => t.mine) ?? null,
     average: mean(teams.map((t) => t.week)) ?? 0,
@@ -190,6 +197,12 @@ export function shortSay(weeks: readonly SeasonWeek[]): string | null {
 
 // ---- free agents and trades ----
 
+/**
+ * The weeks that the found trades and pickups are spread over: the table's own, so that what they gain adds to what stands
+ * in it. While another stretch is on its way, the two can be of different ones, and then each goes by its own.
+ */
+export const foundOver = (p: LeagueProjectionData, v: LeagueValuesData, found: LeagueTradesData): number => weeksIn(p, found.window.key === v.window.key ? v : found);
+
 /** The free agent to pick up for one of yours, by who would leave: nothing is sent from here. */
 export interface Pickup {
   add: { espnId: number; name: string };
@@ -197,8 +210,8 @@ export interface Pickup {
   gain: number;
 }
 
-export function pickupsOf(moves: readonly FreeAgentMove[]): Map<number, Pickup> {
-  return new Map(moves.flatMap(({ add, drop, gain_week }) => (add.espn_id != null && drop?.espn_id != null && gain_week != null ? [[drop.espn_id, { add: { espnId: add.espn_id, name: add.name }, drop: drop.espn_id, gain: gain_week }] as const] : [])));
+export function pickupsOf(moves: readonly FreeAgentMove[], over: number): Map<number, Pickup> {
+  return new Map(moves.flatMap(({ add, drop, gain }) => (add.espn_id != null && drop?.espn_id != null && gain != null ? [[drop.espn_id, { add: { espnId: add.espn_id, name: add.name }, drop: drop.espn_id, gain: gain / over }] as const] : [])));
 }
 
 /** What is tried on: with whom, and who goes each way, by ESPN id. */
@@ -229,6 +242,23 @@ export const foundIn = (trades: readonly FoundTrade[], tried: Tried): FoundTrade
 export interface Gains {
   you: number;
   them: number;
+}
+
+/** What a gain is counted in: "+6.0 this week" reads on where "+6.0 to come" doesn't. */
+export const gainUnit = (unit: Season["unit"]): string => (unit === "to come" ? "this week" : unit);
+
+/** What a found trade does for both sides. */
+export const foundGains = (t: FoundTrade, over: number): Gains => ({ you: (t.you_gain ?? 0) / over, them: (t.them_gain ?? 0) / over });
+
+/** What any other trade does, off both teams' matchups with and without it: those of the table's stretch. Null where it isn't a trade. */
+export function testedGains({ matchups }: LeagueMoveTestData, { window }: LeagueValuesData, over: number): Gains | null {
+  const within = matchups.filter((m) => m.matchup >= window.first_matchup && m.matchup <= window.last_matchup);
+  const gain = (who: "you" | "partner") => {
+    const each = within.flatMap(({ before: { [who]: from }, after: { [who]: to } }) => (from == null || to == null ? [] : [to - from]));
+    return each.length < within.length ? null : sum(each) / over;
+  };
+  const [you, them] = [gain("you"), gain("partner")];
+  return you == null || them == null ? null : { you, them };
 }
 
 /** Who gains, as the trade's line opens. */

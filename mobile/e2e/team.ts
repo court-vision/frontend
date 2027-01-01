@@ -14,11 +14,11 @@ const valuesOf = (window: ValueWindowKey): LeagueValuesData => {
 const tradesOf = (window: ValueWindowKey, partner: number | null): LeagueTradesData => {
   const t = TEAM_DEMO.trades(window, partner);
   const his = valuesOf(window).players.find((p) => p.espn_id === KESSLER.id)!;
-  const pickup: FreeAgentMove = { add: DANIELS, drop: { ...DANIELS, name: his.name, espn_id: his.espn_id, player_id: his.player_id, nba_team: his.nba_team, positions: his.positions }, gain: 190, gain_week: 13.7 };
+  const pickup: FreeAgentMove = { add: DANIELS, drop: { ...DANIELS, name: his.name, espn_id: his.espn_id, player_id: his.player_id, nba_team: his.nba_team, positions: his.positions }, gain: (13.7 * t.window.days) / 7, gain_week: 13.7 };
   return { ...t, trades: t.trades.map((of) => ({ ...of, give: of.give.map(named), get: of.get.map(named) })), free_agent_moves: [pickup] };
 };
 
-/** What a trade does to both: a listed one has its own numbers, any other what each side gets for what it gives. */
+/** What a trade does to both in every matchup left: a listed one has its own numbers, any other what each side gets for what it gives. */
 function tested({ give, get, partner_league_team_id: partner }: LeagueMoveReq) {
   const { players } = valuesOf("rest_of_season");
   const of = (ids: readonly number[] = []) => ids.flatMap((id) => players.find((p) => p.espn_id === id) ?? []);
@@ -26,8 +26,9 @@ function tested({ give, get, partner_league_team_id: partner }: LeagueMoveReq) {
   const same = (ps: FoundTrade["give"], ids: readonly number[] = []) => ps.length === ids.length && ps.every((p) => ids.includes(p.espn_id ?? 0));
   const known = tradesOf("rest_of_season", partner ?? null).trades.find((t) => same(t.give, give) && same(t.get, get));
   const by = Math.round((worth(get) - worth(give)) * 10) / 10;
-  const side = (n: number) => ({ change: { regular_season_week: n, playoff_week: n } });
-  return { move: { add: [], drop: [], partner_adds: [], partner_drops: [], give: of(give), get: of(get) }, you: side(known?.you_gain_week ?? by), partner: side(known?.them_gain_week ?? -by) };
+  const after = { you: known?.you_gain_week ?? by, partner: known?.them_gain_week ?? -by };
+  const matchups = TEAM_DEMO.projections.matchups.flatMap(({ matchup, status }) => (status === "final" ? [] : [{ matchup, before: { you: 0, partner: 0 }, after }]));
+  return { move: { add: [], drop: [], partner_adds: [], partner_drops: [], give: of(give), get: of(get) }, matchups };
 }
 
 export async function league(req: Request, ask: string, query: URLSearchParams): Promise<object | null> {
