@@ -38,7 +38,18 @@ appId: dev.jlkendrick.vision
     direction: DOWN
 - tapOn: "Devin Booker, .*"
 - extendedWaitUntil:
-    visible: "The website's /scout"
+    visible: "Rank, .*"
+    timeout: 60000
+- assertVisible: "Devin Booker"
+- takeScreenshot: 8-player
+# Under him is the slate, where a game opens in its place
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Celtics 38, Magic 41, .*"
+    timeout: 60000
+- tapOn: "Celtics 38, Magic 41, .*"
+- extendedWaitUntil:
+    visible: "Derrick White, .*"
     timeout: 60000
 - takeScreenshot: 8-scout
 - tapOn: "Week"
@@ -57,15 +68,15 @@ appId: dev.jlkendrick.vision
     timeout: 60000
 - takeScreenshot: 10-week-options
 - tapOn: "Close"
-# A tap stages the swap, and the bar over the tabs has it
-- tapOn: "Start White, .*"
+# A tap stages the swap, and the tray over the tabs has it
+- tapOn: "Start D. White, .*"
 - extendedWaitUntil:
     visible: "D. White in.*"
     timeout: 60000
 - takeScreenshot: 11-week-staged
 - tapOn: "Undo the last change"
 - extendedWaitUntil:
-    visible: "Start White, .*"
+    visible: "Start D. White, .*"
     timeout: 60000
 # Pulled in by their name, the other side takes half of the table and stops there
 - swipe:
@@ -105,6 +116,57 @@ appId: dev.jlkendrick.vision
     timeout: 60000
 - takeScreenshot: 14-week-market
 - tapOn: "Close"
+# Dime opens on the move of its that waits
+- tapOn: "Dime"
+- extendedWaitUntil:
+    visible: "Start Clingan"
+    timeout: 60000
+- takeScreenshot: 14d-dime
+# An answer comes in as it is written, and the move in it goes into the tray and over the slide
+- tapOn: "Ask Dime"
+- inputText: "Who should I add"
+- takeScreenshot: 14e-dime-typing
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "Looking at free agents.*"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Add Daniels"
+    timeout: 60000
+- takeScreenshot: 14f-dime-answer
+- tapOn: "Add Daniels"
+- extendedWaitUntil:
+    visible: "Slide to send: .*"
+    timeout: 60000
+- takeScreenshot: 14g-dime-tray
+- swipe:
+    from: "Slide to send: .*"
+    direction: RIGHT
+    duration: 1500
+- extendedWaitUntil:
+    visible: "D. Daniels for J. Hart, .*, Sent"
+    timeout: 60000
+# What it did and knows is in the sidebar, by its handle and by a finger
+- tapOn: "Dime's day, memory and your chats.*"
+- extendedWaitUntil:
+    visible: "How its moves went.*"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 14h-dime-sidebar
+- tapOn: "How its moves went.*"
+- extendedWaitUntil:
+    visible: "Total .*"
+    timeout: 60000
+- takeScreenshot: 14i-dime-went
+- swipe:
+    start: 20%, 40%
+    end: 90%, 40%
+    duration: 400
+- tapOn: "Dime's day, .* sent.*"
+- extendedWaitUntil:
+    visible: "Look now"
+    timeout: 60000
+- takeScreenshot: 14j-dime-day
 - tapOn: "Home"
 - extendedWaitUntil:
     visible: "Daniel Jenkins, .*"
@@ -113,16 +175,69 @@ appId: dev.jlkendrick.vision
 - swipe:
     start: 1%, 50%
     end: 90%, 50%
-# Home's button goes to Week with the move staged there, and nothing sent
+# Home's button goes to Week with the move staged there
 - tapOn: ".*, Start D. White"
 - extendedWaitUntil:
     visible: "D. White in.*"
     timeout: 60000
-- takeScreenshot: 14b-from-home
-- tapOn: "Undo the last change"
+- takeScreenshot: 14k-from-home
+# The slide sends it: the tray goes, and he starts
+- waitForAnimationToEnd
+- swipe:
+    from: "Slide to send: .*"
+    direction: RIGHT
+    duration: 1200
 - extendedWaitUntil:
-    visible: "Start White, .*"
+    notVisible: "Slide to send: .*"
     timeout: 60000
+- extendedWaitUntil:
+    visible: "UT, Derrick White, .*"
+    timeout: 60000
+- takeScreenshot: 14l-sent
+- tapOn: "Home"
+- extendedWaitUntil:
+    visible: "Paint Beasts 5.*"
+    timeout: 30000
+# The season: what each of yours adds a week, the average team pulled in beside it, and then the standings
+- tapOn: "Team"
+- extendedWaitUntil:
+    visible: "1, Jamal Murray, .*"
+    timeout: 60000
+- takeScreenshot: 14m-season
+- swipe:
+    from: "League average, beside your team, .*"
+    direction: LEFT
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: 14n-season-average
+- tapOn: "League average, beside your team, .*"
+- extendedWaitUntil:
+    visible: "2nd, Splash Dept., .*"
+    timeout: 30000
+- takeScreenshot: 14o-season-standings
+# One of its teams stands there instead, and a tap on either side tries a trade
+- tapOn: "2nd, Splash Dept., .*"
+- extendedWaitUntil:
+    visible: "1, Luka Don.*"
+    timeout: 30000
+- tapOn: "1, Jamal Murray, .*"
+- tapOn: "1, Luka Don.*"
+- extendedWaitUntil:
+    visible: ".*Only you gain.*"
+    timeout: 30000
+- takeScreenshot: 14p-season-trade
+- tapOn: "Clear the trade"
+- tapOn: "Paint Beasts, your team, .*"
+# Who would do better than one of yours opens in Week, in his place
+- extendedWaitUntil:
+    visible: "Add D. Daniels, .*"
+    timeout: 30000
+- tapOn: "Add D. Daniels, .*"
+- extendedWaitUntil:
+    visible: "Add him, drop W. Kessler.*|Add him, drop Walker Kessler.*"
+    timeout: 60000
+- takeScreenshot: 14q-season-pickup
+- tapOn: "Close"
 - tapOn: "Home"
 - extendedWaitUntil:
     visible: "Paint Beasts 5.*"

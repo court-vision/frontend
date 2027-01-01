@@ -3,4 +3,5 @@
 /.expo
 /dist
 /out
+/e2e/out
 expo-env.d.ts

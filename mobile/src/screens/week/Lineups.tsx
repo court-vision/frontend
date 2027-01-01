@@ -10,11 +10,13 @@ import { signed } from "@cv/core/desks/week/format";
 import { gainSign } from "@cv/core/desks/week/market";
 import { fixesOf, sideSpots, tradesOf, versus, yourSpots, type Fix, type Versus } from "@cv/core/desks/week/spots";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
+import type { PrintedName } from "@cv/core/lib/names";
 import { pinTitle, pinsByDay } from "@cv/core/lib/steering";
 import { samePlace, withTrade } from "@cv/core/lib/week-desk";
 import type { DeskView, WeekGrid } from "@cv/core/types/week-desk";
 import { openPlayer } from "~/player";
 import { Bust, Icon, T } from "~/ui/bits";
+import { Name } from "~/ui/name";
 import { alpha, useGrounds, useTheme } from "~/ui/theme";
 import { SetToRun } from "./SetToRun";
 import { Game, HEADS, ROW, SUM, Slot, Table, starters, topOf } from "./Table";
@@ -194,7 +196,7 @@ export function Lineups({ model, desk, grid, day, width, word, seam, peek, scrol
     if (key === holds) return null;
     const [trade, fix] = [trades?.get(key), shown || held ? undefined : fixes.get(key)];
     if (trade && !left(key)) return <Worth gain={trade.place.target.gain} />;
-    return fix ? <FixIt fix={fix} name={nameOf(fix.comesIn)?.short ?? "him"} onPress={() => void tray.press({ do: "move", day, moves: fix.target.moves })} /> : undefined;
+    return fix ? <FixIt fix={fix} who={nameOf(fix.comesIn) ?? undefined} onPress={() => void tray.press({ do: "move", day, moves: fix.target.moves })} /> : undefined;
   };
   const who = held && drawn.find((s) => s.player?.id === held.player);
   const under = holds != null ? rows.findIndex((r) => r.key === holds) : -1;
@@ -229,7 +231,7 @@ export function Lineups({ model, desk, grid, day, width, word, seam, peek, scrol
               <>
                 <Bust id={who.player.nbaId} name={who.player.name} width={38} height={ROW - 3} faded={who.state === "out"} />
                 <View style={{ flex: 1, gap: 1 }}>
-                  <T size={15} face="semi" lines={1} grows={1.05} style={{ letterSpacing: -0.3, color: mine.ink }}>{who.player.name}</T>
+                  <Name of={who.player} size={15} face="semi" grows={1.05} style={{ letterSpacing: -0.3, color: mine.ink }} />
                   <Game spot={who} ground={mine} />
                 </View>
                 {onto ? <T size={17} face="monoSemi" lines={1} grows={1.05} style={{ letterSpacing: -0.8, color: gainSign(onto.place.target.gain) === "down" ? mine.out : mine.ink }}>{signed(onto.place.target.gain)}</T> : null}
@@ -277,12 +279,12 @@ function Worth({ gain }: { gain: number }) {
 }
 
 /** One press for a spot that will score nothing: who would start there. */
-function FixIt({ fix, name, onPress }: { fix: Fix; name: string; onPress: () => void }) {
+function FixIt({ fix, who = { short: "him", last: "him" }, onPress }: { fix: Fix; who?: PrintedName; onPress: () => void }) {
   const { c } = useTheme();
   const { you } = useGrounds();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Start ${name}, ${signed(fix.target.gain)} to your week`} onPress={onPress} hitSlop={{ top: 6, bottom: 6, left: 6 }} style={({ pressed }) => ({ height: 31, paddingHorizontal: 11, justifyContent: "center", borderRadius: 7 * c.round, backgroundColor: you.bg, opacity: pressed ? 0.7 : 1 })}>
-      <T size={14} face="semi" lines={1} grows={1.05} style={{ letterSpacing: -0.2, color: you.ink }}>Start {name}</T>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Start ${who.short}, ${signed(fix.target.gain)} to your week`} onPress={onPress} hitSlop={{ top: 6, bottom: 6, left: 6 }} style={({ pressed }) => ({ height: 31, paddingHorizontal: 11, justifyContent: "center", borderRadius: 7 * c.round, backgroundColor: you.bg, opacity: pressed ? 0.7 : 1 })}>
+      <Name of={who} lead="Start" size={14} face="semi" grows={1.05} style={{ letterSpacing: -0.2, color: you.ink }} />
     </Pressable>
   );
 }

@@ -4,6 +4,7 @@ import { GestureDetector } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SportProvider } from "@cv/core/desks/desk/useSport";
+import type { Pickup } from "@cv/core/desks/team/season";
 import { pts } from "@cv/core/desks/week/format";
 import { userMessage } from "@cv/core/lib/api-error";
 import { openGrid } from "@cv/core/lib/week-desk";
@@ -14,11 +15,11 @@ import { Choose } from "~/ui/choose";
 import { Say } from "~/ui/page";
 import { useTheme } from "~/ui/theme";
 import { MarketSheet, type Replacing } from "./Market";
-import { useBrought } from "./brought";
+import { useBrought, usePickupBrought } from "./brought";
 import { Doing, Lineups } from "./Lineups";
 import { Facts } from "./Matchup";
 import { Options } from "./Options";
-import { STAGED_BAR, Staged, isStaged } from "./Staged";
+import { Staged } from "./Staged";
 import { Top, useDayWord } from "./Top";
 import { useLaterWeek, type WeekModel } from "./model";
 import { useScroller } from "./scroller";
@@ -85,8 +86,10 @@ function Body({ model }: { model: WeekModel }) {
   const seam = useSeam(width);
   const scroller = useScroller();
   const [player, setPlayer] = useState<number | null>(null);
-  const [market, setMarket] = useState<{ open: boolean; replacing: Replacing | null }>({ open: false, replacing: null });
+  const [market, setMarket] = useState<{ open: boolean; replacing: Replacing | null; first?: Pickup["add"] }>({ open: false, replacing: null });
   const [picking, setPicking] = useState(false);
+  /** How high what is staged stands over the page. */
+  const [tall, setTall] = useState(0);
   const add = useCallback(() => setMarket({ open: true, replacing: null }), []);
   const closeMarket = useCallback(() => setMarket((m) => ({ ...m, open: false })), []);
 
@@ -96,6 +99,7 @@ function Body({ model }: { model: WeekModel }) {
     setPlayer(null);
     closeMarket();
   }, [seam, closeMarket]));
+  usePickupBrought(model, useCallback((drop, add) => setMarket({ open: true, replacing: { player: drop, from: null }, first: add }), []));
 
   const theirName = desk?.source.opp.name || weeks?.choices.find((w) => w.period === weeks.picked?.period)?.opp || null;
   // A week with nobody across from you has only your roster
@@ -144,7 +148,7 @@ function Body({ model }: { model: WeekModel }) {
         stickyHeaderIndices={[1]}
         scrollEventThrottle={16}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ paddingBottom: 28 + (isStaged(model) ? STAGED_BAR : 0) }}
+        contentContainerStyle={{ paddingBottom: 28 + tall }}
         refreshControl={model.demo ? undefined : <RefreshControl refreshing={pulled} onRefresh={pull} tintColor={c.text3} />}
       >
         {top}
@@ -158,7 +162,7 @@ function Body({ model }: { model: WeekModel }) {
           </Unders>
         </Pulls>
       </Animated.ScrollView>
-      <Staged model={model} />
+      <Staged model={model} desk={desk} grid={grid} onHeight={setTall} />
       <Options
         model={model}
         desk={desk}
@@ -168,7 +172,7 @@ function Body({ model }: { model: WeekModel }) {
         onClose={() => setPlayer(null)}
         onMarket={(drop, from) => setMarket({ open: true, replacing: drop != null ? { player: drop, from } : null })}
       />
-      <MarketSheet open={market.open} model={model} io={model.market} desk={desk} day={day} onDay={setDay} replacing={market.replacing} onClose={closeMarket} />
+      <MarketSheet open={market.open} model={model} io={model.market} desk={desk} day={day} onDay={setDay} replacing={market.replacing} first={market.first} onClose={closeMarket} />
       {pick}
     </>
   );

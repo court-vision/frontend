@@ -1,6 +1,7 @@
 /**
  * What the app talks to in a test: the website's sign-in page and the API, on the website's own sample teams.
- * Only Week is not made up here: a week takes the engine, so the real API's sample week is passed on.
+ * What is not made up here is passed on from the real API: its sample week, which takes the engine, and what anybody can read of
+ * the NBA's players and teams.
  * It checks the sign-in as the real server does (the code is good once, and only with the secret the app
  * started from), and it says what was asked of it. bun e2e/server.ts <folder for the log>
  */
@@ -8,7 +9,9 @@ import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { DEMO_ACTING, DEMO_CONNECTIONS, DEMO_FEATURES, DEMO_PHONES, DEMO_PREFS, DEMO_PUSH_DEVICES, DEMO_TERMINALS, demoDime, demoDimeTeam, idleDemoDime } from "../../packages/core/src/lib/account-demo";
 import { demoActivity } from "../../packages/core/src/lib/home-activity-demo";
+import { dime } from "./dime";
 import { drafts, forgetDrafts } from "./drafts";
+import { league } from "./team";
 import { HOME_DEMO, HOME_DEMO_CHECKINS, HOME_DEMO_DATE, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "../../packages/core/src/lib/home-demo";
 
 const OUT = process.argv[2] ?? "out";
@@ -114,6 +117,8 @@ const SENT = [
   { do: "protect", player: PROTECTED },
   { do: "pickup", add: 4431785, drop: 4433136, day: 4 },
 ];
+/** The same with what the phone has sent since it signed in. */
+let sent: object[] = SENT;
 const sample = (path: string, body?: object) => fetch(SAMPLE + path, body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const passOn = async (res: Response) => new Response(await res.text(), { status: res.status, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
 const data = async (res: Promise<Response>) => ((await (await res).json()) as { data: any }).data;
@@ -136,14 +141,35 @@ async function withMoves(): Promise<typeof TEAMS.teams> {
 async function week(req: Request, ask: string, query: string): Promise<Response | null> {
   if (ask === "desk" || ask === "desk/market") {
     const body = (await req.json()) as { period?: number };
-    return passOn(await sample(`/${ask}`, { ...body, sent: body.period ? [] : SENT }));
+    return passOn(await sample(`/${ask}`, { ...body, sent: body.period ? [] : sent }));
+  }
+  // A day's moves, as ESPN would have them: the sample week keeps them from then on
+  if (ask === "lineup/moves") {
+    const { moves, expected_scoring_period_id } = (await req.json()) as { moves: { player_id: number; to_slot_id: number }[]; expected_scoring_period_id: number };
+    const day = (await data(sample("/desk", { sent }))).periods.indexOf(expected_scoring_period_id);
+    sent = [...sent, { do: "lineup", day, moves: moves.map((m) => [m.player_id, m.to_slot_id]) }];
+    return json({ lineup: (await data(sample("/desk", { sent }))).boards[day], verified: true, applied_moves: [], audit_id: null });
+  }
+  if (ask === "roster/transactions") {
+    const { add_player_id: add, drop_player_id: drop } = (await req.json()) as { add_player_id: number | null; drop_player_id: number | null };
+    sent = [...sent, { do: "roster", add, drop }];
+    const now = await data(sample("/desk", { sent }));
+    return json({ added: null, dropped: null, audit_id: null, counts_from: null, lineup: now.boards[now.today], scoring_period_id: now.periods[now.today], verified: true });
   }
   if (ask === "player-lines") return passOn(await sample(`/player-lines${query}`));
   if (ask === "holds") return json({ enabled: false, holds: [] });
   if (ask === "stream-lanes") return json({ open: [], recent: [] });
-  if (ask === "pickups") return json((await data(sample("/desk", { sent: SENT }))).pickups);
+  if (ask === "pickups") return json((await data(sample("/desk", { sent }))).pickups);
   if (ask === "protections") return json({ players: [{ espn_id: PROTECTED, name: "Nikola Jokić", nba_player_id: 203999, protected_at: new Date().toISOString(), team: "DEN" }], cancelled: [], not_cancelled: [] });
   return null;
+}
+
+/** One game of the night from the inside: Boston at Orlando, which is on. */
+function inside(id: string): Response {
+  const game = (moved(HOME_DEMO_SLATE) as typeof HOME_DEMO_SLATE).games.find((g) => g.game_id === id);
+  if (!game) return json(null, 404, "NOT_FOUND", "No such game");
+  const line = (player_id: number, player_name: string, team: string, fpts: number) => ({ player_id, player_name, team, fpts, pts: fpts - 6, reb: 2, ast: 1, stl: 0, blk: 0, tov: 1, min: 17, fgm: 5, fga: 9, fg3m: 1, fg3a: 3, ftm: 2, fta: 2 });
+  return json({ game, away_periods: [19], home_periods: [22], lines: [line(1628401, "Derrick White", "BOS", 21), line(1630532, "Franz Wagner", "ORL", 18)] });
 }
 
 /** What Account reads: the first two teams are set as the website's sample ones are, the last one's ESPN sign-in has ended. */
@@ -180,10 +206,14 @@ async function answer(req: Request): Promise<Response> {
     codes.delete(code);
     if (!challenge || hash(secret) !== challenge || secret.length < 43) return json(null, 401, "APP_SIGN_IN_EXPIRED", "That sign-in is over. Start again in the app.");
     signedIn = true;
+    sent = SENT;
     return json({ key: KEY });
   }
   if (at.startsWith("/v1/week/sample")) return passOn(await sample(at.slice("/v1/week/sample".length) + search, req.method === "POST" ? ((await req.json()) as object) : undefined));
-  if (at.startsWith("/v1/games/")) return json(at.endsWith(NIGHT) ? moved(HOME_DEMO_SLATE) : { ...HOME_DEMO_SLATE, games: [] });
+  if (/^\/v1\/(players|teams|rankings|ownership)\//.test(at)) return passOn(await fetch(`https://api.courtvision.dev${at}${search}`));
+  const one = at.match(/^\/v1\/games\/[\d-]+\/([^/]+)$/);
+  if (one) return inside(one[1]!);
+  if (/^\/v1\/games\/[\d-]+$/.test(at)) return json(at.endsWith(NIGHT) ? moved(HOME_DEMO_SLATE) : { ...HOME_DEMO_SLATE, games: [] });
   if (at.startsWith("/v1/internal/")) {
     if (req.headers.get("authorization") !== `Bearer ${KEY}` || !signedIn) return json(null, 401, "APP_KEY_INVALID", "This phone is signed out. Sign in again.");
     if (at.endsWith("/app/me")) {
@@ -197,6 +227,8 @@ async function answer(req: Request): Promise<Response> {
     if (at.endsWith("/ai/usage")) return json({ access: true, cap_usd: 5, month_usd: 1, model: "m", effort: "low" });
     if (at.endsWith("/ai/checkins"))
       return json({ teams: DIME, acting: DEMO_ACTING, features: DEMO_FEATURES, checkins: [...HOME_DEMO_CHECKINS].map(([team_id, c]) => ({ team_id, title: c.title, conversation_id: 7, state: "done", started_at: moved(c.at), finished_at: moved(c.at) })) });
+    const chatted = await chat(req, at.slice("/v1/internal".length), searchParams);
+    if (chatted) return chatted;
     // A new draft starts on the picked team's league: ten seats, as the sample rooms have
     if (/\/teams\/\d+\/league$/.test(at)) return json({ draft_settings: { pick_order: Array.from({ length: 10 }, (_, i) => i + 1) }, roster_slots: null });
     const draft = await drafts(req, at, TEAMS.teams[0]!.team_id);
@@ -204,6 +236,8 @@ async function answer(req: Request): Promise<Response> {
     const asked = at.match(/\/teams\/\d+\/(.+)$/);
     const weekly = asked && (await week(req, asked[1]!, search));
     if (weekly) return weekly;
+    const season = asked && (await league(req, asked[1]!, searchParams));
+    if (season) return json(season);
     if (at.includes("/past-weeks/")) return json({ team_id: 0, weeks: (await data(sample(""))).past_weeks });
     if (at.includes("/upcoming-weeks/")) return json({ team_id: 0, weeks: [] });
     const team = at.match(/\/teams\/(\d+)\/activity$/) ?? at.match(/\/matchups\/live\/(\d+)$/);
@@ -212,13 +246,17 @@ async function answer(req: Request): Promise<Response> {
   return json(null, 404, "NOT_FOUND", `No ${at} here`);
 }
 
+/** What the Dime tab asks for, as it was at first for each who signs in. */
+const talk = () => dime(TEAMS.teams[0]!.team_id, { moved, json, say });
+let chat = talk();
+
 /** Ends the phone's key from outside, as the Account desk does. */
 Bun.serve({
   port: PORT,
   idleTimeout: 0,
   async fetch(req) {
     const { pathname } = new URL(req.url);
-    if (pathname === "/end-the-key") return (signedIn = false), (pushed = 0), forgetDrafts(), new Response("ended");
+    if (pathname === "/end-the-key") return (signedIn = false), (pushed = 0), forgetDrafts(), (chat = talk()), new Response("ended");
     const res = await answer(req);
     say(`${res.status} ${req.method} ${pathname}`);
     return res;

@@ -3,19 +3,18 @@
  * from the week's grid and the opponent's from the matchup, and both are drawn by the same rows. Pure.
  */
 import { gameState, type GameState, type GameTime } from "@cv/core/desks/week/say";
-import { lastNames } from "@cv/core/lib/scout";
+import { listNames, type PrintedName } from "@cv/core/lib/names";
 import { placesOf, type Place } from "@cv/core/desks/week/options";
 import { movesOf, spotsOf } from "@cv/core/lib/week-desk";
 import { healthOf } from "@cv/core/lib/week-grid";
 import type { DeskView, DuelDay, DuelSideDay, Fighter, MoveTarget, Seat, SlotRowDef, StatLine, WeekGrid } from "@cv/core/types/week-desk";
 
-export interface SpotPlayer {
+/** With his name as the table prints it, beside the others of it. */
+export interface SpotPlayer extends PrintedName {
   id: number;
   nbaId: number | null;
   name: string;
   team: string;
-  /** His surname, or as much more as tells him from the others of the table. */
-  short: string;
 }
 
 export interface Spot {
@@ -50,13 +49,13 @@ const EMPTY = { player: null, state: "none", opp: null, at: null, date: null, li
 const against = (opp: string | null | undefined) => opp?.replace(/^@\s+/, "@") ?? null;
 const doubtOf = (injury: string | null, past: boolean) => (!past && healthOf(injury) === "dtd" ? "DTD" : null);
 
-type Bare = Omit<Spot, "player"> & { player: Omit<SpotPlayer, "short"> | null };
+type Bare = Omit<Spot, "player"> & { player: Omit<SpotPlayer, keyof PrintedName> | null };
 
-/** The names made short, all of them together. */
+/** Each with his name as it is printed, all of them together. */
 function named(spots: Bare[]): Spot[] {
-  const short = lastNames(spots.flatMap((s) => (s.player ? [s.player.name] : [])));
+  const printed = listNames(spots.flatMap((s) => (s.player ? [s.player.name] : [])));
   let i = 0;
-  return spots.map((s) => ({ ...s, player: s.player && { ...s.player, short: short[i++]! } }));
+  return spots.map((s) => ({ ...s, player: s.player && { ...s.player, ...printed[i++]! } }));
 }
 
 function ofSeat({ key, slot, group }: SlotRowDef, seat: Seat | null, past: boolean, date: string | null): Bare {

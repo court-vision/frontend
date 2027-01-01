@@ -119,7 +119,7 @@ export function DayBars({ source, grid, seam, high, day, onDay }: DayBarsProps) 
 }
 
 /** Between two heights that go with the view. It is one point high and stretched, so nothing is laid out while it moves, and it goes a hair under the next one: no light between them. */
-function Bar({ at, from, to, inks }: { at: SharedValue<number>; from: Three; to: Three; inks: string[] }) {
+export function Bar({ at, from, to, inks }: { at: SharedValue<number>; from: Three; to: Three; inks: string[] }) {
   const style = useAnimatedStyle(() => {
     const [top, foot] = [interpolate(at.value, [0, 1, 2], [...from]), interpolate(at.value, [0, 1, 2], [...to])];
     const tall = Math.max(0.001, foot - top);
