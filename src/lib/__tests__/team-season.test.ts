@@ -1,0 +1,138 @@
+import { describe, expect, test } from "bun:test";
+import { MOST, besides, change, foundIn, gainWords, hurtSay, pickupsOf, seasonOf, shortSay, standSay, toggled, tradesWith, triedOf, weeksOf, whole, tenths, windowsOf } from "@cv/core/desks/team/season";
+import { TEAM_DEMO } from "@cv/core/lib/team-desk-demo";
+import type { FreeAgentMove, LeagueProjectionData, ValueWindowKey } from "@cv/core/types/team-desk";
+
+const P = TEAM_DEMO.projections;
+const season = (window: ValueWindowKey, p: LeagueProjectionData = P) => seasonOf(p, TEAM_DEMO.values(window));
+const sum = (of: readonly number[]) => of.reduce((a, b) => a + b, 0);
+const WINDOWS = ["next_4", "to_playoffs", "playoffs", "rest_of_season"] as const;
+
+describe("the season table", () => {
+  test("a team's players add up to its total, and the league's average is the teams'", () => {
+    for (const key of ["this_week", ...WINDOWS] as const) {
+      const { teams, average, you } = season(key);
+      for (const t of teams) expect(sum(t.players.map((p) => p.week))).toBeCloseTo(t.week, 6);
+      expect(sum(teams.map((t) => t.week)) / teams.length).toBeCloseTo(average, 6);
+      expect(you?.name).toBe("Paint Beasts");
+      expect(you!.players.map((p) => p.week)).toEqual(you!.players.map((p) => p.week).sort((a, b) => b - a));
+    }
+  });
+
+  test("a total is what the matchups of its window average, as the bars have them", () => {
+    for (const key of WINDOWS) {
+      const { window } = TEAM_DEMO.values(key);
+      const { weeks, you } = weeksOf(P, window, null);
+      const left = sum(you.map((w, i) => (weeks[i]!.within ? w.all! - w.had : 0)));
+      // The week under way is as much of one as it has days left
+      const days = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+      const count = sum(P.matchups.filter((m) => weeks.some((w) => w.within && w.matchup === m.matchup)).map((m) => (m.status === "current" ? days(P.today, m.end!) / days(m.start!, m.end!) : 1)));
+      expect(Math.abs(season(key).you!.week / (left / count) - 1)).toBeLessThan(0.005);
+    }
+  });
+
+  test("the week under way is what is still to come of it", () => {
+    const { unit, you } = season("this_week");
+    expect(unit).toBe("to come");
+    const now = weeksOf(P, null, null).you[0]!;
+    expect(Math.abs(you!.week - (now.all! - now.had))).toBeLessThan(1);
+    expect(season("next_4").unit).toBe("a week");
+  });
+
+  test("the average team, place by place, adds up to the league's average", () => {
+    const { nth, you, average } = season("rest_of_season");
+    // where only some teams have a player that far down, the average is theirs alone
+    expect(Math.abs(average - sum(nth.map((n) => (n.average * n.teams) / 8)))).toBeLessThan(0.5);
+    nth.forEach((n, i) => n.by != null && expect(you!.players[i]!.week - n.average).toBeCloseTo(n.by, 0));
+  });
+
+  test("the standings are the league's, with yours among them", () => {
+    const s = season("rest_of_season");
+    expect(s.teams.map((t) => t.place)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect([s.cut, standSay(s)]).toEqual([6, "3–2, 3rd of 8"]);
+    expect(standSay({ you: null, teams: [] })).toBe("");
+  });
+});
+
+describe("who is hurt", () => {
+  const say = (injury_status: string | null, expected_return: string | null, end: string | null = "2027-04-04") => hurtSay({ injury_status, expected_return }, "2026-11-27", end);
+  test("the day he is back, or his status", () => {
+    expect(say("OUT", "2027-01-20")).toBe("back Jan 20");
+    expect(say("OUT", null)).toBe("out");
+    expect(say("OUT", "2026-11-27")).toBe("out");
+    expect(say("OUT", "2027-06-01")).toBe("out for the season");
+    expect(say("DAY_TO_DAY", "2026-11-29")).toBe("day to day");
+    expect(say("ACTIVE", null)).toBeNull();
+    expect(say(null, "2027-01-20")).toBeNull();
+  });
+});
+
+describe("the matchups to come", () => {
+  test("only those that aren't over, the window's marked, and a team's beside yours", () => {
+    const { window } = TEAM_DEMO.values("playoffs");
+    const { weeks, you, them } = weeksOf(P, window, 2);
+    expect(weeks.map((w) => w.matchup)).toEqual(Array.from({ length: weeks.length }, (_, i) => P.current_matchup! + i));
+    expect(weeks.filter((w) => w.now).map((w) => w.matchup)).toEqual([P.current_matchup!]);
+    expect(weeks.filter((w) => w.within).map((w) => w.matchup)).toEqual(P.playoff_matchups);
+    const m = P.matchups.find((x) => x.matchup === 9)!;
+    const i = weeks.findIndex((w) => w.matchup === 9);
+    expect(you[i]!.all).toBe(m.you);
+    expect(them[i]!.all).toBe(m.scores.find((s) => s.league_team_id === 2)!.score);
+    expect(weeksOf(P, window, null).them[i]!.all).toBe(m.average);
+    for (const side of [you, them]) side.forEach((s, k) => expect(s.had > 0).toBe(weeks[k]!.now));
+  });
+
+  test("a week whose games aren't all on the calendar says so", () => {
+    expect(shortSay(weeksOf(P, null, null).weeks)).toBe("Weeks 7 and 8 are low: not all of their games are on the calendar yet.");
+    const week = { matchup: 7, now: false, playoffs: false, within: true, short: true };
+    expect(shortSay([week])).toBe("Week 7 is low: not all of its games are on the calendar yet.");
+    expect(shortSay([{ ...week, short: false }])).toBeNull();
+  });
+});
+
+describe("trades and pickups", () => {
+  const found = TEAM_DEMO.trades("rest_of_season", null);
+  const one = found.trades[0]!;
+
+  test("a tap puts a player in and takes him out, for one team at a time", () => {
+    let t = toggled(null, 2, "give", 5);
+    t = toggled(t, 2, "get", 20);
+    expect(t).toEqual({ partner: 2, give: [5], get: [20] });
+    expect(toggled(t, 3, "get", 31)).toEqual({ partner: 3, give: [], get: [31] });
+    expect(toggled(toggled(t, 2, "give", 5), 2, "get", 20)).toBeNull();
+    const full = { partner: 2, give: [1, 2, 3, 4], get: [20] };
+    expect(full.give.length).toBe(MOST);
+    expect(toggled(full, 2, "give", 5)).toEqual(full);
+  });
+
+  test("one the server found is known by who is in it, whatever the order", () => {
+    const tried = triedOf(one);
+    expect(foundIn(found.trades, { ...tried, give: [...tried.give].reverse() })).toBe(one);
+    expect(foundIn(found.trades, { ...tried, get: [...tried.get, 99] })).toBeNull();
+    expect(tradesWith(found, one.partner_league_team_id).every((t) => t.partner_league_team_id === one.partner_league_team_id)).toBe(true);
+    expect(tradesWith(undefined, null)).toEqual([]);
+  });
+
+  test("who gains, and what else it takes", () => {
+    expect([[3, 2], [3, -2], [-3, 2], [0, 0.04]].map(([you, them]) => gainWords({ you: you!, them: them! }))).toEqual(["Both teams gain", "Only you gain", "Only they gain", "Neither team gains"]);
+    const [a, b] = [one.give[0]!, one.get[0]!];
+    expect(besides({ add: [a], drop: [], partner_adds: [], partner_drops: [b] }, (n) => n.split(" ").at(-1)!)).toBe(`You add ${a.name.split(" ").at(-1)}, they drop ${b.name.split(" ").at(-1)}.`);
+    expect(besides(one, (n) => n)).toBeNull();
+  });
+
+  test("a pickup stands by who would leave, and only where there is somebody", () => {
+    const move = { add: one.get[0]!, drop: one.give[0]!, gain: 190, gain_week: 13.7 } as FreeAgentMove;
+    const at = pickupsOf([move, { ...move, drop: null }, { ...move, gain_week: null }]);
+    expect([...at]).toEqual([[one.give[0]!.espn_id!, { add: { espnId: one.get[0]!.espn_id!, name: one.get[0]!.name }, drop: one.give[0]!.espn_id!, gain: 13.7 }]]);
+  });
+});
+
+test("numbers as they are printed", () => {
+  expect([tenths(1398.64), tenths(-8.42), tenths(null), whole(1346.7), whole(null)]).toEqual(["1,398.6", "−8.4", "–", "1,347", "–"]);
+  expect([change(14.84), change(-8.4), change(0.04), change(-0.04)]).toEqual(["+14.8", "−8.4", "0.0", "0.0"]);
+});
+
+test("in the playoffs there is nothing left up to them", () => {
+  expect(windowsOf(P).some((w) => w.key === "to_playoffs")).toBe(true);
+  expect(windowsOf({ ...P, in_playoffs: true }).some((w) => w.key === "to_playoffs")).toBe(false);
+});
