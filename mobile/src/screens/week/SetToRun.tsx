@@ -1,5 +1,6 @@
 import { View } from "react-native";
-import { pts, shortName } from "@cv/core/desks/week/format";
+import { gainText } from "@cv/core/desks/week/categories";
+import { shortName } from "@cv/core/desks/week/format";
 import { LANE_TAG, PICKUP_TAG, laneSummary, pickupFor } from "@cv/core/desks/week/say";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
 import { pickupViews } from "@cv/core/lib/pickups";
@@ -14,6 +15,7 @@ import type { Beside } from "./model";
 /** The pickups, the stream lanes and Dime's holds that touch the day: what happens without a tap. */
 export function SetToRun({ desk, grid, day, beside: { pickups, lanes, holds } }: { desk: DeskView; grid: WeekGrid; day: number; beside: Beside }) {
   const tz = useViewerZone();
+  const byStats = desk.source.format === "categories";
   const open = lanes.open.flatMap((lane) => {
     const cell = desk.lanes.find((l) => l.id === lane.id)?.cells[day];
     return cell ? [{ lane, cell }] : [];
@@ -46,8 +48,8 @@ export function SetToRun({ desk, grid, day, beside: { pickups, lanes, holds } }:
                   chip="SPOT"
                   nbaId={cell.player.nba_player_id}
                   name={cell.player.name}
-                  say={[`${shortName(lane.holder.name)}'s spot`, laneNote(cell) ?? laneSummary(lane, tz)].join(" · ")}
-                  end={LANE_TAG[cell.state] || (cell.value ? `+${pts(cell.value)}` : "")}
+                  say={[`${shortName(lane.holder.name)}'s spot`, laneNote(cell) ?? laneSummary(lane, tz, byStats)].join(" · ")}
+                  end={LANE_TAG[cell.state] || (cell.value ? gainText(cell.value, byStats) : "")}
                   bad={cell.state === "failed" || cell.state === "missed"}
                 />
               </View>

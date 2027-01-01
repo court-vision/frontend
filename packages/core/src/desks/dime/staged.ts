@@ -32,7 +32,7 @@ export function stagedOffers(staged: readonly StagedChip[], columns: readonly Tr
       when: (d) => (dates.get(d.day) === today ? "Today" : shortDay(dates.get(d.day)!)),
       about: (id, day) => {
         const p = players.get(`${day}:${id}`);
-        return p ? { nbaId: p.nbaId, say: p.say, points: null } : null;
+        return p ? { nbaId: p.nbaId, say: p.say, worth: null } : null;
       },
     }
   );

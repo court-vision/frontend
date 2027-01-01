@@ -4,7 +4,7 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { Easing, interpolate, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
-import { pts, signed } from "@cv/core/desks/week/format";
+import { signed } from "@cv/core/desks/week/format";
 import { gainSign } from "@cv/core/desks/week/market";
 import type { StopLine, TrayStop } from "@cv/core/desks/week/stops";
 import { Bust, Icon, T } from "./bits";
@@ -318,20 +318,21 @@ function Check() {
   );
 }
 
-function Adds({ of, size }: { of: number; size: number }) {
+/** `unit`: what it is counted in, said where there is room for it. */
+function Adds({ of, size, unit }: { of: number; size: number; unit?: string | null }) {
   const sign = gainSign(of);
-  return <T size={size} face="monoSemi" ink={sign === "up" || sign === "down" ? sign : "text2"} lines={1} grows={1.1} style={{ letterSpacing: -size * 0.045 }}>{signed(of)}</T>;
+  return <T size={size} face="monoSemi" ink={sign === "up" || sign === "down" ? sign : "text2"} lines={1} grows={1.1} style={{ letterSpacing: -size * 0.045 }}>{signed(of)}{unit ? <T size={size - 3} face="medium" ink="text2" grows={1.1} style={{ letterSpacing: 0 }}> {unit}</T> : null}</T>;
 }
 
 /** All of a move: its day and what it brings, each player with his game and where he ends up, and what to know before it goes. */
-function Full({ stop: { when, gain, lines, notes, wrong } }: { stop: TrayStop }) {
+function Full({ stop: { when, gain, unit, lines, notes, wrong } }: { stop: TrayStop }) {
   const { c } = useTheme();
   const groups = [["in", "In"], ["out", "Out"], ["slot", "Moves"]] as const;
   return (
     <View style={{ paddingBottom: 6 }}>
       <View style={{ minHeight: HEAD, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, paddingHorizontal: 12, borderBottomWidth: 1, borderColor: c.line }}>
         <T size={14.5} face="semi" lines={1} grows={1.1}>{when}</T>
-        {gain != null ? <Adds of={gain} size={16} /> : null}
+        {gain != null ? <Adds of={gain} size={16} unit={unit} /> : null}
       </View>
       {lines.length > FEW ? groups.map(([tone, word]) => count(lines, tone) ? (
         <View key={tone} style={{ flexDirection: "row", gap: 8, paddingHorizontal: 12, paddingTop: 7 }}>
@@ -345,7 +346,7 @@ function Full({ stop: { when, gain, lines, notes, wrong } }: { stop: TrayStop })
             <Name of={l} size={15.5} face="semi" ink={l.tone === "out" ? "text2" : "text"} grows={1.1} />
             {l.say ? <T size={12.5} ink="text2" lines={1} grows={1.1}>{l.say}</T> : null}
           </View>
-          {l.points != null ? <T size={17} face="monoSemi" ink={l.tone === "out" ? "text3" : "text"} lines={1} grows={1.1} style={{ letterSpacing: -0.8 }}>{pts(l.points)}</T> : null}
+          {l.worth != null ? <T size={17} face="monoSemi" ink={l.tone === "out" ? "text3" : "text"} lines={1} grows={1.1} style={{ letterSpacing: -0.8 }}>{l.worth}</T> : null}
           <View style={{ minWidth: 48, alignItems: "center", paddingHorizontal: 6, paddingVertical: 4, borderRadius: 6 * c.round, borderWidth: 1, borderColor: c.slotLine, backgroundColor: c.slotBg }}>
             <T size={12} face="monoSemi" ink="slotInk" caps lines={1} grows={1}>{l.to}</T>
           </View>

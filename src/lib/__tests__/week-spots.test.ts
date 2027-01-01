@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { fixesOf, scoreSay, sideSpots, spotSay, tradesOf, versus, yourSpots } from "@cv/core/desks/week/spots";
+import { fixesOf, headingSay, scoreSay, sideSpots, spotSay, statSay, tradesOf, versus, worthSay, yourSpots } from "@cv/core/desks/week/spots";
 import { sportOf } from "@cv/core/lib/sports";
 import { withTrade } from "@cv/core/lib/week-desk";
-import type { DeskView, DuelDay, MoveTarget, Seat, SlotRowDef, WeekGrid } from "@cv/core/types/week-desk";
+import type { DeskView, DuelDay, MoveTarget, Seat, SlotRowDef, StatLine, WeekGrid } from "@cv/core/types/week-desk";
 
 const [C, UT, BE] = [4, 11, 12];
 const [WEMBY, DANIELS, POELTL, JOKIC] = [1, 2, 3, 4];
@@ -121,5 +121,26 @@ describe("the matchup's side of the table", () => {
     const say = (spots: typeof yours) => spots.map((s) => scoreSay(s, (n) => String(n)));
     expect(say(theirs)).toEqual(["–", "12", "", ""]);
     expect(say(yours)).toEqual(["30", "", "–", "–"]);
+  });
+
+  test("in a category league a row is a line in short, so far or as it is expected, and never the number that ranks him", () => {
+    const { box } = sportOf("nba");
+    const line = (pts: number, reb: number, ast: number) => ({ pts, reb, ast }) as StatLine;
+    const [now, end, before] = [line(28, 7, 5), line(38.4, 10.6, 6.2), line(27.6, 11.2, 3.7)];
+    const cats = {
+      ...duel,
+      rows: [
+        row("C-0", "C", "active", his(WEMBY, "Victor Wembanyama", game("live", { clock: "Q3 4:12", fpts: 28, line: now, expected: end }), { finishFpts: 44.5 }), his(JOKIC, "Nikola Jokić", game("scheduled", { expected: before }))),
+        row("BE-0", "BE", "bench", his(DANIELS, "Dyson Daniels", null), his(9, "Paolo Banchero", game("final", { fpts: 12, line: now }))),
+      ],
+    } as unknown as DuelDay;
+    const wembys = wemby("live");
+    const spots = [yourSpots(gridOf([{ ...wembys, cell: { ...wembys.cell, line: now } } as Seat, null, daniels, null]), 0, cats)[0]!, ...sideSpots(cats, "opp", "2026-11-10")];
+    expect(spots.map((s) => statSay(s, box))).toEqual(["28/7/5", "–", "28/7/5"]);
+    expect(spots.map((s) => headingSay(s, box, true))).toEqual(["proj 38/11/6", "proj 28/11/4", null]);
+    expect(spots.map((s) => worthSay(s, box, true))).toEqual(["28/7/5", "28/11/4", "28/7/5"]);
+    expect([headingSay(spots[0]!, box, false), worthSay(spots[1]!, box, false)]).toEqual(["proj 44.5", "30.0"]);
+    // Before its game nobody may be able to say
+    expect([headingSay(theirs[0]!, box, true), worthSay(theirs[0]!, box, true)]).toEqual([null, null]);
   });
 });

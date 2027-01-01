@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { ApiError } from "@cv/core/lib/api-error";
 import { LIVE_TICK } from "@cv/core/lib/live-beat";
 import {
   ACTIONS_FAST,
@@ -11,6 +12,7 @@ import {
   etInstant,
   gameOn,
   lineupPollMs,
+  liveNextMs,
   liveSpan,
   livePollMs,
   lockSpan,
@@ -126,6 +128,26 @@ describe("livePollMs", () => {
     // Preseason: the board is opening night's, a week ahead.
     const opening = liveSpan(F.espnBoard(0));
     expect(livePollMs(opening, quiet, etInstant("2026-10-21", "19:30")!)).toBe(LIVE_SLOW);
+  });
+});
+
+describe("liveNextMs", () => {
+  const nothing = { data: undefined, dataUpdatedAt: 0 };
+  const lost = new ApiError({ message: "Failed to fetch", status: 0, kind: "network" });
+  const ended = new ApiError({ message: "Sign in to ESPN again", status: 401 });
+
+  test("a first read that got lost is asked for again soon, whatever is on", () => {
+    expect(liveNextMs(null, { ...nothing, error: lost }, et("11:00"))).toBe(LIVE_FAST);
+  });
+
+  test("one that was refused, or is still on its way, waits like any other", () => {
+    expect(liveNextMs(null, { ...nothing, error: ended }, et("11:00"))).toBe(LIVE_SLOW);
+    expect(liveNextMs(null, { ...nothing, error: null }, et("11:00"))).toBe(LIVE_SLOW);
+  });
+
+  test("with an answer on screen a lost read changes nothing", () => {
+    const at = et("11:00");
+    expect(liveNextMs(null, { data: F.live(F.current()), dataUpdatedAt: at, error: lost }, at)).toBe(LIVE_SLOW);
   });
 });
 

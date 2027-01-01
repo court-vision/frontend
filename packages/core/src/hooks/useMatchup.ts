@@ -2,8 +2,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getLiveMatchup, getPastWeeks, getUpcomingWeeks } from "@cv/core/lib/generated/calls";
 import { LIVE_TICK, pipelineWriting } from "@cv/core/lib/live-beat";
 import { useLiveWire } from "@cv/core/hooks/useLiveWire";
+import { retryPassing } from "@cv/core/lib/query-defaults";
 import { useViewer } from "@cv/core/lib/viewer";
-import { livePollMs, readLiveMatchup, type Span } from "@cv/core/lib/week-polling";
+import { liveNextMs, readLiveMatchup, type Span } from "@cv/core/lib/week-polling";
 import type { LiveMatchupData } from "@cv/core/types/matchup";
 
 // Query keys
@@ -33,7 +34,7 @@ export const matchupKeys = {
  * scores are being written it reads a second after each write (every 15 s),
  * asking the provider only every other time; around rostered games without
  * one (`span`, from today's board, and any live box score in its own answer)
- * every 30 s, and every few minutes otherwise. See `livePollMs` and
+ * every 30 s, and every few minutes otherwise. See `liveNextMs` and
  * `readLiveMatchup`. A return to the tab reads it again once it is a write old.
  * While the live wire is up, a pushed line of one of its players reads it
  * instead of the beat.
@@ -50,10 +51,10 @@ export function useLiveMatchupQuery(teamId: number | null, span: Span | null = n
       ),
     enabled: !!teamId && isSignedIn === true,
     staleTime: LIVE_TICK,
-    refetchInterval: (query) => livePollMs(span, query.state.data, Date.now(), query.state.dataUpdatedAt),
+    refetchInterval: (query) => liveNextMs(span, query.state, Date.now()),
     refetchOnWindowFocus: true,
-    // Live polling: the next poll is the retry
-    retry: false,
+    // With an answer on screen the next poll is the retry. The first read has none to show meanwhile.
+    retry: (failures, error) => queryClient.getQueryData(matchupKeys.live(teamId!)) === undefined && retryPassing(failures, error),
     meta: { toast: false },
   });
   // While box scores are written, a pushed line of one of its players reads it (packages/core/src/lib/live-wire.ts).

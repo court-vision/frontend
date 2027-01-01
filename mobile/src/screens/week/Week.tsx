@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ACCOUNT } from "@cv/core/desks/desk/routes";
 import { SportProvider } from "@cv/core/desks/desk/useSport";
 import type { Pickup } from "@cv/core/desks/team/season";
+import { scoreAtEnd, scoreNow } from "@cv/core/desks/week/categories";
 import { pts } from "@cv/core/desks/week/format";
 import { userMessage } from "@cv/core/lib/api-error";
 import { openGrid } from "@cv/core/lib/week-desk";
@@ -53,11 +54,17 @@ function Later({ base, period, shown }: { base: Parameters<typeof useLaterWeek>[
 function scoresOf({ kind, weeks, desk }: WeekModel, grid: WeekGrid | null): readonly [Omit<BandTeam, "name">, Omit<BandTeam, "name">] {
   const none = { score: null };
   if (!grid) return [none, none];
-  if (kind === "ahead") return [{ score: pts(grid.projected.you), soon: true }, { score: pts(grid.projected.opp), soon: true }];
+  const ahead = kind === "ahead";
   const result = kind === "past" ? weeks?.choices.find((w) => w.kind === "past" && w.period === weeks.picked?.period)?.result : null;
-  const say = result && desk.data?.desk.source.format === "categories" ? (n: number) => String(Math.round(n)) : pts;
+  if (desk.data?.desk.source.format === "categories") {
+    // Null: nobody can say how that week of theirs ends
+    const score = result ?? (ahead ? scoreAtEnd(grid) : scoreNow(grid));
+    const say = (n: number) => ({ score: String(Math.round(n)), unit: ahead ? "cats proj" : "cats" });
+    return score ? [say(score.you), say(score.opp)] : [none, none];
+  }
+  if (ahead) return [{ score: pts(grid.projected.you), soon: true }, { score: pts(grid.projected.opp), soon: true }];
   const { you, opp } = result ?? grid.now;
-  return [{ score: say(you) }, { score: say(opp) }];
+  return [{ score: pts(you) }, { score: pts(opp) }];
 }
 
 function Body({ model }: { model: WeekModel }) {

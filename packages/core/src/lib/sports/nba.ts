@@ -24,7 +24,10 @@ const COLUMNS = {
 const columns = (...keys: Array<keyof typeof COLUMNS>): StatColumn[] => keys.map((key) => ({ key, ...COLUMNS[key] }));
 
 /** A column of the app's table: narrower, and headed so that nobody has to know a box score's letters. */
-const narrow = (key: keyof typeof COLUMNS, label: string, width: number, under?: keyof typeof COLUMNS): PhoneColumn => ({ key, ...COLUMNS[key], label, width, under: under && { key: under, ...COLUMNS[under] } });
+const narrow = (key: keyof typeof COLUMNS, label: string, width: number, wide: number, get: StatColumn["get"] = COLUMNS[key].get): PhoneColumn => ({ key, ...COLUMNS[key], label, width, wide, get });
+/** There a tenth stands only where it says something: 2.4 steals, and 28 points. */
+const round = (n: number | null | undefined) => (n != null ? String(Math.round(n)) : "—");
+const tenth = (n: number) => (n < 10 ? count(n) : round(n));
 
 export const NBA = sportFrom("nba", {
   words: {
@@ -43,7 +46,17 @@ export const NBA = sportFrom("nba", {
   box: {
     grid: columns("min", "pts", "reb", "ast", "blk", "stl", "fg", "ft", "3pm", "tov"),
     matchup: columns("min", "pts", "reb", "ast", "stl", "blk", "fg", "ft", "3pm", "tov"),
-    phone: [narrow("min", "MIN", 22), narrow("pts", "PTS", 21), narrow("reb", "REB", 20), narrow("ast", "AST", 19), narrow("stl", "ST", 14), narrow("blk", "BK", 15), narrow("3pm", "3P", 17), narrow("tov", "TO", 17), narrow("fg", "FG/FT", 39, "ft")],
+    phone: [
+      narrow("min", "MIN", 22, 21, (l) => round(l.min)),
+      narrow("pts", "PTS", 21, 25, (l) => round(l.pts)),
+      narrow("reb", "REB", 20, 23, (l) => round(l.reb)),
+      narrow("ast", "AST", 19, 23, (l) => round(l.ast)),
+      narrow("stl", "ST", 14, 27, (l) => tenth(l.stl)),
+      narrow("blk", "BK", 15, 27, (l) => tenth(l.blk)),
+      narrow("3pm", "3P", 17, 27, (l) => tenth(l.fg3m)),
+      narrow("tov", "TO", 17, 27, (l) => tenth(l.tov)),
+      { ...narrow("fg", "FG/FT", 39, 38), under: { key: "ft", ...COLUMNS.ft } },
+    ],
     brief: (l) => (l.min != null ? `${l.min} min` : null),
     short: { label: "P/R/A", get: (l) => [l.pts, l.reb, l.ast].map(Math.round).join("/") },
   },
