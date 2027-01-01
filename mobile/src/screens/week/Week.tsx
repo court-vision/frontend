@@ -149,7 +149,7 @@ function Body({ model }: { model: WeekModel }) {
       >
         {top}
         <View style={{ zIndex: 1 }}>{band}</View>
-        <Pulls seam={seam}>
+        <Pulls seam={seam} enabled={!alone}>
           <Lineups model={model} desk={desk} grid={grid} day={day} width={width} word={word} seam={seam} peek={peek} scroller={scroller} onPlayer={setPlayer} onAdd={add} />
           <Unders seam={seam}>
             <Doing model={model} desk={desk} grid={grid} day={day} word={word} onAdd={add} />
@@ -175,9 +175,10 @@ function Body({ model }: { model: WeekModel }) {
 }
 
 /** With the other side in view, a finger anywhere here moves the edge between the two. On your roster it slides a player. */
-function Pulls({ seam, children }: { seam: Seam; children: ReactNode }) {
+function Pulls({ seam, enabled, children }: { seam: Seam; enabled: boolean; children: ReactNode }) {
+  const side = useSide(seam);
   return (
-    <GestureDetector gesture={useSeamPull(seam, useSide(seam) > 0)}>
+    <GestureDetector gesture={useSeamPull(seam, enabled && side > 0)}>
       <View collapsable={false}>{children}</View>
     </GestureDetector>
   );
