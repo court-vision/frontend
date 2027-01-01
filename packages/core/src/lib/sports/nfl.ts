@@ -78,6 +78,7 @@ export const NFL = sportFrom("nfl", {
     starts: "kicks off",
     started: "kicked off",
     toStart: "to kick off",
+    spots: "Starts",
     lineups: ["LINEUP", ""],
     spans: ["WEEK", "ROUND"],
   },

@@ -88,6 +88,8 @@ const NO_PICKUPS: PickupView[] = [];
 const noop = () => {};
 /** The slot, the player and his game, and his points. */
 const PHONE_COLS = "52px minmax(0, 1fr) 74px";
+/** The same in a category league: his line in short ("31/12/10", "6.2 10K") takes more. */
+const PHONE_COLS_STATS = "52px minmax(0, 1fr) 90px";
 const OPEN = { type: "spring", stiffness: 520, damping: 46, mass: 0.8 } as const;
 
 // ---- hold and drag ----
@@ -466,7 +468,7 @@ export function PhoneDays({
         <div
           ref={pagerRef}
           className={s.pager}
-          style={{ ["--cols" as string]: PHONE_COLS }}
+          style={{ ["--cols" as string]: grid.categories ? PHONE_COLS_STATS : PHONE_COLS }}
           onScroll={onScroll}
           onTouchStart={takeOver}
           onPointerDown={takeOver}

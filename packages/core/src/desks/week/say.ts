@@ -209,15 +209,21 @@ export function weekNote(summary: WeekSummary, source: DeskSource, now: { you: n
 
 // ---- stat by stat ----
 
-/** One side's number in a stat: ".482", "1,040.0", "31". */
-export function barText(bar: StatBar, value: number): string {
+/** One side's number in a stat: ".482", "1,040.0", "31"; "—" for a side with none, an ERA before the first out. */
+export function barText(bar: StatBar, side: "you" | "opp", { figures }: Pick<Sport, "figures">): string {
+  const value = bar[side];
+  if (bar.without?.[side]) return "—";
+  if (figures?.[bar.key]) return figures[bar.key].text(value);
   if (bar.isRate) return value.toFixed(3).replace(/^0/, "");
   if (bar.headline) return pts(value);
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
-/** Your share of a stat's bar, 0 to 1. Where lower is better, the share of the other side's count. */
-export function barShare({ you, opp, lowerIsBetter }: StatBar): number {
+/** What a stat is called beside its bar: as the league does, or as the sport writes it ("IP" for outs). */
+export const barLabel = (bar: StatBar, { figures }: Pick<Sport, "figures">): string => figures?.[bar.key]?.label ?? bar.label;
+
+/** Your share of a stat's bar, 0 to 1. Where lower is better, the share of the other side's count; half where a side has none. */
+export function barShare({ you, opp, lowerIsBetter, without }: StatBar): number {
   const total = you + opp;
-  return total <= 0 ? 0.5 : (lowerIsBetter ? opp : you) / total;
+  return total <= 0 || without?.you || without?.opp ? 0.5 : (lowerIsBetter ? opp : you) / total;
 }

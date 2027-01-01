@@ -94,10 +94,37 @@ const NO_PROTECTED: ReadonlySet<number> = new Set();
 // A category league has no FPTS: its stats share the same width.
 const STAT_CELL = 34;
 const WORDS_WIDTH = 340;
-const inWords = ({ box }: Sport) => box.grid.some((c) => c.words);
-const statTracks = (sport: Sport, byStats: boolean) =>
-  inWords(sport) ? `minmax(0, 1fr) ${STAT_CELL}px` : `repeat(${sport.box.grid.length + (byStats ? 0 : 1)}, minmax(0, 1fr))`;
-const statWidth = (sport: Sport) => (inWords(sport) ? WORDS_WIDTH + STAT_CELL : STAT_CELL * (sport.box.grid.length + 1)) + 16;
+const inWords = (columns: readonly StatColumn[]) => columns.some((c) => c.words);
+const statTracks = (columns: readonly StatColumn[], byStats: boolean) =>
+  inWords(columns) ? `minmax(0, 1fr)${byStats ? "" : ` ${STAT_CELL}px`}` : `repeat(${columns.length + (byStats ? 0 : 1)}, minmax(0, 1fr))`;
+/** The most categories the foot has room for, where it needs a column for each of both kinds of player. */
+const FOOT_MOST = 12;
+/** From this many on they stand closer, so that a week with eleven fits a 1440 screen. */
+const FOOT_MANY = 11;
+const FOOT_CELL = 33;
+
+/** The focused day's columns: a spot's own (`of`), where hitters and pitchers have theirs, and the totals' under them all. */
+interface DayBox {
+  of: (def: SlotRowDef) => readonly StatColumn[];
+  foot: readonly StatColumn[];
+  width: number;
+}
+
+function dayBox({ box, kinds, kindOf }: Sport, categories: Grid["categories"]): DayBox {
+  const { grid } = box;
+  if (!kinds) return { of: () => grid, foot: grid, width: (inWords(grid) ? WORDS_WIDTH + STAT_CELL : STAT_CELL * (grid.length + 1)) + 16 };
+  const columns = new Map(kinds.map((kind) => [kind, kind.columns(categories)]));
+  const scored = [...columns.values()].flat().filter((c) => c.category);
+  const foot = scored.length <= FOOT_MOST ? scored : [];
+  const most = Math.max(...[...columns.values()].map((c) => c.length + (categories ? 0 : 1)));
+  // The bench takes both kinds: its lines are in words
+  const of = (def: SlotRowDef) => {
+    const kind = def.group === "active" ? kindOf(def.slot) : null;
+    return (kind && columns.get(kind)) ?? grid;
+  };
+  const under = foot.length * (foot.length < FOOT_MANY ? STAT_CELL : FOOT_CELL);
+  return { of, foot, width: Math.max(STAT_CELL * most, under) + 16 };
+}
 const FOCUS_NAME = "minmax(140px, 168px)";
 const FOCUS_NAME_MIN = 140;
 /** The only lineup day of a matchup has the grid to itself. */
@@ -153,7 +180,8 @@ export function DailyGrid({
   const [hotDay, setHotDay] = useState<number | null>(null);
   // A focused day gets a whole name and the box score; the other days share what's left.
   // With no focused day, every day is collapsed and they share the whole width.
-  const boxWidth = statWidth(sport);
+  const dayBoxes = useMemo(() => dayBox(sport, grid.categories), [sport, grid.categories]);
+  const boxWidth = dayBoxes.width;
   const dayValue = sport.weekly ? DAY_VALUE_WEEKLY : byStats ? DAY_VALUE_STATS : DAY_VALUE;
   const cols =
     focusDay == null
@@ -224,8 +252,24 @@ export function DailyGrid({
   // One lineup spot across the week (the group's label first when it starts a group).
   const renderRow = (def: SlotRowDef, r: number) => {
     const starts = def.group !== "active" && (r === 0 || slots[r - 1].group !== def.group);
+    // The pitchers' spots follow the hitters', with columns of their own
+    const kind = def.group === "active" ? sport.kindOf(def.slot) : null;
+    const turns = kind && r > 0 && sport.kindOf(slots[r - 1].slot) !== kind;
     return (
       <Fragment key={def.key}>
+        {turns ? (
+          <div className={s.groupRow} role="presentation">
+            <div className={s.groupLabel}>
+              <span className={dk.label} style={{ color: "var(--text-2)" }}>{kind.label}</span>
+            </div>
+            {days.map((d, i) => (
+              <Fragment key={d.date}>
+                <span className={s.kindFill} data-half={i === focusDay || undefined} data-today={d.index === todayIndex} />
+                {i === focusDay ? <StatHead columns={dayBoxes.of(def)} byStats={byStats} today={d.index === todayIndex} /> : null}
+              </Fragment>
+            ))}
+          </div>
+        ) : null}
         {starts ? (
           <div className={s.groupRow} role="presentation">
             <div className={s.groupLabel}>
@@ -263,6 +307,7 @@ export function DailyGrid({
               heat={heat}
               peak={peakOf(seats[i][r]?.cell)}
               byStats={byStats}
+              columns={dayBoxes.of(def)}
               locked={!!seats[i][r] && !!boards[i]?.players.find((p) => p.player_id === seats[i][r]!.player.id)?.locked}
               shielded={!!seats[i][r] && !seats[i][r]!.incoming && protectedIds.has(seats[i][r]!.player.id)}
               pin={seats[i][r] && !seats[i][r]!.incoming ? pins[i]?.get(seats[i][r]!.player.id) ?? null : null}
@@ -335,18 +380,7 @@ export function DailyGrid({
                     </span>
                     <span className={s.headSub}>{sub}</span>
                   </button>
-                  {focused ? (
-                    <div className={s.statHead} role="columnheader" data-today={d.index === todayIndex}>
-                      <span className={s.statRow} style={{ gridTemplateColumns: statTracks(sport, byStats) }}>
-                        {sport.box.grid.map((x) => (
-                          <span key={x.key} data-words={x.words}>
-                            {x.label}
-                          </span>
-                        ))}
-                        {byStats ? null : <span>FPTS</span>}
-                      </span>
-                    </div>
-                  ) : null}
+                  {focused ? <StatHead columns={dayBoxes.of(slots[0])} byStats={byStats} today={d.index === todayIndex} /> : null}
                 </Fragment>
               );
             })}
@@ -428,13 +462,25 @@ export function DailyGrid({
           <div className={s.foot}>
             {/* Players leaving the roster stay in view, pinned above the totals. */}
             {slots.map((def, r) => (def.group === "drop" ? renderRow(def, r) : null))}
+            {byStats && sport.kinds && focusDay != null && dayBoxes.foot.length ? (
+              // Both kinds' categories under each other's columns: the totals name theirs themselves
+              <div className={s.footRow} data-head role="presentation">
+                <div className={s.slotCell} />
+                {days.map((d, i) => (
+                  <Fragment key={d.date}>
+                    <span className={s.kindFill} data-half={i === focusDay || undefined} data-today={d.index === todayIndex} />
+                    {i === focusDay ? <StatHead columns={dayBoxes.foot} byStats today={d.index === todayIndex} /> : null}
+                  </Fragment>
+                ))}
+              </div>
+            ) : null}
             {(["you", "opp", "edge"] as const).map((line) => (
               <div key={line} className={s.footRow} role="row">
                 <div className={s.slotCell} role="rowheader" title={line === "you" ? youName : line === "opp" ? oppName : "You minus them"}>
                   <span className={s.footLabel}>{line === "you" ? "YOU" : line === "opp" ? "OPP" : "EDGE"}</span>
                 </div>
                 {days.map((d, i) => {
-                  if (grid.categories) return <CategoryFoot key={d.date} grid={grid} day={i} line={line} focused={i === focusDay} today={d.index === todayIndex} />;
+                  if (grid.categories) return <CategoryFoot key={d.date} grid={grid} columns={dayBoxes.foot} day={i} line={line} focused={i === focusDay} today={d.index === todayIndex} />;
                   if (line === "edge") {
                     const m = (grid.you[i].projected ?? 0) - (grid.opp[i].projected ?? 0);
                     return (
@@ -468,8 +514,7 @@ export function DailyGrid({
  * A category league's day at the foot of the grid: the categories each side leads, and on the day in full both
  * sides' stats that say so, with your lead in each the league scores.
  */
-function CategoryFoot({ grid, day, line, focused, today }: { grid: Grid; day: number; line: "you" | "opp" | "edge"; focused: boolean; today: boolean }) {
-  const sport = useSport();
+function CategoryFoot({ grid, columns, day, line, focused, today }: { grid: Grid; columns: readonly StatColumn[]; day: number; line: "you" | "opp" | "edge"; focused: boolean; today: boolean }) {
   const { you, opp, days } = grid;
   const over = days[day].kind === "past";
   const lead = ledMargin(you[day], opp[day]);
@@ -490,8 +535,9 @@ function CategoryFoot({ grid, day, line, focused, today }: { grid: Grid; day: nu
       <div {...pair} data-half>
         {head}
       </div>
-      <div className={s.statCell} data-today={today} data-foot role="gridcell">
+      <div className={s.statCell} data-today={today} data-foot={columns.length < FOOT_MANY ? "" : "many"} role="gridcell">
         <StatRow
+          columns={columns}
           projected={!over}
           cell={(x) => {
             if (total) return total.line ? columnTotal(x, total.line) : "—";
@@ -767,6 +813,8 @@ interface SeatPairProps {
   peak: number;
   /** A category league: his game is its stats, with no fantasy points. */
   byStats: boolean;
+  /** The focused day's columns of his spot; the sport's own when left out. */
+  columns?: readonly StatColumn[];
   locked: boolean;
   /** He is protected (the roster lock). */
   shielded: boolean;
@@ -834,6 +882,7 @@ export const SeatPair = memo(function SeatPair({
   heat,
   peak,
   byStats,
+  columns,
   locked,
   shielded,
   pin = null,
@@ -990,7 +1039,7 @@ export const SeatPair = memo(function SeatPair({
           title={cellTitle}
         >
           {heatLevel > 0 ? <span className={s.heat} style={{ opacity: heatLevel }} /> : null}
-          <FocusStats cell={cell} hasPlayer={!!p} byStats={byStats} />
+          <FocusStats cell={cell} hasPlayer={!!p} byStats={byStats} columns={columns ?? box.grid} />
         </div>
       ) : (
         <div
@@ -1064,12 +1113,27 @@ function PhoneValue({ cell, hasPlayer, byStats }: { cell: GridCell; hasPlayer: b
   );
 }
 
-/** Something in each of the focused day's columns, with no points to follow: a category league's. */
-function StatRow({ projected, cell }: { projected: boolean; cell: (column: StatColumn) => React.ReactNode }) {
-  const sport = useSport();
+/** The names over the focused day's columns. */
+function StatHead({ columns, byStats, today }: { columns: readonly StatColumn[]; byStats: boolean; today: boolean }) {
   return (
-    <span className={s.statRow} data-projected={projected || undefined} style={{ gridTemplateColumns: statTracks(sport, true) }}>
-      {sport.box.grid.map((x) => (
+    <div className={s.statHead} role="columnheader" data-today={today}>
+      <span className={s.statRow} style={{ gridTemplateColumns: statTracks(columns, byStats) }}>
+        {columns.map((x) => (
+          <span key={x.key} data-words={x.words}>
+            {x.label}
+          </span>
+        ))}
+        {byStats ? null : <span>FPTS</span>}
+      </span>
+    </div>
+  );
+}
+
+/** Something in each of the focused day's columns, with no points to follow: a category league's. */
+function StatRow({ columns, projected, cell }: { columns: readonly StatColumn[]; projected: boolean; cell: (column: StatColumn) => React.ReactNode }) {
+  return (
+    <span className={s.statRow} data-projected={projected || undefined} style={{ gridTemplateColumns: statTracks(columns, true) }}>
+      {columns.map((x) => (
         <span key={x.key} data-words={x.words}>
           {cell(x)}
         </span>
@@ -1079,8 +1143,7 @@ function StatRow({ projected, cell }: { projected: boolean; cell: (column: StatC
 }
 
 /** The focused day: the box score so far, or the matchup and projection ahead. In a category league the projection is his stats. */
-function FocusStats({ cell, hasPlayer, byStats }: { cell: GridCell; hasPlayer: boolean; byStats: boolean }) {
-  const sport = useSport();
+function FocusStats({ cell, hasPlayer, byStats, columns }: { cell: GridCell; hasPlayer: boolean; byStats: boolean; columns: readonly StatColumn[] }) {
   const gameTime = useGameTime();
   if (!hasPlayer) return null;
   if (cell.state === "none") return <span className={s.statNote}>no game</span>;
@@ -1088,12 +1151,12 @@ function FocusStats({ cell, hasPlayer, byStats }: { cell: GridCell; hasPlayer: b
   if (cell.state === "dnp") return <span className={s.statNote}>didn&apos;t play</span>;
   if (byStats) {
     const line = lineOf(cell);
-    return <StatRow projected={cell.state === "upcoming"} cell={(x) => (line ? x.get(line) : "—")} />;
+    return <StatRow columns={columns} projected={cell.state === "upcoming"} cell={(x) => (line ? x.get(line) : "—")} />;
   }
   if (cell.state === "upcoming") {
     return (
-      <span className={s.statRow} style={{ gridTemplateColumns: statTracks(sport, false) }}>
-        <span className={s.statAhead} style={{ gridColumn: `1 / ${sport.box.grid.length + 1}` }}>
+      <span className={s.statRow} style={{ gridTemplateColumns: statTracks(columns, false) }}>
+        <span className={s.statAhead} style={{ gridColumn: `1 / ${columns.length + 1}` }}>
           {cell.opp} · {gameTime(cell.note, cell.date)} · projected
         </span>
         <span className={s.statFpts}>{pts(cell.value)}</span>
@@ -1102,8 +1165,8 @@ function FocusStats({ cell, hasPlayer, byStats }: { cell: GridCell; hasPlayer: b
   }
   const line = cell.line;
   return (
-    <span className={s.statRow} style={{ gridTemplateColumns: statTracks(sport, false) }}>
-      {sport.box.grid.map((x) => (
+    <span className={s.statRow} style={{ gridTemplateColumns: statTracks(columns, false) }}>
+      {columns.map((x) => (
         <span key={x.key} data-words={x.words}>
           {line ? x.get(line) : "—"}
         </span>

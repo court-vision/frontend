@@ -200,11 +200,12 @@ function EdgeBar({ grid }: { grid: WeekGrid }) {
   );
 }
 
-function StartsTick({ grid, label }: { grid: WeekGrid; label: string }) {
+function StartsTick({ grid, left = false }: { grid: WeekGrid; left?: boolean }) {
   const { you, opp } = grid.startsLeft;
+  const { spots } = useSport().words;
   return (
     <div className={s.tick} data-tick="starts">
-      <span className={dk.label}>{label}</span>
+      <span className={dk.label}>{left ? `${spots} left` : spots}</span>
       <span className={s.tickValue}>
         {you}
         <span className={s.vs}>vs</span>
@@ -263,7 +264,7 @@ export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDel
   // A phone shows the score now and where it's headed (and today's moves while there are any); the
   // rest of the tape folds under them.
   const [more, setMore] = useState(false);
-  const folded = ["edge", "starts left", adds ? "adds" : "", words.during, pending || previewDelta != null ? "pending" : ""].filter(Boolean).join(" · ");
+  const folded = ["edge", `${words.spots.toLowerCase()} left`, adds ? "adds" : "", words.during, pending || previewDelta != null ? "pending" : ""].filter(Boolean).join(" · ");
   return (
     <section className={s.tape} aria-label="This week" data-fold={more ? "open" : "shut"}>
       <div className={s.tick} data-tick="now">
@@ -293,7 +294,7 @@ export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDel
         <ChevronDown size={15} />
       </button>
       {edge ?? <EdgeBar grid={grid} />}
-      <StartsTick grid={grid} label="Starts left" />
+      <StartsTick grid={grid} left />
       {adds ? <AddsTick adds={adds} /> : null}
       <div className={s.tick} data-tick="tonight">
         <span className={dk.label}>{words.now}</span>
@@ -322,7 +323,7 @@ export function AheadTape({ grid, stagedDelta, stagedCount, edge, onBack }: { gr
   return (
     <section className={s.tape} aria-label="Week to come">
       <ProjectedTick grid={grid} />
-      <StartsTick grid={grid} label="Starts" />
+      <StartsTick grid={grid} />
       {edge ?? <EdgeBar grid={grid} />}
       {stagedCount > 0 ? <PendingTick staged={movesWord(stagedCount)} stagedDelta={stagedDelta} previewDelta={null} byStats={!!grid.categories} /> : null}
       <BackTick onBack={onBack} />

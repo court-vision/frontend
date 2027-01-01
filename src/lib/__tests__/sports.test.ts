@@ -1,20 +1,22 @@
 import { describe, expect, test } from "bun:test";
 import { deskHref } from "@cv/core/desks/desk/routes";
 import { viewsFor } from "@/components/week/Chrome";
-import type { StatLine } from "@cv/core/types/week-desk";
+import type { MatchupCategory, StatLine } from "@cv/core/types/week-desk";
+import { columnEdge } from "@cv/core/desks/week/categories";
 import { statLabel } from "@cv/core/lib/category-format";
 import { demoSport } from "@cv/core/lib/demo-team";
 import { SPORT_TABLES } from "@cv/core/lib/generated/sports";
 import { isOpen, leagueTag, notYet, OPEN_SPORTS, openSports, SPORT_NAMES, sportOf, SPORTS, wordsOf } from "@cv/core/lib/sports";
+import { innings, sayLine as sayBaseball } from "@cv/core/lib/sports/mlb";
 import { sayLine } from "@cv/core/lib/sports/nfl";
 
-const { nba, nfl } = SPORTS;
+const { nba, nfl, mlb } = SPORTS;
 const line = (stats: Record<string, number>): StatLine => ({ stats }) as unknown as StatLine;
 
 describe("a league's sport", () => {
   test("what names none, or one we don't know, is basketball", () => {
-    for (const key of [null, undefined, "", "mlb", "nba"]) expect(sportOf(key)).toBe(nba);
-    expect(sportOf("nfl")).toBe(nfl);
+    for (const key of [null, undefined, "", "nhl", "nba"]) expect(sportOf(key)).toBe(nba);
+    expect([sportOf("nfl"), sportOf("mlb")]).toEqual([nfl, mlb]);
   });
 
   test("every sport with a look stands under its own key, on the server's table of it", () => {
@@ -43,7 +45,8 @@ describe("the sports users see", () => {
   test("a site can be run with one that isn't open yet, and with none we don't know", () => {
     expect(openSports(undefined)).toEqual([nba]);
     expect(openSports("nfl")).toEqual([nba, nfl]);
-    expect(openSports(" nfl , mlb,toString")).toEqual([nba, nfl]);
+    expect(openSports(" nfl , nhl,toString")).toEqual([nba, nfl]);
+    expect(openSports("mlb")).toEqual([nba, mlb]);
   });
 });
 
@@ -104,12 +107,94 @@ describe("a football player's line, in words", () => {
   });
 });
 
+describe("a ballplayer's line, in words", () => {
+  const pitched = { p_g: 1, gs: 1, outs: 20, tbf: 26, p_h: 5, p_bb: 1, er: 2, k: 8, w: 1 };
+  const short = mlb.box.short!.get;
+
+  test("a hitter's says what it has", () => {
+    expect(sayBaseball(line({ g: 1, pa: 5, ab: 4, h: 2, hr: 1, rbi: 2, r: 1, bb: 1, so: 1 }))).toBe("2-4 · HR · 2 RBI · R · BB · SO");
+    expect(sayBaseball(line({ g: 1, pa: 3, ab: 3 }))).toBe("0-3");
+  });
+  test("a pitcher's opens with how it ended, and always says what he gave up", () => {
+    expect(sayBaseball(line(pitched))).toBe("W · 6.2 IP · 2 ER · 8 K · 5 H · 1 BB");
+    expect(sayBaseball(line({ p_g: 1, outs: 3, tbf: 3, bs: 1 }))).toBe("BS · 1.0 IP · 0 ER · 0 K · 0 H · 0 BB");
+  });
+  test("who hit and pitched has both, and who hasn't played has neither", () => {
+    expect(sayBaseball(line({ ...pitched, pa: 4, ab: 4, h: 1 }))).toBe("1-4 · W · 6.2 IP · 2 ER · 8 K · 5 H · 1 BB");
+    expect(sayBaseball(line({}))).toBe("");
+  });
+  test("in little room: his bat or his arm, and a week's in whole numbers", () => {
+    expect([short(line({ ab: 4, h: 2, hr: 1 })), short(line({ ab: 5, h: 3, hr: 2 })), short(line(pitched)), short(line({}))]).toEqual(["2-4 HR", "3-5 2HR", "6.2 8K", "–"]);
+    expect([short(line({ ab: 2.8, h: 0.7, hr: 0.1 })), short(line({ ab: 21.8, h: 4.5, hr: 1.3 })), short(line({ outs: 29, k: 12.3 }))]).toEqual(["0.7-2.8", "5-22 HR", "9.2 12K"]);
+  });
+  test("outs are innings and thirds", () => {
+    expect([0, 1, 20, 27, 0.9].map(innings)).toEqual(["0.0", "0.1", "6.2", "9.0", "0.1"]);
+  });
+});
+
+describe("hitters and pitchers", () => {
+  const kinds = mlb.kinds!;
+  const category = ({ key, label, higher_is_better, is_rate }: (typeof SPORT_TABLES.mlb.stats)[number]): MatchupCategory =>
+    ({ key, label, higherIsBetter: higher_is_better, isRate: is_rate }) as MatchupCategory;
+  const scores = (...keys: string[]) => SPORT_TABLES.mlb.stats.filter((s) => keys.includes(s.key)).map(category);
+  const [hitter, pitcher] = kinds.map((kind) => (of: MatchupCategory[] | null) => kind.columns(of));
+  const labels = (columns: readonly { label: string }[]) => columns.map((c) => c.label).join(" ");
+
+  test("a spot is for the kind the server says, and the bench for both", () => {
+    for (const slot of SPORT_TABLES.mlb.slots) expect([slot.name, mlb.kindOf(slot.name)?.key ?? null]).toEqual([slot.name, slot.player ?? null]);
+    expect([nba.kindOf("PG"), nfl.kindOf("QB")]).toEqual([null, null]);
+  });
+
+  test("every stat a league can score is a column of one of them: the server's table has the hitters' first", () => {
+    const all = SPORT_TABLES.mlb.stats.map(category);
+    const keys = all.map((c) => c.key);
+    const from = keys.indexOf("p_g");
+    const scored = (columns: ReturnType<typeof hitter>) => columns.flatMap((c) => (c.category ? [c.category.key] : []));
+    expect(scored(hitter(all))).toEqual(keys.slice(0, from));
+    expect(scored(pitcher(all))).toEqual(keys.slice(from));
+  });
+
+  test("a category league has its own categories, after the at-bats and the innings behind them", () => {
+    const five = scores("r", "hr", "rbi", "sb", "avg", "k", "w", "sv", "era", "whip");
+    expect([labels(hitter(five)), labels(pitcher(five))]).toEqual(["H-AB HR R RBI SB AVG", "IP K W SV ERA WHIP"]);
+    expect(labels(pitcher(scores("outs", "k")))).toBe("IP K");
+  });
+
+  test("a rate is worked out from what it is made of, and none where there is nothing to divide by", () => {
+    const at = (key: string, stats: Record<string, number>) => [...hitter(scores(key)), ...pitcher(scores(key))].find((c) => c.key === key)!.get(line(stats));
+    expect([at("avg", { h: 2, ab: 7 }), at("ops", { on_base: 3, on_base_pa: 8, tb: 5, ab: 7 }), at("avg", {})]).toEqual([".286", "1.089", "—"]);
+    expect([at("era", { er: 3, outs: 20 }), at("whip", { p_wh: 6, outs: 20 }), at("era", { er: 2 })]).toEqual(["4.05", "0.90", "—"]);
+  });
+
+  test("the edge of one is written as it is: an ERA to two places, and none against a staff that hasn't pitched", () => {
+    const of = scores("era", "avg");
+    const [era, avg] = [pitcher(of).find((c) => c.key === "era")!, hitter(of).find((c) => c.key === "avg")!];
+    expect(columnEdge(era, line({ er: 3, outs: 27 }), line({ er: 1, outs: 27 }), of)).toEqual({ text: "+2.00", leader: "opp" });
+    expect(columnEdge(era, line({ er: 3, outs: 27 }), line({}), of)).toBeNull();
+    expect(columnEdge(avg, line({ h: 1, ab: 4 }), line({}), of)).toEqual({ text: "+.250", leader: "you" });
+  });
+
+  test("in a points league each has a box score, with the decision a word in a game and a record over several", () => {
+    expect([labels(hitter(null)), labels(pitcher(null))]).toEqual(["H-AB R HR RBI BB SO SB TB", "IP H ER BB K DEC"]);
+    const decision = pitcher(null).at(-1)!.get;
+    expect([{ w: 1 }, { sv: 1 }, { hld: 1 }, { bs: 1 }, {}, { w: 2, l: 1, sv: 1 }].map((n) => decision(line(n as Record<string, number>)))).toEqual(["W", "SV", "HD", "BS", "", "2-1"]);
+  });
+
+  test("who did what in a line", () => {
+    const [bat, arm] = kinds.map((kind) => kind.did);
+    const did = (stats: Record<string, number>) => [bat(line(stats)), arm(line(stats))];
+    expect([did({ pa: 4, ab: 4 }), did({ p_g: 1, tbf: 1 }), did({ ab: 3, outs: 18 }), did({})]).toEqual([[true, false], [false, true], [true, true], [false, false]]);
+  });
+});
+
 describe("the pictures", () => {
   test("a defense's is its team's mark, and an id nobody has gives none", () => {
     expect(nfl.headshot(-16034, "dark")).toBe(nfl.logo("HOU", "dark"));
     expect(nfl.headshot(-16099, "dark")).toBeNull();
     expect(nfl.logo("FA", "light")).toBeNull();
     expect(nfl.headshot(4431299, "light")).toContain("/headshots/nfl/players/full/4431299.png");
+    expect(mlb.headshot(39832, "light")).toContain("/headshots/mlb/players/full/39832.png");
+    expect([mlb.logo("FA", "dark"), mlb.logo("ATH", "dark")?.includes("/teamlogos/mlb/")]).toEqual([null, true]);
   });
 });
 

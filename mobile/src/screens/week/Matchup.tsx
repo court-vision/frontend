@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 import { useSport } from "@cv/core/desks/desk/useSport";
 import { pts } from "@cv/core/desks/week/format";
-import { barShare, barText, scorerFacts, spotsNote, weekNote } from "@cv/core/desks/week/say";
+import { barLabel, barShare, barText, scorerFacts, spotsNote, weekNote } from "@cv/core/desks/week/say";
 import { listNames } from "@cv/core/lib/names";
 import type { DeskSource, DuelView, StatBar, WeekScorer } from "@cv/core/types/week-desk";
 import { openPlayer } from "~/player";
@@ -92,6 +92,7 @@ function Scorers({ view: { week, now }, source, width }: { view: DuelView; sourc
 /** Stat by stat: your number on the left, theirs on the right, and between them the share each one has. */
 function Bars({ bars }: { bars: readonly StatBar[] }) {
   const { c } = useTheme();
+  const sport = useSport();
   const { you: mine } = useGrounds();
   const theirs = mix(c.text3, c.bg, 0.45);
   return (
@@ -101,11 +102,11 @@ function Bars({ bars }: { bars: readonly StatBar[] }) {
           {bars.map((b) => {
             const share = barShare(b);
             return (
-              <View key={b.key} accessible accessibilityLabel={`${b.label}: ${barText(b, b.you)} to ${barText(b, b.opp)}, ${b.leader === "you" ? "you lead" : b.leader === "opp" ? "they lead" : "even"}`} style={{ gap: 5 }}>
+              <View key={b.key} accessible accessibilityLabel={`${barLabel(b, sport)}: ${barText(b, "you", sport)} to ${barText(b, "opp", sport)}, ${b.leader === "you" ? "you lead" : b.leader === "opp" ? "they lead" : "even"}`} style={{ gap: 5 }}>
                 <View style={{ flexDirection: "row", alignItems: "baseline" }}>
-                  <T size={15} face={b.leader === "you" ? "monoSemi" : "monoMed"} ink={b.leader === "you" ? "text" : "text2"} style={{ flex: 1 }}>{barText(b, b.you)}</T>
-                  <T size={13} face="medium" ink="text2">{b.label}{b.lowerIsBetter ? " ↓" : ""}{b.projected ? " proj" : ""}</T>
-                  <T size={15} face={b.leader === "opp" ? "monoSemi" : "monoMed"} ink={b.leader === "opp" ? "text" : "text2"} style={{ flex: 1, textAlign: "right" }}>{barText(b, b.opp)}</T>
+                  <T size={15} face={b.leader === "you" ? "monoSemi" : "monoMed"} ink={b.leader === "you" ? "text" : "text2"} style={{ flex: 1 }}>{barText(b, "you", sport)}</T>
+                  <T size={13} face="medium" ink="text2">{barLabel(b, sport)}{b.lowerIsBetter ? " ↓" : ""}{b.projected ? " proj" : ""}</T>
+                  <T size={15} face={b.leader === "opp" ? "monoSemi" : "monoMed"} ink={b.leader === "opp" ? "text" : "text2"} style={{ flex: 1, textAlign: "right" }}>{barText(b, "opp", sport)}</T>
                 </View>
                 <View style={{ flexDirection: "row", height: 6, backgroundColor: theirs }}>
                   <View style={{ width: `${(share * 100).toFixed(1)}%` as `${number}%`, backgroundColor: mine.bg }} />

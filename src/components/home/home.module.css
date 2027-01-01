@@ -417,9 +417,10 @@
   color: var(--accent);
 }
 
-/* tonight's starting seats, one mark each */
+/* tonight's starting seats, one mark each: narrower where a lineup has more than fit (baseball's 16) */
 .dots {
   display: flex;
+  min-width: 0;
   gap: 3px;
   align-items: center;
 }
@@ -428,7 +429,8 @@
   height: 9px;
   border-radius: 2px;
   display: block;
-  flex: none;
+  flex: 0 1 9px;
+  min-width: 3px;
   background: var(--line);
 }
 .dots i[data-mark="live"] {

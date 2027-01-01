@@ -946,6 +946,30 @@ button.headCell:hover {
   grid-column: 2 / -1;
 }
 
+/* Where the pitchers' spots start: the days go on under their heads, and the day in full names their columns. */
+.kindFill {
+  grid-column: span 2;
+  border-left: 1px solid var(--line-2);
+}
+
+.kindFill[data-half] {
+  grid-column: span 1;
+}
+
+.kindFill[data-today="true"] {
+  background: var(--today-head);
+}
+
+.groupRow .statHead,
+.footRow .statHead {
+  align-items: center;
+  padding-bottom: 0;
+}
+
+.footRow[data-head] {
+  height: 24px;
+}
+
 /* ---------------------------------------------------------------- drag */
 
 .rosterCell[data-draggable="true"] {
@@ -1371,6 +1395,11 @@ button.dayHead:hover {
   letter-spacing: -0.02em;
 }
 
+.statCell[data-foot="many"] .statRow {
+  font-size: 10px;
+  letter-spacing: -0.03em;
+}
+
 .statCell[data-foot] {
   background: var(--today-edge-r, none), var(--today-head);
 }
@@ -1697,6 +1726,12 @@ button.dayHead:hover {
 
 .muHeadName:last-child {
   justify-content: flex-end;
+}
+
+/* Whose hitters they are: the score above says it too, so a phone's narrow head leaves it out. */
+.muHeadTeam::after {
+  content: "·";
+  padding: 0 6px;
 }
 
 .muHeadCell {
@@ -2160,7 +2195,7 @@ button.dayHead:hover {
 /* A category league: a column a stat. */
 .mwList[data-stats] .mwRow {
   grid-template-columns: minmax(0, 1fr) var(--mw-stats) 6px;
-  padding-left: 12px;
+  padding-inline-start: 12px;
 }
 
 .mwList[data-stats] .mwAvg {
@@ -2403,6 +2438,15 @@ button.dayHead:hover {
 
   .muShort {
     display: flex;
+  }
+
+  .muRow .muHeadTeam {
+    display: none;
+  }
+
+  /* Its numbers are in the columns a phone leaves out. */
+  .muKindTotal {
+    display: none;
   }
 
   .muShort.muFpts {
@@ -5099,6 +5143,7 @@ button.marketRow:hover {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  white-space: nowrap;
   font-family: var(--desk-mono), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
   font-size: 14.5px;

@@ -1,15 +1,16 @@
 import type { Sport, SportKey, SportWords } from "@cv/core/lib/sports/base";
+import { MLB } from "@cv/core/lib/sports/mlb";
 import { NBA } from "@cv/core/lib/sports/nba";
 import { NFL } from "@cv/core/lib/sports/nfl";
 
-export type { BoxScore, Coverage, Sport, SportKey, SportWords, StatColumn } from "@cv/core/lib/sports/base";
+export type { BoxScore, Coverage, PlayerKind, Sport, SportKey, SportWords, StatColumn } from "@cv/core/lib/sports/base";
 
-export const SPORTS: Readonly<Record<SportKey, Sport>> = { nba: NBA, nfl: NFL };
+export const SPORTS: Readonly<Record<SportKey, Sport>> = { nba: NBA, nfl: NFL, mlb: MLB };
 
 /**
  * The sports users see. One that isn't here is in the code and nowhere on screen: no team of it can be added,
  * a saved one is left out of every list, its demo opens basketball's, and nothing names it. Turning a sport on
- * is adding it here. To look at one before then, run the site with NEXT_PUBLIC_OPEN_SPORTS=nfl.
+ * is adding it here. To look at one before then, run the site with NEXT_PUBLIC_OPEN_SPORTS=mlb.
  */
 const OPEN: readonly SportKey[] = ["nba"];
 
