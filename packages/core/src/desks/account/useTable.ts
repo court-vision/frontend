@@ -2,8 +2,9 @@
  * Account's one table as a screen uses it: every team's column, and the picks. A pick shows at once and is
  * saved behind it, one after another; one that is refused goes back to what is stored, and says so.
  */
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { create } from "zustand";
 import { useAuth } from "@cv/core/platform/auth";
 import { toast } from "@cv/core/platform/toast";
 import { appKeys } from "@cv/core/hooks/useAppSignIn";
@@ -49,6 +50,8 @@ export interface AccountSource extends SettingsModel, Pick<AccountModel, "demo">
   teams: Loaded<TeamResponseData[]>;
   connections: Loaded<ProviderConnection[]>;
   me: Loaded<ThisPhone>;
+  /** Whose settings they are. */
+  who: string;
   /** Whether who it was drawn for is still signed in. */
   still: () => Promise<boolean>;
 }
@@ -69,13 +72,13 @@ export function useLiveAccount(): AccountSource {
       meta: { toast: false },
     })
   );
-  return { ...settings, demo: false, teams, connections, me, still: async () => (await getToken()) != null };
+  return { ...settings, demo: false, teams, connections, me, who: userId ?? "", still: async () => (await getToken()) != null };
 }
 
 export function useDemoAccount(): AccountSource {
   const teams = useDemoStore((s) => s.teams);
   const connections = useDemoStore((s) => s.connections);
-  return { ...DEMO_SETTINGS_SILENT, demo: true, teams: ready(teams), connections: ready(connections), me: ready({ email: DEMO_USER.email, name: null, signedInAt: "" }), still: async () => true };
+  return { ...DEMO_SETTINGS_SILENT, demo: true, teams: ready(teams), connections: ready(connections), me: ready({ email: DEMO_USER.email, name: null, signedInAt: "" }), who: "demo", still: async () => true };
 }
 
 /** A team's column. */
@@ -114,17 +117,30 @@ export interface AccountTable {
 
 /** A save on its way: what it changes in a column, till the server's own answer is read. */
 interface Job extends Save {
+  who: string;
   lay: (t: TeamSettings) => TeamSettings;
   /** Whose save it was, when it fails. */
   whose: string;
 }
 
+/**
+ * The saves on their way and each person's one queue, kept outside the screens: Account and the pages under it
+ * are open at once, and one that is closed still has saves to make. The account's settings are read and sent
+ * back whole, so two saves at once would each put back what the other changed.
+ */
+const useWaiting = create<{ jobs: readonly Job[] }>()(() => ({ jobs: [] }));
+const queues = new Map<string, ReturnType<typeof saveQueue<Job>>>();
+
 /** Shows each save at once, and makes them one after another. */
-function useJobs(still: () => Promise<boolean>) {
-  const [jobs, setJobs] = useState<readonly Job[]>([]);
-  const [send] = useState(() => saveQueue<Job>());
-  const add = (added: readonly Job[]) => {
-    if (!added.length) return;
+function useJobs({ who, still }: Pick<AccountSource, "who" | "still">) {
+  const waiting = useWaiting((s) => s.jobs);
+  const jobs = useMemo(() => waiting.filter((j) => j.who === who), [waiting, who]);
+  const setJobs = (change: (now: readonly Job[]) => readonly Job[]) => useWaiting.setState((s) => ({ jobs: change(s.jobs) }));
+  const add = (asked: ReadonlyArray<Omit<Job, "who">>) => {
+    if (!asked.length) return;
+    const added = asked.map((job) => ({ ...job, who }));
+    const send = queues.get(who) ?? saveQueue<Job>();
+    queues.set(who, send);
     setJobs((now) => [...now, ...added]);
     send(added, {
       still,
@@ -141,7 +157,7 @@ export function useTable(source: AccountSource): AccountTable {
   const teamPrefs = source.useTeamPrefs();
   const dimeRead = source.useDime();
   const push = source.usePush();
-  const { jobs, add } = useJobs(source.still);
+  const { jobs, add } = useJobs(source);
 
   // A column is a team's real settings only once all of them are in: nothing is shown, or set, on a guess
   const reads = [teams, prefs, teamPrefs, dimeRead];
@@ -178,10 +194,10 @@ export function useTable(source: AccountSource): AccountTable {
   }, [isReady, list, stored, overrides, dimeState, linked, jobs]);
 
   const asked = (teamId: number | null) => columns.filter((c) => !c.quiet && (teamId == null || c.teamId === teamId));
-  const teamJob = ({ teamId, name }: Column, pick: TeamPick): Job => ({
+  const teamJob = ({ teamId, name }: Column, pick: TeamPick) => ({
     teamId,
     whose: name,
-    lay: (t) => {
+    lay: (t: TeamSettings) => {
       const write = pick(t);
       return write ? afterWrite(t, write) : t;
     },

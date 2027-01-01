@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 import { saveQueue, type Save } from "@cv/core/desks/account/saves";
+import { useDemoAccount, useTable, type AccountSource, type AccountTable } from "@cv/core/desks/account/useTable";
 
 /** What came of each save, in order: sent, refused and told, over. */
 function phone(still: () => boolean = () => true) {
@@ -58,5 +61,40 @@ describe("saves, one after another", () => {
       no();
     };
     expect(await cut.all([cut.save("a", 1, gone), cut.save("b", 2)])).toEqual(["sent a"]);
+  });
+});
+
+describe("Account and a page under it, open at once", () => {
+  interface Shown extends Pick<AccountSource, "patchPrefs" | "who"> {
+    take: (table: AccountTable) => void;
+  }
+  const Screen = ({ take, ...over }: Shown) => {
+    take(useTable({ ...useDemoAccount(), ...over }));
+    return null;
+  };
+  /** What a screen of the sample account may do, its saves of the account's settings being `patchPrefs`. */
+  function screen(patchPrefs: AccountSource["patchPrefs"], who = "demo") {
+    const shown: AccountTable[] = [];
+    renderToString(createElement(Screen, { patchPrefs, who, take: (table) => shown.push(table) }));
+    return shown[0];
+  }
+
+  test("save one after another, whichever of them asked", async () => {
+    const log: string[] = [];
+    const slow = (name: string) => async () => {
+      log.push(`${name} sent`);
+      await new Promise((done) => setTimeout(done, 5));
+      log.push(`${name} over`);
+    };
+    const done = new Promise<void>((over) => {
+      screen(slow("early")).setEarly(null, 30);
+      screen(slow("alert")).setEarly(null, 60);
+      screen(async () => over()).setEarly(null, 90);
+    });
+    // Somebody else's don't wait for them
+    await new Promise<void>((over) => screen(async () => over(), "another").setEarly(null, 30));
+    expect(log).not.toContain("alert sent");
+    await done;
+    expect(log).toEqual(["early sent", "early over", "alert sent", "alert over"]);
   });
 });

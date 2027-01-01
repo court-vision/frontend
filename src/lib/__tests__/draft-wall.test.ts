@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import points from "@cv/core/__fixtures__/draft-demo/points.json";
 import categories from "@cv/core/__fixtures__/draft-demo/categories.json";
-import { boardItems, catColumns, catSay, gainTone, gainsOf, isMyTurn, positionsOf, rosterSpots, startersTotal, topCall, undrafted } from "@cv/core/desks/draft/tables";
+import { boardItems, catColumns, catSay, gainTone, gainsOf, isMyTurn, lastMade, othersNext, pickToMake, positionsOf, rosterSpots, startersTotal, topCall, undrafted } from "@cv/core/desks/draft/tables";
 import { cellSay, roundsOpen, roundsSay, sessionAt, wallOf } from "@cv/core/desks/draft/wall";
 import { demoAdvance, demoBoard, demoPick, demoRecap, demoSession, demoUndoFrom, newDemoRoom, type DemoFixture, type DemoRoom } from "@cv/core/lib/draft-demo";
 
@@ -147,6 +147,27 @@ describe("your roster by slot", () => {
     const tone = gainTone(gainsOf(recap));
     const tones = recap.picks.map((p) => tone(p.overall_pick));
     expect(new Set(tones)).toEqual(new Set(["up", "down", null]));
+  });
+});
+
+describe("who picks next", () => {
+  const keeper = { ...session.picks[0]!, overall_pick: 130, source: "keeper" as const };
+  it("is you on your turn, and then the pick is sent with the number on the screen", () => {
+    expect([othersNext(session), pickToMake(session)]).toEqual([false, 22]);
+    // Somebody took a pick back in the middle: your player doesn't go there
+    expect(pickToMake({ ...session, next_overall_pick: 7 })).toBe(22);
+  });
+  it("is the other seats until your turn", () => {
+    const back = sessionAt(session, 16);
+    expect([othersNext(back), pickToMake(back)]).toEqual([true, 17]);
+  });
+  it("is the other seats to the end after your last pick", () => {
+    const last = { ...session, picks: [...session.picks, { ...session.picks[0]!, overall_pick: 122 }, keeper], my_next_pick: null, picks_until_my_turn: null };
+    expect([lastMade(last.picks), othersNext(last)]).toEqual([122, true]);
+    // The draft ran to its end, and a number in the middle stayed open: nobody comes back to it
+    const end = { ...last, picks: [...last.picks, { ...session.picks[0]!, overall_pick: 130 }], next_overall_pick: 7 };
+    expect(othersNext(end)).toBe(false);
+    expect(othersNext({ ...last, status: "completed" })).toBe(false);
   });
 });
 
