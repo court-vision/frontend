@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
 import { aiKeys } from "@cv/core/hooks/useAi";
 import { notificationKeys } from "@cv/core/hooks/useNotificationPreferences";
-import { liveSaves } from "@cv/core/desks/account/settings";
+import { accessUnknown, liveSaves } from "@cv/core/desks/account/settings";
 import { accountPick, alertPick, autoPick } from "@cv/core/desks/account/table";
 import { DEMO_PREFS, demoDimeTeam, idleDemoDime } from "@cv/core/lib/account-demo";
+import { ApiError } from "@cv/core/lib/api-error";
 import { setAutopilot, upsertTeamPreference } from "@cv/core/lib/generated/calls";
 import type { NotificationPreference, NotificationTeamPreference, NotificationTeamPreferenceRequest } from "@cv/core/types/notifications";
 
@@ -53,8 +54,7 @@ afterEach(() => {
 });
 
 /** A screen of this account's settings; with CV AI, Dime's table was read before. */
-function screen({ dime = false } = {}) {
-  const getToken = async () => "key";
+function screen({ dime = false, getToken = async () => "key" }: { dime?: boolean; getToken?: () => Promise<string | null> } = {}) {
   const queryClient = new QueryClient();
   if (dime) queryClient.setQueryData(aiKeys.checkins("me"), { teams: [1, 2].map(dimeOf), checkins: [] });
   const saves = liveSaves({
@@ -96,6 +96,27 @@ describe("a pick is worked out from what is stored when it is saved", () => {
     expect(phone.queryClient.getQueryData<NotificationTeamPreference[]>(notificationKeys.teamPreferences())).toEqual(teams);
   });
 
+  test("a read that began before it doesn't land over what was read", async () => {
+    const phone = screen();
+    const key = notificationKeys.preferences();
+    const late = phone.queryClient.fetchQuery({ queryKey: key, queryFn: () => new Promise((done) => setTimeout(done, 20, { ...base, alert_minutes_before: 30 })) });
+    base = { ...base, alert_minutes_before: 90 };
+    await Promise.all([late.catch(() => {}), phone.changeTeam(1, () => null)]);
+    await new Promise((done) => setTimeout(done, 30));
+    expect(phone.queryClient.getQueryData<NotificationPreference>(key)?.alert_minutes_before).toBe(90);
+  });
+
+  test("what comes back after its person signed out is not left for the next one", async () => {
+    let token: string | null = "key";
+    const phone = screen({ dime: true, getToken: async () => token });
+    const read = phone.changeTeam(1, () => null);
+    await Promise.resolve();
+    token = null;
+    phone.queryClient.clear();
+    await read;
+    expect(phone.queryClient.getQueryCache().getAll()).toEqual([]);
+  });
+
   test("handing a team's alerts back keeps what runs there now", async () => {
     elsewhere(1, { channels: { stream_lane: "push" } });
     const page = screen();
@@ -129,4 +150,11 @@ test("the account's lineup alert coming on starts no team's lineup", async () =>
   expect(base.lineup_alerts_enabled).toBe(true);
   expect(sent.map((s) => s.to)).toEqual(["team-preferences/1", "preferences"]);
   expect([team(1)?.auto_lineup_enabled, team(2)?.auto_lineup_enabled]).toEqual([false, true]);
+});
+
+test("only an answer says that the account has no CV AI", () => {
+  const failed = (code: string | null) => new ApiError({ message: "", status: code ? 503 : 0, kind: code ? "server" : "network", code });
+  expect(accessUnknown({ data: undefined, error: failed("AI_DISABLED") })).toBeNull();
+  expect(accessUnknown({ data: undefined, error: null })).toBeNull();
+  expect(accessUnknown({ data: undefined, error: failed(null) })).toBeString();
 });

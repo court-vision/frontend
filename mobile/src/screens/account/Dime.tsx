@@ -6,6 +6,7 @@ import { userMessage } from "@cv/core/lib/api-error";
 import { toast } from "@cv/core/platform/toast";
 import type { AiFeatures } from "@cv/core/types/ai";
 import { T } from "~/ui/bits";
+import { Say } from "~/ui/page";
 import { Toggle } from "~/ui/toggle";
 import { useTheme } from "~/ui/theme";
 import { useGate } from "./gate";
@@ -33,8 +34,10 @@ export function DimeScreen({ source }: { source: AccountSource }) {
           (["memory", "draft_rooms"] as const).map((key) => (
             <Toggle key={key} label={FEATURE_SAY[key].label} say={FEATURE_SAY[key][now[key] ? "on" : "off"]} on={now[key]} busy={saving != null} onChange={(on) => change({ [key]: on })} />
           ))
+        ) : dime.error ? (
+          <Say title="Dime's settings could not be read" say={dime.error} door="Try again" onPress={dime.refetch} />
         ) : (
-          <T size={15} ink="text2" style={{ padding: 16 }}>{dime.loading ? "Reading…" : (dime.error ?? "Dime isn't on for this account.")}</T>
+          <T size={15} ink="text2" style={{ padding: 16 }}>{dime.loading ? "Reading…" : "Dime isn't on for this account."}</T>
         )}
       </ScrollView>
       {door}

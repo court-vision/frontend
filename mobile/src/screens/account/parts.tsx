@@ -15,7 +15,7 @@ export function Foot({ title, value, onPress, site, busy, inset = 14 }: { title:
       onPress={onPress}
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 50, paddingHorizontal: inset, borderBottomWidth: 1, borderColor: page.line, opacity: pressed || busy ? 0.6 : 1 })}
     >
-      <T size={15} face="semi" lines={1} grows={1.25} style={{ flexShrink: value ? 0 : 1 }}>{title}</T>
+      <T size={15} face="semi" lines={1} grows={1.25} style={value ? { maxWidth: "60%" } : { flexShrink: 1 }}>{title}</T>
       <T size={14} ink="text2" lines={1} grows={1.25} style={{ flex: 1, textAlign: "right" }}>{value ?? ""}</T>
       {site != null ? <Icon name={site ? "arrow.up.right" : "chevron.right"} size={12} ink="text3" /> : null}
     </Pressable>

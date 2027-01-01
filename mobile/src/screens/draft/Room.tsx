@@ -7,7 +7,7 @@ import { SportProvider } from "@cv/core/desks/desk/useSport";
 import { roomTitle } from "@cv/core/desks/draft/format";
 import { printedName } from "@cv/core/lib/names";
 import type { RoomModel } from "@cv/core/desks/draft/model";
-import { catColumns, isMyTurn, rosterSpots, type RosterMan } from "@cv/core/desks/draft/tables";
+import { catColumns, isMyTurn, lastMade, rosterSpots, type RosterMan } from "@cv/core/desks/draft/tables";
 import { useRoomPlay, type RoomPlay } from "@cv/core/desks/draft/useRoomPlay";
 import { roundsOpen, roundsSay, sessionAt, wallOf, type Wall, type WallCell } from "@cv/core/desks/draft/wall";
 import { snakeSeat } from "@cv/core/lib/draft-tape";
@@ -96,7 +96,7 @@ function Play({ model, session: whole }: { model: RoomModel; session: DraftSessi
     void impactAsync(ImpactFeedbackStyle.Light);
     setTray({ seen: it, open: true });
   };
-  const next = mine ? sessionAt(session, session.next_overall_pick).my_next_pick : session.my_next_pick;
+  const next = !mine ? session.my_next_pick : lastMade(session.picks) < session.next_overall_pick ? sessionAt(session, session.next_overall_pick).my_next_pick : null;
   const about = (row: DraftBoardRow): string | null => {
     if (next == null || over) return null;
     if (mine) return row.availability === "gone" ? `likely gone by #${next}` : row.availability === "likely" ? `should be there at #${next} too` : row.availability ? `may be gone by #${next}` : null;
@@ -244,7 +244,7 @@ function About({ play, session, mayMove, onAsk }: { play: RoomPlay; session: Dra
   if (follows) {
     return <Strip title="Follows your ESPN draft" say="You pick in ESPN's own room" door={dime.can ? "Give Dime the seat" : null} onPress={change(true)} busy={dime.setting} />;
   }
-  if (stuck) return <Strip title="The other seats stopped" say={stuck} door="Try again" onPress={play.goOn} />;
+  if (stuck) return <Strip title="The draft stopped" say={stuck} door="Try again" onPress={play.goOn} />;
   if (!mayMove) return <Strip title="This phone can only look" say="Sign in again to draft from it" door="Sign in" onPress={onAsk} />;
   if (session.my_slot == null) return <Strip title="Which seat is yours?" say="Tap its number over the wall" />;
   return null;

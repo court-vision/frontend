@@ -191,7 +191,7 @@ appId: dev.jlkendrick.vision
     notVisible: "Slide to send: .*"
     timeout: 60000
 - extendedWaitUntil:
-    visible: "PG, Derrick White, .*"
+    visible: "UT, Derrick White, .*"
     timeout: 60000
 - takeScreenshot: 14l-sent
 - tapOn: "Home"
@@ -252,8 +252,7 @@ appId: dev.jlkendrick.vision
 - extendedWaitUntil:
     visible: "Tap your seat first"
     timeout: 30000
-- tapOn:
-    id: "seat-1-1"
+- tapOn: "Seat 1"
 - tapOn: "Start drafting"
 - extendedWaitUntil:
     visible: "Draft N. Joki.*"

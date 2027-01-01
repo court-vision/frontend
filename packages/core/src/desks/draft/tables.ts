@@ -3,6 +3,7 @@
  * by slot. The server's numbers and order throughout; this only picks which of them go first.
  */
 import { keeperStatuses, myRoster, samePlayer, seatedRoster, type RosterPlayer } from "@cv/core/lib/draft-roster";
+import { snakeSeat } from "@cv/core/lib/draft-tape";
 import { gradedPickValue } from "@cv/core/lib/draft-recap";
 import type { DraftBoardMeta, DraftBoardResult, DraftBoardRow, DraftRecapResult, DraftRosterEntry, DraftSession, RecapGradedBy } from "@cv/core/types/draft";
 import { catValue, num } from "./format";
@@ -25,6 +26,36 @@ export interface BoardAsk {
 
 export const isMyTurn = (session: Pick<DraftSession, "status" | "picks_until_my_turn">): boolean =>
   session.status === "active" && session.picks_until_my_turn === 0;
+
+/** The last pick made on the clock: keepers were spent before the draft. */
+export const lastMade = (picks: DraftSession["picks"]): number =>
+  picks.reduce((most, p) => (p.source === "keeper" ? most : Math.max(most, p.overall_pick)), 0);
+
+/**
+ * The other seats pick next: until your turn, and to the end after your last pick. That end is counted from the last pick
+ * made, not from `next_overall_pick`: a pick taken back in the middle leaves a number that no seat comes back to.
+ */
+export const othersNext = (session: Pick<DraftSession, "status" | "picks_until_my_turn" | "total_picks" | "picks">): boolean =>
+  session.status === "active" && (session.picks_until_my_turn ?? (session.total_picks ?? 0) - lastMade(session.picks)) > 0;
+
+/**
+ * A mock as it goes on here: the next pick is the one after the last made. The website can take an earlier pick of yours back
+ * and keep the later ones, which leaves its number open behind the draft. No other seat comes back to it, and the draft can't
+ * end without it, so it is yours to make once the others are through.
+ */
+export function inOrder(session: DraftSession): DraftSession {
+  const { league_size: size, total_picks: total, my_slot: seat, next_overall_pick: open } = session;
+  if (session.kind !== "mock" || session.draft_type !== "snake" || session.status !== "active" || !size || !total) return session;
+  const used = new Set(session.picks.map((p) => p.overall_pick));
+  let next = lastMade(session.picks) + 1;
+  while (used.has(next)) next++;
+  if (next <= total) return next === open ? session : { ...session, next_overall_pick: next };
+  return open <= total && snakeSeat(open, size).seat === seat ? { ...session, my_next_pick: open, picks_until_my_turn: 0 } : session;
+}
+
+/** The pick a player drafted now goes to. It is sent with him, so that the server refuses one that is made already. */
+export const pickToMake = (session: Pick<DraftSession, "status" | "picks_until_my_turn" | "my_next_pick" | "next_overall_pick">): number =>
+  (isMyTurn(session) ? session.my_next_pick : null) ?? session.next_overall_pick;
 
 const blank = Number.POSITIVE_INFINITY;
 

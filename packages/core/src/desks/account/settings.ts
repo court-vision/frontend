@@ -40,10 +40,10 @@ import {
   type DemoDime,
 } from "@cv/core/lib/account-demo";
 import { withPicks } from "@cv/core/lib/alert-channels";
-import { userMessage } from "@cv/core/lib/api-error";
+import { toApiError, userMessage } from "@cv/core/lib/api-error";
 import { getPreferences, getTeamPreferences, listCheckins, updatePreferences } from "@cv/core/lib/generated/calls";
 import type { GetTokenFn } from "@cv/core/lib/http";
-import type { AiAutopilotChange, AiAutopilotTeam, AiFeatures } from "@cv/core/types/ai";
+import type { AiAutopilotChange, AiAutopilotTeam, AiFeatures, AiUsage } from "@cv/core/types/ai";
 import type { AppPhone } from "@cv/core/types/app-sign-in";
 import type { EspnAccountTeam, ProviderConnection } from "@cv/core/types/connections";
 import type { CvTerminal } from "@cv/core/types/cv";
@@ -82,20 +82,26 @@ const useLiveTerminals = (): Loaded<CvTerminal[]> => loaded(useCvTerminalsQuery(
 const useLivePhones = (): Loaded<AppPhone[]> => loaded(useAppPhonesQuery());
 const useLivePush = (): Loaded<PushState> => loaded(usePushStateQuery());
 
+/** Why it isn't known whether the account has CV AI. The AI desk switched off (AI_DISABLED) is an answer: it has none. */
+export const accessUnknown = ({ data, error }: { data?: AiUsage; error: unknown }): string | null =>
+  data || !error || toApiError(error).code === "AI_DISABLED" ? null : userMessage(error);
+
 /** Dime's teams, the server's switches and the features, out of the AI desk's check-ins read: only with CV AI. */
 function useLiveDime(): Loaded<DimeState> {
   const usage = useAiUsageQuery();
   const access = usage.data?.access === true;
-  const { data, isLoading, error, refetch } = useAiCheckinsQuery(access);
-  // Still loading until CV AI access is known, so a team never shows the no-AI controls first. A failed
-  // access read is the AI desk switched off (AI_DISABLED), which counts as no CV AI; a failed check-ins
-  // read with access is an error, since the team's AI levels are then unknown.
+  const checkins = useAiCheckinsQuery(access);
+  const { data, isLoading } = checkins;
+  // Still loading until CV AI access is known, so a team never shows the no-AI controls first. A failed read of it, or
+  // of the check-ins, is an error: what Dime runs on a team is then unknown.
   const usageLoading = usage.isLoading;
+  const error = access ? checkins.error && userMessage(checkins.error) : accessUnknown(usage);
+  const { refetch } = access ? checkins : usage;
   return useMemo(
     () => ({
       data: access && data ? { teams: data.teams, acting: data.acting ?? null, features: data.features ?? null } : null,
       loading: usageLoading || (access && isLoading),
-      error: access && error ? userMessage(error) : null,
+      error,
       refetch: () => void refetch(),
     }),
     [access, data, usageLoading, isLoading, error, refetch]
@@ -114,6 +120,15 @@ interface Writers {
 /** The saves of the account's settings and of a team's, each worked out from what is stored when it is made. */
 export function liveSaves({ getToken, userId, queryClient, saveTeam, clearTeam, setAutopilot }: Writers): Pick<SettingsModel, "patchPrefs" | "saveTeamPrefs" | "changeTeam" | "clearTeamAlerts"> {
   const keys = { prefs: notificationKeys.preferences(), teams: notificationKeys.teamPreferences(), dime: aiKeys.checkins(userId) };
+  /**
+   * The server's answer, on screen. A read still on its way began before it: dropped, so it can't land over it. An answer that
+   * comes after whoever asked has signed out is kept from the next person here.
+   */
+  const show = async (queryKey: readonly unknown[], data: unknown) => {
+    if ((await getToken()) == null) return;
+    await queryClient.cancelQueries({ queryKey, exact: true });
+    queryClient.setQueryData(queryKey, data);
+  };
   /** Dime's table holds the levels below AI too, so it is read again once one of them was written here. */
   const levelsRead = async (written: object) => {
     if (AUTOMATION_FIELDS.some((f) => f in written)) await queryClient.invalidateQueries({ queryKey: keys.dime });
@@ -130,9 +145,7 @@ export function liveSaves({ getToken, userId, queryClient, saveTeam, clearTeam, 
       // An account with CV AI has read it before, since nothing can be picked until it has
       queryClient.getQueryData(keys.dime) ? listCheckins({ getToken }) : null,
     ]);
-    queryClient.setQueryData(keys.prefs, base);
-    queryClient.setQueryData(keys.teams, teams);
-    if (dime) queryClient.setQueryData(keys.dime, dime);
+    await Promise.all([show(keys.prefs, base), show(keys.teams, teams), dime && show(keys.dime, dime)]);
     return { teamId, base, override: teams.find((p) => p.team_id === teamId), pilot: dime?.teams.find((t) => t.team_id === teamId) ?? null };
   };
   /** A save that failed may be stored all the same, whole or in part (its answer was lost), so what is stored is read again. */
@@ -160,9 +173,7 @@ export function liveSaves({ getToken, userId, queryClient, saveTeam, clearTeam, 
         for (const { team_id } of hung) await saveTeam({ teamId: team_id, data: { auto_lineup_enabled: false } });
       }
       const saved = await updatePreferences({ getToken, body: { ...rest, ...change } });
-      // A read still on its way began before this save: drop it, so it can't land over what was saved
-      await queryClient.cancelQueries({ queryKey: keys.prefs, exact: true });
-      queryClient.setQueryData(keys.prefs, saved);
+      await show(keys.prefs, saved);
       if ("delivery" in change) void queryClient.invalidateQueries({ queryKey: notificationKeys.push(), exact: true });
       await levelsRead(change);
     }),
