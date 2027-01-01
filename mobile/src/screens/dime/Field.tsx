@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Keyboard, Platform, Pressable, TextInput, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -38,11 +38,20 @@ export function KeyboardRoom() {
   return <Animated.View style={useAnimatedStyle(() => ({ height: high.value }))} />;
 }
 
+/**
+ * Whether what was written was taken. What wasn't goes back to where it was written, or to the draft of the chat that it
+ * is for by then: a first question makes its chat before it is refused.
+ */
+export type Taken = true | { draft: string | null };
+/** Not taken, and back to where it was written. */
+export const KEPT: Taken = { draft: null };
+
 interface FieldProps {
+  /** What it stands under: a chat, or a page. Each has words of its own. */
+  at: string;
   /** What it is for, in it while it is empty. */
   words: string;
-  /** Takes what was typed. False when it wasn't taken: the words come back. */
-  onSend: (text: string) => Promise<boolean>;
+  onSend: (text: string) => Promise<Taken>;
   busy?: boolean;
   disabled?: boolean;
   /** Where unsent words are kept (lib/ai-drafts.ts). */
@@ -53,10 +62,19 @@ interface FieldProps {
 }
 
 /** The one line to write in, over the tab bar. It grows with what is typed. */
-export function Field({ words, onSend, busy = false, disabled = false, draft = null, most = MOST, over }: FieldProps) {
+export function Field({ at, words, onSend, busy = false, disabled = false, draft = null, most = MOST, over }: FieldProps) {
   const { c } = useTheme();
   const { you } = useGrounds();
   const [text, setText] = useState(() => loadDraft(draft));
+  const [of, setOf] = useState(at);
+  if (of !== at) {
+    setOf(at);
+    setText(loadDraft(draft));
+  }
+  const here = useRef({ at, draft });
+  useLayoutEffect(() => {
+    here.current = { at, draft };
+  }, [at, draft]);
   const change = (to: string) => {
     setText(to);
     saveDraft(draft, to);
@@ -66,13 +84,13 @@ export function Field({ words, onSend, busy = false, disabled = false, draft = n
   const send = async () => {
     if (!ready) return;
     change("");
-    if (await onSend(clean)) return;
-    // Typed over meanwhile: the newer words stay
-    setText((now) => {
-      if (now.trim()) return now;
-      saveDraft(draft, clean);
-      return clean;
-    });
+    const taken = await onSend(clean);
+    if (taken === true) return;
+    const to = taken.draft ?? draft;
+    // Written over meanwhile: the newer words stay
+    if (loadDraft(to).trim()) return;
+    saveDraft(to, clean);
+    if (taken.draft ? here.current.draft === to : here.current.at === at) setText((now) => (now.trim() ? now : clean));
   };
   return (
     <View style={{ backgroundColor: c.bg, paddingTop: 8, paddingHorizontal: 10 }}>

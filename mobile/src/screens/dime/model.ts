@@ -23,6 +23,7 @@ import { turnToReopen, useAiLive } from "@cv/core/stores/useAiLive";
 import { useDimeAsk } from "@cv/core/stores/useDimeAsk";
 import { useUIStore } from "@cv/core/stores/useUIStore";
 import type { AiAutopilotTeam, AiCheckins, AiConversation, AiConversationSummary, AiProposalChip, AiTimeline, AiTurn } from "@cv/core/types/ai";
+import { KEPT, type Taken } from "./Field";
 import { useSign, type Sign } from "./Sign";
 
 export interface DeskTeam {
@@ -76,8 +77,8 @@ export interface DimeModel {
   live: LiveTurn | null;
   running: boolean;
   draft: string | null;
-  /** Asks Dime here, or in a new chat. False when it wasn't taken: the words go back to where they were typed. */
-  ask: (message: string, fresh?: boolean) => Promise<boolean>;
+  /** Asks Dime here, or in a new chat. */
+  ask: (message: string, fresh?: boolean) => Promise<Taken>;
 
   chats: AiConversationSummary[];
   chatsLoading: boolean;
@@ -146,8 +147,9 @@ export function useDime(seen: boolean, demo: boolean): DimeModel {
   }, [missing]);
 
   const chats = list.data ?? NO_CHATS;
-  const about = teams.find((t) => t.id === (conversation ?? chats.find((x) => x.id === chat))?.team_id) ?? team;
-  // One tray for the team, whichever chat a move of its was offered in
+  // A chat is about its own team, a page about the one that is picked
+  const about = (page === "chat" ? teams.find((t) => t.id === (conversation ?? chats.find((x) => x.id === chat))?.team_id) : null) ?? team;
+  // One tray for the team on the screen, whichever chat a move of its was offered in
   const tray = useChipTray(chat, about?.id ?? null);
   const { patches, stagedIds, busy, stage, unstage, applying, apply, dismiss } = tray;
   const { sign, tray: sheet } = useSign(mayMove);
@@ -168,13 +170,12 @@ export function useDime(seen: boolean, demo: boolean): DimeModel {
     for (const id of patches.keys()) void queryClient.invalidateQueries({ queryKey: [...proposalKeys(userId), id] });
   }, [patches, queryClient, userId]);
 
-
-  const ask = useLatestCallback(async (message: string, fresh = false): Promise<boolean> => {
+  const ask = useLatestCallback(async (message: string, fresh = false): Promise<Taken> => {
     if (demo) {
       toast.info(DEMO_REFUSAL);
-      return false;
+      return KEPT;
     }
-    if (create.isPending) return false;
+    if (create.isPending) return KEPT;
     let id = fresh ? null : chat;
     if (fresh) openChat(null);
     if (id == null) {
@@ -182,7 +183,7 @@ export function useDime(seen: boolean, demo: boolean): DimeModel {
         id = (await create.mutateAsync(teamId)).id;
       } catch (err) {
         toast.error(aiMessage(err, "Dime didn't get that. Try again."));
-        return false;
+        return { draft: draftKey(userId, null) };
       }
       // Another chat opened meanwhile stays: this one is found in the list
       if (shows.current == null) {
@@ -190,7 +191,7 @@ export function useDime(seen: boolean, demo: boolean): DimeModel {
         setChat(id);
       }
     }
-    return send(id, message);
+    return (await send(id, message)) || { draft: draftKey(userId, id) };
   });
 
   // A question typed on another desk for this team
@@ -221,7 +222,7 @@ export function useDime(seen: boolean, demo: boolean): DimeModel {
     chat,
     openChat,
     conversation,
-    about: page === "chat" ? about : team,
+    about,
     reading: chat != null && !conversation && !turn && !detail.isError,
     error: detail.isError && !conversation && !missing ? aiMessage(detail.error, "This chat couldn't be read.") : null,
     again: () => void detail.refetch(),

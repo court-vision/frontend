@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, Linking, Pressable, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -20,7 +20,7 @@ import { useGrounds, useTheme } from "~/ui/theme";
 import { ChatPage } from "./Chat";
 import { DayPage } from "./Day";
 import { Band, BandTitle, Drawer, useDrawer } from "./Drawer";
-import { Field } from "./Field";
+import { Field, KEPT, type Taken } from "./Field";
 import { MemoryPage } from "./Memory";
 import { Side } from "./Side";
 import { Moves } from "./Moves";
@@ -73,31 +73,23 @@ export function DimeScreen({ seen, demo = false }: { seen: boolean; demo?: boole
     router.setParams({ c: undefined });
   }, [linked, demo, openChat]);
 
-  /** Asks once this phone may, which it says by the promise: the field gives the words back if not. */
-  const ask = useCallback(
-    (text: string) => {
-      if (model.mayMove) return model.ask(text, page !== "chat");
-      sign(() => void model.ask(text, page !== "chat"));
-      return Promise.resolve(false);
-    },
-    [model, page, sign]
-  );
-  const tell = async (text: string): Promise<boolean> => {
+  /** Once this phone may: what was written waits for that, and comes back where it wasn't signed in. */
+  const once = (go: () => Promise<Taken>) => new Promise<Taken>((done) => sign(() => done(go()), () => done(KEPT)));
+  const ask = (text: string) => once(() => model.ask(text, page !== "chat"));
+  const tell = async (text: string): Promise<Taken> => {
     if (demo) {
       toast.info(DEMO_REFUSAL);
-      return false;
+      return KEPT;
     }
-    const put = () =>
+    return once(() =>
       keep.mutateAsync({ kind: "preference", text, team_id: null }).then(
-        () => true,
+        (): Taken => true,
         (err) => {
           toast.error(aiMessage(err, "Couldn't save the note"));
-          return false;
+          return KEPT;
         }
-      );
-    if (model.mayMove) return put();
-    sign(() => void put());
-    return false;
+      )
+    );
   };
 
   if (!team && !model.teamsLoading) return <NoTeam top={top} />;
@@ -113,7 +105,7 @@ export function DimeScreen({ seen, demo = false }: { seen: boolean; demo?: boole
         </Band>
         {demo ? <View style={{ paddingHorizontal: 14, paddingTop: 8 }}><Note say="This is a sample team." door="Sign in" onPress={() => setDemo(false)} /></View> : null}
         <View style={{ flex: 1 }}>
-          {page === "chat" ? <ChatPage model={model} onAsk={ask} /> : page === "day" ? <DayPage key={team?.id} model={model} /> : page === "memory" ? <MemoryPage model={model} /> : <WentPage model={model} span={span} />}
+          {page === "chat" ? <ChatPage key={model.chat ?? "new"} model={model} onAsk={(text) => void ask(text)} /> : page === "day" ? <DayPage key={team?.id} model={model} /> : page === "memory" ? <MemoryPage model={model} /> : <WentPage model={model} span={span} />}
         </View>
         {banner ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingTop: 6 }}>
@@ -122,7 +114,7 @@ export function DimeScreen({ seen, demo = false }: { seen: boolean; demo?: boole
           </View>
         ) : null}
         <Field
-          key={page === "chat" ? `chat${model.chat ?? "new"}` : page}
+          at={page === "chat" ? `chat${model.chat ?? "new"}` : page}
           words={live && model.running && page === "chat" ? "Answering…" : FIELDS[page]}
           onSend={page === "memory" ? tell : ask}
           busy={page === "memory" ? keep.isPending : page === "chat" && model.running}

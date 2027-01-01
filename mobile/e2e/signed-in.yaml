@@ -116,6 +116,9 @@ appId: dev.jlkendrick.vision
 - takeScreenshot: 16-dime-typing
 - tapOn: "Send"
 - extendedWaitUntil:
+    visible: "Looking at free agents.*"
+    timeout: 30000
+- extendedWaitUntil:
     visible: "Add Daniels"
     timeout: 60000
 - takeScreenshot: 17-dime-answer

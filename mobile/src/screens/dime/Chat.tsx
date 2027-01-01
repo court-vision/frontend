@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { TRY } from "@cv/core/desks/dime/chats";
 import { offerOf } from "@cv/core/desks/dime/offer";
@@ -9,23 +9,29 @@ import { OfferBar } from "./Offer";
 import { Thread } from "./Thread";
 import type { DimeModel } from "./model";
 
-/** The chat that is open, kept at its newest words unless a finger went back up. */
-export function ChatPage({ model, onAsk }: { model: DimeModel; onAsk: (text: string) => Promise<boolean> }) {
+/** The chat that is open, kept at its newest words unless a finger went back up. Each chat has a page of its own (its `key`). */
+export function ChatPage({ model, onAsk }: { model: DimeModel; onAsk: (text: string) => void }) {
   const list = useRef<ScrollViewInstance>(null);
   const atEnd = useRef(true);
-  const settled = useRef<number | null>(null);
+  const settled = useRef(false);
+  // A question asked from further up is gone to, and its answer followed
+  const asked = model.live?.key;
+  useEffect(() => {
+    if (asked == null) return;
+    atEnd.current = true;
+    list.current?.scrollToEnd({ animated: true });
+  }, [asked]);
   if (model.error) return <Say title="This chat couldn't be read" say={model.error} door="Try again" onPress={model.again} />;
   if (model.reading) return <View style={{ flex: 1, padding: 16 }}><Quiet>Reading the chat…</Quiet></View>;
   if (!model.turns.length && !model.live) return <NewChat model={model} onAsk={onAsk} />;
   const toEnd = () => {
     if (!atEnd.current) return;
     // A chat opens at its end; words that come in after that are seen to
-    list.current?.scrollToEnd({ animated: settled.current === model.chat && !model.running });
-    settled.current = model.chat;
+    list.current?.scrollToEnd({ animated: settled.current && !model.running });
+    settled.current = true;
   };
   return (
     <ScrollView
-      key={model.chat ?? "new"}
       ref={list}
       style={{ flex: 1 }}
       keyboardDismissMode="interactive"
@@ -43,7 +49,7 @@ export function ChatPage({ model, onAsk }: { model: DimeModel; onAsk: (text: str
 }
 
 /** Nothing asked yet: what waits for the user first, then a few things to ask. */
-function NewChat({ model, onAsk }: { model: DimeModel; onAsk: (text: string) => Promise<boolean> }) {
+function NewChat({ model, onAsk }: { model: DimeModel; onAsk: (text: string) => void }) {
   const { c } = useTheme();
   const { waits, refusal } = model;
   return (
@@ -61,7 +67,7 @@ function NewChat({ model, onAsk }: { model: DimeModel; onAsk: (text: string) => 
         <View>
           <View accessible accessibilityRole="header" style={{ paddingHorizontal: 16, paddingBottom: 11 }}><T size={20} face="semi">Ask Dime anything</T></View>
           {TRY.map((q) => (
-            <Pressable key={q} accessibilityRole="button" onPress={() => void onAsk(q)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", minHeight: 45, paddingLeft: 16, paddingRight: 14, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.line2, opacity: pressed ? 0.6 : 1 })}>
+            <Pressable key={q} accessibilityRole="button" onPress={() => onAsk(q)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", minHeight: 45, paddingLeft: 16, paddingRight: 14, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.line2, opacity: pressed ? 0.6 : 1 })}>
               <T size={15.5} face="medium" lines={1} style={{ flex: 1 }}>{q}</T>
               <Icon name="chevron.right" size={12} ink="text3" />
             </Pressable>
