@@ -5,8 +5,9 @@ React Native with Expo. It is a second front of the website, not a copy: what a 
 
 - `src/app/` the screens' addresses, which are the website's (`/home`, `/week`, `/scout`, `/ai`, `/account`)
 - `src/screens/` the screens. Home, a team's page and Week draw the website's own models (`@cv/core/desks/home`
-  and `week`), and Week sends to ESPN by the website's own steps (`useTray`). Scout (`scout/`) is laid out for the phone, on
-  reads and words of its own (`@cv/core/desks/scout`). Dime opens in the browser until the app has it
+  and `week`), and Week sends to ESPN by the website's own steps (`useTray`). Account is one table of every team, whose rules
+  and saves are `@cv/core/desks/account` (`table.ts`, `useTable.ts`), and adding a team is still the website's. Scout (`scout/`)
+  is laid out for the phone, on reads and words of its own (`@cv/core/desks/scout`). Dime opens in the browser until the app has it
 - `src/ui/` the pieces they are drawn with. The themes are written from the website's stylesheet: `bun run themes`
 - `src/session.ts` signing in: the website's `/app/sign-in` in the system's sheet, a code, and a key of the app's
   own in the Keychain. The key opens only what the backend lists (`core/app_keys.py`): a new screen that reads

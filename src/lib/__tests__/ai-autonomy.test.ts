@@ -13,6 +13,8 @@ import {
   pauseLine,
   policyLine,
   prefsTable,
+  runLevel,
+  runOptions,
   tableLine,
   tableOf,
   writesOverride,
@@ -71,16 +73,20 @@ describe("lineup below AI", () => {
     // Late scratches read their own level; an API that predates it is off
     expect(belowAi("late_scratch", prefs)).toBe("off");
     expect(belowAi("late_scratch", { ...prefs, late_scratch_level: "act" })).toBe("act");
-    expect(accountOptions("late_scratch").map((o) => o.available)).toEqual([true, true, true]);
-    expect(accountOptions("lineup").map((o) => o.available)).toEqual([true, true, true]);
-    const daily = accountOptions("daily_actions");
-    expect(daily.map((o) => o.level)).toEqual(["off", "notify", "act"]);
-    // Act is built (the IR moves and open spots, never a drop); Notify, the morning email, isn't yet
-    expect(daily.map((o) => o.available)).toEqual([true, false, true]);
-    expect(daily[1].reason).toMatch(/^Not built yet/);
-    expect(daily[2].reason).toBeNull();
-    // Lineup's levels are the team's own: none waits for the account's lineup email
-    expect(accountOptions("lineup").every((o) => o.reason == null)).toBe(true);
+    for (const row of ["lineup", "daily_actions", "late_scratch"] as const) {
+      expect(accountOptions(row)).toEqual([
+        { level: "off", available: true, reason: null },
+        { level: "act", available: true, reason: null },
+      ]);
+    }
+    const lanes = accountOptions("lanes");
+    expect(lanes.map((o) => o.available)).toEqual([false, true]);
+    expect(lanes[0].reason).toContain("one at a time in the Week desk");
+  });
+
+  test("nobody picks the server's notify: with it nothing runs, which is off", () => {
+    expect((["off", "notify", "act", "ai"] as const).map(runLevel)).toEqual(["off", "off", "act", "ai"]);
+    expect(runOptions(tableOf(state())[0].options).map((o) => o.level)).toEqual(["off", "act", "ai"]);
   });
 });
 
@@ -158,25 +164,25 @@ describe("a team's table", () => {
 describe("a team's own table and its line", () => {
   const prefs = { lineup_alerts_enabled: true, auto_lineup_enabled: false, late_scratch_level: "off" as const };
 
-  test("without CV AI a team has its four automations at Off, Notify or Act, no check-ins", () => {
+  test("without CV AI a team has its four automations at Off or Act, no check-ins", () => {
     const rows = prefsTable({ ...prefs, auto_lineup_enabled: true, late_scratch_level: "notify" });
     expect(rows.map((r) => [r.row, r.level])).toEqual([["lineup", "act"], ["daily_actions", "off"], ["lanes", "act"], ["late_scratch", "notify"]]);
-    expect(rows.every((r) => r.options.map((o) => o.level).join() === "off,notify,act")).toBe(true);
-    // A team whose lineup email is off can still pick Notify or Act: its own setting runs whatever the account's says
+    expect(rows.every((r) => r.options.map((o) => o.level).join() === "off,act")).toBe(true);
+    // A team whose lineup email is off can still pick Act: its own setting runs whatever the account's says
     const off = prefsTable({ ...prefs, lineup_alerts_enabled: false });
     expect(off[0].level).toBe("off");
     expect(off[0].options.every((o) => o.available)).toBe(true);
   });
 
   test("the folded line says what runs, lanes only at AI, and paused only over something at AI", () => {
-    expect(tableLine(prefsTable(prefs))).toBe("lineup notify");
-    expect(tableLine(prefsTable({ ...prefs, daily_actions_level: "act" }))).toBe("lineup notify · daily actions act");
+    expect(tableLine(prefsTable(prefs))).toBe("nothing runs by itself");
+    expect(tableLine(prefsTable({ ...prefs, daily_actions_level: "act" }))).toBe("daily actions act");
     expect(tableLine(prefsTable({ ...prefs, lineup_alerts_enabled: false }))).toBe("nothing runs by itself");
     const rows = tableOf(state({ aiRows: ["daily_actions", "lanes"], lineupBelowAi: "act", lateScratchBelowAi: "notify" }));
-    expect(tableLine(rows)).toBe("lineup act · daily actions AI · lanes AI · late scratches notify");
+    expect(tableLine(rows)).toBe("lineup act · daily actions AI · lanes AI");
     const paused = tableOf(state({ aiRows: ["daily_actions"], paused: true, lineupBelowAi: "off" }));
     expect(tableLine(paused)).toBe("daily actions AI · paused");
-    expect(tableLine(tableOf(state({ paused: true, lineupBelowAi: "notify" })))).toBe("lineup notify");
+    expect(tableLine(tableOf(state({ paused: true, lineupBelowAi: "act" })))).toBe("lineup act");
   });
 
   test("under the autopilot switch the line says so, and says when check-ins are off", () => {
@@ -243,7 +249,7 @@ describe("the demo's Dime", () => {
     const on = demoDimeChange(d, read(d), override, { autopilot: true }, NOW).dime;
     const paused = demoDimeChange(on, read(on), lineupPrefs("ai"), { checkins: false }, NOW).dime;
     expect([paused.autopilot, paused.paused_by, paused.paused_at]).toEqual([true, "user", "2026-11-05T15:00:00.000Z"]);
-    expect(() => demoDimeChange(d, read(d), override, { levels: { daily_actions: "notify" } }, NOW)).toThrow(/^Daily actions can't be Notify/);
+    expect(() => demoDimeChange(d, read(d), override, { levels: { lanes: "off" } }, NOW)).toThrow(/^Stream lanes can't be Off/);
   });
 
   test("a row put at AI turns check-ins back on", () => {

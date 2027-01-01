@@ -1,11 +1,12 @@
 /** What Home says of a team, in words: the website's rows and the app's cards both print these. Pure. */
+import { runLevel, type RunLevel } from "@cv/core/lib/ai-autonomy";
 import { ordinal } from "@cv/core/lib/draft-recap";
 import { pts, shortName } from "@cv/core/desks/week/format";
 import { COVER_WORD, benchPlaying, coveredWords, leadItem, rowHead, untilText, type DuelCell, type LastCheckin, type Tier, type TierCount } from "@cv/core/lib/home";
 import { moveDiff, type MoveDiff, type MoveGame, type MoveTone } from "@cv/core/lib/home-moves";
 import { localClock, localClockAhead, localizeEtClocks, localizeProseClocks, localWeekdayTime } from "@cv/core/lib/local-time";
 import type { SportWords } from "@cv/core/lib/sports";
-import type { AutomationLevel, OverviewItem, TeamOverview } from "@cv/core/types/team-overview";
+import type { OverviewItem, TeamOverview } from "@cv/core/types/team-overview";
 
 const HOUR = 3_600_000;
 
@@ -106,8 +107,6 @@ export function cellValue(c: DuelCell | null, date: string | null, gameTime: (hh
   return "–";
 }
 
-export const LEVEL_WORD: Record<AutomationLevel, string> = { off: "Off", notify: "Notify", act: "Act", ai: "AI" };
-
 /** A diff's own marks: in, out, and a slot that only changed. */
 export const SIGN: Record<MoveTone, string> = { in: "+", out: "−", slot: "~" };
 /** The marks in words, for a screen reader. */
@@ -129,12 +128,12 @@ export function matchupLine(team: TeamOverview): string {
   return [m.win_chance != null ? `${Math.round(m.win_chance * 100)}%` : null, kind, `vs ${m.opponent_name}`].filter(Boolean).join(" · ");
 }
 
-/** A team's automations by name, in the order its page lists them. */
-export const levelsOf = (a: NonNullable<TeamOverview["automation"]>): Array<[string, AutomationLevel]> => [
-  ["Lineup", a.lineup],
-  ["Late scratches", a.late_scratch],
-  ["Lanes", a.lanes],
-  ["Daily actions", a.daily_actions],
+/** A team's automations by name, in the order its page lists them, and who runs each. */
+export const levelsOf = (a: NonNullable<TeamOverview["automation"]>): Array<[string, RunLevel]> => [
+  ["Lineup", runLevel(a.lineup)],
+  ["Late scratches", runLevel(a.late_scratch)],
+  ["Lanes", runLevel(a.lanes)],
+  ["Daily actions", runLevel(a.daily_actions)],
 ];
 
 /** What stands over one of today's moves: what is set to make it, or when it has to be made. Null for one that can be made any time today. */

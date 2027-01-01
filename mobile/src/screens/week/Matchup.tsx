@@ -3,10 +3,11 @@ import { Linking, Pressable, View } from "react-native";
 import { useSport } from "@cv/core/desks/desk/useSport";
 import { pts } from "@cv/core/desks/week/format";
 import { barShare, barText, scorerFacts, spotsNote, weekNote } from "@cv/core/desks/week/say";
-import { lastNames } from "@cv/core/lib/scout";
+import { listNames } from "@cv/core/lib/names";
 import type { DeskSource, DuelView, StatBar, WeekScorer } from "@cv/core/types/week-desk";
 import { openPlayer } from "~/player";
 import { Bust, Segments, T } from "~/ui/bits";
+import { Name } from "~/ui/name";
 import { Quiet, Section } from "~/ui/page";
 import { mix, useGrounds, useTheme } from "~/ui/theme";
 import { ROW, Reach, Slot } from "./Table";
@@ -46,7 +47,7 @@ function Scorers({ view: { week, now }, source, width }: { view: DuelView; sourc
   const { page } = useGrounds();
   const note = weekNote(week, source, now, dayName);
   const [yours, theirs] = [week.you.players, week.opp.players];
-  const names = lastNames([...yours, ...theirs].map((p) => p.name));
+  const names = listNames([...yours, ...theirs].map((p) => p.name));
   const most = Math.max(1, ...[...yours, ...theirs].map((p) => p.counted));
   const side = (p: WeekScorer | undefined, i: number, right: boolean) => {
     if (!p) return <View style={{ flex: 1 }} />;
@@ -56,7 +57,7 @@ function Scorers({ view: { week, now }, source, width }: { view: DuelView; sourc
       <Pressable accessible accessibilityRole={press ? "button" : undefined} accessibilityLabel={`${p.name}, ${pts(p.counted)}, ${scorerFacts(p)}`} disabled={!press} onPress={press} style={({ pressed }) => ({ flex: 1, height: ROW, flexDirection: way, alignItems: "center", paddingHorizontal: 2, opacity: pressed ? 0.6 : 1 })}>
         <Bust id={p.nbaId} name={p.name} width={34} height={ROW - 4} faded={!p.games} />
         <View style={{ flex: 1, gap: 1 }}>
-          <T size={13.5} face="semi" lines={1} grows={1.05} fits={0.8} ink={p.games ? "text" : "text2"} style={{ letterSpacing: -0.3, textAlign: to }}>{names[i]!}</T>
+          <Name of={names[i]!} size={13.5} face="semi" grows={1.05} ink={p.games ? "text" : "text2"} right={right} style={{ letterSpacing: -0.3 }} />
           <T size={11} face={p.live ? "semi" : "sans"} ink={p.live ? "live" : "text2"} lines={1} grows={1.05} style={{ textAlign: to }}>{p.live ? "live" : p.gone ? "dropped" : scorerFacts({ ...p, benchGames: 0 })}</T>
         </View>
         <T size={17} face="monoSemi" lines={1} grows={1} style={{ letterSpacing: -1, marginHorizontal: 17 }}>{p.games ? pts(p.counted) : ""}</T>

@@ -22,10 +22,17 @@ export const currentKey = () => currentSession().key;
 /** Whether this phone can make moves: without it they are refused, and a screen offers to sign in again. */
 export const useMayMove = () => useSession((s) => s.mayMove);
 
-/** The key as it is at the time, so a desk that is open goes on when its person signs in again. */
-const getToken = async () => currentKey();
+/**
+ * This person's key as it is at the time, so a desk that is open goes on when they sign in again. None once somebody else has:
+ * what was still on its way for the one before isn't sent with the other's key.
+ */
+export const keyOf = (userId: string | null) => async (): Promise<string | null> => {
+  const now = currentSession();
+  return now.userId === userId ? now.key : null;
+};
 
 export function useAuth() {
   const { ready, key, userId } = useSession();
-  return useMemo(() => ({ isLoaded: ready, isSignedIn: key != null, userId, getToken }), [ready, key, userId]);
+  const getToken = useMemo(() => keyOf(userId), [userId]);
+  return useMemo(() => ({ isLoaded: ready, isSignedIn: key != null, userId, getToken }), [ready, key, userId, getToken]);
 }

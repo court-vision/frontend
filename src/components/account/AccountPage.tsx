@@ -9,15 +9,14 @@ import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import { deskHref } from "@cv/core/desks/desk/routes";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { autopilotLive, prefsTable, tableLine } from "@cv/core/lib/ai-autonomy";
-import { accountChannel, alertKinds, alertsGlance, channelsLine } from "@cv/core/lib/alert-channels";
+import { alertRows, alertWay, alertsGlance, channelsLine } from "@cv/core/lib/alert-channels";
 import {
-  NOTIFICATION_FIELDS,
   effectivePrefs,
   focusFromSearch,
   focusKey,
   focusToSearch,
-  hasOwn,
   lineupTeams,
+  ownAlerts,
   providerEnabled,
   returnPath,
   sameFocus,
@@ -86,8 +85,8 @@ function AccountDesk({ model, sample = null, initial }: { model: AccountModel; s
   const prefs = model.usePrefs();
   const teamPrefs = model.useTeamPrefs();
   const dime = model.useDime();
-  const kinds = alertKinds(!!dime.data);
-  const alerts = prefs.data ? alertsGlance((k) => accountChannel(prefs.data!, k), kinds) : null;
+  const told = alertRows(!!dime.data);
+  const alerts = prefs.data ? alertsGlance((row) => alertWay(row, prefs.data!), told) : null;
   const autoTeams = useMemo(
     () => (prefs.data && teamPrefs.data ? lineupTeams(prefs.data, teamPrefs.data, model.teams.map((t) => t.team_id)) : null),
     [prefs.data, teamPrefs.data, model.teams]
@@ -276,8 +275,8 @@ function AccountDesk({ model, sample = null, initial }: { model: AccountModel; s
           prefs.data && inForce && teamPrefs.data
             ? {
                 prefs: inForce,
-                notifyCustom: hasOwn(override, NOTIFICATION_FIELDS),
-                alerts: channelsLine((k) => accountChannel(inForce, k), kinds),
+                ownAlerts: ownAlerts(prefs.data, override, told),
+                alerts: channelsLine((row) => alertWay(row, inForce), told),
                 automation: tableLine(pilot ? pilot.rows : prefsTable(inForce), pilot?.autopilot),
                 autopilot: autopilotLive(pilot, dime.data?.acting ?? null),
               }

@@ -63,6 +63,10 @@ function Screens() {
       <Stack.Protected guard={inside}>
         <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
         <Stack.Screen name="account" options={{ presentation: "modal" }} />
+        {/* A draft covers the tabs. Its two sheets are pulled sideways, so the way back starts at the screen's edge only */}
+        <Stack.Screen name="draft/new" options={{ fullScreenGestureEnabled: false }} />
+        <Stack.Screen name="draft/[id]/index" options={{ fullScreenGestureEnabled: false }} />
+        <Stack.Screen name="draft/[id]/recap" options={{ fullScreenGestureEnabled: false }} />
       </Stack.Protected>
       <Stack.Protected guard={!inside}>
         <Stack.Screen name="sign-in" options={{ animation: "fade" }} />

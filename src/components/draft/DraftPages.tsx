@@ -8,8 +8,9 @@ import { demoIdFromSlug } from "@cv/core/lib/draft-demo";
 import { Lobby } from "./Lobby";
 import { RecapView } from "./Recap";
 import { RoomView } from "./RoomView";
-import { useDemoLobby, useDemoRecap, useDemoRoom, useLiveLobby, useLiveRecap, useLiveRoom } from "./useRoomModels";
+import { useLiveRoom } from "./useLiveRoom";
 import { DRAFT_DESK } from "@cv/core/desks/desk/routes";
+import { useDemoLobby, useDemoRecap, useDemoRoom, useLobby, useRecap } from "@cv/core/desks/draft/useRooms";
 
 /** A room is a session id, or `demo-N` for a room that lives in the browser. */
 function parseSlug(slug: string): { demo: number } | { live: number } | null {
@@ -44,7 +45,7 @@ function LiveRoom({ id }: { id: number }) {
 }
 
 function DemoRoom({ id }: { id: number }) {
-  return <RoomView model={useDemoRoom(id)} />;
+  return <RoomView model={{ ...useDemoRoom(id), sync: null }} />;
 }
 
 export function DraftRecapPage({ slug }: { slug: string }) {
@@ -54,7 +55,7 @@ export function DraftRecapPage({ slug }: { slug: string }) {
 }
 
 function LiveRecap({ id }: { id: number }) {
-  return <RecapView model={useLiveRecap(id)} />;
+  return <RecapView model={useRecap(id)} />;
 }
 
 function DemoRecap({ id }: { id: number }) {
@@ -67,7 +68,7 @@ export function DraftLobbyPage({ demo }: { demo: boolean }) {
 }
 
 function LiveLobby({ selected, select }: { selected: number | null; select: (id: number | null) => void }) {
-  return <Lobby model={useLiveLobby(selected, select)} />;
+  return <Lobby model={useLobby(selected, select)} />;
 }
 
 function DemoLobby({ selected, select }: { selected: number | null; select: (id: number | null) => void }) {

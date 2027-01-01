@@ -112,6 +112,20 @@ describe("signing in", () => {
     expect(auth.currentKey()).toBeNull();
   });
 
+  test("what was still on its way for one person never goes with the key of another", async () => {
+    await signIn();
+    const theirs = auth.keyOf("11");
+    expect(await theirs()).toBe("cva_1");
+    auth.setSession({ key: null, userId: null });
+    expect(await theirs()).toBeNull();
+    person = 12;
+    await signIn();
+    expect([auth.currentKey(), await theirs(), await auth.keyOf("12")()]).toEqual(["cva_2", null, "cva_2"]);
+    person = 11;
+    await signIn();
+    expect(await theirs()).toBe("cva_3");
+  });
+
   test("a code that isn't this phone's is refused", async () => {
     sheet = async (_, back) => {
       codes.set("cvc_2", { challenge: "somebody-else", link: true });

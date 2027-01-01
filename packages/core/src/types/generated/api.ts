@@ -2061,6 +2061,8 @@ export interface DraftPickResp {
   /** NBA player id, when the pick resolved to one */
   player_id: number | null;
   player_name: string | null;
+  /** His primary position on ESPN (PG, SG, SF, PF or C); null while ESPN's market has no word on him */
+  position: string | null;
   /** 1-based round; None for auction drafts */
   round: number | null;
   /**
@@ -2748,11 +2750,15 @@ export interface RecommendationComponent {
  * taken.
  */
 export interface DraftRosterEntry {
+  /** As on his board row: per-game stats in the league's categories. Null in a points league */
+  categories: { [key: string]: number | null } | null;
   injury_status: string | null;
   name: string;
   player_id: number;
   positions: string[] | null;
   primary_position: string | null;
+  /** As on his board row: projected games this season */
+  projected_gp: number | null;
   team: string | null;
   value: number | null;
   value_source: "projection" | "baseline" | "season" | "live" | "market";
@@ -9655,7 +9661,9 @@ export interface routes {
    * recorded itself — a hand-entered pick or the autopicker's. A pick ESPN reported is ESPN's record:
    * removing it here would change nothing on their side and the next sync would restore it, so it is
    * refused with `DRAFT_PICK_NOT_UNDOABLE`. The room that hears ESPN say a pick was undone names the
-   * player in `undone_on_espn`, and then ESPN's pick goes too, while it is still his.
+   * player in `undone_on_espn`, and then ESPN's pick goes too, while it is still his. `and_later`
+   * takes the draft back to where the pick was made: every later pick goes with it, all or none,
+   * keepers left out.
    */
   "DELETE /v1/internal/drafts/{session_id}/picks/{overall_pick}": {
     path: {
@@ -9669,6 +9677,8 @@ export interface routes {
        * to undo (404)
        */
       undone_on_espn?: number;
+      /** Undo every pick made after it as well */
+      and_later?: boolean;
     };
     security: "HTTPBearer";
     takes: undefined;

@@ -21,7 +21,8 @@ appId: dev.jlkendrick.vision
     visible: "Paint Beasts.*"
     timeout: 180000
 - takeScreenshot: 5-home
-- tapOn: "Paint Beasts: .*"
+# Held down, a team opens its page, with its log
+- longPressOn: "Paint Beasts 5.*"
 - extendedWaitUntil:
     visible: "Daniel Jenkins, .*"
     timeout: 60000
@@ -67,15 +68,15 @@ appId: dev.jlkendrick.vision
     timeout: 60000
 - takeScreenshot: 10-week-options
 - tapOn: "Close"
-# A tap stages the swap, and the bar over the tabs has it
-- tapOn: "Start White, .*"
+# A tap stages the swap, and the tray over the tabs has it
+- tapOn: "Start D. White, .*"
 - extendedWaitUntil:
     visible: "D. White in.*"
     timeout: 60000
 - takeScreenshot: 11-week-staged
 - tapOn: "Undo the last change"
 - extendedWaitUntil:
-    visible: "Start White, .*"
+    visible: "Start D. White, .*"
     timeout: 60000
 # Pulled in by their name, the other side takes half of the table and stops there
 - swipe:
@@ -123,16 +124,97 @@ appId: dev.jlkendrick.vision
 - swipe:
     start: 1%, 50%
     end: 90%, 50%
+# Home's button goes to Week with the move staged there
+- tapOn: ".*, Start D. White"
+- extendedWaitUntil:
+    visible: "D. White in.*"
+    timeout: 60000
+- takeScreenshot: 14b-from-home
+# The slide sends it: the tray goes, and he starts
+- waitForAnimationToEnd
+- swipe:
+    from: "Slide to send: .*"
+    direction: RIGHT
+    duration: 1200
+- extendedWaitUntil:
+    notVisible: "Slide to send: .*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "PG, Derrick White, .*"
+    timeout: 60000
+- takeScreenshot: 14c-sent
+- tapOn: "Home"
+- extendedWaitUntil:
+    visible: "Paint Beasts 5.*"
+    timeout: 30000
 - tapOn: "Account and appearance"
 - extendedWaitUntil:
-    visible: "fan@example.com, .*"
+    visible: "Paint Beasts, Lineup: Off.*"
     timeout: 30000
-- tapOn: "Paper and Ember"
+# Every team is a column, the one whose ESPN sign-in has ended too
+- assertVisible: "Sign in to ESPN for Set and Forget"
 - takeScreenshot: 15-account
+- tapOn: "Paint Beasts, Lineup: Off.*"
+- extendedWaitUntil:
+    visible: "On every team"
+    timeout: 30000
+- takeScreenshot: 15b-account-lineup
+- tapOn: "Close"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "fan@example.com"
+    direction: DOWN
+- tapOn: "Appearance, .*"
+- tapOn: "Paper and Ember"
+- takeScreenshot: 15c-account-appearance
+- swipe:
+    start: 1%, 50%
+    end: 90%, 50%
+- extendedWaitUntil:
+    visible: "Appearance, .*"
+    timeout: 30000
 - tapOn: "Done"
+# A draft held on ESPN, whose seat Dime takes, and a mock drafted from the phone
+- scrollUntilVisible:
+    element:
+      id: "to-draft"
+    direction: DOWN
+- swipe:
+    direction: UP
+- waitForAnimationToEnd
+- tapOn:
+    id: "to-draft"
+- extendedWaitUntil:
+    visible: "Open"
+    timeout: 60000
+- tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Give Dime the seat"
+    timeout: 60000
+- tapOn: "Give Dime the seat"
+- extendedWaitUntil:
+    visible: "Take it back"
+    timeout: 60000
+- takeScreenshot: 15d-espn-draft
+- tapOn: "Back"
+- tapOn: "New draft"
+- extendedWaitUntil:
+    visible: "Tap your seat first"
+    timeout: 30000
+- tapOn:
+    id: "seat-1-1"
+- tapOn: "Start drafting"
+- extendedWaitUntil:
+    visible: "Draft N. Joki.*"
+    timeout: 60000
+- tapOn: "Draft N. Joki.*"
+- extendedWaitUntil:
+    visible: "Your roster, 1 of 13 drafted"
+    timeout: 60000
+- takeScreenshot: 15e-mock
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
-    visible: "Paint Beasts: .*"
+    visible: "Paint Beasts 5.*"
     timeout: 90000
 - takeScreenshot: 16-started-again

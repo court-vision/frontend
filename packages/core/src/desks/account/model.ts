@@ -9,8 +9,6 @@ import type { AppPhone } from "@cv/core/types/app-sign-in";
 import type { CvTerminal } from "@cv/core/types/cv";
 import type { BrowserPush } from "@cv/core/platform/device-push";
 import type {
-  AlertChannel,
-  AlertKind,
   NotificationPreference,
   NotificationTeamPreference,
   NotificationTeamPreferenceRequest,
@@ -18,6 +16,7 @@ import type {
   PushTestResult,
 } from "@cv/core/types/notifications";
 import type { LeagueDetail, LeagueInfoRequest, ScoringPreview, TeamResponseData } from "@cv/core/types/team";
+import type { TeamPick } from "@cv/core/desks/account/table";
 import type { YahooLeague, YahooTeam } from "@cv/core/types/yahoo";
 
 export type ModelStatus = "loading" | "signed-out" | "ready" | "error";
@@ -76,7 +75,51 @@ export interface AccountUser {
   imageUrl: string | null;
 }
 
-export interface AccountModel extends AddTeamModel {
+/** The account's settings: all that the iPhone app's Account sets as well (`desks/account/settings.ts`). */
+export interface SettingsModel {
+  // ---- notifications, and AI and automation (one stored set of preferences)
+  usePrefs: () => Loaded<NotificationPreference>;
+  /**
+   * Change some of the account's settings: `patch` reads the stored set as it stands (read again
+   * first) and returns the fields to write; nothing else on it moves, and `delivery` is written only
+   * when the patch names it (an account that never picked must stay unpicked). Throws with the refusal.
+   */
+  patchPrefs: (patch: (current: NotificationPreference) => Partial<NotificationPreference>) => Promise<void>;
+  useTeamPrefs: () => Loaded<NotificationTeamPreference[]>;
+  /** Writes only the fields sent; a null hands that field back to the account's. */
+  saveTeamPrefs: (teamId: number, data: NotificationTeamPreferenceRequest) => Promise<void>;
+  /**
+   * A pick of the table (`desks/account/table.ts`) on a team. The account's settings, the team's own and
+   * Dime's table are read again first, and what it writes is worked out from them, so what was set elsewhere
+   * since stays: its alerts' ways and its levels, then Dime's side. Throws with the refusal.
+   */
+  changeTeam: (teamId: number, pick: TeamPick) => Promise<void>;
+  /** Hand a team's alerts back to the account; its automations stay as they are stored. */
+  clearTeamAlerts: (teamId: number) => Promise<void>;
+
+  /** The account's push: the server's switch and key, how alerts go out, its devices. A hook. */
+  usePush: () => Loaded<PushState>;
+
+  // ---- Dime (the Dime block of AI and automation)
+  /** Dime's teams, the server's switches and the AI features; nothing without CV AI. A hook: call it unconditionally. */
+  useDime: () => Loaded<DimeState>;
+  /** Turn the account's AI features on or off. Throws with the refusal. */
+  setFeatures: (change: Partial<AiFeatures>) => Promise<void>;
+
+  // ---- cv, the terminal as a program of its own
+  /** The terminals signed in to the account. A hook. */
+  useTerminals: () => Loaded<CvTerminal[]>;
+  /** Sign one out from here. Throws with the refusal. */
+  revokeTerminal: (terminalId: number) => Promise<unknown>;
+
+  // ---- the iPhone app
+  /** The phones signed in to the account. A hook. */
+  usePhones: () => Loaded<AppPhone[]>;
+  /** Sign one out from here. Throws with the refusal. */
+  revokePhone: (phoneId: number) => Promise<unknown>;
+}
+
+export interface AccountModel extends AddTeamModel, SettingsModel {
   status: ModelStatus;
   message: string | null;
   teams: TeamResponseData[];
@@ -101,27 +144,7 @@ export interface AccountModel extends AddTeamModel {
   verifying: number | null;
   disconnect: (connectionId: number) => Promise<void>;
 
-  // ---- notifications, and AI and automation (one stored set of preferences)
-  usePrefs: () => Loaded<NotificationPreference>;
-  /**
-   * Change some of the account's settings: `patch` reads the stored set as it stands (read again
-   * first) and returns the fields to write; nothing else on it moves, and `delivery` is written only
-   * when the patch names it (an account that never picked must stay unpicked). Throws with the refusal.
-   */
-  patchPrefs: (patch: (current: NotificationPreference) => Partial<NotificationPreference>) => Promise<void>;
-  useTeamPrefs: () => Loaded<NotificationTeamPreference[]>;
-  /** Writes only the fields sent; a null hands that field back to the account's. */
-  saveTeamPrefs: (teamId: number, data: NotificationTeamPreferenceRequest) => Promise<void>;
-  /**
-   * One alert's way on a team (null hands it back to the account's). The team's picks are read again
-   * first and saved as a whole with this one changed, so a pick made since (another tab) stays.
-   */
-  pickTeamChannel: (teamId: number, kind: AlertKind, channel: AlertChannel | null) => Promise<void>;
-  clearTeamPrefs: (teamId: number) => Promise<void>;
-
   // ---- push alerts (Notifications' This device card)
-  /** The account's push: the server's switch and key, how alerts go out, its devices. A hook. */
-  usePush: () => Loaded<PushState>;
   /** This browser: whether it can get push, its permission, its subscription. A hook. */
   useThisBrowser: () => Loaded<BrowserPush>;
   /** Ask this browser for push and store its subscription as `label`; the account's push after. Throws with the refusal. */
@@ -130,26 +153,6 @@ export interface AccountModel extends AddTeamModel {
   turnOffPush: (endpoint: string, here: boolean) => Promise<void>;
   /** A test push to one device, or with null every device: what became of it and the server's line. */
   testPush: (endpoint: string | null) => Promise<{ result: PushTestResult; message: string }>;
-
-  // ---- Dime (the Dime block of AI and automation)
-  /** Dime's teams, the server's switches and the AI features; nothing without CV AI. A hook: call it unconditionally. */
-  useDime: () => Loaded<DimeState>;
-  /** A team's check-ins, its autopilot switch or some automations' levels. Throws with the refusal. */
-  setDime: (teamId: number, change: AiAutopilotChange) => Promise<AiAutopilotTeam>;
-  /** Turn the account's AI features on or off. Throws with the refusal. */
-  setFeatures: (change: Partial<AiFeatures>) => Promise<void>;
-
-  // ---- cv, the terminal as a program of its own
-  /** The terminals signed in to the account. A hook. */
-  useTerminals: () => Loaded<CvTerminal[]>;
-  /** Sign one out from here. Throws with the refusal. */
-  revokeTerminal: (terminalId: number) => Promise<unknown>;
-
-  // ---- the iPhone app
-  /** The phones signed in to the account. A hook. */
-  usePhones: () => Loaded<AppPhone[]>;
-  /** Sign one out from here. Throws with the refusal. */
-  revokePhone: (phoneId: number) => Promise<unknown>;
 
   // ---- the account itself
   user: AccountUser | null;

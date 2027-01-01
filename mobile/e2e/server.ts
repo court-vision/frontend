@@ -7,7 +7,9 @@
  */
 import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
+import { DEMO_ACTING, DEMO_CONNECTIONS, DEMO_FEATURES, DEMO_PHONES, DEMO_PREFS, DEMO_PUSH_DEVICES, DEMO_TERMINALS, demoDime, demoDimeTeam, idleDemoDime } from "../../packages/core/src/lib/account-demo";
 import { demoActivity } from "../../packages/core/src/lib/home-activity-demo";
+import { drafts, forgetDrafts } from "./drafts";
 import { HOME_DEMO, HOME_DEMO_CHECKINS, HOME_DEMO_DATE, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "../../packages/core/src/lib/home-demo";
 
 const OUT = process.argv[2] ?? "out";
@@ -44,7 +46,7 @@ const say = (line: string) => {
   console.log(line);
   appendFileSync(`${OUT}/server.log`, `${line}\n`);
 };
-const json = (data: unknown, status = 200, error_code: string | null = null, message = "ok") => Response.json({ status: status < 400 ? "success" : "error", message, data, error_code }, { status, headers: { "access-control-allow-origin": "*" } });
+const json = (data: unknown, status = 200, error_code: string | null = null, message = "ok", beside = {}) => Response.json({ status: status < 400 ? "success" : "error", message, data, error_code, ...beside }, { status, headers: { "access-control-allow-origin": "*" } });
 const hash = (secret: string) => createHash("sha256").update(secret).digest("base64url");
 
 /** A team's live matchup, with the pushed points on the first of its players whose game is on. */
@@ -113,20 +115,49 @@ const SENT = [
   { do: "protect", player: PROTECTED },
   { do: "pickup", add: 4431785, drop: 4433136, day: 4 },
 ];
+/** The same with what the phone has sent since it signed in. */
+let sent: object[] = SENT;
 const sample = (path: string, body?: object) => fetch(SAMPLE + path, body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const passOn = async (res: Response) => new Response(await res.text(), { status: res.status, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
 const data = async (res: Promise<Response>) => ((await (await res).json()) as { data: any }).data;
+
+/** Home's teams. The first one's moves are the sample week's own, so that Week can stage the one Home hands it. */
+let mine: Promise<typeof TEAMS.teams> | null = null;
+const teams = () => (mine ??= withMoves().catch(() => ((mine = null), TEAMS.teams)));
+async function withMoves(): Promise<typeof TEAMS.teams> {
+  const { actions, lineup, scoring_period_id } = await data(sample("/actions", { sent: SENT }));
+  const [first, ...others] = TEAMS.teams;
+  const items = [["start", "needs_you"], ["add_drop", "your_call"]].map(([kind, standing]) => ({ action: actions.find((a: any) => a.kind === kind), standing, covered_by: null, deadline_at: null, deadline_et: null }));
+  const named = new Set(items.map((i) => i.action.counterpart.player_id));
+  const seats = lineup.players
+    .filter((p: any) => named.has(p.player_id))
+    .map((p: any) => ({ slot: p.lineup_slot, slot_id: p.lineup_slot_id, player_id: p.player_id, nba_player_id: p.nba_player_id, name: p.name, team: p.team, opponent: null, game_time_et: null, game_date: null, injury_status: p.injury_status, points: null, mark: "idle" }));
+  return [{ ...first!, items: items as typeof first.items, scoring_period_id, tonight: { ...first!.tonight!, bench: [...first!.tonight!.bench, ...seats] } }, ...others];
+}
 
 /** What the Week screen reads of a signed-in team. */
 async function week(req: Request, ask: string, query: string): Promise<Response | null> {
   if (ask === "desk" || ask === "desk/market") {
     const body = (await req.json()) as { period?: number };
-    return passOn(await sample(`/${ask}`, { ...body, sent: body.period ? [] : SENT }));
+    return passOn(await sample(`/${ask}`, { ...body, sent: body.period ? [] : sent }));
+  }
+  // A day's moves, as ESPN would have them: the sample week keeps them from then on
+  if (ask === "lineup/moves") {
+    const { moves, expected_scoring_period_id } = (await req.json()) as { moves: { player_id: number; to_slot_id: number }[]; expected_scoring_period_id: number };
+    const day = (await data(sample("/desk", { sent }))).periods.indexOf(expected_scoring_period_id);
+    sent = [...sent, { do: "lineup", day, moves: moves.map((m) => [m.player_id, m.to_slot_id]) }];
+    return json({ lineup: (await data(sample("/desk", { sent }))).boards[day], verified: true, applied_moves: [], audit_id: null });
+  }
+  if (ask === "roster/transactions") {
+    const { add_player_id: add, drop_player_id: drop } = (await req.json()) as { add_player_id: number | null; drop_player_id: number | null };
+    sent = [...sent, { do: "roster", add, drop }];
+    const now = await data(sample("/desk", { sent }));
+    return json({ added: null, dropped: null, audit_id: null, counts_from: null, lineup: now.boards[now.today], scoring_period_id: now.periods[now.today], verified: true });
   }
   if (ask === "player-lines") return passOn(await sample(`/player-lines${query}`));
   if (ask === "holds") return json({ enabled: false, holds: [] });
   if (ask === "stream-lanes") return json({ open: [], recent: [] });
-  if (ask === "pickups") return json((await data(sample("/desk", { sent: SENT }))).pickups);
+  if (ask === "pickups") return json((await data(sample("/desk", { sent }))).pickups);
   if (ask === "protections") return json({ players: [{ espn_id: PROTECTED, name: "Nikola Jokić", nba_player_id: 203999, protected_at: new Date().toISOString(), team: "DEN" }], cancelled: [], not_cancelled: [] });
   return null;
 }
@@ -138,6 +169,18 @@ function inside(id: string): Response {
   const line = (player_id: number, player_name: string, team: string, fpts: number) => ({ player_id, player_name, team, fpts, pts: fpts - 6, reb: 2, ast: 1, stl: 0, blk: 0, tov: 1, min: 17, fgm: 5, fga: 9, fg3m: 1, fg3a: 3, ftm: 2, fta: 2 });
   return json({ game, away_periods: [19], home_periods: [22], lines: [line(1628401, "Derrick White", "BOS", 21), line(1630532, "Franz Wagner", "ORL", 18)] });
 }
+
+/** What Account reads: the first two teams are set as the website's sample ones are, the last one's ESPN sign-in has ended. */
+const IDS = TEAMS.teams.map((t) => t.team_id);
+const DIME = IDS.map((team_id, i) => demoDimeTeam({ ...(demoDime()[i] ?? idleDemoDime(team_id)), team_id }, DEMO_PREFS, undefined));
+const SETTINGS: Record<string, unknown> = {
+  "/notifications/preferences": DEMO_PREFS,
+  "/notifications/team-preferences": [],
+  "/notifications/push": { enabled: true, public_key: "k", delivery: DEMO_PREFS.delivery, devices: DEMO_PUSH_DEVICES },
+  "/connections/": [{ ...DEMO_CONNECTIONS[0], id: 9, status: "expired", teams: [{ team_id: IDS.at(-1), team_name: "", league_name: null }] }],
+  "/cv/terminals": DEMO_TERMINALS,
+  "/app/phones": DEMO_PHONES,
+};
 
 async function answer(req: Request): Promise<Response> {
   const { pathname: at, searchParams, search } = new URL(req.url);
@@ -161,6 +204,7 @@ async function answer(req: Request): Promise<Response> {
     codes.delete(code);
     if (!challenge || hash(secret) !== challenge || secret.length < 43) return json(null, 401, "APP_SIGN_IN_EXPIRED", "That sign-in is over. Start again in the app.");
     signedIn = true;
+    sent = SENT;
     return json({ key: KEY });
   }
   if (at.startsWith("/v1/week/sample")) return passOn(await sample(at.slice("/v1/week/sample".length) + search, req.method === "POST" ? ((await req.json()) as object) : undefined));
@@ -172,13 +216,19 @@ async function answer(req: Request): Promise<Response> {
     if (req.headers.get("authorization") !== `Bearer ${KEY}` || !signedIn) return json(null, 401, "APP_KEY_INVALID", "This phone is signed out. Sign in again.");
     if (at.endsWith("/app/me")) {
       if (req.method === "DELETE") signedIn = false;
-      return json(req.method === "DELETE" ? null : { user_id: 1, email: "fan@example.com", name: phone, signed_in_at: new Date().toISOString() });
+      return json(req.method === "DELETE" ? null : { user_id: 1, email: "fan@example.com", name: phone, signed_in_at: new Date().toISOString(), may_move: true });
     }
+    const setting = SETTINGS[at.slice("/v1/internal".length)];
+    if (setting && req.method === "GET") return json(setting);
     if (at.endsWith("/teams/")) return json(TEAMS.teams.map((t, i) => ({ team_id: t.team_id, league_info: { provider: "espn", team_name: t.team_name }, league: i ? null : { id: LEAGUE, provider: "espn" } })));
-    if (at.endsWith("/teams/overview")) return json({ ...TEAMS, as_of: new Date().toISOString() });
+    if (at.endsWith("/teams/overview")) return json({ ...TEAMS, teams: await teams(), as_of: new Date().toISOString() });
     if (at.endsWith("/ai/usage")) return json({ access: true, cap_usd: 5, month_usd: 1, model: "m", effort: "low" });
     if (at.endsWith("/ai/checkins"))
-      return json({ checkins: [...HOME_DEMO_CHECKINS].map(([team_id, c]) => ({ team_id, title: c.title, conversation_id: 7, state: "done", started_at: moved(c.at), finished_at: moved(c.at) })) });
+      return json({ teams: DIME, acting: DEMO_ACTING, features: DEMO_FEATURES, checkins: [...HOME_DEMO_CHECKINS].map(([team_id, c]) => ({ team_id, title: c.title, conversation_id: 7, state: "done", started_at: moved(c.at), finished_at: moved(c.at) })) });
+    // A new draft starts on the picked team's league: ten seats, as the sample rooms have
+    if (/\/teams\/\d+\/league$/.test(at)) return json({ draft_settings: { pick_order: Array.from({ length: 10 }, (_, i) => i + 1) }, roster_slots: null });
+    const draft = await drafts(req, at, TEAMS.teams[0]!.team_id);
+    if (draft) return json(draft.data, draft.status, draft.code, draft.message, draft.beside);
     const asked = at.match(/\/teams\/\d+\/(.+)$/);
     const weekly = asked && (await week(req, asked[1]!, search));
     if (weekly) return weekly;
@@ -196,7 +246,7 @@ Bun.serve({
   idleTimeout: 0,
   async fetch(req) {
     const { pathname } = new URL(req.url);
-    if (pathname === "/end-the-key") return (signedIn = false), (pushed = 0), new Response("ended");
+    if (pathname === "/end-the-key") return (signedIn = false), (pushed = 0), forgetDrafts(), new Response("ended");
     const res = await answer(req);
     say(`${res.status} ${req.method} ${pathname}`);
     return res;

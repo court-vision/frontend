@@ -5,33 +5,36 @@ import { ChevronRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { SegRail } from "@/components/desk/SegRail";
 import { userMessage } from "@cv/core/lib/api-error";
-import { alertMinutes, clearPatch, effectivePrefs, hasOwn, NOTIFICATION_FIELDS, quietTeam, teamAlertsLine, teamLine, teamName } from "@cv/core/lib/account";
+import { EARLY_MINUTES, alertMinutes, effectivePrefs, ownAlerts, quietTeam, teamAlertsLine, teamLine, teamName } from "@cv/core/lib/account";
 import {
   CHANNEL_LABEL,
   DELIVERIES,
-  accountChannel,
-  alertKinds,
+  accountAlertPatch,
+  alertRows,
+  alertWay,
   channelOptions,
   cleanPicks,
   everyAlert,
+  everyAlertPatch,
   everyToast,
+  ownAlert,
   pickToast,
   pushBlocked,
-  teamChannel,
-  teamPick,
-  withPick,
-  type AlertKindInfo,
+  sentWay,
+  teamAlertHandBack,
+  teamAlertWrite,
+  type AlertRowInfo,
   type ChannelOption,
   type PushRead,
 } from "@cv/core/lib/alert-channels";
 import type { AlertChannel, Delivery, NotificationPreference, NotificationTeamPreference } from "@cv/core/types/notifications";
 import type { TeamResponseData } from "@cv/core/types/team";
 import type { AccountModel } from "@cv/core/desks/account/model";
+import { alertOf, alertRuns, reachOf, type TeamSettings } from "@cv/core/desks/account/table";
+import type { AiAutopilotTeam } from "@cv/core/types/ai";
 import { Block, Skeleton, QuietTeam } from "./blocks";
 import dk from "@/components/desk/desk.module.css";
 import s from "./account.module.css";
-
-const MINUTES = [30, 60, 90, 120, 150];
 
 /** What the two tables read: the account's settings, the teams' own, push, and whether the account has CV AI. */
 function useAlertReads(model: AccountModel) {
@@ -40,8 +43,7 @@ function useAlertReads(model: AccountModel) {
   const push = model.usePush();
   const dime = model.useDime();
   // Until push is read, Push and Both wait (and say why), so no row offers a way that may not reach anyone
-  const reach: PushRead = push.data ? { enabled: push.data.enabled, devices: push.data.devices.length } : push.error ? "failed" : "loading";
-  return { prefs, teamPrefs, reach, kinds: alertKinds(!!dime.data) };
+  return { prefs, teamPrefs, dime, reach: reachOf(push), rows: alertRows(!!dime.data) };
 }
 
 /** A save that says how it went: `done` on success (account saves; a team save's own toast comes from its write). */
@@ -109,7 +111,7 @@ function ChannelRail<T extends string>({
 }
 
 /**
- * One kind's row: its name, when it goes, and its rail. `extra` follows the help (a team's "own pick").
+ * One alert's row: its name, when it goes, and its rail. `extra` follows the help (a team's "own pick").
  * `inherited` when the way shown is the account's: tapping it then keeps it as the team's own, so a
  * later change to the account's leaves this team where it is.
  */
@@ -123,7 +125,7 @@ function AlertRow({
   inherited,
   onPick,
 }: {
-  info: AlertKindInfo;
+  info: AlertRowInfo;
   value: AlertChannel;
   options: ChannelOption[];
   disabled: boolean;
@@ -168,7 +170,7 @@ function MinutesRow({
         <span className={s.toggleHelp}>{help}</span>
       </div>
       <SegRail label="Minutes before the first tip-off" active={value}>
-        {MINUTES.map((m) => (
+        {EARLY_MINUTES.map((m) => (
           <button
             key={m}
             type="button"
@@ -242,23 +244,23 @@ function AddressRow({
 }
 
 /**
- * The account's table: "Every alert" (the way for every kind the account hasn't picked one for)
- * over a row per kind of alert, each Off, Email, Push or Both, saved as it is picked. Under it, how
+ * The account's table: "Every alert" (the way for every one the account hasn't picked its own for)
+ * over a row per alert, each Off, Email, Push or Both, saved as it is picked. Under it, how
  * early the tip-off alerts go and the address emails go to.
  */
 export function AccountAlerts({ model }: { model: AccountModel }) {
-  const { prefs, reach, kinds } = useAlertReads(model);
+  const { prefs, reach, rows } = useAlertReads(model);
   const { pending, run } = useRun();
   const base = prefs.data;
   const devices = typeof reach === "object" ? reach.devices : 0;
   const demo = (line: string) => (model.demo ? `${line} (demo)` : line);
 
-  const pickRow = (info: AlertKindInfo, channel: AlertChannel) =>
-    run(info.kind, () => model.patchPrefs((cur) => ({ channels: withPick(cur.channels, info.kind, channel) })), demo(pickToast(info.label, channel)));
+  const pickRow = (info: AlertRowInfo, channel: AlertChannel) =>
+    run(info.row, () => model.patchPrefs((cur) => accountAlertPatch(info.row, channel, cur)), demo(pickToast(info.label, channel)));
   // Every row at once: the account's way, with its picks cleared (a team's own stay)
-  const pickEvery = (delivery: Delivery) => run("every", () => model.patchPrefs(() => ({ delivery, channels: {} })), demo(everyToast(delivery, devices)));
+  const pickEvery = (delivery: Delivery) => run("every", () => model.patchPrefs((cur) => everyAlertPatch(delivery, cur)), demo(everyToast(delivery, devices)));
 
-  const every = base ? everyAlert((k) => accountChannel(base, k), kinds) : null;
+  const every = base ? everyAlert((row) => alertWay(row, base), rows) : null;
   const blocked = pushBlocked(reach);
   const everyOptions = DELIVERIES.map((channel) => (channel !== "email" && blocked ? { channel, available: false, reason: blocked } : { channel, available: true }));
 
@@ -292,16 +294,23 @@ export function AccountAlerts({ model }: { model: AccountModel }) {
               />
             </div>
             <div className={s.pilotGrid}>
-              {kinds.map((info) => (
-                <AlertRow
-                  key={info.kind}
-                  info={info}
-                  value={accountChannel(base, info.kind)}
-                  options={channelOptions(info, reach)}
-                  disabled={pending != null}
-                  onPick={(ch) => pickRow(info, ch)}
-                />
-              ))}
+              {rows.map((info) => {
+                const value = alertWay(info.row, base);
+                // Nobody asked to hear what is due, but a team that runs it says what was done
+                const stillSent = value === "off" ? sentWay(info.row, base, true) : "off";
+                return (
+                  <AlertRow
+                    key={info.row}
+                    info={info}
+                    value={value}
+                    options={channelOptions(reach)}
+                    disabled={pending != null}
+                    extra={stillSent !== "off" ? ` · A team where it runs still tells you (${CHANNEL_LABEL[stillSent].toLowerCase()})` : null}
+                    inherited={stillSent !== "off"}
+                    onPick={(ch) => pickRow(info, ch)}
+                  />
+                );
+              })}
             </div>
           </div>
           <MinutesRow
@@ -329,7 +338,7 @@ export function AccountAlerts({ model }: { model: AccountModel }) {
  * one row at a time, plus the team's own timing and address.
  */
 export function TeamAlerts({ model }: { model: AccountModel }) {
-  const { prefs, teamPrefs, reach, kinds } = useAlertReads(model);
+  const { prefs, teamPrefs, dime, reach, rows } = useAlertReads(model);
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
   const toggle = (id: number) =>
     setOpen((cur) => {
@@ -340,8 +349,9 @@ export function TeamAlerts({ model }: { model: AccountModel }) {
     });
   const base = prefs.data;
   const overrides = teamPrefs.data;
-  const loading = prefs.loading || teamPrefs.loading;
-  const error = prefs.error ?? teamPrefs.error;
+  // Whether Dime runs an automation says which alert there is
+  const loading = prefs.loading || teamPrefs.loading || dime.loading;
+  const error = prefs.error ?? teamPrefs.error ?? dime.error;
 
   return (
     <Block title="Per team" note={loading ? "loading…" : `${model.teams.length}`}>
@@ -364,7 +374,8 @@ export function TeamAlerts({ model }: { model: AccountModel }) {
                 team={team}
                 base={base}
                 override={overrides.find((p) => p.team_id === team.team_id)}
-                kinds={kinds}
+                pilot={dime.data?.teams.find((t) => t.team_id === team.team_id) ?? null}
+                rows={rows}
                 reach={reach}
                 open={open.has(team.team_id)}
                 onToggle={() => toggle(team.team_id)}
@@ -382,7 +393,8 @@ function TeamAlertCard({
   team,
   base,
   override,
-  kinds,
+  pilot,
+  rows,
   reach,
   open,
   onToggle,
@@ -391,23 +403,21 @@ function TeamAlertCard({
   team: TeamResponseData;
   base: NotificationPreference;
   override: NotificationTeamPreference | undefined;
-  kinds: readonly AlertKindInfo[];
+  pilot: AiAutopilotTeam | null;
+  rows: readonly AlertRowInfo[];
   reach: PushRead;
   open: boolean;
   onToggle: () => void;
 }) {
   const { pending, run } = useRun();
   const name = teamName(team);
-  const own = hasOwn(override, NOTIFICATION_FIELDS);
+  const own = ownAlerts(base, override, rows);
   const inForce = effectivePrefs(base, override);
   const id = team.team_id;
 
-  const pick = (info: AlertKindInfo, channel: AlertChannel | null) => run(info.kind, () => model.pickTeamChannel(id, info.kind, channel));
-  const backToAccount = () =>
-    run("clear", () => {
-      const patch = clearPatch(override, NOTIFICATION_FIELDS);
-      return patch ? model.saveTeamPrefs(id, patch) : model.clearTeamPrefs(id);
-    });
+  const settings: TeamSettings = { teamId: id, base, override, pilot };
+  const pick = ({ row }: AlertRowInfo, channel: AlertChannel | null) =>
+    run(row, () => model.changeTeam(id, (t) => (channel ? teamAlertWrite(row, channel, alertRuns(row, t)) : teamAlertHandBack(row, alertRuns(row, t)))));
 
   return (
     <div className={s.pilot}>
@@ -418,22 +428,22 @@ function TeamAlertCard({
             <span>{name}</span>
             {own ? <span className={`${dk.chip} ${dk.pv}`}>own settings</span> : <span className={`${dk.chip} ${dk.flat}`}>account&apos;s</span>}
           </span>
-          <span className={s.itemSub}>{teamAlertsLine(base, override, kinds)}</span>
+          <span className={s.itemSub}>{teamAlertsLine(base, override, rows)}</span>
         </span>
         <span className={s.autoLeague}>{teamLine(team)}</span>
       </button>
       {open ? (
         <>
           <div className={s.pilotGrid} role="group" aria-label={`How each alert about ${name} reaches you`}>
-            {kinds.map((info) => {
-              const mine = teamPick(override, info.kind);
+            {rows.map((info) => {
+              const mine = ownAlert(info.row, base, override, inForce);
               return (
                 <AlertRow
-                  key={info.kind}
+                  key={info.row}
                   info={info}
                   where={name}
-                  value={teamChannel(base, override, info.kind)}
-                  options={channelOptions(info, reach)}
+                  value={alertOf(info.row, settings).way}
+                  options={channelOptions(reach)}
                   disabled={pending != null}
                   inherited={!mine}
                   extra={
@@ -443,7 +453,7 @@ function TeamAlertCard({
                         <span className={s.alertOwn}>this team&apos;s own</span>
                         {" · "}
                         <button type="button" className={s.textLink} disabled={pending != null} onClick={() => pick(info, null)}>
-                          use the account&apos;s ({CHANNEL_LABEL[accountChannel(base, info.kind)].toLowerCase()})
+                          use the account&apos;s ({CHANNEL_LABEL[alertWay(info.row, base, alertRuns(info.row, settings))].toLowerCase()})
                         </button>
                       </>
                     ) : (
@@ -475,7 +485,7 @@ function TeamAlertCard({
                 <div className={s.toggleBody}>
                   <span className={s.toggleHelp}>This team has settings of its own here. Handing them back makes it follow the account&apos;s table again.</span>
                 </div>
-                <button type="button" className={`${dk.btn} ${dk.btnSmall}`} disabled={pending != null} onClick={backToAccount}>
+                <button type="button" className={`${dk.btn} ${dk.btnSmall}`} disabled={pending != null} onClick={() => run("clear", () => model.clearTeamAlerts(id))}>
                   {pending === "clear" ? <Loader2 size={12} className={dk.spin} /> : null} Use the account&apos;s
                 </button>
               </div>
