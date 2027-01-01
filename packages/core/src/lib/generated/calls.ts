@@ -780,12 +780,19 @@ export const getLineupSnapshot = /* @__PURE__ */ caller("GET /v1/internal/teams/
 
 /**
  * Send slot moves to ESPN as one transaction for the board's day (`expected_scoring_period_id`, today
- * or later), then return the re-read board.
+ * or later), then return the re-read board. @deprecated It is going away.
  */
 export const applyLineupMoves = /* @__PURE__ */ caller("POST /v1/internal/teams/{team_id}/lineup/moves");
 
 /** The fill-only moves Court Vision would make today. Never writes. */
 export const getLineupPlan = /* @__PURE__ */ caller("GET /v1/internal/teams/{team_id}/lineup/plan");
+
+/**
+ * Send one or several days' lineups to ESPN, soonest first, each worked out on the board ESPN has by
+ * then. The answer says how each day went: a refused day ends the send, and the days before it stay
+ * made. When it is the first, it is an error, as for a single day.
+ */
+export const sendLineups = /* @__PURE__ */ caller("POST /v1/internal/teams/{team_id}/lineups");
 
 /**
  * The moves, newest first, each with its day, matchup and two-week results, and a summary per source
