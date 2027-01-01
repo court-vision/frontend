@@ -1,5 +1,6 @@
 import { changeLabel, chipState, startWords } from "@cv/core/lib/ai-proposals";
 import { shortDay } from "@cv/core/lib/ai-timeline";
+import { localizeProseClocks } from "@cv/core/lib/local-time";
 import { getTodayDate } from "@cv/core/lib/nba-date";
 import { lastNames, shortName } from "@cv/core/lib/scout";
 import { applyLabel, daySpan, doneLabel, holdVerb, isSteering } from "@cv/core/lib/steering";
@@ -34,6 +35,8 @@ export interface Offer {
   /** When it counts: "today", "Fri 11/20". */
   when: string;
   lines: OfferLine[];
+  /** Dime's reason, its clock times in the viewer's zone. */
+  why: string;
   state: AiProposalState;
 }
 
@@ -69,17 +72,17 @@ function doorOf(chip: AiProposalChip): string {
   return lead?.starts === 1 ? `Start ${lastName(lead.first.name)}` : "Set lineup";
 }
 
-function linesOf(chip: AiProposalChip): OfferLine[] {
+function linesOf(chip: AiProposalChip, tz?: string): OfferLine[] {
   const starts = startWords(chip);
   return [
-    ...chip.moves.map((m): OfferLine => ({ ...who(m), to: m.to_slot, say: m.note ?? `from ${m.from_slot}`, tone: ROLE_TONE[m.role] })),
+    ...chip.moves.map((m): OfferLine => ({ ...who(m), to: m.to_slot, say: m.note ? localizeProseClocks(m.note, chip.date, { tz }) : `from ${m.from_slot}`, tone: ROLE_TONE[m.role] })),
     ...(chip.add ? [{ ...who(chip.add), to: "ADD", say: starts ?? chip.add.team ?? null, tone: "in" as const }] : []),
     ...(chip.drop ? [{ ...who(chip.drop), to: "DROP", say: chip.drop.team ?? null, tone: "out" as const }] : []),
   ];
 }
 
-export function offerOf(chip: AiProposalChip, now: number = Date.now()): Offer {
-  const lines = linesOf(chip);
+export function offerOf(chip: AiProposalChip, now: number = Date.now(), tz?: string): Offer {
+  const lines = linesOf(chip, tz);
   const face = lines.find((l) => l.tone === "in") ?? lines[0] ?? null;
   return {
     title: titleOf(chip, shortName),
@@ -90,6 +93,7 @@ export function offerOf(chip: AiProposalChip, now: number = Date.now()): Offer {
     tone: chip.change == null || Math.abs(chip.change) < 0.05 ? "flat" : chip.change > 0 ? "up" : "down",
     when: chip.kind === "transaction" || chip.date === getTodayDate(new Date(now)) ? "today" : shortDay(chip.date),
     lines,
+    why: localizeProseClocks(chip.reason, chip.date, { tz }),
     state: chipState(chip, now),
   };
 }
@@ -100,6 +104,7 @@ export const OFFER_STATE: Record<Exclude<AiProposalState, "proposed">, string> =
 /** A change to what Dime and the automations do, which a button makes at once: it changes nothing on ESPN. */
 export interface Steer {
   lines: string[];
+  why: string;
   door: string;
   state: AiProposalState;
   done: string;
@@ -114,5 +119,5 @@ export function steerOf(chip: AiProposalChip, now: number = Date.now()): Steer |
     ...(lane ? [`${shortName(lane.holder.name)}'s spot, through ${shortDay(lane.end_date)}`] : []),
   ];
   const state = chipState(chip, now);
-  return { lines: lines.length ? lines : [chip.summary], door: applyLabel(chip), state, done: state === "sent" ? doneLabel(chip) : state === "proposed" ? "" : OFFER_STATE[state] };
+  return { lines: lines.length ? lines : [chip.summary], why: localizeProseClocks(chip.reason, chip.date), door: applyLabel(chip), state, done: state === "sent" ? doneLabel(chip) : state === "proposed" ? "" : OFFER_STATE[state] };
 }

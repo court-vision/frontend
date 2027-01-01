@@ -103,7 +103,7 @@ export function OfferTray({ chip, acts, open, onClose }: { chip: AiProposalChip;
           <SlotChip width={48} ink={l.tone === "in" ? "up" : l.tone === "out" ? "down" : "slotInk"}>{l.to}</SlotChip>
         </Pressable>
       ))}
-      <T size={14.5} ink="text2" style={{ lineHeight: 21, padding: 16 }}>{chip.reason}</T>
+      <T size={14.5} ink="text2" style={{ lineHeight: 21, padding: 16 }}>{offer.why}</T>
     </Tray>
   );
 }
@@ -120,7 +120,7 @@ export function SteerBar({ chip: raw, acts }: { chip: AiProposalChip; acts: Chat
   return (
     <View style={{ gap: 8, paddingHorizontal: 16, paddingVertical: 11, backgroundColor: theirs.bg }}>
       {steer.lines.map((l) => <T key={l} size={15} face="semi" grows={1.2}>{l}</T>)}
-      {chip.reason ? <T size={13} ink="text2" style={{ lineHeight: 18 }}>{chip.reason}</T> : null}
+      {steer.why ? <T size={13} ink="text2" style={{ lineHeight: 18 }}>{steer.why}</T> : null}
       {steer.state !== "proposed" ? (
         <T size={13} face="medium" ink="text2">{steer.done}</T>
       ) : (

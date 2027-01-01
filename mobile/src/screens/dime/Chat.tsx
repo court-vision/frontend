@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { TRY } from "@cv/core/desks/dime/chats";
+import { offerOf } from "@cv/core/desks/dime/offer";
 import { Icon, T } from "~/ui/bits";
 import { Quiet, Say } from "~/ui/page";
 import { useTheme } from "~/ui/theme";
@@ -50,7 +51,7 @@ function NewChat({ model, onAsk }: { model: DimeModel; onAsk: (text: string) => 
       <View style={{ gap: 20, paddingTop: 16 }}>
         {waits.map((w) => (
           <View key={w.proposal_id} style={{ gap: 11 }}>
-            <T size={15.5} style={{ lineHeight: 22, paddingHorizontal: 16 }}>{w.reason}</T>
+            <T size={15.5} style={{ lineHeight: 22, paddingHorizontal: 16 }}>{offerOf(w, model.now()).why}</T>
             <OfferBar chip={w} acts={model.acts} />
           </View>
         ))}

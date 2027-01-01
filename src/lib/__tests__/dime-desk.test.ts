@@ -103,6 +103,16 @@ describe("Dime's day", () => {
     expect(rows[4]!.sub).toBe("Before the 7:30 games lock");
   });
 
+  test("the clock times in Dime's words are the viewer's own, a move's too", () => {
+    const late = timeline({ checkins: [checkin({ title: "First tip 7:30 PM ET." }), checkin({ checkin_id: 2, calls: [call(6, { summary: "Start Clingan, 10:00 PM ET", reason: "He plays at 10:00 PM ET." })] })] });
+    const said = dayRows(late, { now: NOW, tz: TZ }).flatMap((r) => [r.title, r.sub ?? ""]).join(" ");
+    expect(said).toContain("6:30 PM");
+    expect(said).toContain("He plays at 9:00 PM");
+    expect(said).not.toContain("ET");
+    const offer = offerOf(chip({ reason: "Irving's game is at 10:00 PM ET.", moves: [{ ...starts(CLINGAN), note: "vs LAC 10:00 PM ET" }, sits(IRVING)] }), NOW, TZ);
+    expect([offer.why, offer.lines[0]!.say]).toEqual(["Irving's game is at 9:00 PM CT.", "vs LAC 9:00 PM CT"]);
+  });
+
   test("one that the user sent since says so, and one nobody knows of any more isn't waited for", () => {
     const row = (chips: Map<number, AiProposalChip>) => dayRows(day, { now: NOW, chips, tz: TZ })[2]!;
     expect(row(new Map([[51, chip({ state: "sent" })]]))).toMatchObject({ waits: null, mark: { say: "Sent" } });

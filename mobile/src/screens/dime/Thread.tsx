@@ -4,6 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } fr
 import { OUTCOME_COPY, UNFINISHED } from "@cv/core/desks/dime/say";
 import { writing, type LivePart, type LiveTurn } from "@cv/core/lib/ai-live";
 import { isSteering } from "@cv/core/lib/steering";
+import { localizeProseClocks } from "@cv/core/lib/local-time";
 import { getTodayDate } from "@cv/core/lib/nba-date";
 import type { AiPart, AiTurn } from "@cv/core/types/ai";
 import { Icon, T } from "~/ui/bits";
@@ -66,7 +67,7 @@ function Parts({ parts, acts, date }: PartsProps) {
       case "proposal":
         return isSteering(block) ? <SteerBar key={key} chip={block} acts={acts} /> : <View key={key} style={under(i)}><OfferBar chip={block} acts={acts} /></View>;
       case "decision":
-        return <DecisionRow key={key} decision={block} />;
+        return <DecisionRow key={key} decision={block} date={date} />;
       case "place":
         return <PlaceRow key={key} place={block} />;
       case "ask":
@@ -79,10 +80,11 @@ const Wrong = ({ children }: { children: string }) => <T size={14.5} ink="text2"
 
 const Turn = memo(function Turn({ turn, brief, acts }: { turn: AiTurn; brief: boolean; acts: ChatActs }) {
   const written = Date.parse(turn.created_at);
+  const date = Number.isNaN(written) ? undefined : getTodayDate(new Date(written));
   return (
     <View style={{ gap: GAP }}>
-      {brief ? <Brief>{turn.message}</Brief> : <Mine>{turn.message}</Mine>}
-      <Parts parts={turn.parts} acts={acts} date={Number.isNaN(written) ? undefined : getTodayDate(new Date(written))} />
+      {brief ? <Brief>{localizeProseClocks(turn.message, date)}</Brief> : <Mine>{turn.message}</Mine>}
+      <Parts parts={turn.parts} acts={acts} date={date} />
       {turn.outcome === "ok" ? null : <Wrong>{OUTCOME_COPY[turn.outcome] ?? UNFINISHED}</Wrong>}
     </View>
   );

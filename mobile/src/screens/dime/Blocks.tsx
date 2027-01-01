@@ -6,7 +6,7 @@ import { APP_PATH, ASK_SPEND } from "@cv/core/desks/dime/say";
 import { aiMessage, useAiAsksQuery, useCancelAiAsk } from "@cv/core/hooks/useAi";
 import { actionLine } from "@cv/core/lib/ai-autonomy";
 import { ASK_STATE_LABEL, askClosedLine } from "@cv/core/lib/ai-timeline";
-import { localDateTime } from "@cv/core/lib/local-time";
+import { localDateTime, localizeProseClocks } from "@cv/core/lib/local-time";
 import { toast } from "@cv/core/platform/toast";
 import type { AiAskBlock, AiDecisionBlock, AiPlace } from "@cv/core/types/ai";
 import { openOnSite } from "~/site";
@@ -32,19 +32,19 @@ export function PlaceRow({ place }: { place: AiPlace }) {
   );
 }
 
-/** One call of a look Dime took by itself: what it did or left, and why. */
-export function DecisionRow({ decision: d }: { decision: AiDecisionBlock }) {
+/** One call of a look Dime took by itself: what it did or left, and why. `date`: the day it was written on. */
+export function DecisionRow({ decision: d, date }: { decision: AiDecisionBlock; date?: string }) {
   const { theirs } = useGrounds();
   const did = d.action ? actionLine(d.action) : null;
   const sent = d.action?.outcome === "sent";
   return (
     <View style={[box, { backgroundColor: theirs.bg }]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <T size={15} face="semi" grows={1.2} style={{ flex: 1 }}>{d.summary}</T>
+        <T size={15} face="semi" grows={1.2} style={{ flex: 1 }}>{localizeProseClocks(d.summary, date)}</T>
         {sent ? <Icon name="checkmark" size={12} ink="up" /> : null}
         <T size={12.5} face="medium" ink={d.action && !sent ? "warn" : "text2"} grows={1.15}>{sent ? "Sent" : did ? did.label : d.call === "change" ? "Not sent" : "Kept"}</T>
       </View>
-      <T size={13} ink="text2" style={{ lineHeight: 18 }}>{d.reason}</T>
+      <T size={13} ink="text2" style={{ lineHeight: 18 }}>{localizeProseClocks(d.reason, date)}</T>
       {did && !sent ? <T size={13} ink="text2" style={{ lineHeight: 18 }}>{did.text}</T> : null}
     </View>
   );

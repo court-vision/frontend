@@ -1,6 +1,7 @@
 import { QUIET, reasonWords } from "@cv/core/lib/ai-checkins";
 import { ASK_STATE_LABEL, askClosedLine, pausedLine, timelineRows } from "@cv/core/lib/ai-timeline";
 import { addDays } from "@cv/core/lib/calendar-day";
+import { localizeProseClocks } from "@cv/core/lib/local-time";
 import { bareClock } from "@cv/core/desks/dime/chats";
 import { offerOf } from "@cv/core/desks/dime/offer";
 import type { AiAutomationName, AiAutopilotTeam, AiCheckinKind, AiProposalChip, AiTimeline, AiTimelineCall, AiTimelineCheckin } from "@cv/core/types/ai";
@@ -32,17 +33,17 @@ export const leftOf = (d: Pick<AiTimeline, "checkins"> | undefined): number[] =>
 
 const NONE: ReadonlyMap<number, AiProposalChip> = new Map();
 
-function callRow(c: AiTimelineCheckin, x: AiTimelineCall, chips: ReadonlyMap<number, AiProposalChip>, now: number): DayRow {
+function callRow(c: AiTimelineCheckin, x: AiTimelineCall, chips: ReadonlyMap<number, AiProposalChip>, now: number, tz?: string): DayRow {
   const chip = x.proposal_id != null ? chips.get(x.proposal_id) : undefined;
-  const offer = chip && x.call === "change" ? offerOf(chip, now) : null;
+  const offer = chip && x.call === "change" ? offerOf(chip, now, tz) : null;
   const waits = offer?.state === "proposed" && x.action?.outcome !== "sent" ? chip! : null;
   const came = x.result?.add ?? null;
   return {
     key: `d${x.decision_id}`,
     at: Date.parse(c.started_at),
     kind: x.call === "hold" ? "quiet" : "did",
-    title: offer?.title ?? x.summary,
-    sub: x.reason,
+    title: offer?.title ?? localizeProseClocks(x.summary, c.date, { tz }),
+    sub: localizeProseClocks(x.reason, c.date, { tz }),
     // The user sent it since, or let it go: that is how it stands, whatever stopped Dime
     mark: x.call === "hold" || waits ? null : offer?.state === "sent" ? MARKS.sent : x.action ? MARKS[x.action.outcome] : { say: "Not sent", tone: "text2" },
     waits,
@@ -53,13 +54,13 @@ function callRow(c: AiTimelineCheckin, x: AiTimelineCall, chips: ReadonlyMap<num
 }
 
 /** A look that made no call: what it found, or why it didn't run. */
-function quietRow(c: AiTimelineCheckin): DayRow {
+function quietRow(c: AiTimelineCheckin, tz?: string): DayRow {
   const why = reasonWords(c.reason);
   const base = { key: `c${c.checkin_id}`, at: Date.parse(c.started_at), kind: "quiet", mark: null, waits: null, face: null, chat: c.conversation_id, askId: null } as const;
   if (c.state === "running") return { ...base, title: "Looking now", sub: c.ask?.what ?? LOOK[c.kind] };
   if (c.reason === QUIET) return { ...base, title: "Nothing new", sub: "Nothing to decide" };
   if (c.state !== "done") return { ...base, title: c.state === "failed" ? "Didn't finish" : "Didn't look", sub: why && why[0]!.toUpperCase() + why.slice(1) };
-  return { ...base, title: c.title, sub: c.ask?.what ?? LOOK[c.kind] };
+  return { ...base, title: localizeProseClocks(c.title, c.date, { tz }), sub: c.ask?.what ?? LOOK[c.kind] };
 }
 
 export interface NowRow {
@@ -83,7 +84,7 @@ export function dayRows(d: AiTimeline, { now, chips = NONE, tz }: { now: number;
   return timelineRows(d, now).flatMap((r): DayRow[] => {
     switch (r.kind) {
       case "checkin":
-        return r.checkin.calls.length ? r.checkin.calls.map((x) => callRow(r.checkin, x, chips, now)) : [quietRow(r.checkin)];
+        return r.checkin.calls.length ? r.checkin.calls.map((x) => callRow(r.checkin, x, chips, now, tz)) : [quietRow(r.checkin, tz)];
       case "now":
         return [{ ...later, key: "now", at: r.at, kind: "now", title: "Now", sub: null }];
       case "ask": {
