@@ -31,7 +31,7 @@ import { DimeRail, useRoomDime } from "./DimeRail";
 import { KeepersDialog, SeatDialog } from "./RoomDialogs";
 import { PickTape } from "./Tape";
 import { SyncPill } from "./SyncPill";
-import { roomFacts, roomTitle } from "@cv/core/desks/draft/format";
+import { roomFacts, roomTitle, seatToCome } from "@cv/core/desks/draft/format";
 import type { DeskRoom } from "./useLiveRoom";
 import s from "./draft.module.css";
 import { DRAFT_DESK } from "@cv/core/desks/desk/routes";
@@ -645,6 +645,7 @@ function Room({ model, session, board }: { model: DeskRoom; session: DraftSessio
           upcoming={upcoming}
           espnClock={sync?.state.onClock ?? null}
           recapHref={model.hrefs.recap}
+          seatComing={seatToCome(session) && sync?.state.reconciled !== "ok"}
           onSetSeat={() => setSeatOpen(true)}
         />
         <button type="button" className={`${s.tick} ${s.tickBtn}`} onClick={() => setSeatOpen(true)} title="Set or correct which seat is yours">
@@ -853,6 +854,7 @@ function ClockTick({
   upcoming,
   espnClock,
   recapHref,
+  seatComing,
   onSetSeat,
 }: {
   session: DraftSession;
@@ -861,6 +863,8 @@ function ClockTick({
   /** ESPN's clock, when the tap reports one. */
   espnClock: SyncState["onClock"];
   recapHref: string;
+  /** ESPN hasn't been asked for the seat yet. Once it has, an empty one is for the user to set. */
+  seatComing: boolean;
   onSetSeat: () => void;
 }) {
   // The countdown's 250 ms tick lives here, not in the room, so a tick re-renders this one
@@ -885,6 +889,16 @@ function ClockTick({
           Read the recap <span className={s.tickSub}>→</span>
         </span>
       </Link>
+    );
+  }
+  if (seatComing) {
+    return (
+      <button type="button" className={`${s.tick} ${s.tickBtn}`} onClick={onSetSeat} title="Set it yourself instead">
+        <span className={dk.label}>Your turn</span>
+        <span className={s.tickValue}>
+          Seat from ESPN <span className={s.tickSub}>once its draft room is open</span>
+        </span>
+      </button>
     );
   }
   if (session.my_slot == null) {

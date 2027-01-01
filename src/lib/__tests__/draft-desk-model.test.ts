@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { draftingNow, roomsInOrder } from "@cv/core/desks/draft/format";
-import { NO_TEAM, createFormStart, importFormStart, newRoomBody, recapExit, roomInTheWay, type NewRoom, type TeamChoice } from "@cv/core/desks/draft/model";
+import { draftingNow, roomsInOrder, seatToCome } from "@cv/core/desks/draft/format";
+import { NO_TEAM, createFormStart, importFormStart, newRoomBody, recapExit, roomInTheWay, seatFromEspn, type NewRoom, type TeamChoice } from "@cv/core/desks/draft/model";
 import { ApiError } from "@cv/core/lib/api-error";
 import type { DraftSession } from "@cv/core/types/draft";
 
@@ -79,6 +79,22 @@ describe("newRoomBody", () => {
 
   test("a sample room is always a snake mock", () => {
     expect(newRoomBody({ ...asked, kind: "live", draftType: "auction", demo: true })).toMatchObject({ kind: "mock", draft_type: "snake" });
+  });
+});
+
+describe("the seat ESPN says", () => {
+  const room = (more: Partial<DraftSession>) => ({ kind: "live", status: "active", my_slot: null, espn_league_id: 999, ...more }) as DraftSession;
+
+  test("only a room that follows an ESPN draft opens without one", () => {
+    expect((["live", "mock", "manual"] as const).filter(seatFromEspn)).toEqual(["live"]);
+  });
+
+  test("is still to come in a live room, linked or not, and in a mock that joined an ESPN lobby", () => {
+    expect([room({}), room({ espn_league_id: null }), room({ kind: "mock" })].map(seatToCome)).toEqual([true, true, true]);
+  });
+
+  test("is not once a seat is set, in a draft that is over, or where nothing comes from ESPN", () => {
+    expect([room({ my_slot: 4 }), room({ status: "completed" }), room({ kind: "mock", espn_league_id: null })].map(seatToCome)).toEqual([false, false, false]);
   });
 });
 

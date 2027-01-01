@@ -1,4 +1,6 @@
+import { followsEspnDraft } from "@cv/core/lib/draft-undo";
 import type { DraftSession } from "@cv/core/types/draft";
+
 /** "Nikola Jokić" → "N. Jokić"; suffixes (Jr., III) dropped. */
 export function shortName(name: string): string {
   const parts = name.split(" ").filter((p) => !/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(p));
@@ -46,6 +48,10 @@ export const KIND_LABEL = { live: "ESPN draft", mock: "Mock", manual: "Manual", 
 export function pickSource(room: Pick<DraftSession, "kind" | "league_pending">): string {
   return room.league_pending ? "ESPN draft · league on connect" : KIND_LABEL[room.kind];
 }
+
+/** Nobody has said which seat is yours yet, and ESPN will once its draft room connects. */
+export const seatToCome = (room: DraftSession): boolean =>
+  room.my_slot == null && room.status === "active" && (room.kind === "live" || followsEspnDraft(room));
 
 /** What a room is called: its own name, or what it is. */
 export function roomTitle(session: Pick<DraftSession, "id" | "name" | "kind">): string {
