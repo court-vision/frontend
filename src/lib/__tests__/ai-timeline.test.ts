@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   askClosedLine,
+  askMoveLine,
   askSoon,
   askTone,
   callResult,
@@ -58,6 +59,7 @@ function ask(over: Partial<AiAsk> = {}): AiAsk {
     asked_in: 40,
     checkin_id: null,
     conversation_id: null,
+    move: null,
     ...over,
   };
 }
@@ -103,6 +105,28 @@ describe("the timeline's rows", () => {
     expect(today.map((r) => r.kind)).toEqual(["checkin", "now"]);
     const past = timelineRows({ ...DAY, checkins: [], upcoming: [], first_tip: null }, Date.parse("2026-11-21T09:00:00Z"));
     expect(past).toEqual([]);
+  });
+});
+
+describe("the move an ask names", () => {
+  const named = (over: Partial<NonNullable<AiAsk["move"]>> = {}, state: AiAsk["state"] = "pending") =>
+    askMoveLine(ask({ state, move: { summary: "Add Victor Wembanyama, drop Zach Edey, for Fri 11/20", date: "2026-11-20", approved: false, automatic: false, ...over } }));
+
+  test("waits for the user until they let Dime send it, which they can take back", () => {
+    expect(named()).toMatchObject({ lets: true });
+    expect(named()!.says).toContain("can't send it yet");
+    expect(named({ approved: true })).toMatchObject({ lets: false });
+    expect(named({ approved: true })!.says).toContain("exactly this");
+  });
+
+  test("with its automation at AI there is nothing to press", () => {
+    expect(named({ automatic: true })).toMatchObject({ lets: null });
+    expect(named({ automatic: true, approved: true })).toMatchObject({ lets: null });
+  });
+
+  test("says nothing once the ask ran or closed, or for an ask that names none", () => {
+    for (const state of ["running", "done", "cancelled", "missed", "skipped", "failed"] as const) expect(named({ approved: true }, state)).toBeNull();
+    expect(askMoveLine(ask())).toBeNull();
   });
 });
 

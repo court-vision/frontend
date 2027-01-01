@@ -105,7 +105,7 @@ export function didChip(c: AiTimelineCheckin): { text: string; tone: Tone | "war
 /** A change of a check-in that wasn't sent, in words: a review, or in an ask a chip the user sends. */
 export function unsentLine(kind: AiCheckinKind): string {
   return kind === "ask"
-    ? "Left for you to send: it's a chip in the conversation. Its row isn't at AI, so Dime didn't send it."
+    ? "Left for you to send: it's a chip in the conversation. Its row isn't at AI, and it isn't a move you let Dime send."
     : "A review: what Dime would do. Its row isn't at AI, so nothing was sent.";
 }
 
@@ -133,6 +133,18 @@ export function askClosedLine(a: Pick<AiAsk, "state" | "reason">): string | null
   if (a.state === "cancelled") return "Cancelled";
   const why = reasonWords(a.reason);
   return why ? `${ASK_STATE_LABEL[a.state]}: ${why}` : ASK_STATE_LABEL[a.state];
+}
+
+/**
+ * What Dime will do with the one move a waiting ask names, and what the user can press: `lets` true lets Dime send
+ * it, false takes that back, null is nothing to press (its automation is at AI, so Dime sends it anyway). Null for
+ * an ask that names no move or no longer waits.
+ */
+export function askMoveLine(a: Pick<AiAsk, "state" | "move">): { says: string; lets: boolean | null } | null {
+  if (!a.move || a.state !== "pending") return null;
+  if (a.move.automatic) return { says: "Dime sends this at that time if what you asked holds: moves like it are at AI on this team.", lets: null };
+  if (a.move.approved) return { says: "Dime sends exactly this at that time if what you asked holds, and nothing else.", lets: false };
+  return { says: "Dime can't send it yet. It would wait here for you to send.", lets: true };
 }
 
 /** An ask is due within the next few minutes (or just was) or running: what's showing it reads again soon. */

@@ -12,5 +12,9 @@ export const UNFINISHED = "This answer didn't finish.";
 /** What every waiting ask says it will spend. */
 export const ASK_SPEND = "Runs one Dime turn on the check-ins budget.";
 
+/** What the user presses under an ask's move. Dime names the first in chat, as the backend tells it (services/dime/asks.py). */
+export const LET_DIME_SEND = "Let Dime send it";
+export const TAKE_BACK = "Take it back";
+
 /** A path inside the app. Anything else the server should never have sent is shown without a link. */
 export const APP_PATH = /^\/(?!\/)[^\s\\]*$/;

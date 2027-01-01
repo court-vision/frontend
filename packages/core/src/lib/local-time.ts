@@ -323,6 +323,15 @@ function proseClock(hhmm: string, day: string, tz: string): string | null {
   return out;
 }
 
+// The same clock again without its zone ("... so be at the desk at 4:30"): with AM/PM anywhere, and without it
+// only after a word that a time follows, so that a score, odds or what a quarter has left is never one
+const PROSE_BARE_RE =
+  /\b(?:(\d{1,2})(?::([0-5]\d))?\s?([AaPp])\.?[Mm]\b\.?|((?:at|by|before|until|till|after|around|from|past)\s)(\d{1,2}):([0-5]\d))(?![:\d%]|\s?[AaPp]\.?[Mm]\b|\s(?:left|remaining|to (?:go|play)|in the)\b|\s\(?(?:[A-Z][SD]?T|UTC|GMT|Eastern|Central|Mountain|Pacific|your|local)\b)/g;
+
+// A moved clock with the reader's own beside it ("4:30 PM ET (3:30 CT)"), which now say the same
+const PROSE_ECHO_RE =
+  /\b((\d{1,2}:[0-5]\d) ([AP])M (\S+)) \((\d{1,2})(?::([0-5]\d))?(?:\s?([AaPp])\.?[Mm]\.?)?(?:\s([A-Za-z][A-Za-z ]*))?\)/g;
+
 /**
  * Dime's answer with each Eastern clock it names ("tips at 7:30 PM ET") moved
  * to the viewer's zone and labelled with it: "tips at 6:30 PM CT". Its tools
@@ -332,12 +341,17 @@ function proseClock(hhmm: string, day: string, tz: string): string | null {
  * on stays as written: across a daylight-saving change between the zones, or
  * past the viewer's midnight (see `proseClock`). A viewer on Eastern time
  * reads the text as written.
+ *
+ * A clock that says no zone stays as written too, unless it repeats one that
+ * moved: then it is the same time, and moves with it.
  */
 export function localizeProseClocks(text: string, date?: string | null, opts: { tz?: string } = {}): string {
   if (!text) return text;
   const tz = opts.tz ?? viewerZone();
   const day = readDate(date) ? date! : getTodayDate();
-  return text.replace(PROSE_ET_RE, (match, h12?: string, m12?: string, ap?: string, h24?: string, m24?: string) => {
+  // Each clock that moved, by how it reads again: "4:30P", and "4:30" while only one half of the day has it
+  const moved = new Map<string, string | null>();
+  const out = text.replace(PROSE_ET_RE, (match, h12?: string, m12?: string, ap?: string, h24?: string, m24?: string) => {
     let hour: number;
     let minute: number;
     if (h12 !== undefined) {
@@ -349,7 +363,23 @@ export function localizeProseClocks(text: string, date?: string | null, opts: { 
       hour = Number(h24);
       minute = Number(m24);
     }
-    const hhmm = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-    return proseClock(hhmm, day, tz) ?? match;
+    const mm = String(minute).padStart(2, "0");
+    const here = proseClock(`${String(hour).padStart(2, "0")}:${mm}`, day, tz);
+    if (here == null) return match;
+    const bare = `${hour % 12 || 12}:${mm}`;
+    moved.set(`${bare}${hour < 12 ? "A" : "P"}`, here);
+    moved.set(bare, moved.has(bare) && moved.get(bare) !== here ? null : here);
+    return here;
   });
+  if (!moved.size) return out;
+  return out
+    .replace(PROSE_BARE_RE, (match, h?: string, m?: string, ap?: string, word?: string, hBare?: string, mBare?: string) => {
+      const here = moved.get(h !== undefined ? `${Number(h)}:${m ?? "00"}${ap!.toUpperCase()}` : `${Number(hBare)}:${mBare}`);
+      return here ? `${word ?? ""}${here}` : match;
+    })
+    .replace(PROSE_ECHO_RE, (match, moment: string, at: string, half: string, zone: string, h: string, m?: string, ap?: string, name?: string) => {
+      const same = `${Number(h)}:${m ?? "00"}` === at && (!ap || ap.toUpperCase() === half);
+      const theirs = !name || name.startsWith(zone[0]!) || /^(your|local)\b/i.test(name);
+      return same && theirs ? moment : match;
+    });
 }

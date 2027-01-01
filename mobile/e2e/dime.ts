@@ -5,9 +5,9 @@
 import { QueryClient } from "@tanstack/react-query";
 import { MOCK_LINEUP_STATE, lineupPlayer } from "../../packages/core/src/__fixtures__/lineupState";
 import { aiKeys } from "../../packages/core/src/hooks/useAi";
-import { AI_DEMO_DATE, AI_DEMO_TEAM, seedAiDemo } from "../../packages/core/src/lib/ai-demo";
+import { AI_DEMO_CONVERSATION, AI_DEMO_DATE, AI_DEMO_TEAM, seedAiDemo } from "../../packages/core/src/lib/ai-demo";
 import type { AiStreamEvent } from "../../packages/core/src/lib/ai-stream";
-import type { AiConversation, AiConversationSummary, AiNote, AiPart, AiProposalChip, AiTimeline, MoveOutcome } from "../../packages/core/src/types/ai";
+import type { AiAsk, AiConversation, AiConversationSummary, AiNote, AiPart, AiProposalChip, AiTimeline, MoveOutcome } from "../../packages/core/src/types/ai";
 import type { SendLineupsData } from "../../packages/core/src/types/lineup-editor";
 
 type Player = readonly [espn: number, nba: number, name: string, team: string];
@@ -87,13 +87,20 @@ export function dime(team: number, { moved, json, say }: Words) {
   });
   const sent = (id: number) => chips.set(id, { ...chips.get(id)!, state: "sent", sent_at: new Date().toISOString() });
 
+  // ---- what the user asked it to do later: one move, which it may send once they let it
+  let lets = false;
+  const ask = (): AiAsk => ({
+    ask_id: 1, team_id: team, what: "Look whether Ausar Thompson is out. If he isn't, add him for Josh Hart.", state: "pending", reason: null, due_at: hence(1.2), created_at: hence(-2), asked_in: AI_DEMO_CONVERSATION, checkin_id: null, conversation_id: null,
+    move: { summary: "Add Ausar Thompson, drop Josh Hart, for tonight", date: today, approved: lets, automatic: false },
+  });
+
   // ---- its day, with a call that is left to the user
   const day = (): AiTimeline => {
     const d = mine(kept<AiTimeline>(aiKeys.timeline(null, AI_DEMO_TEAM, null)));
     const last = d.checkins[d.checkins.length - 1]!;
     last.calls.unshift({ ...last.calls[0]!, decision_id: 799, proposal_id: 51, call: "change", summary: chips.get(51)!.summary, reason: chips.get(51)!.reason, action: null });
     d.upcoming = [{ kind: "pre_lock", date: today, due_at: hence(1) }, { kind: "night", date: today, due_at: hence(5) }];
-    d.asks = [{ ask_id: 1, team_id: team, what: "Is Booker playing?", kind: "ask", state: "pending", due_at: hence(1.2), conversation_id: null, created_at: hence(-2), date: today } as unknown as AiTimeline["asks"][number]];
+    d.asks = [ask()];
     return d;
   };
 
@@ -115,6 +122,8 @@ export function dime(team: number, { moved, json, say }: Words) {
 
   // ---- its chats and what it keeps
   const chats = new Map(kept<AiConversationSummary[]>(aiKeys.conversations(null)).map((c) => [c.id, mine(kept<AiConversation>(aiKeys.conversation(null, c.id)))]));
+  const askedIn = chats.get(AI_DEMO_CONVERSATION)!;
+  askedIn.history.push({ ...askedIn.history[0]!, id: 6999, message: "In an hour, add Thompson for Hart, but only if he isn't out", parts: [{ kind: "text", text: "Saved. Let me send it, or it waits here for you." }, { kind: "block", block: { type: "ask", id: "a1", ...ask() } }] as AiPart[] });
   let notes = mine(kept<AiNote[]>([...aiKeys.notes(null), false]));
   notes.push({ ...notes[0]!, note_id: 610, kind: "preference", team_id: null, author: "user", text: "Never drop Wembanyama.", written_on: back(9), recheck_on: null });
 
@@ -175,7 +184,11 @@ export function dime(team: number, { moved, json, say }: Words) {
         return json(!date || date === today ? (first ? day() : { ...day(), checkins: [] }) : { ...day(), date, checkins: [], upcoming: [], asks: [] });
       }
       case "GET /ai/asks":
-        return json({ team_id: team, waiting: [], recent: [] });
+        return json({ team_id: team, waiting: [ask()], recent: [] });
+      case "PUT /ai/asks/#/approval":
+        lets = ((await req.json()) as { approved: boolean }).approved;
+        say(`dime may send the ask's move: ${lets}`);
+        return json(ask());
       case "GET /ai/notes":
         return json(notes);
       case "POST /ai/notes": {

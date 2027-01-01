@@ -167,6 +167,21 @@ appId: dev.jlkendrick.vision
     visible: "Look now"
     timeout: 60000
 - takeScreenshot: 14j-dime-day
+# What was asked for later names one move: its line opens the chat, and there he lets Dime send it
+- scrollUntilVisible:
+    element: ".*Its move waits for your OK in the chat"
+    direction: DOWN
+- tapOn: ".*Its move waits for your OK in the chat"
+- extendedWaitUntil:
+    visible: "Let Dime send it"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 14j-dime-ask
+- tapOn: "Let Dime send it"
+- extendedWaitUntil:
+    visible: "Take it back"
+    timeout: 30000
+- takeScreenshot: 14j-dime-ask-approved
 - tapOn: "Home"
 - extendedWaitUntil:
     visible: "Daniel Jenkins, .*"

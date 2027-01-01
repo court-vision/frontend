@@ -31,7 +31,7 @@ import { WINDOW_LABELS, kindLabel } from "@cv/core/lib/dime";
 import { localClock, localizeProseClocks } from "@cv/core/lib/local-time";
 import { addDays } from "@cv/core/lib/calendar-day";
 import type { AiAsk, AiCheckinKind, AiCheckinSlot, AiNote, AiTimelineCall, AiTimelineCheckin, AiVerdict } from "@cv/core/types/ai";
-import { AskActions, AskStateChip } from "./Asks";
+import { AskActions, AskMove, AskStateChip } from "./Asks";
 import { DimeMemory } from "./DimeNotes";
 import { MoveResults } from "./MoveLedger";
 import dk from "@/components/desk/desk.module.css";
@@ -400,6 +400,7 @@ function Upcoming({ slot }: { slot: AiCheckinSlot }) {
 
 /** An ask that hasn't run: waiting for its time (with its Cancel), or closed without running and why. */
 function AskItem({ ask }: { ask: AiAsk }) {
+  const tz = useViewerZone();
   const closed = askClosedLine(ask);
   return (
     <div className={s.tlItem} data-plan="" data-ask="" data-state={ask.state}>
@@ -411,7 +412,8 @@ function AskItem({ ask }: { ask: AiAsk }) {
         <span className={dk.spacer} />
         <AskStateChip state={ask.state} />
       </div>
-      <span className={s.tlAsked}>{ask.what}</span>
+      <span className={s.tlAsked}>{localizeProseClocks(ask.what, null, { tz })}</span>
+      <AskMove ask={ask} />
       <div className={s.tlAskFoot}>
         <span className={s.tlFaint}>{closed ?? ASK_SPEND}</span>
         <span className={dk.spacer} />

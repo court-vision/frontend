@@ -543,6 +543,8 @@ export interface AiAskView {
   created_at: string;
   /** (RFC 3339) */
   due_at: string;
+  /** The move it comes down to, when the user named one */
+  move: AiAskMove | null;
   /**
    * Why it closed without running: user (cancelled), late (missed), budget, not_allowed or off
    * (skipped; off: Dime was switched off on the server at its time), start_failed
@@ -554,13 +556,31 @@ export interface AiAskView {
   what: string;
 }
 
-/** Response for DELETE /v1/internal/ai/asks/{ask_id}. */
+/** The one move an ask comes down to, which the user may let Dime send itself when the ask runs. */
+export interface AiAskMove {
+  /** The user lets Dime send it; until then it waits for them as a chip, unless `automatic` */
+  approved: boolean;
+  /** Dime may send it unapproved as well: the automation it counts under is at AI on the team */
+  automatic: boolean;
+  /** The day it is for (YYYY-MM-DD) */
+  date: string;
+  /** The move in plain words, e.g. 'Add Kel'el Ware, drop Jalen Green, for Fri 1/1' */
+  summary: string;
+}
+
+/** Response for DELETE /v1/internal/ai/asks/{ask_id} and PUT /v1/internal/ai/asks/{ask_id}/approval. */
 export interface AiAskResp {
   data: AiAskView | null;
   error_code: string | null;
   message: string;
   status: ApiStatus;
   timestamp: string | null;
+}
+
+/** Body for PUT /v1/internal/ai/asks/{ask_id}/approval. */
+export interface AiAskApprovalReq {
+  /** true: Dime may send the ask's move itself; false takes that back */
+  approved: boolean;
 }
 
 /**
@@ -879,6 +899,8 @@ export interface AiAskBlock {
   due_at: string;
   /** Unique within its turn, e.g. 'a1' */
   id: string;
+  /** The move it comes down to, when the user named one */
+  move: AiAskMove | null;
   /**
    * Why it closed without running: user (cancelled), late (missed), budget, not_allowed or off
    * (skipped; off: Dime was switched off on the server at its time), start_failed
@@ -2074,9 +2096,9 @@ export interface DraftPickResp {
 }
 
 /**
- * Everything omitted here is prefilled from the team's synced league. `my_slot` is the exception:
- * `pick_order` holds ESPN team ids we cannot map back to `usr.teams`, so the user confirms their own
- * slot at create time.
+ * Everything omitted here is prefilled from the team's synced league. `my_slot` is the exception. A
+ * room that follows an ESPN draft can go without: the draft says which seat is yours on the first
+ * INIT. In any other room only the user knows.
  */
 export interface DraftSessionCreate {
   /** Defaults to the league's draft type, else snake */
@@ -2963,7 +2985,10 @@ export interface DraftImportResp {
   espn_league_id: number;
   /** The session team's ESPN team id — what `by_me` is counted against */
   espn_team_id: number;
-  /** Whether pick order / slot / rounds / type were written from ESPN (only on an empty session) */
+  /**
+   * Whether pick order / slot / rounds / type were written from ESPN (only on an empty session). An
+   * empty `my_slot` is filled on any session with the same pick order, and alone it doesn't count here
+   */
   header_applied: boolean;
   /** Picks newly recorded from this import */
   inserted: number;
@@ -3293,7 +3318,10 @@ export interface DraftInitSyncResp {
   espn_league_id: number;
   /** The connecting user's ESPN team id (INIT.teamId) — what `by_me` is counted against */
   espn_team_id: number;
-  /** Whether pick order / slot / rounds / type were written from INIT (only on an empty session) */
+  /**
+   * Whether pick order / slot / rounds / type were written from INIT (only on an empty session). An
+   * empty `my_slot` is filled on any session with the same pick order, and alone it doesn't count here
+   */
   header_applied: boolean;
   /** Picks newly recorded from this INIT */
   inserted: number;
@@ -5155,6 +5183,8 @@ export interface ActUnmove {
 export interface WeekChoices {
   /** The add kept in the tray */
   add?: WeekAdd | null;
+  /** Per held day, the places its plan had for those whom an earlier day's IR move puts elsewhere */
+  before_ir?: { [key: string]: { [key: string]: number } };
   /** Players staged to drop now */
   drops?: number[];
   /** Days autoslot planned whole */
@@ -7544,8 +7574,9 @@ export interface LiveRankingsCompared {
 export interface LiveRankingsPlayer {
   categories: LiveBoardPlace | null;
   /**
-   * The day ESPN expects him back as of now, for a flagged player; null when it gives none
-   * (YYYY-MM-DD)
+   * The day he is expected back: a note's when there is one, as his price goes by it, and ESPN's
+   * otherwise. A day after the regular season means not this season. Null when nobody gives one, or he
+   * carries no flag (YYYY-MM-DD)
    */
   expected_return: string | null;
   /** Games he is expected to play from the board's day to the end of the season */
@@ -7850,7 +7881,10 @@ export interface NBATeamRosterData {
 export interface NBATeamRosterPlayer {
   ast: number;
   blk: number;
-  /** The day ESPN expects him back, while he is hurt; null when it gives none (YYYY-MM-DD) */
+  /**
+   * The day he is expected back, while he is hurt: a note's when there is one, and ESPN's otherwise.
+   * Null when nobody gives one (YYYY-MM-DD)
+   */
   expected_return: string | null;
   fg3_pct: number | null;
   fg_pct: number | null;
@@ -8248,7 +8282,9 @@ export interface components {
     "AiAsksResp": AiAsksResp;
     "AiAsksData": AiAsksData;
     "AiAskView": AiAskView;
+    "AiAskMove": AiAskMove;
     "AiAskResp": AiAskResp;
+    "AiAskApprovalReq": AiAskApprovalReq;
     "AiAutopilotReq": AiAutopilotReq;
     "AiAutopilotResp": AiAutopilotResp;
     "AiAutopilotTeam": AiAutopilotTeam;
@@ -9016,6 +9052,20 @@ export interface routes {
     answers: AiAskResp;
   };
   /**
+   * While the ask waits. Once approved, Dime sends that very move itself when the ask runs and what
+   * the user asked holds, whatever the team's automations say. Any other move, and this one
+   * unapproved, waits as a chip.
+   */
+  "PUT /v1/internal/ai/asks/{ask_id}/approval": {
+    path: {
+      ask_id: number;
+    };
+    query: undefined;
+    security: "HTTPBearer";
+    takes: AiAskApprovalReq;
+    answers: AiAskResp;
+  };
+  /**
    * One of: `checkins` (or step 3's `on`) starts (or resumes) the team's check-ins and false pauses
    * them (a check-in whose window closed while they were off is not counted as missed; resuming also
    * lifts a pause Dime made itself). `autopilot` true puts every automation that offers AI at AI,
@@ -9513,9 +9563,9 @@ export interface routes {
    * draft, syncs the league and adds your team there (`sync/init`). `kind` says where the picks come
    * from. `live` follows the team's own ESPN draft and is linked to it at once — one active live room
    * per league, so a second is refused with the first's id. `mock` follows an ESPN mock lobby and
-   * links to the first one it reconciles with. `manual` follows nothing. `my_slot` is the one thing
-   * the caller must supply: `pick_order` holds ESPN team ids that nothing maps back to our teams, so
-   * the room asks which seat is yours.
+   * links to the first one it reconciles with. `manual` follows nothing. `my_slot` is never prefilled.
+   * A room that follows an ESPN draft can go without it: ESPN says which seat is yours when the Draft
+   * Tap connects. In any other room only the caller knows.
    */
   "POST /v1/internal/drafts": {
     path: undefined;
@@ -9844,15 +9894,16 @@ export interface routes {
   };
   /**
    * Decodes the ESPN draft room's INIT snapshot and folds it into this session. On a session with no
-   * picks yet it sets the pick order, slot, rounds and draft type from the room; then it records every
-   * pick the room has made, at that pick's ESPN number, skipping the ones already recorded and
-   * reporting (never overwriting) any that disagree. Idempotent by design: the room's tab posts this
-   * on every connect, so a reconnect re-posts the whole snapshot and only the newly-made picks are
-   * inserted. A `league_pending` room (a live room started without a team) links to the ESPN draft
-   * this INIT came from and then adopts its league: the league's settings are synced and your team in
-   * it is added to your account, as the add-team flow would, and the room takes the league's scoring
-   * and roster. `league_adopted` reports it; when ESPN cannot be read `league_adoption_error` says why
-   * and the next connect tries again.
+   * picks yet it sets the pick order, slot, rounds and draft type from the room; on one that has picks
+   * it fills in an empty slot, if its pick order is the same, and only reports the rest. Then it
+   * records every pick the room has made, at that pick's ESPN number, skipping the ones already
+   * recorded and reporting (never overwriting) any that disagree. Idempotent by design: the room's tab
+   * posts this on every connect, so a reconnect re-posts the whole snapshot and only the newly-made
+   * picks are inserted. A `league_pending` room (a live room started without a team) links to the ESPN
+   * draft this INIT came from and then adopts its league: the league's settings are synced and your
+   * team in it is added to your account, as the add-team flow would, and the room takes the league's
+   * scoring and roster. `league_adopted` reports it; when ESPN cannot be read `league_adoption_error`
+   * says why and the next connect tries again.
    */
   "POST /v1/internal/drafts/{session_id}/sync/init": {
     path: {
