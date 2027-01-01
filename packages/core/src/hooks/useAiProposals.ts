@@ -36,7 +36,7 @@ import {
 } from "@cv/core/lib/generated/calls";
 import { toApiError } from "@cv/core/lib/api-error";
 import { moveErrors, staleLineup } from "@cv/core/lib/lineup-editor";
-import { irLater, sendLineupDays, settleLineups, slotsOf } from "@cv/core/desks/week/lineup-send";
+import { irLater, refusalOf, sendLineupDays, settleLineups, slotsOf } from "@cv/core/desks/week/lineup-send";
 import type { TrayDay } from "@cv/core/desks/week/tray";
 import type { AiConversation, AiProposalChip } from "@cv/core/types/ai";
 import type { DaySent } from "@cv/core/types/lineup-editor";
@@ -307,6 +307,8 @@ export function useChipTray(conversationId: number | null): ChipTray {
                 const [sent] = await sendLineupDays(queryClient, teamId, (body) => sendLineups({ getToken, path: { team_id: teamId }, body }), {
                   days: [day],
                 });
+                const refused = refusalOf(sent);
+                if (refused) throw refused;
                 went.push(sent);
                 if (sent.outcome === "had_it") {
                   // ESPN has every move already (made in the Week desk, or carried forward from an earlier

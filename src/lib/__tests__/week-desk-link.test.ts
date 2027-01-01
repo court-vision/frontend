@@ -469,6 +469,22 @@ describe("reads", () => {
     expect(s.asks[3].body.act).toEqual({ do: "sent", days: [0], drops: [7], add: true });
   });
 
+  test("a day staged again in a press made while the send's end waits for another stays staged too", async () => {
+    const s = await opened();
+    void s.link.press(staging(1, 11, 4)!);
+    await settle();
+    await s.asks[1].answer();
+    const from = s.choices();
+    s.link.hold();
+    void s.link.press(staging(2, 11, 4)!);
+    void s.link.sent({ days: [0, 1], drops: [], add: false }, from);
+    void s.link.press(staging(1, 12, 5)!);
+    await settle();
+    await s.asks[2].answer();
+    await s.asks[3].answer();
+    expect(s.asks[4].body.act).toEqual({ do: "sent", days: [0], drops: [], add: false });
+  });
+
   test("coming back to the tab reads the week again once it is old enough", async () => {
     const s = await opened();
     s.later(10_000);
