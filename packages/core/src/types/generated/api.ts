@@ -543,6 +543,8 @@ export interface AiAskView {
   created_at: string;
   /** (RFC 3339) */
   due_at: string;
+  /** The move it comes down to, when the user named one */
+  move: AiAskMove | null;
   /**
    * Why it closed without running: user (cancelled), late (missed), budget, not_allowed or off
    * (skipped; off: Dime was switched off on the server at its time), start_failed
@@ -554,13 +556,31 @@ export interface AiAskView {
   what: string;
 }
 
-/** Response for DELETE /v1/internal/ai/asks/{ask_id}. */
+/** The one move an ask comes down to, which the user may let Dime send itself when the ask runs. */
+export interface AiAskMove {
+  /** The user lets Dime send it; until then it waits for them as a chip, unless `automatic` */
+  approved: boolean;
+  /** Dime may send it unapproved as well: the automation it counts under is at AI on the team */
+  automatic: boolean;
+  /** The day it is for (YYYY-MM-DD) */
+  date: string;
+  /** The move in plain words, e.g. 'Add Kel'el Ware, drop Jalen Green, for Fri 1/1' */
+  summary: string;
+}
+
+/** Response for DELETE /v1/internal/ai/asks/{ask_id} and PUT /v1/internal/ai/asks/{ask_id}/approval. */
 export interface AiAskResp {
   data: AiAskView | null;
   error_code: string | null;
   message: string;
   status: ApiStatus;
   timestamp: string | null;
+}
+
+/** Body for PUT /v1/internal/ai/asks/{ask_id}/approval. */
+export interface AiAskApprovalReq {
+  /** true: Dime may send the ask's move itself; false takes that back */
+  approved: boolean;
 }
 
 /**
@@ -879,6 +899,8 @@ export interface AiAskBlock {
   due_at: string;
   /** Unique within its turn, e.g. 'a1' */
   id: string;
+  /** The move it comes down to, when the user named one */
+  move: AiAskMove | null;
   /**
    * Why it closed without running: user (cancelled), late (missed), budget, not_allowed or off
    * (skipped; off: Dime was switched off on the server at its time), start_failed
@@ -8273,7 +8295,9 @@ export interface components {
     "AiAsksResp": AiAsksResp;
     "AiAsksData": AiAsksData;
     "AiAskView": AiAskView;
+    "AiAskMove": AiAskMove;
     "AiAskResp": AiAskResp;
+    "AiAskApprovalReq": AiAskApprovalReq;
     "AiAutopilotReq": AiAutopilotReq;
     "AiAutopilotResp": AiAutopilotResp;
     "AiAutopilotTeam": AiAutopilotTeam;
@@ -9039,6 +9063,20 @@ export interface routes {
     query: undefined;
     security: "HTTPBearer";
     takes: undefined;
+    answers: AiAskResp;
+  };
+  /**
+   * While the ask waits. Once approved, Dime sends that very move itself when the ask runs and what
+   * the user asked holds, whatever the team's automations say. Any other move, and this one
+   * unapproved, waits as a chip.
+   */
+  "PUT /v1/internal/ai/asks/{ask_id}/approval": {
+    path: {
+      ask_id: number;
+    };
+    query: undefined;
+    security: "HTTPBearer";
+    takes: AiAskApprovalReq;
     answers: AiAskResp;
   };
   /**

@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
   askClosedLine,
+  askMoveLine,
   askSoon,
   askTone,
+  askWords,
   callResult,
   checkinTitle,
   dayLabel,
@@ -58,6 +60,7 @@ function ask(over: Partial<AiAsk> = {}): AiAsk {
     asked_in: 40,
     checkin_id: null,
     conversation_id: null,
+    move: null,
     ...over,
   };
 }
@@ -106,7 +109,37 @@ describe("the timeline's rows", () => {
   });
 });
 
+describe("the move an ask names", () => {
+  const named = (over: Partial<NonNullable<AiAsk["move"]>> = {}, state: AiAsk["state"] = "pending") =>
+    askMoveLine(ask({ state, move: { summary: "Add Victor Wembanyama, drop Zach Edey, for Fri 11/20", date: "2026-11-20", approved: false, automatic: false, ...over } }));
+
+  test("waits for the user until they let Dime send it, which they can take back", () => {
+    expect(named()).toMatchObject({ lets: true });
+    expect(named()!.says).toContain("can't send it yet");
+    expect(named({ approved: true })).toMatchObject({ lets: false });
+    expect(named({ approved: true })!.says).toContain("exactly this");
+  });
+
+  test("with its automation at AI there is nothing to press", () => {
+    expect(named({ automatic: true })).toMatchObject({ lets: null });
+    expect(named({ automatic: true, approved: true })).toMatchObject({ lets: null });
+  });
+
+  test("says nothing once the ask ran or closed, or for an ask that names none", () => {
+    for (const state of ["running", "done", "cancelled", "missed", "skipped", "failed"] as const) expect(named({ approved: true }, state)).toBeNull();
+    expect(askMoveLine(ask())).toBeNull();
+  });
+});
+
 describe("the user's asks", () => {
+  test("name their time in the reader's zone as it stands on the day they run", () => {
+    const at = (due_at: string, tz: string) => askWords(ask({ what: "At 8:30 PM ET see if he plays", due_at }), tz);
+    expect(at("2026-11-21T01:30:00Z", "America/Chicago")).toBe("At 7:30 PM CT see if he plays");
+    // Phoenix is two hours behind Eastern in winter and three in summer, whatever day it is read on
+    expect(at("2026-12-16T01:30:00Z", "America/Phoenix")).toBe("At 6:30 PM MST see if he plays");
+    expect(at("2026-04-02T00:30:00Z", "America/Phoenix")).toBe("At 5:30 PM MST see if he plays");
+  });
+
   test("sit at their time, after a check-in that ran then and before a slot due then", () => {
     const at = "2026-11-20T23:45:00Z";
     const rows = timelineRows(

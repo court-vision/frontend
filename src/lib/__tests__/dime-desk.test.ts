@@ -113,6 +113,17 @@ describe("Dime's day", () => {
     expect([offer.why, offer.lines[0]!.say]).toEqual(["Irving's game is at 9:00 PM CT.", "vs LAC 9:00 PM CT"]);
   });
 
+  test("an ask that names a move says who sends it, and opens the chat it was asked in", () => {
+    const named = { summary: "Add Victor Wembanyama, drop Zach Edey, for Thu 11/19", date: TODAY, approved: false, automatic: false };
+    const asked = (move: typeof named | null, over = {}) =>
+      dayRows(timeline({ asks: [{ ask_id: 5, team_id: 25, what: "At 8:30 PM ET add Wemby if he isn't out", due_at: "2026-11-20T01:30:00Z", state: "pending", reason: null, created_at: "2026-11-19T20:00:00Z", asked_in: 40, checkin_id: null, conversation_id: null, move, ...over }] }), { now: NOW, tz: TZ }).find((r) => r.key === "a5")!;
+    expect(asked(null)).toMatchObject({ title: "At 7:30 PM CT add Wemby if he isn't out", sub: "You asked for this", chat: null, askId: 5 });
+    expect(asked(named)).toMatchObject({ sub: "Its move waits for your OK in the chat", chat: 40, askId: 5 });
+    expect(asked({ ...named, approved: true })).toMatchObject({ sub: "Dime sends its move then", chat: 40, askId: 5 });
+    expect(asked({ ...named, automatic: true })).toMatchObject({ sub: "Dime sends its move then" });
+    expect(asked({ ...named, approved: true }, { state: "cancelled", reason: "user" })).toMatchObject({ sub: "Cancelled", chat: null, askId: null });
+  });
+
   test("one that the user sent since says so, and one nobody knows of any more isn't waited for", () => {
     const row = (chips: Map<number, AiProposalChip>) => dayRows(day, { now: NOW, chips, tz: TZ })[2]!;
     expect(row(new Map([[51, chip({ state: "sent" })]]))).toMatchObject({ waits: null, mark: { say: "Sent" } });

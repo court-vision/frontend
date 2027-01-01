@@ -60,6 +60,13 @@ export const listAsks = /* @__PURE__ */ caller("GET /v1/internal/ai/asks");
 export const cancelAsk = /* @__PURE__ */ caller("DELETE /v1/internal/ai/asks/{ask_id}");
 
 /**
+ * While the ask waits. Once approved, Dime sends that very move itself when the ask runs and what the
+ * user asked holds, whatever the team's automations say. Any other move, and this one unapproved,
+ * waits as a chip.
+ */
+export const approveAsk = /* @__PURE__ */ caller("PUT /v1/internal/ai/asks/{ask_id}/approval");
+
+/**
  * One of: `checkins` (or step 3's `on`) starts (or resumes) the team's check-ins and false pauses them
  * (a check-in whose window closed while they were off is not counted as missed; resuming also lifts a
  * pause Dime made itself). `autopilot` true puts every automation that offers AI at AI, turns

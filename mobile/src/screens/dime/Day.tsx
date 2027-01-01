@@ -106,11 +106,17 @@ function Row({ row: r, model }: { row: DayRow; model: DimeModel }) {
       ) : null}
     </>
   );
+  const cancels =
+    r.askId != null ? (
+      <Pressable accessibilityRole="button" accessibilityLabel={`Cancel: ${r.title}`} disabled={cancel.isPending} hitSlop={10} onPress={() => model.sign(() => cancel.mutate(r.askId!, { onError: (err) => toast.error(aiMessage(err, "Couldn't cancel it")) }))} style={({ pressed }) => ({ minHeight: 40, justifyContent: "center", paddingRight: chat != null ? 12 : 0, opacity: pressed ? 0.6 : 1 })}>
+        <T size={13} face="medium" ink="text2" grows={1.1}>{cancel.isPending ? "Cancelling…" : "Cancel"}</T>
+      </Pressable>
+    ) : null;
   // What waits opens the move; anything else, what Dime wrote about it
   if (waits || chat != null) {
     return (
       <View style={line}>
-        <Pressable accessibilityRole="button" accessibilityLabel={[localClock(r.at), r.title, r.sub, door ? "waits for you" : mark?.say].filter(Boolean).join(", ")} accessibilityHint={waits ? "Shows the whole move" : "Opens what Dime wrote"} onPress={() => (waits ? setOpen(true) : model.openChat(chat))} style={({ pressed }) => ({ ...rest, opacity: pressed ? 0.6 : 1 })}>
+        <Pressable accessibilityRole="button" accessibilityLabel={[localClock(r.at), r.title, r.sub, door ? "waits for you" : mark?.say].filter(Boolean).join(", ")} accessibilityHint={waits ? "Shows the whole move" : cancels ? "Opens the chat you asked in" : "Opens what Dime wrote"} onPress={() => (waits ? setOpen(true) : model.openChat(chat))} style={({ pressed }) => ({ ...rest, opacity: pressed ? 0.6 : 1 })}>
           {inside}
         </Pressable>
         {door ? (
@@ -118,6 +124,7 @@ function Row({ row: r, model }: { row: DayRow; model: DimeModel }) {
             <T size={13.5} face="semi" lines={1} grows={1.1} fits={0.8} style={{ color: you.ink }}>{door}</T>
           </Pressable>
         ) : null}
+        {cancels}
         {waits ? <OfferTray chip={waits} acts={model.acts} open={open} onClose={() => setOpen(false)} /> : null}
       </View>
     );
@@ -125,11 +132,7 @@ function Row({ row: r, model }: { row: DayRow; model: DimeModel }) {
   return (
     <View style={{ ...line, ...rest }}>
       {inside}
-      {r.askId != null ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Cancel: ${r.title}`} disabled={cancel.isPending} hitSlop={10} onPress={() => model.sign(() => cancel.mutate(r.askId!, { onError: (err) => toast.error(aiMessage(err, "Couldn't cancel it")) }))} style={({ pressed }) => ({ minHeight: 40, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
-          <T size={13} face="medium" ink="text2" grows={1.1}>{cancel.isPending ? "Cancelling…" : "Cancel"}</T>
-        </Pressable>
-      ) : null}
+      {cancels}
     </View>
   );
 }

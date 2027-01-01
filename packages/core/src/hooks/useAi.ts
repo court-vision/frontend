@@ -4,6 +4,7 @@ import { useDeskAuth, useIsDemo } from "@cv/core/lib/demo-auth";
 import {
   addNote,
   agentUsage,
+  approveAsk,
   cancelAsk,
   createConversation,
   decisionVerdict,
@@ -323,21 +324,38 @@ export function useAiAsksQuery(teamId: number | null, enabled: boolean) {
 }
 
 /**
- * Cancel an ask that hasn't run. Whatever shows it reads again: the team's asks, the timeline, and
- * the conversations (the chat's ask block reads as the ask stands).
+ * Whatever shows an ask, read again: the team's asks, the timeline, and the chats (an ask's block reads as it stands).
+ * A first read of the asks or the timeline still on its way may hold the ask as it was, and would be kept: it is dropped.
  */
-export function useCancelAiAsk() {
-  const { getToken, userId } = useDeskAuth();
+function useAsksAgain() {
+  const { userId } = useDeskAuth();
   const queryClient = useQueryClient();
+  return async () => {
+    const shown = [[...aiKeys.user(userId), "asks"], aiKeys.timelines(userId)];
+    await Promise.all(shown.map((queryKey) => queryClient.cancelQueries({ queryKey })));
+    await Promise.all([...shown, [...aiKeys.user(userId), "conversation"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  };
+}
+
+/** Cancel an ask that hasn't run. */
+export function useCancelAiAsk() {
+  const { getToken } = useDeskAuth();
+  const again = useAsksAgain();
   return useMutation({
     mutationFn: (askId: number) => cancelAsk({ getToken, path: { ask_id: askId } }),
-    onSettled: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: [...aiKeys.user(userId), "asks"] }),
-        queryClient.invalidateQueries({ queryKey: aiKeys.timelines(userId) }),
-        queryClient.invalidateQueries({ queryKey: [...aiKeys.user(userId), "conversation"] }),
-      ]);
-    },
+    onSettled: again,
+    meta: { toast: false },
+  });
+}
+
+/** Let Dime send the one move a waiting ask names, or take that back. */
+export function useApproveAiAsk() {
+  const { getToken } = useDeskAuth();
+  const again = useAsksAgain();
+  return useMutation({
+    mutationFn: ({ askId, approved }: { askId: number; approved: boolean }) => approveAsk({ getToken, path: { ask_id: askId }, body: { approved } }),
+    onSettled: again,
+    meta: { toast: false },
   });
 }
 
