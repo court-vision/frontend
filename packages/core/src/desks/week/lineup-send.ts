@@ -23,7 +23,6 @@ import type { InvalidateQueryFilters, QueryClient, QueryKey } from "@tanstack/re
 import { lineupKeys } from "@cv/core/hooks/useLineupEditor";
 import { matchupKeys } from "@cv/core/hooks/useMatchup";
 import { overviewKeys } from "@cv/core/hooks/useTeamsOverview";
-import { catchUp, catchUpDelays } from "@cv/core/lib/catch-up-reads";
 import { staleLineup } from "@cv/core/lib/lineup-editor";
 import type { ApplyLineupMovesData, ApplyLineupMovesRequest, LineupMove, LineupState } from "@cv/core/types/lineup-editor";
 
@@ -90,11 +89,12 @@ export async function writeLineupDay(
  *   back to it, so it stays; an unverified one may be the lineup from before the
  *   write and is read again. A stale board means the lineups moved on ESPN some
  *   other way: every later day is read again, as before.
- * - Today's board after a later day's write, and everything else that shows the
- *   roster (today's moves, the matchup, the week, the overview), as each write did.
- * - The later days, today's moves and the matchup again a few seconds on, since
- *   ESPN's reads can trail its writes (`catchUp`); while a write isn't confirmed,
- *   twice, and today's board with them when it was today's write.
+ * - Today's board after a later day's write or one of its own that isn't confirmed, and
+ *   everything else that shows the roster (today's moves, the matchup, the week, the
+ *   overview), as each write did.
+ *
+ * Nothing is read a second time on a timer: the server looks at the league right after a
+ * move, and an open page hears of the change from the live wire (src/hooks/useLeagueWire.ts).
  */
 export function settleLineupWrites(queryClient: QueryClient, teamId: number, sent: SentDay[], failed?: unknown) {
   const stale = failed !== undefined && staleLineup(failed) !== null;
@@ -111,29 +111,12 @@ export function settleLineupWrites(queryClient: QueryClient, teamId: number, sen
   };
   void queryClient.invalidateQueries(laterDays);
   if (sent.length === 0) return;
-  if (sent.some((s) => isLaterDay(s.lineup))) void queryClient.invalidateQueries({ queryKey: lineupKeys.state(teamId) });
+  if (sent.some((s) => isLaterDay(s.lineup) || !s.verified)) void queryClient.invalidateQueries({ queryKey: lineupKeys.state(teamId) });
   void queryClient.invalidateQueries({ queryKey: lineupKeys.actions(teamId) });
   void queryClient.invalidateQueries({ queryKey: matchupKeys.live(teamId) });
   void queryClient.invalidateQueries({ queryKey: matchupKeys.week(teamId) });
   // What the Home desk says of this team (a move that needed making) is out of date too.
   void queryClient.invalidateQueries({ queryKey: overviewKeys.all() });
-  // ESPN's reads can trail its writes, these re-reads included: the same again a few seconds on
-  // (`catchUp`), and twice, with today's board, while a write isn't confirmed. An unconfirmed later
-  // day is already among the later days; a confirmed board stays as the write returned it.
-  const unconfirmed = sent.some((s) => !s.verified);
-  const todayUnconfirmed = sent.some((s) => !s.verified && !isLaterDay(s.lineup));
-  catchUp(
-    queryClient,
-    teamId,
-    [
-      laterDays,
-      ...(todayUnconfirmed ? [{ queryKey: lineupKeys.state(teamId), exact: true }] : []),
-      { queryKey: lineupKeys.actions(teamId) },
-      { queryKey: matchupKeys.live(teamId) },
-      { queryKey: matchupKeys.week(teamId) },
-    ],
-    unconfirmed ? catchUpDelays.unconfirmed : catchUpDelays.after
-  );
 }
 
 /** A day the tray sends: its index in the week, and its name for what the send says. */

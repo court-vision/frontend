@@ -46,6 +46,7 @@ export function NewDraftScreen({ model }: { model: LobbyModel }) {
 
   const league = useTeamLeagueQuery(team?.id ?? null);
   const reading = team != null && league.isPending;
+  const unread = team != null && league.isLoadingError;
   const order = league.data?.draft_settings.pick_order?.length ?? 0;
   const seats = team ? order : size;
   const mine = seat != null && seat <= seats ? seat : null;
@@ -80,14 +81,15 @@ export function NewDraftScreen({ model }: { model: LobbyModel }) {
         {model.demo ? null : <Ask title="League" value={team?.name ?? "No league"} onPress={() => setAsked("team")} />}
         {model.demo ? null : <Ask title="Other seats" value={KINDS.find((k) => k.kind === kind)!.title} onPress={() => setAsked("kind")} />}
         {team ? null : <Ask title="Teams" value={String(size)} onPress={() => setAsked("size")} />}
-        <Ask title="Rounds" value={reading ? "…" : String(Math.min(long, most))} onPress={() => setAsked("rounds")} />
+        <Ask title="Rounds" value={reading || unread ? "…" : String(Math.min(long, most))} onPress={() => setAsked("rounds")} />
         {team ? null : <Pick title="Scoring"><Segments value={format} onChange={setFormat} of={[["points", "Points"], ["categories", "Categories"]]} /></Pick>}
         {kind === "mock" ? <Pick title="Your clock"><Segments value={String(seconds)} onChange={(v) => setSeconds(Number(v))} of={CLOCKS.map((s) => [String(s), s ? `${s}s` : "Off"] as const)} /></Pick> : null}
-        {team && !reading && !order ? <T size={13} ink="text2" style={{ padding: 16, lineHeight: 19 }}>This league has no draft order yet. Start the draft now and say your seat once ESPN has set it.</T> : null}
+        {unread ? <T size={13} ink="text2" style={{ padding: 16, lineHeight: 19 }}>This league’s draft order could not be read, so there are no seats to pick from yet.</T> : null}
+        {team && !reading && !unread && !order ? <T size={13} ink="text2" style={{ padding: 16, lineHeight: 19 }}>This league has no draft order yet. Start the draft now and say your seat once ESPN has set it.</T> : null}
         {model.leftOut ? <T size={13} ink="text2" style={{ paddingHorizontal: 16, paddingTop: 14, lineHeight: 19 }}>{model.leftOut}</T> : null}
       </ScrollView>
       <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(bottom, 14) }}>
-        <MainButton wide busy={busy || reading || needs || model.creating} onPress={() => void begin()}>{needs ? "Tap your seat first" : kind === "mock" ? "Start drafting" : "Open the draft"}</MainButton>
+        <MainButton wide busy={busy || reading || needs || model.creating || (unread && league.isFetching)} onPress={() => void (unread ? league.refetch() : begin())}>{unread ? "Read the league again" : needs ? "Tap your seat first" : kind === "mock" ? "Start drafting" : "Open the draft"}</MainButton>
       </View>
       <Choose title="League" open={asked === "team"} onClose={() => setAsked(null)} of={teams} value={team?.id ?? NO_TEAM} onPick={(id) => { setTeamId(id); setSeat(null); setRounds(null); }} />
       <Choose title="Other seats" open={asked === "kind"} onClose={() => setAsked(null)} of={kinds.map((k) => ({ key: k.kind, title: k.title, say: k.say }))} value={kind} onPick={setKind} />

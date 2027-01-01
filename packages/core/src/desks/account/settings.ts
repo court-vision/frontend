@@ -50,13 +50,13 @@ import type { CvTerminal } from "@cv/core/types/cv";
 import type { NotificationPreference, NotificationTeamPreference, NotificationTeamPreferenceRequest, PushDevice, PushState } from "@cv/core/types/notifications";
 import type { TeamResponseData } from "@cv/core/types/team";
 
-/** A query as the desk's parts read it. */
+/** A query as the desk's parts read it. Asked again while it is being read, it is read once. */
 export function loaded<T>(q: UseQueryResult<T | null>): Loaded<NonNullable<T>> {
   return {
     data: (q.data as NonNullable<T> | null | undefined) ?? null,
     loading: q.isLoading,
     error: q.error ? userMessage(q.error) : null,
-    refetch: () => void q.refetch(),
+    refetch: () => void q.refetch({ cancelRefetch: false }),
   };
 }
 
@@ -102,7 +102,7 @@ function useLiveDime(): Loaded<DimeState> {
       data: access && data ? { teams: data.teams, acting: data.acting ?? null, features: data.features ?? null } : null,
       loading: usageLoading || (access && isLoading),
       error,
-      refetch: () => void refetch(),
+      refetch: () => void refetch({ cancelRefetch: false }),
     }),
     [access, data, usageLoading, isLoading, error, refetch]
   );
@@ -122,10 +122,12 @@ export function liveSaves({ getToken, userId, queryClient, saveTeam, clearTeam, 
   const keys = { prefs: notificationKeys.preferences(), teams: notificationKeys.teamPreferences(), dime: aiKeys.checkins(userId) };
   /**
    * The server's answer, on screen. A read still on its way began before it: dropped, so it can't land over it. An answer that
-   * comes after whoever asked has signed out is kept from the next person here.
+   * comes after whoever asked has signed out is kept from the next person here. Where the screen's copy changed since `asked`,
+   * nobody can say which of the two is newer, so it is read once more.
    */
-  const show = async (queryKey: readonly unknown[], data: unknown) => {
+  const show = async (queryKey: readonly unknown[], data: unknown, asked = Infinity) => {
     if ((await getToken()) == null) return;
+    if ((queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0) >= asked) return void queryClient.invalidateQueries({ queryKey, exact: true });
     await queryClient.cancelQueries({ queryKey, exact: true });
     queryClient.setQueryData(queryKey, data);
   };
@@ -139,13 +141,14 @@ export function liveSaves({ getToken, userId, queryClient, saveTeam, clearTeam, 
   };
   /** A team as it is stored now. The screen takes what was read too. */
   const readTeam = async (teamId: number): Promise<TeamSettings> => {
+    const asked = Date.now();
     const [base, teams, dime] = await Promise.all([
       getPreferences({ getToken }),
       getTeamPreferences({ getToken }, []),
       // An account with CV AI has read it before, since nothing can be picked until it has
       queryClient.getQueryData(keys.dime) ? listCheckins({ getToken }) : null,
     ]);
-    await Promise.all([show(keys.prefs, base), show(keys.teams, teams), dime && show(keys.dime, dime)]);
+    await Promise.all([show(keys.prefs, base, asked), show(keys.teams, teams, asked), dime && show(keys.dime, dime, asked)]);
     return { teamId, base, override: teams.find((p) => p.team_id === teamId), pilot: dime?.teams.find((t) => t.team_id === teamId) ?? null };
   };
   /** A save that failed may be stored all the same, whole or in part (its answer was lost), so what is stored is read again. */
