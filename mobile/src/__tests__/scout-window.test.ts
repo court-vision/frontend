@@ -83,6 +83,14 @@ describe("what a number did over a window", () => {
     expect(movedOver(daily, { from: "2026-10-30", to: "2026-12-31" })).toEqual({ by: 15, since: "2026-12-01" });
   });
 
+  test("a board he isn't on is not a missing one", () => {
+    const boards = (...of: [string, number | null][]) => of.map(([day, value]) => ({ day, value }));
+    const week = { from: "2026-12-25", to: "2026-12-31" };
+    expect(movedOver(boards(["2026-12-24", 20], ["2026-12-30", 10]), week)).toEqual({ by: -10, since: null });
+    expect(movedOver(boards(["2026-12-24", 20], ["2026-12-30", 10], ["2026-12-31", null]), week)).toBeNull();
+    expect(movedOver(boards(["2026-12-23", 20], ["2026-12-24", null], ["2026-12-26", 15], ["2026-12-31", 10]), week)).toEqual({ by: -5, since: "2026-12-26" });
+  });
+
   test("nothing in it, or a single day, is no change, and one that came to nothing is a plain 0", () => {
     expect(movedOver([], { from: "2026-12-25", to: "2026-12-31" })).toBeNull();
     expect(movedOver(stored(["2026-12-24", 5]), { from: "2026-12-25", to: "2026-12-31" })).toBeNull();
@@ -105,8 +113,8 @@ describe("what the page says of a window", () => {
   });
 
   test("a day he wasn't ranked on is left out of his ranks", () => {
-    const rank = { history: [{ as_of: "2026-12-30", points: 4, espn_points: null }, { as_of: "2026-12-31", points: null, espn_points: 9 }, { as_of: TODAY, points: 2, espn_points: 7 }] } as unknown as Parameters<typeof ranksOf>[0];
-    expect(ranksOf(rank, "points")).toEqual([{ day: "2026-12-30", value: 4 }, { day: TODAY, value: 2 }]);
+    const rank = { board_days: ["2026-12-30", "2026-12-31", TODAY], espn_days: ["2026-12-31", TODAY], history: [{ as_of: "2026-12-30", points: 4, espn_points: null }, { as_of: "2026-12-31", points: null, espn_points: 9 }, { as_of: TODAY, points: 2, espn_points: 7 }] } as unknown as Parameters<typeof ranksOf>[0];
+    expect(ranksOf(rank, "points")).toEqual([{ day: "2026-12-30", value: 4 }, { day: "2026-12-31", value: null }, { day: TODAY, value: 2 }]);
     expect(ranksOf(rank, "espn_points").map((d) => d.value)).toEqual([9, 7]);
     expect(ranksOf(null, "points")).toEqual([]);
   });

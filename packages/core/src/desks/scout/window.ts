@@ -64,20 +64,22 @@ export function windowWords(span: Span, first: string, today: string): { title: 
 /** A number that is stored once a day. */
 export interface DayValue {
   day: string;
-  value: number;
+  /** Null where it was stored that day without him, as a board is that he isn't on. */
+  value: number | null;
 }
 
 /**
  * What such a number did over a span: from the last one before its first day to the last one in it, so seven days through today
  * are counted from seven days ago. Some days are missing: one up to `slack` days off will do. `since` is the day it was counted
- * from where what is stored doesn't reach back to the span's start. `days` is oldest first.
+ * from where what is stored of him doesn't reach back to the span's start. Without him at its end there is no change to tell.
+ * `days` is oldest first.
  */
 export function movedOver(days: readonly DayValue[], { from, to }: { from: string; to: string }, slack = 7): { by: number; since: string | null } | null {
   const before = days.findLast((d) => d.day < from);
-  const reaches = before != null && daysBetween(before.day, from) <= slack;
-  const base = reaches ? before : days.find((d) => d.day >= from);
+  const reaches = before?.value != null && daysBetween(before.day, from) <= slack;
+  const base = reaches ? before : days.find((d) => d.day >= from && d.value != null);
   const end = days.findLast((d) => d.day <= to);
-  if (!base || !end || end.day <= base.day || daysBetween(end.day, to) > slack) return null;
+  if (base?.value == null || end?.value == null || end.day <= base.day || daysBetween(end.day, to) > slack) return null;
   // No "-0"
   return { by: Math.round((end.value - base.value) * 10) / 10 || 0, since: reaches ? null : base.day };
 }

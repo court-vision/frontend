@@ -6,7 +6,7 @@ import { spotOf } from "@cv/core/desks/scout/people";
 import type { PrintedName } from "@cv/core/lib/names";
 import { Bust, T } from "~/ui/bits";
 import { Name } from "~/ui/name";
-import { alpha, useGrounds, useTheme, type Ground } from "~/ui/theme";
+import { alpha, mix, useGrounds, useTheme, type Ground } from "~/ui/theme";
 import { Slot } from "~/screens/week/Table";
 
 /** Its measures are for a phone this wide, as Week's are; on another they go with the width. */
@@ -23,29 +23,45 @@ export const WIDE = { cells: [22, 31, 31, 27, 27, 27, 27, 27], shots: 39, value:
 export const NARROW = { cells: [21, 22, 21, 20, 15, 15, 16, 16], shots: 38, value: 41, heads: ["MIN", "PTS", "REB", "AST", "ST", "BK", "3P", "TO"] };
 export type Columns = typeof WIDE;
 const EDGE = 10;
+/** Turned around, a value is read from the left: the numbers after it stand this much nearer, and that much from the names. */
+const NEAR = 6;
+/** A bar's length for each point of the lead, and the most there is room for. */
+export const [POINT, MOST] = [5, 150];
+
+/** Green while a game is on, gray once it is over: what is drawn behind the numbers. */
+export function useStrong() {
+  const { c, dark } = useTheme();
+  return { live: mix(c.live, c.bg, dark ? 0.42 : 0.34), done: mix(c.text, c.bg, dark ? 0.2 : 0.14) };
+}
+
+/** What a row leaves free at its two ends: before who it is of, and after his numbers. */
+const ends = (before: number, k: number, right?: boolean) => (right ? { paddingLeft: EDGE * k, paddingRight: before } : { paddingLeft: before, paddingRight: EDGE * k });
 
 const SAID = ["minutes", "points", "rebounds", "assists", "steals", "blocks", "threes", "turnovers"];
 /** A row's numbers as a screen reader says them. */
 export const rowSay = (r: Row, unit = "fantasy points"): string => [r.value && `${r.value} ${unit}`, ...r.cells.map((v, i) => v && `${v} ${SAID[i]}`), r.fg && `field goals ${r.fg}`, r.ft && `free throws ${r.ft}`].filter(Boolean).join(", ");
 
-/** The names of a table's columns, with what the table is of before them. `part` where they open a part of the page. */
-export function Heads({ children, of = NARROW, value = "FPTS", part }: { children: string; of?: Columns; value?: string; part?: boolean }) {
+/**
+ * The names of a table's columns, with what the table is of before them. `part` where they open a part of the page, and
+ * `right` in a table of who stands on the right, as Week has the other side: all of it turned around, and on its ground.
+ */
+export function Heads({ children, of = NARROW, value = "FPTS", part, right }: { children: string; of?: Columns; value?: string; part?: boolean; right?: boolean }) {
   const [k, t] = [useScale(), useType()];
   const { c } = useTheme();
-  const { page } = useGrounds();
-  const head = (say: string, width: number, key?: string) => <T key={key} size={9.5 * t} face="semi" lines={1} grows={1} style={{ width: width * k, textAlign: "right", color: page.ink2 }}>{say}</T>;
+  const { page, theirs } = useGrounds();
+  const ground = right ? theirs : page;
+  const head = (say: string, width: number, left?: boolean) => <T key={say} size={9.5 * t} face="semi" lines={1} grows={1} style={{ width: width * k, textAlign: left ? "left" : "right", color: ground.ink2 }}>{say}</T>;
+  const title = <View key="title" accessible accessibilityRole="header" style={{ flex: 1, paddingLeft: right ? NEAR * k : 0 }}><T size={11.5} face={part ? "semi" : "medium"} lines={1} grows={1.1} fits={0.8} style={{ textAlign: right ? "right" : "left", color: part ? ground.ink : ground.ink2 }}>{children}</T></View>;
+  const heads = [...of.heads.map((h, i) => head(h, of.cells[i]!)), head("FG/FT", of.shots)];
   return (
-    <View style={{ height: HEADS, flexDirection: "row", alignItems: "center", paddingLeft: 12, paddingRight: EDGE * k, borderBottomWidth: 1, borderColor: page.line, backgroundColor: part ? c.surface2 : page.bg }}>
-      <View accessible accessibilityRole="header" style={{ flex: 1 }}><T size={11.5} face={part ? "semi" : "medium"} lines={1} grows={1.1} fits={0.8} style={{ color: part ? page.ink : page.ink2 }}>{children}</T></View>
-      {of.heads.map((h, i) => head(h, of.cells[i]!, h))}
-      {head("FG/FT", of.shots)}
-      {head(value, of.value)}
+    <View style={{ height: HEADS, flexDirection: "row", alignItems: "center", ...ends(12, k, right), borderBottomWidth: 1, borderColor: ground.line, backgroundColor: part ? c.surface2 : ground.bg }}>
+      {right ? [head(value, of.value - NEAR, true), ...heads, title] : [title, ...heads, head(value, of.value)]}
     </View>
   );
 }
 
 /** A row's numbers, each under its name. */
-export function Cells({ row, of = NARROW, ground, total, quiet, small }: { row: Row; of?: Columns; ground: Ground; total?: boolean; quiet?: boolean; small?: boolean }) {
+export function Cells({ row, of = NARROW, ground, total, quiet, small, right }: { row: Row; of?: Columns; ground: Ground; total?: boolean; quiet?: boolean; small?: boolean; right?: boolean }) {
   const [k, t] = [useScale(), useType()];
   const size = (small ? 11.5 : 13) * t;
   const cell = (say: string, width: number, i: number) => (
@@ -53,11 +69,13 @@ export function Cells({ row, of = NARROW, ground, total, quiet, small }: { row: 
   );
   const shot = (say: string, dim: boolean) => <T size={12 * t} face="monoMed" lines={1} grows={1} style={{ width: of.shots * k, textAlign: "right", letterSpacing: -0.8, color: dim || quiet ? ground.ink2 : ground.ink }}>{say}</T>;
   const most = row.value.length > 4 ? 14 : row.value.length > 3 ? 15.5 : 17;
+  const value = <T size={most * t} face="monoSemi" lines={1} grows={1} fits={0.8} style={{ width: (right ? of.value - NEAR : of.value) * k, textAlign: right ? "left" : "right", letterSpacing: -1, color: quiet ? ground.ink2 : ground.ink }}>{row.value}</T>;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center" }}>
+    <View style={{ flexDirection: "row", alignItems: "center", marginRight: right ? NEAR * k : 0 }}>
+      {right ? value : null}
       {row.cells.map((v, i) => cell(v, of.cells[i]!, i))}
       <View>{shot(row.fg, false)}{row.ft ? shot(row.ft, true) : null}</View>
-      <T size={most * t} face="monoSemi" lines={1} grows={1} fits={0.8} style={{ width: of.value * k, textAlign: "right", letterSpacing: -1, color: quiet ? ground.ink2 : ground.ink }}>{row.value}</T>
+      {right ? null : value}
     </View>
   );
 }
@@ -110,37 +128,41 @@ interface PersonProps {
   away?: boolean;
   /** In place of numbers. */
   aside?: string;
+  /** In a table that is turned around (`Heads`). */
+  right?: boolean;
   onPress: () => void;
 }
 
 /** A player in a table: his face and name, how he stands under it, and his numbers. All of it opens him. */
-export function Person({ id, name, as, spot, under, row, yours, onCourt, away, aside, onPress }: PersonProps) {
+export function Person({ id, name, as, spot, under, row, yours, onCourt, away, aside, right, onPress }: PersonProps) {
   const { c } = useTheme();
-  const { page } = useGrounds();
+  const { page, theirs } = useGrounds();
+  const ground = right ? theirs : page;
+  const way = right ? "row-reverse" : "row";
   const k = useScale();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[name, spot, yours && "yours", onCourt ? "on the court" : [under.word, under.say].filter(Boolean).join(" "), row && rowSay(row), aside].filter(Boolean).join(", ")}
       onPress={onPress}
-      style={({ pressed }) => ({ height: ROW, flexDirection: "row", alignItems: "center", paddingLeft: 7, paddingRight: EDGE * k, borderBottomWidth: 1, borderColor: page.line, backgroundColor: pressed ? alpha(c.text, 0.08) : undefined })}
+      style={({ pressed }) => ({ height: ROW, flexDirection: way, alignItems: "center", ...ends(7, k, right), borderBottomWidth: 1, borderColor: ground.line, backgroundColor: pressed ? alpha(c.text, 0.08) : undefined })}
     >
       <Slot soft={away}>{spot || "–"}</Slot>
-      <View style={{ width: 33 * k, height: ROW - 1, justifyContent: "flex-end", marginLeft: 3 }}>
+      <View style={{ width: 33 * k, height: ROW - 1, justifyContent: "flex-end", [right ? "marginRight" : "marginLeft"]: 3 }}>
         <Bust id={id} name={name} width={33 * k} height={ROW - 4} faded={away} />
-        {onCourt ? <View style={{ position: "absolute", bottom: 1, right: -1, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: page.bg, backgroundColor: page.live }} /> : null}
+        {onCourt ? <View style={{ position: "absolute", bottom: 1, [right ? "left" : "right"]: -1, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: ground.bg, backgroundColor: ground.live }} /> : null}
       </View>
-      <View style={{ flex: 1, paddingLeft: 4, gap: 1 }}>
-        <Name of={as ?? name} size={13.5} face="semi" grows={1.05} fits={0.76} style={{ letterSpacing: -0.3, color: away ? page.ink2 : page.ink }} />
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 5, height: 14 }}>
+      <View style={{ flex: 1, [right ? "paddingRight" : "paddingLeft"]: 4, gap: 1 }}>
+        <Name of={as ?? name} size={13.5} face="semi" grows={1.05} fits={0.76} right={right} style={{ letterSpacing: -0.3, color: away ? ground.ink2 : ground.ink }} />
+        <View style={{ flexDirection: way, alignItems: "center", gap: 5, height: 14 }}>
           {yours ? <You /> : null}
-          <T size={11} lines={1} grows={1.05} fits={0.76} style={{ flexShrink: 1, color: page.ink2 }}>
+          <T size={11} lines={1} grows={1.05} fits={0.76} style={{ flexShrink: 1, color: ground.ink2 }}>
             {under.word ? <T size={11} face="semi" grows={1.05} ink={under.tone ?? "text2"}>{under.word}{under.say ? " " : ""}</T> : null}
             {under.say ?? ""}
           </T>
         </View>
       </View>
-      {row ? <Cells row={row} ground={page} quiet={away} /> : aside ? <T size={12} ink="text2" lines={1}>{aside}</T> : null}
+      {row ? <Cells row={row} ground={ground} quiet={away} right={right} /> : aside ? <T size={12} ink="text2" lines={1}>{aside}</T> : null}
     </Pressable>
   );
 }
@@ -148,17 +170,18 @@ export function Person({ id, name, as, spot, under, row, yours, onCourt, away, a
 /** The spot of a player as a slot's chip has it. */
 export const spot = (position: string | null | undefined) => spotOf(position);
 
-/** What a table comes to: white, as a total is in Week. */
-export function Total({ title, say, row }: { title: string; say: string; row: Row }) {
-  const { you } = useGrounds();
+/** What a table comes to, in the color of its handle where it has one: white, as a total is in Week. */
+export function Total({ title, say, row, right }: { title: string; say: string; row: Row; right?: boolean }) {
+  const { you, them } = useGrounds();
+  const ground = right ? them : you;
   const k = useScale();
   return (
-    <View accessible accessibilityLabel={`${title}, ${say}, ${rowSay(row)}`} style={{ height: SUM, flexDirection: "row", alignItems: "center", paddingLeft: 12, paddingRight: EDGE * k, backgroundColor: you.bg }}>
-      <View style={{ flex: 1 }}>
-        <T size={14} face="semi" lines={1} grows={1.05} style={{ color: you.ink }}>{title}</T>
-        <T size={11} lines={1} grows={1.05} style={{ color: you.ink2 }}>{say}</T>
+    <View accessible accessibilityLabel={`${title}, ${say}, ${rowSay(row)}`} style={{ height: SUM, flexDirection: right ? "row-reverse" : "row", alignItems: "center", ...ends(12, k, right), backgroundColor: ground.bg }}>
+      <View style={{ flex: 1, alignItems: right ? "flex-end" : "flex-start" }}>
+        <T size={14} face="semi" lines={1} grows={1.05} style={{ color: ground.ink }}>{title}</T>
+        <T size={11} lines={1} grows={1.05} style={{ color: ground.ink2 }}>{say}</T>
       </View>
-      <Cells row={row} ground={you} total small />
+      <Cells row={row} ground={ground} total small right={right} />
     </View>
   );
 }

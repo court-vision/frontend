@@ -146,9 +146,9 @@ export function useOpenGame(row: GameRow, today: string): OpenGame {
   }, [read, row, today, tz, begun, people, known, leaders.data]);
 }
 
-/** The baskets of a game, followed while it is on. */
+/** The baskets of a game that has begun, followed while it is on. */
 export function useBaskets({ game, names }: Pick<OpenGame, "game" | "names">, today: string): { baskets: Basket[] | null; failed: boolean } {
-  const plays = useGamePlaysQuery(game.date, game.id ?? "", { enabled: true, tonight: game.date === today });
+  const plays = useGamePlaysQuery(game.date, game.id ?? "", { enabled: game.state !== "scheduled", tonight: game.date === today });
   const baskets = useMemo(() => (plays.data ? basketsOf(plays.data.plays, game.away, names) : null), [plays.data, game.away, names]);
   return { baskets, failed: plays.isError && !plays.data };
 }

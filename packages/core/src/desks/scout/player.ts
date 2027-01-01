@@ -103,9 +103,11 @@ export const TO_PLAY: Row = { cells: CELLS.map(() => "–"), fg: "–", ft: "", 
 /** Why a window has no numbers: "No games in the last 7 days." */
 export const noneIn = (name: string): string => `No games ${name === "Today" ? "today" : name.startsWith("Last") ? `in the ${name.toLowerCase()}` : /\d/.test(name) ? "in these days" : `in ${name}`}.`;
 
-/** His rank on every day that it was stored, ours or ESPN's. */
+/** His rank on every day that ranks were stored, ours or ESPN's. */
 export function ranksOf(rank: LivePlayerRankData | null | undefined, of: "points" | "espn_points"): DayValue[] {
-  return (rank?.history ?? []).flatMap(({ as_of: day, [of]: value }) => (value == null ? [] : [{ day, value }]));
+  if (!rank) return [];
+  const his = new Map(rank.history.map(({ as_of: day, [of]: value }) => [day, value]));
+  return (of === "points" ? rank.board_days : rank.espn_days).map((day) => ({ day, value: his.get(day) ?? null }));
 }
 
 /** How many of the league's players he beats at each stat, of a hundred. */
