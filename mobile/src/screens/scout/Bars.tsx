@@ -29,8 +29,8 @@ export function Bars({ of, least }: { of: readonly GameBar[]; least: number }) {
   const { width } = useWindowDimensions();
   const { zero, bars } = useMemo(() => placeBars(of, { width, top: NAMES, bottom: HIGH, text: TEXT, least, snap: PixelRatio.roundToNearestPixel }), [of, width, least]);
   const [many, small] = [of.length > SMALL, of.length > NAMED];
-  // A number wider than its bar stands over its neighbors too
-  const over = (i: number) => (many ? Math.min(...[-2, -1, 0, 1, 2].flatMap((n) => (bars[i + n] && Math.abs(n) * bars[i]!.wide < 14 ? [bars[i + n]!.say] : []))) : bars[i]!.say);
+  // A number wider than its bar stands over its neighbors too; one below zero is under its own
+  const over = (i: number) => (many && (of[i]!.at ?? 0) >= 0 ? Math.min(...[-2, -1, 0, 1, 2].flatMap((n) => (bars[i + n] && Math.abs(n) * bars[i]!.wide < 14 ? [bars[i + n]!.say] : []))) : bars[i]!.say);
   const down = of.some((b) => (b.at ?? 0) < 0);
   const thin = width / of.length < NARROW ? StyleSheet.hairlineWidth : 1;
   const [soon, behind] = [mix(c.text, c.bg, dark ? 0.36 : 0.24), mix(c.text3, c.bg, dark ? 0.75 : 0.6)];
@@ -62,7 +62,7 @@ export function Bars({ of, least }: { of: readonly GameBar[]; least: number }) {
             {says ? (
               <View pointerEvents="none" style={{ position: "absolute", left: many ? -20 : 0, right: many ? -20 : 0, top: 0, height: HIGH }}>
                 <T size={small && !many ? 9.5 : 11} face={b.on ? "semi" : "medium"} lines={1} grows={1} fits={0.75} style={{ position: "absolute", top: small && !many ? 5 : 4, left: 0, right: 0, textAlign: "center", color: b.on ? page.ink : page.ink2 }}>{small && !many ? b.label.replace("@", "") : b.label}</T>
-                <T size={11} face="monoMed" lines={1} grows={1} style={{ position: "absolute", top: over(i), left: 0, right: 0, height: TEXT, textAlign: "center", letterSpacing: -0.5, color: b.on ? page.ink : page.ink2 }}>{b.say}</T>
+                <T size={11} face="monoMed" lines={1} grows={1} fits={0.75} style={{ position: "absolute", top: over(i), left: 0, right: 0, height: TEXT, textAlign: "center", letterSpacing: -0.5, color: b.on ? page.ink : page.ink2 }}>{b.say}</T>
               </View>
             ) : null}
           </Pressable>

@@ -60,8 +60,9 @@ export function Trimmer({ first, today, span, ticks, months, onSpan }: TrimmerPr
   const [from, to] = [useSharedValue(span.start), useSharedValue(span.end)];
   const sent = useRef(span);
   const send = useLatestCallback((next: Span, glide: boolean) => {
-    if (next.start !== sent.current.start) from.value = glide ? withTiming(next.start, GLIDE) : next.start;
-    if (next.end !== sent.current.end) to.value = glide ? withTiming(next.end, GLIDE) : next.end;
+    // Under a finger the other grip is put in its place too, should it still be on its way from a month
+    if (!glide || next.start !== sent.current.start) from.value = glide ? withTiming(next.start, GLIDE) : next.start;
+    if (!glide || next.end !== sent.current.end) to.value = glide ? withTiming(next.end, GLIDE) : next.end;
     sent.current = next;
   });
   // For a span that didn't come from here
