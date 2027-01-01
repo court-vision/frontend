@@ -220,7 +220,7 @@ export function barText(bar: StatBar, side: "you" | "opp", { figures }: Pick<Spo
 }
 
 /** What a stat is called beside its bar: as the league does, or as the sport writes it ("IP" for outs). */
-export const barLabel = (bar: StatBar, { figures }: Pick<Sport, "figures">): string => figures?.[bar.key]?.label ?? bar.label;
+export const barLabel = (bar: Pick<StatBar, "key" | "label">, { figures }: Pick<Sport, "figures">): string => figures?.[bar.key]?.label ?? bar.label;
 
 /** Your share of a stat's bar, 0 to 1. Where lower is better, the share of the other side's count; half where a side has none. */
 export function barShare({ you, opp, lowerIsBetter, without }: StatBar): number {

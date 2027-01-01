@@ -942,6 +942,17 @@ button.headCell:hover {
   white-space: nowrap;
 }
 
+/* The days go on beside it, so it has to fit over the spots */
+.groupLabel[data-kind] {
+  justify-content: center;
+  padding: 0;
+}
+
+.groupLabel[data-kind] > span {
+  font-size: 9px;
+  letter-spacing: 0;
+}
+
 .groupFill {
   grid-column: 2 / -1;
 }

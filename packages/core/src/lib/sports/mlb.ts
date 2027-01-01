@@ -74,6 +74,7 @@ function scored({ key, label, higherIsBetter }: MatchupCategory): StatColumn {
     key,
     label: figure?.label ?? label,
     width: rate ? 42 : 36,
+    share: rate ? 1.25 : 1,
     get: (line) => {
       const value = of(line);
       return value == null ? "—" : text(value);
@@ -84,7 +85,7 @@ function scored({ key, label, higherIsBetter }: MatchupCategory): StatColumn {
 }
 
 const counted = (key: string, label: string): StatColumn => ({ key, label, width: 36, get: (line) => count(countsOf(line)(key)) });
-const AT_BAT: StatColumn = { key: "h_ab", label: "H-AB", width: 48, get: (line) => hitting(countsOf(line)) };
+const AT_BAT: StatColumn = { key: "h_ab", label: "H-AB", width: 60, share: 1.75, get: (line) => hitting(countsOf(line)) };
 const INNINGS: StatColumn = { key: "ip", label: "IP", width: 40, get: (line) => innings(countsOf(line)("outs")) };
 
 /** What a pitcher got out of the game: "W", "SV"; for several games or pitchers, "2-1". */

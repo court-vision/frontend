@@ -4,7 +4,7 @@
  */
 import { marginText, pts, signed } from "@cv/core/desks/week/format";
 import type { BoxScore, StatColumn } from "@cv/core/lib/sports";
-import type { DayTotal, GridCell, MatchupCategory, StatBar, StatLine, WeekGrid } from "@cv/core/types/week-desk";
+import type { DayTotal, GridCell, MatchupCategory, Race, StatBar, StatLine, WeekGrid } from "@cv/core/types/week-desk";
 
 /** The categories each side has, and those level. */
 export interface CategoryScore {
@@ -15,11 +15,16 @@ export interface CategoryScore {
   unprojected?: number;
 }
 
-/** The week so far, or null in a points league. Before anything is scored no category is anybody's, which isn't a tie. */
-export function scoreNow({ categories, now }: Pick<WeekGrid, "categories" | "now">): CategoryScore | null {
+/**
+ * The week so far, or null in a points league. Before anything is scored no category is anybody's, which isn't a tie.
+ * Nor is one that a side has no number in, an ERA before the first out: the `race` says which.
+ */
+export function scoreNow({ categories, now }: Pick<WeekGrid, "categories" | "now">, race?: Pick<Race, "columns"> | null): CategoryScore | null {
   if (!categories) return null;
   const [you, opp] = [Math.round(now.you), Math.round(now.opp)];
-  return { you, opp, tied: you + opp > 0 ? Math.max(0, categories.length - you - opp) : 0 };
+  const standing = Object.values(race?.columns.find((c) => c.kind === "now")?.cells ?? {});
+  const without = standing.filter((c) => c.you == null || c.opp == null).length;
+  return { you, opp, tied: you + opp > 0 ? Math.max(0, categories.length - you - opp - without) : 0 };
 }
 
 /** Where the week ends, with every game still to play as projected. */
@@ -29,11 +34,11 @@ export function scoreAtEnd({ categories, finish }: Pick<WeekGrid, "categories" |
   return { you, opp, tied, unprojected: Math.max(0, (categories?.length ?? 0) - you - opp - tied) };
 }
 
-/** A day's, from the bars of its stats. */
+/** A day's, from the bars of its stats. A tie takes a number on both sides. */
 export function scoreOf(bars: readonly StatBar[]): CategoryScore {
   const won = (side: StatBar["leader"]) => bars.filter((b) => !b.headline && b.leader === side).length;
   const [you, opp] = [won("you"), won("opp")];
-  return { you, opp, tied: bars.filter((b) => !b.headline).length - you - opp };
+  return { you, opp, tied: bars.filter((b) => !b.headline && !b.without).length - you - opp };
 }
 
 /** "categories", with those level and those nobody can project: "categories · 1 tied · 1 not projected". */

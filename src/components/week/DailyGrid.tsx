@@ -95,8 +95,12 @@ const NO_PROTECTED: ReadonlySet<number> = new Set();
 const STAT_CELL = 34;
 const WORDS_WIDTH = 340;
 const inWords = (columns: readonly StatColumn[]) => columns.some((c) => c.words);
+/** How many cells they take. */
+const cellsOf = (columns: readonly StatColumn[], byStats: boolean) => columns.reduce((n, c) => n + (c.share ?? 1), byStats ? 0 : 1);
 const statTracks = (columns: readonly StatColumn[], byStats: boolean) =>
-  inWords(columns) ? `minmax(0, 1fr)${byStats ? "" : ` ${STAT_CELL}px`}` : `repeat(${columns.length + (byStats ? 0 : 1)}, minmax(0, 1fr))`;
+  inWords(columns)
+    ? `minmax(0, 1fr)${byStats ? "" : ` ${STAT_CELL}px`}`
+    : [...columns.map((c) => c.share ?? 1), ...(byStats ? [] : [1])].map((share) => `minmax(0, ${share}fr)`).join(" ");
 /** The most categories the foot has room for, where it needs a column for each of both kinds of player. */
 const FOOT_MOST = 12;
 /** From this many on they stand closer, so that a week with eleven fits a 1440 screen. */
@@ -115,8 +119,8 @@ function dayBox({ box, kinds, kindOf }: Sport, categories: Grid["categories"]): 
   if (!kinds) return { of: () => grid, foot: grid, width: (inWords(grid) ? WORDS_WIDTH + STAT_CELL : STAT_CELL * (grid.length + 1)) + 16 };
   const columns = new Map(kinds.map((kind) => [kind, kind.columns(categories)]));
   const scored = [...columns.values()].flat().filter((c) => c.category);
-  const foot = scored.length <= FOOT_MOST ? scored : [];
-  const most = Math.max(...[...columns.values()].map((c) => c.length + (categories ? 0 : 1)));
+  const foot = scored.length <= FOOT_MOST ? scored.map((c) => ({ ...c, share: 1 })) : [];
+  const most = Math.max(...[...columns.values()].map((c) => cellsOf(c, !!categories)));
   // The bench takes both kinds: its lines are in words
   const of = (def: SlotRowDef) => {
     const kind = def.group === "active" ? kindOf(def.slot) : null;
@@ -259,7 +263,7 @@ export function DailyGrid({
       <Fragment key={def.key}>
         {turns ? (
           <div className={s.groupRow} role="presentation">
-            <div className={s.groupLabel}>
+            <div className={s.groupLabel} data-kind>
               <span className={dk.label} style={{ color: "var(--text-2)" }}>{kind.label}</span>
             </div>
             {days.map((d, i) => (

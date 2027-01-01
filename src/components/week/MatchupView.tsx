@@ -705,7 +705,7 @@ function Bar({ bar }: { bar: StatBar }) {
         {barText(bar, "opp", sport)}
       </span>
       <span className={s.muBarEdge} data-leader={bar.leader ?? "even"}>
-        {bar.leader === "you" ? "you" : bar.leader === "opp" ? "them" : "even"}
+        {bar.leader === "you" ? "you" : bar.leader === "opp" ? "them" : bar.without ? "—" : "even"}
       </span>
     </div>
   );

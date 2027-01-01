@@ -11,7 +11,7 @@ import type { Reread } from "@/components/desk/RefreshButton";
 import { TeamSwitch } from "@/components/desk/TeamSwitch";
 import { AutopilotMark } from "@/components/desk/AutopilotMark";
 import { useGameTime, useSport } from "@cv/core/desks/desk/useSport";
-import type { LineupMode, MatchupAdds, WeekDay, WeekGrid } from "@cv/core/types/week-desk";
+import type { LineupMode, MatchupAdds, Race, WeekDay, WeekGrid } from "@cv/core/types/week-desk";
 import type { Coverage, SportKey } from "@cv/core/lib/sports";
 import { formatRelativeTime } from "@cv/core/lib/relative-time";
 import { useDataUpdatedAt } from "@cv/core/hooks/useDataUpdatedAt";
@@ -94,6 +94,8 @@ export function Bar({ teams, teamId, onTeam, onAdd, notice, autopilot = false, w
 
 interface TapeProps {
   grid: WeekGrid;
+  /** The week so far, day by day. */
+  race: Race | null;
   /** Projected change from the staged lineup moves and drops. */
   stagedDelta: number;
   stagedCount: number;
@@ -253,13 +255,13 @@ function BackTick({ onBack }: { onBack: () => void }) {
 
 const movesWord = (n: number) => (n > 0 ? `${n} move${n === 1 ? "" : "s"}` : "");
 
-export function Tape({ grid, stagedDelta, stagedCount, dropCount = 0, previewDelta, tonight, today, edge, adds }: TapeProps) {
+export function Tape({ grid, race, stagedDelta, stagedCount, dropCount = 0, previewDelta, tonight, today, edge, adds }: TapeProps) {
   const { words } = useSport();
   const gameTime = useGameTime();
   const pending = [movesWord(stagedCount), dropCount > 0 ? `${dropCount} drop${dropCount === 1 ? "" : "s"}` : ""]
     .filter(Boolean)
     .join(" · ");
-  const score = scoreNow(grid);
+  const score = scoreNow(grid, race);
   const nowDiff = grid.now.you - grid.now.opp;
   // A phone shows the score now and where it's headed (and today's moves while there are any); the
   // rest of the tape folds under them.

@@ -1392,6 +1392,7 @@ export function WeekTerminal({
     ) : (
       <Tape
         grid={grid}
+        race={race}
         stagedDelta={answer?.gains.staged ?? 0}
         stagedCount={moveCount}
         dropCount={drops.length}

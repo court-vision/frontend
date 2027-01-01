@@ -50,6 +50,8 @@ export interface StatColumn {
   get: (line: StatLine) => string;
   /** It says the whole line in words, not one stat of it: read from the left, and nothing to total. */
   words?: boolean;
+  /** Its part of the room where the columns share it, 1 when left out: "0.4-2.3" takes more than a count does. */
+  share?: number;
   /**
    * The category a league may score by this column, and its number there; null with nothing to work it out from.
    * `text`: how the number is written, where it isn't as a count or a share.
