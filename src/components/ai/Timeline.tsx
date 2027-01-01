@@ -16,6 +16,7 @@ import { AREA_LABEL, eventsShown, KIND_LABEL } from "@cv/core/lib/ai-checkins";
 import { PANE_LABEL, type AiPaneView } from "@cv/core/lib/ai-desk";
 import {
   askClosedLine,
+  askWords,
   callResult,
   checkinTitle,
   dayLabel,
@@ -412,7 +413,7 @@ function AskItem({ ask }: { ask: AiAsk }) {
         <span className={dk.spacer} />
         <AskStateChip state={ask.state} />
       </div>
-      <span className={s.tlAsked}>{localizeProseClocks(ask.what, null, { tz })}</span>
+      <span className={s.tlAsked}>{askWords(ask, tz)}</span>
       <AskMove ask={ask} />
       <div className={s.tlAskFoot}>
         <span className={s.tlFaint}>{closed ?? ASK_SPEND}</span>

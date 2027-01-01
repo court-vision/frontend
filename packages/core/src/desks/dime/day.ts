@@ -1,5 +1,5 @@
 import { QUIET, reasonWords } from "@cv/core/lib/ai-checkins";
-import { ASK_STATE_LABEL, askClosedLine, askMoveLine, pausedLine, timelineRows } from "@cv/core/lib/ai-timeline";
+import { ASK_STATE_LABEL, askClosedLine, askMoveLine, askWords, pausedLine, timelineRows } from "@cv/core/lib/ai-timeline";
 import { addDays } from "@cv/core/lib/calendar-day";
 import { localizeProseClocks } from "@cv/core/lib/local-time";
 import { bareClock } from "@cv/core/desks/dime/chats";
@@ -92,7 +92,7 @@ export function dayRows(d: AiTimeline, { now, chips = NONE, tz }: { now: number;
         const move = askMoveLine(r.ask);
         const says = move ? (move.lets ? "Its move waits for your OK in the chat" : "Dime sends its move then") : "You asked for this";
         // One that names a move opens the chat it was asked in, where the move is and whether Dime may send it
-        return [{ ...later, key: `a${r.ask.ask_id}`, at: r.at, kind: waiting ? "ask" : "quiet", title: localizeProseClocks(r.ask.what, null, { tz }), sub: waiting ? says : (askClosedLine(r.ask) ?? ASK_STATE_LABEL[r.ask.state]), chat: move ? r.ask.asked_in : r.ask.conversation_id, askId: waiting ? r.ask.ask_id : null }];
+        return [{ ...later, key: `a${r.ask.ask_id}`, at: r.at, kind: waiting ? "ask" : "quiet", title: askWords(r.ask, tz), sub: waiting ? says : (askClosedLine(r.ask) ?? ASK_STATE_LABEL[r.ask.state]), chat: move ? r.ask.asked_in : r.ask.conversation_id, askId: waiting ? r.ask.ask_id : null }];
       }
       case "upcoming":
         return [{ ...later, key: `s${r.slot.kind}${r.slot.due_at}`, at: r.at, kind: "later", title: LOOK[r.slot.kind], sub: slot[r.slot.kind] ?? null }];

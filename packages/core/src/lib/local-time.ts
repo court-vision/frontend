@@ -326,11 +326,20 @@ function proseClock(hhmm: string, day: string, tz: string): string | null {
 // The same clock again without its zone ("... so be at the desk at 4:30"): with AM/PM anywhere, and without it
 // only after a word that a time follows, so that a score, odds or what a quarter has left is never one
 const PROSE_BARE_RE =
-  /\b(?:(\d{1,2})(?::([0-5]\d))?\s?([AaPp])\.?[Mm]\b\.?|((?:at|by|before|until|till|after|around|from|past)\s)(\d{1,2}):([0-5]\d))(?![:\d%]|\s?[AaPp]\.?[Mm]\b|\s(?:left|remaining|to (?:go|play)|in the)\b|\s\(?(?:[A-Z][SD]?T|UTC|GMT|Eastern|Central|Mountain|Pacific|your|local)\b)/g;
+  /\b(?:(\d{1,2})(?::([0-5]\d))?\s?([AaPp])(?:[Mm]\b|\.[Mm]\b\.?)|((?:[Aa]t|[Bb]y|[Bb]efore|[Uu]ntil|[Tt]ill|[Aa]fter|[Aa]round|[Ff]rom|[Pp]ast)\s)(\d{1,2}):([0-5]\d))(?![:\d%]|\s?[AaPp]\.?[Mm]\b|\.?\s(?:left|remaining|to (?:go|play)|(?:in|of) (?:the|Q\d|\d?OT|overtime)|on the clock)\b|\.?\s\(?(?:[A-Z]{1,4}T|UTC|Eastern|Central|Mountain|Pacific|your|local)\b)/g;
+
+// Both, for one pass over what Dime wrote: a clock that moved is never read again
+const PROSE_CLOCK_RE = new RegExp(`${PROSE_ET_RE.source}|${PROSE_BARE_RE.source}`, "g");
 
 // A moved clock with the reader's own beside it ("4:30 PM ET (3:30 CT)"), which now say the same
 const PROSE_ECHO_RE =
   /\b((\d{1,2}:[0-5]\d) ([AP])M (\S+)) \((\d{1,2})(?::([0-5]\d))?(?:\s?([AaPp])\.?[Mm]\.?)?(?:\s([A-Za-z][A-Za-z ]*))?\)/g;
+
+/** Whether `name`, as Dime wrote it, is the reader's zone: "CT", "CST" and "Central time" for CT, "your time"; not "CET". */
+function readersZone(name: string, zone: string): boolean {
+  if (name === zone || /^(your|local)\b/i.test(name)) return true;
+  return /^[ECMP][SD]?T$/.test(zone) && /^(?:[ECMP][SD]?T|Eastern|Central|Mountain|Pacific)(?: time)?$/i.test(name) && name[0]!.toUpperCase() === zone[0];
+}
 
 /**
  * Dime's answer with each Eastern clock it names ("tips at 7:30 PM ET") moved
@@ -349,37 +358,33 @@ export function localizeProseClocks(text: string, date?: string | null, opts: { 
   if (!text) return text;
   const tz = opts.tz ?? viewerZone();
   const day = readDate(date) ? date! : getTodayDate();
-  // Each clock that moved, by how it reads again: "4:30P", and "4:30" while only one half of the day has it
+  // Each Eastern clock as the reader's (null: it stays as written), by how it reads again: "4:30P", and "4:30",
+  // which is null too where the text has it in both halves of the day
   const moved = new Map<string, string | null>();
-  const out = text.replace(PROSE_ET_RE, (match, h12?: string, m12?: string, ap?: string, h24?: string, m24?: string) => {
-    let hour: number;
-    let minute: number;
-    if (h12 !== undefined) {
-      hour = Number(h12);
-      if (hour < 1 || hour > 12) return match;
-      hour = (hour % 12) + (ap!.toLowerCase() === "p" ? 12 : 0);
-      minute = Number(m12 ?? 0);
-    } else {
-      hour = Number(h24);
-      minute = Number(m24);
-    }
-    const mm = String(minute).padStart(2, "0");
+  for (const [, h12, m12, ap, h24, m24] of text.matchAll(PROSE_ET_RE)) {
+    if (h12 !== undefined && (Number(h12) < 1 || Number(h12) > 12)) continue;
+    const hour = h12 !== undefined ? (Number(h12) % 12) + (ap!.toLowerCase() === "p" ? 12 : 0) : Number(h24);
+    const mm = m12 ?? m24 ?? "00";
     const here = proseClock(`${String(hour).padStart(2, "0")}:${mm}`, day, tz);
-    if (here == null) return match;
     const bare = `${hour % 12 || 12}:${mm}`;
     moved.set(`${bare}${hour < 12 ? "A" : "P"}`, here);
     moved.set(bare, moved.has(bare) && moved.get(bare) !== here ? null : here);
-    return here;
-  });
-  if (!moved.size) return out;
-  return out
-    .replace(PROSE_BARE_RE, (match, h?: string, m?: string, ap?: string, word?: string, hBare?: string, mBare?: string) => {
-      const here = moved.get(h !== undefined ? `${Number(h)}:${m ?? "00"}${ap!.toUpperCase()}` : `${Number(hBare)}:${mBare}`);
-      return here ? `${word ?? ""}${here}` : match;
+  }
+  if (!moved.size) return text;
+  const again = (h: number, m: string | undefined, half = "") => moved.get(`${h}:${m ?? "00"}${half.toUpperCase()}`);
+  return text
+    .replace(PROSE_CLOCK_RE, (match: string, ...found: (string | undefined)[]) => {
+      const [h12, m12, ap, h24, m24, h, m, apBare, word, hBare, mBare] = found;
+      if (h12) return again(Number(h12), m12, ap) ?? match;
+      if (h24) return again(Number(h24) % 12 || 12, m24, Number(h24) < 12 ? "A" : "P") ?? match;
+      const here = h ? again(Number(h), m, apBare) : again(Number(hBare), mBare);
+      if (!here) return match;
+      // The last dot of "p.m." ends the sentence too, where one ends there
+      const ends = match.endsWith(".") && /^(?:\s*$|\s+[A-Z])/.test(text.slice(Number(found[11]) + match.length));
+      return `${word ?? ""}${here}${ends ? "." : ""}`;
     })
     .replace(PROSE_ECHO_RE, (match, moment: string, at: string, half: string, zone: string, h: string, m?: string, ap?: string, name?: string) => {
       const same = `${Number(h)}:${m ?? "00"}` === at && (!ap || ap.toUpperCase() === half);
-      const theirs = !name || name.startsWith(zone[0]!) || /^(your|local)\b/i.test(name);
-      return same && theirs ? moment : match;
+      return same && (!name || readersZone(name, zone)) ? moment : match;
     });
 }

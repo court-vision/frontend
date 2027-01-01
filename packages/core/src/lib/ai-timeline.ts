@@ -10,6 +10,7 @@ import { anyAtAi, pauseLine } from "@cv/core/lib/ai-autonomy";
 import { KIND_LABEL, QUIET, reasonWords, STATE_LABEL } from "@cv/core/lib/ai-checkins";
 import { windowOf, windowResult, type Tone } from "@cv/core/lib/dime";
 import { addDays } from "@cv/core/lib/calendar-day";
+import { ET_ZONE, localDate, localizeProseClocks } from "@cv/core/lib/local-time";
 import type {
   AiAsk,
   AiAutopilotTeam,
@@ -133,6 +134,11 @@ export function askClosedLine(a: Pick<AiAsk, "state" | "reason">): string | null
   if (a.state === "cancelled") return "Cancelled";
   const why = reasonWords(a.reason);
   return why ? `${ASK_STATE_LABEL[a.state]}: ${why}` : ASK_STATE_LABEL[a.state];
+}
+
+/** What was asked, its Eastern clocks moved to the reader's zone as it stands on the day the ask runs. */
+export function askWords(a: Pick<AiAsk, "what" | "due_at">, tz?: string): string {
+  return localizeProseClocks(a.what, localDate(Date.parse(a.due_at), ET_ZONE), { tz });
 }
 
 /**

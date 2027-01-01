@@ -5,7 +5,7 @@ import { ACCOUNT_DESK, AI_DESK, DRAFT_DESK, HOME_DESK, SCOUT_DESK, WEEK_DESK } f
 import { APP_PATH, ASK_SPEND, LET_DIME_SEND, TAKE_BACK } from "@cv/core/desks/dime/say";
 import { aiMessage, useAiAsksQuery, useApproveAiAsk, useCancelAiAsk } from "@cv/core/hooks/useAi";
 import { actionLine } from "@cv/core/lib/ai-autonomy";
-import { ASK_STATE_LABEL, askClosedLine, askMoveLine } from "@cv/core/lib/ai-timeline";
+import { ASK_STATE_LABEL, askClosedLine, askMoveLine, askWords } from "@cv/core/lib/ai-timeline";
 import { localDateTime, localizeProseClocks } from "@cv/core/lib/local-time";
 import { toast } from "@cv/core/platform/toast";
 import type { AiAskBlock, AiDecisionBlock, AiPlace } from "@cv/core/types/ai";
@@ -78,7 +78,7 @@ export function AskRow({ ask, sign, onOpen }: { ask: AiAskBlock; sign: Sign; onO
         <T size={13} face="medium" ink="text2" grows={1.2} style={{ flex: 1 }}>{localDateTime(Date.parse(now.due_at))}</T>
         <T size={12.5} face="medium" ink="text2" grows={1.15}>{ASK_STATE_LABEL[now.state]}</T>
       </View>
-      <T size={15} face="semi" grows={1.2}>{localizeProseClocks(now.what)}</T>
+      <T size={15} face="semi" grows={1.2}>{askWords(now)}</T>
       {now.move ? (
         <View style={{ gap: 8, paddingVertical: 4 }}>
           <View style={{ gap: 2 }}>

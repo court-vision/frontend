@@ -4,6 +4,7 @@ import {
   askMoveLine,
   askSoon,
   askTone,
+  askWords,
   callResult,
   checkinTitle,
   dayLabel,
@@ -131,6 +132,14 @@ describe("the move an ask names", () => {
 });
 
 describe("the user's asks", () => {
+  test("name their time in the reader's zone as it stands on the day they run", () => {
+    const at = (due_at: string, tz: string) => askWords(ask({ what: "At 8:30 PM ET see if he plays", due_at }), tz);
+    expect(at("2026-11-21T01:30:00Z", "America/Chicago")).toBe("At 7:30 PM CT see if he plays");
+    // Phoenix is two hours behind Eastern in winter and three in summer, whatever day it is read on
+    expect(at("2026-12-16T01:30:00Z", "America/Phoenix")).toBe("At 6:30 PM MST see if he plays");
+    expect(at("2026-04-02T00:30:00Z", "America/Phoenix")).toBe("At 5:30 PM MST see if he plays");
+  });
+
   test("sit at their time, after a check-in that ran then and before a slot due then", () => {
     const at = "2026-11-20T23:45:00Z";
     const rows = timelineRows(

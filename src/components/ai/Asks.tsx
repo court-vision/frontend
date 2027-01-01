@@ -6,8 +6,8 @@ import { toast } from "sonner";
 import { ASK_SPEND, LET_DIME_SEND, TAKE_BACK } from "@cv/core/desks/dime/say";
 import { aiMessage, useAiAsksQuery, useApproveAiAsk, useCancelAiAsk } from "@cv/core/hooks/useAi";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
-import { ASK_STATE_LABEL, askClosedLine, askMoveLine, askTone } from "@cv/core/lib/ai-timeline";
-import { localDateTime, localizeProseClocks } from "@cv/core/lib/local-time";
+import { ASK_STATE_LABEL, askClosedLine, askMoveLine, askTone, askWords } from "@cv/core/lib/ai-timeline";
+import { localDateTime } from "@cv/core/lib/local-time";
 import type { AiAsk, AiAskBlock as AskBlockData, AiAskState } from "@cv/core/types/ai";
 import dk from "@/components/desk/desk.module.css";
 import s from "./ai.module.css";
@@ -116,7 +116,7 @@ export function AskBlock({ ask, onOpen }: { ask: AskBlockData; onOpen?: (convers
         <span className={dk.spacer} />
         <AskStateChip state={shown.state} />
       </div>
-      <div className={s.askWhat}>{localizeProseClocks(shown.what, null, { tz })}</div>
+      <div className={s.askWhat}>{askWords(shown, tz)}</div>
       <AskMove ask={shown} />
       {closed || shown.state === "pending" || shown.conversation_id != null ? (
         <div className={s.askFoot}>
@@ -147,7 +147,7 @@ export function ScheduledStrip({ teamId, onOpen }: { teamId: number | null; onOp
       <ul className={s.scheduledList}>
         {asks.map((a) => {
           const closed = askClosedLine(a);
-          const what = localizeProseClocks(a.what, null, { tz });
+          const what = askWords(a, tz);
           return (
             <li key={a.ask_id}>
               <div className={s.scheduledRow} data-state={a.state}>

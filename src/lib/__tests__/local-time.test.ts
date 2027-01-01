@@ -251,9 +251,33 @@ describe("localizeProseClocks", () => {
     expect(localizeProseClocks("at 4:30 PM ET (3:30 PM Central), 4:30 PM ET (3:30 your time)", "2027-01-01", { tz: CHI })).toBe(
       "at 3:30 PM CT, 3:30 PM CT"
     );
+    expect(localizeProseClocks("at 7 PM ET (5 MST), 7 PM ET (5:00 pm Mountain time)", "2027-01-01", { tz: PHX })).toBe("at 5:00 PM MST, 5:00 PM MST");
     // Eastern readers, and a clock that couldn't move, keep both as written
     expect(localizeProseClocks("at 4:30 PM ET, so be there at 4:30", "2027-01-01", { tz: ET_ZONE })).toBe("at 4:30 PM ET, so be there at 4:30");
     expect(localizeProseClocks("at 1 AM ET, so by 1:00", "2026-11-05", { tz: LA })).toBe("at 1 AM ET, so by 1:00");
+  });
+
+  test("at the start of a sentence or its end", () => {
+    const moves = (rest: string) => localizeProseClocks(`Tips at 4:30 PM ET. ${rest}`, "2027-01-01", { tz: CHI });
+    expect(moves("At 4:30 you send it. By 4:30, no later")).toBe("Tips at 3:30 PM CT. At 3:30 PM CT you send it. By 3:30 PM CT, no later");
+    expect(moves("Be there by 4:30 PM. Then send it, by 4:30.")).toBe("Tips at 3:30 PM CT. Be there by 3:30 PM CT. Then send it, by 3:30 PM CT.");
+    expect(moves("Be there by 4:30 p.m. Then send it at 4:30 p.m.")).toBe("Tips at 3:30 PM CT. Be there by 3:30 PM CT. Then send it at 3:30 PM CT.");
+  });
+
+  test("a clock that moved is not read again, whatever its new zone is called", () => {
+    // 4:30 PM ET is 12:30 PM in Anchorage, and 12:30 PM ET is in the text too
+    expect(localizeProseClocks("Game one tips at 12:30 PM ET, game two at 4:30 PM ET", "2027-01-01", { tz: "America/Anchorage" })).toBe(
+      "Game one tips at 8:30 AM AKT, game two at 12:30 PM AKT"
+    );
+    for (const tz of [CHI, LA, PHX, "America/Denver", "America/Anchorage", "America/Adak", "Pacific/Honolulu", "America/Halifax", PARIS, TOKYO]) {
+      for (let a = 0; a < 24; a++) {
+        for (let b = 0; b < 24; b++) {
+          const et = (h: number) => `${h % 12 || 12}:30 ${h < 12 ? "AM" : "PM"} ET`;
+          const one = (h: number) => localizeProseClocks(`tips at ${et(h)}`, "2027-01-01", { tz });
+          expect(localizeProseClocks(`tips at ${et(a)}, tips at ${et(b)}`, "2027-01-01", { tz })).toBe(`${one(a)}, ${one(b)}`);
+        }
+      }
+    }
   });
 
   test("but not another clock, one of another zone, or a number that only looks like it", () => {
@@ -261,15 +285,21 @@ describe("localizeProseClocks", () => {
     for (const rest of [
       "Be there at 5:30, or 4:30 AM",
       "That is at 4:30 PM PT, and by 4:30 Pacific",
+      "That is 4:30 p.m. CT for you",
       "He left at 4:30 left in the third, a 4:30 ratio, from 4:30:10",
       "They tied it at 4:30 in the fourth",
+      "He checked in at 4:30 in Q4, sat at 4:30 of the fourth quarter, scored at 4:30 in OT, with 4:30 on the clock",
+      "Return at 4:30 p.m. PT, or by 4:30 CET",
       "See it (4:30 your time)",
       "(3:45 CT) and 3:30 PM CT (4:30 CT)",
+      "It is 3:30 PM CT (3:30 CET)",
     ]) {
       expect(moves(rest)).toBe(`Tips at 3:30 PM CT. ${rest}`);
     }
     // Morning and evening both named: a 7:00 alone could be either
     expect(localizeProseClocks("7 AM ET and 7 PM ET, back at 7:00", "2027-01-01", { tz: CHI })).toBe("6:00 AM CT and 6:00 PM CT, back at 7:00");
+    // Also where only one of them moves (1 AM ET is the evening before in Los Angeles)
+    expect(localizeProseClocks("1 AM ET and 1 PM ET, back at 1:00", "2027-01-01", { tz: LA })).toBe("1 AM ET and 10:00 AM PT, back at 1:00");
   });
 
   test("leaves bare clocks, scores and other numbers alone", () => {

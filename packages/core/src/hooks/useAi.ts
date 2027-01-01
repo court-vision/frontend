@@ -323,16 +323,18 @@ export function useAiAsksQuery(teamId: number | null, enabled: boolean) {
   });
 }
 
-/** Whatever shows an ask, read again: the team's asks, the timeline, and the chats (an ask's block reads as it stands). */
+/**
+ * Whatever shows an ask, read again: the team's asks, the timeline, and the chats (an ask's block reads as it stands).
+ * A first read of the asks or the timeline still on its way may hold the ask as it was, and would be kept: it is dropped.
+ */
 function useAsksAgain() {
   const { userId } = useDeskAuth();
   const queryClient = useQueryClient();
-  return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: [...aiKeys.user(userId), "asks"] }),
-      queryClient.invalidateQueries({ queryKey: aiKeys.timelines(userId) }),
-      queryClient.invalidateQueries({ queryKey: [...aiKeys.user(userId), "conversation"] }),
-    ]);
+  return async () => {
+    const shown = [[...aiKeys.user(userId), "asks"], aiKeys.timelines(userId)];
+    await Promise.all(shown.map((queryKey) => queryClient.cancelQueries({ queryKey })));
+    await Promise.all([...shown, [...aiKeys.user(userId), "conversation"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  };
 }
 
 /** Cancel an ask that hasn't run. */
@@ -342,6 +344,7 @@ export function useCancelAiAsk() {
   return useMutation({
     mutationFn: (askId: number) => cancelAsk({ getToken, path: { ask_id: askId } }),
     onSettled: again,
+    meta: { toast: false },
   });
 }
 
@@ -352,6 +355,7 @@ export function useApproveAiAsk() {
   return useMutation({
     mutationFn: ({ askId, approved }: { askId: number; approved: boolean }) => approveAsk({ getToken, path: { ask_id: askId }, body: { approved } }),
     onSettled: again,
+    meta: { toast: false },
   });
 }
 
