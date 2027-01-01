@@ -19,7 +19,7 @@ const useType = () => Math.min(1, useScale());
 export const [HEADS, ROW, SUM, THIN] = [22, 41, 38, 27];
 
 /** The columns of a table: beside a face there is less room than beside a date. */
-export const WIDE = { cells: [22, 31, 31, 27, 27, 27, 27, 27], shots: 35, value: 42, heads: ["MIN", "PTS", "REB", "AST", "STL", "BLK", "3P", "TO"] };
+export const WIDE = { cells: [22, 31, 31, 27, 27, 27, 27, 27], shots: 39, value: 42, heads: ["MIN", "PTS", "REB", "AST", "STL", "BLK", "3P", "TO"] };
 export const NARROW = { cells: [21, 22, 21, 20, 15, 15, 16, 16], shots: 38, value: 41, heads: ["MIN", "PTS", "REB", "AST", "ST", "BK", "3P", "TO"] };
 export type Columns = typeof WIDE;
 const EDGE = 10;
@@ -28,14 +28,15 @@ const SAID = ["minutes", "points", "rebounds", "assists", "steals", "blocks", "t
 /** A row's numbers as a screen reader says them. */
 export const rowSay = (r: Row, unit = "fantasy points"): string => [r.value && `${r.value} ${unit}`, ...r.cells.map((v, i) => v && `${v} ${SAID[i]}`), r.fg && `field goals ${r.fg}`, r.ft && `free throws ${r.ft}`].filter(Boolean).join(", ");
 
-/** The names of a table's columns, with what the table is of before them. */
-export function Heads({ children, of = NARROW, value = "FPTS" }: { children: string; of?: Columns; value?: string }) {
+/** The names of a table's columns, with what the table is of before them. `part` where they open a part of the page. */
+export function Heads({ children, of = NARROW, value = "FPTS", part }: { children: string; of?: Columns; value?: string; part?: boolean }) {
   const [k, t] = [useScale(), useType()];
+  const { c } = useTheme();
   const { page } = useGrounds();
   const head = (say: string, width: number, key?: string) => <T key={key} size={9.5 * t} face="semi" lines={1} grows={1} style={{ width: width * k, textAlign: "right", color: page.ink2 }}>{say}</T>;
   return (
-    <View style={{ height: HEADS, flexDirection: "row", alignItems: "center", paddingLeft: 12, paddingRight: EDGE * k, borderBottomWidth: 1, borderColor: page.line, backgroundColor: page.bg }}>
-      <View accessible accessibilityRole="header" style={{ flex: 1 }}><T size={11.5} face="medium" lines={1} grows={1.1} fits={0.8} style={{ color: page.ink2 }}>{children}</T></View>
+    <View style={{ height: HEADS, flexDirection: "row", alignItems: "center", paddingLeft: 12, paddingRight: EDGE * k, borderBottomWidth: 1, borderColor: page.line, backgroundColor: part ? c.surface2 : page.bg }}>
+      <View accessible accessibilityRole="header" style={{ flex: 1 }}><T size={11.5} face={part ? "semi" : "medium"} lines={1} grows={1.1} fits={0.8} style={{ color: part ? page.ink : page.ink2 }}>{children}</T></View>
       {of.heads.map((h, i) => head(h, of.cells[i]!, h))}
       {head("FG/FT", of.shots)}
       {head(value, of.value)}
@@ -55,7 +56,7 @@ export function Cells({ row, of = NARROW, ground, total, quiet, small }: { row: 
   return (
     <View style={{ flexDirection: "row", alignItems: "center" }}>
       {row.cells.map((v, i) => cell(v, of.cells[i]!, i))}
-      <View>{shot(row.fg, false)}{shot(row.ft, true)}</View>
+      <View>{shot(row.fg, false)}{row.ft ? shot(row.ft, true) : null}</View>
       <T size={most * t} face="monoSemi" lines={1} grows={1} fits={0.8} style={{ width: of.value * k, textAlign: "right", letterSpacing: -1, color: quiet ? ground.ink2 : ground.ink }}>{row.value}</T>
     </View>
   );
@@ -189,10 +190,14 @@ export function Switch<K extends string | number>({ of, value, onPick, high = 36
 
 export interface Fact {
   label: string;
+  /** Read out in its place, where it is only clear beside the number before it. */
+  says?: string;
   say: string;
   /** Beside it, smaller. */
   aside?: string | null;
   tone?: "up" | "down" | null;
+  /** What it changed by, beside it and in its color; `says` is read out. */
+  moved?: Change & { says: string };
 }
 
 /** A few numbers side by side, each under its name. */
@@ -201,11 +206,12 @@ export function Facts({ of, open }: { of: readonly Fact[]; open?: boolean }) {
   return (
     <View style={{ height: 46, flexDirection: "row", borderBottomWidth: open ? 0 : 1, borderColor: page.line }}>
       {of.map((f, i) => (
-        <View key={i} accessible accessibilityLabel={`${f.label}, ${f.say}${f.aside ? `, ${f.aside}` : ""}`} style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 2 }}>
+        <View key={i} accessible accessibilityLabel={`${f.says ?? f.label}, ${f.say}${f.aside ? `, ${f.aside}` : ""}${f.moved ? `, ${f.moved.says}` : ""}`} style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 2 }}>
           <T size={11} lines={1} grows={1.05} fits={0.8} style={{ color: page.ink2 }}>{f.label}</T>
           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 5 }}>
             <T size={15.5} face="monoSemi" lines={1} grows={1.05} ink={f.tone ?? "text"} style={{ letterSpacing: -0.7 }}>{f.say}</T>
             {f.aside ? <T size={11} face="medium" lines={1} grows={1.05} style={{ color: page.ink2 }}>{f.aside}</T> : null}
+            {f.moved ? <T size={12} face="monoMed" lines={1} grows={1.05} ink={f.moved.tone ?? "text2"} style={{ letterSpacing: -0.6 }}>{f.moved.say}</T> : null}
           </View>
         </View>
       ))}
@@ -213,12 +219,24 @@ export function Facts({ of, open }: { of: readonly Fact[]; open?: boolean }) {
   );
 }
 
+/** A dashed line between two rows of numbers. Drawn dash by dash: iOS has no dashed border on one side only. */
+export function Dashes() {
+  const { c } = useTheme();
+  const { width } = useWindowDimensions();
+  return (
+    <View style={{ height: 1, flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 12 }}>
+      {Array.from({ length: Math.floor((width - 24) / 9) }, (_, i) => <View key={i} style={{ width: 5, height: 1, backgroundColor: c.text3 }} />)}
+    </View>
+  );
+}
+
 /** The name of a part of the page, on a line of its own, with what is said at its other end. */
-export function Bar({ title, aside, style }: { title: string; aside?: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Bar({ title, aside, part, style }: { title: string; aside?: ReactNode; part?: boolean; style?: StyleProp<ViewStyle> }) {
+  const { c } = useTheme();
   const { page } = useGrounds();
   return (
-    <View style={[{ height: HEADS, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12, borderBottomWidth: 1, borderColor: page.line, backgroundColor: page.bg }, style]}>
-      <View accessible accessibilityRole="header"><T size={11.5} face="medium" lines={1} grows={1.1} style={{ color: page.ink2 }}>{title}</T></View>
+    <View style={[{ height: HEADS, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12, borderBottomWidth: 1, borderColor: page.line, backgroundColor: part ? c.surface2 : page.bg }, style]}>
+      <View accessible accessibilityRole="header"><T size={11.5} face={part ? "semi" : "medium"} lines={1} grows={1.1} style={{ color: part ? page.ink : page.ink2 }}>{title}</T></View>
       {typeof aside === "string" ? <T size={11.5} face="medium" lines={1} grows={1.1} style={{ color: page.ink2 }}>{aside}</T> : aside}
     </View>
   );

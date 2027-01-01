@@ -2,13 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { addedBoard, restBoard, tonightBoard } from "@cv/core/desks/scout/boards";
 import { basketsOf, boxOf, missing, toCome } from "@cv/core/desks/scout/game";
 import { hurtOf, namesOf, nth, peopleOf, signedOr, yoursOf, type SeasonPlayer } from "@cv/core/desks/scout/people";
-import { gamesOf, lookAt, quickOf, quickSpan, ticksOf } from "@cv/core/desks/scout/player";
+import { aboutOf, gamesOf, lookAt, ticksOf } from "@cv/core/desks/scout/player";
 import { averagedRow, changeRow, countedRow, totalRow, worthRow, type Averaged, type Counted } from "@cv/core/desks/scout/rows";
 import { daysOf, gameRow, gameRows, gameSay, gameSpan, mondayOf, nickOf, periodsOf, weeksOf, type GameRow } from "@cv/core/desks/scout/slate";
 import { leagueOf, placeOf, rankOf, recordOf } from "@cv/core/desks/scout/teams";
 import type { GameInfo, GamePlay } from "@cv/core/types/games";
 import type { NBATeamStatsData } from "@cv/core/types/nba-team";
 import type { GameLog, PlayerStats } from "@cv/core/types/player";
+import type { PlayerProfileDetails } from "@cv/core/types/scout";
 import type { TeamsOverviewData } from "@cv/core/types/team-overview";
 import { placeBars } from "../screens/scout/columns";
 
@@ -135,17 +136,16 @@ describe("a player's page", () => {
   const season = { avg_minutes: 30, avg_points: 23.7, avg_rebounds: 5, avg_assists: 4, avg_steals: 1, avg_blocks: 0, avg_turnovers: 3, avg_fg3m: 2, avg_fgm: 8, avg_fga: 16, avg_ftm: 2, avg_fta: 2, avg_fg_pct: 50, avg_ft_pct: 100, avg_fpts: 40 };
   const stats = { id: 1, name: "Victor Wembanyama", team: "SAS", games_played: 3, avg_stats: season, game_logs: logs, point_weights: { pts: 1, reb: 1, ast: 2, stl: 4, blk: 4, tov: -2 } } as unknown as PlayerStats;
   const opened = gamesOf(stats, TODAY)!;
-  const at = (key: 0 | 7 | 14 | 30, picked: string | null = null) => lookAt(stats, opened.logs, quickSpan(key, opened.first, TODAY), TODAY, picked);
+  const since = (from: string, picked: string | null = null) => lookAt(stats, opened.logs, { from, to: null }, TODAY, picked);
 
   test("a span is the average of its games, against the season's", () => {
-    expect(at(14)).toMatchObject({ title: "Last 14 days", head: "A game", count: "2 games", whole: false });
-    expect(at(14).row!.value).toBe("50.0");
-    expect(at(14).change!.value).toEqual({ say: "+10.0", tone: "up" });
-    expect(quickOf(at(14).span, opened.first, TODAY)).toBe(14);
+    expect(since("2026-12-18")).toMatchObject({ title: "Last 14 days", head: "A game", count: "2 games", whole: false });
+    expect(since("2026-12-18").row!.value).toBe("50.0");
+    expect(since("2026-12-18").change!.value).toEqual({ say: "+10.0", tone: "up" });
   });
 
   test("the whole season isn't held against itself", () => {
-    expect(at(0)).toMatchObject({ title: "This season", change: null, whole: true });
+    expect(since(opened.first)).toMatchObject({ title: "This season", change: null, whole: true });
   });
 
   test("a span between two days says them, one without a game says so", () => {
@@ -155,7 +155,7 @@ describe("a player's page", () => {
   });
 
   test("one game that is picked is shown as it was", () => {
-    const one = at(14, "2026-12-29");
+    const one = since("2026-12-18", "2026-12-29");
     expect(one).toMatchObject({ title: "@CHA", head: "Dec 29", count: "Won 115–93" });
     expect(one.row).toMatchObject({ fg: "8/16", value: "60" });
   });
@@ -169,6 +169,15 @@ describe("a player's page", () => {
     const worth = worthRow([logs[2]!], stats.point_weights)!;
     expect(worth.cells).toEqual(["", "31", "5", "8", "4", "0", "0", "−6"]);
     expect(worthRow([], stats.point_weights)).toBeNull();
+  });
+
+  test("who he is, without what the league doesn't tell", () => {
+    const wemby = { birthdate: "2004-01-04", height: "7-4", weight: 235, from_year: 2023, season_exp: 4, draft_year: 2023, draft_number: 1, country: "France", school: "Metropolitans 92" } as PlayerProfileDetails;
+    expect(aboutOf(wemby, TODAY)).toEqual(["22 years", "7′4″", "235 lb", "4th season", "1st pick, 2023", "France"]);
+    // The same season in its first month and his next one, whatever is stored
+    expect([aboutOf(wemby, "2026-10-20")[3], aboutOf(wemby, "2027-10-20")[3]]).toEqual(["4th season", "5th season"]);
+    expect(aboutOf({ ...wemby, birthdate: null, from_year: 2026, draft_year: null, draft_number: null, country: "USA", school: "Duke" }, TODAY)).toEqual(["7′4″", "235 lb", "Rookie", "Undrafted", "Duke"]);
+    expect(aboutOf(null, TODAY)).toEqual([]);
   });
 
   test("more turnovers are bad news, and a change too small to print is none", () => {
@@ -234,5 +243,16 @@ describe("the bars", () => {
   });
   test("few points aren't drawn as a tall bar", () => {
     expect(placeBars([bar(3)], box).bars[0]!.tall).toBe(8);
+  });
+  test("a line between two bars is as high as the lower one, and what is expected is a height too", () => {
+    const seams = (...of: Parameters<typeof bar>[]) => placeBars(of.map((b) => bar(...b)), box).bars.map((b) => [b.seamTop, b.seamTall]);
+    expect(seams([80], [40], [60])).toEqual([[110, 0], [70, 40], [70, 40]]);
+    expect(seams([80], [null, 60], [null, 60], [null])).toEqual([[110, 0], [50, 60], [50, 60], [110, 0]]);
+    // Tonight's, with fewer points so far than what is expected of it
+    expect(seams([80], [20, 60])[1]).toEqual([50, 60]);
+  });
+  test("a line between two lost margins is under the line of zero, and there is none where one goes up and the other down", () => {
+    const { zero, bars } = placeBars([bar(40), bar(-20), bar(-10), bar(20)], box);
+    expect(bars.map((b) => [b.seamTop, b.seamTall])).toEqual([[zero, 0], [zero, 0], [zero, bars[2]!.tall], [zero, 0]]);
   });
 });

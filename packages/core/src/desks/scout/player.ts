@@ -1,32 +1,13 @@
 /** The numbers of a player's page: the span of games it looks at, and what they come to against his season. */
-import { averageLine, lineFromAvg, sortLogs } from "@cv/core/lib/scout";
-import { dayAt, dayIndex, gameResult, gamesIn, rangeOf, spanDays, spanOf, startFor, type DateSpan, type Span } from "@cv/core/lib/scout-glance";
+import { seasonOf } from "@cv/core/lib/market";
+import { ageOn, averageLine, lineFromAvg, sortLogs } from "@cv/core/lib/scout";
+import { dayAt, dayIndex, gameResult, gamesIn, spanDays, spanOf, startFor, type DateSpan, type Span } from "@cv/core/lib/scout-glance";
 import type { GameLog, PercentileData, PlayerStats } from "@cv/core/types/player";
-import { averagedOf, averagedRow, changeRow, countedRow, worthRow, type Averaged, type Row } from "./rows";
+import type { LivePlayerRankData, PlayerProfileDetails } from "@cv/core/types/scout";
+import { nth } from "./people";
+import { CELLS, averagedOf, averagedRow, changeRow, countedRow, worthRow, type Averaged, type Row } from "./rows";
 import { shortDay } from "./slate";
-
-/** The spans to pick at a touch: how many days back, or the whole season. */
-export const SPANS = [
-  { key: 7, label: "7 days" },
-  { key: 14, label: "14 days" },
-  { key: 30, label: "30 days" },
-  { key: 0, label: "Season" },
-] as const;
-export type SpanKey = (typeof SPANS)[number]["key"];
-
-/** A quick span as dates. */
-export function quickSpan(key: SpanKey, first: string, today: string): DateSpan {
-  const last = spanDays(first, today) - 1;
-  return rangeOf({ start: key ? Math.max(0, last - key + 1) : 0, end: last }, first, today);
-}
-
-/** The quick span that a pair of handles stands on, if any. */
-export function quickOf(span: Span, first: string, today: string): SpanKey | null {
-  const last = spanDays(first, today) - 1;
-  if (span.end < last) return null;
-  if (span.start === 0) return 0;
-  return SPANS.find((s) => s.key && s.key === last - span.start + 1)?.key ?? null;
-}
+import { windowWords, type DayValue } from "./window";
 
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -41,7 +22,11 @@ export function gamesOf(stats: PlayerStats | null | undefined, today: string): {
 export interface Look {
   span: Span;
   games: GameLog[];
-  /** "Last 14 days", "Dec 3–20", "This season"; whom he played, of one game. */
+  /** The span: "Last 14 days", "December", "Dec 3–20", "This season". */
+  name: string;
+  /** The same beside a change: "In 14 days", "In December". */
+  over: string;
+  /** Its name too; whom he played, of one game. */
   title: string;
   /** What its line is of: "A game", or the day of the one that is picked. */
   head: string;
@@ -55,14 +40,10 @@ export interface Look {
   worth: ReturnType<typeof worthRow>;
 }
 
-/** "Dec 3–20", "Nov 28–Dec 5". */
-const fromTo = (a: string, b: string): string => (a === b ? shortDay(a) : `${shortDay(a)}–${a.slice(0, 7) === b.slice(0, 7) ? Number(b.slice(8)) : shortDay(b)}`);
-
 /** What a span of his games comes to. With one of them picked, what that game was. */
 export function lookAt(stats: PlayerStats, logs: readonly GameLog[], range: DateSpan, today: string, picked: string | null): Look {
   const first = logs[0]!.date;
   const span = spanOf(range, first, today);
-  const last = spanDays(first, today) - 1;
   const games = gamesIn(logs, span.start, span.end);
   const season = averagedOf(lineFromAvg(stats.avg_stats, stats.games_played));
   const one = picked ? games.find((g) => g.date === picked) : undefined;
@@ -70,12 +51,13 @@ export function lookAt(stats: PlayerStats, logs: readonly GameLog[], range: Date
   const now: Averaged | null = line && averagedOf(line);
   // The whole season against itself says nothing
   const change = now && (one || games.length < logs.length) ? changeRow(now, season) : null;
-  const quick = quickOf(span, first, today);
-  const title = one ? opponentOf(one) : quick === 0 ? "This season" : span.end >= last ? `Last ${many(last - span.start + 1, "day")}` : fromTo(dayAt(first, span.start), dayAt(first, span.end));
+  const { title: name, over } = windowWords(span, first, today);
   return {
     span,
     games,
-    title,
+    name,
+    over,
+    title: one ? opponentOf(one) : name,
     head: one ? shortDay(one.date) : "A game",
     whole: !one && games.length === logs.length,
     count: one ? (resultOf(one) ?? "1 game") : many(games.length, "game"),
@@ -92,6 +74,38 @@ export const opponentOf = (g: Pick<GameLog, "opponent" | "home">): string => (!g
 export function resultOf(g: GameLog): string | null {
   const r = gameResult(g);
   return r && `${r.won ? "Won" : "Lost"} ${r.us}–${r.them}`;
+}
+
+/**
+ * Who he is, in a few words each, what matters most first: "22 years", "7′4″", "235 lb", "4th season", "1st pick, 2023", "France".
+ * What the league doesn't tell is left out.
+ */
+export function aboutOf(p: PlayerProfileDetails | null | undefined, today: string): string[] {
+  if (!p) return [];
+  const age = ageOn(p.birthdate, today);
+  const tall = /^(\d+)-(\d+)$/.exec(p.height ?? "");
+  // Counted here: the years of experience that are stored go up with the calendar's year, in the middle of a season
+  const season = p.from_year && Number(seasonOf(today).slice(0, 4)) - p.from_year + 1;
+  const from = p.country && p.country !== "USA" ? p.country : p.school;
+  return [
+    age != null && `${age} years`,
+    tall && `${tall[1]}′${tall[2]}″`,
+    p.weight && `${p.weight} lb`,
+    season != null && (season > 1 ? `${nth(season)} season` : "Rookie"),
+    p.draft_year == null ? "Undrafted" : p.draft_number != null && `${nth(p.draft_number)} pick, ${p.draft_year}`,
+    from && from !== "-" && from,
+  ].filter((say): say is string => !!say);
+}
+
+/** A game that is still to be played, as a line of its own: every number has its place already. */
+export const TO_PLAY: Row = { cells: CELLS.map(() => "–"), fg: "–", ft: "", value: "–" };
+
+/** Why a window has no numbers: "No games in the last 7 days." */
+export const noneIn = (name: string): string => `No games ${name === "Today" ? "today" : name.startsWith("Last") ? `in the ${name.toLowerCase()}` : /\d/.test(name) ? "in these days" : `in ${name}`}.`;
+
+/** His rank on every day that it was stored, ours or ESPN's. */
+export function ranksOf(rank: LivePlayerRankData | null | undefined, of: "points" | "espn_points"): DayValue[] {
+  return (rank?.history ?? []).flatMap(({ as_of: day, [of]: value }) => (value == null ? [] : [{ day, value }]));
 }
 
 /** How many of the league's players he beats at each stat, of a hundred. */

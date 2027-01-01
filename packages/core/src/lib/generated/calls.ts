@@ -269,9 +269,9 @@ export const listDraftSessions = /* @__PURE__ */ caller("GET /v1/internal/drafts
  * draft, syncs the league and adds your team there (`sync/init`). `kind` says where the picks come
  * from. `live` follows the team's own ESPN draft and is linked to it at once — one active live room
  * per league, so a second is refused with the first's id. `mock` follows an ESPN mock lobby and links
- * to the first one it reconciles with. `manual` follows nothing. `my_slot` is the one thing the caller
- * must supply: `pick_order` holds ESPN team ids that nothing maps back to our teams, so the room asks
- * which seat is yours.
+ * to the first one it reconciles with. `manual` follows nothing. `my_slot` is never prefilled. A room
+ * that follows an ESPN draft can go without it: ESPN says which seat is yours when the Draft Tap
+ * connects. In any other room only the caller knows.
  */
 export const createDraftSession = /* @__PURE__ */ caller("POST /v1/internal/drafts");
 
@@ -456,15 +456,16 @@ export const getDraftRecap = /* @__PURE__ */ caller("GET /v1/internal/drafts/{se
 
 /**
  * Decodes the ESPN draft room's INIT snapshot and folds it into this session. On a session with no
- * picks yet it sets the pick order, slot, rounds and draft type from the room; then it records every
- * pick the room has made, at that pick's ESPN number, skipping the ones already recorded and reporting
- * (never overwriting) any that disagree. Idempotent by design: the room's tab posts this on every
- * connect, so a reconnect re-posts the whole snapshot and only the newly-made picks are inserted. A
- * `league_pending` room (a live room started without a team) links to the ESPN draft this INIT came
- * from and then adopts its league: the league's settings are synced and your team in it is added to
- * your account, as the add-team flow would, and the room takes the league's scoring and roster.
- * `league_adopted` reports it; when ESPN cannot be read `league_adoption_error` says why and the next
- * connect tries again.
+ * picks yet it sets the pick order, slot, rounds and draft type from the room; on one that has picks
+ * it fills in an empty slot, if its pick order is the same, and only reports the rest. Then it records
+ * every pick the room has made, at that pick's ESPN number, skipping the ones already recorded and
+ * reporting (never overwriting) any that disagree. Idempotent by design: the room's tab posts this on
+ * every connect, so a reconnect re-posts the whole snapshot and only the newly-made picks are
+ * inserted. A `league_pending` room (a live room started without a team) links to the ESPN draft this
+ * INIT came from and then adopts its league: the league's settings are synced and your team in it is
+ * added to your account, as the add-team flow would, and the room takes the league's scoring and
+ * roster. `league_adopted` reports it; when ESPN cannot be read `league_adoption_error` says why and
+ * the next connect tries again.
  */
 export const syncDraftInit = /* @__PURE__ */ caller("POST /v1/internal/drafts/{session_id}/sync/init");
 
@@ -1089,7 +1090,10 @@ export const getPlayerGames = /* @__PURE__ */ caller("GET /v1/players/{player_id
  */
 export const getPlayerNews = /* @__PURE__ */ caller("GET /v1/players/{player_id}/news");
 
-/** Get the current fantasy ownership percentage for a player. */
+/**
+ * Get the current fantasy ownership percentage for a player, its change over the last `days`, and
+ * every day's reading of this season.
+ */
 export const getPlayerOwnership = /* @__PURE__ */ caller("GET /v1/players/{player_id}/ownership");
 
 /** Get percentile ranks for a player's stats compared to all qualifying players. */
