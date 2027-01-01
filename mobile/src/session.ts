@@ -78,8 +78,11 @@ function openPage(challenge: string, door: AppDoor) {
   return door === "link" ? openAuthSessionAsync(page, APP_LINK, { preferUniversalLinks: true }) : openAuthSessionAsync(page, RETURN_ADDRESS);
 }
 
-/** Signs in on the website's page. False when its person closed the sheet. */
-export async function signIn(): Promise<boolean> {
+/**
+ * Signs in on the website's page. False when its person closed the sheet. Where nobody was signed in, `queryClient` starts
+ * empty: a save of the person before may have been answered since they signed out, and left their settings in it.
+ */
+export async function signIn(queryClient?: QueryClient): Promise<boolean> {
   const secret = secretOf(getRandomBytes(32));
   const challenge = urlSafe(await digestStringAsync(CryptoDigestAlgorithm.SHA256, secret, { encoding: CryptoEncoding.BASE64 }));
   let sheet = canSignInToMove() ? await openPage(challenge, "link").catch(() => null) : null;
@@ -96,6 +99,7 @@ export async function signIn(): Promise<boolean> {
     const kept: Kept = { key, userId: String(me.user_id), mayMove: me.may_move === true };
     await SecureStore.setItemAsync(KEPT_AS, JSON.stringify(kept), HOW);
     localStorage.removeItem(LEFT);
+    queryClient?.clear();
     setSession(kept);
     useKeyEnded.setState({ ended: false });
   } catch (error) {
