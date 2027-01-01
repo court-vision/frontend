@@ -12,8 +12,8 @@ import {
   chipState,
   dropChipOf,
   lineupChipOf,
-  liveMoves,
   sendOrder,
+  slotsOfChip,
   stageProblem,
   startOf,
   swapChipOf,
@@ -26,21 +26,20 @@ import {
 } from "@cv/core/lib/ai-proposals";
 import {
   applyHolds,
-  applyLineupMoves,
   cancelPickup,
   dismissProposal,
-  getLineup,
   getProposal,
+  sendLineups,
   startStreamLane,
   stopStreamLane,
   updateStreamLane,
 } from "@cv/core/lib/generated/calls";
 import { toApiError } from "@cv/core/lib/api-error";
-import { staleLineup } from "@cv/core/lib/lineup-editor";
-import { settleLineupWrites, writeLineupDay, type SentDay } from "@cv/core/desks/week/lineup-send";
+import { moveErrors, staleLineup } from "@cv/core/lib/lineup-editor";
+import { irLater, refusalOf, sendLineupDays, settleLineups, slotsOf } from "@cv/core/desks/week/lineup-send";
 import type { TrayDay } from "@cv/core/desks/week/tray";
 import type { AiConversation, AiProposalChip } from "@cv/core/types/ai";
-import type { LineupState } from "@cv/core/types/lineup-editor";
+import type { DaySent } from "@cv/core/types/lineup-editor";
 import { sendBlock, type SendBlock } from "@cv/core/lib/send-block";
 
 /** A chip's state written into the cached conversation, so its stored turn shows it at once. */
@@ -70,7 +69,7 @@ export interface ChipTray {
   blocked: SendBlock | null;
   /** The board is still being read: sending waits for it. */
   waiting: string | null;
-  sendingDay: number | null;
+  sendingDays: readonly number[];
   busy: boolean;
   stage: (chip: AiProposalChip) => void;
   unstage: (proposalId: number) => void;
@@ -96,9 +95,8 @@ export interface ChipTray {
  * Staging asks the server to check the chip again (`GET /ai/proposals/{id}`);
  * sending is the Week desk's own writes — the roster transaction for a move
  * today, pinned to the board as it stands, the scheduled pickup for a later
- * day, or the lineup write for a lineup chip (`writeLineupDay`, against its
- * day's board: today's as the tray holds it, a later day's read first, each
- * move from the slot that board has the player in) — with `proposal_id` on the
+ * day, or the lineup write for a lineup chip (`sendLineupDays`: the server moves
+ * each player from the slot ESPN has him in by then) — with `proposal_id` on the
  * request, so the server marks the chip sent. A refusal stays on the chip's
  * column for a retry; a stale board is read again.
  *
@@ -110,7 +108,7 @@ export function useChipTray(conversationId: number | null, owner: number | null 
   const queryClient = useQueryClient();
   const [staged, setStaged] = useState<StagedChip[]>([]);
   const [patches, setPatches] = useState<ReadonlyMap<number, ChipPatch>>(() => new Map());
-  const [sendingDay, setSendingDay] = useState<number | null>(null);
+  const [sending, setSending] = useState<readonly number[]>([]);
   // Chips expire with the clock: the columns are read against it when staging starts and every
   // minute after, so a chip that expires in the tray holds its column back as the thread shows it
   const [now, setNow] = useState(() => Date.now());
@@ -294,57 +292,39 @@ export function useChipTray(conversationId: number | null, owner: number | null 
       if (teamId == null) return;
       const fail = (proposalId: number, message: string) =>
         setStaged((s) => s.map((x) => (x.chip.proposal_id === proposalId ? { ...x, error: message } : x)));
-      // The lineup writes made, and the error that stopped the send: what the re-reads after it go by
-      const written: SentDay[] = [];
+      // How each lineup went, and the error that stopped the send: what the re-reads after it go by
+      const went: DaySent[] = [];
       let stopped: unknown;
       try {
         // Today's writes go one after another, each pinned to the board the one before handed back:
         // the mutation writes that board into the cache, but a ref only catches up on a render
         let board = boardRef.current;
         for (const day of days) {
-          setSendingDay(day);
+          setSending([day]);
           for (const item of sendOrder(staged, day)) {
             const c = item.chip;
             const id = c.proposal_id;
             try {
               if (c.kind === "lineup") {
-                if (!board || board.scoring_period_id == null) {
-                  fail(id, "Your roster couldn't be read; try again in a moment");
-                  return;
-                }
-                // The chip's day's board: today's as the tray holds it, a later day's read now
-                const today = c.scoring_period_id === board.scoring_period_id;
-                const day = { getToken, path: { team_id: teamId }, query: { scoring_period_id: c.scoring_period_id } };
-                const dayBoard: LineupState | null = today ? board : await getLineup(day, null);
-                if (!dayBoard) {
-                  fail(id, "That day's lineup couldn't be read; try again in a moment");
-                  return;
-                }
-                // The chip's moves from where this board has each player now, as the Week desk sends
-                // its own: an earlier day's write may have carried into this day, or ESPN moved on
-                const live = liveMoves(c, dayBoard);
-                if (live.gone) {
-                  fail(id, `${live.gone.name} is no longer on your roster`);
-                  return;
-                }
-                if (live.moves.length === 0) {
-                  // The board shows every move already (made in the Week desk, or carried forward from
-                  // an earlier day's write): nothing to send, and the chip stays as proposed
+                const day = { scoring_period_id: c.scoring_period_id, slots: slotsOf(slotsOfChip(c)), proposal_id: id };
+                const [sent] = await sendLineupDays(queryClient, teamId, (body) => sendLineups({ getToken, path: { team_id: teamId }, body }), {
+                  days: [day],
+                });
+                const refused = refusalOf(sent);
+                if (refused) throw refused;
+                went.push(sent);
+                if (sent.outcome === "had_it") {
+                  // ESPN has every move already (made in the Week desk, or carried forward from an earlier
+                  // day's write): nothing was sent, and the chip stays as proposed
                   toast.info(`${weekdayOf(c.date)}'s lineup is already set that way on ESPN; nothing to send`);
                   unstage(id);
                   continue;
                 }
-                const sent = await writeLineupDay(
-                  queryClient,
-                  teamId,
-                  (body) =>
-                    applyLineupMoves({ getToken, path: { team_id: teamId }, body: { ...body, proposal_id: id } }),
-                  dayBoard,
-                  live.moves
-                );
-                written.push(sent);
-                if (today) board = sent.lineup;
+                // The board a move of the roster after it is pinned to
+                if (sent.lineup && c.scoring_period_id === board?.scoring_period_id) board = sent.lineup;
                 if (!sent.verified) toast.warning("Sent to ESPN — not confirmed yet, check your roster");
+                const later = irLater([sent]);
+                if (later) toast.info(later);
               } else if (c.kind === "scheduled") {
                 if (!c.add) throw new Error("A drop on its own can't be scheduled");
                 const box = startOf(item);
@@ -395,15 +375,18 @@ export function useChipTray(conversationId: number | null, owner: number | null 
                 fail(id, "Your roster changed on ESPN; the board was refreshed, send again");
                 return;
               }
-              fail(id, aiMessage(err, "The move was refused"));
+              // A player it moves has left the roster: the chip can't be sent as it shows
+              const goneId = moveErrors(err).find((x) => x.code === "UNKNOWN_PLAYER")?.player_id;
+              const gone = c.moves.find((m) => m.espn_id === goneId);
+              fail(id, gone ? `${gone.name} is no longer on your roster` : aiMessage(err, "The move was refused"));
               return;
             }
           }
         }
       } finally {
-        setSendingDay(null);
+        setSending([]);
         // After a lineup write, the Week desk's one wave of re-reads (later days, today's moves, the matchup, the roster)
-        settleLineupWrites(queryClient, teamId, written, stopped);
+        settleLineups(queryClient, teamId, went, stopped);
         reread();
       }
     },
@@ -432,8 +415,8 @@ export function useChipTray(conversationId: number | null, owner: number | null 
     days,
     blocked,
     waiting,
-    sendingDay,
-    busy: sendingDay != null,
+    sendingDays: sending,
+    busy: sending.length > 0,
     stage,
     unstage,
     dismiss,

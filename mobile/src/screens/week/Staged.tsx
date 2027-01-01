@@ -34,8 +34,8 @@ export function Staged({ model, desk: { source }, grid, onHeight }: { model: Wee
   const gameTime = useGameTime();
   const dayWord = useDayWord();
   const { tray, desk, team, mayMove } = model;
-  const { days, sendingDay } = tray;
-  const sending = sendingDay != null;
+  const { days, sendingDays } = tray;
+  const sending = sendingDays.length > 0;
   const [view, setView] = useState<Shows | null>(null);
   // What was in it stays while it goes down
   const [last, setLast] = useState<Shows>("list");

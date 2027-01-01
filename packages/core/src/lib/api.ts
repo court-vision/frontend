@@ -36,7 +36,8 @@ const ESPN_WRITE_MS = 45_000;
 const LEAGUE_READ_MS = 40_000;
 /** The routes that take longer than most (`DEFAULT_TIMEOUT_MS`), and how long each is given. */
 const SLOW: { [R in Route]?: number } = {
-  "POST /v1/internal/teams/{team_id}/lineup/moves": ESPN_WRITE_MS,
+  // Up to a week of days, one after another.
+  "POST /v1/internal/teams/{team_id}/lineups": 2 * ESPN_WRITE_MS,
   "POST /v1/internal/teams/{team_id}/roster/transactions": ESPN_WRITE_MS,
   "POST /v1/internal/teams/{team_id}/pickups": ESPN_WRITE_MS,
   "POST /v1/internal/teams/{team_id}/stream-lanes/plan": ESPN_WRITE_MS,

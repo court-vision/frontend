@@ -61,7 +61,7 @@ export function useRosterTransactionMutation(teamId: number) {
     onSuccess: async (data, { teamId }) => {
       // A read of today's board that went out before the transaction answers with the roster from
       // before it: landing after the board below, it would put the old roster back on screen. Call it
-      // off, as `writeLineupDay` does; the reads after the transaction go out fresh.
+      // off, as `sendLineupDays` does; the reads after the transaction go out fresh.
       await queryClient.cancelQueries({ queryKey: lineupKeys.state(teamId), exact: true });
       queryClient.setQueryData<LineupState | null>(lineupKeys.state(teamId), data.lineup);
       if (!data.verified) queryClient.invalidateQueries({ queryKey: lineupKeys.state(teamId), exact: true });

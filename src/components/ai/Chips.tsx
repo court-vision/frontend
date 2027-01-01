@@ -289,7 +289,7 @@ export function ChipTray({
   days,
   blocked,
   waiting,
-  sendingDay,
+  sendingDays,
   onCancelSwap,
   onStart,
   onUndrop,
@@ -301,7 +301,7 @@ export function ChipTray({
   days: TrayDay[];
   blocked: SendBlock | null;
   waiting: string | null;
-  sendingDay: number | null;
+  sendingDays: readonly number[];
   onCancelSwap: (day: number) => void;
   onStart: (day: number, start: boolean) => void;
   onUndrop: (playerId: number) => void;
@@ -318,7 +318,7 @@ export function ChipTray({
         days={days}
         blocked={blocked}
         waiting={waiting}
-        sendingDay={sendingDay}
+        sendingDays={sendingDays}
         onUnstage={onUnstageMove}
         onUndrop={onUndrop}
         onDiscardDay={onDiscardDay}

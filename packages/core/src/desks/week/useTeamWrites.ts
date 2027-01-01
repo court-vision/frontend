@@ -6,26 +6,43 @@ import { toast } from "@cv/core/platform/toast";
 import { lineupKeys } from "@cv/core/hooks/useLineupEditor";
 import { useRosterTransactionMutation } from "@cv/core/hooks/useRosterTransaction";
 import { useSchedulePickupMutation } from "@cv/core/hooks/useScheduledPickups";
-import { applyLineupMoves, getLineup } from "@cv/core/lib/generated/calls";
+import { getLineup, sendLineups } from "@cv/core/lib/generated/calls";
 import { ROSTER_MOVE_INVALID, toApiError, userMessage } from "@cv/core/lib/api-error";
 import { staleLineup } from "@cv/core/lib/lineup-editor";
 import { shareLineup } from "@cv/core/lib/lineup-sharing";
 import { useViewer } from "@cv/core/lib/viewer";
-import type { ApplyLineupMovesData, ApplyLineupMovesRequest, LineupMove, LineupState } from "@cv/core/types/lineup-editor";
+import type { DaySent, LineupState, SendLineupsData, SendLineupsRequest } from "@cv/core/types/lineup-editor";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
-import { settleLineupWrites, writeLineupDay, type SentDay } from "@cv/core/desks/week/lineup-send";
+import type { Staged } from "@cv/core/types/week-desk";
+import { irLater, refusalOf, sendLineupDays, settleLineups, slotsOf } from "@cv/core/desks/week/lineup-send";
 
-/** The writes that change a team's lineups, day by day. */
+/** A day's staged lineup: who goes where on it, by ESPN player id. */
+export interface DayStaged {
+  day: number;
+  slots: Readonly<Staged>;
+  /** The board on screen for the day, checked until something is made; null when the roster has just been changed. */
+  version: string | null;
+}
+
+/** How a day of a send went, and why it wasn't made. */
+export interface DayWent {
+  day: number;
+  outcome: DaySent["outcome"];
+  error: unknown;
+}
+
+/** Every day refused for one reason: the first with it, the rest never sent. */
+export const refusedDays = (days: readonly Pick<DayStaged, "day">[], error: unknown): DayWent[] =>
+  days.map(({ day }, i) => ({ day, outcome: i === 0 ? "refused" : "not_sent", error: i === 0 ? error : null }));
+
+/** The writes that change a team's lineups. */
 export interface LineupWrites {
   /**
-   * Send one day's moves and cache the board the write returns; reads nothing
-   * again (`settle` does, once per send). Rejects with the API error; a stale
-   * board is swapped in first.
+   * Send the days, soonest first, in one request, and say how each went. The first that is refused ends
+   * it. With `leaveFullDays` a day that is only short of a place is left, and the days after it still go.
    */
-  apply: (day: number, board: LineupState, moves: LineupMove[]) => Promise<SentDay>;
-  /** After a send of one or more days, once: read again what its writes may have changed. */
-  settle: (sent: SentDay[], failed?: unknown) => void;
-  /** Read a day's lineup again (after an earlier day's write may have changed it). */
+  send: (days: DayStaged[], leaveFullDays: boolean) => Promise<DayWent[]>;
+  /** Read a day's lineup again (after a move of the roster may have changed it). */
   refresh: (day: number) => Promise<LineupState | null>;
 }
 
@@ -37,38 +54,37 @@ export function useLineupWrites(teamId: number | null, todayDay: number | null, 
   const { getToken } = useViewer();
   const queryClient = useQueryClient();
 
-  // The team rides with each write. A mutation's options are the latest
-  // render's, so a team read from them would be whichever team is on screen
-  // now: a send still working through its days when the team changes would
-  // write its later days to the new team.
-  const { mutateAsync } = useMutation<ApplyLineupMovesData, Error, { teamId: number; body: ApplyLineupMovesRequest }>({
-    mutationKey: ["lineup", "apply-day", teamId],
-    mutationFn: (vars) => applyLineupMoves({ getToken, path: { team_id: vars.teamId }, body: vars.body }),
+  // The team rides with the write. A mutation's options are the latest render's, so a team read from
+  // them would be whichever team is on screen by then.
+  const { mutateAsync } = useMutation<SendLineupsData, Error, { teamId: number; body: SendLineupsRequest }>({
+    mutationKey: ["lineup", "send", teamId],
+    mutationFn: (vars) => sendLineups({ getToken, path: { team_id: vars.teamId }, body: vars.body }),
     meta: { toast: false },
   });
 
-  const apply = useCallback(
-    async (day: number, board: LineupState, moves: LineupMove[]) => {
-      if (!teamId || board.scoring_period_id == null) throw new Error("This day can't be edited");
+  const send = useCallback(
+    async (days: DayStaged[], leaveFullDays: boolean) => {
+      const asked = days.flatMap(({ day, slots, version }) => {
+        const period = periodOf(day);
+        return period == null ? [] : [{ scoring_period_id: period, slots: slotsOf(slots), roster_version: version }];
+      });
+      if (!teamId || asked.length < days.length) return refusedDays(days, new Error("This day can't be edited"));
+      let sent: DaySent[];
       try {
-        const sent = await writeLineupDay(queryClient, teamId, (body) => mutateAsync({ teamId, body }), board, moves);
-        if (!sent.verified) toast.warning(`Sent to ESPN for ${board.nba_date ?? "that day"} — not confirmed yet`);
-        return sent;
+        sent = await sendLineupDays(queryClient, teamId, (body) => mutateAsync({ teamId, body }), { days: asked, leave_full_days: leaveFullDays });
       } catch (err) {
-        if (!staleLineup(err) && toApiError(err).code !== ROSTER_MOVE_INVALID) {
-          console.error("Apply lineup moves error:", err);
-        }
-        throw err;
+        if (!staleLineup(err) && toApiError(err).code !== ROSTER_MOVE_INVALID) console.error("Send lineups error:", err);
+        settleLineups(queryClient, teamId, [], err);
+        return refusedDays(days, err);
       }
+      settleLineups(queryClient, teamId, sent);
+      const unseen = sent.filter((d) => d.outcome === "sent" && !d.verified).map((d) => d.lineup?.nba_date ?? "that day");
+      if (unseen.length > 0) toast.warning(`Sent to ESPN for ${unseen.join(", ")} — not confirmed yet`);
+      const later = irLater(sent);
+      if (later) toast.info(later);
+      return days.map(({ day }, i) => ({ day, outcome: sent[i]?.outcome ?? "not_sent", error: refusalOf(sent[i]) }));
     },
-    [teamId, mutateAsync, queryClient]
-  );
-
-  const settle = useCallback(
-    (sent: SentDay[], failed?: unknown) => {
-      if (teamId) settleLineupWrites(queryClient, teamId, sent, failed);
-    },
-    [teamId, queryClient]
+    [teamId, periodOf, mutateAsync, queryClient]
   );
 
   const refresh = useCallback(
@@ -95,7 +111,7 @@ export function useLineupWrites(teamId: number | null, todayDay: number | null, 
     [teamId, todayDay, periodOf, queryClient, getToken]
   );
 
-  return useMemo(() => ({ apply, settle, refresh }), [apply, settle, refresh]);
+  return useMemo(() => ({ send, refresh }), [send, refresh]);
 }
 
 /**

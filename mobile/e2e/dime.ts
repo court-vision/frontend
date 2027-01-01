@@ -8,6 +8,7 @@ import { aiKeys } from "../../packages/core/src/hooks/useAi";
 import { AI_DEMO_DATE, AI_DEMO_TEAM, seedAiDemo } from "../../packages/core/src/lib/ai-demo";
 import type { AiStreamEvent } from "../../packages/core/src/lib/ai-stream";
 import type { AiConversation, AiConversationSummary, AiNote, AiPart, AiProposalChip, AiTimeline, MoveOutcome } from "../../packages/core/src/types/ai";
+import type { SendLineupsData } from "../../packages/core/src/types/lineup-editor";
 
 type Player = readonly [espn: number, nba: number, name: string, team: string];
 const P = {
@@ -200,12 +201,14 @@ export function dime(team: number, { moved, json, say }: Words) {
         return json({ team_id: team, format: "points", scope: "team", moves: went, summary: [], total: went.length });
       case "GET /teams/#/lineup":
         return json(board());
-      case "POST /teams/#/lineup/moves":
+      case "POST /teams/#/lineups": {
         await Bun.sleep(900);
         slots = { clingan: 11, irving: 12 };
         sent(51);
         say("lineup sent");
-        return json({ applied_moves: [], audit_id: 1, lineup: board(), verified: true });
+        const lineup = board();
+        return json({ days: [{ scoring_period_id: lineup.scoring_period_id, outcome: "sent", lineup, verified: true, ir_counts_from: null, refusal: null }] } satisfies SendLineupsData);
+      }
       case "POST /teams/#/pickups":
         await Bun.sleep(900);
         sent(52);

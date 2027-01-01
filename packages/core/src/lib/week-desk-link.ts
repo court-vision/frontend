@@ -408,10 +408,12 @@ export class WeekDeskLink {
   /**
    * The tray was sent, as it stood in `from`: the week read whole again, without what was made. If that
    * fails, the next ask lets go of it. What was changed while it went out stays staged: a day with
-   * another move on it, another add.
+   * another move on it, another add. So every press in line goes first, one made while it waits too.
    */
   async sent(made: { days: number[]; drops: number[]; add: boolean }, from: WeekChoices): Promise<Answer> {
-    await this.queue;
+    let line;
+    do await (line = this.queue);
+    while (line !== this.queue);
     const now = this.choices;
     const days = made.days.filter((day) => same(now.staged[day], from.staged[day]));
     this.owed = { do: "sent", days, drops: made.drops, add: made.add && same(now.add, from.add) };
