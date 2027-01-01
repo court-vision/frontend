@@ -13,14 +13,14 @@ import { alpha, useGrounds, useTheme, type Ground } from "~/ui/theme";
 import { edgeAt, highOf, useSide, type Seam } from "./seam";
 
 /** Its measures are for a phone this wide; on another they go with the width. */
-const DRAWN = 390;
+export const DRAWN = 390;
 export const [HEADS, ROW, SUM] = [20, 41, 38];
 /** What the stats leave free at the edge, the points' column, and a face. */
-const [EDGE, POINTS, FACE] = [6, 53, 33];
+export const [EDGE, POINTS, FACE] = [6, 53, 33];
 /** Their points are read from the left, so their stats start this much nearer. */
 const NEAR = 7;
 /** A spot's name, where it starts beside your roster, and what stands between it and a score in the middle. */
-const [CHIP, IN, BY] = [26, 5, 6];
+export const [CHIP, IN, BY] = [26, 5, 6];
 /** Your names go this far to the left once the spots stand in the middle. */
 const SHIFT = CHIP + IN;
 /** The names' column beside the stats, and the line below them beside a score in the middle, or under one that is a line of stats. */
