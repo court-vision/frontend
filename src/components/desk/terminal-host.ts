@@ -37,7 +37,6 @@ import {
 } from "@cv/core/lib/generated/calls";
 import { toApiError, userMessage } from "@cv/core/lib/api-error";
 import { StreamCut, streamTurn } from "@cv/core/lib/ai-stream";
-import { catchUp, catchUpDelays } from "@cv/core/lib/catch-up-reads";
 import { ofOpenSports } from "@cv/core/lib/home";
 import type { GetTokenFn } from "@cv/core/lib/http";
 import { viewerZone } from "@cv/core/lib/local-time";
@@ -414,9 +413,7 @@ function reconcile(queryClient: QueryClient, teamId: number, kept: Kept): void {
 
 /**
  * After a write the terminal made: what shows the team reads it again, and a Week desk on it lets go
- * of a player dropped. ESPN's reads can trail its writes, so a write that reached ESPN has the team's
- * boards, matchup and market read again a few seconds on, twice (`catchUp`), as the desk's own sends do;
- * the send's answer doesn't say whether ESPN showed it yet.
+ * of a player dropped.
  */
 function settle(queryClient: QueryClient, teamId: number, kept: Kept): void {
   if (kept.protection) return protectionSent(queryClient, teamId);
@@ -425,19 +422,6 @@ function settle(queryClient: QueryClient, teamId: number, kept: Kept): void {
   if (kept.scheduled) return;
   invalidateRoster(queryClient, teamId);
   void queryClient.invalidateQueries({ queryKey: lineupKeys.actions(teamId) });
-  catchUp(
-    queryClient,
-    teamId,
-    [
-      { queryKey: lineupKeys.state(teamId), exact: true },
-      { queryKey: lineupKeys.days(teamId) },
-      { queryKey: lineupKeys.actions(teamId) },
-      { queryKey: matchupKeys.live(teamId) },
-      { queryKey: matchupKeys.week(teamId) },
-      { queryKey: teamDeskKeys.team(teamId) },
-    ],
-    catchUpDelays.unconfirmed
-  );
   if (kept.drop != null) terminalDropped(teamId, kept.drop);
 }
 
