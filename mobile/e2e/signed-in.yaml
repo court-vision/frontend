@@ -127,6 +127,50 @@ appId: dev.jlkendrick.vision
 - extendedWaitUntil:
     visible: "Paint Beasts 5.*"
     timeout: 30000
+# The season: what each of yours adds a week, the average team pulled in beside it, and then the standings
+- tapOn: "Team"
+- extendedWaitUntil:
+    visible: "1, Jamal Murray, .*"
+    timeout: 60000
+- takeScreenshot: 14c-season
+- swipe:
+    from: "League average, beside your team, .*"
+    direction: LEFT
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: 14d-season-average
+- tapOn: "League average, beside your team, .*"
+- extendedWaitUntil:
+    visible: "2nd, Splash Dept., .*"
+    timeout: 30000
+- takeScreenshot: 14e-season-standings
+# One of its teams stands there instead, and a tap on either side tries a trade
+- tapOn: "2nd, Splash Dept., .*"
+- extendedWaitUntil:
+    visible: "1, Luka Don.*"
+    timeout: 30000
+- tapOn: "1, Jamal Murray, .*"
+- tapOn: "1, Luka Don.*"
+- extendedWaitUntil:
+    visible: ".*Only you gain.*"
+    timeout: 30000
+- takeScreenshot: 14f-season-trade
+- tapOn: "Clear the trade"
+- tapOn: "Paint Beasts, your team, .*"
+# Who would do better than one of yours opens in Week, in his place
+- extendedWaitUntil:
+    visible: "Add D. Daniels, .*"
+    timeout: 30000
+- tapOn: "Add D. Daniels, .*"
+- extendedWaitUntil:
+    visible: "Add him, drop W. Kessler.*|Add him, drop Walker Kessler.*"
+    timeout: 60000
+- takeScreenshot: 14g-season-pickup
+- tapOn: "Close"
+- tapOn: "Home"
+- extendedWaitUntil:
+    visible: "Paint Beasts 5.*"
+    timeout: 30000
 - tapOn: "Account and appearance"
 - extendedWaitUntil:
     visible: "Paint Beasts, Lineup: Off.*"

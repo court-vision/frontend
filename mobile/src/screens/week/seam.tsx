@@ -165,13 +165,31 @@ export interface BandTeam {
   score: string | null;
   /** It is only expected. */
   soon?: boolean;
+  /** What it is, where that isn't the week's points: "a week". */
+  unit?: string;
+  /** What something tried on would change it by, said where there is room. */
+  gain?: string | null;
 }
+
+/** What the band says of the other side to a screen reader, and where a press goes. */
+interface BandWords {
+  them: string;
+  /** From your roster to the two side by side, on to theirs, and back again. */
+  open: string;
+  on: string;
+  back: string;
+}
+const MATCHUP: BandWords = { them: "your opponent", open: "Opens the matchup", on: "Opens their roster", back: "Back to the matchup" };
+
+const unitOf = ({ unit, soon }: BandTeam) => unit ?? (soon ? "proj" : null);
+const less = (gain: string) => gain.startsWith("−");
+const says = ({ score, unit, gain }: BandTeam) => (score ? [score, unit, gain && `, ${gain}`].filter(Boolean).join(" ") : "no score");
 
 /**
  * The two teams over the table: your ground from the left, theirs from the right, each with its name and score. The line
  * between them is the one between the two sides of the table, so either is what its roster is pulled by, or pressed for.
  */
-export function Band({ seam, you, opp, onTeam }: { seam: Seam; you: BandTeam; opp: BandTeam | null; onTeam?: () => void }) {
+export function Band({ seam, you, opp, onTeam, picks: theyPick, words = MATCHUP }: { seam: Seam; you: BandTeam; opp: BandTeam | null; onTeam?: () => void; picks?: boolean; words?: BandWords }) {
   const { you: mine, them } = useGrounds();
   const { at, width, now, go } = seam;
   const side = useSide(seam);
@@ -210,8 +228,8 @@ export function Band({ seam, you, opp, onTeam }: { seam: Seam; you: BandTeam; op
           accessible
           disabled={side === 0 && !picks}
           accessibilityRole={side > 0 || picks ? "button" : undefined}
-          accessibilityLabel={`${you.name}, your team, ${you.score ?? "no score"}`}
-          accessibilityHint={side > 0 ? (side === 1 ? "Opens your roster" : "Back to the matchup") : picks ? "Pick a team" : undefined}
+          accessibilityLabel={`${you.name}, your team, ${says(you)}`}
+          accessibilityHint={side > 0 ? (side === 1 ? "Opens your roster" : words.back) : picks ? "Pick a team" : undefined}
           onPressIn={down}
           onPress={press((from) => (from > 0 ? go((from - 1) as Side) : now() === 0 ? onTeam?.() : undefined))}
           style={({ pressed }) => ({ position: "absolute", left: 0, top: 0, bottom: 0, width: left, paddingLeft: 12, paddingRight: opp && side > 0 ? 17 : 12, justifyContent: "center", alignItems: "flex-start", opacity: pressed ? 0.6 : 1 })}
@@ -223,21 +241,24 @@ export function Band({ seam, you, opp, onTeam }: { seam: Seam; you: BandTeam; op
             </View>
             {picks ? <Icon name="chevron.down" size={10} color={mine.ink2} /> : null}
           </View>
-          {you.score ? <T size={17} face="monoSemi" lines={1} grows={1.05} style={{ color: mine.ink, letterSpacing: -0.9 }}>{you.score}{you.soon ? <T size={11} face="medium" grows={1.05} style={{ color: mine.ink2, letterSpacing: 0 }}> proj</T> : null}</T> : null}
+          {you.score ? <T size={17} face="monoSemi" lines={1} grows={1.05} style={{ color: mine.ink, letterSpacing: -0.9 }}>{you.score}{unitOf(you) ? <T size={11} face="medium" grows={1.05} style={{ color: mine.ink2, letterSpacing: 0 }}> {unitOf(you)}</T> : null}{you.gain && side < 2 ? <T size={13} face="monoSemi" grows={1.05} style={{ color: less(you.gain) ? mine.out : mine.live, letterSpacing: -0.6 }}> {you.gain}</T> : null}</T> : null}
         </Pressable>
         {opp ? (
           <Pressable
             accessible
             disabled={side === 2}
             accessibilityRole={side < 2 ? "button" : undefined}
-            accessibilityLabel={`${opp.name}, your opponent, ${opp.score ?? "no score"}`}
-            accessibilityHint={side === 0 ? "Opens the matchup" : side === 1 ? "Opens their roster" : undefined}
+            accessibilityLabel={`${opp.name}, ${words.them}, ${says(opp)}`}
+            accessibilityHint={side === 0 ? words.open : side === 1 ? words.on : undefined}
             onPressIn={down}
             onPress={press((from) => go(Math.min(2, from + 1) as Side))}
             style={({ pressed }) => ({ position: "absolute", right: 0, top: 0, bottom: 0, width: right, paddingLeft: 17, paddingRight: 12, justifyContent: "center", alignItems: "flex-end", opacity: pressed ? 0.6 : 1 })}
           >
-            <T size={12.5} face="display" lines={1} grows={1.05} style={{ color: them.ink }}>{opp.name}</T>
-            {opp.score ? <T size={17} face="monoSemi" lines={1} grows={1.05} style={{ color: them.ink, letterSpacing: -0.9 }}>{opp.soon ? <T size={11} face="medium" grows={1.05} style={{ color: them.ink2, letterSpacing: 0 }}>proj </T> : null}{opp.score}</T> : null}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <T size={12.5} face="display" lines={1} grows={1.05} style={{ color: them.ink, flexShrink: 1 }}>{opp.name}</T>
+              {theyPick && side === 1 ? <Icon name="chevron.down" size={10} color={them.ink2} /> : null}
+            </View>
+            {opp.score ? <T size={17} face="monoSemi" lines={1} grows={1.05} style={{ color: them.ink, letterSpacing: -0.9 }}>{opp.gain && side > 0 ? <T size={13} face="monoSemi" grows={1.05} style={{ color: less(opp.gain) ? them.out : them.live, letterSpacing: -0.6 }}>{opp.gain} </T> : null}{unitOf(opp) ? <T size={11} face="medium" grows={1.05} style={{ color: them.ink2, letterSpacing: 0 }}>{unitOf(opp)} </T> : null}{opp.score}</T> : null}
           </Pressable>
         ) : null}
       </View>

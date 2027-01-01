@@ -15,7 +15,7 @@ import { Choose } from "~/ui/choose";
 import { Say } from "~/ui/page";
 import { useTheme } from "~/ui/theme";
 import { MarketSheet, type Replacing } from "./Market";
-import { useBrought } from "./brought";
+import { useBrought, usePickupBrought } from "./brought";
 import { Doing, Lineups } from "./Lineups";
 import { Facts } from "./Matchup";
 import { Options } from "./Options";
@@ -86,7 +86,7 @@ function Body({ model }: { model: WeekModel }) {
   const seam = useSeam(width);
   const scroller = useScroller();
   const [player, setPlayer] = useState<number | null>(null);
-  const [market, setMarket] = useState<{ open: boolean; replacing: Replacing | null }>({ open: false, replacing: null });
+  const [market, setMarket] = useState<{ open: boolean; replacing: Replacing | null; first?: number }>({ open: false, replacing: null });
   const [picking, setPicking] = useState(false);
   const add = useCallback(() => setMarket({ open: true, replacing: null }), []);
   const closeMarket = useCallback(() => setMarket((m) => ({ ...m, open: false })), []);
@@ -97,6 +97,7 @@ function Body({ model }: { model: WeekModel }) {
     setPlayer(null);
     closeMarket();
   }, [seam, closeMarket]));
+  usePickupBrought(model, useCallback((drop, add) => setMarket({ open: true, replacing: { player: drop, from: null }, first: add }), []));
 
   const theirName = desk?.source.opp.name || weeks?.choices.find((w) => w.period === weeks.picked?.period)?.opp || null;
   // A week with nobody across from you has only your roster
@@ -169,7 +170,7 @@ function Body({ model }: { model: WeekModel }) {
         onClose={() => setPlayer(null)}
         onMarket={(drop, from) => setMarket({ open: true, replacing: drop != null ? { player: drop, from } : null })}
       />
-      <MarketSheet open={market.open} model={model} io={model.market} desk={desk} day={day} onDay={setDay} replacing={market.replacing} onClose={closeMarket} />
+      <MarketSheet open={market.open} model={model} io={model.market} desk={desk} day={day} onDay={setDay} replacing={market.replacing} first={market.first} onClose={closeMarket} />
       {pick}
     </>
   );

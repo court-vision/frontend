@@ -3,10 +3,11 @@
 React Native with Expo. It is a second front of the website, not a copy: what a screen knows and says comes from
 `packages/core`, which the website's desks use too, and only the drawing is here.
 
-- `src/app/` the screens' addresses, which are the website's (`/home`, `/week`, `/scout`, `/ai`, `/account`)
+- `src/app/` the screens' addresses, which are the website's (`/home`, `/week`, `/team`, `/scout`, `/ai`, `/account`)
 - `src/screens/` the screens. Home, a team's page and Week draw the website's own models (`@cv/core/desks/home`
   and `week`), and Week sends to ESPN by the website's own steps (`useTray`). Account is one table of every team, whose rules
-  and saves are `@cv/core/desks/account` (`table.ts`, `useTable.ts`), and adding a team is still the website's. Scout is the website's page inside the
+  and saves are `@cv/core/desks/account` (`table.ts`, `useTable.ts`), and adding a team is still the website's. Team is the website's
+  model too (`@cv/core/desks/team`), as one table over the season (`season.ts`), and it lies on Week's table and its two sides. Scout is the website's page inside the
   app (`Site.tsx`), and Dime opens in the browser until the app has it
 - `src/ui/` the pieces they are drawn with. The themes are written from the website's stylesheet: `bun run themes`
 - `src/session.ts` signing in: the website's `/app/sign-in` in the system's sheet, a code, and a key of the app's

@@ -47,7 +47,7 @@ go signed-in
 curl -s localhost:4123/end-the-key
 go key-ended
 # What the server was asked: a sign-in that went the whole way, and a stream that opened
-for LINE in "200 POST /v1/app/key" "200 GET /v1/internal/teams/overview" "200 POST /v1/internal/teams/.*/desk/market" "200 GET /v1/internal/teams/.*/player-lines" "200 POST /v1/internal/drafts/1/dime/seat" "200 POST /v1/internal/drafts/2/picks" "200 POST /v1/internal/drafts/2/mock/advance" "stream opened" "401 GET /v1/internal/teams/overview"; do
+for LINE in "200 POST /v1/app/key" "200 GET /v1/internal/teams/overview" "200 POST /v1/internal/teams/.*/desk/market" "200 GET /v1/internal/teams/.*/player-lines" "200 POST /v1/internal/teams/.*/league/moves/test" "200 POST /v1/internal/drafts/1/dime/seat" "200 POST /v1/internal/drafts/2/picks" "200 POST /v1/internal/drafts/2/mock/advance" "stream opened" "401 GET /v1/internal/teams/overview"; do
   grep -q "$LINE" "$OUT/server.log" || { echo "The server never saw: $LINE"; FAILED=1; }
 done
 # A stream that the server ended is asked for again after its two seconds, not after the half minute of a refused one

@@ -10,6 +10,7 @@ import { toast } from "@cv/core/platform/toast";
 import { useWeekStage } from "@cv/core/stores/useWeekStage";
 import type { DailyAction } from "@cv/core/types/daily-actions";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
+import { usePickup } from "~/to-week";
 import type { WeekModel } from "./model";
 
 /** The sample week's own move of the kind that was brought; null when there is none, or it couldn't be read. */
@@ -74,4 +75,17 @@ export function useBrought(model: WeekModel, turn: () => void) {
       if (after && !after.desk.rows.staged.includes(id)) toast(`Not staged: ${title}`, { description: "It can't be staged right now." });
     });
   }, [brought, press]);
+}
+
+/** A pickup brought from Team: the free agents open in place of who would leave, once the week under way is here. */
+export function usePickupBrought({ seen, kind, status, team, weeks }: WeekModel, open: (drop: number, add: number) => void) {
+  const asked = usePickup((s) => s.asked);
+  const here = seen && asked?.teamId === team?.id ? asked : null;
+  useEffect(() => {
+    if (!here) return;
+    if (kind !== "current") return weeks?.pick(null);
+    if (status !== "ready") return;
+    usePickup.setState({ asked: null });
+    open(here.drop, here.add);
+  }, [here, kind, status, weeks, open]);
 }

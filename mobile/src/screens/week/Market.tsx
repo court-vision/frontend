@@ -45,6 +45,8 @@ interface MarketProps {
   onDay: (day: number) => void;
   /** Null: whoever adds the most, for anybody of yours. */
   replacing: Replacing | null;
+  /** Who stands first and open: another screen brought him. */
+  first?: number;
   /** Puts it away, for what comes after it. */
   onClose: () => void;
 }
@@ -61,7 +63,7 @@ export function MarketSheet({ open, ...rest }: Omit<MarketProps, "io" | "desk"> 
 }
 
 /** The free agents, by what each adds to the week or to one day of it. A tap opens who would leave for him, and one of those stages the two. */
-function Market({ model, io, desk, day, onDay, replacing, onClose }: MarketProps) {
+function Market({ model, io, desk, day, onDay, replacing, first, onClose }: MarketProps) {
   const { c } = useTheme();
   const { source, addsFrom } = desk;
   const { days } = source;
@@ -69,7 +71,7 @@ function Market({ model, io, desk, day, onDay, replacing, onClose }: MarketProps
   const under = useSafeAreaInsets().bottom;
   const [mode, setMode] = useState<MarketMode>("week");
   const out = replacing ? weekRoster(source).find((p) => p.id === replacing.player) : null;
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState<number | null>(first ?? null);
   const [sheet, setSheet] = useState<"sort" | "window" | null>(null);
   const { window, setWindow } = useStatWindow();
   useEffect(() => void useStatWindow.persist.rehydrate(), []);
@@ -93,8 +95,8 @@ function Market({ model, io, desk, day, onDay, replacing, onClose }: MarketProps
     () =>
       mode === "breakouts"
         ? list.breakoutRows.map((b) => ({ key: `b${b.candidate.beneficiary.player_id}`, fa: b.fa, row: b.fa ? list.rowOf.get(b.fa.player_id) : undefined, breakout: b }))
-        : list.shown.map(({ fa, row }) => ({ key: String(fa.player_id), fa, row })),
-    [mode, list.breakoutRows, list.rowOf, list.shown]
+        : [...list.shown].sort((a, b) => Number(b.fa.player_id === first) - Number(a.fa.player_id === first)).map(({ fa, row }) => ({ key: String(fa.player_id), fa, row })),
+    [mode, list.breakoutRows, list.rowOf, list.shown, first]
   );
   const waiting = read.loading || (mode === "breakouts" && model.breakouts.loading);
 
