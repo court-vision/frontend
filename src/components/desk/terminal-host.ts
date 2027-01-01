@@ -196,12 +196,14 @@ async function perform(kind: string, a: Record<string, unknown>, deps: HostDeps)
       streams.get(a.stream as number)?.abort();
       return null;
     case "dime_settle": {
-      // As the AI desk does after its own turns (useAiTurn): its list, the chat and the month's spend.
+      // As the AI desk does after its own turns (useAiTurn): its list, the chat, the month's spend and the asks.
       const chat = a.conversationId as number | null;
       const { queryClient, userId } = deps;
       if (chat != null) void queryClient.invalidateQueries({ queryKey: aiKeys.conversation(userId, chat) });
       void queryClient.invalidateQueries({ queryKey: aiKeys.conversations(userId) });
       void queryClient.invalidateQueries({ queryKey: aiKeys.usage(userId) });
+      void queryClient.invalidateQueries({ queryKey: aiKeys.teamsAsks(userId) });
+      void queryClient.invalidateQueries({ queryKey: aiKeys.timelines(userId) });
       return null;
     }
     case "games":

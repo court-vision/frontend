@@ -5,7 +5,7 @@ import { ACCOUNT_DESK, AI_DESK, DRAFT_DESK, HOME_DESK, SCOUT_DESK, WEEK_DESK } f
 import { APP_PATH, ASK_SPEND, LET_DIME_SEND, TAKE_BACK } from "@cv/core/desks/dime/say";
 import { aiMessage, useAiAsksQuery, useApproveAiAsk, useCancelAiAsk } from "@cv/core/hooks/useAi";
 import { actionLine } from "@cv/core/lib/ai-autonomy";
-import { ASK_STATE_LABEL, askClosedLine, askMoveLine, askWords } from "@cv/core/lib/ai-timeline";
+import { ASK_STATE_LABEL, askAsItStands, askClosedLine, askMoveLine, askWords } from "@cv/core/lib/ai-timeline";
 import { localDateTime, localizeProseClocks } from "@cv/core/lib/local-time";
 import { toast } from "@cv/core/platform/toast";
 import type { AiAskBlock, AiDecisionBlock, AiPlace } from "@cv/core/types/ai";
@@ -62,11 +62,10 @@ export function AskRow({ ask, sign, onOpen }: { ask: AiAskBlock; sign: Sign; onO
   // As the chat was last read. While it waits or runs, the team's own list says how it stands
   const open = ask.state === "pending" || ask.state === "running";
   const team = useAiAsksQuery(ask.team_id, open);
-  const fresh = open && team.data ? [...team.data.waiting, ...team.data.recent].find((a) => a.ask_id === ask.ask_id) : undefined;
   const cancel = useCancelAiAsk();
   const approve = useApproveAiAsk();
   const [gone, setGone] = useState(false);
-  const was = fresh ?? ask;
+  const was = askAsItStands(ask, team.data);
   const now = gone && was.state === "pending" ? { ...was, state: "cancelled" as const, reason: "user" } : was;
   const chat = now.state === "running" ? null : now.conversation_id;
   const move = askMoveLine(now);

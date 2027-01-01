@@ -79,7 +79,8 @@ export const aiKeys = {
   timelines: (userId: string | null | undefined) => [...aiKeys.user(userId), "timeline"] as const,
   timeline: (userId: string | null | undefined, teamId: number, day: string | null) =>
     [...aiKeys.timelines(userId), teamId, day ?? "today"] as const,
-  asks: (userId: string | null | undefined, teamId: number) => [...aiKeys.user(userId), "asks", teamId] as const,
+  teamsAsks: (userId: string | null | undefined) => [...aiKeys.user(userId), "asks"] as const,
+  asks: (userId: string | null | undefined, teamId: number) => [...aiKeys.teamsAsks(userId), teamId] as const,
   moves: (userId: string | null | undefined, teamId: number, scope: MoveScope) =>
     [...aiKeys.user(userId), "moves", teamId, scope] as const,
 };
@@ -331,7 +332,7 @@ function useAsksAgain() {
   const { userId } = useDeskAuth();
   const queryClient = useQueryClient();
   return async () => {
-    const shown = [[...aiKeys.user(userId), "asks"], aiKeys.timelines(userId)];
+    const shown = [aiKeys.teamsAsks(userId), aiKeys.timelines(userId)];
     await Promise.all(shown.map((queryKey) => queryClient.cancelQueries({ queryKey })));
     await Promise.all([...shown, [...aiKeys.user(userId), "conversation"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
   };
@@ -475,8 +476,8 @@ export function useMoveOutcomesQuery(teamId: number | null, scope: MoveScope, en
 
 /**
  * The page's own turn in a conversation, streamed into the store as it arrives (stores/useAiLive.ts),
- * so leaving the desk leaves it running. When it ends, the conversation, the list and the month's
- * spend are read again; the chat shows the stored turn in place of the live one once the
+ * so leaving the desk leaves it running. When it ends, the conversation, the list, the month's spend
+ * and the team's asks are read again; the chat shows the stored turn in place of the live one once the
  * conversation has it. A stream cut after the server took the turn is `lost`, not failed: the turn
  * goes on there, and the chat follows it from the conversation (`shownTurn`).
  */
@@ -550,6 +551,9 @@ export function useAiTurn(conversationId: number | null, desk: LiveTurn["desk"])
         void queryClient.invalidateQueries({ queryKey: aiKeys.conversation(userId, conversationId) });
         void queryClient.invalidateQueries({ queryKey: aiKeys.conversations(userId) });
         void queryClient.invalidateQueries({ queryKey: aiKeys.usage(userId) });
+        // It may have saved or cancelled asks, and the list read while it did may hold one without its move
+        void queryClient.invalidateQueries({ queryKey: aiKeys.teamsAsks(userId) });
+        void queryClient.invalidateQueries({ queryKey: aiKeys.timelines(userId) });
       }
     },
     [getToken, queryClient, userId, desk]

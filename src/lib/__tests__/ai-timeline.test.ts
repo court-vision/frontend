@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  askAsItStands,
   askClosedLine,
   askMoveLine,
   askSoon,
@@ -128,6 +129,28 @@ describe("the move an ask names", () => {
   test("says nothing once the ask ran or closed, or for an ask that names none", () => {
     for (const state of ["running", "done", "cancelled", "missed", "skipped", "failed"] as const) expect(named({ approved: true }, state)).toBeNull();
     expect(askMoveLine(ask())).toBeNull();
+  });
+});
+
+describe("an ask's block in a chat", () => {
+  const move = { summary: "Add Victor Wembanyama, drop Zach Edey, for Fri 11/20", date: "2026-11-20", approved: false, automatic: false };
+  const block = ask({ move });
+
+  test("keeps its move when the team's list was read before Dime put it on the ask", () => {
+    expect(askAsItStands(block, { waiting: [ask({ move: null })], recent: [] }).move).toEqual(move);
+  });
+
+  test("stands as the list says: approved, cancelled, or run with its chat to open", () => {
+    expect(askAsItStands(block, { waiting: [ask({ move: { ...move, approved: true } })], recent: [] }).move?.approved).toBe(true);
+    expect(askAsItStands(block, { waiting: [], recent: [ask({ state: "cancelled", reason: "user", move })] })).toMatchObject({ state: "cancelled", reason: "user" });
+    expect(askAsItStands(block, { waiting: [], recent: [ask({ state: "done", conversation_id: 9, move })] })).toMatchObject({ state: "done", conversation_id: 9 });
+  });
+
+  test("stays as it is with no list, one without it, or once it is closed", () => {
+    expect(askAsItStands(block, undefined)).toBe(block);
+    expect(askAsItStands(block, { waiting: [ask({ ask_id: 99 })], recent: [] })).toBe(block);
+    const closed = ask({ state: "cancelled", move });
+    expect(askAsItStands(closed, { waiting: [ask({ move })], recent: [] })).toBe(closed);
   });
 });
 
