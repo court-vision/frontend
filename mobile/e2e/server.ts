@@ -11,6 +11,7 @@ import { DEMO_ACTING, DEMO_CONNECTIONS, DEMO_FEATURES, DEMO_PHONES, DEMO_PREFS, 
 import { demoActivity } from "../../packages/core/src/lib/home-activity-demo";
 import { dime } from "./dime";
 import { drafts, forgetDrafts } from "./drafts";
+import { league } from "./team";
 import { HOME_DEMO, HOME_DEMO_CHECKINS, HOME_DEMO_DATE, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "../../packages/core/src/lib/home-demo";
 
 const OUT = process.argv[2] ?? "out";
@@ -235,6 +236,8 @@ async function answer(req: Request): Promise<Response> {
     const asked = at.match(/\/teams\/\d+\/(.+)$/);
     const weekly = asked && (await week(req, asked[1]!, search));
     if (weekly) return weekly;
+    const season = asked && (await league(req, asked[1]!, searchParams));
+    if (season) return json(season);
     if (at.includes("/past-weeks/")) return json({ team_id: 0, weeks: (await data(sample(""))).past_weeks });
     if (at.includes("/upcoming-weeks/")) return json({ team_id: 0, weeks: [] });
     const team = at.match(/\/teams\/(\d+)\/activity$/) ?? at.match(/\/matchups\/live\/(\d+)$/);

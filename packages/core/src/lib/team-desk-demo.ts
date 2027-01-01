@@ -20,6 +20,7 @@ import type {
   PlayerWindowValue,
   StreamingLineData,
   TeamProjection,
+  TierBenchmark,
   TradeWindow,
   ValueWindow,
   ValueWindowKey,
@@ -44,9 +45,13 @@ interface Fixture {
     teams: Array<[number, Num, number, number, Num, Num, Num, Num, Num, Num, Num, Num, Num, number[], number]>;
     // matchup, status, you, rank, median, low, high, line, best, worst, opponent id, opponent score, win chance, start, end, playoffs, incomplete
     m: Array<[number, string, Num, Num, Num, Num, Num, Num, Num, Num, Num, Num, Num, string, string, number, number]>;
+    // matchup (none that is final): each team's score in it and what of that it has, in the teams' order
+    s: Record<string, Array<[number, number]>>;
   };
   // name, NBA team, positions, team id, slot, injury, per game, NBA id
   players: Array<[string, string, string, number, string, string | null, number, number]>;
+  // the day ESPN expects a hurt player back, by name
+  back: Record<string, string>;
   // per window: its range, notes, each player's [team games, games, value, started, window rank], and
   // your team against the league's as the values route answers it
   windows: Array<{
@@ -107,6 +112,9 @@ interface TradesFixture {
 }
 
 const F = raw as unknown as Fixture;
+const mean = (of: readonly number[]) => of.reduce((sum, n) => sum + n, 0) / of.length;
+const tenth = (n: number) => Math.round(n * 10) / 10;
+
 const T = rawTrades as unknown as TradesFixture;
 const MINE = 1;
 const LEAGUE = "The Sunday Run";
@@ -196,9 +204,22 @@ function projections(): LeagueProjectionData {
         opponent_score: oppScore,
         win_chance: win,
         result: null,
+        average: F.proj.s[matchup] ? tenth(mean(F.proj.s[matchup].map(([score]) => score))) : null,
+        scores: (F.proj.s[matchup] ?? []).map(([score, so_far], i) => ({ league_team_id: i + 1, score, so_far })),
       })
     ),
   };
+}
+
+/** The league's nth-best lineup players over a window, as the values route has them: what each adds to his own team's lineup. */
+function lineupTiers(players: readonly PlayerWindowValue[]): TierBenchmark[] {
+  const teams = F.teams.map((_, i) => players.filter((p) => p.league_team_id === i + 1).map((p) => p.started ?? 0).sort((a, b) => b - a));
+  return Array.from({ length: Math.max(...teams.map((t) => t.length)) }, (_, n) => {
+    const at = teams.flatMap((t) => (n < t.length ? [t[n]] : [])).sort((a, b) => b - a);
+    const you = teams[MINE - 1][n] ?? null;
+    const average = tenth(mean(at));
+    return { tier: n + 1, you, rank: you == null ? null : at.filter((v) => v > you).length + 1, average, vs_average: you == null ? null : tenth(you - average), median: tenth(mean([at[(at.length - 1) >> 1], at[at.length >> 1]])), best: at[0], worst: at[at.length - 1], teams: at.length };
+  });
 }
 
 function values(key: ValueWindowKey): LeagueValuesData {
@@ -217,6 +238,7 @@ function values(key: ValueWindowKey): LeagueValuesData {
       slot,
       availability: null,
       injury_status: injury,
+      expected_return: F.back[name] ?? null,
       per_game: perGame,
       team_games: teamGames,
       games,
@@ -245,6 +267,7 @@ function values(key: ValueWindowKey): LeagueValuesData {
     ranked_players: 260,
     starters: STARTERS,
     tiers: win.t.map(([you, rank, average, vs_average, median, best, worst, teams], i) => ({ tier: i + 1, you, rank, average, vs_average, median, best, worst, teams })),
+    lineup_tiers: lineupTiers(players),
     edge: { total, ahead, tiers, best, worst },
     tracks: win.k.map(([you, median, line, best, worst, rank, teams], i) => ({ id: TRACKS[i][0], higher: TRACKS[i][1], you, median, line, best, worst, rank, teams })),
     notes: win.notes,

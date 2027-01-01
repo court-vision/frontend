@@ -33,6 +33,8 @@ export type LeagueTradesData = S["LeagueTradesData"];
 export type FoundTrade = S["FoundTrade"];
 export type MovePlayer = S["MovePlayer"];
 export type FreeAgentMove = S["FreeAgentMove"];
+export type LeagueMoveReq = S["LeagueMoveReq"];
+export type LeagueMoveTestData = S["LeagueMoveTestData"];
 export type TradeWindow = S["TradeWindow"];
 
 /** The preset windows both priced reads take. */

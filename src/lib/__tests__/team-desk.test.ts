@@ -32,6 +32,7 @@ function player(p: Partial<PlayerWindowValue> & { name: string; league_team_id: 
     slot: null,
     availability: null,
     injury_status: null,
+    expected_return: null,
     per_game: 30,
     team_games: 4,
     games: 4,

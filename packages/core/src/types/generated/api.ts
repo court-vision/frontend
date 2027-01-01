@@ -5397,6 +5397,7 @@ export interface MoveMatchup {
 
 export interface MatchupView {
   opponent_score: number | null;
+  partner: number | null;
   rank: number | null;
   win_chance: number | null;
   you: number | null;
@@ -5487,6 +5488,7 @@ export interface LeagueBenchmarks {
 
 /** One measure across the league, and where your team stands in it (rank 1 = best). */
 export interface Benchmark {
+  average: number | null;
   best: number | null;
   high: number | null;
   line: number | null;
@@ -5503,6 +5505,7 @@ export interface Benchmark {
  * days left when current, projections when to come.
  */
 export interface MatchupBenchmark {
+  average: number | null;
   best: number | null;
   end: string | null;
   high: number | null;
@@ -5517,6 +5520,7 @@ export interface MatchupBenchmark {
   rank: number | null;
   result: string | null;
   schedule_incomplete: boolean;
+  scores: TeamScore[];
   start: string | null;
   status: string;
   teams: number;
@@ -5524,6 +5528,16 @@ export interface MatchupBenchmark {
   win_chance: number | null;
   worst: number | null;
   you: number | null;
+}
+
+/**
+ * A roster's points in one matchup: its score when final, else what it has (`so_far`) plus what the
+ * rest is expected to add.
+ */
+export interface TeamScore {
+  league_team_id: number;
+  score: number;
+  so_far: number;
 }
 
 export interface TeamProjection {
@@ -5718,6 +5732,7 @@ export interface LeagueValuesData {
   format: string;
   free_agents_read: number | null;
   league_name: string | null;
+  lineup_tiers: TierBenchmark[];
   notes: string[];
   players: PlayerWindowValue[];
   projection_as_of: string | null;
@@ -5740,6 +5755,19 @@ export interface TierEdge {
   worst: number | null;
 }
 
+/** The league's Nth-best players: each roster's Nth-best window value, and yours among them. */
+export interface TierBenchmark {
+  average: number | null;
+  best: number | null;
+  median: number | null;
+  rank: number | null;
+  teams: number;
+  tier: number;
+  vs_average: number | null;
+  worst: number | null;
+  you: number | null;
+}
+
 /**
  * One player priced over the window and the rest of the season. Points are the league's; ranks are
  * among every player priced (rank 1 = most).
@@ -5747,6 +5775,7 @@ export interface TierEdge {
 export interface PlayerWindowValue {
   availability: string | null;
   espn_id: number | null;
+  expected_return: string | null;
   games: number;
   injury_status: string | null;
   league_team_id: number | null;
@@ -5766,19 +5795,6 @@ export interface PlayerWindowValue {
   team_name: string | null;
   value: number;
   window_rank: number;
-}
-
-/** The league's Nth-best players: each roster's Nth-best window value, and yours among them. */
-export interface TierBenchmark {
-  average: number | null;
-  best: number | null;
-  median: number | null;
-  rank: number | null;
-  teams: number;
-  tier: number;
-  vs_average: number | null;
-  worst: number | null;
-  you: number | null;
 }
 
 /** Where points come from over the window: your roster's number among every roster's. */
@@ -8496,6 +8512,7 @@ export interface components {
     "LeagueBenchmarks": LeagueBenchmarks;
     "Benchmark": Benchmark;
     "MatchupBenchmark": MatchupBenchmark;
+    "TeamScore": TeamScore;
     "TeamProjection": TeamProjection;
     "StreamingLineResp": StreamingLineResp;
     "StreamingLineData": StreamingLineData;
@@ -8513,8 +8530,8 @@ export interface components {
     "LeagueValuesResp": LeagueValuesResp;
     "LeagueValuesData": LeagueValuesData;
     "TierEdge": TierEdge;
-    "PlayerWindowValue": PlayerWindowValue;
     "TierBenchmark": TierBenchmark;
+    "PlayerWindowValue": PlayerWindowValue;
     "LeagueTrack": LeagueTrack;
     "ValueWindow": ValueWindow;
     "LineupStateResp": LineupStateResp;

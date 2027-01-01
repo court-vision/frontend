@@ -4,9 +4,10 @@ import {
   getTeamLeagueTrades,
   getTeamLeagueValues,
   getTeamStreamingLine,
+  testTeamLeagueMove,
 } from "@cv/core/lib/generated/calls";
 import { useViewer } from "@cv/core/lib/viewer";
-import type { LeagueProjectionData, LeagueTradesData, LeagueValuesData, StreamingLineData, ValueWindowKey } from "@cv/core/types/team-desk";
+import type { LeagueMoveReq, LeagueMoveTestData, LeagueProjectionData, LeagueTradesData, LeagueValuesData, StreamingLineData, ValueWindowKey } from "@cv/core/types/team-desk";
 
 export const teamDeskKeys = {
   all: ["team-desk"] as const,
@@ -20,6 +21,7 @@ export const teamDeskKeys = {
   /** Every trade search: invalidated when a protection changes which players may be offered. */
   tradeSearches: (teamId: number) => [...teamDeskKeys.team(teamId), "trades"] as const,
   trades: (teamId: number, window: ValueWindowKey, partner: number | null) => [...teamDeskKeys.tradeSearches(teamId), window, partner ?? "all"] as const,
+  test: (teamId: number, move: LeagueMoveReq) => [...teamDeskKeys.team(teamId), "test", move] as const,
 };
 
 /**
@@ -84,6 +86,20 @@ export function useLeagueTradesQuery(teamId: number | null, window: ValueWindowK
     staleTime: KEEP_MS,
     gcTime: KEEP_MS,
     placeholderData: (prev, query) => (query?.queryKey[1] === teamId ? keepPreviousData(prev) : undefined),
+    meta: { toast: false },
+  });
+}
+
+/** What a move would do to your team and to the other one in it, with the league's season played out on both. Nothing is sent. */
+export function useMoveTestQuery(teamId: number | null, move: LeagueMoveReq | null) {
+  const { getToken, isSignedIn } = useViewer();
+  return useQuery<LeagueMoveTestData>({
+    queryKey: teamDeskKeys.test(teamId!, move!),
+    queryFn: ({ signal }) => testTeamLeagueMove({ getToken, signal, path: { team_id: teamId! }, body: move! }),
+    enabled: !!teamId && !!move && isSignedIn === true,
+    staleTime: KEEP_MS,
+    gcTime: KEEP_MS,
+    retry: false,
     meta: { toast: false },
   });
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSport } from "@cv/core/desks/desk/useSport";
+import type { Pickup } from "@cv/core/desks/team/season";
 import { monthDay, pts, shortName, signed } from "@cv/core/desks/week/format";
 import { MARKET_MODES, MARKET_POSITIONS, agentFacts, breakoutSignals, breakoutWhy, emptySay, gainFor, gainSign, injuryTag, marketSummary, useMarketList, waiversTag, windowWords, type MarketMode } from "@cv/core/desks/week/market";
 import type { MarketIo } from "@cv/core/desks/week/io";
@@ -46,6 +47,8 @@ interface MarketProps {
   onDay: (day: number) => void;
   /** Null: whoever adds the most, for anybody of yours. */
   replacing: Replacing | null;
+  /** Who stands first and open: another screen brought him. */
+  first?: Pickup["add"];
   /** Puts it away, for what comes after it. */
   onClose: () => void;
 }
@@ -62,7 +65,7 @@ export function MarketSheet({ open, ...rest }: Omit<MarketProps, "io" | "desk"> 
 }
 
 /** The free agents, by what each adds to the week or to one day of it. A tap opens who would leave for him, and one of those stages the two. */
-function Market({ model, io, desk, day, onDay, replacing, onClose }: MarketProps) {
+function Market({ model, io, desk, day, onDay, replacing, first, onClose }: MarketProps) {
   const { c } = useTheme();
   const { source, addsFrom } = desk;
   const { days } = source;
@@ -70,7 +73,7 @@ function Market({ model, io, desk, day, onDay, replacing, onClose }: MarketProps
   const under = useSafeAreaInsets().bottom;
   const [mode, setMode] = useState<MarketMode>("week");
   const out = replacing ? weekRoster(source).find((p) => p.id === replacing.player) : null;
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState<number | null>(first?.espnId ?? null);
   const [sheet, setSheet] = useState<"sort" | "window" | null>(null);
   const { window, setWindow } = useStatWindow();
   useEffect(() => void useStatWindow.persist.rehydrate(), []);
@@ -94,9 +97,11 @@ function Market({ model, io, desk, day, onDay, replacing, onClose }: MarketProps
     () =>
       mode === "breakouts"
         ? list.breakoutRows.map((b) => ({ key: `b${b.candidate.beneficiary.player_id}`, fa: b.fa, row: b.fa ? list.rowOf.get(b.fa.player_id) : undefined, breakout: b }))
-        : list.shown.map(({ fa, row }) => ({ key: String(fa.player_id), fa, row })),
-    [mode, list.breakoutRows, list.rowOf, list.shown]
+        : [...list.shown].sort((a, b) => Number(b.fa.player_id === first?.espnId) - Number(a.fa.player_id === first?.espnId)).map(({ fa, row }) => ({ key: String(fa.player_id), fa, row })),
+    [mode, list.breakoutRows, list.rowOf, list.shown, first]
   );
+  // Another screen looks over the season, and this list only over the week
+  const missing = first && read.data && !pool.some((fa) => fa.player_id === first.espnId) ? first : null;
   const waiting = read.loading || (mode === "breakouts" && model.breakouts.loading);
 
   const { tray } = model;
@@ -145,6 +150,7 @@ function Market({ model, io, desk, day, onDay, replacing, onClose }: MarketProps
       ) : null}
       <View style={{ paddingHorizontal: 18, paddingTop: 12, paddingBottom: 8, gap: 4 }}>
         {addsFrom != null ? <T size={12.5} ink="warn">Today&apos;s games have started, so an add counts from {days[addsFrom] ? `${days[addsFrom].dow} ${monthDay(days[addsFrom].date)}` : "next week"}.</T> : null}
+        {missing ? <T size={12.5} ink="warn">{shortName(missing.name)} isn&apos;t here. This list leaves out who is hurt or has no game left this week.</T> : null}
         <T size={12.5} ink="text3">{read.data ? out ? `What each would add in place of ${shortName(out.name)}.` : marketSummary({ mode, found: pool.length, breakouts: model.breakouts.rows, room: read.data.market.room }) : " "}</T>
         {stats.failed ? <Failed {...stats.failed} /> : null}
       </View>
