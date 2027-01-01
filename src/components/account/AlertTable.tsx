@@ -352,11 +352,17 @@ export function TeamAlerts({ model }: { model: AccountModel }) {
   // Whether Dime runs an automation says which alert there is
   const loading = prefs.loading || teamPrefs.loading || dime.loading;
   const error = prefs.error ?? teamPrefs.error ?? dime.error;
+  const retry = () => [prefs, teamPrefs, dime].forEach((read) => read.error && read.refetch());
 
   return (
     <Block title="Per team" note={loading ? "loading…" : `${model.teams.length}`}>
       {error ? (
-        <div className={s.formError}>{error}</div>
+        <div className={s.row2}>
+          <span className={s.formError}>Your teams&apos; alerts didn&apos;t load: {error}</span>
+          <button type="button" className={`${dk.btn} ${dk.btnSmall}`} onClick={retry}>
+            Try again
+          </button>
+        </div>
       ) : loading || !base || !overrides ? (
         <Skeleton rows={3} />
       ) : model.teams.length === 0 ? (

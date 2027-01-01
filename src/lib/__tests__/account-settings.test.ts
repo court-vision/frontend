@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
 import { aiKeys } from "@cv/core/hooks/useAi";
 import { notificationKeys } from "@cv/core/hooks/useNotificationPreferences";
@@ -106,6 +106,32 @@ describe("a pick is worked out from what is stored when it is saved", () => {
     expect(phone.queryClient.getQueryData<NotificationPreference>(key)?.alert_minutes_before).toBe(90);
   });
 
+  test.each([0, 5])("one that was asked %i ms before another team's save doesn't land over it", async (ms) => {
+    const page = screen({ dime: true });
+    const key = aiKeys.checkins("me");
+    const real = globalThis.fetch;
+    let arrive = () => {};
+    const held = new Promise<void>((done) => (arrive = done));
+    // What the second team's save read, on its way for longer than the first team's whole save
+    globalThis.fetch = (async (...asked: Parameters<typeof fetch>) => {
+      const answer = await real(...asked);
+      await held;
+      return answer;
+    }) as typeof fetch;
+    const asked = Date.now();
+    const clock = spyOn(Date, "now").mockReturnValue(asked);
+    const second = page.changeTeam(2, () => null);
+    await Promise.resolve();
+    clock.mockReturnValue(asked + ms);
+    globalThis.fetch = real;
+    const saved = { teams: [], checkins: [] };
+    page.queryClient.setQueryData(key, saved);
+    clock.mockRestore();
+    arrive();
+    await second;
+    expect([page.queryClient.getQueryData<object>(key), page.queryClient.getQueryState(key)?.isInvalidated]).toEqual([saved, true]);
+  });
+
   test("what comes back after its person signed out is not left for the next one", async () => {
     let token: string | null = "key";
     const phone = screen({ dime: true, getToken: async () => token });
@@ -132,6 +158,8 @@ describe("a pick is worked out from what is stored when it is saved", () => {
 test("a save whose answer was lost is read again", async () => {
   const phone = screen({ dime: true });
   const keys = [notificationKeys.preferences(), notificationKeys.teamPreferences(), aiKeys.checkins("me")];
+  // What is on screen was read a while ago, not in this same millisecond
+  await Bun.sleep(2);
   await phone.changeTeam(1, () => null);
   const old = () => keys.map((k) => phone.queryClient.getQueryState(k)!.isInvalidated);
   expect(old()).toEqual([false, false, false]);
