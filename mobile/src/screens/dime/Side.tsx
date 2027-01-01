@@ -75,15 +75,18 @@ export function Side({ model, drawer }: { model: DimeModel; drawer: DrawerState 
             }}
           />
         </View>
-        <View style={{ flexDirection: "row", alignItems: "center", minHeight: 42, paddingLeft: 15, backgroundColor: theirs.bg, ...line }}>
-          {find == null ? (
-            <View accessible accessibilityRole="header" style={{ flex: 1 }}><T size={12.5} face="semi" ink="text2" grows={1.15}>Chats</T></View>
-          ) : (
-            <TextInput autoFocus value={find} onChangeText={setFind} placeholder="Search your chats" placeholderTextColor={c.text3} accessibilityLabel="Search your chats" autoCorrect={false} returnKeyType="search" selectionColor={c.accent} maxFontSizeMultiplier={1.2} style={{ flex: 1, height: 42, fontFamily: FACE.sans, fontSize: 16, color: c.text }} />
-          )}
-          <Pressable accessibilityRole="button" accessibilityLabel={find == null ? "Search your chats" : "Stop searching"} onPress={() => setFind(find == null ? "" : null)} style={({ pressed }) => ({ width: 48, height: 42, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
-            <Icon name={find == null ? "magnifyingglass" : "xmark"} size={15} />
-          </Pressable>
+        {/* Sticky: React Native hands this view's style to a wrapper of its own, so the row is a view further in */}
+        <View style={{ backgroundColor: theirs.bg, ...line }}>
+          <View style={{ flexDirection: "row", alignItems: "center", minHeight: 42, paddingLeft: 15 }}>
+            {find == null ? (
+              <View accessible accessibilityRole="header" style={{ flex: 1 }}><T size={12.5} face="semi" ink="text2" grows={1.15}>Chats</T></View>
+            ) : (
+              <TextInput autoFocus value={find} onChangeText={setFind} placeholder="Search your chats" placeholderTextColor={c.text3} accessibilityLabel="Search your chats" autoCorrect={false} returnKeyType="search" selectionColor={c.accent} maxFontSizeMultiplier={1.2} style={{ flex: 1, height: 42, fontFamily: FACE.sans, fontSize: 16, color: c.text }} />
+            )}
+            <Pressable accessibilityRole="button" accessibilityLabel={find == null ? "Search your chats" : "Stop searching"} onPress={() => setFind(find == null ? "" : null)} style={({ pressed }) => ({ width: 48, height: 42, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+              <Icon name={find == null ? "magnifyingglass" : "xmark"} size={15} />
+            </Pressable>
+          </View>
         </View>
         <View>
           {chats.map((r) => {

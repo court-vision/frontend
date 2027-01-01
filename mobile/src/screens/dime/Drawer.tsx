@@ -17,6 +17,8 @@ const [SIDE, EAR] = [322, 62];
 /** What stays of the page beside it. */
 const LEFT = 56;
 const GRIP = { width: 3, height: 18, borderRadius: 1.5 };
+/** A gesture can't take `Keyboard` itself along to its own thread. */
+const hideKeyboard = () => Keyboard.dismiss();
 
 export interface DrawerState {
   at: SharedValue<number>;
@@ -35,7 +37,7 @@ export function useDrawer(width: number): DrawerState {
   const wide = Math.min(SIDE, width - LEFT);
   const go = useCallback(
     (to: boolean) => {
-      if (to) Keyboard.dismiss();
+      if (to) hideKeyboard();
       setOpen(to);
       at.value = withTiming(to ? 1 : 0, TAP);
     },
@@ -61,7 +63,7 @@ export function Drawer({ drawer, side, children }: { drawer: DrawerState; side: 
     failOffsetY: [-14, 14],
     onActivate: () => {
       from.value = Math.round(at.value);
-      scheduleOnRN(Keyboard.dismiss);
+      scheduleOnRN(hideKeyboard);
     },
     onUpdate: (e) => {
       at.value = Math.min(1, Math.max(0, from.value + e.translationX / travel));
