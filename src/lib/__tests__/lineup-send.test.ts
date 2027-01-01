@@ -120,9 +120,9 @@ function fakeEspn() {
       for (const m of body.moves) slots.set(m.player_id, m.to_slot_id);
       edits.set(period, slots);
       writes += 1;
-      if (this.unverified.has(period)) return { lineup: before, applied_moves: [], verified: false, audit_id: writes };
+      if (this.unverified.has(period)) return { lineup: before, applied_moves: [], verified: false, audit_id: writes, ir_counts_from: null };
       espnReads += 1;
-      return { lineup: boardOn(period), applied_moves: [], verified: true, audit_id: writes };
+      return { lineup: boardOn(period), applied_moves: [], verified: true, audit_id: writes, ir_counts_from: null };
     },
     /** Any other read the desk shows the roster through. */
     async other(name: string) {
