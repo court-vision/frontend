@@ -22,7 +22,7 @@ const poeltl = seat(POELTL, "Jakob Poeltl", "upcoming");
 describe("a day's lineup as a table", () => {
   test("a spot says who is in it and how his game stands; one with nobody stays", () => {
     const [center, util] = yourSpots(gridOf([wemby(), null, daniels, null]), 0);
-    expect(center).toMatchObject({ slot: "C", player: { id: WEMBY, short: "Wembanyama" }, opp: "@LAL", points: 30, staged: false });
+    expect(center).toMatchObject({ slot: "C", player: { id: WEMBY, short: "V. Wembanyama", last: "Wembanyama" }, opp: "@LAL", points: 30, staged: false });
     expect(spotSay(center!, (at) => at ?? "")).toEqual({ opp: "@LAL", at: "7:30P" });
     expect(util).toMatchObject({ slot: "UT", player: null, state: "none", points: null });
   });

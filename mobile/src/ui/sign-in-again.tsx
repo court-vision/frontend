@@ -29,6 +29,8 @@ export function SignInAgain({ open, then }: SignInAgainProps) {
     asked.current = null;
   }, [open]);
   const start = async () => {
+    // Its tray is on the way down: what was asked for is done already
+    if (!open) return;
     // One that was closed got the key after all
     if (currentSession().mayMove) return then();
     const ask = (asked.current = {});

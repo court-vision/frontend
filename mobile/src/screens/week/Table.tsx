@@ -7,6 +7,7 @@ import { daySide } from "@cv/core/desks/week/say";
 import { scoreSay, sideSay, spotSay, type Spot, type Versus } from "@cv/core/desks/week/spots";
 import type { DayTotal, DuelDay, StatLine } from "@cv/core/types/week-desk";
 import { Bust, T } from "~/ui/bits";
+import { Name } from "~/ui/name";
 import { alpha, useGrounds, useTheme, type Ground } from "~/ui/theme";
 import { edgeAt, highOf, useSide, type Seam } from "./seam";
 
@@ -142,7 +143,7 @@ function Who({ spot, ground, k, right, mark }: { spot: Spot; ground: Ground; k: 
         {spot.onCourt ? <View style={{ position: "absolute", bottom: 1, [right ? "left" : "right"]: -1, width: COURT, height: COURT, borderRadius: COURT / 2, borderWidth: 2, borderColor: ground.bg, backgroundColor: ground.live }} /> : null}
       </View>
       <View style={{ width: NAME * k, height: NAMED, marginHorizontal: 1, marginBottom: p ? BELOW : 0, flexDirection: way, alignItems: "center", gap: 4 }}>
-        <T size={13.5} face="semi" lines={1} grows={1.05} fits={0.8} style={{ flexShrink: 1, letterSpacing: -0.3, color: !p || idle(spot) ? ground.ink2 : ground.ink }}>{p ? p.short : soft ? "Empty" : "Open spot"}</T>
+        {p ? <Name of={p} size={13.5} face="semi" grows={1.05} right={right} style={{ letterSpacing: -0.3, color: idle(spot) ? ground.ink2 : ground.ink }} /> : <T size={13.5} face="semi" lines={1} grows={1.05} style={{ letterSpacing: -0.3, color: ground.ink2 }}>{soft ? "Empty" : "Open spot"}</T>}
         {mark}
       </View>
     </View>

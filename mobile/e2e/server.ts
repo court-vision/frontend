@@ -114,6 +114,8 @@ const SENT = [
   { do: "protect", player: PROTECTED },
   { do: "pickup", add: 4431785, drop: 4433136, day: 4 },
 ];
+/** The same with what the phone has sent since it signed in. */
+let sent: object[] = SENT;
 const sample = (path: string, body?: object) => fetch(SAMPLE + path, body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const passOn = async (res: Response) => new Response(await res.text(), { status: res.status, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
 const data = async (res: Promise<Response>) => ((await (await res).json()) as { data: any }).data;
@@ -136,12 +138,25 @@ async function withMoves(): Promise<typeof TEAMS.teams> {
 async function week(req: Request, ask: string, query: string): Promise<Response | null> {
   if (ask === "desk" || ask === "desk/market") {
     const body = (await req.json()) as { period?: number };
-    return passOn(await sample(`/${ask}`, { ...body, sent: body.period ? [] : SENT }));
+    return passOn(await sample(`/${ask}`, { ...body, sent: body.period ? [] : sent }));
+  }
+  // A day's moves, as ESPN would have them: the sample week keeps them from then on
+  if (ask === "lineup/moves") {
+    const { moves, expected_scoring_period_id } = (await req.json()) as { moves: { player_id: number; to_slot_id: number }[]; expected_scoring_period_id: number };
+    const day = (await data(sample("/desk", { sent }))).periods.indexOf(expected_scoring_period_id);
+    sent = [...sent, { do: "lineup", day, moves: moves.map((m) => [m.player_id, m.to_slot_id]) }];
+    return json({ lineup: (await data(sample("/desk", { sent }))).boards[day], verified: true, applied_moves: [], audit_id: null });
+  }
+  if (ask === "roster/transactions") {
+    const { add_player_id: add, drop_player_id: drop } = (await req.json()) as { add_player_id: number | null; drop_player_id: number | null };
+    sent = [...sent, { do: "roster", add, drop }];
+    const now = await data(sample("/desk", { sent }));
+    return json({ added: null, dropped: null, audit_id: null, counts_from: null, lineup: now.boards[now.today], scoring_period_id: now.periods[now.today], verified: true });
   }
   if (ask === "player-lines") return passOn(await sample(`/player-lines${query}`));
   if (ask === "holds") return json({ enabled: false, holds: [] });
   if (ask === "stream-lanes") return json({ open: [], recent: [] });
-  if (ask === "pickups") return json((await data(sample("/desk", { sent: SENT }))).pickups);
+  if (ask === "pickups") return json((await data(sample("/desk", { sent }))).pickups);
   if (ask === "protections") return json({ players: [{ espn_id: PROTECTED, name: "Nikola Jokić", nba_player_id: 203999, protected_at: new Date().toISOString(), team: "DEN" }], cancelled: [], not_cancelled: [] });
   return null;
 }
@@ -180,6 +195,7 @@ async function answer(req: Request): Promise<Response> {
     codes.delete(code);
     if (!challenge || hash(secret) !== challenge || secret.length < 43) return json(null, 401, "APP_SIGN_IN_EXPIRED", "That sign-in is over. Start again in the app.");
     signedIn = true;
+    sent = SENT;
     return json({ key: KEY });
   }
   if (at.startsWith("/v1/week/sample")) return passOn(await sample(at.slice("/v1/week/sample".length) + search, req.method === "POST" ? ((await req.json()) as object) : undefined));

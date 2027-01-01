@@ -1,37 +1,36 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useSport } from "@cv/core/desks/desk/useSport";
+import { useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import { SAID, SIGN } from "@cv/core/desks/home/say";
 import { shortName, signed } from "@cv/core/desks/week/format";
-import { askFirst, sendableDays, stagedBlock, startLine, startNote, trayTitle, type PickupStart, type TrayDay } from "@cv/core/desks/week/tray";
+import { spotSay, yourSpots } from "@cv/core/desks/week/spots";
+import { trayStops } from "@cv/core/desks/week/stops";
+import { sendableDays, stagedBlock, startLine, startNote, trayTitle, type PickupStart, type TrayDay } from "@cv/core/desks/week/tray";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
-import type { MoveRole } from "@cv/core/types/week-desk";
+import type { DeskView, MoveRole, WeekGrid } from "@cv/core/types/week-desk";
 import { openOnSite } from "~/site";
 import { Btn, Icon, T } from "~/ui/bits";
 import { MainButton } from "~/ui/main-button";
+import { MovesTray } from "~/ui/moves-tray";
 import { SignInAgain } from "~/ui/sign-in-again";
+import { SlideToSend, useSlide } from "~/ui/slide-to-send";
 import { useTheme } from "~/ui/theme";
 import { Tray } from "~/ui/tray";
 import { Gain } from "./Options";
+import { useDayWord } from "./Top";
 import type { WeekModel } from "./model";
 
 const TONE = { start: "in", bench: "out", shift: "slot" } as const satisfies Record<MoveRole, string>;
 const TONE_INK = { in: "up", out: "down", slot: "text3" } as const;
 
-/** How high the bar stands over the tab bar: what is under it scrolls clear of that much. */
-export const STAGED_BAR = 76;
+/** What is over the tray: the list of what is staged, or the way to a key that may send. */
+type Shows = "list" | "sign";
 
-/** Something is staged or on its way out, so the bar is up. */
-export const isStaged = ({ tray }: WeekModel): boolean => tray.days.length > 0 || tray.sendingDay != null;
-
-/** What the tray shows: the list of what is staged, the question before what can't be undone, or the way to a key that may send. */
-type Shows = "list" | "ask" | "sign";
-
-/** Over the tab bar while something is staged: what it changes, a step back, and sending it. A touch opens the list of it. */
-export function Staged({ model }: { model: WeekModel }) {
-  const { c } = useTheme();
-  const under = useSafeAreaInsets().bottom;
+/** What is staged on the week, in the tray at the bottom: the slide sends it, and a touch opens the list of it, each thing with its own way back. */
+export function Staged({ model, desk: { source }, grid, onHeight }: { model: WeekModel; desk: DeskView; grid: WeekGrid; onHeight: (height: number) => void }) {
+  const { slotName } = useSport();
+  const gameTime = useGameTime();
+  const dayWord = useDayWord();
   const { tray, desk, team, mayMove } = model;
   const { days, sendingDay } = tray;
   const sending = sendingDay != null;
@@ -39,87 +38,86 @@ export function Staged({ model }: { model: WeekModel }) {
   // What was in it stays while it goes down
   const [last, setLast] = useState<Shows>("list");
   if (view && view !== last) setLast(view);
+  const inList = useSlide();
 
   const ready = sendableDays(days);
-  const going = days.filter((d) => ready.includes(d.day));
-  const ask = askFirst(going);
-  // The question is the last thing read before a pickup goes, so its box is there too: the list may never have been open
-  const start = going.find((d) => d.swap?.start)?.swap?.start;
   const blocked = model.readOnly ?? stagedBlock(desk.data, team?.id ?? null);
-  const wrong = days.find((d) => d.error || d.problems.length);
-  const close = () => setView(null);
   // With a change still on its way, what is shown isn't what would be staged: nothing is sent until it is
   const busy = sending || desk.pressing;
-  const go = () => {
-    if (busy) return;
-    close();
-    void tray.send(ready);
-  };
   /** The next thing in the way of sending, or the send itself. It is called again once a sign-in is through. */
-  const send = useLatestCallback((signedIn = false) => {
-    if (busy) return;
-    // What can't go says why first: the rest of it is sent from the list
-    if (blocked || !ready.length || (ready.length < days.length && !view)) return setView("list");
-    if (!mayMove && !signedIn) return setView("sign");
-    if (ask) return setView("ask");
-    go();
+  const send = useLatestCallback((signedIn = false): boolean => {
+    if (busy || blocked || !ready.length) return false;
+    if (!mayMove && !signedIn) {
+      setView("sign");
+      return false;
+    }
+    setView(null);
+    void tray.send(ready);
+    return true;
   });
 
-  if (!isStaged(model)) return null;
+  const { agents } = desk;
+  const stops = useMemo(() => {
+    const onDay = new Map(days.map((d) => [d.day, new Map(yourSpots(grid, d.day).map((s) => [s.player?.id, s]))]));
+    return trayStops(days, {
+      slotName,
+      when: ({ day, dow }) => (source.days[day] ? dayWord(source.days[day], source.todayIndex) : dow),
+      about: (id, day) => {
+        const spot = onDay.get(day)?.get(id);
+        const nbaId = spot?.player?.nbaId ?? source.mine.find((p) => p.id === id)?.nbaId ?? agents.get(id)?.nba_player_id ?? null;
+        const { opp, at } = spot ? spotSay(spot, gameTime) : { opp: "", at: "" };
+        return { nbaId, say: [opp, at].filter(Boolean).join(" ") || null, points: spot?.points ?? null };
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the words are made again with each draw
+  }, [days, grid, source, agents]);
+
   // An add that is staged is still a preview to the server: what it brings is told apart from the lineup moves
   const { staged = 0, preview = null } = desk.data?.desk.gains ?? {};
-  const gain = staged + (preview ?? 0);
-  const title = days.length ? trayTitle(days) : "Sending";
+  const title = trayTitle(days);
+  const brings = `${signed(staged + (preview ?? 0))} to your week`;
+  const no = blocked ? (
+    <View style={{ gap: 12, paddingVertical: 4 }}>
+      <T size={15} ink="text2" style={{ lineHeight: 21 }}><T size={15} face="semi">{blocked.title}.</T> {blocked.why}</T>
+      {blocked.door ? <MainButton wide onPress={() => openOnSite(blocked.door!.href)}>{blocked.door.label}</MainButton> : null}
+    </View>
+  ) : null;
+  const words = ready.length < days.length ? "Slide to send the rest" : undefined;
   return (
     <>
-      <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingBottom: under, backgroundColor: c.raised, borderTopWidth: 1, borderColor: c.line2 }}>
-        <View style={{ minHeight: STAGED_BAR, flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 13, gap: 4 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`${title}, ${signed(gain)} to your week`} accessibilityHint="Shows everything staged" onPress={() => setView("list")} style={({ pressed }) => ({ flex: 1, minHeight: 56, justifyContent: "center", gap: 3, opacity: pressed ? 0.6 : 1 })}>
-            <T size={16} face="semi" lines={2} grows={1.15}>{title}</T>
-            {wrong && !sending ? (
-              <T size={13.5} face="medium" ink="down" lines={2} grows={1.15}>{wrong.error ?? wrong.problems[0]}</T>
-            ) : (
-              <T size={13.5} ink="text2" lines={1} grows={1.15}><Gain of={gain} size={14.5} /> to your week</T>
-            )}
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Undo the last change" disabled={sending} onPress={() => void tray.back()} style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 11, justifyContent: "center", opacity: pressed || sending ? 0.5 : 1 })}>
-            <T size={16} face="semi" ink="text2" lines={1} grows={1.15}>Undo</T>
-          </Pressable>
-          <MainButton busy={busy} onPress={() => send()}>{sending ? "Sending…" : "Send"}</MainButton>
-        </View>
-      </View>
+      <MovesTray
+        stops={stops}
+        sending={sending}
+        waits={busy}
+        title={title}
+        brings={brings}
+        instead={no ?? (days.length && !ready.length ? <Btn large onPress={() => setView("list")}>See what is staged</Btn> : null)}
+        onSend={send}
+        onOpen={() => setView("list")}
+        onBack={() => void tray.back()}
+        onHeight={onHeight}
+      />
       <Tray
         open={view != null && !sending && days.length > 0}
-        onClose={close}
-        label={last === "ask" ? (ask?.title ?? "") : "Ready to send"}
-        head={<View accessible accessibilityRole="header"><T size={20} face="semi" lines={2} grows={1.2}>{last === "ask" ? ask?.title : last === "sign" ? "Sign in again to send" : "Ready to send"}</T></View>}
-        foot={
-          last === "sign" ? (
-            <SignInAgain open={view === "sign"} then={() => send(true)} />
-          ) : last === "ask" ? (
-            <Two left={<Btn large onPress={close}>Not now</Btn>} right={<MainButton wide busy={busy} danger={ask?.leaves} onPress={go}>{ask?.yes ?? ""}</MainButton>} />
-          ) : blocked ? (
-            <View style={{ gap: 12 }}>
-              <T size={15} ink="text2" style={{ lineHeight: 21 }}><T size={15} face="semi">{blocked.title}.</T> {blocked.why}</T>
-              {blocked.door ? <MainButton wide onPress={() => openOnSite(blocked.door!.href)}>{blocked.door.label}</MainButton> : null}
-            </View>
-          ) : (
-            <Two left={<Btn large onPress={() => { tray.clearAll(); close(); }}>Undo all</Btn>} right={ready.length ? <MainButton wide busy={busy} onPress={() => send()}>{ready.length < days.length ? "Send the rest" : "Send to ESPN"}</MainButton> : null} />
-          )
-        }
-      >
-        {last === "list" ? days.map((d, i) => <Day key={d.day} of={d} model={model} first={i === 0} />) : last === "ask" ? (
-          <View style={{ paddingVertical: 12, gap: 6 }}>
-            <T size={16} ink="text2" style={{ paddingHorizontal: 16, paddingVertical: 4, lineHeight: 23 }}>{ask?.say}</T>
-            {start ? <StartBox of={start} onChange={tray.startScheduled} /> : null}
+        onClose={() => setView(null)}
+        label={last === "sign" ? "Sign in again to send" : "Ready to send"}
+        head={
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <View accessible accessibilityRole="header" style={{ flexShrink: 1 }}><T size={20} face="semi" lines={2} grows={1.2}>{last === "sign" ? "Sign in again to send" : "Ready to send"}</T></View>
+            {last === "list" ? (
+              <Pressable accessibilityRole="button" onPress={() => { tray.clearAll(); setView(null); }} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+                <T size={15} face="semi" ink="text2" lines={1} grows={1.15}>Undo all</T>
+              </Pressable>
+            ) : null}
           </View>
-        ) : null}
+        }
+        foot={last === "sign" ? <SignInAgain open={view === "sign"} then={() => void send(true)} /> : (no ?? (ready.length ? <SlideToSend slide={inList} state={sending ? "sending" : busy ? "waits" : "ready"} label={title} words={words} say={brings} onSend={send} /> : null))}
+      >
+        {last === "list" ? days.map((d, i) => <Day key={d.day} of={d} model={model} first={i === 0} />) : null}
       </Tray>
     </>
   );
 }
-
-const Two = ({ left, right }: { left: ReactNode; right: ReactNode }) => <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>{left}<View style={{ flex: 1 }}>{right}</View></View>;
 
 /** One day of what is staged: each thing in it, with its own way back. */
 function Day({ of: d, model, first }: { of: TrayDay; model: WeekModel; first: boolean }) {
