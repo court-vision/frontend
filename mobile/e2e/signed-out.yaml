@@ -26,6 +26,19 @@ appId: dev.jlkendrick.vision
     timeout: 60000
 - takeScreenshot: 3b-sample-week
 - tapOn: "Home"
+- tapOn: "1 Covered"
+- extendedWaitUntil:
+    visible: ".*, Start R. Gobert. Dime is set to do it"
+    timeout: 30000
+- takeScreenshot: 3c-covered
+# The sample week has another team: its own move of the same kind is staged
+- tapOn: ".*, Start D. Clingan"
+- extendedWaitUntil:
+    visible: "D. White in.*"
+    timeout: 60000
+- takeScreenshot: 3d-from-home
+- tapOn: "Undo the last change"
+- tapOn: "Home"
 - extendedWaitUntil:
     visible: "These are sample teams."
     timeout: 30000

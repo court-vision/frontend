@@ -1,0 +1,16 @@
+import { router, type Href } from "expo-router";
+import { WEEK_DESK } from "@cv/core/desks/desk/routes";
+import type { HomeModel } from "@cv/core/desks/home/model";
+import { stageable } from "@cv/core/lib/home";
+import { useWeekStage } from "@cv/core/stores/useWeekStage";
+import type { OverviewItem, TeamOverview } from "@cv/core/types/team-overview";
+
+/** Opens Week on a team, with one of its moves ready in the tray there. Nothing is sent from here. */
+export function toWeek({ demo, pick }: Pick<HomeModel, "demo" | "pick">, team: TeamOverview, item?: OverviewItem) {
+  pick(team.team_id);
+  if (item && stageable(team, item)) {
+    const { action } = item;
+    useWeekStage.getState().put(demo ? null : team.team_id, { id: action.id, kind: action.kind, title: action.title, whole: { action, period: team.scoring_period_id } });
+  }
+  router.navigate(WEEK_DESK as Href);
+}
