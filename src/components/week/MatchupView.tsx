@@ -389,7 +389,8 @@ function StatList({ name, side, categories, who, playerDoor }: { name: string; s
 
 /** The players of it who share their columns. */
 function StatPart({ name, kind, columns, players, playerDoor }: { name: string; kind: PlayerKind | null; columns: readonly StatColumn[]; players: WeekScorer[]; playerDoor?: PlayerDoor }) {
-  const { box, kinds } = useSport();
+  const { boxOf, kinds } = useSport();
+  const box = boxOf(kind);
   return (
     <div style={{ ["--mw-stats" as string]: columns.map((c) => `${c.width + 6}px`).join(" ") }}>
       <div className={`${s.mwRow} ${s.mwHead}`}>
@@ -488,15 +489,17 @@ function GroupRow({ label, note, tone }: { label: string; note?: string; tone?: 
 }
 
 function Duel({ row, columns, past, date, byStats, onPlayer }: { row: DuelRow; columns: readonly StatColumn[]; past: boolean; date?: string; byStats: boolean; onPlayer?: (id: number) => void }) {
+  const { boxOf, kindOf } = useSport();
+  const box = boxOf(kindOf(row.slot));
   return (
     <div className={s.muRow} data-group={row.group}>
-      <Side side={row.you} columns={columns} edge={row.edge === "you"} past={past} date={date} byStats={byStats} onPlayer={onPlayer} />
+      <Side side={row.you} box={box} columns={columns} edge={row.edge === "you"} past={past} date={date} byStats={byStats} onPlayer={onPlayer} />
       <span className={s.muSpine}>
         <span className={s.slotChip} data-group={row.group} data-in={row.you?.incoming}>
           {row.slot}
         </span>
       </span>
-      <Side side={row.opp} columns={columns} edge={row.edge === "opp"} past={past} date={date} byStats={byStats} mirror blank={row.group === "drop"} onPlayer={onPlayer} />
+      <Side side={row.opp} box={box} columns={columns} edge={row.edge === "opp"} past={past} date={date} byStats={byStats} mirror blank={row.group === "drop"} onPlayer={onPlayer} />
     </div>
   );
 }
@@ -504,6 +507,7 @@ function Duel({ row, columns, past, date, byStats, onPlayer }: { row: DuelRow; c
 /** A side's cells, built left to right as your side reads; the opponent's are the same, reversed. */
 function Side({
   side,
+  box,
   columns,
   edge,
   past,
@@ -514,7 +518,8 @@ function Side({
   onPlayer,
 }: {
   side: Fighter | null;
-  /** His spot's. */
+  /** Both are his spot's. */
+  box: BoxScore;
   columns: readonly StatColumn[];
   edge: boolean;
   past: boolean;
@@ -528,7 +533,7 @@ function Side({
   onPlayer?: (id: number) => void;
 }) {
   const sport = useSport();
-  const { weekly, box } = sport;
+  const { weekly } = sport;
   const gameTime = useGameTime();
   if (!side) {
     const blank = [

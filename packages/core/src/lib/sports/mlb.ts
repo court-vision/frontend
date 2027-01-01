@@ -111,6 +111,7 @@ const KINDS: readonly PlayerKind[] = [
     label: "Hitters",
     columns: (categories) => (categories ? [AT_BAT, ...categories.filter((c) => !isPitching(c.key)).map(scored)] : HITTER),
     did: (line) => batted(countsOf(line)),
+    short: shortHitting,
   },
   {
     key: "pitcher",
@@ -121,6 +122,7 @@ const KINDS: readonly PlayerKind[] = [
       return his.some((c) => c.key === "outs") ? his : [INNINGS, ...his];
     },
     did: (line) => pitched(countsOf(line)),
+    short: shortPitching,
   },
 ];
 
@@ -145,15 +147,23 @@ export function sayLine(line: StatLine): string {
     .join(" · ");
 }
 
-/** The same in little room: "2-4 HR", "6.2 8K", and a week's in whole numbers, "5-22 HR". A dash before he has done anything. */
-function shortLine(line: StatLine): string {
+// The same in little room, and a week's in whole numbers. A dash before he has done anything.
+
+/** "6.2 8K". */
+function shortPitching(line: StatLine): string {
   const n = countsOf(line);
-  if (pitched(n) && !batted(n)) return `${innings(n("outs"))} ${n("k") < 10 ? count(n("k")) : Math.round(n("k"))}K`;
+  return pitched(n) ? `${innings(n("outs"))} ${n("k") < 10 ? count(n("k")) : Math.round(n("k"))}K` : "–";
+}
+/** "2-4 HR", a week's "5-22 HR". */
+function shortHitting(line: StatLine): string {
+  const n = countsOf(line);
   if (!batted(n)) return "–";
   const homers = n("hr");
   const atBat = n("ab") < 10 ? hitting(n) : `${Math.round(n("h"))}-${Math.round(n("ab"))}`;
   return `${atBat}${homers >= 1 ? ` ${homers >= 2 ? Math.round(homers) : ""}HR` : ""}`;
 }
+/** Where nothing says which of the two he stands there as: his bat, if he hit. */
+const shortLine = (line: StatLine): string => (batted(countsOf(line)) ? shortHitting(line) : shortPitching(line));
 
 const LINE: readonly StatColumn[] = [{ key: "line", label: "Line", width: 220, get: sayLine, words: true }];
 

@@ -92,6 +92,8 @@ export interface PlayerKind {
   columns: (categories: readonly MatchupCategory[] | null) => readonly StatColumn[];
   /** Whether a line holds what his kind does: both kinds' may, for a pitcher who hits. */
   did: (line: StatLine) => boolean;
+  /** `BoxScore.short` of what his kind does: a pitcher's innings, whatever he hit. */
+  short: (line: StatLine) => string;
 }
 
 /** A stat with a name or a way of writing its number of its own: 20 outs are "6.2" innings. */
@@ -166,6 +168,8 @@ export interface Sport extends Look {
   isActiveSlot: (id: number) => boolean;
   /** The kind of player a slot is for, by its name ("SP"); null where all share a box score, and for the bench. */
   kindOf: (slot: string) => PlayerKind | null;
+  /** `box` in a row of one kind, where the line in short says what his kind does. */
+  boxOf: (kind: PlayerKind | null) => BoxScore;
   /** A position a player is listed at, not a slot several share ("PG", never "UT"). */
   isPosition: (name: string) => boolean;
   /** A stat as a league's settings name it: "REC YDS". */
@@ -178,6 +182,8 @@ export function sportFrom(key: SportKey, look: Look): Sport {
   const only = (kind: "bench" | "ir") => table.slots.find((s) => s.kind === kind)!.id;
   const positions = new Set(table.positions);
   const stats = new Map(table.stats.map((s) => [s.key, s.label]));
+  const { box } = look;
+  const boxes = new Map(look.kinds?.map((kind) => [kind, { ...box, short: box.short && { ...box.short, get: kind.short } }]));
   const kinds = new Map(table.slots.map((s) => [s.name, look.kinds?.find((kind) => kind.key === s.player) ?? null]));
   return {
     ...look,
@@ -191,6 +197,7 @@ export function sportFrom(key: SportKey, look: Look): Sport {
     slotName: (id) => slots.get(id)?.name || `Slot ${id}`,
     isActiveSlot: (id) => slots.get(id)?.kind === "start",
     kindOf: (slot) => kinds.get(slot) ?? null,
+    boxOf: (kind) => (kind && boxes.get(kind)) ?? box,
     isPosition: (name) => positions.has(name),
     statLabel: (key) => look.figures?.[key]?.label ?? stats.get(key) ?? statLabel(key),
   };

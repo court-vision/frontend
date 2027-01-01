@@ -28,7 +28,7 @@ import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
 import { useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
 import { gridCellTitle } from "@cv/core/lib/availability";
-import type { Sport, StatColumn } from "@cv/core/lib/sports";
+import type { BoxScore, Sport, StatColumn } from "@cv/core/lib/sports";
 import { type Cursor, type DropTarget } from "./WeekGrid";
 import { monthDay, oppShort, pts, shortName, signed, weekdayTime } from "@cv/core/desks/week/format";
 import { columnEdge, columnTotal, gainText, ledMargin, ledText, lineOf, lineTitle, shortLine } from "@cv/core/desks/week/categories";
@@ -900,7 +900,8 @@ export const SeatPair = memo(function SeatPair({
   const nameRef = useRef<HTMLDivElement | null>(null);
   const tz = useViewerZone();
   const gameTime = useGameTime();
-  const { box } = useSport();
+  const { boxOf, kindOf } = useSport();
+  const box = boxOf(kindOf(def.slot));
   const dragger = useDraggable({
     id: dndId(day, def.key),
     disabled: !canDrag,
@@ -1019,7 +1020,7 @@ export const SeatPair = memo(function SeatPair({
           }}
         >
           {heatLevel > 0 ? <span className={s.heat} style={{ opacity: heatLevel }} /> : null}
-          <PhoneValue cell={cell} hasPlayer={!!p} byStats={byStats} />
+          <PhoneValue cell={cell} box={box} hasPlayer={!!p} byStats={byStats} />
         </div>
       ) : focused ? (
         <div
@@ -1058,7 +1059,7 @@ export const SeatPair = memo(function SeatPair({
           title={cellTitle}
         >
           {heatLevel > 0 ? <span className={s.heat} style={{ opacity: heatLevel }} /> : null}
-          <CompactValue cell={cell} byStats={byStats} />
+          <CompactValue cell={cell} box={box} byStats={byStats} />
         </div>
       )}
     </>
@@ -1066,9 +1067,8 @@ export const SeatPair = memo(function SeatPair({
 });
 
 /** A narrow day: points if the game has started (a category league: his line in short), else the opponent and tip. */
-function CompactValue({ cell, byStats }: { cell: GridCell; byStats: boolean }) {
+function CompactValue({ cell, box, byStats }: { cell: GridCell; box: BoxScore; byStats: boolean }) {
   const gameTime = useGameTime();
-  const { box } = useSport();
   const said = byStats ? shortLine(cell, box) : pts(cell.value);
   const main = byStats ? `${s.cellMain} ${s.cellLine}` : s.cellMain;
   switch (cell.state) {
@@ -1097,8 +1097,7 @@ function CompactValue({ cell, byStats }: { cell: GridCell; byStats: boolean }) {
 }
 
 /** A phone's one day: his points or, in a category league, his line in short (or the projection ahead), and the minutes he played. */
-function PhoneValue({ cell, hasPlayer, byStats }: { cell: GridCell; hasPlayer: boolean; byStats: boolean }) {
-  const { box } = useSport();
+function PhoneValue({ cell, box, hasPlayer, byStats }: { cell: GridCell; box: BoxScore; hasPlayer: boolean; byStats: boolean }) {
   if (!hasPlayer) return null;
   const say = seatSay(cell, box, byStats);
   if (say.points == null) return <span className={s.statNote}>{say.why}</span>;

@@ -757,7 +757,7 @@ const GUESTS: Partial<Record<SportKey, TeamOverview>> = {
   mlb: team({
     plays: LEAGUES.mlb,
     id: DEMO_TEAMS.mlb.id, name: DEMO_TEAMS.mlb.name, league: "Bleacher League · 10 teams", state: "set", opp: "Warning Track",
-    score: [103, 98], proj: [251.3, 240.8], win: 0.57, season: [9, 6, 3, 10, 0.74],
+    score: [124, 111], proj: [251.3, 240.8], win: 0.57, season: [9, 6, 3, 10, 0.74],
     week: weekOf([[38, 31], [22, 35], [43, 32]], [21, 13], [[12, 11], [13, 12], [14, 12]]),
     items: [],
     next: null,

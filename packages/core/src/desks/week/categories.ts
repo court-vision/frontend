@@ -95,6 +95,6 @@ export function columnEdge(
   if (a === b) return { text: "even", leader: null };
   const size = Number(Math.abs(a - b).toFixed(scored.isRate ? 3 : 1));
   const whole = size > 0 && (Number.isInteger(size) || size >= 100);
-  const text = category?.text ? category.text(size) : scored.isRate ? rateText(size) : whole ? String(Math.round(size)) : size.toFixed(1);
+  const text = category?.text ? category.text(Math.abs(a - b)) : scored.isRate ? rateText(size) : whole ? String(Math.round(size)) : size.toFixed(1);
   return { text: `${a > b ? "+" : "−"}${text}`, leader: a > b === scored.higherIsBetter ? "you" : "opp" };
 }

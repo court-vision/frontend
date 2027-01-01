@@ -127,6 +127,13 @@ describe("a ballplayer's line, in words", () => {
     expect([short(line({ ab: 4, h: 2, hr: 1 })), short(line({ ab: 5, h: 3, hr: 2 })), short(line(pitched)), short(line({}))]).toEqual(["2-4 HR", "3-5 2HR", "6.2 8K", "–"]);
     expect([short(line({ ab: 2.8, h: 0.7, hr: 0.1 })), short(line({ ab: 21.8, h: 4.5, hr: 1.3 })), short(line({ outs: 29, k: 12.3 }))]).toEqual(["0.7-2.8", "5-22 HR", "9.2 12K"]);
   });
+  test("in a row of one kind, his line in little room is of that kind, for who did both", () => {
+    const both = line({ ...pitched, pa: 4, ab: 4, h: 1 });
+    const at = (slot: string) => mlb.boxOf(mlb.kindOf(slot)).short!.get;
+    expect([at("SP")(both), at("UTIL")(both), at("BE")(both)]).toEqual(["6.2 8K", "1-4", "1-4"]);
+    expect([at("SP")(line({ ab: 4, h: 1 })), at("UTIL")(line(pitched)), at("BE")(line(pitched))]).toEqual(["–", "–", "6.2 8K"]);
+    expect(nba.boxOf(nba.kindOf("PG"))).toBe(nba.box);
+  });
   test("outs are innings and thirds", () => {
     expect([0, 1, 20, 27, 0.9].map(innings)).toEqual(["0.0", "0.1", "6.2", "9.0", "0.1"]);
   });
@@ -170,6 +177,8 @@ describe("hitters and pitchers", () => {
     const of = scores("era", "avg");
     const [era, avg] = [pitcher(of).find((c) => c.key === "era")!, hitter(of).find((c) => c.key === "avg")!];
     expect(columnEdge(era, line({ er: 3, outs: 27 }), line({ er: 1, outs: 27 }), of)).toEqual({ text: "+2.00", leader: "opp" });
+    // 2.4545 apart: rounded once, not to 2.455 and then to 2.46
+    expect(columnEdge(era, line({ er: 0, outs: 3 }), line({ er: 1, outs: 11 }), of)).toEqual({ text: "−2.45", leader: "you" });
     expect(columnEdge(era, line({ er: 3, outs: 27 }), line({}), of)).toBeNull();
     expect(columnEdge(avg, line({ h: 1, ab: 4 }), line({}), of)).toEqual({ text: "+.250", leader: "you" });
   });
