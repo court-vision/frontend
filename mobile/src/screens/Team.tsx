@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { Stack, useLocalSearchParams } from "expo-router";
-import { AI_DESK, deskHref } from "@cv/core/desks/desk/routes";
+import { Stack, router, useLocalSearchParams, type Href } from "expo-router";
+import { AI_DESK } from "@cv/core/desks/desk/routes";
 import { SportProvider, useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import { hasSlate, type ActivityRead, type DuelRead, type HomeModel } from "@cv/core/desks/home/model";
 import { benchSay, cellValue, itemWhen, levelsOf, matchupLine, scoreParts } from "@cv/core/desks/home/say";
-import { shortName, signed } from "@cv/core/desks/week/format";
+import { signed } from "@cv/core/desks/week/format";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
 import { LEVEL_LABEL } from "@cv/core/lib/ai-autonomy";
 import { STATE_WORD, edgeOf, nextWord, stageable, type CountPart, type Duel, type DuelCell, type LastCheckin } from "@cv/core/lib/home";
@@ -18,6 +18,7 @@ import { openOnSite } from "~/site";
 import { toWeek } from "~/to-week";
 import { Btn, Card, Chip, Icon, Rule, SlotChip, T } from "~/ui/bits";
 import { MoveRows } from "~/ui/moves";
+import { Name } from "~/ui/name";
 import { Quiet, Section } from "~/ui/page";
 import { mix, useTheme } from "~/ui/theme";
 import { Unread, syncSay } from "./Home";
@@ -56,8 +57,6 @@ function TeamPage({ team, model }: { team: TeamOverview; model: HomeModel }) {
   const last = model.lasts.get(team.team_id);
   const lockAt = team.tonight?.next_lock_at ? Date.parse(team.tonight.next_lock_at) : null;
   const levels = !model.guest && does.automation && team.automation ? levelsOf(team.automation) : [];
-  /** The website's desks open on sample teams too while looking around. */
-  const onSite = (href: string) => openOnSite(deskHref(href, model.demo));
   return (
     <>
       <Score team={team} />
@@ -84,7 +83,7 @@ function TeamPage({ team, model }: { team: TeamOverview; model: HomeModel }) {
 
       {last ? (
         <Section title="Dime" aside={`checked in ${localWeekdayTime(Date.parse(last.at), { tz })}`}>
-          <CheckIn last={last} date={team.nba_date} tz={tz} onOpen={() => (model.demo ? onSite(AI_DESK) : openOnSite(`${AI_DESK}?c=${last.conversationId}`))} />
+          <CheckIn last={last} date={team.nba_date} tz={tz} onOpen={() => router.navigate((model.demo ? AI_DESK : `${AI_DESK}?c=${last.conversationId}`) as Href)} />
         </Section>
       ) : null}
 
@@ -206,7 +205,7 @@ function Seat({ cell, value, right }: { cell: DuelCell | null; value: string; ri
       onPress={() => openPlayer(cell.nbaId!)}
       style={({ pressed }) => ({ flex: 1, minHeight: 42, flexDirection: right ? "row-reverse" : "row", alignItems: "center", gap: 6, opacity: pressed ? 0.6 : 1 })}
     >
-      <T size={13.5} face="medium" ink={DIM.has(cell.mark) ? "text3" : "text"} lines={1} style={{ flex: 1, textAlign: right ? "right" : "left" }}>{shortName(cell.name)}</T>
+      <View style={{ flex: 1 }}><Name of={cell.name} size={13.5} face="medium" ink={DIM.has(cell.mark) ? "text3" : "text"} right={right} /></View>
       <T size={scored ? 14.5 : 12} face="mono" ink={cell.mark === "live" ? "live" : cell.mark === "out" ? "down" : scored ? "text" : "text3"}>{value}</T>
     </Pressable>
   );

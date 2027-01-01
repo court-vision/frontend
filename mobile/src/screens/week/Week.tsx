@@ -19,7 +19,7 @@ import { useBrought, usePickupBrought } from "./brought";
 import { Doing, Lineups } from "./Lineups";
 import { Facts } from "./Matchup";
 import { Options } from "./Options";
-import { STAGED_BAR, Staged, isStaged } from "./Staged";
+import { Staged } from "./Staged";
 import { Top, useDayWord } from "./Top";
 import { useLaterWeek, type WeekModel } from "./model";
 import { useScroller } from "./scroller";
@@ -88,6 +88,8 @@ function Body({ model }: { model: WeekModel }) {
   const [player, setPlayer] = useState<number | null>(null);
   const [market, setMarket] = useState<{ open: boolean; replacing: Replacing | null; first?: number }>({ open: false, replacing: null });
   const [picking, setPicking] = useState(false);
+  /** How high what is staged stands over the page. */
+  const [tall, setTall] = useState(0);
   const add = useCallback(() => setMarket({ open: true, replacing: null }), []);
   const closeMarket = useCallback(() => setMarket((m) => ({ ...m, open: false })), []);
 
@@ -146,7 +148,7 @@ function Body({ model }: { model: WeekModel }) {
         stickyHeaderIndices={[1]}
         scrollEventThrottle={16}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ paddingBottom: 28 + (isStaged(model) ? STAGED_BAR : 0) }}
+        contentContainerStyle={{ paddingBottom: 28 + tall }}
         refreshControl={model.demo ? undefined : <RefreshControl refreshing={pulled} onRefresh={pull} tintColor={c.text3} />}
       >
         {top}
@@ -160,7 +162,7 @@ function Body({ model }: { model: WeekModel }) {
           </Unders>
         </Pulls>
       </Animated.ScrollView>
-      <Staged model={model} />
+      <Staged model={model} desk={desk} grid={grid} onHeight={setTall} />
       <Options
         model={model}
         desk={desk}

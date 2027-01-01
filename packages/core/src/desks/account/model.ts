@@ -16,7 +16,7 @@ import type {
   PushTestResult,
 } from "@cv/core/types/notifications";
 import type { LeagueDetail, LeagueInfoRequest, ScoringPreview, TeamResponseData } from "@cv/core/types/team";
-import type { TeamWrite } from "@cv/core/desks/account/table";
+import type { TeamPick } from "@cv/core/desks/account/table";
 import type { YahooLeague, YahooTeam } from "@cv/core/types/yahoo";
 
 export type ModelStatus = "loading" | "signed-out" | "ready" | "error";
@@ -89,12 +89,13 @@ export interface SettingsModel {
   /** Writes only the fields sent; a null hands that field back to the account's. */
   saveTeamPrefs: (teamId: number, data: NotificationTeamPreferenceRequest) => Promise<void>;
   /**
-   * A pick of the table (`desks/account/table.ts`) on a team: its alerts' ways, its levels and Dime's side,
-   * in that order. The team's ways are read again first and saved as a whole with these laid over them, so
-   * one picked since (another tab) stays. Throws with the refusal.
+   * A pick of the table (`desks/account/table.ts`) on a team. The account's settings, the team's own and
+   * Dime's table are read again first, and what it writes is worked out from them, so what was set elsewhere
+   * since stays: its alerts' ways and its levels, then Dime's side. Throws with the refusal.
    */
-  changeTeam: (teamId: number, write: TeamWrite) => Promise<void>;
-  clearTeamPrefs: (teamId: number) => Promise<void>;
+  changeTeam: (teamId: number, pick: TeamPick) => Promise<void>;
+  /** Hand a team's alerts back to the account; its automations stay as they are stored. */
+  clearTeamAlerts: (teamId: number) => Promise<void>;
 
   /** The account's push: the server's switch and key, how alerts go out, its devices. A hook. */
   usePush: () => Loaded<PushState>;
@@ -102,8 +103,6 @@ export interface SettingsModel {
   // ---- Dime (the Dime block of AI and automation)
   /** Dime's teams, the server's switches and the AI features; nothing without CV AI. A hook: call it unconditionally. */
   useDime: () => Loaded<DimeState>;
-  /** A team's check-ins, its autopilot switch or some automations' levels. Throws with the refusal. */
-  setDime: (teamId: number, change: AiAutopilotChange) => Promise<AiAutopilotTeam>;
   /** Turn the account's AI features on or off. Throws with the refusal. */
   setFeatures: (change: Partial<AiFeatures>) => Promise<void>;
 

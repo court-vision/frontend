@@ -19,6 +19,7 @@ import { openPlayer } from "~/player";
 import { Btn, Face, Icon, Label, Rule, Segments, T } from "~/ui/bits";
 import { Choose } from "~/ui/choose";
 import { MainButton } from "~/ui/main-button";
+import { Name } from "~/ui/name";
 import { Quiet } from "~/ui/page";
 import { FACE, alpha, mix, useTheme } from "~/ui/theme";
 import { Strip, useDayTabs } from "./Days";
@@ -146,7 +147,7 @@ function Market({ model, io, desk, day, onDay, replacing, first, onClose }: Mark
       ) : null}
       <View style={{ paddingHorizontal: 18, paddingTop: 12, paddingBottom: 8, gap: 4 }}>
         {addsFrom != null ? <T size={12.5} ink="warn">Today&apos;s games have started, so an add counts from {days[addsFrom] ? `${days[addsFrom].dow} ${monthDay(days[addsFrom].date)}` : "next week"}.</T> : null}
-        <T size={12.5} ink="text3">{read.data ? out ? `What each would add in place of ${out.name}.` : marketSummary({ mode, found: pool.length, breakouts: model.breakouts.rows, room: read.data.market.room }) : " "}</T>
+        <T size={12.5} ink="text3">{read.data ? out ? `What each would add in place of ${shortName(out.name)}.` : marketSummary({ mode, found: pool.length, breakouts: model.breakouts.rows, room: read.data.market.room }) : " "}</T>
         {stats.failed ? <Failed {...stats.failed} /> : null}
       </View>
       <Rule />
@@ -298,7 +299,7 @@ function Row({ fa, row, desk, target, sort, stats, open, onOpen }: { fa: Streame
       <Face id={fa.nba_player_id} name={fa.name} size={36} />
       <View style={{ flex: 1, gap: 3 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <T size={15} face="medium" lines={1} style={{ flexShrink: 1 }}>{fa.name}</T>
+          <Name of={fa.name} size={15} face="medium" />
           {injured ? <T size={10.5} face="monoMed" ink="warn">{injured}</T> : null}
         </View>
         <T size={12} ink="text3" lines={1}>{agentFacts(fa, row)}{waivers ? <T size={12} ink="warn"> · {waivers.toLowerCase()}</T> : null}</T>
@@ -340,7 +341,7 @@ function Elsewhere({ breakout: { candidate }, onScout }: { breakout: BreakoutRow
     <Pressable disabled={!opens} accessibilityRole={opens ? "link" : undefined} onPress={() => onScout(b.nba_player_id!)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 16, minHeight: 56, opacity: pressed ? 0.6 : 1 })}>
       <Face id={b.nba_player_id} name={b.name} size={36} />
       <View style={{ flex: 1, gap: 2 }}>
-        <T size={15} face="medium" ink="text2" lines={1}>{b.name}</T>
+        <Name of={b.name} size={15} face="medium" ink="text2" />
         <T size={12} ink="text3">{b.team} · {b.position}</T>
       </View>
       <T size={12} ink="text3">Not on your market</T>

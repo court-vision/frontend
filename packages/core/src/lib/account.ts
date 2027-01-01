@@ -123,6 +123,13 @@ export function hasOwn(override: NotificationTeamPreference | null | undefined, 
 }
 
 /**
+ * A team whose own auto-lineup hangs on the account's lineup alert (rows from before migration 0049 took it
+ * per team). While that alert is off nothing sets its lineup, and the alert coming on must not start it.
+ */
+export const fillsWithAccount = (override: NotificationTeamPreference): boolean =>
+  override.has_override && override.auto_lineup_enabled === true && override.lineup_alerts_enabled == null;
+
+/**
  * The write that hands a team's alerts back to the account: how they go, when and where to, and
  * whether one is asked for while its automation is off. Its automations stay. Null when nothing of its
  * own would be left, and the team's override can go altogether.

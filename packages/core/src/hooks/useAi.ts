@@ -219,6 +219,7 @@ export function useAiCheckinsQuery(enabled: boolean) {
     enabled: enabled && isSignedIn === true,
     staleTime: 15_000,
     refetchInterval: (query) => (query.state.data?.checkins.some((c) => c.state === "running") ? 15_000 : 5 * 60_000),
+    refetchOnWindowFocus: true,
     retry: false,
     meta: { toast: false },
   });
