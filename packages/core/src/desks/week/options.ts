@@ -68,6 +68,8 @@ function whyShut({ data: { desk, boards }, kind, mode, sport }: OptionsWeek, day
         ? `This ${span} shows its best lineup. Switch to “As set on ESPN” to move players.`
         : `This ${span}'s ESPN lineup hasn't loaded yet.`;
   }
+  // His own game doesn't keep him off IR, a move that counts from tomorrow: the server offers it all the same.
+  if (movesOf(desk, day, player).length > 0) return null;
   return boards?.[day]?.players.find((p) => p.player_id === player)?.locked ? "Locked: his game has started." : null;
 }
 

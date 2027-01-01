@@ -69,6 +69,12 @@ describe("what can be done with a player", () => {
     expect(why({})).toBeNull();
   });
 
+  test("a player whose game has started can still go where the server offers, which is IR", () => {
+    const IR = 13;
+    const moves = { [TUE]: { [WEMBY]: [to(IR, null, 0, WEMBY)] } };
+    expect(playerOptions(week({ locked: [WEMBY], moves }), TUE, WEMBY)).toMatchObject({ blocked: null, targets: moves[TUE][WEMBY] });
+  });
+
   test("staged to drop with nowhere left to go, only the way back is offered", () => {
     const can = playerOptions(week({ drops: [WEMBY], locked: [WEMBY] }), TUE, WEMBY);
     expect(can.blocked).toBeNull();
