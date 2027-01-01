@@ -207,7 +207,7 @@ export function useRoomPlay(model: RoomModel, whole: DraftSession, { seen, secon
 
   const [clock, setClock] = useState<{ turn: number; left: number } | null>(null);
   const back = session.kind === "mock" ? lastPick(session.picks.filter((p) => p.by_me && p.source !== "keeper")) : lastPick(session.picks.filter((p) => p.source !== "keeper"));
-  const canUndo = mayMove && !follows && !holds && back != null && !show && !undoing && !reading && undoBlocker(session, back) === null;
+  const canUndo = mayMove && !follows && !holds && back != null && !show && !model.picking && !undoing && !reading && undoBlocker(session, back) === null;
   const undo = useCallback(() => {
     if (!back) return;
     setClock(null);
