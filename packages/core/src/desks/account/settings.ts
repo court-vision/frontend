@@ -50,13 +50,13 @@ import type { CvTerminal } from "@cv/core/types/cv";
 import type { NotificationPreference, NotificationTeamPreference, NotificationTeamPreferenceRequest, PushDevice, PushState } from "@cv/core/types/notifications";
 import type { TeamResponseData } from "@cv/core/types/team";
 
-/** A query as the desk's parts read it. */
+/** A query as the desk's parts read it. Asked again while it is being read, it is read once. */
 export function loaded<T>(q: UseQueryResult<T | null>): Loaded<NonNullable<T>> {
   return {
     data: (q.data as NonNullable<T> | null | undefined) ?? null,
     loading: q.isLoading,
     error: q.error ? userMessage(q.error) : null,
-    refetch: () => void q.refetch(),
+    refetch: () => void q.refetch({ cancelRefetch: false }),
   };
 }
 
@@ -102,7 +102,7 @@ function useLiveDime(): Loaded<DimeState> {
       data: access && data ? { teams: data.teams, acting: data.acting ?? null, features: data.features ?? null } : null,
       loading: usageLoading || (access && isLoading),
       error,
-      refetch: () => void refetch(),
+      refetch: () => void refetch({ cancelRefetch: false }),
     }),
     [access, data, usageLoading, isLoading, error, refetch]
   );
@@ -127,7 +127,7 @@ export function liveSaves({ getToken, userId, queryClient, saveTeam, clearTeam, 
    */
   const show = async (queryKey: readonly unknown[], data: unknown, asked = Infinity) => {
     if ((await getToken()) == null) return;
-    if ((queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0) > asked) return void queryClient.invalidateQueries({ queryKey, exact: true });
+    if ((queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0) >= asked) return void queryClient.invalidateQueries({ queryKey, exact: true });
     await queryClient.cancelQueries({ queryKey, exact: true });
     queryClient.setQueryData(queryKey, data);
   };
