@@ -20,9 +20,9 @@ export function AddScreen({ accounts }: AddingPage) {
         ) : (
           <>
             <T size={16} style={{ color: you.ink, lineHeight: 22, marginTop: 8, marginBottom: 20 }}>
-              {first ? "You are signed in. Pick from the teams on your account." : "Sign in once, on ESPN's own page. Every team on that account comes with it."}
+              {first ? "You are signed in. Pick from the teams on your account." : accounts.data ? "Sign in once, on ESPN's own page. Every team on that account comes with it." : "Your accounts could not be read."}
             </T>
-            <Main onPress={() => (first ? toFound(first.id) : toEspn())}>{first ? "Pick teams" : "Sign in to ESPN"}</Main>
+            <Main onPress={() => (first ? toFound(first.id) : accounts.data ? toEspn() : accounts.refetch())}>{first ? "Pick teams" : accounts.data ? "Sign in to ESPN" : "Try again"}</Main>
           </>
         )}
       </View>

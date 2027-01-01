@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { foundSay, foundTeams, type FoundTeam } from "@cv/core/desks/account/found";
@@ -11,6 +11,7 @@ import { Say } from "~/ui/page";
 import { useGrounds, useTheme } from "~/ui/theme";
 import { Format } from "./Format";
 import { toAccount, toEspn, toLeague } from "./go";
+import { useOpen } from "./open";
 import type { AddingPage } from "./with-adding";
 
 const OFF = 3;
@@ -29,13 +30,7 @@ export function FoundScreen({ adding, connection }: AddingPage & { connection: n
   const [added, setAdded] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<Readonly<Record<string, string>>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  const open = useRef(true);
-  useEffect(() => {
-    open.current = true;
-    return () => {
-      open.current = false;
-    };
-  }, []);
+  const open = useOpen();
 
   const isHere = (r: FoundTeam) => r.here || added.has(r.key);
   const isOn = (r: FoundTeam) => !isHere(r) && (picks[r.key] ?? r.wanted);

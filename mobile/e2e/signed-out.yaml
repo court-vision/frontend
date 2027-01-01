@@ -40,6 +40,7 @@ appId: dev.jlkendrick.vision
 - extendedWaitUntil:
     visible: "Free Throw Line, Lineup: Off.*"
     timeout: 30000
+- assertVisible: "Sixth Man Syndicate, Lineup: Off.*"
 - scrollUntilVisible:
     element: "Signed-in devices.*"
     direction: DOWN

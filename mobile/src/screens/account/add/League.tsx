@@ -11,6 +11,7 @@ import { Btn, Icon, T } from "~/ui/bits";
 import { MainButton } from "~/ui/main-button";
 import { FACE, useGrounds, useTheme } from "~/ui/theme";
 import { toAccount, toEspn } from "./go";
+import { useOpen } from "./open";
 import type { AddingPage } from "./with-adding";
 
 /** A public league by its number, or by a link to it: ESPN shows its teams to anybody, and its person says which is theirs. */
@@ -23,6 +24,7 @@ export function LeagueScreen({ adding }: AddingPage) {
   const [linked, setLinked] = useState<number | null>(null);
   const [busy, setBusy] = useState<number | "look" | null>(null);
   const [refused, setRefused] = useState<{ say: string; signIn: boolean } | null>(null);
+  const open = useOpen();
 
   const look = async () => {
     if (busy != null || !typed.trim()) return;
@@ -46,6 +48,7 @@ export function LeagueScreen({ adding }: AddingPage) {
     setBusy(team.espn_team_id);
     try {
       await adding.addTeam({ provider: "espn", sport: "nba", league_id: of.league_id, league_name: of.name, team_name: team.name, year: espnSeasonId(adding.seasonKey) });
+      if (!open.current) return;
       toast.success(`${team.name} is here`);
       toAccount();
     } catch (error) {

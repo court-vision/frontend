@@ -62,7 +62,11 @@ export function EspnScreen({ adding, accounts, team }: AddingPage & { team: numb
     } catch (error) {
       if (!open.current) return;
       const refused = signInRefused(error);
-      if (refused.again) taken.current = null;
+      if (refused.again) {
+        // ESPN's page may have left its sign-in just before: that closes nothing any more
+        stay();
+        taken.current = null;
+      }
       setAt({ is: "refused", ...refused });
     }
   };
@@ -85,6 +89,18 @@ export function EspnScreen({ adding, accounts, team }: AddingPage & { team: numb
     return to === "stays";
   };
 
+  // A team's sign-in is renewed where it was, so whose it is has to be known first
+  if (team != null && !accounts.data) {
+    return (
+      <Page>
+        {accounts.loading ? (
+          <ActivityIndicator color={c.text3} accessibilityLabel="Reading your accounts" style={{ paddingVertical: 110 }} />
+        ) : (
+          <Say title="Your accounts could not be read" say={accounts.error} door="Try again" onPress={accounts.refetch} />
+        )}
+      </Page>
+    );
+  }
   if (ended?.provider === "yahoo") {
     return <Page><Say title="Yahoo signs in on the website" say="The app can't open Yahoo's sign-in yet." door="Open the website" onPress={() => openOnSite(`${ACCOUNT_DESK}?${focusToSearch({ kind: "connection", id: ended.id })}`)} /></Page>;
   }
