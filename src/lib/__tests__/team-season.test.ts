@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { MOST, besides, change, foundGains, foundIn, foundOver, gainUnit, gainWords, hurtSay, pickupsOf, seasonOf, shortSay, standSay, testedGains, toggled, tradesWith, triedOf, weeksOf, whole, tenths, windowsOf } from "@cv/core/desks/team/season";
+import { MOST, besides, change, foundGains, foundIn, foundOver, gainUnit, gainWords, hurtSay, pickupsOf, seasonOf, shortSay, standSay, testedGains, toggled, tradesWith, triedOf, weeksIn, weeksOf, whole, tenths, windowsOf } from "@cv/core/desks/team/season";
 import { TEAM_DEMO } from "@cv/core/lib/team-desk-demo";
 import type { FreeAgentMove, LeagueMoveTestData, LeagueProjectionData, ValueWindowKey } from "@cv/core/types/team-desk";
 
@@ -29,6 +29,16 @@ describe("the season table", () => {
       const count = sum(P.matchups.filter((m) => weeks.some((w) => w.within && w.matchup === m.matchup)).map((m) => (m.status === "current" ? days(P.today, m.end!) / days(m.start!, m.end!) : 1)));
       expect(Math.abs(season(key).you!.week / (left / count) - 1)).toBeLessThan(0.005);
     }
+  });
+
+  test("a round played over two weeks is two of them, so its total stays a week's", () => {
+    const { window } = TEAM_DEMO.values("playoffs");
+    const [first, second, ...rest] = P.matchups.filter((m) => m.matchup >= window.first_matchup && m.matchup <= window.last_matchup);
+    const round = { ...first!, end: second!.end, weeks: [first!.matchup, second!.matchup] };
+    const two = { ...P, matchups: [...P.matchups.filter((m) => m.matchup < window.first_matchup), round, ...rest] };
+    for (const key of WINDOWS) expect(season(key, two).you!.week).toBeCloseTo(season(key).you!.week, 6);
+    // and half played, it is the one that is left
+    expect(weeksIn(two, { today: second!.start!, window: { ...window, start: second!.start!, last_matchup: first!.matchup } })).toBeCloseTo(1, 6);
   });
 
   test("the week under way is what is still to come of it", () => {

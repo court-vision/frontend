@@ -10,7 +10,7 @@ import { toast } from "@cv/core/platform/toast";
 import { useWeekStage } from "@cv/core/stores/useWeekStage";
 import type { DailyAction } from "@cv/core/types/daily-actions";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
-import { usePickup } from "~/to-week";
+import { usePickup, type AskedPickup } from "~/to-week";
 import type { WeekModel } from "./model";
 
 /** The sample week's own move of the kind that was brought; null when there is none, or it couldn't be read. */
@@ -77,8 +77,11 @@ export function useBrought(model: WeekModel, turn: () => void) {
   }, [brought, press]);
 }
 
+/** A week that takes longer than this to read opens on itself, and not on what was asked for before. */
+const WAITS = 120_000;
+
 /** A pickup brought from Team: the free agents open in place of who would leave, once the week under way is here. */
-export function usePickupBrought({ seen, kind, status, team, weeks }: WeekModel, open: (drop: number, add: number) => void) {
+export function usePickupBrought({ seen, kind, status, team, weeks }: WeekModel, open: (drop: number, add: AskedPickup["add"]) => void) {
   const asked = usePickup((s) => s.asked);
   const here = seen && asked?.teamId === team?.id ? asked : null;
   useEffect(() => {
@@ -86,6 +89,6 @@ export function usePickupBrought({ seen, kind, status, team, weeks }: WeekModel,
     if (kind !== "current") return weeks?.pick(null);
     if (status !== "ready") return;
     usePickup.setState({ asked: null });
-    open(here.drop, here.add);
+    if (Date.now() - here.at < WAITS) open(here.drop, here.add);
   }, [here, kind, status, weeks, open]);
 }

@@ -18,10 +18,17 @@ export function toWeek({ demo, pick }: Pick<HomeModel, "demo" | "pick">, team: T
 }
 
 /** A pickup another screen asked Week to open its free agents on: who would leave, and whom they start with. */
-export const usePickup = create<{ asked: { teamId: number; drop: number; add: number } | null }>()(() => ({ asked: null }));
+export interface AskedPickup {
+  teamId: number;
+  drop: number;
+  add: Pickup["add"];
+  /** When it was asked for. */
+  at: number;
+}
+export const usePickup = create<{ asked: AskedPickup | null }>()(() => ({ asked: null }));
 
 /** Opens Week's free agents in place of one of your players, at the one to add. He is staged there, by a press. */
 export function toPickup(teamId: number, { add, drop }: Pickup) {
-  usePickup.setState({ asked: { teamId, drop, add: add.espnId } });
+  usePickup.setState({ asked: { teamId, drop, add, at: Date.now() } });
   router.navigate(WEEK_DESK as Href);
 }

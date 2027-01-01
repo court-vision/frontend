@@ -5,6 +5,7 @@ import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ACCOUNT } from "@cv/core/desks/desk/routes";
 import { SportProvider } from "@cv/core/desks/desk/useSport";
+import type { Pickup } from "@cv/core/desks/team/season";
 import { pts } from "@cv/core/desks/week/format";
 import { userMessage } from "@cv/core/lib/api-error";
 import { openGrid } from "@cv/core/lib/week-desk";
@@ -86,7 +87,7 @@ function Body({ model }: { model: WeekModel }) {
   const seam = useSeam(width);
   const scroller = useScroller();
   const [player, setPlayer] = useState<number | null>(null);
-  const [market, setMarket] = useState<{ open: boolean; replacing: Replacing | null; first?: number }>({ open: false, replacing: null });
+  const [market, setMarket] = useState<{ open: boolean; replacing: Replacing | null; first?: Pickup["add"] }>({ open: false, replacing: null });
   const [picking, setPicking] = useState(false);
   /** How high what is staged stands over the page. */
   const [tall, setTall] = useState(0);

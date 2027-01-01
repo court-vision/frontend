@@ -1,7 +1,7 @@
 /**
  * The Team desk as the app has it: every roster of the league as one table over a window of the season, in points a week.
- * A week is a matchup, so a team's players add up to its total, and its total is what its matchups to come average. The
- * numbers are the server's (types/team-desk.ts). Pure.
+ * A week is a matchup's, and a playoff round played over two weeks is two of them. So a team's players add up to its total,
+ * and its total is what its weeks to come average. The numbers are the server's (types/team-desk.ts). Pure.
  */
 import { flagOf } from "@cv/core/lib/home-moves";
 import { WINDOWS, dayLabel, ordinal, tradeMoves, type WindowDef } from "@cv/core/lib/team-desk";
@@ -98,7 +98,7 @@ export function weeksIn(p: LeagueProjectionData, { window, today }: Stretch): nu
   const from = window.start && window.start > today ? window.start : today;
   const each = p.matchups
     .filter((m) => m.matchup >= window.first_matchup && m.matchup <= window.last_matchup && m.start && m.end && m.end >= from)
-    .map((m) => (m.start! >= from ? 1 : daysTo(from, m.end!) / daysTo(m.start!, m.end!)));
+    .map((m) => Math.max(1, m.weeks.length) * (m.start! >= from ? 1 : daysTo(from, m.end!) / daysTo(m.start!, m.end!)));
   return sum(each) || Math.max(1, window.days / 7);
 }
 
