@@ -16,7 +16,7 @@ import dk from "@/components/desk/desk.module.css";
 import { formatRelativeTime } from "@cv/core/lib/relative-time";
 import type { DraftSession } from "@cv/core/types/draft";
 import { CreateRoomDialog, ImportDialog } from "./LobbyDialogs";
-import { apiTime, pickSource, roomTitle, roomsInOrder } from "@cv/core/desks/draft/format";
+import { apiTime, pickSource, roomTitle, roomsInOrder, seatToCome } from "@cv/core/desks/draft/format";
 import type { LobbyModel } from "@cv/core/desks/draft/model";
 import s from "./draft.module.css";
 import { DRAFT_DESK } from "@cv/core/desks/desk/routes";
@@ -299,8 +299,8 @@ function BlotterRow({ room, selected, onSelect, onOpen }: { room: DraftSession; 
       <span className={s.cellText}>
         {[room.league_size ? `${room.league_size} teams` : "no order", room.scoring_format === "categories" ? "9-cat" : room.scoring_format ?? "league", room.draft_type].join(" · ")}
       </span>
-      <span className={s.cellText} style={room.my_slot == null ? { color: "var(--warn)" } : undefined}>
-        {room.my_slot ?? "unset"}
+      <span className={s.cellText} style={room.my_slot == null && !seatToCome(room) ? { color: "var(--warn)" } : undefined}>
+        {room.my_slot ?? (seatToCome(room) ? "ESPN" : "unset")}
       </span>
       <span className={s.progress}>
         <span className={s.cellText}>
@@ -352,7 +352,7 @@ function RoomDetail({
           <dt>Teams</dt>
           <dd>{room.league_size ?? "—"}</dd>
           <dt>Your seat</dt>
-          <dd>{room.my_slot ?? "not set"}</dd>
+          <dd>{room.my_slot ?? (seatToCome(room) ? "from ESPN, on connect" : "not set")}</dd>
           <dt>Rounds</dt>
           <dd>{room.rounds ?? "—"}</dd>
           <dt>Picks made</dt>
@@ -406,7 +406,7 @@ function RoomDetail({
         {loadingPicks ? (
           Array.from({ length: 4 }, (_, i) => <span key={i} className={dk.skel} style={{ display: "block", margin: "14px 0" }} />)
         ) : mine.length === 0 ? (
-          <span className={dk.sub}>{room.my_slot == null ? "No seat set, so no picks are yours yet." : "None yet."}</span>
+          <span className={dk.sub}>{room.my_slot == null && !seatToCome(room) ? "No seat set, so no picks are yours yet." : "None yet."}</span>
         ) : (
           <div className={s.pickList}>
             {mine.map((p) => (

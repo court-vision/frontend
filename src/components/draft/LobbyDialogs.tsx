@@ -9,7 +9,7 @@ import { DEMO_POOL } from "@cv/core/lib/draft-demo";
 import { DEFAULT_ROUNDS, draftableSpots } from "@cv/core/lib/draft-roster";
 import { useTeamLeagueQuery } from "@cv/core/hooks/useTeams";
 import type { DraftKind, DraftSession, DraftType, ScoringFormat } from "@cv/core/types/draft";
-import { NO_TEAM, createFormStart, importFormStart, newRoomBody, roomInTheWay, type LobbyModel, type TeamChoice } from "@cv/core/desks/draft/model";
+import { NO_TEAM, createFormStart, importFormStart, newRoomBody, roomInTheWay, seatFromEspn, type LobbyModel, type TeamChoice } from "@cv/core/desks/draft/model";
 import s from "./draft.module.css";
 
 /** Where the picks come from — the one choice that shapes everything else about a room. */
@@ -43,8 +43,8 @@ const SOURCES: Array<{ value: DraftKind; title: string; text: string; espnOnly?:
  * Start a room. Two questions decide its shape: whose settings it uses (a
  * team's league, or none) and where its picks come from. Everything the
  * provider told us is prefilled from the league, so the one thing asked is
- * which seat is yours: the league's pick order holds ESPN team ids that do not
- * map back to ours.
+ * which seat is yours, and not even that when the room follows an ESPN draft,
+ * which says it.
  */
 export function CreateRoomDialog({
   open,
@@ -110,7 +110,8 @@ export function CreateRoomDialog({
   // roster (starters plus bench) when it has synced one, else the standard 13.
   const defaultRounds = (team ? draftableSpots(league.data?.roster_slots) : null) ?? DEFAULT_ROUNDS;
   const tooBig = model.demo && ownSeats != null && ownSeats * (roundsValue ?? defaultRounds) > DEMO_POOL;
-  const slotRequired = leagueSeats > 0;
+  const espnSeat = seatFromEspn(kind);
+  const slotRequired = leagueSeats > 0 && !espnSeat;
   const blocked = (slotRequired && slot == null) || leagueUnknown || (!team && ownSeats == null) || tooBig;
 
   const create = async () => {
@@ -236,9 +237,10 @@ export function CreateRoomDialog({
               </button>
             ))}
           </div>
-        ) : (
+        ) : leagueUnknown || !espnSeat ? (
           <span className={s.fieldHelp}>{leagueUnknown ? "Reading the league's pick order…" : "No pick order yet — set your seat in the room once there is one."}</span>
-        )}
+        ) : null}
+        {espnSeat && !leagueUnknown ? <span className={s.fieldHelp}>Leave it empty and we&apos;ll read it from ESPN when the Draft Tap connects.</span> : null}
       </div>
 
       <div className={s.row2}>

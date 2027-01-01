@@ -3,7 +3,7 @@ import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { router, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { selectionAsync } from "expo-haptics";
-import { NO_TEAM, createFormStart, newRoomBody, roomInTheWay, type LobbyModel } from "@cv/core/desks/draft/model";
+import { NO_TEAM, createFormStart, newRoomBody, roomInTheWay, seatFromEspn, type LobbyModel } from "@cv/core/desks/draft/model";
 import { useTeamLeagueQuery } from "@cv/core/hooks/useTeams";
 import { DEMO_POOL } from "@cv/core/lib/draft-demo";
 import { DEFAULT_ROUNDS, draftableSpots } from "@cv/core/lib/draft-roster";
@@ -72,10 +72,11 @@ export function NewDraftScreen({ model }: { model: LobbyModel }) {
   const teams: Array<Choice<number>> = [...model.teams.map((t) => ({ key: t.id, title: t.name, say: t.tag })), { key: NO_TEAM, title: "No league", say: "Any number of teams, points or categories" }];
   const kinds = KINDS.filter((k) => !k.espn || team?.espn);
   const counts = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
-  const needs = seats > 0 && mine == null;
+  const espnSeat = seatFromEspn(kind);
+  const needs = seats > 0 && mine == null && !espnSeat;
   return (
     <Page>
-      <Title><TitleWords first="New draft" then={seats > 0 ? (mine ? `seat ${mine} of ${seats}` : "tap your seat") : null} loud={mine == null} /></Title>
+      <Title><TitleWords first="New draft" then={seats > 0 ? (mine ? `seat ${mine} of ${seats}` : espnSeat ? "seat from ESPN" : "tap your seat") : null} loud={needs} /></Title>
       {seats > 0 ? <EmptyWall size={seats} rounds={Math.min(3, long)} mine={mine} width={width} onSeat={(s) => { void selectionAsync(); setSeat(s); }} /> : null}
       <ScrollView contentContainerStyle={{ paddingBottom: 20 }}>
         {model.demo ? null : <Ask title="League" value={team?.name ?? "No league"} onPress={() => setAsked("team")} />}
@@ -85,7 +86,8 @@ export function NewDraftScreen({ model }: { model: LobbyModel }) {
         {team ? null : <Pick title="Scoring"><Segments value={format} onChange={setFormat} of={[["points", "Points"], ["categories", "Categories"]]} /></Pick>}
         {kind === "mock" ? <Pick title="Your clock"><Segments value={String(seconds)} onChange={(v) => setSeconds(Number(v))} of={CLOCKS.map((s) => [String(s), s ? `${s}s` : "Off"] as const)} /></Pick> : null}
         {unread ? <T size={13} ink="text2" style={{ padding: 16, lineHeight: 19 }}>This league’s draft order could not be read, so there are no seats to pick from yet.</T> : null}
-        {team && !reading && !unread && !order ? <T size={13} ink="text2" style={{ padding: 16, lineHeight: 19 }}>This league has no draft order yet. Start the draft now and say your seat once ESPN has set it.</T> : null}
+        {espnSeat && !reading && !unread && mine == null ? <T size={13} ink="text2" style={{ padding: 16, lineHeight: 19 }}>{`Your seat comes from ESPN once its draft room is open on your computer.${order ? " Or tap it above." : ""}`}</T> : null}
+        {team && !espnSeat && !reading && !unread && !order ? <T size={13} ink="text2" style={{ padding: 16, lineHeight: 19 }}>This league has no draft order yet. Start the draft now and say your seat once ESPN has set it.</T> : null}
         {model.leftOut ? <T size={13} ink="text2" style={{ paddingHorizontal: 16, paddingTop: 14, lineHeight: 19 }}>{model.leftOut}</T> : null}
       </ScrollView>
       <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(bottom, 14) }}>

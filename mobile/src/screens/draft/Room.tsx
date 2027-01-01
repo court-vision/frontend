@@ -4,7 +4,7 @@ import { router, type Href } from "expo-router";
 import { ImpactFeedbackStyle, NotificationFeedbackType, impactAsync, notificationAsync } from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SportProvider } from "@cv/core/desks/desk/useSport";
-import { roomTitle } from "@cv/core/desks/draft/format";
+import { roomTitle, seatToCome } from "@cv/core/desks/draft/format";
 import { printedName } from "@cv/core/lib/names";
 import type { RoomModel } from "@cv/core/desks/draft/model";
 import { catColumns, isMyTurn, lastMade, rosterSpots, type RosterMan } from "@cv/core/desks/draft/tables";
@@ -242,7 +242,7 @@ function About({ play, session, mayMove, onAsk }: { play: RoomPlay; session: Dra
     return <Strip title={`Dime has your seat${dime.next ? `, ${printedName(dime.next).short} next` : ""}`} say={follows ? "Keep the ESPN room open on your computer" : "It drafts for you to the end"} door="Take it back" onPress={change(false)} busy={dime.setting} />;
   }
   if (follows) {
-    return <Strip title="Follows your ESPN draft" say="You pick in ESPN's own room" door={dime.can ? "Give Dime the seat" : null} onPress={change(true)} busy={dime.setting} />;
+    return <Strip title="Follows your ESPN draft" say={seatToCome(session) ? "Your seat comes from there too" : "You pick in ESPN's own room"} door={dime.can ? "Give Dime the seat" : null} onPress={change(true)} busy={dime.setting} />;
   }
   if (stuck) return <Strip title="The draft stopped" say={stuck} door="Try again" onPress={play.goOn} />;
   if (!mayMove) return <Strip title="This phone can only look" say="Sign in again to draft from it" door="Sign in" onPress={onAsk} />;

@@ -114,6 +114,9 @@ export function recapExit(kind: DraftKind | null | undefined, hrefs: RecapModel[
   return kind === "import" ? { href: hrefs.lobby, label: "all rooms" } : { href: hrefs.room, label: "back to the room" };
 }
 
+/** A room that follows an ESPN draft can open without your seat: ESPN says which it is when the Draft Tap connects. */
+export const seatFromEspn = (kind: DraftKind): boolean => kind === "live";
+
 /** What a new room is asked with, however the form that asks looks. */
 export interface NewRoom {
   name?: string;
