@@ -80,6 +80,35 @@ appId: dev.jlkendrick.vision
     visible: "D. White in.*"
     timeout: 60000
 - takeScreenshot: 11-week-staged
+# Every day left at once: each card opens upward to all of its day as the thumb goes by, which only a film shows. Let go of
+# early, nothing is sent
+- swipe:
+    start: 50%, 60%
+    end: 50%, 15%
+- swipe:
+    start: 50%, 60%
+    end: 50%, 15%
+- tapOn: "Set the best lineup for every day left"
+- extendedWaitUntil:
+    visible: "Slide to send: .* days"
+    timeout: 60000
+- startRecording: 11b-week-every-day
+- swipe:
+    start: 12%, 87%
+    end: 60%, 87%
+    duration: 5000
+- stopRecording
+- assertVisible: "Slide to send: .* days"
+- tapOn: "Undo the last change"
+- extendedWaitUntil:
+    notVisible: "Slide to send: .* days"
+    timeout: 60000
+- swipe:
+    start: 50%, 25%
+    end: 50%, 70%
+- swipe:
+    start: 50%, 25%
+    end: 50%, 70%
 - tapOn: "Undo the last change"
 - extendedWaitUntil:
     visible: "Start D. White, .*"
