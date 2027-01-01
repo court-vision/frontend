@@ -18,6 +18,7 @@ import { useGrounds, useTheme } from "~/ui/theme";
 import { MODES } from "./Appearance";
 import { LevelTray } from "./LevelTray";
 import { Table, type Cell } from "./Table";
+import { toAdd, toEspn } from "./add/go";
 import { Foot } from "./parts";
 
 const mark = require("../../../assets/mark.png") as number;
@@ -42,7 +43,7 @@ export function AccountScreen({ source }: { source: AccountSource }) {
     setCell(at);
     setOpen(true);
   };
-  /** The website's Account: adding a team and an ESPN sign-in are still there. */
+  /** The website's Account: what is about its person is there. */
   const onSite = (search: string) => openOnSite(deskHref(`${ACCOUNT.href}${search ? `?${search}` : ""}`, demo));
   const settings = columns.filter((col) => !col.quiet).map((col) => col.settings);
   return (
@@ -62,9 +63,9 @@ export function AccountScreen({ source }: { source: AccountSource }) {
         ) : table.status === "loading" ? (
           <Waiting />
         ) : columns.length ? (
-          <Table table={table} width={width} onPick={pick} onAdd={() => onSite("add")} onSignIn={(col) => onSite(col.out ? focusToSearch({ kind: "connection", id: col.out.id }) : "")} />
+          <Table table={table} width={width} onPick={pick} onAdd={toAdd} onSignIn={(col) => toEspn(col.teamId)} />
         ) : (
-          <Say title="No teams yet" say="Add an ESPN team on the website. What runs by itself on it, and how you hear of it, is set here." door="Add a team" onPress={() => onSite("add")} />
+          <Say title="No teams yet" say="Add your ESPN team. What runs by itself on it, and how you hear of it, is set here." door="Add a team" onPress={toAdd} />
         )}
 
         <View style={{ borderTopWidth: columns.length ? 0 : 1, borderColor: ground.line }}>

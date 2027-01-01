@@ -4,27 +4,24 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth, useClerk, useUser } from "@clerk/nextjs";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { DEMO_SETTINGS, NO_OVERRIDE, loaded, ready, useDemoStore, useLiveSettings, wait } from "@cv/core/desks/account/settings";
-import { useConnectEspnMutation, useConnectionsQuery, useDeleteConnectionMutation, useEspnAccountTeamsQuery, useVerifyConnectionMutation } from "@cv/core/hooks/useConnections";
+import { useDemoAdding, useLiveAdding } from "@cv/core/desks/account/adding";
+import { DEMO_SETTINGS, loaded, ready, useDemoStore, useLiveSettings, wait } from "@cv/core/desks/account/settings";
+import { useConnectionsQuery, useDeleteConnectionMutation, useVerifyConnectionMutation } from "@cv/core/hooks/useConnections";
 import { appKeys } from "@cv/core/hooks/useAppSignIn";
 import { cvKeys } from "@cv/core/hooks/useCv";
 import { notificationKeys, useBrowserPushQuery } from "@cv/core/hooks/useNotificationPreferences";
-import { useSeason } from "@cv/core/hooks/useSeason";
 import { useSignOut } from "@/hooks/useSignOut";
-import { teamsKeys, useAddTeamMutation, useDeleteTeamMutation, useSyncTeamLeagueMutation, useTeamLeagueQuery, useTeamsQuery, useUpdateTeamMutation } from "@cv/core/hooks/useTeams";
+import { teamsKeys, useDeleteTeamMutation, useSyncTeamLeagueMutation, useTeamLeagueQuery, useTeamsQuery, useUpdateTeamMutation } from "@cv/core/hooks/useTeams";
 import { useYahooLeagues, useYahooTeams } from "@cv/core/hooks/useYahoo";
 import { addPushDevice, removePushDevice, testPush, yahooAuthorize } from "@cv/core/lib/generated/calls";
 import { ApiError, userMessage } from "@cv/core/lib/api-error";
 import { unwrapWithMessage } from "@cv/core/lib/http";
-import { scoringLabel } from "@cv/core/lib/category-format";
 import { seasonLabel } from "@cv/core/lib/account";
 import { autopilotLive } from "@cv/core/lib/ai-autonomy";
 import { browserEnv, deviceLabel, pushSupport, subscribeBrowser, unsubscribeBrowser, type BrowserPush } from "@cv/core/platform/device-push";
 import {
   DEMO_ACTING,
-  DEMO_CAPS,
   DEMO_LEAGUES,
-  DEMO_TEAMS,
   DEMO_THIS_BROWSER,
   DEMO_USER,
   DEMO_YAHOO_LEAGUES,
@@ -33,7 +30,7 @@ import {
 } from "@cv/core/lib/account-demo";
 import { sportOf } from "@cv/core/lib/sports";
 import { useUIStore } from "@cv/core/stores/useUIStore";
-import type { EspnAccountTeam, ProviderConnection } from "@cv/core/types/connections";
+import type { ProviderConnection } from "@cv/core/types/connections";
 import type { PushDevice, PushState } from "@cv/core/types/notifications";
 import type { LeagueDetail, LeagueInfoRequest, TeamResponseData } from "@cv/core/types/team";
 import type { YahooLeague, YahooTeam } from "@cv/core/types/yahoo";
@@ -44,7 +41,6 @@ import type { AccountModel, AddTeamModel, Loaded, ModelStatus } from "@cv/core/d
 // ---------------------------------------------------------------------------
 
 const useLiveLeague = (teamId: number | null): Loaded<LeagueDetail> => loaded(useTeamLeagueQuery(teamId));
-const useLiveAccountTeams = (connectionId: number | null): Loaded<EspnAccountTeam[]> => loaded(useEspnAccountTeamsQuery(connectionId));
 const useLiveYahooLeagues = (connectionId: number | null): Loaded<YahooLeague[]> => loaded(useYahooLeagues(connectionId));
 const useLiveYahooTeams = (connectionId: number | null, leagueKey: string | null): Loaded<YahooTeam[]> => loaded(useYahooTeams(connectionId, leagueKey));
 const useLiveThisBrowser = (): Loaded<BrowserPush> => loaded(useBrowserPushQuery());
@@ -52,39 +48,8 @@ const useLiveThisBrowser = (): Loaded<BrowserPush> => loaded(useBrowserPushQuery
 /** The add-team flow's needs, from the API. The Week desk uses this on its own. */
 export function useLiveAddTeam(): AddTeamModel {
   const { getToken } = useAuth();
-  const queryClient = useQueryClient();
-  const connections = useConnectionsQuery();
-  const season = useSeason();
-  const connect = useConnectEspnMutation();
-  const add = useAddTeamMutation({ silent: true });
-  const connectAsync = connect.mutateAsync;
-  const addAsync = add.mutateAsync;
+  const adding = useLiveAdding();
 
-  const connectEspn = useCallback(
-    async (body: { espn_s2: string; swid: string }) => {
-      const res = await connectAsync(body);
-      if (!res.data) throw new Error(res.message || "ESPN did not answer");
-      return { connection: res.data, message: res.message };
-    },
-    [connectAsync]
-  );
-  const addTeam = useCallback(
-    async (body: LeagueInfoRequest) => {
-      const res = await addAsync(body);
-      if (res.status !== "success") throw new Error(res.message || "The team was not added");
-      const teamId = res.team_id ?? res.data?.team_id;
-      if (teamId == null) throw new Error("The team was not added");
-      // The caller selects and opens the team: the list must hold it by then,
-      // or the desks read the new id as a team that is gone.
-      await queryClient.invalidateQueries({ queryKey: teamsKeys.lists() });
-      const league = res.data?.league ?? null;
-      if (res.already_exists) toast.info(`${body.team_name} is already here.`);
-      else if (res.moved_from_season != null) toast.success(`${body.team_name} rolled over to ${seasonLabel("espn", body.year, body.sport)}.`);
-      else toast.success(league?.settings_synced ? `${body.team_name} added: ${scoringLabel(league)}.` : `${body.team_name} added.`);
-      return { teamId };
-    },
-    [addAsync, queryClient]
-  );
   const startYahoo = useCallback(
     async (returnTo: string) => {
       // Yahoo's callback comes back to `returnTo`, with the new connection's id or an error after it.
@@ -96,18 +61,8 @@ export function useLiveAddTeam(): AddTeamModel {
   );
 
   return useMemo(
-    () => ({
-      demo: false,
-      connections: connections.data ?? [],
-      seasonKey: season.key,
-      connectEspn,
-      useAccountTeams: useLiveAccountTeams,
-      addTeam,
-      startYahoo,
-      useYahooLeagues: useLiveYahooLeagues,
-      useYahooTeams: useLiveYahooTeams,
-    }),
-    [connections.data, season.key, connectEspn, addTeam, startYahoo]
+    () => ({ ...adding, startYahoo, useYahooLeagues: useLiveYahooLeagues, useYahooTeams: useLiveYahooTeams }),
+    [adding, startYahoo]
   );
 }
 
@@ -265,10 +220,6 @@ const useDemoLeague = (teamId: number | null): Loaded<LeagueDetail> => {
   const teams = useDemoStore((s) => s.teams);
   return useMemo(() => ready<LeagueDetail>(teamId != null ? demoLeagueDetail(teamId, teams) : null), [teamId, teams]);
 };
-const useDemoAccountTeams = (connectionId: number | null): Loaded<EspnAccountTeam[]> => {
-  const list = useDemoStore((s) => s.accountTeams);
-  return useMemo(() => ready(connectionId === 1 ? list : []), [connectionId, list]);
-};
 const useDemoYahooLeagues = (connectionId: number | null): Loaded<YahooLeague[]> =>
   useMemo(() => ready(connectionId != null ? DEMO_YAHOO_LEAGUES : []), [connectionId]);
 const useDemoYahooTeams = (connectionId: number | null, leagueKey: string | null): Loaded<YahooTeam[]> =>
@@ -296,84 +247,8 @@ export function useDemoAutopilot(teamId: number | null): boolean {
   return autopilotLive(d ? { autopilot: d.autopilot, on: d.paused_at == null } : null, DEMO_ACTING);
 }
 
-/** The team a request names: ESPN numbers each sport's leagues apart, so the sport is part of it. */
-const sameTeam = (body: LeagueInfoRequest, of: { sport?: string | null; league_id: number; team_name: string }): boolean =>
-  of.league_id === body.league_id && of.team_name === body.team_name && sportOf(of.sport) === sportOf(body.sport);
-
-/** A connected ESPN account's teams, with one of them now tracked. */
-function trackOnAccount(list: EspnAccountTeam[], body: LeagueInfoRequest, teamId: number): EspnAccountTeam[] {
-  return list.map((t) => (sameTeam(body, t) ? { ...t, tracked_team_id: teamId } : t));
-}
-
-function demoTeam(id: number, body: LeagueInfoRequest, connectionId: number | null): TeamResponseData {
-  const yahoo = body.provider === "yahoo";
-  return {
-    team_id: id,
-    league_info: {
-      provider: yahoo ? "yahoo" : "espn",
-      sport: body.sport ?? "nba",
-      league_id: body.league_id,
-      team_name: body.team_name,
-      league_name: body.league_name ?? null,
-      year: body.year,
-      yahoo_team_key: body.yahoo_team_key ?? null,
-      espn_team_id: null,
-      scoring_preview: body.scoring_preview ?? null,
-      has_espn_credentials: !yahoo && connectionId != null,
-      has_yahoo_credentials: yahoo,
-    },
-    league: null,
-    capabilities: yahoo ? DEMO_TEAMS[2].capabilities : DEMO_CAPS[sportOf(body.sport).key],
-  };
-}
-
 export function useDemoAddTeam(): AddTeamModel {
-  const connections = useDemoStore((s) => s.connections);
-  const set = useDemoStore((s) => s.set);
-  const [, setBusy] = useState(false);
-
-  const connectEspn = useCallback(
-    async (body: { espn_s2: string; swid: string }) => {
-      setBusy(true);
-      await wait(700);
-      setBusy(false);
-      if (body.swid.replace(/[{}\s]/g, "").toUpperCase().endsWith("BAD")) {
-        throw new Error("ESPN rejected these cookies — copy espn_s2 and SWID again while logged in to ESPN (demo: a SWID ending in BAD is refused)");
-      }
-      const existing = connections.find((c) => c.provider === "espn");
-      const now = new Date().toISOString();
-      const connection: ProviderConnection = existing
-        ? { ...existing, status: "ok", verified_at: now, auth_failed_at: null, updated_at: now }
-        : { id: 3, provider: "espn", account_hint: `…${body.swid.replace(/[{}\s]/g, "").slice(-4).toUpperCase()}`, status: "ok", verified_at: now, auth_failed_at: null, created_at: now, updated_at: now, teams: [] };
-      set((s) => ({ connections: existing ? s.connections.map((c) => (c.id === connection.id ? connection : c)) : [...s.connections, connection] }));
-      return { connection, message: existing ? "ESPN cookies updated (demo)" : "ESPN account connected (demo)" };
-    },
-    [connections, set]
-  );
-
-  const addTeam = useCallback(async (body: LeagueInfoRequest) => {
-    await wait(500);
-    const s = useDemoStore.getState();
-    const dup = s.teams.find((t) => sameTeam(body, t.league_info));
-    if (dup) return { teamId: dup.team_id };
-    if (body.provider !== "yahoo" && body.espn_connection_id == null && !body.espn_s2 && body.team_name.toLowerCase().includes("private")) {
-      throw new Error("This ESPN league is private and no credentials were sent — connect the ESPN account first (demo)");
-    }
-    const connectionId = body.provider === "yahoo" ? (body.yahoo_connection_id ?? null) : (body.espn_connection_id ?? null);
-    const team = demoTeam(s.nextTeamId, body, connectionId);
-    const row = { team_id: team.team_id, team_name: body.team_name, league_name: body.league_name ?? null, league_id: body.league_id, year: body.year };
-    s.set({
-      teams: [...s.teams, team],
-      nextTeamId: s.nextTeamId + 1,
-      selectedTeamId: team.team_id,
-      connections: s.connections.map((c) => (c.id === connectionId ? { ...c, teams: [...c.teams, row] } : c)),
-      accountTeams: connectionId === 1 ? trackOnAccount(s.accountTeams, body, team.team_id) : s.accountTeams,
-      teamPrefs: [...s.teamPrefs, { ...NO_OVERRIDE, team_id: team.team_id }],
-    });
-    toast.success(`${body.team_name} added (demo)`);
-    return { teamId: team.team_id };
-  }, []);
-
+  const adding = useDemoAdding();
   const startYahoo = useCallback(async (returnTo: string) => {
     await wait(600);
     const joiner = returnTo.includes("?") ? "&" : "?";
@@ -381,18 +256,8 @@ export function useDemoAddTeam(): AddTeamModel {
   }, []);
 
   return useMemo(
-    () => ({
-      demo: true,
-      connections,
-      seasonKey: "2026-27",
-      connectEspn,
-      useAccountTeams: useDemoAccountTeams,
-      addTeam,
-      startYahoo,
-      useYahooLeagues: useDemoYahooLeagues,
-      useYahooTeams: useDemoYahooTeams,
-    }),
-    [connections, connectEspn, addTeam, startYahoo]
+    () => ({ ...adding, startYahoo, useYahooLeagues: useDemoYahooLeagues, useYahooTeams: useDemoYahooTeams }),
+    [adding, startYahoo]
   );
 }
 

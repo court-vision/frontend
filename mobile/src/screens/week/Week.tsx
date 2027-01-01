@@ -3,14 +3,13 @@ import { ActivityIndicator, RefreshControl, ScrollView, View, useWindowDimension
 import { GestureDetector } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ACCOUNT } from "@cv/core/desks/desk/routes";
 import { SportProvider } from "@cv/core/desks/desk/useSport";
 import { pts } from "@cv/core/desks/week/format";
 import { userMessage } from "@cv/core/lib/api-error";
 import { openGrid } from "@cv/core/lib/week-desk";
 import { toast } from "@cv/core/platform/toast";
 import type { WeekGrid } from "@cv/core/types/week-desk";
-import { openOnSite } from "~/site";
+import { toAdd } from "~/screens/account/add/go";
 import { Choose } from "~/ui/choose";
 import { Say } from "~/ui/page";
 import { useTheme } from "~/ui/theme";
@@ -117,7 +116,7 @@ function Body({ model }: { model: WeekModel }) {
         {status === "loading" ? (
           <ActivityIndicator color={c.text3} accessibilityLabel="Reading the week" style={{ paddingVertical: 90 }} />
         ) : status === "no-team" ? (
-          <Say title="No teams yet" say="Add an ESPN or Yahoo team on the website and its week shows here." door="Add a team" onPress={() => openOnSite(`${ACCOUNT.href}?add`)} />
+          <Say title="No teams yet" say="Add your ESPN team and its week shows here." door="Add a team" onPress={toAdd} />
         ) : status === "error" ? (
           <Say title="The week could not be read" say={model.message} door="Try again" onPress={() => void pull()} busy={pulled} />
         ) : (

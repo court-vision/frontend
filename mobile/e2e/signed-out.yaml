@@ -25,6 +25,21 @@ appId: dev.jlkendrick.vision
     visible: "Paint Beasts, Lineup: Act.*"
     timeout: 30000
 - takeScreenshot: 3a-account
+# The sample ESPN account lists two teams that aren't here yet: both are ticked
+- tapOn: "Add a team"
+- extendedWaitUntil:
+    visible: "Another ESPN account, .*"
+    timeout: 30000
+- takeScreenshot: 3a-add-a-team
+- tapOn: "Pick teams"
+- extendedWaitUntil:
+    visible: "Free Throw Line, .*"
+    timeout: 30000
+- takeScreenshot: 3a-found
+- tapOn: "Add 2 teams"
+- extendedWaitUntil:
+    visible: "Free Throw Line, Lineup: Off.*"
+    timeout: 30000
 - scrollUntilVisible:
     element: "Signed-in devices.*"
     direction: DOWN
