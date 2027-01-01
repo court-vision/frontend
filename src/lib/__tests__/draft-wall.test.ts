@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import points from "@cv/core/__fixtures__/draft-demo/points.json";
 import categories from "@cv/core/__fixtures__/draft-demo/categories.json";
-import { boardItems, catColumns, catSay, gainTone, gainsOf, isMyTurn, lastMade, othersNext, pickToMake, positionsOf, rosterSpots, startersTotal, topCall, undrafted } from "@cv/core/desks/draft/tables";
+import { boardItems, catColumns, catSay, gainTone, gainsOf, inOrder, isMyTurn, lastMade, othersNext, pickToMake, positionsOf, rosterSpots, startersTotal, topCall, undrafted } from "@cv/core/desks/draft/tables";
 import { cellSay, roundsOpen, roundsSay, sessionAt, wallOf } from "@cv/core/desks/draft/wall";
 import { demoAdvance, demoBoard, demoPick, demoRecap, demoSession, demoUndoFrom, newDemoRoom, type DemoFixture, type DemoRoom } from "@cv/core/lib/draft-demo";
 
@@ -160,6 +160,16 @@ describe("who picks next", () => {
   it("is the other seats until your turn", () => {
     const back = sessionAt(session, 16);
     expect([othersNext(back), pickToMake(back)]).toEqual([true, 17]);
+  });
+  it("goes on after a pick of yours that the website took back, and comes back to it at the end", () => {
+    const without = { ...session, picks: session.picks.filter((p) => p.overall_pick !== 2), next_overall_pick: 2 };
+    expect([inOrder(without).next_overall_pick, pickToMake(inOrder(without))]).toEqual([22, 22]);
+    expect(inOrder(session)).toBe(session);
+    const end = { ...without, picks: [...without.picks, { ...session.picks[0]!, overall_pick: 130 }], my_next_pick: null, picks_until_my_turn: null };
+    expect([isMyTurn(inOrder(end)), pickToMake(inOrder(end))]).toEqual([true, 2]);
+    // Another seat's is not yours to make, and in a draft entered by hand the open number is simply the next one entered
+    expect(isMyTurn(inOrder({ ...end, next_overall_pick: 3 }))).toBe(false);
+    expect(inOrder({ ...without, kind: "manual" }).next_overall_pick).toBe(2);
   });
   it("is the other seats to the end after your last pick", () => {
     const last = { ...session, picks: [...session.picks, { ...session.picks[0]!, overall_pick: 122 }, keeper], my_next_pick: null, picks_until_my_turn: null };

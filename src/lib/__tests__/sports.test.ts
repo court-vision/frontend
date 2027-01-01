@@ -120,6 +120,7 @@ describe("the demo's sport", () => {
 
   test("the desks' links keep it", () => {
     expect([deskHref("/week", null), deskHref("/week", true), deskHref("/week", "nba"), deskHref("/week", "nfl")]).toEqual(["/week", "/week?demo", "/week?demo", "/week?demo=nfl"]);
+    expect([deskHref("/account?add", true), deskHref("/account?add", "nfl"), deskHref("/account?add", false)]).toEqual(["/account?add&demo", "/account?add&demo=nfl", "/account?add"]);
   });
 });
 
