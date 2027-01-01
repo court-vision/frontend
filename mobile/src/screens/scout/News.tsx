@@ -20,7 +20,7 @@ export function News({ stories, reading, failed, name, now, tz }: NewsRead & { n
   const more = stories.length - NEWS_SHOWN;
   return (
     <View>
-      <Bar title="News" aside={`Last ${NEWS_DAYS} days`} />
+      <Bar part title="News" aside={`Last ${NEWS_DAYS} days`} />
       {reading ? (
         <ActivityIndicator color={c.text3} accessibilityLabel="Reading the news" style={{ paddingVertical: 30 }} />
       ) : failed ? (
@@ -31,8 +31,8 @@ export function News({ stories, reading, failed, name, now, tz }: NewsRead & { n
         (all ? stories : stories.slice(0, NEWS_SHOWN)).map((s) => <Story key={s.key} story={s} now={now} tz={tz} />)
       )}
       {more > 0 ? (
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: all }} onPress={() => setAll((v) => !v)} style={({ pressed }) => ({ height: 42, alignItems: "center", justifyContent: "center", borderBottomWidth: 1, borderColor: page.line, opacity: pressed ? 0.5 : 1 })}>
-          <T size={13.5} face="semi">{all ? "Show fewer" : `Show ${more} more`}</T>
+        <Pressable accessibilityRole="button" accessibilityLabel={all ? "Less" : `More, ${more} ${more === 1 ? "story" : "stories"}`} accessibilityState={{ expanded: all }} onPress={() => setAll((v) => !v)} style={({ pressed }) => ({ height: 42, alignItems: "center", justifyContent: "center", borderBottomWidth: 1, borderColor: page.line, opacity: pressed ? 0.5 : 1 })}>
+          <T size={13.5} face="semi">{all ? "Less" : "More"}</T>
         </Pressable>
       ) : null}
     </View>
@@ -60,7 +60,7 @@ function Story({ story, now, tz }: { story: NewsStory; now: number; tz: string }
       {story.body ? (
         <Pressable accessibilityRole={long ? "button" : "text"} accessibilityState={long ? { expanded: open } : undefined} disabled={!long} onPress={() => setOpen((v) => !v)}>
           <T size={13.5} lines={long && !open ? 3 : undefined} style={{ lineHeight: 19, color: page.ink2 }}>{story.body}</T>
-          {long ? <T size={12.5} face="semi" style={{ marginTop: 3 }}>{open ? "Less" : "Read it all"}</T> : null}
+          {long ? <T size={12.5} face="semi" style={{ marginTop: 3 }}>{open ? "Less" : "More"}</T> : null}
         </Pressable>
       ) : null}
       {story.attribution || story.others.length ? (

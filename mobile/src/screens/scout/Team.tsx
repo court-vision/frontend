@@ -15,6 +15,7 @@ import { GameLine, useHurtSay } from "./Game";
 import { Head } from "./Head";
 import { toGame, toPlayer, toTeam } from "./go";
 import { Bar, Facts, Heads, None, Person, ROW, Total, spot } from "./parts";
+import { B2B } from "./Tag";
 
 const at = (g: Pick<ScheduleGame, "home" | "opponent">) => `${g.home ? "vs" : "at"} ${nickOf(g.opponent)}`;
 const short = (g: Pick<ScheduleGame, "home" | "opponent">) => `${g.home ? "" : "@"}${g.opponent}`;
@@ -82,7 +83,7 @@ export function TeamPage({ team }: { team: string }) {
         {next.length ? (
           <>
             <Bar title="Next" aside="Their defense" />
-            {next.map((g) => <Against key={g.date} game={g} say={`${dayWord(g.date)}${g.back_to_back ? ", second night in a row" : ""}`} value={((n) => (n ? nth(n) : "–"))(rankOf(league, g.opponent, "def_rating"))} />)}
+            {next.map((g) => <Against key={g.date} game={g} say={dayWord(g.date)} b2b={g.back_to_back} value={((n) => (n ? nth(n) : "–"))(rankOf(league, g.opponent, "def_rating"))} />)}
           </>
         ) : null}
         {past.length ? (
@@ -97,15 +98,18 @@ export function TeamPage({ team }: { team: string }) {
 }
 
 /** One of a team's games by whom it is against, with a word at its end. It opens the other team. */
-export function Against({ game, say, value, ink }: { game: Pick<ScheduleGame, "home" | "opponent">; say: string; value: string; ink?: string }) {
+export function Against({ game, say, b2b, value, ink }: { game: Pick<ScheduleGame, "home" | "opponent">; say: string; b2b?: boolean; value: string; ink?: string }) {
   const { c } = useTheme();
   const { page } = useGrounds();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${at(game)}, ${say}, ${value}`} onPress={() => toTeam(game.opponent)} style={({ pressed }) => ({ height: ROW, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 10, borderBottomWidth: 1, borderColor: page.line, backgroundColor: pressed ? alpha(c.text, 0.08) : undefined })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={[at(game), say, b2b && "back to back", value].filter(Boolean).join(", ")} onPress={() => toTeam(game.opponent)} style={({ pressed }) => ({ height: ROW, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 10, borderBottomWidth: 1, borderColor: page.line, backgroundColor: pressed ? alpha(c.text, 0.08) : undefined })}>
       <Logo team={game.opponent} size={30} />
       <View style={{ flex: 1, gap: 1 }}>
         <T size={13.5} face="semi" lines={1} grows={1.05}>{at(game)}</T>
-        <T size={11} lines={1} grows={1.05} ink="text2">{say}</T>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+          <T size={11} lines={1} grows={1.05} ink="text2" style={{ flexShrink: 1 }}>{say}</T>
+          {b2b ? <B2B /> : null}
+        </View>
       </View>
       <T size={14} face="semi" lines={1} grows={1.05} style={{ color: ink ?? page.ink }}>{value}</T>
     </Pressable>

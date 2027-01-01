@@ -18,6 +18,9 @@ export interface Placed {
   soonTall: number;
   /** Where its number stands: over it, or under one that goes down. */
   say: number;
+  /** The line between it and the bar before it: as high as they both are, none where one goes up and the other down. */
+  seamTop: number;
+  seamTall: number;
 }
 
 interface Box {
@@ -41,6 +44,8 @@ export function placeBars(columns: readonly Column[], { width, top, bottom, text
   const unit = (foot - top - text) / Math.max(least, up + down);
   const zero = snap(foot - down * unit);
   const each = width / Math.max(1, columns.length);
+  // How far the bar before goes over the line of zero and under it. What is expected of it counts
+  let last = { over: 0, under: 0 };
   return {
     zero,
     bars: columns.map((c, i) => {
@@ -48,8 +53,10 @@ export function placeBars(columns: readonly Column[], { width, top, bottom, text
       const v = c.at ?? 0;
       const tall = c.at == null ? 0 : Math.max(v ? 1.5 : 0, Math.abs(v) * unit);
       const soonTall = Math.max(0, (c.soon ?? 0) * unit);
-      const reach = Math.max(v > 0 ? tall : 0, soonTall);
-      return { left, wide: snap(each * (i + 1)) - left, top: v < 0 ? zero : zero - tall, tall, soonTop: zero - soonTall, soonTall, say: v < 0 ? zero + tall : zero - reach - text };
+      const [over, under] = [Math.max(v > 0 ? tall : 0, soonTall), v < 0 ? tall : 0];
+      const seam = { over: Math.min(over, last.over), under: Math.min(under, last.under) };
+      last = { over, under };
+      return { left, wide: snap(each * (i + 1)) - left, top: v < 0 ? zero : zero - tall, tall, soonTop: zero - soonTall, soonTall, say: v < 0 ? zero + tall : zero - over - text, seamTop: zero - seam.over, seamTall: seam.over + seam.under };
     }),
   };
 }

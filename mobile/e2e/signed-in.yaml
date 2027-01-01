@@ -42,6 +42,12 @@ appId: dev.jlkendrick.vision
     timeout: 60000
 - assertVisible: "Devin Booker"
 - takeScreenshot: 8-player
+# A month on the slider is the window, and the page goes by it
+- tapOn: "November, .*"
+- extendedWaitUntil:
+    visible: "November"
+    timeout: 60000
+- takeScreenshot: 8-player-month
 # Under him is the slate, where a game opens in its place
 - tapOn: "Back"
 - extendedWaitUntil:

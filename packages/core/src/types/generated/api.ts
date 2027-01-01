@@ -2074,9 +2074,9 @@ export interface DraftPickResp {
 }
 
 /**
- * Everything omitted here is prefilled from the team's synced league. `my_slot` is the exception:
- * `pick_order` holds ESPN team ids we cannot map back to `usr.teams`, so the user confirms their own
- * slot at create time.
+ * Everything omitted here is prefilled from the team's synced league. `my_slot` is the exception. A
+ * room that follows an ESPN draft can go without: the draft says which seat is yours on the first
+ * INIT. In any other room only the user knows.
  */
 export interface DraftSessionCreate {
   /** Defaults to the league's draft type, else snake */
@@ -2963,7 +2963,10 @@ export interface DraftImportResp {
   espn_league_id: number;
   /** The session team's ESPN team id — what `by_me` is counted against */
   espn_team_id: number;
-  /** Whether pick order / slot / rounds / type were written from ESPN (only on an empty session) */
+  /**
+   * Whether pick order / slot / rounds / type were written from ESPN (only on an empty session). An
+   * empty `my_slot` is filled on any session with the same pick order, and alone it doesn't count here
+   */
   header_applied: boolean;
   /** Picks newly recorded from this import */
   inserted: number;
@@ -3293,7 +3296,10 @@ export interface DraftInitSyncResp {
   espn_league_id: number;
   /** The connecting user's ESPN team id (INIT.teamId) — what `by_me` is counted against */
   espn_team_id: number;
-  /** Whether pick order / slot / rounds / type were written from INIT (only on an empty session) */
+  /**
+   * Whether pick order / slot / rounds / type were written from INIT (only on an empty session). An
+   * empty `my_slot` is filled on any session with the same pick order, and alone it doesn't count here
+   */
   header_applied: boolean;
   /** Picks newly recorded from this INIT */
   inserted: number;
@@ -5155,6 +5161,8 @@ export interface ActUnmove {
 export interface WeekChoices {
   /** The add kept in the tray */
   add?: WeekAdd | null;
+  /** Per held day, the places its plan had for those whom an earlier day's IR move puts elsewhere */
+  before_ir?: { [key: string]: { [key: string]: number } };
   /** Players staged to drop now */
   drops?: number[];
   /** Days autoslot planned whole */
@@ -7230,8 +7238,21 @@ export interface PlayerOwnershipResp {
 export interface PlayerOwnershipData {
   change: number | null;
   current_ownership: number;
+  /**
+   * His reading on every stored day since this season's opening night, oldest first, whatever `days`
+   * is. A day without a reading is left out. Empty before opening night.
+   */
+  history: OwnershipDay[];
   prev_ownership: number | null;
   snapshot_date: string;
+}
+
+/** The share of ESPN leagues that rostered a player on one stored day. */
+export interface OwnershipDay {
+  /** (YYYY-MM-DD) */
+  day: string;
+  /** Percent of ESPN leagues that roster him, 0 to 100, to one decimal */
+  pct: number;
 }
 
 export interface PlayerPercentilesResp {
@@ -7544,8 +7565,9 @@ export interface LiveRankingsCompared {
 export interface LiveRankingsPlayer {
   categories: LiveBoardPlace | null;
   /**
-   * The day ESPN expects him back as of now, for a flagged player; null when it gives none
-   * (YYYY-MM-DD)
+   * The day he is expected back: a note's when there is one, as his price goes by it, and ESPN's
+   * otherwise. A day after the regular season means not this season. Null when nobody gives one, or he
+   * carries no flag (YYYY-MM-DD)
    */
   expected_return: string | null;
   /** Games he is expected to play from the board's day to the end of the season */
@@ -7850,7 +7872,10 @@ export interface NBATeamRosterData {
 export interface NBATeamRosterPlayer {
   ast: number;
   blk: number;
-  /** The day ESPN expects him back, while he is hurt; null when it gives none (YYYY-MM-DD) */
+  /**
+   * The day he is expected back, while he is hurt: a note's when there is one, and ESPN's otherwise.
+   * Null when nobody gives one (YYYY-MM-DD)
+   */
   expected_return: string | null;
   fg3_pct: number | null;
   fg_pct: number | null;
@@ -8773,6 +8798,7 @@ export interface components {
     "NewsPlayerRef": NewsPlayerRef;
     "PlayerOwnershipResp": PlayerOwnershipResp;
     "PlayerOwnershipData": PlayerOwnershipData;
+    "OwnershipDay": OwnershipDay;
     "PlayerPercentilesResp": PlayerPercentilesResp;
     "PercentileData": PercentileData;
     "PlayerProfileResp": PlayerProfileResp;
@@ -9513,9 +9539,9 @@ export interface routes {
    * draft, syncs the league and adds your team there (`sync/init`). `kind` says where the picks come
    * from. `live` follows the team's own ESPN draft and is linked to it at once — one active live room
    * per league, so a second is refused with the first's id. `mock` follows an ESPN mock lobby and
-   * links to the first one it reconciles with. `manual` follows nothing. `my_slot` is the one thing
-   * the caller must supply: `pick_order` holds ESPN team ids that nothing maps back to our teams, so
-   * the room asks which seat is yours.
+   * links to the first one it reconciles with. `manual` follows nothing. `my_slot` is never prefilled.
+   * A room that follows an ESPN draft can go without it: ESPN says which seat is yours when the Draft
+   * Tap connects. In any other room only the caller knows.
    */
   "POST /v1/internal/drafts": {
     path: undefined;
@@ -9844,15 +9870,16 @@ export interface routes {
   };
   /**
    * Decodes the ESPN draft room's INIT snapshot and folds it into this session. On a session with no
-   * picks yet it sets the pick order, slot, rounds and draft type from the room; then it records every
-   * pick the room has made, at that pick's ESPN number, skipping the ones already recorded and
-   * reporting (never overwriting) any that disagree. Idempotent by design: the room's tab posts this
-   * on every connect, so a reconnect re-posts the whole snapshot and only the newly-made picks are
-   * inserted. A `league_pending` room (a live room started without a team) links to the ESPN draft
-   * this INIT came from and then adopts its league: the league's settings are synced and your team in
-   * it is added to your account, as the add-team flow would, and the room takes the league's scoring
-   * and roster. `league_adopted` reports it; when ESPN cannot be read `league_adoption_error` says why
-   * and the next connect tries again.
+   * picks yet it sets the pick order, slot, rounds and draft type from the room; on one that has picks
+   * it fills in an empty slot, if its pick order is the same, and only reports the rest. Then it
+   * records every pick the room has made, at that pick's ESPN number, skipping the ones already
+   * recorded and reporting (never overwriting) any that disagree. Idempotent by design: the room's tab
+   * posts this on every connect, so a reconnect re-posts the whole snapshot and only the newly-made
+   * picks are inserted. A `league_pending` room (a live room started without a team) links to the ESPN
+   * draft this INIT came from and then adopts its league: the league's settings are synced and your
+   * team in it is added to your account, as the add-team flow would, and the room takes the league's
+   * scoring and roster. `league_adopted` reports it; when ESPN cannot be read `league_adoption_error`
+   * says why and the next connect tries again.
    */
   "POST /v1/internal/drafts/{session_id}/sync/init": {
     path: {
@@ -11382,7 +11409,10 @@ export interface routes {
     takes: undefined;
     answers: NewsListResp;
   };
-  /** Get the current fantasy ownership percentage for a player. */
+  /**
+   * Get the current fantasy ownership percentage for a player, its change over the last `days`, and
+   * every day's reading of this season.
+   */
   "GET /v1/players/{player_id}/ownership": {
     path: {
       /** NBA player ID */
