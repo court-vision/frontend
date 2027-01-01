@@ -52,8 +52,12 @@ export interface StatColumn {
   category?: { key: string; of: (line: StatLine) => number | null };
 }
 
-/** A column of the app's table, on a phone 390 wide. `under` shares the column, on a second line. */
+/**
+ * A column of the app's table, on a phone 390 wide. `under` shares the column, on a second line. `wide`: in a category
+ * league, where no column of points stands beside them and a game to come has its stats too.
+ */
 export interface PhoneColumn extends StatColumn {
+  wide: number;
   under?: StatColumn;
 }
 

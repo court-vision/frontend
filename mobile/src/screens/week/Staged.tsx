@@ -2,8 +2,9 @@ import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import { SAID, SIGN } from "@cv/core/desks/home/say";
-import { shortName, signed } from "@cv/core/desks/week/format";
-import { spotSay, yourSpots } from "@cv/core/desks/week/spots";
+import { gainText } from "@cv/core/desks/week/categories";
+import { shortName } from "@cv/core/desks/week/format";
+import { spotSay, worthSay, yourSpots } from "@cv/core/desks/week/spots";
 import { trayStops } from "@cv/core/desks/week/stops";
 import { sendableDays, stagedBlock, startLine, startNote, trayTitle, type PickupStart, type TrayDay } from "@cv/core/desks/week/tray";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
@@ -28,7 +29,8 @@ type Shows = "list" | "sign";
 
 /** What is staged on the week, in the tray at the bottom: the slide sends it, and a touch opens the list of it, each thing with its own way back. */
 export function Staged({ model, desk: { source }, grid, onHeight }: { model: WeekModel; desk: DeskView; grid: WeekGrid; onHeight: (height: number) => void }) {
-  const { slotName } = useSport();
+  const { slotName, box } = useSport();
+  const byStats = source.format === "categories";
   const gameTime = useGameTime();
   const dayWord = useDayWord();
   const { tray, desk, team, mayMove } = model;
@@ -61,12 +63,13 @@ export function Staged({ model, desk: { source }, grid, onHeight }: { model: Wee
     const onDay = new Map(days.map((d) => [d.day, new Map(yourSpots(grid, d.day).map((s) => [s.player?.id, s]))]));
     return trayStops(days, {
       slotName,
+      unit: byStats ? "value" : undefined,
       when: ({ day, dow }) => (source.days[day] ? dayWord(source.days[day], source.todayIndex) : dow),
       about: (id, day) => {
         const spot = onDay.get(day)?.get(id);
         const nbaId = spot?.player?.nbaId ?? source.mine.find((p) => p.id === id)?.nbaId ?? agents.get(id)?.nba_player_id ?? null;
         const { opp, at } = spot ? spotSay(spot, gameTime) : { opp: "", at: "" };
-        return { nbaId, say: [opp, at].filter(Boolean).join(" ") || null, points: spot?.points ?? null };
+        return { nbaId, say: [opp, at].filter(Boolean).join(" ") || null, worth: spot ? worthSay(spot, box, byStats) : null };
       },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the words are made again with each draw
@@ -75,7 +78,7 @@ export function Staged({ model, desk: { source }, grid, onHeight }: { model: Wee
   // An add that is staged is still a preview to the server: what it brings is told apart from the lineup moves
   const { staged = 0, preview = null } = desk.data?.desk.gains ?? {};
   const title = trayTitle(days);
-  const brings = `${signed(staged + (preview ?? 0))} to your week`;
+  const brings = `${gainText(staged + (preview ?? 0), byStats)} to your week`;
   const no = blocked ? (
     <View style={{ gap: 12, paddingVertical: 4 }}>
       <T size={15} ink="text2" style={{ lineHeight: 21 }}><T size={15} face="semi">{blocked.title}.</T> {blocked.why}</T>
@@ -125,13 +128,14 @@ function Day({ of: d, model, first }: { of: TrayDay; model: WeekModel; first: bo
   const { slotName } = useSport();
   const { tray } = model;
   const { swap } = d;
+  const byStats = model.desk.data?.desk.source.format === "categories";
   const wrong = d.error ?? d.problems[0] ?? null;
   const note = swap?.timing ?? d.dropsTiming ?? (d.drops.length || swap?.drop ? "A dropped player goes to waivers on ESPN." : null);
   return (
     <View style={{ paddingBottom: 12, borderTopWidth: first ? 0 : 1, borderColor: c.line }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 16, paddingRight: 6, minHeight: 48 }}>
         <T size={15} face="semi" style={{ flex: 1 }}>{d.dow} <T size={14} ink="text2">{d.date}</T></T>
-        {d.delta == null ? null : <Gain of={d.delta} size={16} />}
+        {d.delta == null ? null : <Gain of={d.delta} size={16} byStats={byStats} />}
         <Pressable accessibilityRole="button" accessibilityLabel={`Undo ${d.dow}'s changes`} onPress={() => tray.clearDay(d.day)} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 10, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
           <T size={14.5} face="medium" ink="text2">Undo</T>
         </Pressable>
@@ -150,7 +154,7 @@ function Day({ of: d, model, first }: { of: TrayDay; model: WeekModel; first: bo
             return (
               <Pressable key={t.day ?? "now"} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => tray.retime(t.day)} style={{ minHeight: 44, paddingHorizontal: 13, alignItems: "center", justifyContent: "center", borderRadius: 9 * c.round, borderWidth: on ? 2 : 1, borderColor: on ? c.text : c.line2 }}>
                 <T size={14} face="semi" ink={on ? "text" : "text2"} grows={1.15}>{t.label}</T>
-                <Gain of={t.delta} size={12.5} />
+                <Gain of={t.delta} size={12.5} byStats={byStats} />
               </Pressable>
             );
           })}

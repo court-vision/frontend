@@ -2,11 +2,12 @@ import { useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import type { SymbolViewProps } from "expo-symbols";
 import { useGameTime, useSport } from "@cv/core/desks/desk/useSport";
+import { gainText } from "@cv/core/desks/week/categories";
 import { monthDay, pts, shortName, signed } from "@cv/core/desks/week/format";
 import { LANE_SAY, laneDow, useLanePlan, type LanePlanRead } from "@cv/core/desks/week/lane-plan";
 import { gainSign } from "@cv/core/desks/week/market";
 import { OPTION_SAY, placesOf, playerOptions, type Place } from "@cv/core/desks/week/options";
-import { spotSay, yourSpots, type Spot } from "@cv/core/desks/week/spots";
+import { headingSay, spotSay, worthSay, yourSpots, type Spot } from "@cv/core/desks/week/spots";
 import { useSeasonLine } from "@cv/core/desks/week/usePlayerLines";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
 import { marketCols } from "@cv/core/lib/market";
@@ -26,8 +27,8 @@ import type { WeekModel } from "./model";
 const FIRST = 4;
 const GAIN_INK = { none: "text2", flat: "text2", up: "up", down: "down" } as const;
 
-/** What something adds to the week, or takes from it. */
-export const Gain = ({ of, size }: { of: number; size: number }) => <T size={size} face="monoSemi" ink={GAIN_INK[gainSign(of)]} grows={1.15} style={{ letterSpacing: size * -0.04 }}>{signed(of)}</T>;
+/** What something adds to the week, or takes from it. `byStats`: a category league's is value over all its categories, which it says. */
+export const Gain = ({ of, size, byStats }: { of: number; size: number; byStats?: boolean }) => <T size={size} face="monoSemi" ink={GAIN_INK[gainSign(of)]} grows={1.15} style={{ letterSpacing: size * -0.04 }}>{signed(of)}{byStats ? <T size={Math.min(14, size)} ink="text2" grows={1.15} style={{ letterSpacing: 0 }}> value</T> : null}</T>;
 
 interface OptionsProps {
   model: WeekModel;
@@ -47,6 +48,7 @@ export function Options({ model, desk, grid, day, player, onClose, onMarket }: O
   const sport = useSport();
   const { source } = desk;
   const { tray, deals, kind } = model;
+  const byStats = source.format === "categories";
   // He stays in it while it goes down
   const [last, setLast] = useState(player);
   if (player != null && player !== last) setLast(player);
@@ -116,10 +118,10 @@ export function Options({ model, desk, grid, day, player, onClose, onMarket }: O
       foot={waits ? <SignInAgain open={player != null} then={waits} /> : streaming ? <MainButton wide busy={!lane.plan || deals.startingLane} onPress={start}>{deals.startingLane ? "Starting…" : "Start streaming"}</MainButton> : undefined}
     >
       {streaming ? (
-        <LanePlan name={p.name} read={lane} error={deals.laneError} notify={notify} onNotify={setNotify} />
+        <LanePlan name={p.name} read={lane} error={deals.laneError} notify={notify} onNotify={setNotify} byStats={byStats} />
       ) : (
         <>
-          <Numbers model={model} player={p} spot={spot} categories={source.format === "categories"} />
+          <Numbers model={model} player={p} spot={spot} byStats={byStats} />
           {kind === "past" ? null : (
             <>
               {staged ? <Said>{OPTION_SAY.staged}.</Said> : null}
@@ -130,6 +132,7 @@ export function Options({ model, desk, grid, day, player, onClose, onMarket }: O
                   more={all ? 0 : places.length - FIRST}
                   onMore={() => setAll(true)}
                   spots={spots}
+                  byStats={byStats}
                   onPick={({ target }) => { void tray.press({ do: "move", day, moves: target.moves }); onClose(); }}
                 />
               )}
@@ -146,7 +149,7 @@ export function Options({ model, desk, grid, day, player, onClose, onMarket }: O
             </>
           )}
           {p.nbaId != null && sport.does.scout ? <Act icon="chart.bar" label="Everything about him in Scout" onPress={() => leave(() => openPlayer(p.nbaId!))} /> : null}
-          {can.drop && !staged && !can.shielded ? <Act icon="person.badge.minus" label={`Drop ${shortName(p.name)}`} down refused={can.drop.note} gain={can.drop.gain} onPress={() => { tray.toggleDrop(id); onClose(); }} /> : null}
+          {can.drop && !staged && !can.shielded ? <Act icon="person.badge.minus" label={`Drop ${shortName(p.name)}`} down refused={can.drop.note} gain={can.drop.gain} byStats={byStats} onPress={() => { tray.toggleDrop(id); onClose(); }} /> : null}
         </>
       )}
     </Tray>
@@ -173,14 +176,16 @@ function Who({ player: p, spot, day, today }: { player: SourcePlayer; spot: Spot
 }
 
 /** What he is worth, that day and from here on, and his season so far. */
-function Numbers({ model, player: p, spot, categories }: { model: WeekModel; player: SourcePlayer; spot: Spot | null; categories: boolean }) {
-  const { does } = useSport();
+function Numbers({ model, player: p, spot, byStats }: { model: WeekModel; player: SourcePlayer; spot: Spot | null; byStats: boolean }) {
+  const { does, box } = useSport();
   const season = useSeasonLine(model.lines, does.stats ? p.nbaId : null);
   const { c } = useTheme();
-  const shown = spot?.points != null && (spot.state === "upcoming" || spot.state === "live" || spot.state === "final");
+  const today = spot && (spot.state === "upcoming" || spot.state === "live" || spot.state === "final") ? worthSay(spot, box, byStats) : null;
+  // In a category league: "P/R/A projected", and "value a game"
+  const [line, value] = byStats ? [`${box.short?.label ?? ""} `, "value "] : ["", ""];
   const tiles: Array<readonly [string, string]> = [
-    ...(shown ? [[pts(spot.points), spot.state === "upcoming" ? "projected" : spot.state === "live" ? "so far" : "final"] as const] : []),
-    p.season != null ? [pts(p.season), "a game, rest of season"] : [pts(p.avg), "a game"],
+    ...(today != null ? [[today, line + (spot!.state === "upcoming" ? "projected" : spot!.state === "live" ? "so far" : "final")] as const] : []),
+    p.season != null ? [pts(p.season), `${value}a game, rest of season`] : [pts(p.avg), `${value}a game`],
   ];
   return (
     <View style={{ paddingHorizontal: 16, paddingTop: 13, paddingBottom: 14, gap: 14 }}>
@@ -196,7 +201,7 @@ function Numbers({ model, player: p, spot, categories }: { model: WeekModel; pla
         <View style={{ gap: 8, paddingTop: 12, borderTopWidth: 1, borderColor: c.line }}>
           <T size={13.5} face="medium" ink="text2">This season, a game</T>
           <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 10 }}>
-            {marketCols(categories).map((s) => (
+            {marketCols(byStats).map((s) => (
               <View key={s.key} accessible accessibilityLabel={`${fmtStat(season.line![s.key], s.digits)} ${s.name}`} style={{ width: "16.66%", gap: 1 }}>
                 <T size={15} face="monoMed" lines={1} grows={1.15}>{fmtStat(season.line![s.key], s.digits)}</T>
                 <T size={11} face="medium" ink="text2" lines={1} grows={1.15}>{s.label}</T>
@@ -212,28 +217,28 @@ function Numbers({ model, player: p, spot, categories }: { model: WeekModel; pla
 }
 
 /** Who can trade places with him, and the spots with room, what adds the most first. */
-function Places({ places, more, onMore, spots, onPick }: { places: Place[]; more: number; onMore: () => void; spots: readonly Spot[]; onPick: (place: Place) => void }) {
+function Places({ places, more, onMore, spots, byStats, onPick }: { places: Place[]; more: number; onMore: () => void; spots: readonly Spot[]; byStats: boolean; onPick: (place: Place) => void }) {
   const { c } = useTheme();
-  const { slotName } = useSport();
+  const { slotName, box } = useSport();
   const gameTime = useGameTime();
   return (
     <View style={{ borderTopWidth: 1, borderColor: c.line }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingHorizontal: 16, paddingTop: 13, paddingBottom: 6 }}>
         <View accessible accessibilityRole="header"><T size={14.5} face="medium" ink="text2">Swap with</T></View>
-        {places.length ? <T size={13} ink="text2">change to your week</T> : null}
+        {places.length ? <T size={13} ink="text2">{byStats ? "value to your week" : "change to your week"}</T> : null}
       </View>
       {places.length ? null : <T size={15} ink="text2" style={{ paddingHorizontal: 16, paddingBottom: 14 }}>{OPTION_SAY.nowhere}</T>}
       {places.map((place) => {
         const { slot, with: other, target } = place;
         const at = other != null ? spots.find((s) => s.player?.id === other) : null;
         const game = at ? spotSay(at, gameTime) : null;
-        const plays = game && [game.opp, game.at, at!.state === "upcoming" && at!.points != null && `proj ${pts(at!.points)}`].filter(Boolean).join(" ");
+        const plays = game && [game.opp, game.at, at!.state === "upcoming" && headingSay(at!, box, byStats)].filter(Boolean).join(" ");
         const name = at?.player?.name ?? "Open spot";
         return (
           <Pressable
             key={`${slot}-${other}`}
             accessibilityRole="button"
-            accessibilityLabel={[at ? `Swap with ${name}` : "Move to an open spot", slotName(slot), plays, `${signed(target.gain)} to your week`].filter(Boolean).join(", ")}
+            accessibilityLabel={[at ? `Swap with ${name}` : "Move to an open spot", slotName(slot), plays, `${gainText(target.gain, byStats)} to your week`].filter(Boolean).join(", ")}
             onPress={() => onPick(place)}
             style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 54, paddingLeft: 16, paddingRight: 16, backgroundColor: pressed ? c.surface2 : "transparent" })}
           >
@@ -269,6 +274,7 @@ interface ActProps {
   /** Why it can't be done, in place of that. */
   refused?: string | null;
   gain?: number;
+  byStats?: boolean;
   /** It takes something away. */
   down?: boolean;
   busy?: boolean;
@@ -276,7 +282,7 @@ interface ActProps {
 }
 
 /** One thing to do with him. */
-function Act({ icon, label, say, refused, gain, down, busy, onPress }: ActProps) {
+function Act({ icon, label, say, refused, gain, byStats, down, busy, onPress }: ActProps) {
   const { c } = useTheme();
   const off = !!refused || busy;
   const under = refused ?? (say && say[0]!.toUpperCase() + say.slice(1));
@@ -294,13 +300,13 @@ function Act({ icon, label, say, refused, gain, down, busy, onPress }: ActProps)
         {under ? <T size={13.5} ink="text2" grows={1.25}>{under}</T> : null}
       </View>
       {busy ? <ActivityIndicator color={c.text3} /> : null}
-      {gain != null && !refused ? <T size={14} ink="text2" grows={1.15}><Gain of={gain} size={15} /> this week</T> : null}
+      {gain != null && !refused ? <T size={14} ink="text2" grows={1.15}><Gain of={gain} size={15} byStats={byStats} /> this week</T> : null}
     </Pressable>
   );
 }
 
 /** What a lane would do with his spot, day by day, before it is started. */
-function LanePlan({ name, read: { plan, error: unread }, error, notify, onNotify }: { name: string; read: LanePlanRead; error: string | null; notify: LaneNotify; onNotify: (to: LaneNotify) => void }) {
+function LanePlan({ name, read: { plan, error: unread }, error, notify, onNotify, byStats }: { name: string; read: LanePlanRead; error: string | null; notify: LaneNotify; onNotify: (to: LaneNotify) => void; byStats: boolean }) {
   const { c } = useTheme();
   const tz = useViewerZone();
   return (
@@ -334,7 +340,7 @@ function LanePlan({ name, read: { plan, error: unread }, error, notify, onNotify
               );
             })}
           </View>
-          <T size={14} ink="text2" style={{ lineHeight: 21 }}><Gain of={plan.projection.gain} size={16} /> {LANE_SAY.sum(plan, name, tz)}</T>
+          <T size={14} ink="text2" style={{ lineHeight: 21 }}><Gain of={plan.projection.gain} size={16} byStats={byStats} /> {LANE_SAY.sum(plan, name, tz)}</T>
           {plan.others?.length ? (
             <View style={{ gap: 6 }}>
               <T size={14} ink="text2" style={{ lineHeight: 20 }}>{LANE_SAY.others(plan.others.length)}</T>
@@ -342,7 +348,7 @@ function LanePlan({ name, read: { plan, error: unread }, error, notify, onNotify
                 <View key={o.lane_id} accessible style={{ flexDirection: "row", gap: 10, minHeight: 30, alignItems: "center" }}>
                   <T size={14.5} face="medium" lines={1} style={{ flex: 1 }}>{shortName(o.holder.name)}&apos;s spot</T>
                   <T size={13.5} ink="text2">{LANE_SAY.adds(o.projection.adds)}</T>
-                  <Gain of={o.projection.gain} size={15} />
+                  <Gain of={o.projection.gain} size={15} byStats={byStats} />
                 </View>
               ))}
             </View>

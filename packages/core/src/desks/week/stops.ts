@@ -15,8 +15,8 @@ export interface StopLine extends PrintedName {
   name: string;
   /** Under his name: "vs CLE 6:30P". */
   say: string | null;
-  /** His points of that day, so far or as expected. */
-  points: number | null;
+  /** What he brings that day, so far or as expected: his points, or in a category league his line in short. */
+  worth: string | null;
   /** Where he ends up: "UT", "Add", "Drop". */
   to: string;
 }
@@ -30,6 +30,8 @@ export interface TrayStop {
   when: string;
   /** What it adds to the week, where that is known of it alone. */
   gain: number | null;
+  /** What that is counted in, where it isn't points: "value". */
+  unit: string | null;
   /** Who comes in stands first. */
   lines: StopLine[];
   /** What to know before it goes: that a drop can't be undone, when a pickup is made. */
@@ -39,12 +41,13 @@ export interface TrayStop {
 }
 
 /** What a stop says of a player on a day, which the tray itself doesn't hold. */
-export type AboutPlayer = (player: number, day: number) => Pick<StopLine, "nbaId" | "say" | "points"> | null;
+export type AboutPlayer = (player: number, day: number) => Pick<StopLine, "nbaId" | "say" | "worth"> | null;
 
 interface StopWords {
   slotName: (id: number) => string;
   when: (day: TrayDay) => string;
   about: AboutPlayer;
+  unit?: string;
 }
 
 const TONE = { start: "in", bench: "out", shift: "slot" } as const satisfies Record<MoveRole, string>;
@@ -74,7 +77,7 @@ export function tradesIn(moves: readonly TrayMove[]): TrayMove[][] {
 }
 
 /** The tray's days as the slide passes them: each change by itself, or each day where that would be too many. */
-export function trayStops(days: readonly TrayDay[], { slotName, when, about }: StopWords): TrayStop[] {
+export function trayStops(days: readonly TrayDay[], { slotName, when, about, unit }: StopWords): TrayStop[] {
   type Part = Pick<TrayDay, "moves" | "drops" | "swap">;
   const none: Part = { moves: [], drops: [], swap: null };
   const parts = days.map((d): Part[] => [...tradesIn(d.moves).map((moves) => ({ ...none, moves })), ...d.drops.map((x) => ({ ...none, drops: [x] })), ...(d.swap ? [{ ...none, swap: d.swap }] : [])]);
@@ -84,7 +87,7 @@ export function trayStops(days: readonly TrayDay[], { slotName, when, about }: S
     (whole ? [d] : parts[i]!).map(({ moves, drops, swap }, n, all) => {
       const line = (tone: StopLine["tone"], id: number, name: string, to: string, say?: string): Omit<StopLine, keyof PrintedName> => {
         const his = about(id, d.day);
-        return { player: id, nbaId: his?.nbaId ?? null, tone, name, say: say ?? his?.say ?? null, points: say == null ? (his?.points ?? null) : null, to };
+        return { player: id, nbaId: his?.nbaId ?? null, tone, name, say: say ?? his?.say ?? null, worth: say == null ? (his?.worth ?? null) : null, to };
       };
       const lines = [
         ...moves.map((m) => line(TONE[m.role], m.playerId, m.name, slotName(m.to))),
@@ -98,6 +101,7 @@ export function trayStops(days: readonly TrayDay[], { slotName, when, about }: S
         whole,
         when: when(d),
         gain: all.length === 1 ? d.delta : null,
+        unit: unit ?? null,
         lines,
         notes: [start, swap && swap.from == null ? swap.timing : drops.length ? d.dropsTiming : null, askFirst([{ ...d, moves: [], drops, swap }])?.say].filter((x): x is string => !!x),
         wrong: d.error ?? d.problems[0] ?? null,

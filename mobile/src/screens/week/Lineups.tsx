@@ -6,6 +6,7 @@ import Animated, { useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSh
 import { scheduleOnRN } from "react-native-worklets";
 import type { SymbolViewProps } from "expo-symbols";
 import { useSport } from "@cv/core/desks/desk/useSport";
+import { gainText } from "@cv/core/desks/week/categories";
 import { signed } from "@cv/core/desks/week/format";
 import { gainSign } from "@cv/core/desks/week/market";
 import { fixesOf, sideSpots, tradesOf, versus, yourSpots, type Fix, type Versus } from "@cv/core/desks/week/spots";
@@ -64,6 +65,7 @@ export function Lineups({ model, desk, grid, day, width, word, seam, peek, scrol
   const { does } = useSport();
   const { beside, tray } = model;
   const duel = desk.matchup?.days[day] ?? null;
+  const byStats = desk.source.format === "categories";
   const side = useSide(seam);
   const { slots } = grid.lineups;
   const [held, setHeld] = useState<{ player: number; row: string } | null>(null);
@@ -195,8 +197,8 @@ export function Lineups({ model, desk, grid, day, width, word, seam, peek, scrol
   const end = ({ key }: Versus) => {
     if (key === holds) return null;
     const [trade, fix] = [trades?.get(key), shown || held ? undefined : fixes.get(key)];
-    if (trade && !left(key)) return <Worth gain={trade.place.target.gain} />;
-    return fix ? <FixIt fix={fix} who={nameOf(fix.comesIn) ?? undefined} onPress={() => void tray.press({ do: "move", day, moves: fix.target.moves })} /> : undefined;
+    if (trade && !left(key)) return <Worth gain={trade.place.target.gain} byStats={byStats} />;
+    return fix ? <FixIt fix={fix} who={nameOf(fix.comesIn) ?? undefined} byStats={byStats} onPress={() => void tray.press({ do: "move", day, moves: fix.target.moves })} /> : undefined;
   };
   const who = held && drawn.find((s) => s.player?.id === held.player);
   const under = holds != null ? rows.findIndex((r) => r.key === holds) : -1;
@@ -207,7 +209,8 @@ export function Lineups({ model, desk, grid, day, width, word, seam, peek, scrol
           seam={seam}
           rows={rows}
           duel={duel}
-          total={grid.you[day] ?? null}
+          days={[grid.you[day] ?? null, grid.opp[day] ?? null]}
+          byStats={byStats}
           kind={grid.days[day]?.kind ?? "future"}
           width={width}
           word={word}
@@ -266,24 +269,24 @@ export function Doing({ model, desk, grid, day, word, onAdd }: Pick<LineupsProps
   );
 }
 
-/** What letting go of him here would add to the week. */
-function Worth({ gain }: { gain: number }) {
+/** What letting go of him here would add to the week: in a category league it says that this is value, not points. */
+function Worth({ gain, byStats }: { gain: number; byStats: boolean }) {
   const { c } = useTheme();
   const sign = gainSign(gain);
   const ink = sign === "up" ? c.up : sign === "down" ? c.down : c.text2;
   return (
     <View pointerEvents="none" style={{ height: 27, paddingHorizontal: 8, justifyContent: "center", borderRadius: 6 * c.round, backgroundColor: sign === "up" ? alpha(c.up, 0.17) : "transparent" }}>
-      <T size={15} face="monoSemi" lines={1} grows={1.05} style={{ letterSpacing: -0.7, color: ink }}>{signed(gain)}</T>
+      <T size={15} face="monoSemi" lines={1} grows={1.05} style={{ letterSpacing: -0.7, color: ink }}>{signed(gain)}{byStats ? <T size={12} face="medium" grows={1.05} style={{ letterSpacing: 0, color: ink }}> value</T> : null}</T>
     </View>
   );
 }
 
 /** One press for a spot that will score nothing: who would start there. */
-function FixIt({ fix, who = { short: "him", last: "him" }, onPress }: { fix: Fix; who?: PrintedName; onPress: () => void }) {
+function FixIt({ fix, who = { short: "him", last: "him" }, byStats, onPress }: { fix: Fix; who?: PrintedName; byStats: boolean; onPress: () => void }) {
   const { c } = useTheme();
   const { you } = useGrounds();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Start ${who.short}, ${signed(fix.target.gain)} to your week`} onPress={onPress} hitSlop={{ top: 6, bottom: 6, left: 6 }} style={({ pressed }) => ({ height: 31, paddingHorizontal: 11, justifyContent: "center", borderRadius: 7 * c.round, backgroundColor: you.bg, opacity: pressed ? 0.7 : 1 })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Start ${who.short}, ${gainText(fix.target.gain, byStats)} to your week`} onPress={onPress} hitSlop={{ top: 6, bottom: 6, left: 6 }} style={({ pressed }) => ({ height: 31, paddingHorizontal: 11, justifyContent: "center", borderRadius: 7 * c.round, backgroundColor: you.bg, opacity: pressed ? 0.7 : 1 })}>
       <Name of={who} lead="Start" size={14} face="semi" grows={1.05} style={{ letterSpacing: -0.2, color: you.ink }} />
     </Pressable>
   );

@@ -2,8 +2,10 @@
  * One spot of a day's lineup as a phone's table has it: who sits there, how his game stands and what he did. Yours comes
  * from the week's grid and the opponent's from the matchup, and both are drawn by the same rows. Pure.
  */
+import { pts } from "@cv/core/desks/week/format";
 import { gameState, type GameState, type GameTime } from "@cv/core/desks/week/say";
 import { listNames, type PrintedName } from "@cv/core/lib/names";
+import type { BoxScore } from "@cv/core/lib/sports";
 import { placesOf, type Place } from "@cv/core/desks/week/options";
 import { movesOf, spotsOf } from "@cv/core/lib/week-desk";
 import { healthOf } from "@cv/core/lib/week-grid";
@@ -33,6 +35,8 @@ export interface Spot {
   points: number | null;
   /** What he is expected to have once his game is over, until it is. */
   finish: number | null;
+  /** The same in a category league, where it is a line. */
+  expected: StatLine | null;
   /** He is on the court, as of the last read of his game. */
   onCourt: boolean;
   /** "DTD", on a day still to play. */
@@ -43,7 +47,7 @@ export interface Spot {
   leaving: boolean;
 }
 
-const EMPTY = { player: null, state: "none", opp: null, at: null, date: null, line: null, points: null, finish: null, onCourt: false, doubt: null, staged: false, leaving: false } as const;
+const EMPTY = { player: null, state: "none", opp: null, at: null, date: null, line: null, points: null, finish: null, expected: null, onCourt: false, doubt: null, staged: false, leaving: false } as const;
 
 /** "@ LAL" → "@LAL"; "vs CLE" stays: with no room for a column of its own, a home game has to say so. */
 const against = (opp: string | null | undefined) => opp?.replace(/^@\s+/, "@") ?? null;
@@ -73,6 +77,7 @@ function ofSeat({ key, slot, group }: SlotRowDef, seat: Seat | null, past: boole
     line: cell.line ?? null,
     points: cell.value,
     finish: cell.state === "upcoming" ? cell.value : null,
+    expected: cell.expected ?? null,
     onCourt: cell.onCourt ?? false,
     doubt: doubtOf(p.injury, past),
     staged: staged || incoming || !!shifted,
@@ -83,9 +88,14 @@ function ofSeat({ key, slot, group }: SlotRowDef, seat: Seat | null, past: boole
 /** Your lineup of a day, spot by spot. Only the day's matchup, `duel`, knows what a game that is on is heading for. */
 export function yourSpots({ days, lineups }: Pick<WeekGrid, "days" | "lineups">, day: number, duel?: DuelDay | null): Spot[] {
   const past = days[day]?.kind === "past";
-  const heading = new Map(duel?.rows.map((r) => [r.you?.id, r.you?.finishFpts]));
+  const heading = new Map(duel?.rows.map((r) => [r.you?.id, r.you]));
   const spots = lineups.slots.map((def, i) => ofSeat(def, lineups.seats[day]?.[i] ?? null, past, days[day]?.date ?? null));
-  return named(spots.map((s) => ({ ...s, finish: heading.get(s.player?.id) ?? s.finish })));
+  return named(
+    spots.map((s) => {
+      const his = heading.get(s.player?.id);
+      return { ...s, finish: his?.finishFpts ?? s.finish, expected: his?.game?.expected ?? s.expected };
+    })
+  );
 }
 
 function ofFighter(row: DuelDay["rows"][number], p: Fighter | null, past: boolean, date: string | null): Bare {
@@ -104,6 +114,7 @@ function ofFighter(row: DuelDay["rows"][number], p: Fighter | null, past: boolea
     line: p.game?.line ?? null,
     points: p.fpts,
     finish: state === "upcoming" ? p.fpts : (p.finishFpts ?? null),
+    expected: p.game?.expected ?? null,
     onCourt: p.game?.onCourt ?? false,
     doubt: doubtOf(p.injury, past),
     staged: p.staged || p.incoming || p.shifted,
@@ -132,6 +143,26 @@ export function scoreSay({ player, state, points }: Pick<Spot, "player" | "state
   if (!player) return "";
   if (state === "upcoming") return "–";
   return state === "live" || state === "final" || points ? print(points) : "";
+}
+
+/** The same in a category league, which has no points to show: his line in short, "28/7/5". */
+export function statSay({ player, state, line }: Pick<Spot, "player" | "state" | "line">, { short }: BoxScore): string {
+  if (!player) return "";
+  if (state === "upcoming") return "–";
+  return (line && short?.get(line)) ?? "";
+}
+
+/** What he is heading for until his game is over, "proj 44.5", or in a category league (`byStats`) "proj 28/7/5"; null where nobody says. */
+export function headingSay({ finish, expected }: Pick<Spot, "finish" | "expected">, { short }: BoxScore, byStats: boolean): string | null {
+  if (byStats) return expected && short ? `proj ${short.get(expected)}` : null;
+  return finish != null ? `proj ${pts(finish)}` : null;
+}
+
+/** His game's worth in one number, so far or as it is expected, or in a category league his line in short; null where he has none. */
+export function worthSay({ state, points, line, expected }: Pick<Spot, "state" | "points" | "line" | "expected">, { short }: BoxScore, byStats: boolean): string | null {
+  if (!byStats) return points != null ? pts(points) : null;
+  const his = state === "upcoming" ? expected : line;
+  return (his && short?.get(his)) ?? null;
 }
 
 /** A row of the day's table: a spot, and who is in it on either side. */

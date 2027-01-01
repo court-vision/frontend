@@ -10,7 +10,7 @@ const NAME: Record<number, string> = { [WEMBY]: "Victor Wembanyama", [WHITE]: "D
 const move = (playerId: number, from: number, to: number): TrayMove => ({ playerId, name: NAME[playerId]!, from, to, role: from === BE ? "start" : to === BE ? "bench" : "shift" });
 const day = (over: Partial<TrayDay> = {}): TrayDay => ({ day: 1, dow: "Tue", date: "11/10", moves: [], drops: [], swap: null, delta: 5, problems: [], error: null, ...over });
 const swap = (over: Partial<TraySwap> = {}): TraySwap => ({ add: { id: 9, name: "Dyson Daniels", team: "ATL", games: "3 games from Wed" }, drop: { id: KESSLER, name: NAME[KESSLER]! }, from: null, timings: [], timing: null, ...over });
-const stops = (...days: TrayDay[]) => trayStops(days, { slotName: (id) => SLOT[id]!, when: (d) => `${d.dow} ${d.date}`, about: (player) => ({ nbaId: player * 100, say: "vs CLE 6:30P", points: 30 }) });
+const stops = (...days: TrayDay[]) => trayStops(days, { slotName: (id) => SLOT[id]!, when: (d) => `${d.dow} ${d.date}`, about: (player) => ({ nbaId: player * 100, say: "vs CLE 6:30P", worth: "30.0" }) });
 
 const SWAPPED = [move(WHITE, BE, PG), move(MAXEY, PG, BE)];
 
@@ -35,8 +35,8 @@ describe("the stops of the slide", () => {
     expect(more).toEqual([]);
     expect(stop).toMatchObject({ day: 1, whole: false, when: "Tue 11/10", gain: 5, notes: [], wrong: null });
     expect(stop!.lines).toEqual([
-      { player: WHITE, nbaId: 200, tone: "in", name: "Derrick White", short: "D. White", last: "White", say: "vs CLE 6:30P", points: 30, to: "PG" },
-      { player: MAXEY, nbaId: 300, tone: "out", name: "Tyrese Maxey", short: "T. Maxey", last: "Maxey", say: "vs CLE 6:30P", points: 30, to: "BE" },
+      { player: WHITE, nbaId: 200, tone: "in", name: "Derrick White", short: "D. White", last: "White", say: "vs CLE 6:30P", worth: "30.0", to: "PG" },
+      { player: MAXEY, nbaId: 300, tone: "out", name: "Tyrese Maxey", short: "T. Maxey", last: "Maxey", say: "vs CLE 6:30P", worth: "30.0", to: "BE" },
     ]);
   });
 
@@ -44,7 +44,7 @@ describe("the stops of the slide", () => {
     const [first, second, ...more] = stops(day({ moves: SWAPPED, swap: swap({ timing: "Made now, counts from Wed" }) }));
     expect(more).toEqual([]);
     expect([first!.gain, second!.gain]).toEqual([null, null]);
-    expect(second!.lines.map((l) => [l.short, l.to, l.say, l.points])).toEqual([["D. Daniels", "Add", "3 games from Wed", null], ["W. Kessler", "Drop", "vs CLE 6:30P", 30]]);
+    expect(second!.lines.map((l) => [l.short, l.to, l.say, l.worth])).toEqual([["D. Daniels", "Add", "3 games from Wed", null], ["W. Kessler", "Drop", "vs CLE 6:30P", "30.0"]]);
     expect(second!.notes).toEqual(["Made now, counts from Wed", "W. Kessler goes to waivers on ESPN, where another team can claim him. This can't be undone."]);
   });
 

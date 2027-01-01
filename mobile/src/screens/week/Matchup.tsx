@@ -41,26 +41,29 @@ export function Facts({ view, source, day, width, word }: FactsProps) {
   );
 }
 
-/** The week so far: each side's players by the points that counted. */
+/** The week so far: each side's players by the points that counted. A category league has none: each has his line in short, and who is playing is lit. */
 function Scorers({ view: { week, now }, source, width }: { view: DuelView; source: DeskSource; width: number }) {
-  const { dayName, does } = useSport();
+  const { dayName, does, box } = useSport();
+  const byStats = source.format === "categories";
   const { page } = useGrounds();
   const note = weekNote(week, source, now, dayName);
   const [yours, theirs] = [week.you.players, week.opp.players];
   const names = listNames([...yours, ...theirs].map((p) => p.name));
   const most = Math.max(1, ...[...yours, ...theirs].map((p) => p.counted));
+  const had = (p: WeekScorer) => (byStats ? ((p.line && box.short?.get(p.line)) ?? "") : pts(p.counted));
+  const long = (p: WeekScorer | undefined) => (!p ? 0 : !byStats ? p.counted : p.live ? most : 0);
   const side = (p: WeekScorer | undefined, i: number, right: boolean) => {
     if (!p) return <View style={{ flex: 1 }} />;
     const press = p.nbaId != null && does.scout ? () => openPlayer(p.nbaId!) : undefined;
     const [way, to] = right ? (["row-reverse", "right"] as const) : (["row", "left"] as const);
     return (
-      <Pressable accessible accessibilityRole={press ? "button" : undefined} accessibilityLabel={`${p.name}, ${pts(p.counted)}, ${scorerFacts(p)}`} disabled={!press} onPress={press} style={({ pressed }) => ({ flex: 1, height: ROW, flexDirection: way, alignItems: "center", paddingHorizontal: 2, opacity: pressed ? 0.6 : 1 })}>
+      <Pressable accessible accessibilityRole={press ? "button" : undefined} accessibilityLabel={`${p.name}, ${byStats ? `${box.short?.label} ` : ""}${had(p)}, ${scorerFacts(p)}`} disabled={!press} onPress={press} style={({ pressed }) => ({ flex: 1, height: ROW, flexDirection: way, alignItems: "center", paddingHorizontal: 2, opacity: pressed ? 0.6 : 1 })}>
         <Bust id={p.nbaId} name={p.name} width={34} height={ROW - 4} faded={!p.games} />
         <View style={{ flex: 1, gap: 1 }}>
           <Name of={names[i]!} size={13.5} face="semi" grows={1.05} ink={p.games ? "text" : "text2"} right={right} style={{ letterSpacing: -0.3 }} />
           <T size={11} face={p.live ? "semi" : "sans"} ink={p.live ? "live" : "text2"} lines={1} grows={1.05} style={{ textAlign: to }}>{p.live ? "live" : p.gone ? "dropped" : scorerFacts({ ...p, benchGames: 0 })}</T>
         </View>
-        <T size={17} face="monoSemi" lines={1} grows={1} style={{ letterSpacing: -1, marginHorizontal: 17 }}>{p.games ? pts(p.counted) : ""}</T>
+        <T size={byStats ? 14 : 17} face="monoSemi" lines={1} grows={1} style={{ letterSpacing: byStats ? -0.9 : -1, marginHorizontal: 17 }}>{p.games ? had(p) : ""}</T>
       </Pressable>
     );
   };
@@ -68,10 +71,11 @@ function Scorers({ view: { week, now }, source, width }: { view: DuelView; sourc
     <View style={{ paddingTop: 18, gap: 14 }}>
       {week.started ? (
         <View>
+          {byStats ? <View style={{ flexDirection: "row", justifyContent: "center", gap: 46, paddingBottom: 3 }}>{[0, 1].map((at) => <T key={at} size={9.5} face="semi" ink="text2" grows={1}>{box.short?.label}</T>)}</View> : null}
           {Array.from({ length: Math.max(yours.length, theirs.length) }, (_, i) => (
             <View key={i} style={{ width, height: ROW, flexDirection: "row", borderBottomWidth: 1, borderColor: page.line }}>
               <View style={{ position: "absolute", left: 0, top: 0, flexDirection: "row" }}>
-                {[yours[i], theirs[i]].map((p, at) => <Reach key={at} points={p?.counted ?? 0} most={most} live={!!p?.live} half={width / 2} right={!at} />)}
+                {[yours[i], theirs[i]].map((p, at) => <Reach key={at} points={long(p)} most={most} live={!!p?.live} half={width / 2} right={!at} lit={byStats} />)}
               </View>
               {side(yours[i], i, false)}
               {side(theirs[i], yours.length + i, true)}
@@ -82,7 +86,7 @@ function Scorers({ view: { week, now }, source, width }: { view: DuelView; sourc
       ) : null}
       <View style={{ paddingHorizontal: 14, gap: 14 }}>
         {week.started ? null : <Quiet>{source.days[0] ? `The week starts ${dayName(source.days[0])}: nothing has scored yet.` : "Nothing has scored yet."}</Quiet>}
-        {week.started && (week.you.benched || week.opp.benched) ? <Quiet>Left on the bench: {pts(week.you.benched)} and {pts(week.opp.benched)}.</Quiet> : null}
+        {week.started && !byStats && (week.you.benched || week.opp.benched) ? <Quiet>Left on the bench: {pts(week.you.benched)} and {pts(week.opp.benched)}.</Quiet> : null}
         {note ? <Quiet>{note}</Quiet> : null}
       </View>
     </View>

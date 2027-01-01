@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, TextInput, V
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSport } from "@cv/core/desks/desk/useSport";
 import type { Pickup } from "@cv/core/desks/team/season";
+import { gainText } from "@cv/core/desks/week/categories";
 import { monthDay, pts, shortName, signed } from "@cv/core/desks/week/format";
 import { MARKET_MODES, MARKET_POSITIONS, agentFacts, breakoutSignals, breakoutWhy, emptySay, gainFor, gainSign, injuryTag, marketSummary, useMarketList, waiversTag, windowWords, type MarketMode } from "@cv/core/desks/week/market";
 import type { MarketIo } from "@cv/core/desks/week/io";
@@ -138,7 +139,7 @@ function Market({ model, io, desk, day, onDay, replacing, first, onClose }: Mark
       {mode === "day" && days.length > 1 && target != null ? <Strip tabs={tabs} at={target} onAt={onDay} shut={(i) => days[i].kind === "past" || i < (addsFrom ?? 0)} /> : null}
       {mode !== "breakouts" ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: mode === "day" ? 11 : 0, gap: 7 }} style={{ flexGrow: 0 }}>
-          <Pill on={sort != null} onPress={() => setSheet("sort")} more>{sort ? `By ${sort.label}` : "By gain"}</Pill>
+          <Pill on={sort != null} onPress={() => setSheet("sort")} more>{sort ? `By ${sort.label}` : source.format === "categories" ? "By value" : "By gain"}</Pill>
           <Pill on={false} onPress={() => setSheet("window")} more>{windowLabel(window)}</Pill>
           {MARKET_POSITIONS.filter((p) => p !== "all").map((p) => (
             <Pill key={p} on={filters.position === p} onPress={() => setFilters({ position: filters.position === p ? "all" : p })}>{p}</Pill>
@@ -278,13 +279,14 @@ function Agent({ item, open, onOpen, ...rest }: AgentProps) {
         </View>
       ) : null}
       {fa && row ? <Row fa={fa} row={row} open={open} onOpen={onOpen} {...rest} /> : breakout ? <Elsewhere breakout={breakout} onScout={rest.onScout} /> : null}
-      {breakout ? <T size={12} ink="text3" style={{ paddingHorizontal: 16, paddingBottom: 11 }}>{breakoutSignals(breakout.candidate)}</T> : null}
+      {breakout ? <T size={12} ink="text3" style={{ paddingHorizontal: 16, paddingBottom: 11 }}>{breakoutSignals(breakout.candidate, rest.desk.source.format === "categories")}</T> : null}
       {open && fa && row ? <Opened fa={fa} {...rest} /> : null}
     </View>
   );
 }
 
 function Row({ fa, row, desk, target, sort, stats, open, onOpen }: { fa: StreamerPlayer; row: MarketRow } & Omit<AgentProps, "item" | "model" | "io" | "cols" | "replacing" | "onPick" | "onScout">) {
+  const byStats = desk.source.format === "categories";
   const gain = row.best ? gainFor(row.best, target) : null;
   const waivers = waiversTag(fa);
   const injured = injuryTag(fa);
@@ -296,7 +298,7 @@ function Row({ fa, row, desk, target, sort, stats, open, onOpen }: { fa: Streame
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ expanded: open }}
-      accessibilityLabel={[fa.name, agentFacts(fa, row), waivers, injured, stat && `${stat} ${sort!.name}`, gain != null && `${added} to your ${target != null ? "day" : "week"}`].filter(Boolean).join(", ")}
+      accessibilityLabel={[fa.name, agentFacts(fa, row, byStats), waivers, injured, stat && `${stat} ${sort!.name}`, gain != null && `${gainText(gain, byStats)} to your ${target != null ? "day" : "week"}`].filter(Boolean).join(", ")}
       onPress={onOpen}
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 16, minHeight: 62, opacity: pressed ? 0.6 : 1 })}
     >
@@ -306,7 +308,7 @@ function Row({ fa, row, desk, target, sort, stats, open, onOpen }: { fa: Streame
           <Name of={fa.name} size={15} face="medium" />
           {injured ? <T size={10.5} face="monoMed" ink="warn">{injured}</T> : null}
         </View>
-        <T size={12} ink="text3" lines={1}>{agentFacts(fa, row)}{waivers ? <T size={12} ink="warn"> · {waivers.toLowerCase()}</T> : null}</T>
+        <T size={12} ink="text3" lines={1}>{agentFacts(fa, row, byStats)}{waivers ? <T size={12} ink="warn"> · {waivers.toLowerCase()}</T> : null}</T>
       </View>
       <DaysOf states={row.strip} days={desk.source.days} target={target} />
       <View style={{ width: 58, alignItems: "flex-end", gap: 1 }}>
@@ -364,6 +366,8 @@ function Opened({ fa, model, io, desk, target, cols, stats, replacing, onPick, o
   const staged = model.desk.choices.add;
   const line = fa.nba_player_id != null ? stats.lines.get(fa.nba_player_id) : undefined;
   const market = offers.data?.market;
+  const byStats = desk.source.format === "categories";
+  const priced = (n: number | null) => `${pts(n)}${byStats ? " value" : ""}`;
   return (
     <View style={{ paddingHorizontal: 16, paddingBottom: 16, paddingTop: 2, gap: 14 }}>
       {stats.stale ? (
@@ -396,7 +400,7 @@ function Opened({ fa, model, io, desk, target, cols, stats, replacing, onPick, o
             market.drops.map((o) => {
               const p = o.drop != null ? roster.get(o.drop) : null;
               const gain = gainFor(o, target);
-              const facts = [p && (p.season != null ? `${pts(p.season)} rest of season` : `${pts(p.avg)} a game`), target != null && `${signed(o.week)} week`].filter(Boolean).join(" · ");
+              const facts = [p && (p.season != null ? `${priced(p.season)} rest of season` : `${priced(p.avg)} a game`), target != null && `${signed(o.week)} week`].filter(Boolean).join(" · ");
               const name = o.drop == null ? "Open roster spot" : (p?.name ?? `#${o.drop}`);
               const on = staged?.player === fa.player_id && staged.drop === o.drop;
               return (
@@ -404,7 +408,7 @@ function Opened({ fa, model, io, desk, target, cols, stats, replacing, onPick, o
                   key={o.drop ?? "open"}
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
-                  accessibilityLabel={[o.drop == null ? "Add him into the open roster spot" : `Add him, drop ${name}`, facts, signed(gain)].filter(Boolean).join(", ")}
+                  accessibilityLabel={[o.drop == null ? "Add him into the open roster spot" : `Add him, drop ${name}`, facts, gainText(gain, byStats)].filter(Boolean).join(", ")}
                   onPress={() => onPick(pickAgain({ player: fa.player_id, drop: o.drop }, staged))}
                   style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 9, minHeight: 46, borderBottomWidth: 1, borderColor: c.line, opacity: pressed ? 0.6 : 1 })}
                 >
