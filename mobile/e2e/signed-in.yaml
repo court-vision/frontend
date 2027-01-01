@@ -58,6 +58,20 @@ appId: dev.jlkendrick.vision
     visible: "Derrick White, .*"
     timeout: 60000
 - takeScreenshot: 8-scout
+# With both teams on are the plays, and then the other team's players
+- tapOn: "Magic"
+- extendedWaitUntil:
+    visible: "F. Wagner, Dunk, .*"
+    timeout: 60000
+- takeScreenshot: 8-scout-plays
+- swipe:
+    from: "F. Wagner, Dunk, .*"
+    direction: LEFT
+    duration: 600
+- extendedWaitUntil:
+    visible: "Franz Wagner, .*"
+    timeout: 60000
+- takeScreenshot: 8-scout-home
 - tapOn: "Week"
 # Who is protected is a read of its own beside the week
 - extendedWaitUntil:

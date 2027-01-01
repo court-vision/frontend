@@ -13,6 +13,7 @@ import { dime } from "./dime";
 import { drafts, forgetDrafts } from "./drafts";
 import { league } from "./team";
 import { HOME_DEMO, HOME_DEMO_CHECKINS, HOME_DEMO_DATE, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "../../packages/core/src/lib/home-demo";
+import type { GamePlay, GamePlaysData } from "../../packages/core/src/types/games";
 import type { SendLineupsData, SendLineupsRequest } from "../../packages/core/src/types/lineup-editor";
 
 const OUT = process.argv[2] ?? "out";
@@ -174,12 +175,21 @@ async function week(req: Request, ask: string, query: string): Promise<Response 
   return null;
 }
 
+/** The sample night, with ids as the league has them: nobody is asked for the plays of a game without one. */
+const slate = () => moved({ ...HOME_DEMO_SLATE, games: HOME_DEMO_SLATE.games.map((g, i) => ({ ...g, game_id: `002260000${i}` })) }) as typeof HOME_DEMO_SLATE;
+
 /** One game of the night from the inside: Boston at Orlando, which is on. */
 function inside(id: string): Response {
-  const game = (moved(HOME_DEMO_SLATE) as typeof HOME_DEMO_SLATE).games.find((g) => g.game_id === id);
+  const game = slate().games.find((g) => g.game_id === id);
   if (!game) return json(null, 404, "NOT_FOUND", "No such game");
   const line = (player_id: number, player_name: string, team: string, fpts: number) => ({ player_id, player_name, team, fpts, pts: fpts - 6, reb: 2, ast: 1, stl: 0, blk: 0, tov: 1, min: 17, fgm: 5, fga: 9, fg3m: 1, fg3a: 3, ftm: 2, fta: 2 });
   return json({ game, away_periods: [19], home_periods: [22], lines: [line(1628401, "Derrick White", "BOS", 21), line(1630532, "Franz Wagner", "ORL", 18)] });
+}
+
+/** Its plays: each side has made one. */
+function plays(id: string): Response {
+  const made = (position: number, team: string, player_id: number, player: string, words: string, points: number, away_score: number, home_score: number): GamePlay => ({ play_id: position, position, period: 2, clock: `PT06M${40 - position * 10}.00S`, kind: `${points}pt`, team, player_id, player, words, note: null, made: true, points, away_score, home_score, players: [player_id], happened_at: null });
+  return json({ game_id: id, rev: 2, final: false, plays: [made(1, "BOS", 1628401, "D. White", "makes 25-ft three", 3, 38, 39), made(2, "ORL", 1630532, "F. Wagner", "makes dunk", 2, 38, 41)] } satisfies GamePlaysData);
 }
 
 /** What Account reads: the first two teams are set as the website's sample ones are, the last one's ESPN sign-in has ended. */
@@ -209,7 +219,11 @@ async function answer(req: Request): Promise<Response> {
   if (!at.startsWith("/v1/")) return new Response(`<!doctype html><meta name="viewport" content="width=device-width,viewport-fit=cover"><title>Site</title><body style="font:20px sans-serif;padding:40px 24px"><h1>The website's ${at}</h1><p id="theme"></p><script>theme.textContent=localStorage.getItem("cv.desk.theme")</script>`, { headers: { "content-type": "text/html" } });
 
   // ---- the API
-  if (at === "/v1/live/stream") return searchParams.get("topics")?.startsWith("league:") ? leagues() : stream(req);
+  if (at === "/v1/live/stream") {
+    const topics = searchParams.get("topics") ?? "";
+    // No play is made while a game is looked at
+    return topics.startsWith("plays:") ? new Response(new ReadableStream(), { headers: { "content-type": "text/event-stream", "access-control-allow-origin": "*" } }) : topics.startsWith("league:") ? leagues() : stream(req);
+  }
   if (at === "/v1/app/key" && req.method === "POST") {
     const { code, secret } = (await req.json()) as { code: string; secret: string };
     const challenge = codes.get(code);
@@ -223,7 +237,9 @@ async function answer(req: Request): Promise<Response> {
   if (/^\/v1\/(players|teams|rankings|ownership)\//.test(at)) return passOn(await fetch(`https://api.courtvision.dev${at}${search}`));
   const one = at.match(/^\/v1\/games\/[\d-]+\/([^/]+)$/);
   if (one) return inside(one[1]!);
-  if (/^\/v1\/games\/[\d-]+$/.test(at)) return json(at.endsWith(NIGHT) ? moved(HOME_DEMO_SLATE) : { ...HOME_DEMO_SLATE, games: [] });
+  const played = at.match(/^\/v1\/games\/[\d-]+\/([^/]+)\/plays$/);
+  if (played) return plays(played[1]!);
+  if (/^\/v1\/games\/[\d-]+$/.test(at)) return json(at.endsWith(NIGHT) ? slate() : { ...HOME_DEMO_SLATE, games: [] });
   if (at.startsWith("/v1/internal/")) {
     if (req.headers.get("authorization") !== `Bearer ${KEY}` || !signedIn) return json(null, 401, "APP_KEY_INVALID", "This phone is signed out. Sign in again.");
     if (at.endsWith("/app/me")) {
