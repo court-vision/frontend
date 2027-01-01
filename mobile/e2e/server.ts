@@ -1,6 +1,7 @@
 /**
  * What the app talks to in a test: the website's sign-in page and the API, on the website's own sample teams.
- * Only Week is not made up here: a week takes the engine, so the real API's sample week is passed on.
+ * What is not made up here is passed on from the real API: its sample week, which takes the engine, and what anybody can read of
+ * the NBA's players and teams.
  * It checks the sign-in as the real server does (the code is good once, and only with the secret the app
  * started from), and it says what was asked of it. bun e2e/server.ts <folder for the log>
  */
@@ -161,6 +162,14 @@ async function week(req: Request, ask: string, query: string): Promise<Response 
   return null;
 }
 
+/** One game of the night from the inside: Boston at Orlando, which is on. */
+function inside(id: string): Response {
+  const game = (moved(HOME_DEMO_SLATE) as typeof HOME_DEMO_SLATE).games.find((g) => g.game_id === id);
+  if (!game) return json(null, 404, "NOT_FOUND", "No such game");
+  const line = (player_id: number, player_name: string, team: string, fpts: number) => ({ player_id, player_name, team, fpts, pts: fpts - 6, reb: 2, ast: 1, stl: 0, blk: 0, tov: 1, min: 17, fgm: 5, fga: 9, fg3m: 1, fg3a: 3, ftm: 2, fta: 2 });
+  return json({ game, away_periods: [19], home_periods: [22], lines: [line(1628401, "Derrick White", "BOS", 21), line(1630532, "Franz Wagner", "ORL", 18)] });
+}
+
 /** What Account reads: the first two teams are set as the website's sample ones are, the last one's ESPN sign-in has ended. */
 const IDS = TEAMS.teams.map((t) => t.team_id);
 const DIME = IDS.map((team_id, i) => demoDimeTeam({ ...(demoDime()[i] ?? idleDemoDime(team_id)), team_id }, DEMO_PREFS, undefined));
@@ -199,7 +208,10 @@ async function answer(req: Request): Promise<Response> {
     return json({ key: KEY });
   }
   if (at.startsWith("/v1/week/sample")) return passOn(await sample(at.slice("/v1/week/sample".length) + search, req.method === "POST" ? ((await req.json()) as object) : undefined));
-  if (at.startsWith("/v1/games/")) return json(at.endsWith(NIGHT) ? moved(HOME_DEMO_SLATE) : { ...HOME_DEMO_SLATE, games: [] });
+  if (/^\/v1\/(players|teams|rankings|ownership)\//.test(at)) return passOn(await fetch(`https://api.courtvision.dev${at}${search}`));
+  const one = at.match(/^\/v1\/games\/[\d-]+\/([^/]+)$/);
+  if (one) return inside(one[1]!);
+  if (/^\/v1\/games\/[\d-]+$/.test(at)) return json(at.endsWith(NIGHT) ? moved(HOME_DEMO_SLATE) : { ...HOME_DEMO_SLATE, games: [] });
   if (at.startsWith("/v1/internal/")) {
     if (req.headers.get("authorization") !== `Bearer ${KEY}` || !signedIn) return json(null, 401, "APP_KEY_INVALID", "This phone is signed out. Sign in again.");
     if (at.endsWith("/app/me")) {

@@ -38,7 +38,18 @@ appId: dev.jlkendrick.vision
     direction: DOWN
 - tapOn: "Devin Booker, .*"
 - extendedWaitUntil:
-    visible: "The website's /scout"
+    visible: "Rank, .*"
+    timeout: 60000
+- assertVisible: "Devin Booker"
+- takeScreenshot: 8-player
+# Under him is the slate, where a game opens in its place
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Celtics 38, Magic 41, .*"
+    timeout: 60000
+- tapOn: "Celtics 38, Magic 41, .*"
+- extendedWaitUntil:
+    visible: "Derrick White, .*"
     timeout: 60000
 - takeScreenshot: 8-scout
 - tapOn: "Week"
