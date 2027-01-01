@@ -219,6 +219,7 @@ export function useAiCheckinsQuery(enabled: boolean) {
     enabled: enabled && isSignedIn === true,
     staleTime: 15_000,
     refetchInterval: (query) => (query.state.data?.checkins.some((c) => c.state === "running") ? 15_000 : 5 * 60_000),
+    refetchOnWindowFocus: true,
     retry: false,
     meta: { toast: false },
   });
@@ -260,9 +261,8 @@ export function useSetAiAutopilot() {
         d ? { ...d, teams: d.teams.map((t) => (t.team_id === team.team_id ? team : t)) } : d
       );
       // Below AI, the lineup, daily actions and late-scratch rows are written to the team's notification override.
-      if (writesOverride(change)) {
-        void queryClient.invalidateQueries({ queryKey: notificationKeys.all });
-      }
+      // The save is over once they are read again, so nothing shows the levels of one beside the alerts of the other.
+      if (writesOverride(change)) await queryClient.invalidateQueries({ queryKey: notificationKeys.all });
       if (change.autopilot) void queryClient.invalidateQueries({ queryKey: aiKeys.checkins(userId) });
     },
   });

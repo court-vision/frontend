@@ -6,7 +6,7 @@ import { ThisDevice } from "./ThisDevice";
 import s from "./account.module.css";
 
 /**
- * Notifications: push alerts on this device, then the table of every kind of alert Court Vision
+ * Notifications: push alerts on this device, then the table of every alert Court Vision
  * sends, each Off, Email, Push or Both, set once for the account; any team can take its own.
  */
 export function NotificationsSheet({ model }: { model: AccountModel }) {
@@ -16,7 +16,7 @@ export function NotificationsSheet({ model }: { model: AccountModel }) {
         <div className={s.headBody}>
           <span className={s.headTitle}>Notifications</span>
           <span className={s.headSub}>
-            Every kind of alert Court Vision sends, and how each one reaches you: by email, as a push notification on the devices where you turn push on, both, or not at all. Off only stops the message; what it reports on still happens. Set it once for the account; any team can have its own. Which automations run is in AI and automation.
+            Every alert Court Vision sends, and how each one reaches you: by email, as a push notification on the devices where you turn push on, both, or not at all. Off only stops the message; what runs by itself still runs. Set it once for the account; any team can have its own. Which automations run is in AI and automation.
           </span>
         </div>
       </header>

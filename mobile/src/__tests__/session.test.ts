@@ -112,6 +112,20 @@ describe("signing in", () => {
     expect(auth.currentKey()).toBeNull();
   });
 
+  test("what was still on its way for one person never goes with the key of another", async () => {
+    await signIn();
+    const theirs = auth.keyOf("11");
+    expect(await theirs()).toBe("cva_1");
+    auth.setSession({ key: null, userId: null });
+    expect(await theirs()).toBeNull();
+    person = 12;
+    await signIn();
+    expect([auth.currentKey(), await theirs(), await auth.keyOf("12")()]).toEqual(["cva_2", null, "cva_2"]);
+    person = 11;
+    await signIn();
+    expect(await theirs()).toBe("cva_3");
+  });
+
   test("a code that isn't this phone's is refused", async () => {
     sheet = async (_, back) => {
       codes.set("cvc_2", { challenge: "somebody-else", link: true });
@@ -265,6 +279,19 @@ describe("signing out", () => {
     client.setQueryData(["teams"], ["mine"]);
     expect(await signOut(client)).toBe(true);
     expect([keys.size, keychain.size, auth.currentKey(), client.getQueryData(["teams"])]).toEqual([0, 0, null, undefined]);
+  });
+
+  test("what a late answer still wrote is gone before the next person is in", async () => {
+    const client = new QueryClient();
+    await signIn(client);
+    await signOut(client);
+    client.setQueryData(["settings"], "the one before's");
+    let then: string | null | undefined;
+    client.getQueryCache().subscribe(({ type }) => {
+      if (type === "removed") then = auth.currentKey();
+    });
+    await signIn(client);
+    expect([client.getQueryData(["settings"]), then, auth.currentKey()]).toEqual([undefined, null, "cva_2"]);
   });
 
   test("works without the server, and says that it couldn't be told", async () => {

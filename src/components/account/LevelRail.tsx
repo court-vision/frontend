@@ -2,12 +2,12 @@
 
 import { toast } from "sonner";
 import { SegRail } from "@/components/desk/SegRail";
-import { LEVEL_HELP, LEVEL_LABEL } from "@cv/core/lib/ai-autonomy";
+import { LEVEL_HELP, LEVEL_LABEL, runLevel, runOptions, type RunLevel } from "@cv/core/lib/ai-autonomy";
 import type { AiLevel, AiLevelOption } from "@cv/core/types/ai";
 import dk from "@/components/desk/desk.module.css";
 
 /**
- * An automation's levels as a segmented rail: Off, Notify, Act (and AI on an
+ * An automation's levels as a segmented rail: Off and Act (and AI on an
  * account with CV AI). A level the row can't do stays in the rail, dimmed, and says why
  * when it is hovered or tapped; the level in force is the checked one.
  */
@@ -20,17 +20,19 @@ export function LevelRail({
   onPick,
 }: {
   label: string;
+  /** The row's levels and the one in force, as the server has them. */
   options: AiLevelOption[];
   value: AiLevel;
   /** A segment's own words (the Check-ins row's Pause and Resume). */
-  labels?: Partial<Record<AiLevel, string>>;
+  labels?: Partial<Record<RunLevel, string>>;
   disabled?: boolean;
-  onPick: (level: AiLevel) => void;
+  onPick: (level: RunLevel) => void;
 }) {
+  const at = runLevel(value);
   return (
-    <SegRail label={label} active={value}>
-      {options.map((o) => {
-        const on = o.level === value;
+    <SegRail label={label} active={at}>
+      {runOptions(options).map((o) => {
+        const on = o.level === at;
         // The level in force stays readable even if the row could no longer pick it
         const unavailable = !o.available && !on;
         return (

@@ -39,7 +39,7 @@ interface TeamSheetProps {
    * The settings in force on this team, whether it holds its own notifications, its automations in a
    * line and whether autopilot runs it; null while they load.
    */
-  settings: { prefs: NotificationPreference; notifyCustom: boolean; alerts: string; automation: string; autopilot: boolean } | null;
+  settings: { prefs: NotificationPreference; ownAlerts: boolean; alerts: string; automation: string; autopilot: boolean } | null;
   onOpen: (focus: AccountFocus) => void;
   onRemoved: () => void;
 }
@@ -274,7 +274,7 @@ export function TeamSheet({ model, team, settings, onOpen, onRemoved }: TeamShee
         </Block>
       ) : (
         <>
-          <Block title="Notifications" note={settings ? (settings.notifyCustom ? "custom for this team" : "the account's settings") : undefined}>
+          <Block title="Notifications" note={settings ? (settings.ownAlerts ? "custom for this team" : "the account's settings") : undefined}>
             <div className={s.row2}>
               <span className={s.prose}>
                 {settings == null
