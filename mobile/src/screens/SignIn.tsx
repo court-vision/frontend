@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Image, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { userMessage } from "@cv/core/lib/api-error";
@@ -13,6 +14,7 @@ const mark = require("../../assets/mark.png") as number;
 export function SignInScreen() {
   const { c } = useTheme();
   const inset = useSafeAreaInsets();
+  const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const ended = useKeyEnded((s) => s.ended);
   const [failed, setFailed] = useState<string | null>(null);
@@ -20,7 +22,7 @@ export function SignInScreen() {
     setBusy(true);
     setFailed(null);
     try {
-      await signIn();
+      await signIn(queryClient);
     } catch (error) {
       setFailed(userMessage(error, "That didn't go through. Try again."));
     }
