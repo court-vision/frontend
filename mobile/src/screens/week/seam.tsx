@@ -35,11 +35,11 @@ export interface Seam {
   lain: { get: () => Side; watch: (tell: () => void) => () => void };
 }
 
-export function useSeam(width: number): Seam {
-  const at = useSharedValue(0);
-  const rest = useSharedValue<Side>(0);
+export function useSeam(width: number, from: Side = 0): Seam {
+  const at = useSharedValue<number>(from);
+  const rest = useSharedValue<Side>(from);
   const [kept] = useState(() => {
-    let [on, lies]: [Side, Side] = [0, 0];
+    let [on, lies]: [Side, Side] = [from, from];
     const watchers = new Set<() => void>();
     return {
       now: () => on,
@@ -85,8 +85,11 @@ export const edgeAt = (at: number, width: number, peek: number) => {
   return from + (to - from) * (at <= 1 ? at : at - 1);
 };
 
-/** A finger that takes the edge between the two along, to the next view either way. */
-export function useSeamPull({ at, rest, width, leave, land }: Seam, enabled: boolean, start = 14) {
+/**
+ * A finger that takes the edge between the two along, to the next view either way. `last` is the last view there is, and
+ * `step` how far the finger goes from one to the next: to the left, where that is less than nothing.
+ */
+export function useSeamPull({ at, rest, width, leave, land }: Seam, enabled: boolean, start = 14, last: Side = 2, step = -width / 2) {
   const from = useSharedValue(0);
   return usePanGesture({
     enabled,
@@ -96,14 +99,14 @@ export function useSeamPull({ at, rest, width, leave, land }: Seam, enabled: boo
       from.value = Math.round(at.value);
     },
     onUpdate: (e) => {
-      // From one view to the next the edge goes half the screen, and the finger with it
-      at.value = Math.min(2, from.value + 1, Math.max(0, from.value - 1, from.value - e.translationX / (width / 2)));
+      // From one view of the week to the next the edge goes half the screen, and the finger with it
+      at.value = Math.min(last, from.value + 1, Math.max(0, from.value - 1, from.value + e.translationX / step));
     },
     onDeactivate: (e) => {
       const by = at.value - from.value;
-      const on = Math.abs(e.velocityX) > FLICK ? -Math.sign(e.velocityX) : Math.abs(by) > FAR ? Math.sign(by) : 0;
+      const on = Math.abs(e.velocityX) > FLICK ? Math.sign(e.velocityX) * Math.sign(step) : Math.abs(by) > FAR ? Math.sign(by) : 0;
       // Taken from the finger (the other team is gone from the week), it goes where it was last sent
-      const to = e.canceled ? rest.value : (Math.min(2, Math.max(0, from.value + (on * by >= 0 ? on : 0))) as Side);
+      const to = e.canceled ? rest.value : (Math.min(last, Math.max(0, from.value + (on * by >= 0 ? on : 0))) as Side);
       rest.value = to;
       at.value = withSpring(to, SETTLE, (done) => {
         if (done) scheduleOnRN(land, to);

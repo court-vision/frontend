@@ -6,6 +6,7 @@ export default function HomeStack() {
     <Stack screenOptions={useStackLook()}>
       <Stack.Screen name="index" options={{ headerShown: false, title: "Home" }} />
       <Stack.Screen name="[team]" options={{ title: "" }} />
+      <Stack.Screen name="draft" options={{ headerShown: false }} />
     </Stack>
   );
 }

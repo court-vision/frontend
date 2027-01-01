@@ -46,3 +46,36 @@ export const KIND_LABEL = { live: "ESPN draft", mock: "Mock", manual: "Manual", 
 export function pickSource(room: Pick<DraftSession, "kind" | "league_pending">): string {
   return room.league_pending ? "ESPN draft · league on connect" : KIND_LABEL[room.kind];
 }
+
+/** What a room is called: its own name, or what it is. */
+export function roomTitle(session: Pick<DraftSession, "id" | "name" | "kind">): string {
+  if (session.name) return session.name;
+  if (session.kind === "mock") return "Mock draft";
+  if (session.kind === "live") return "Live draft";
+  if (session.kind === "import") return "Imported draft";
+  return `Draft #${session.id}`;
+}
+
+export function roomFacts(session: DraftSession): string {
+  const parts = [
+    pickSource(session),
+    session.league_size ? `${session.league_size} teams` : null,
+    session.scoring_format === "categories" ? "9-cat" : session.scoring_format === "points" ? "points" : null,
+    session.draft_type,
+  ];
+  return parts.filter(Boolean).join(" · ");
+}
+
+/** Drafts under way first, then the last one touched. */
+export const roomsInOrder = (rooms: readonly DraftSession[]): DraftSession[] =>
+  [...rooms].sort((a, b) => {
+    if (a.status !== b.status) return a.status === "active" ? -1 : b.status === "active" ? 1 : 0;
+    return apiTime(b.updated_at ?? b.created_at) - apiTime(a.updated_at ?? a.created_at);
+  });
+
+/** An ESPN draft counts as going on for so long after its last pick: some are left standing halfway. */
+const QUIET = 20 * 60_000;
+
+/** ESPN is drafting right now in one of these rooms: a mock waits for its owner, a draft doesn't. */
+export const draftingNow = (rooms: readonly DraftSession[], now: number): boolean =>
+  rooms.some((r) => r.kind === "live" && r.status === "active" && r.pick_count > 0 && now - apiTime(r.updated_at ?? r.created_at) < QUIET);

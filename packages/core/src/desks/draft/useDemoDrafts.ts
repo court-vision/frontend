@@ -12,6 +12,7 @@ import {
   type DemoFormat,
   type DemoRoom,
 } from "@cv/core/lib/draft-demo";
+import { tabStorage } from "@cv/core/platform/tab-storage";
 
 // ---------------------------------------------------------------------------
 // The pool: a real board snapshot, loaded only when a demo needs it
@@ -49,7 +50,7 @@ export function useDemoFixtures(): Record<DemoFormat, DemoFixture | null> {
 }
 
 // ---------------------------------------------------------------------------
-// The rooms: kept for the browser session
+// The rooms: kept while the tab is open
 // ---------------------------------------------------------------------------
 
 interface DemoDraftState {
@@ -102,7 +103,7 @@ export const useDemoDrafts = create<DemoDraftState>()(
     }),
     {
       name: "cv.draft.demo",
-      storage: createJSONStorage(() => sessionStorage),
+      storage: createJSONStorage(tabStorage),
       partialize: (s) => ({ rooms: s.rooms, seeded: s.seeded, nextId: s.nextId }),
       // Read after mount: the server renders no rooms, and so must the first client render.
       skipHydration: true,

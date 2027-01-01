@@ -154,6 +154,43 @@ appId: dev.jlkendrick.vision
     visible: "Appearance, .*"
     timeout: 30000
 - tapOn: "Done"
+# A draft held on ESPN, whose seat Dime takes, and a mock drafted from the phone
+- scrollUntilVisible:
+    element:
+      id: "to-draft"
+    direction: DOWN
+- swipe:
+    direction: UP
+- waitForAnimationToEnd
+- tapOn:
+    id: "to-draft"
+- extendedWaitUntil:
+    visible: "Open"
+    timeout: 60000
+- tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Give Dime the seat"
+    timeout: 60000
+- tapOn: "Give Dime the seat"
+- extendedWaitUntil:
+    visible: "Take it back"
+    timeout: 60000
+- takeScreenshot: 15d-espn-draft
+- tapOn: "Back"
+- tapOn: "New draft"
+- extendedWaitUntil:
+    visible: "Tap your seat first"
+    timeout: 30000
+- tapOn: "Seat 1"
+- tapOn: "Start drafting"
+- extendedWaitUntil:
+    visible: "Draft N. Joki.*"
+    timeout: 60000
+- tapOn: "Draft N. Joki.*"
+- extendedWaitUntil:
+    visible: "Your roster, 1 of 13 drafted"
+    timeout: 60000
+- takeScreenshot: 15e-mock
 - launchApp:
     stopApp: true
 - extendedWaitUntil:

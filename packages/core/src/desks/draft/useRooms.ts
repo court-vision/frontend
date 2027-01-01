@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { useAuth } from "@clerk/nextjs";
-import { toast } from "sonner";
+import { useAuth } from "@cv/core/platform/auth";
+import { toast } from "@cv/core/platform/toast";
 import { userMessage } from "@cv/core/lib/api-error";
 import { importFailure } from "@cv/core/lib/draft-import";
 import {
@@ -14,9 +14,9 @@ import {
   demoSession,
   demoSlug,
   demoUndo,
+  demoUndoFrom,
   type DemoRoom,
 } from "@cv/core/lib/draft-demo";
-import { useEspnDraftSync } from "@cv/core/hooks/useEspnDraftSync";
 import {
   useCreateDraftSessionMutation,
   useDeleteDraftSessionMutation,
@@ -37,7 +37,7 @@ import { notYet, sportOf } from "@cv/core/lib/sports";
 import { useQueryClient } from "@tanstack/react-query";
 import { draftKeys } from "@cv/core/hooks/useDrafts";
 import type { DraftSession, DraftSessionUpdate } from "@cv/core/types/draft";
-import { useDemoDrafts, useDemoFixtures, useDemoReady } from "./useDemoDrafts";
+import { useDemoDrafts, useDemoFixtures, useDemoReady } from "@cv/core/desks/draft/useDemoDrafts";
 import type { LobbyModel, RecapModel, RoomModel, TeamChoice } from "@cv/core/desks/draft/model";
 import { DRAFT_DESK } from "@cv/core/desks/desk/routes";
 
@@ -52,7 +52,8 @@ const demoHrefs = (id: number) => ({
 // Live
 // ---------------------------------------------------------------------------
 
-export function useLiveRoom(sessionId: number): RoomModel {
+/** The account's own room, read and written through the API. */
+export function useRoom(sessionId: number): RoomModel {
   const { isSignedIn, isLoaded } = useAuth();
   const session = useDraftSessionQuery(sessionId);
   const board = useDraftBoardQuery(sessionId);
@@ -61,20 +62,7 @@ export function useLiveRoom(sessionId: number): RoomModel {
   const updateSession = useUpdateDraftSessionMutation(sessionId);
   const advanceMock = useMockAdvanceMutation(sessionId);
 
-  // A room follows exactly one ESPN draft: a live room is linked at creation,
-  // a mock room links to the first ESPN room the user accepts, a league-pending
-  // live room links to the first one it sees (RoomView links it unasked), a
-  // manual room follows none.
   const s = session.data;
-  const sync = useEspnDraftSync({
-    sessionId,
-    session: s,
-    board: board.data,
-    expectedLeagueId: s?.espn_league_id ?? null,
-    bindable: s != null && s.espn_league_id == null && (s.kind === "mock" || s.league_pending),
-    enabled: Boolean(s && s.status === "active" && s.kind !== "manual"),
-  });
-
   let status: RoomModel["status"] = "ready";
   let message: string | null = null;
   if (!isLoaded) status = "loading";
@@ -97,15 +85,14 @@ export function useLiveRoom(sessionId: number): RoomModel {
     boardError: board.error ? userMessage(board.error, "The board could not be loaded.") : null,
     pick: addPick.mutateAsync,
     picking: addPick.isPending,
-    undo: async (overall) => {
-      await undoPick.mutateAsync(overall);
+    undo: async (overall, andLater) => {
+      await undoPick.mutateAsync({ overall, andLater });
     },
     undoing: undoPick.isPending,
     advance: advanceMock.mutateAsync,
     advancing: advanceMock.isPending,
     update: updateSession.mutateAsync,
     updating: updateSession.isPending,
-    sync,
     refetch: () => {
       void refetchSession();
       void refetchBoard();
@@ -114,7 +101,7 @@ export function useLiveRoom(sessionId: number): RoomModel {
   };
 }
 
-export function useLiveRecap(sessionId: number): RecapModel {
+export function useRecap(sessionId: number): RecapModel {
   const { isSignedIn, isLoaded } = useAuth();
   const session = useDraftSessionQuery(sessionId);
   const recap = useDraftRecapQuery(sessionId);
@@ -158,7 +145,7 @@ function teamChoices(teams: ReturnType<typeof useSelectedTeam>["teams"]): Pick<L
   return { teams: choices, leftOut: without ? notYet("The Draft desk", without) : null };
 }
 
-export function useLiveLobby(selectedId: number | null, select: (id: number | null) => void): LobbyModel {
+export function useLobby(selectedId: number | null, select: (id: number | null) => void): LobbyModel {
   const { isSignedIn, isLoaded, getToken } = useAuth();
   const queryClient = useQueryClient();
   const list = useDraftSessionsQuery();
@@ -294,9 +281,9 @@ export function useDemoRoom(id: number): RoomModel {
       }
     },
     picking: false,
-    undo: async (overall) => {
+    undo: async (overall, andLater) => {
       try {
-        put(demoUndo(current(), overall));
+        put((andLater ? demoUndoFrom : demoUndo)(current(), overall));
       } catch (err) {
         refuse(err);
       }
@@ -328,7 +315,6 @@ export function useDemoRoom(id: number): RoomModel {
       return demoSession(next, fixtures[r.format]!);
     },
     updating: false,
-    sync: null,
     refetch: () => undefined,
     hrefs: demoHrefs(id),
   };

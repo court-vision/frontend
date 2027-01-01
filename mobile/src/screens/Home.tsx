@@ -3,8 +3,10 @@ import { Image, Pressable, RefreshControl, ScrollView, View, useWindowDimensions
 import { router, type Href } from "expo-router";
 import { ACCOUNT, HOME_DESK } from "@cv/core/desks/desk/routes";
 import { SportProvider, useGameTime } from "@cv/core/desks/desk/useSport";
+import { draftingNow } from "@cv/core/desks/draft/format";
 import { bandOf, countsOf, needsOf, noBandSay } from "@cv/core/desks/home/bands";
 import { hasSlate, type HomeModel } from "@cv/core/desks/home/model";
+import { useDraftSessionsQuery } from "@cv/core/hooks/useDrafts";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
 import { userMessage } from "@cv/core/lib/api-error";
 import type { MoveGame } from "@cv/core/lib/home-moves";
@@ -25,6 +27,7 @@ const mark = require("../../assets/mark.png") as number;
 
 const DATE = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
+const DRAFTS = `${HOME_DESK}/draft` as Href;
 export const teamHref = (teamId: number) => `${HOME_DESK}/${teamId}` as Href;
 
 /** While old numbers are read again, how old they are: the app was away for a while. As the website's Home says it. */
@@ -78,7 +81,29 @@ export function HomeScreen({ model }: { model: HomeModel }) {
       ) : (
         <Teams model={model} data={data} tz={tz} />
       )}
+      {data ? <ToDraft now={now} /> : null}
     </ScrollView>
+  );
+}
+
+/** The way to the drafts, which need no team: a mock is there for anybody. It says when ESPN is drafting right now. */
+function ToDraft({ now }: { now: number }) {
+  const { page } = useGrounds();
+  const rooms = useDraftSessionsQuery().data;
+  const live = rooms != null && draftingNow(rooms, now);
+  return (
+    <Pressable
+      testID="to-draft"
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={live ? "Draft, live now" : "Draft"}
+      onPress={() => router.push(DRAFTS)}
+      style={({ pressed }) => ({ minHeight: 50, flexDirection: "row", alignItems: "center", gap: 10, marginTop: 16, paddingHorizontal: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: page.line, opacity: pressed ? 0.6 : 1 })}
+    >
+      <T size={15} face="semi" lines={1} grows={1.15} style={{ flex: 1 }}>Draft</T>
+      {live ? <T size={13} face="medium" ink="up" lines={1} grows={1.15}>Live now</T> : null}
+      <Icon name="chevron.right" size={13} color={page.ink2} />
+    </Pressable>
   );
 }
 
