@@ -52,18 +52,23 @@ export function useEspnAccountTeamsQuery(connectionId: number | null) {
 
 /**
  * Connect an ESPN account, or refresh the cookies of one already connected.
- * ESPN's refusal is shown in the form, so it is not also toasted.
+ * ESPN's refusal is shown in the form, so it is not also toasted; with `silent`, neither is what it found.
  */
-export function useConnectEspnMutation() {
+export function useConnectEspnMutation(opts: { silent?: boolean } = {}) {
   const queryClient = useQueryClient();
   const { getToken } = useAuth();
 
   return useMutation({
     mutationFn: (body: EspnConnectRequest) => connectEspn.whole({ getToken, body }),
     meta: { toast: false },
+    // It holds the sign-in, so it is gone from memory a second after the screen that asked. Not 0: left while it waits for
+    // its answer, a mutation sets that timer over and over
+    gcTime: 1000,
     onSuccess: (response) => {
       // Saved but unconfirmed (only public leagues to check against) is not a success to celebrate
-      if (response.data?.status === "ok") toast.success(response.message);
+      if (opts.silent) {
+        // The caller says what happened.
+      } else if (response.data?.status === "ok") toast.success(response.message);
       else toast.info(response.message);
       queryClient.invalidateQueries({ queryKey: connectionKeys.all });
       // Every team on the account reads ESPN with the new cookies

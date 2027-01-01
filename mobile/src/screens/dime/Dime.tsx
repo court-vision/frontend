@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, Linking, Pressable, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ACCOUNT_DESK } from "@cv/core/desks/desk/routes";
 import { SPANS, type Span } from "@cv/core/desks/dime/went";
 import { aiMessage, useAiUsageQuery, useCreateAiNote } from "@cv/core/hooks/useAi";
 import { checkinBanner } from "@cv/core/lib/ai-autonomy";
@@ -12,7 +11,7 @@ import { DEMO_REFUSAL } from "@cv/core/lib/demo-auth";
 import { NOTE_MAX } from "@cv/core/lib/dime";
 import { toast } from "@cv/core/platform/toast";
 import { setDemo } from "~/demo";
-import { openOnSite } from "~/site";
+import { toAdd } from "~/screens/account/add/go";
 import { Icon, T } from "~/ui/bits";
 import { Choose } from "~/ui/choose";
 import { Note, Say } from "~/ui/page";
@@ -136,7 +135,7 @@ function NoTeam({ top }: { top: number }) {
   const { c } = useTheme();
   return (
     <View style={{ flex: 1, justifyContent: "center", paddingTop: top, backgroundColor: c.bg }}>
-      <Say title="No teams yet" say="Add an ESPN or Yahoo team on the website, and Dime can tell you about it." door="Add a team" onPress={() => openOnSite(`${ACCOUNT_DESK}?add`)} />
+      <Say title="No teams yet" say="Add your ESPN team, and Dime can tell you about it." door="Add a team" onPress={toAdd} />
     </View>
   );
 }

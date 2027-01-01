@@ -14,7 +14,7 @@ import { localClock, localClockBack, localDate } from "@cv/core/lib/local-time";
 import { toast } from "@cv/core/platform/toast";
 import type { TeamOverview, TeamsOverviewData } from "@cv/core/types/team-overview";
 import { setDemo } from "~/demo";
-import { openOnSite } from "~/site";
+import { toAdd, toEspn } from "~/screens/account/add/go";
 import { toWeek } from "~/to-week";
 import { Btn, Icon, T } from "~/ui/bits";
 import { Note, Say } from "~/ui/page";
@@ -77,7 +77,7 @@ export function HomeScreen({ model }: { model: HomeModel }) {
       ) : !data ? (
         <Waiting />
       ) : !teams!.length ? (
-        <Say title="No teams yet" say="Add an ESPN or Yahoo team on the website and it shows here, with every other team you add after it." door="Add a team" onPress={() => openOnSite(`${ACCOUNT.href}?add`)} />
+        <Say title="No teams yet" say="Add your ESPN team and it shows here, with every other team you add after it." door="Add a team" onPress={toAdd} />
       ) : (
         <Teams model={model} data={data} tz={tz} />
       )}
@@ -211,7 +211,7 @@ function NoBand({ team, onPress, onHold }: { team: TeamOverview; onPress: () => 
         <T size={13} ink={team.state === "cant_read" ? "text" : "text2"} grows={1.15}>{say}</T>
         {detail ? <T size={12} ink="text2" grows={1.15}>{detail}</T> : null}
       </Pressable>
-      {signIn ? <Btn onPress={() => openOnSite(`${ACCOUNT.href}?t=${team.team_id}`)}>Sign in</Btn> : null}
+      {signIn ? <Btn onPress={() => toEspn(team.team_id)}>Sign in</Btn> : null}
     </View>
   );
 }

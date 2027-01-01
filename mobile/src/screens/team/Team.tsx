@@ -3,7 +3,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, View, useWindowDimension
 import { router, type Href } from "expo-router";
 import { GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ACCOUNT, WEEK_DESK } from "@cv/core/desks/desk/routes";
+import { WEEK_DESK } from "@cv/core/desks/desk/routes";
 import type { PartnerPickState, TeamModel } from "@cv/core/desks/team/model";
 import { besides, change, foundGains, foundIn, foundOver, gainUnit, pickupsOf, seasonOf, shortSay, testedGains, toggled, tradesWith, triedOf, weeksOf, whole, windowsOf, type SeasonTeam, type Tried } from "@cv/core/desks/team/season";
 import { useDebouncedValue } from "@cv/core/hooks/useDebouncedValue";
@@ -14,7 +14,7 @@ import { noTradesText, windowDef } from "@cv/core/lib/team-desk";
 import { toast } from "@cv/core/platform/toast";
 import type { ValueWindowKey } from "@cv/core/types/team-desk";
 import { openPlayer } from "~/player";
-import { openOnSite } from "~/site";
+import { toAdd } from "~/screens/account/add/go";
 import { toPickup } from "~/to-week";
 import { Choose } from "~/ui/choose";
 import { Quiet, Say } from "~/ui/page";
@@ -133,7 +133,7 @@ export function TeamScreen({ model, window, onWindow, onPick }: TeamScreenProps)
           {head}
           {band}
           {status === "no-team" ? (
-            <Say title="No teams yet" say="Add an ESPN team on the website and its season shows here." door="Add a team" onPress={() => openOnSite(`${ACCOUNT.href}?add`)} />
+            <Say title="No teams yet" say="Add your ESPN team and its season shows here." door="Add a team" onPress={toAdd} />
           ) : status === "error" ? (
             <Say title="Your teams could not be read" say={model.message} door="Try again" onPress={() => void again()} busy={pulled} />
           ) : model.unsupported ? (

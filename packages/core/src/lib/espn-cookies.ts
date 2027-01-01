@@ -27,11 +27,22 @@ export function parseCookieString(input: string): EspnCookies | null {
   return { s2, swid: decodeSwid(swid) };
 }
 
-/** A SWID with its percent-encoding undone (`%7B…%7D` → `{…}`); kept as is when malformed. */
+/** A cookie with its percent-encoding undone (`%7B…%7D` → `{…}`); kept as is when malformed. */
 export function decodeSwid(value: string): string {
   try {
     return decodeURIComponent(value);
   } catch {
     return value;
   }
+}
+
+/**
+ * The pair out of ESPN's own page (`document.cookie`), once somebody is signed in on it: what the bookmarklet offers. Before
+ * that there is no espn_s2, and the SWID is a visitor's, without the braces by which ESPN's own sign-in tells the two apart.
+ */
+export function signedInCookies(cookie: string): EspnCookies | null {
+  const s2 = /(?:^|;\s*)espn_s2=([^;]+)/.exec(cookie)?.[1];
+  const swid = /(?:^|;\s*)SWID=((?:\{|%7B)[^;]+)/i.exec(cookie)?.[1];
+  const pair = s2 && swid ? { s2: decodeSwid(s2.trim()), swid: decodeSwid(swid.trim()) } : null;
+  return pair && /^\{[^{}]+\}$/.test(pair.swid) ? pair : null;
 }
