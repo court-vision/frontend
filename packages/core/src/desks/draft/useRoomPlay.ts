@@ -11,7 +11,7 @@ import { followsEspnDraft, undoBlocker } from "@cv/core/lib/draft-undo";
 import { toast } from "@cv/core/platform/toast";
 import type { DraftBoardResult, DraftBoardRow, DraftSession } from "@cv/core/types/draft";
 import type { RoomModel } from "./model";
-import { isMyTurn, lastMade, othersNext, pickToMake, topCall, undrafted } from "./tables";
+import { inOrder, isMyTurn, lastMade, othersNext, pickToMake, topCall, undrafted } from "./tables";
 import { sessionAt } from "./wall";
 
 /** The other seats' picks come in this far apart, and all of them within the second. */
@@ -66,8 +66,9 @@ export interface RoomPlay {
  * the other on the screen though the server makes them in one go. Your clock is the phone's own, and when it runs out the
  * board's first player is drafted. A room that follows ESPN is only read.
  */
-export function useRoomPlay(model: RoomModel, session: DraftSession, { seen, seconds, mayMove }: PlayAsk): RoomPlay {
+export function useRoomPlay(model: RoomModel, whole: DraftSession, { seen, seconds, mayMove }: PlayAsk): RoomPlay {
   const { board } = model;
+  const session = useMemo(() => inOrder(whole), [whole]);
   const follows = followsEspnDraft(session) || session.kind === "live";
 
   // ---- Dime in your seat ----
@@ -105,7 +106,7 @@ export function useRoomPlay(model: RoomModel, session: DraftSession, { seen, sec
   const unread = model.status === "error";
   const shown = useMemo(
     // Until the server has a pick of yours, its session still says that you are up
-    () => (show ? sessionAt(session, show.upTo) : known ? session : sessionAt(session, session.next_overall_pick - 1)),
+    () => (show ? sessionAt(session, show.upTo) : known ? session : sessionAt(session, lastMade(session.picks))),
     [show, known, session]
   );
   const plays = mayMove && !follows && !inMock && mockMyTurnBlocker(session) === null;
@@ -190,6 +191,7 @@ export function useRoomPlay(model: RoomModel, session: DraftSession, { seen, sec
       return false;
     }
     const number = pickToMake(shown);
+    const last = lastMade(shown.picks);
     busy.current = true;
     try {
       await model.pick({ player_id: row.player_id, espn_player_id: row.espn_id, player_name: row.name, by_me: mine, source: "manual", overall_pick: number, bid: null });
@@ -199,7 +201,7 @@ export function useRoomPlay(model: RoomModel, session: DraftSession, { seen, sec
       return false;
     }
     busy.current = false;
-    if (plays && number < (session.total_picks ?? 0)) start(number + 1);
+    if (plays && number > last && number < (session.total_picks ?? 0)) start(number + 1);
     return true;
   });
 
