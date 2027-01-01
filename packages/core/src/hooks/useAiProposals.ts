@@ -99,8 +99,11 @@ export interface ChipTray {
  * each player from the slot ESPN has him in by then) — with `proposal_id` on the
  * request, so the server marks the chip sent. A refusal stays on the chip's
  * column for a retry; a stale board is read again.
+ *
+ * What is staged belongs to the conversation, or to what `owner` says: the app
+ * has one tray for a team, which stays from chat to chat.
  */
-export function useChipTray(conversationId: number | null): ChipTray {
+export function useChipTray(conversationId: number | null, owner: number | null = conversationId): ChipTray {
   const { getToken, userId } = useDeskAuth();
   const queryClient = useQueryClient();
   const [staged, setStaged] = useState<StagedChip[]>([]);
@@ -116,11 +119,11 @@ export function useChipTray(conversationId: number | null): ChipTray {
     return () => window.clearInterval(id);
   }, [staged.length]);
 
-  // Another conversation: its own tray (the server's copy of the chips says what became of them)
+  // Another owner: its own tray (the server's copy of the chips says what became of them)
   useEffect(() => {
     setStaged([]);
     setPatches(new Map());
-  }, [conversationId]);
+  }, [owner]);
 
   const teamId = staged[0]?.chip.team_id ?? null;
   const board = useTeamLineupQuery(teamId, teamId != null ? "espn" : null);

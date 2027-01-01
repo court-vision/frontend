@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { Stack, useLocalSearchParams } from "expo-router";
-import { AI_DESK, deskHref } from "@cv/core/desks/desk/routes";
+import { Stack, router, useLocalSearchParams, type Href } from "expo-router";
+import { AI_DESK } from "@cv/core/desks/desk/routes";
 import { SportProvider, useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import { hasSlate, type ActivityRead, type DuelRead, type HomeModel } from "@cv/core/desks/home/model";
 import { benchSay, cellValue, itemWhen, levelsOf, matchupLine, scoreParts } from "@cv/core/desks/home/say";
@@ -57,8 +57,6 @@ function TeamPage({ team, model }: { team: TeamOverview; model: HomeModel }) {
   const last = model.lasts.get(team.team_id);
   const lockAt = team.tonight?.next_lock_at ? Date.parse(team.tonight.next_lock_at) : null;
   const levels = !model.guest && does.automation && team.automation ? levelsOf(team.automation) : [];
-  /** The website's desks open on sample teams too while looking around. */
-  const onSite = (href: string) => openOnSite(deskHref(href, model.demo));
   return (
     <>
       <Score team={team} />
@@ -85,7 +83,7 @@ function TeamPage({ team, model }: { team: TeamOverview; model: HomeModel }) {
 
       {last ? (
         <Section title="Dime" aside={`checked in ${localWeekdayTime(Date.parse(last.at), { tz })}`}>
-          <CheckIn last={last} date={team.nba_date} tz={tz} onOpen={() => (model.demo ? onSite(AI_DESK) : openOnSite(`${AI_DESK}?c=${last.conversationId}`))} />
+          <CheckIn last={last} date={team.nba_date} tz={tz} onOpen={() => router.navigate((model.demo ? AI_DESK : `${AI_DESK}?c=${last.conversationId}`) as Href)} />
         </Section>
       ) : null}
 

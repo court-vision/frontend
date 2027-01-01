@@ -2,6 +2,7 @@
 
 import { memo, useState } from "react";
 import { MessageSquarePlus, ThumbsDown, ThumbsUp } from "lucide-react";
+import { OUTCOME_COPY, UNFINISHED } from "@cv/core/desks/dime/say";
 import { prose } from "@cv/core/lib/ai-prose";
 import { localizeProseClocks } from "@cv/core/lib/local-time";
 import { getTodayDate } from "@cv/core/lib/nba-date";
@@ -14,14 +15,6 @@ import { ChartBlock, PlaceBlock, TableBlock } from "./Blocks";
 import { DecisionBlock } from "./Checkins";
 import { ProposalChip, type ChipActions } from "./Chips";
 import s from "./ai.module.css";
-
-/** What a failed turn's code means to the user, where the server's own message isn't enough. */
-const OUTCOME_COPY: Record<string, string> = {
-  AI_TIMEOUT: "Dime took too long and stopped. Try a narrower question.",
-  AI_DECLINED: "Dime couldn't help with that one.",
-  AI_INCOMPLETE: "The answer was cut off. Try a narrower question.",
-  AI_BUSY: "Dime is busy. Try again in a minute.",
-};
 
 /** Save a note; resolves true when it was stored. */
 type OnComment = (turnId: number, text: string | null) => Promise<boolean>;
@@ -97,7 +90,7 @@ const StoredTurn = memo(function StoredTurn({
       )}
       <div className={s.answer}>
         <Parts parts={turn.parts} chips={chips} onVerdict={onVerdict} onOpen={onOpen} date={date} />
-        {!ok ? <div className={s.failed}>{OUTCOME_COPY[turn.outcome] ?? "This answer didn't finish."}</div> : null}
+        {!ok ? <div className={s.failed}>{OUTCOME_COPY[turn.outcome] ?? UNFINISHED}</div> : null}
         <div className={s.foot}>
           {ok ? <Vote turn={turn} onVote={onVote} /> : null}
           {!editing ? (

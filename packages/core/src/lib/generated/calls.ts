@@ -1069,6 +1069,12 @@ export const listPlayers = /* @__PURE__ */ caller("GET /v1/players/");
 export const searchPlayers = /* @__PURE__ */ caller("GET /v1/players/search");
 
 /**
+ * Returns every NBA player with a game this season: his team, his averages a game and whether he is
+ * hurt, in one answer. Before opening night it is last season's.
+ */
+export const getSeasonPlayers = /* @__PURE__ */ caller("GET /v1/players/season");
+
+/**
  * Retrieve detailed statistics for a player by ID or name/team combination. Use the `window` parameter
  * to get averages over a specific game window.
  */
@@ -1173,6 +1179,12 @@ export const listSports = /* @__PURE__ */ caller("GET /v1/sports");
 export const runQuery = /* @__PURE__ */ caller("POST /v1/sqlmate/query");
 
 export const getSchema = /* @__PURE__ */ caller("GET /v1/sqlmate/schema");
+
+/**
+ * Returns the latest season-to-date statistics of all NBA teams in one answer, for records, standings
+ * and league ranks.
+ */
+export const getNbaTeams = /* @__PURE__ */ caller("GET /v1/teams/");
 
 /** Returns the live, most recent, or next upcoming game for an NBA team. */
 export const getTeamLiveGame = /* @__PURE__ */ caller("GET /v1/teams/{team_abbrev}/live-game");

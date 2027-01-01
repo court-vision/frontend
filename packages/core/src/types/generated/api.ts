@@ -5397,6 +5397,7 @@ export interface MoveMatchup {
 
 export interface MatchupView {
   opponent_score: number | null;
+  partner: number | null;
   rank: number | null;
   win_chance: number | null;
   you: number | null;
@@ -5487,6 +5488,7 @@ export interface LeagueBenchmarks {
 
 /** One measure across the league, and where your team stands in it (rank 1 = best). */
 export interface Benchmark {
+  average: number | null;
   best: number | null;
   high: number | null;
   line: number | null;
@@ -5503,6 +5505,7 @@ export interface Benchmark {
  * days left when current, projections when to come.
  */
 export interface MatchupBenchmark {
+  average: number | null;
   best: number | null;
   end: string | null;
   high: number | null;
@@ -5517,6 +5520,7 @@ export interface MatchupBenchmark {
   rank: number | null;
   result: string | null;
   schedule_incomplete: boolean;
+  scores: TeamScore[];
   start: string | null;
   status: string;
   teams: number;
@@ -5524,6 +5528,16 @@ export interface MatchupBenchmark {
   win_chance: number | null;
   worst: number | null;
   you: number | null;
+}
+
+/**
+ * A roster's points in one matchup: its score when final, else what it has (`so_far`) plus what the
+ * rest is expected to add.
+ */
+export interface TeamScore {
+  league_team_id: number;
+  score: number;
+  so_far: number;
 }
 
 export interface TeamProjection {
@@ -5718,6 +5732,7 @@ export interface LeagueValuesData {
   format: string;
   free_agents_read: number | null;
   league_name: string | null;
+  lineup_tiers: TierBenchmark[];
   notes: string[];
   players: PlayerWindowValue[];
   projection_as_of: string | null;
@@ -5740,6 +5755,19 @@ export interface TierEdge {
   worst: number | null;
 }
 
+/** The league's Nth-best players: each roster's Nth-best window value, and yours among them. */
+export interface TierBenchmark {
+  average: number | null;
+  best: number | null;
+  median: number | null;
+  rank: number | null;
+  teams: number;
+  tier: number;
+  vs_average: number | null;
+  worst: number | null;
+  you: number | null;
+}
+
 /**
  * One player priced over the window and the rest of the season. Points are the league's; ranks are
  * among every player priced (rank 1 = most).
@@ -5747,6 +5775,7 @@ export interface TierEdge {
 export interface PlayerWindowValue {
   availability: string | null;
   espn_id: number | null;
+  expected_return: string | null;
   games: number;
   injury_status: string | null;
   league_team_id: number | null;
@@ -5766,19 +5795,6 @@ export interface PlayerWindowValue {
   team_name: string | null;
   value: number;
   window_rank: number;
-}
-
-/** The league's Nth-best players: each roster's Nth-best window value, and yours among them. */
-export interface TierBenchmark {
-  average: number | null;
-  best: number | null;
-  median: number | null;
-  rank: number | null;
-  teams: number;
-  tier: number;
-  vs_average: number | null;
-  worst: number | null;
-  you: number | null;
 }
 
 /** Where points come from over the window: your roster's number among every roster's. */
@@ -6948,6 +6964,45 @@ export interface PlayerSearchItem {
   team: string | null;
 }
 
+/** Response for GET /v1/players/season. */
+export interface SeasonPlayersResp {
+  data: SeasonPlayersData | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+export interface SeasonPlayersData {
+  /** (YYYY-MM-DD) */
+  as_of_date: string | null;
+  players: SeasonPlayer[];
+  season: string;
+}
+
+/** A player and his averages a game this season, fantasy points under the standard scoring. */
+export interface SeasonPlayer {
+  ast: number;
+  blk: number;
+  /** (YYYY-MM-DD) */
+  expected_return: string | null;
+  fg3m: number;
+  fg_pct: number | null;
+  fpts: number | null;
+  ft_pct: number | null;
+  gp: number;
+  injury_status: string | null;
+  min: number;
+  name: string;
+  nba_player_id: number;
+  position: string | null;
+  pts: number;
+  reb: number;
+  stl: number;
+  team: string | null;
+  tov: number;
+}
+
 export interface PlayerStatsResp {
   data: PlayerStats | null;
   error_code: string | null;
@@ -7617,6 +7672,53 @@ export interface SportStat {
   label: string;
 }
 
+/** Response for GET /v1/teams. */
+export interface NBATeamsResp {
+  data: NBATeamsData | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+/** Every NBA team's season-to-date stats. */
+export interface NBATeamsData {
+  /** Season the stats are from; null when none are stored */
+  season: string | null;
+  /** One entry per team with games in that season, by abbreviation */
+  teams: NBATeamStatsData[];
+}
+
+/** Season-to-date stats for an NBA team. */
+export interface NBATeamStatsData {
+  as_of_date: string;
+  ast: number | null;
+  blk: number | null;
+  conference: string;
+  def_rating: number | null;
+  division: string;
+  efg_pct: number | null;
+  fg3_pct: number | null;
+  fg_pct: number | null;
+  ft_pct: number | null;
+  gp: number | null;
+  l: number | null;
+  net_rating: number | null;
+  off_rating: number | null;
+  pace: number | null;
+  pie: number | null;
+  pts: number | null;
+  reb: number | null;
+  season: string;
+  stl: number | null;
+  team: string;
+  team_name: string;
+  tov: number | null;
+  ts_pct: number | null;
+  w: number | null;
+  w_pct: number | null;
+}
+
 /** Response for GET /v1/teams/{abbrev}/live-game. */
 export interface NBATeamLiveGameResp {
   data: NBATeamLiveGameData | null;
@@ -7763,36 +7865,6 @@ export interface NBATeamStatsResp {
   message: string;
   status: ApiStatus;
   timestamp: string | null;
-}
-
-/** Season-to-date stats for an NBA team. */
-export interface NBATeamStatsData {
-  as_of_date: string;
-  ast: number | null;
-  blk: number | null;
-  conference: string;
-  def_rating: number | null;
-  division: string;
-  efg_pct: number | null;
-  fg3_pct: number | null;
-  fg_pct: number | null;
-  ft_pct: number | null;
-  gp: number | null;
-  l: number | null;
-  net_rating: number | null;
-  off_rating: number | null;
-  pace: number | null;
-  pie: number | null;
-  pts: number | null;
-  reb: number | null;
-  season: string;
-  stl: number | null;
-  team: string;
-  team_name: string;
-  tov: number | null;
-  ts_pct: number | null;
-  w: number | null;
-  w_pct: number | null;
 }
 
 /** One beacon: the calls that finished since the last. */
@@ -8491,6 +8563,7 @@ export interface components {
     "LeagueBenchmarks": LeagueBenchmarks;
     "Benchmark": Benchmark;
     "MatchupBenchmark": MatchupBenchmark;
+    "TeamScore": TeamScore;
     "TeamProjection": TeamProjection;
     "StreamingLineResp": StreamingLineResp;
     "StreamingLineData": StreamingLineData;
@@ -8508,8 +8581,8 @@ export interface components {
     "LeagueValuesResp": LeagueValuesResp;
     "LeagueValuesData": LeagueValuesData;
     "TierEdge": TierEdge;
-    "PlayerWindowValue": PlayerWindowValue;
     "TierBenchmark": TierBenchmark;
+    "PlayerWindowValue": PlayerWindowValue;
     "LeagueTrack": LeagueTrack;
     "ValueWindow": ValueWindow;
     "LineupStateResp": LineupStateResp;
@@ -8628,6 +8701,9 @@ export interface components {
     "PlayerSearchResp": PlayerSearchResp;
     "PlayerSearchData": PlayerSearchData;
     "PlayerSearchItem": PlayerSearchItem;
+    "SeasonPlayersResp": SeasonPlayersResp;
+    "SeasonPlayersData": SeasonPlayersData;
+    "SeasonPlayer": SeasonPlayer;
     "PlayerStatsResp": PlayerStatsResp;
     "PlayerStats": PlayerStats;
     "AdvancedStatsData": AdvancedStatsData;
@@ -8681,6 +8757,9 @@ export interface components {
     "SportTable": SportTable;
     "SportSlot": SportSlot;
     "SportStat": SportStat;
+    "NBATeamsResp": NBATeamsResp;
+    "NBATeamsData": NBATeamsData;
+    "NBATeamStatsData": NBATeamStatsData;
     "NBATeamLiveGameResp": NBATeamLiveGameResp;
     "NBATeamLiveGameData": NBATeamLiveGameData;
     "TopPerformer": TopPerformer;
@@ -8692,7 +8771,6 @@ export interface components {
     "TeamScheduleData": TeamScheduleData;
     "ScheduleGame": ScheduleGame;
     "NBATeamStatsResp": NBATeamStatsResp;
-    "NBATeamStatsData": NBATeamStatsData;
     "BrowserTimings": BrowserTimings;
     "BrowserTiming": BrowserTiming;
     "SampleWeekResp": SampleWeekResp;
@@ -11180,6 +11258,17 @@ export interface routes {
     answers: PlayerSearchResp;
   };
   /**
+   * Returns every NBA player with a game this season: his team, his averages a game and whether he is
+   * hurt, in one answer. Before opening night it is last season's.
+   */
+  "GET /v1/players/season": {
+    path: undefined;
+    query: undefined;
+    security: undefined;
+    takes: undefined;
+    answers: SeasonPlayersResp;
+  };
+  /**
    * Retrieve detailed statistics for a player by ID or name/team combination. Use the `window`
    * parameter to get averages over a specific game window.
    */
@@ -11484,6 +11573,17 @@ export interface routes {
     security: undefined;
     takes: undefined;
     answers: sqlmate.SchemaTable[];
+  };
+  /**
+   * Returns the latest season-to-date statistics of all NBA teams in one answer, for records,
+   * standings and league ranks.
+   */
+  "GET /v1/teams/": {
+    path: undefined;
+    query: undefined;
+    security: undefined;
+    takes: undefined;
+    answers: NBATeamsResp;
   };
   /** Returns the live, most recent, or next upcoming game for an NBA team. */
   "GET /v1/teams/{team_abbrev}/live-game": {
