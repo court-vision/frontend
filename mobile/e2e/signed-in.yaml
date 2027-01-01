@@ -129,7 +129,7 @@ appId: dev.jlkendrick.vision
     notVisible: "Slide to send: .*"
     timeout: 60000
 - extendedWaitUntil:
-    visible: "PG, Derrick White, .*"
+    visible: "UT, Derrick White, .*"
     timeout: 60000
 - takeScreenshot: 14c-sent
 - tapOn: "Home"
