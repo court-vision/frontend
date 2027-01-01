@@ -10,6 +10,7 @@ import { DEMO_ACTING, DEMO_CONNECTIONS, DEMO_FEATURES, DEMO_PHONES, DEMO_PREFS, 
 import { demoActivity } from "../../packages/core/src/lib/home-activity-demo";
 import { drafts, forgetDrafts } from "./drafts";
 import { HOME_DEMO, HOME_DEMO_CHECKINS, HOME_DEMO_DATE, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "../../packages/core/src/lib/home-demo";
+import type { SendLineupsData, SendLineupsRequest } from "../../packages/core/src/types/lineup-editor";
 
 const OUT = process.argv[2] ?? "out";
 mkdirSync(OUT, { recursive: true });
@@ -140,12 +141,21 @@ async function week(req: Request, ask: string, query: string): Promise<Response 
     const body = (await req.json()) as { period?: number };
     return passOn(await sample(`/${ask}`, { ...body, sent: body.period ? [] : sent }));
   }
-  // A day's moves, as ESPN would have them: the sample week keeps them from then on
-  if (ask === "lineup/moves") {
-    const { moves, expected_scoring_period_id } = (await req.json()) as { moves: { player_id: number; to_slot_id: number }[]; expected_scoring_period_id: number };
-    const day = (await data(sample("/desk", { sent }))).periods.indexOf(expected_scoring_period_id);
-    sent = [...sent, { do: "lineup", day, moves: moves.map((m) => [m.player_id, m.to_slot_id]) }];
-    return json({ lineup: (await data(sample("/desk", { sent }))).boards[day], verified: true, applied_moves: [], audit_id: null });
+  // The days' lineups, as ESPN would have them: the sample week keeps them from then on. A day that is set carries into
+  // those after it, so each is looked at before its turn, and a seat that is right by then is left out
+  if (ask === "lineups") {
+    const { days } = (await req.json()) as SendLineupsRequest;
+    const answer: SendLineupsData = { days: [] };
+    for (const { scoring_period_id, slots } of days) {
+      const { boards, periods } = await data(sample("/desk", { sent }));
+      const day = periods.indexOf(scoring_period_id);
+      const seats = new Map<number, number>(boards[day].players.map((p: any) => [p.player_id, p.lineup_slot_id]));
+      const moves = slots.filter((s) => seats.get(s.player_id) !== s.to_slot_id).map((s) => [s.player_id, s.to_slot_id]);
+      if (moves.length) sent = [...sent, { do: "lineup", day, moves }];
+      const lineup = moves.length ? (await data(sample("/desk", { sent }))).boards[day] : boards[day];
+      answer.days.push({ scoring_period_id, outcome: moves.length ? "sent" : "had_it", lineup, verified: true, ir_counts_from: null, refusal: null });
+    }
+    return json(answer);
   }
   if (ask === "roster/transactions") {
     const { add_player_id: add, drop_player_id: drop } = (await req.json()) as { add_player_id: number | null; drop_player_id: number | null };
