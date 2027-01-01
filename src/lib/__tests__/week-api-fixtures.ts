@@ -89,6 +89,7 @@ function lineupPlayer(s: Spec, day: number, now: string | null): LineupPlayer {
     value_source: "rolling",
     live_season: null,
     live_night: null,
+    starts: false,
   };
 }
 
@@ -120,6 +121,7 @@ export function espnBoard(day: number = TODAY, opts: { now?: string | null; firs
     roster_version: "v-1",
     fetched_at: `${DATES[day]}T15:00:00-04:00`,
     acquisitions: null,
+    limit: null,
   };
 }
 
@@ -209,6 +211,8 @@ export function current(opts: { categories?: boolean; mine?: Spec[]; theirs?: Sp
     projected_margin: 37.5,
     category_comparison: cats ? NINE_CAT : null,
     projected_category_comparison: null,
+    limit: null,
+    minimum: null,
   };
 }
 
@@ -223,7 +227,7 @@ export function live(
   boxes: Record<number, PlayerLiveStats> = {},
   opts: { liveAgeMs?: number | null; providerReadMs?: number | null } = {}
 ): LiveMatchupData {
-  const overlay = (p: MatchupPlayer): LiveMatchupPlayer => ({ ...p, live: boxes[p.player_id] ?? null, opponent: null, game_time_et: null, game_date: null });
+  const overlay = (p: MatchupPlayer): LiveMatchupPlayer => ({ ...p, live: boxes[p.player_id] ?? null, opponent: null, game_time_et: null, game_date: null, starts: false });
   return {
     sport: from.sport,
     live_age_ms: opts.liveAgeMs ?? null,
@@ -237,6 +241,8 @@ export function live(
     scoring_format: from.scoring_format,
     settings_synced: from.settings_synced,
     category_comparison: from.category_comparison,
+    limit: from.limit,
+    minimum: from.minimum,
     projected_winner: from.projected_winner,
     projected_margin: from.projected_margin,
     your_team: { ...from.your_team, current_score: from.your_team.current_score + 12.5, roster: from.your_team.roster.map(overlay) },
@@ -255,7 +261,7 @@ function dayRow(s: Spec, day: number, past: boolean): DailyMatchupPlayerStats {
       pts: played ? 24 : null, reb: played ? 9 : null, ast: played ? 6 : null, stl: played ? 1 : null, blk: played ? 1 : null,
       tov: played ? 3 : null, min: played ? 34 : null, fgm: played ? 9 : null, fga: played ? 17 : null,
     fg3m: played ? 2 : null, fg3a: played ? 5 : null, ftm: played ? 4 : null, fta: played ? 5 : null,
-    stats: {},
+    stats: {}, starts: false, over_limit: false,
   };
 }
 
@@ -299,7 +305,7 @@ function futureRow(s: Spec, day: number): DailyMatchupFuturePlayer {
   const tip = s.tips[day];
   return {
     player_id: s.id, nba_player_id: s.nbaId, name: s.name, team: s.team, position: s.position,
-    has_game: tip != null, opponent: tip != null ? "vs MIA" : null, game_time_et: tip, game_date: null,
+    has_game: tip != null, opponent: tip != null ? "vs MIA" : null, game_time_et: tip, game_date: null, starts: false,
     injured: s.injury === "OUT", injury_status: s.injury ?? null,
   };
 }

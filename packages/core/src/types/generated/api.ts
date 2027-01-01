@@ -3795,9 +3795,11 @@ export interface MatchupResp {
 /** Complete matchup data structure */
 export interface MatchupData {
   category_comparison: CategoryComparison | null;
+  limit: MatchupLimit | null;
   matchup_period: number;
   matchup_period_end: string;
   matchup_period_start: string;
+  minimum: MatchupMinimum | null;
   opponent_team: MatchupTeamResp;
   projected_category_comparison: CategoryComparison | null;
   projected_margin: number;
@@ -3827,6 +3829,34 @@ export interface CategoryScoreItem {
   label: string;
   opp: number;
   winner: "you" | "opp" | "tie";
+  you: number;
+}
+
+/**
+ * The most of a stat a side may use in the matchup: a baseball league's starts. A day that begins with
+ * all of it used counts no more of it.
+ */
+export interface MatchupLimit {
+  label: string;
+  most: number;
+  opponent: StatUse;
+  stat: string;
+  you: StatUse;
+}
+
+/** What a side has used of a stat its league limits. */
+export interface StatUse {
+  before: number;
+  today: number;
+}
+
+/** The least of a stat a side needs in the matchup: a baseball league's innings, in outs. */
+export interface MatchupMinimum {
+  label: string;
+  least: number;
+  loses: string[];
+  opponent: number;
+  stat: string;
   you: number;
 }
 
@@ -3906,10 +3936,12 @@ export interface LiveMatchupData {
   baseline_stale_days: number;
   category_comparison: CategoryComparison | null;
   game_date: string;
+  limit: MatchupLimit | null;
   live_age_ms: number | null;
   matchup_period: number;
   matchup_period_end: string;
   matchup_period_start: string;
+  minimum: MatchupMinimum | null;
   opponent_team: LiveMatchupTeam;
   projected_margin: number;
   projected_winner: string;
@@ -3946,6 +3978,7 @@ export interface LiveMatchupPlayer {
   player_id: number;
   position: string;
   projected_points: number;
+  starts: boolean;
   team: string;
 }
 
@@ -4141,10 +4174,12 @@ export interface DailyMatchupPlayerStats {
   name: string;
   nba_player_id: number | null;
   opponent: string | null;
+  over_limit: boolean;
   player_id: number;
   position: string;
   pts: number | null;
   reb: number | null;
+  starts: boolean;
   stats: { [key: string]: number } | null;
   stl: number | null;
   team: string;
@@ -4163,6 +4198,7 @@ export interface DailyMatchupFuturePlayer {
   opponent: string | null;
   player_id: number;
   position: string;
+  starts: boolean;
   team: string;
 }
 
@@ -4753,6 +4789,7 @@ export interface LineupState {
   final_scoring_period_id: number | null;
   first_game_date: string | null;
   first_game_time_et: string | null;
+  limit: LineupLimit | null;
   lock_type: string | null;
   nba_date: string | null;
   players: LineupPlayer[];
@@ -4789,6 +4826,20 @@ export interface AcquisitionState {
   waiver_hours: number | null;
 }
 
+/**
+ * The most of a stat the league counts for this team in the board's matchup, a baseball league's
+ * starts: a day that begins with all of it used counts no more of it.
+ */
+export interface LineupLimit {
+  before: number;
+  label: string;
+  /** (YYYY-MM-DD) */
+  last_day: string;
+  most: number;
+  stat: string;
+  today: number;
+}
+
 export interface LineupPlayer {
   avg_points: number;
   default_position_id: number | null;
@@ -4811,6 +4862,7 @@ export interface LineupPlayer {
   opponent: string | null;
   playable: boolean;
   player_id: number;
+  starts: boolean;
   team: string;
   value_kind: "fpts" | "cat_value";
   value_source: string | null;
@@ -5910,6 +5962,7 @@ export interface ApplyLineupMovesResp {
 export interface ApplyLineupMovesData {
   applied_moves: LineupMoveResult[];
   audit_id: number | null;
+  ir_counts_from: string | null;
   lineup: LineupState;
   verified: boolean;
 }
@@ -5929,6 +5982,56 @@ export interface LineupPlanData {
   scoring_period_id: number | null;
   summary: string;
   unfilled: LineupUnfilled[];
+}
+
+export interface SendLineupsReq {
+  days: LineupDayReq[];
+  leave_full_days?: boolean;
+}
+
+/**
+ * Who goes where on one ESPN day, from wherever ESPN has him by then. Who isn't named stays where he
+ * is.
+ */
+export interface LineupDayReq {
+  proposal_id?: number | null;
+  roster_version?: string | null;
+  scoring_period_id: number;
+  slots: LineupSlotReq[];
+}
+
+export interface LineupSlotReq {
+  player_id: number;
+  to_slot_id: number;
+}
+
+export interface SendLineupsResp {
+  data: SendLineupsData | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+export interface SendLineupsData {
+  days: DaySent[];
+}
+
+export interface DaySent {
+  ir_counts_from: string | null;
+  lineup: LineupState | null;
+  outcome: "sent" | "had_it" | "waits" | "refused" | "not_sent";
+  refusal: DayRefusal | null;
+  scoring_period_id: number;
+  verified: boolean;
+}
+
+/** Why a day wasn't made: what the answer would be, were it the only day. */
+export interface DayRefusal {
+  code: string;
+  data: { [key: string]: unknown } | null;
+  message: string;
+  status_code: number;
 }
 
 export interface MoveOutcomeListResp {
@@ -8371,6 +8474,9 @@ export interface components {
     "MatchupData": MatchupData;
     "CategoryComparison": CategoryComparison;
     "CategoryScoreItem": CategoryScoreItem;
+    "MatchupLimit": MatchupLimit;
+    "StatUse": StatUse;
+    "MatchupMinimum": MatchupMinimum;
     "MatchupTeamResp": MatchupTeamResp;
     "CategoryTeamScore": CategoryTeamScore;
     "MatchupPlayerResp": MatchupPlayerResp;
@@ -8448,6 +8554,7 @@ export interface components {
     "DailyActionsData": DailyActionsData;
     "LineupState": LineupState;
     "AcquisitionState": AcquisitionState;
+    "LineupLimit": LineupLimit;
     "LineupPlayer": LineupPlayer;
     "LineupSlotDef": LineupSlotDef;
     "TeamActivityResp": TeamActivityResp;
@@ -8546,6 +8653,13 @@ export interface components {
     "ApplyLineupMovesData": ApplyLineupMovesData;
     "LineupPlanResp": LineupPlanResp;
     "LineupPlanData": LineupPlanData;
+    "SendLineupsReq": SendLineupsReq;
+    "LineupDayReq": LineupDayReq;
+    "LineupSlotReq": LineupSlotReq;
+    "SendLineupsResp": SendLineupsResp;
+    "SendLineupsData": SendLineupsData;
+    "DaySent": DaySent;
+    "DayRefusal": DayRefusal;
     "MoveOutcomeListResp": MoveOutcomeListResp;
     "MoveOutcomeListData": MoveOutcomeListData;
     "MoveSourceSummary": MoveSourceSummary;
@@ -10483,7 +10597,7 @@ export interface routes {
   };
   /**
    * Send slot moves to ESPN as one transaction for the board's day (`expected_scoring_period_id`,
-   * today or later), then return the re-read board.
+   * today or later), then return the re-read board. @deprecated It is going away.
    */
   "POST /v1/internal/teams/{team_id}/lineup/moves": {
     path: {
@@ -10503,6 +10617,20 @@ export interface routes {
     security: "HTTPBearer";
     takes: undefined;
     answers: LineupPlanResp;
+  };
+  /**
+   * Send one or several days' lineups to ESPN, soonest first, each worked out on the board ESPN has by
+   * then. The answer says how each day went: a refused day ends the send, and the days before it stay
+   * made. When it is the first, it is an error, as for a single day.
+   */
+  "POST /v1/internal/teams/{team_id}/lineups": {
+    path: {
+      team_id: number;
+    };
+    query: undefined;
+    security: "HTTPBearer";
+    takes: SendLineupsReq;
+    answers: SendLineupsResp;
   };
   /**
    * The moves, newest first, each with its day, matchup and two-week results, and a summary per source

@@ -55,6 +55,7 @@ function player(
     value_source: "rolling",
     live_season: null,
     live_night: null,
+    starts: false,
   };
 }
 
@@ -140,6 +141,7 @@ export const MOCK_LINEUP_STATE: LineupState = {
   roster_version: "mock-1",
   fetched_at: "2026-10-20T22:30:00Z",
   acquisitions: null,
+  limit: null,
 };
 
 /** One healthy player with a game tonight, for a board a test builds itself. */
@@ -172,6 +174,7 @@ export function lineupPlayer(
     value_source: null,
     live_season: null,
     live_night: null,
+    starts: false,
     ...overrides,
   };
 }

@@ -81,6 +81,7 @@ function board(players: [id: number, slot: number][]): LineupState {
     roster_version: "v1",
     fetched_at: "now",
     acquisitions: null,
+    limit: null,
   };
 }
 

@@ -118,6 +118,7 @@ function lineupPlayer(s: MineSpec, slot: number = s.slot, day: number = TODAY): 
     live_season: s.ros ?? s.avg,
     // that night's price off the pricing engine: his per-game figure where he plays
     live_night: g && !out ? s.avg : null,
+    starts: false,
   };
 }
 
@@ -178,6 +179,7 @@ export function demoBoard(
       season_used: 9,
       waiver_hours: 24,
     },
+    limit: null,
   };
 }
 
