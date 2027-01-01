@@ -34,6 +34,8 @@ export function useNotificationPreferencesQuery() {
     queryFn: () => getPreferences({ getToken }),
     enabled: isSignedIn === true,
     staleTime: 1000 * 60 * 5, // 5 minutes
+    // They may have been changed on another screen meanwhile
+    refetchOnWindowFocus: "always",
   });
 }
 
@@ -44,6 +46,7 @@ export function useTeamNotificationPreferencesQuery() {
     queryFn: () => getTeamPreferences({ getToken }, []),
     enabled: isSignedIn === true,
     staleTime: 1000 * 60 * 5,
+    refetchOnWindowFocus: "always",
   });
 }
 
