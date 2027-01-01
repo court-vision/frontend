@@ -213,6 +213,8 @@ async function answer(req: Request): Promise<Response> {
     if (at.endsWith("/ai/usage")) return json({ access: true, cap_usd: 5, month_usd: 1, model: "m", effort: "low" });
     if (at.endsWith("/ai/checkins"))
       return json({ teams: DIME, acting: DEMO_ACTING, features: DEMO_FEATURES, checkins: [...HOME_DEMO_CHECKINS].map(([team_id, c]) => ({ team_id, title: c.title, conversation_id: 7, state: "done", started_at: moved(c.at), finished_at: moved(c.at) })) });
+    // A new draft starts on the picked team's league: ten seats, as the sample rooms have
+    if (/\/teams\/\d+\/league$/.test(at)) return json({ draft_settings: { pick_order: Array.from({ length: 10 }, (_, i) => i + 1) }, roster_slots: null });
     const draft = await drafts(req, at, TEAMS.teams[0]!.team_id);
     if (draft) return json(draft.data, draft.status, draft.code, draft.message, draft.beside);
     const asked = at.match(/\/teams\/\d+\/(.+)$/);

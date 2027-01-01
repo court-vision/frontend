@@ -11,13 +11,14 @@ import { followsEspnDraft, undoBlocker } from "@cv/core/lib/draft-undo";
 import { toast } from "@cv/core/platform/toast";
 import type { DraftBoardResult, DraftBoardRow, DraftSession } from "@cv/core/types/draft";
 import type { RoomModel } from "./model";
-import { isMyTurn, topCall, undrafted } from "./tables";
+import { isMyTurn, lastMade, othersNext, pickToMake, topCall, undrafted } from "./tables";
 import { sessionAt } from "./wall";
 
 /** The other seats' picks come in this far apart, and all of them within the second. */
 const [STEP_MS, ALL_MS] = [350, 4_000];
 /** A room that follows ESPN is read again this often while it is on the screen. */
 const FOLLOW_MS = 5_000;
+const UNREAD = "The draft couldn't be read again.";
 
 export interface PlayAsk {
   /** The room is on the screen: its clock runs, and the other seats go on. */
@@ -36,7 +37,7 @@ export interface RoomPlay {
   rows: DraftBoardRow[];
   /** The other seats are picking. */
   running: boolean;
-  /** Why they stopped before your pick. */
+  /** Why nobody picks: they stopped, or the room couldn't be read again. */
   stuck: string | null;
   goOn: () => void;
   /** What is left of your clock. */
@@ -97,8 +98,11 @@ export function useRoomPlay(model: RoomModel, session: DraftSession, { seen, sec
   // ---- the other seats' picks, one by one ----
   const [show, setShow] = useState<{ upTo: number; last: number | null; step: number; board: DraftBoardResult | null } | null>(null);
   const [stuck, setStuck] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
   const busy = useRef(false);
   const known = model.demo || settled(session);
+  // The last read failed, so the room may have moved on
+  const unread = model.status === "error";
   const shown = useMemo(
     // Until the server has a pick of yours, its session still says that you are up
     () => (show ? sessionAt(session, show.upTo) : known ? session : sessionAt(session, session.next_overall_pick - 1)),
@@ -111,9 +115,11 @@ export function useRoomPlay(model: RoomModel, session: DraftSession, { seen, sec
     setShow({ upTo: from - 1, last: null, step: STEP_MS, board });
     try {
       const result = await model.advance("my_turn");
-      const last = result.session.picks.reduce((most, p) => (p.source === "keeper" ? most : Math.max(most, p.overall_pick)), from - 1);
+      const last = Math.max(from - 1, lastMade(result.session.picks));
       setShow((s) => s && { ...s, last, step: Math.min(STEP_MS, ALL_MS / Math.max(1, last - from + 1)) });
-      if (result.stopped_reason === "pool_exhausted" || result.stopped_reason === "cap_blocked") setStuck(mockAdvanceToast(result).description);
+      const stopped = result.stopped_reason === "pool_exhausted" || result.stopped_reason === "cap_blocked";
+      // With no pick made they would be asked again at once, without end
+      if (stopped || (result.picks_made === 0 && othersNext(result.session))) setStuck(mockAdvanceToast(result).description);
     } catch (error) {
       busy.current = false;
       setShow(null);
@@ -137,39 +143,69 @@ export function useRoomPlay(model: RoomModel, session: DraftSession, { seen, sec
   });
 
   // They go on by themselves whenever it isn't your turn: as the room opens, and after your pick
-  const wait = session.status === "active" ? session.picks_until_my_turn : null;
-  const due = seen && plays && known && !model.picking && !model.undoing && !stuck && !show && wait != null && wait > 0;
+  const undoing = model.undoing;
+  const others = othersNext(session);
+  const due = seen && plays && known && !unread && !reading && !model.picking && !undoing && !stuck && !show && others;
   useEffect(() => {
     if (due) start(session.next_overall_pick);
   }, [due, start, session.next_overall_pick]);
+  // Only the answer was lost: the room, read again, says that they did pick
+  const over = stuck != null && known && !unread && !others;
+  useEffect(() => {
+    if (over) setStuck(null);
+  }, [over]);
+  const goOn = useCallback(() => {
+    setStuck(null);
+    model.refetch();
+  }, [model]);
+
+  // Back on the screen: the draft may have gone on meanwhile on the website, and Dime may have the seat there
+  const wasSeen = useRef(seen);
+  const readAgain = useLatestCallback(async () => {
+    if (model.demo) return;
+    const seatRead = query.refetch();
+    // What is under way reads the room itself
+    if (busy.current || model.picking || undoing) return;
+    setReading(true);
+    void queryClient.invalidateQueries({ queryKey: draftKeys.board(session.id) });
+    await Promise.all([queryClient.invalidateQueries({ queryKey: draftKeys.detail(session.id) }), seatRead]);
+    setReading(false);
+  });
+  useEffect(() => {
+    if (seen && !wasSeen.current) void readAgain();
+    wasSeen.current = seen;
+  }, [seen, readAgain]);
 
   // ---- picks ----
-  const at = shown.next_overall_pick;
   const draft = useLatestCallback(async (row: DraftBoardRow): Promise<boolean> => {
-    if (busy.current || model.picking || follows) return false;
+    if (busy.current || model.picking || undoing || reading || follows) return false;
+    if (unread) {
+      toast.error(UNREAD);
+      return false;
+    }
     const mine = isMyTurn(shown);
     if (session.kind === "mock" && !mine) return false;
     if (mine && row.cap_blocked) {
       toast.error(`${row.name} would break your ${row.primary_position ?? "position"} cap`);
       return false;
     }
+    const number = pickToMake(shown);
     busy.current = true;
     try {
-      await model.pick({ player_id: row.player_id, espn_player_id: row.espn_id, player_name: row.name, by_me: mine, source: "manual", overall_pick: null, bid: null });
+      await model.pick({ player_id: row.player_id, espn_player_id: row.espn_id, player_name: row.name, by_me: mine, source: "manual", overall_pick: number, bid: null });
     } catch {
       // The model has said why
       busy.current = false;
       return false;
     }
     busy.current = false;
-    if (plays && at < (session.total_picks ?? 0)) start(at + 1);
+    if (plays && number < (session.total_picks ?? 0)) start(number + 1);
     return true;
   });
 
-  const undoing = model.undoing;
   const [clock, setClock] = useState<{ turn: number; left: number } | null>(null);
   const back = session.kind === "mock" ? lastPick(session.picks.filter((p) => p.by_me && p.source !== "keeper")) : lastPick(session.picks.filter((p) => p.source !== "keeper"));
-  const canUndo = mayMove && !follows && !holds && back != null && !show && !undoing && undoBlocker(session, back) === null;
+  const canUndo = mayMove && !follows && !holds && back != null && !show && !undoing && !reading && undoBlocker(session, back) === null;
   const undo = useCallback(() => {
     if (!back) return;
     setClock(null);
@@ -182,7 +218,7 @@ export function useRoomPlay(model: RoomModel, session: DraftSession, { seen, sec
   const rows = useMemo(() => undrafted(read?.rows ?? [], shown), [read, shown]);
 
   // ---- your clock ----
-  const turn = plays && !show && known && isMyTurn(session) ? session.my_next_pick : null;
+  const turn = plays && !show && known && !unread && !undoing && isMyTurn(session) ? session.my_next_pick : null;
   const left = turn == null || !seconds ? null : clock?.turn === turn ? clock.left : seconds;
   const call = useMemo(() => (turn != null ? topCall(rows) : null), [turn, rows]);
   const timeUp = useLatestCallback(async (row: DraftBoardRow) => {
@@ -210,11 +246,11 @@ export function useRoomPlay(model: RoomModel, session: DraftSession, { seen, sec
     board: read,
     rows,
     running: show != null,
-    stuck,
-    goOn: () => setStuck(null),
+    stuck: unread ? UNREAD : stuck,
+    goOn,
     left,
     draft,
-    drafting: picking,
+    drafting: picking || undoing || reading,
     undo: canUndo ? undo : null,
     follows,
     dime: {

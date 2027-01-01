@@ -26,6 +26,21 @@ export interface BoardAsk {
 export const isMyTurn = (session: Pick<DraftSession, "status" | "picks_until_my_turn">): boolean =>
   session.status === "active" && session.picks_until_my_turn === 0;
 
+/** The last pick made on the clock: keepers were spent before the draft. */
+export const lastMade = (picks: DraftSession["picks"]): number =>
+  picks.reduce((most, p) => (p.source === "keeper" ? most : Math.max(most, p.overall_pick)), 0);
+
+/**
+ * The other seats pick next: until your turn, and to the end after your last pick. That end is counted from the last pick
+ * made, not from `next_overall_pick`: a pick taken back in the middle leaves a number that no seat comes back to.
+ */
+export const othersNext = (session: Pick<DraftSession, "status" | "picks_until_my_turn" | "total_picks" | "picks">): boolean =>
+  session.status === "active" && (session.picks_until_my_turn ?? (session.total_picks ?? 0) - lastMade(session.picks)) > 0;
+
+/** The pick a player drafted now goes to. It is sent with him, so that the server refuses one that is made already. */
+export const pickToMake = (session: Pick<DraftSession, "status" | "picks_until_my_turn" | "my_next_pick" | "next_overall_pick">): number =>
+  (isMyTurn(session) ? session.my_next_pick : null) ?? session.next_overall_pick;
+
 const blank = Number.POSITIVE_INFINITY;
 
 /** Players still to be had: nobody drafted since the board was read, and none of your keepers. */
