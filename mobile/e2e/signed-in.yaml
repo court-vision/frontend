@@ -64,11 +64,41 @@ appId: dev.jlkendrick.vision
     visible: "C, Nikola Joki.*protected.*"
     timeout: 60000
 - takeScreenshot: 9-week
-# His row slides under the finger, and let go of on nobody his options open
+# Whose week it is stands on the left of the top row, and which one on the right
+- tapOn: "Paint Beasts"
+- extendedWaitUntil:
+    visible: "Your teams"
+    timeout: 30000
+- takeScreenshot: 9b-week-teams
+- tapOn: "Close"
+- tapOn: "Week 4, .*"
+- extendedWaitUntil:
+    visible: "Weeks"
+    timeout: 30000
+- takeScreenshot: 9c-week-weeks
+- tapOn: "Close"
+# His row goes with the finger from the first bit of a slide, which only a film shows: up from the bench and into a spot
+- startRecording: 10-week-drag
+- swipe:
+    start: 30%, 87%
+    end: 85%, 73%
+    duration: 900
+- extendedWaitUntil:
+    visible: "D. White in.*"
+    timeout: 60000
+- stopRecording
+- tapOn: "Undo the last change"
+- extendedWaitUntil:
+    visible: "Start D. White, .*"
+    timeout: 60000
+# Let go of on nobody he goes back, and nothing opens. A press has his options
 - swipe:
     from: "G, Darius Garland.*"
     direction: RIGHT
     duration: 900
+- waitForAnimationToEnd
+- assertNotVisible: "Replace with a free agent"
+- tapOn: "G, Darius Garland.*"
 - extendedWaitUntil:
     visible: "Replace with a free agent"
     timeout: 60000

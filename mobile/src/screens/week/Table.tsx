@@ -230,6 +230,8 @@ export function Table({ seam, rows, duel, days, byStats, kind, width, word, peek
   const own = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - at.value * 2) }));
   const middle = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - Math.abs(1 - at.value) * 2) }));
   const far = useAnimatedStyle(() => ({ opacity: Math.max(0, at.value * 2 - 3) }));
+  // Beside a score in the middle stands a bar that says how much it is: the ground of who plays steps back for it
+  const wash = useAnimatedStyle(() => ({ opacity: 0.35 + 0.65 * Math.abs(1 - at.value) }));
   // Your side ends at the edge. What is in it stays where it is until the edge is in the middle, and then goes with it
   const mine = useAnimatedStyle(() => ({ transform: [{ translateX: edgeAt(at.value, width, peek) - width }] }), [width, peek]);
   const still = useAnimatedStyle(() => ({ transform: [{ translateX: width - Math.max(half, edgeAt(at.value, width, peek)) }] }), [width, peek]);
@@ -258,7 +260,7 @@ export function Table({ seam, rows, duel, days, byStats, kind, width, word, peek
   /** His stats, or of a game to come what is expected of him. */
   const stats = (s: Spot | null, ground: Ground) => {
     const his = s && (played(s) ? s.line : soon(s) && byStats ? s.expected : null);
-    return his ? <Cells line={his} k={k} ground={ground} soon={soon(s)} byStats={byStats} /> : soon(s) && !byStats ? <T size={12} lines={1} grows={1} style={{ color: ground.ink2 }}>projected</T> : null;
+    return his ? <Cells line={his} k={k} ground={lit(ground, s)} soon={soon(s)} byStats={byStats} /> : soon(s) && !byStats ? <T size={12} lines={1} grows={1} style={{ color: ground.ink2 }}>projected</T> : null;
   };
   const over = byStats ? (box.short?.label ?? "") : "FPTS";
   const dim = (r: Versus, i: number, it: ReactNode) => <View style={{ opacity: faint(r, i) ? 0.32 : 1 }}>{it}</View>;
@@ -275,13 +277,15 @@ export function Table({ seam, rows, duel, days, byStats, kind, width, word, peek
         <Animated.View style={[LAID, theirScores]}>
           <Column {...column} line={theirs.line} style={{ width: ROOM + score - NEAR * k, backgroundColor: theirs.bg }} />
         </Animated.View>
+        <Animated.View style={[LAID, { width }, wash]}><Column {...column} of={({ opp }) => <Glow spot={opp} right />} /></Animated.View>
+        <Column {...column} style={[LAID, { width }]} of={({ opp }) => <Glow spot={opp} right edge />} />
         <Animated.View style={[LAID, { left: half }, theirReach]}>
-          <Column {...column} of={({ opp }) => (opp ? <Reach points={long(opp)} most={most} live={opp.state === "live"} half={half} lit={byStats} /> : null)} />
+          <Column {...column} of={({ opp }) => (opp ? <Reach points={long(opp)} most={most} live={opp.state === "live"} court={opp.onCourt} half={half} lit={byStats} /> : null)} />
         </Animated.View>
         <Animated.View style={[{ position: "absolute", right: -SHIFT, top: 0 }, theirNames]}>
           <Column {...column} of={({ opp }) => (opp ? <Who spot={opp} ground={theirs} k={k} right /> : null)} />
-          <Animated.View style={[RIGHT, middle]}><Column {...column} of={({ opp }) => <Under spot={opp} ground={theirs} k={k} right middle byStats={byStats} />} /></Animated.View>
-          <Animated.View style={[RIGHT, far]}><Column {...column} of={({ opp }) => <Under spot={opp} ground={theirs} k={k} right byStats={byStats} />} /></Animated.View>
+          <Animated.View style={[RIGHT, middle]}><Column {...column} of={({ opp }) => <Under spot={opp} ground={lit(theirs, opp)} k={k} right middle byStats={byStats} />} /></Animated.View>
+          <Animated.View style={[RIGHT, far]}><Column {...column} of={({ opp }) => <Under spot={opp} ground={lit(theirs, opp)} k={k} right byStats={byStats} />} /></Animated.View>
         </Animated.View>
         <Animated.View style={[LAID, { paddingLeft: ROOM }, theirScores]}>
           <Column {...column} head={<Head width={score} ground={theirs} right={false}>{over}</Head>} of={({ opp }) => (opp && !soon(opp) ? <Points ground={theirs} width={score} right long={byStats}>{number(opp)}</Points> : null)} />
@@ -304,13 +308,15 @@ export function Table({ seam, rows, duel, days, byStats, kind, width, word, peek
             <Animated.View style={[LAID, scores]}>
               <Column {...column} line={page.line} style={{ width: score + ROOM, backgroundColor: page.bg }} />
             </Animated.View>
+            <Animated.View style={[LAID, { width }, wash]}><Column {...column} of={(r, i) => <Glow spot={r.you} faint={faint(r, i)} />} /></Animated.View>
+            <Column {...column} style={[LAID, { width }]} of={(r, i) => <Glow spot={r.you} faint={faint(r, i)} edge />} />
             <Animated.View style={[LAID, reach]}>
-              <Column {...column} of={({ you: s }) => (s ? <Reach points={long(s)} most={most} live={s.state === "live"} half={half} right lit={byStats} /> : null)} />
+              <Column {...column} of={({ you: s }) => (s ? <Reach points={long(s)} most={most} live={s.state === "live"} court={s.onCourt} half={half} right lit={byStats} /> : null)} />
             </Animated.View>
             <Animated.View style={[LAID, names]}>
               <Column {...column} of={(r, i) => (r.you ? dim(r, i, <Who spot={r.you} ground={page} k={k} mark={mark(r)} />) : null)} />
-              <Animated.View style={[LAID, own]}><Column {...column} of={(r, i) => dim(r, i, <Under spot={r.you} ground={page} k={k} byStats={byStats} />)} /></Animated.View>
-              <Animated.View style={[LAID, middle]}><Column {...column} of={({ you: s }) => <Under spot={s} ground={page} k={k} middle byStats={byStats} />} /></Animated.View>
+              <Animated.View style={[LAID, own]}><Column {...column} of={(r, i) => dim(r, i, <Under spot={r.you} ground={lit(page, r.you)} k={k} byStats={byStats} />)} /></Animated.View>
+              <Animated.View style={[LAID, middle]}><Column {...column} of={({ you: s }) => <Under spot={s} ground={lit(page, s)} k={k} middle byStats={byStats} />} /></Animated.View>
             </Animated.View>
             <Animated.View style={[LAID, scores]}>
               <Column {...column} head={<Head width={score} ground={page}>{over}</Head>} of={(r, i) => (r.you && !soon(r.you) && !shut(r, i) ? dim(r, i, <Points ground={page} width={score} long={byStats}>{number(r.you)}</Points>) : null)} />
@@ -337,13 +343,38 @@ export function Table({ seam, rows, duel, days, byStats, kind, width, word, peek
   );
 }
 
-/** A player's points as a bar from the middle out: green while his game is on, gray once it is over, none before it. `lit`: it is no measure, and only says that he plays. */
-export function Reach({ points, most, live, half, right, lit }: { points: number; most: number; live: boolean; half: number; right?: boolean; lit?: boolean }) {
+/**
+ * The ground of a row, by what its player is doing: nothing before his game and after it, a wash from his end of the row
+ * once it is on, and while he is on the court a stronger one with an edge all around that thins out the same way.
+ */
+function Glow({ spot, right, faint, edge }: { spot: Spot | null; right?: boolean; faint?: boolean; edge?: boolean }) {
   const { c, dark } = useTheme();
-  const shade = live ? (dark ? 0.28 : 0.2) : dark ? 0.13 : 0.09;
+  if (spot?.state !== "live") return null;
+  const on = !!spot.onCourt;
+  const tone = toneOf(c, on);
+  const run = (from: number, to: number) => `linear-gradient(${right ? 270 : 90}deg, ${alpha(tone, from)}, ${alpha(tone, to)})`;
+  const box = { position: "absolute", left: 0, right: 0, top: -1, height: ROW + 1, opacity: faint ? 0.32 : 1 } as const;
+  if (!edge) return <View style={{ ...box, backgroundImage: on ? run(dark ? 0.36 : 0.32, dark ? 0.14 : 0.12) : run(dark ? 0.16 : 0.2, 0.04) }} />;
+  const line = { position: "absolute", left: 0, right: 0, height: 1.5, backgroundImage: run(1, 0.35) } as const;
+  return (
+    <View style={box}>
+      {on ? <><View style={{ ...line, top: 0 }} /><View style={{ ...line, bottom: 0 }} /></> : null}
+      <View style={{ position: "absolute", top: 0, bottom: 0, width: on ? 4 : 3, [right ? "right" : "left"]: 0, backgroundColor: alpha(tone, on ? 1 : 0.6) }} />
+    </View>
+  );
+}
+/** What is written small on a row that is lit: its ground has the color that said it before. */
+const lit = (ground: Ground, spot: Spot | null): Ground => (spot?.state === "live" ? { ...ground, ink2: alpha(ground.ink, 0.84), live: ground.ink } : ground);
+/** His game is on, and he is on the court. */
+const toneOf = (c: { live: string; warn: string }, court: boolean) => (court ? c.live : c.warn);
+
+/** A player's points as a bar from the middle out, in the color of his row while his game is on, gray once it is over, none before it. `lit`: it is no measure, and only says that he plays. */
+export function Reach({ points, most, live, court = true, half, right, lit }: { points: number; most: number; live: boolean; court?: boolean; half: number; right?: boolean; lit?: boolean }) {
+  const { c, dark } = useTheme();
+  const shade = live ? (court ? 0.34 : 0.2) : dark ? 0.13 : 0.09;
   return (
     <View pointerEvents="none" style={{ width: half, height: ROW - 1, alignItems: right ? "flex-end" : "flex-start" }}>
-      <View style={{ width: (half * Math.max(0, points)) / most, height: "100%", backgroundColor: alpha(live ? c.live : c.text, lit ? shade * 0.6 : shade) }} />
+      <View style={{ width: (half * Math.max(0, points)) / most, height: "100%", backgroundColor: alpha(live ? toneOf(c, court) : c.text, lit ? shade * 0.6 : shade) }} />
     </View>
   );
 }
