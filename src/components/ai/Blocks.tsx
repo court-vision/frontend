@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useState, type ReactNode } from "react";
+import { APP_PATH } from "@cv/core/desks/dime/say";
 import {
   barSpan,
   categoryX,
@@ -84,9 +85,6 @@ export function ChartBlock({ chart }: { chart: AiChart }) {
     </BlockFigure>
   );
 }
-
-// A path inside the app; anything else the server should never have sent is shown without a link
-const APP_PATH = /^\/(?!\/)[^\s\\]*$/;
 
 export function PlaceBlock({ place }: { place: AiPlace }) {
   return (

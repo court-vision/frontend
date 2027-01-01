@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Clock, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { ASK_SPEND } from "@cv/core/desks/dime/say";
 import { aiMessage, useAiAsksQuery, useCancelAiAsk } from "@cv/core/hooks/useAi";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
 import { ASK_STATE_LABEL, askClosedLine, askTone } from "@cv/core/lib/ai-timeline";
@@ -17,9 +18,6 @@ import s from "./ai.module.css";
  * at its time (Timeline.tsx); a team with no timeline lists them over the chat (ScheduledStrip). Each
  * runs once, at its time, as a check-in of its own: one Dime turn on the check-ins budget.
  */
-
-/** What every waiting ask says it will spend. */
-export const ASK_SPEND = "Runs one Dime turn on the check-ins budget.";
 
 type AskShown = Pick<AiAsk, "ask_id" | "what" | "due_at" | "state" | "reason" | "conversation_id">;
 

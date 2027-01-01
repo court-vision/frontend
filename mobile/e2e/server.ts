@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { DEMO_ACTING, DEMO_CONNECTIONS, DEMO_FEATURES, DEMO_PHONES, DEMO_PREFS, DEMO_PUSH_DEVICES, DEMO_TERMINALS, demoDime, demoDimeTeam, idleDemoDime } from "../../packages/core/src/lib/account-demo";
 import { demoActivity } from "../../packages/core/src/lib/home-activity-demo";
+import { dime } from "./dime";
 import { drafts, forgetDrafts } from "./drafts";
 import { HOME_DEMO, HOME_DEMO_CHECKINS, HOME_DEMO_DATE, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "../../packages/core/src/lib/home-demo";
 
@@ -225,6 +226,8 @@ async function answer(req: Request): Promise<Response> {
     if (at.endsWith("/ai/usage")) return json({ access: true, cap_usd: 5, month_usd: 1, model: "m", effort: "low" });
     if (at.endsWith("/ai/checkins"))
       return json({ teams: DIME, acting: DEMO_ACTING, features: DEMO_FEATURES, checkins: [...HOME_DEMO_CHECKINS].map(([team_id, c]) => ({ team_id, title: c.title, conversation_id: 7, state: "done", started_at: moved(c.at), finished_at: moved(c.at) })) });
+    const chatted = await chat(req, at.slice("/v1/internal".length), searchParams);
+    if (chatted) return chatted;
     // A new draft starts on the picked team's league: ten seats, as the sample rooms have
     if (/\/teams\/\d+\/league$/.test(at)) return json({ draft_settings: { pick_order: Array.from({ length: 10 }, (_, i) => i + 1) }, roster_slots: null });
     const draft = await drafts(req, at, TEAMS.teams[0]!.team_id);
@@ -240,13 +243,17 @@ async function answer(req: Request): Promise<Response> {
   return json(null, 404, "NOT_FOUND", `No ${at} here`);
 }
 
+/** What the Dime tab asks for, as it was at first for each who signs in. */
+const talk = () => dime(TEAMS.teams[0]!.team_id, { moved, json, say });
+let chat = talk();
+
 /** Ends the phone's key from outside, as the Account desk does. */
 Bun.serve({
   port: PORT,
   idleTimeout: 0,
   async fetch(req) {
     const { pathname } = new URL(req.url);
-    if (pathname === "/end-the-key") return (signedIn = false), (pushed = 0), forgetDrafts(), new Response("ended");
+    if (pathname === "/end-the-key") return (signedIn = false), (pushed = 0), forgetDrafts(), (chat = talk()), new Response("ended");
     const res = await answer(req);
     say(`${res.status} ${req.method} ${pathname}`);
     return res;
