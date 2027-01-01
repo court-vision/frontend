@@ -13,6 +13,7 @@ import { addDays } from "@cv/core/lib/calendar-day";
 import { ET_ZONE, localDate, localizeProseClocks } from "@cv/core/lib/local-time";
 import type {
   AiAsk,
+  AiAsks,
   AiAutopilotTeam,
   AiCheckinKind,
   AiCheckinSlot,
@@ -151,6 +152,21 @@ export function askMoveLine(a: Pick<AiAsk, "state" | "move">): { says: string; l
   if (a.move.automatic) return { says: "Dime sends this at that time if what you asked holds: moves like it are at AI on this team.", lets: null };
   if (a.move.approved) return { says: "Dime sends exactly this at that time if what you asked holds, and nothing else.", lets: false };
   return { says: "Dime can't send it yet. It would wait here for you to send.", lets: true };
+}
+
+/**
+ * An ask's block in a chat as it stands now: the block is as the chat was last read, so while it waits or runs the
+ * team's own list (`asks`) says its state. Its move never changes once it is saved, and the list can hold it from the
+ * moment before Dime put its move on it: then the block's stays.
+ */
+export function askAsItStands<T extends Pick<AiAsk, "ask_id" | "state" | "reason" | "conversation_id" | "move">>(
+  block: T,
+  asks: Pick<AiAsks, "waiting" | "recent"> | undefined
+): T {
+  if (!asks || (block.state !== "pending" && block.state !== "running")) return block;
+  const fresh = [...asks.waiting, ...asks.recent].find((a) => a.ask_id === block.ask_id);
+  if (!fresh) return block;
+  return { ...block, state: fresh.state, reason: fresh.reason, conversation_id: fresh.conversation_id, move: fresh.move ?? block.move };
 }
 
 /** An ask is due within the next few minutes (or just was) or running: what's showing it reads again soon. */

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ASK_SPEND, LET_DIME_SEND, TAKE_BACK } from "@cv/core/desks/dime/say";
 import { aiMessage, useAiAsksQuery, useApproveAiAsk, useCancelAiAsk } from "@cv/core/hooks/useAi";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
-import { ASK_STATE_LABEL, askClosedLine, askMoveLine, askTone, askWords } from "@cv/core/lib/ai-timeline";
+import { ASK_STATE_LABEL, askAsItStands, askClosedLine, askMoveLine, askTone, askWords } from "@cv/core/lib/ai-timeline";
 import { localDateTime } from "@cv/core/lib/local-time";
 import type { AiAsk, AiAskBlock as AskBlockData, AiAskState } from "@cv/core/types/ai";
 import dk from "@/components/desk/desk.module.css";
@@ -101,8 +101,7 @@ export function AskBlock({ ask, onOpen }: { ask: AskBlockData; onOpen?: (convers
   // asks (polled, and read again on a cancel) so a chat left open shows it run, and its Open
   const open = ask.state === "pending" || ask.state === "running";
   const team = useAiAsksQuery(ask.team_id, open);
-  const fresh = open && team.data ? [...team.data.waiting, ...team.data.recent].find((a) => a.ask_id === ask.ask_id) : undefined;
-  const now: AskShown = fresh ? { ...ask, state: fresh.state, reason: fresh.reason, conversation_id: fresh.conversation_id, move: fresh.move } : ask;
+  const now: AskShown = askAsItStands(ask, team.data);
   // Cancelled here: say so at once, before either is read again
   const [cancelled, setCancelled] = useState(false);
   const shown: AskShown = cancelled && now.state === "pending" ? { ...now, state: "cancelled", reason: "user" } : now;
