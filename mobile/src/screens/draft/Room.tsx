@@ -244,7 +244,7 @@ function About({ play, session, mayMove, onAsk }: { play: RoomPlay; session: Dra
   if (follows) {
     return <Strip title="Follows your ESPN draft" say="You pick in ESPN's own room" door={dime.can ? "Give Dime the seat" : null} onPress={change(true)} busy={dime.setting} />;
   }
-  if (stuck) return <Strip title="The other seats stopped" say={stuck} door="Try again" onPress={play.goOn} />;
+  if (stuck) return <Strip title="The draft stopped" say={stuck} door="Try again" onPress={play.goOn} />;
   if (!mayMove) return <Strip title="This phone can only look" say="Sign in again to draft from it" door="Sign in" onPress={onAsk} />;
   if (session.my_slot == null) return <Strip title="Which seat is yours?" say="Tap its number over the wall" />;
   return null;

@@ -420,16 +420,19 @@ export function useMockAdvanceMutation(sessionId: number) {
     },
     onError: (error) => {
       console.error("Mock advance error:", error);
+      // The read that onMutate stopped still has to come, and the picks may be in with only the answer lost
+      void queryClient.invalidateQueries({ queryKey: draftKeys.detail(sessionId) });
+      void queryClient.invalidateQueries({ queryKey: draftKeys.board(sessionId) });
     },
   });
 }
 
-/** What an undo changes: read again, never `removeQueries`, since the board row has to come *back*. */
-function readAfterUndo(queryClient: QueryClient, sessionId: number) {
-  queryClient.invalidateQueries({ queryKey: draftKeys.board(sessionId) });
-  queryClient.invalidateQueries({ queryKey: draftKeys.detail(sessionId) });
-  queryClient.invalidateQueries({ queryKey: draftKeys.recap(sessionId) });
-  queryClient.invalidateQueries({ queryKey: draftKeys.lists() });
+/** What an undo changes: read again, never `removeQueries`, since the board row has to come *back*. Done once the room is read. */
+function readAfterUndo(queryClient: QueryClient, sessionId: number): Promise<void> {
+  void queryClient.invalidateQueries({ queryKey: draftKeys.board(sessionId) });
+  void queryClient.invalidateQueries({ queryKey: draftKeys.recap(sessionId) });
+  void queryClient.invalidateQueries({ queryKey: draftKeys.lists() });
+  return queryClient.invalidateQueries({ queryKey: draftKeys.detail(sessionId) });
 }
 
 /** Undo a pick the room recorded itself, and with `andLater` every one made after it. */
@@ -443,11 +446,13 @@ export function useUndoDraftPickMutation(sessionId: number) {
       removeDraftPick({ getToken, path: { session_id: sessionId, overall_pick: overall }, query: andLater ? { and_later: true } : undefined }),
     onSuccess: (overall, { andLater }) => {
       toast.success(andLater ? `Back to pick ${overall}` : `Pick ${overall} undone`);
-      readAfterUndo(queryClient, sessionId);
     },
     onError: (error) => {
       console.error("Undo draft pick error:", error);
     },
+    // It lasts until the room is read, or the next pick would go by the numbers from before it. After an error too:
+    // the pick may be out with only the answer lost.
+    onSettled: () => readAfterUndo(queryClient, sessionId),
   });
 }
 
@@ -472,6 +477,6 @@ export function useEspnUndoMutation(sessionId: number) {
     retry: againOnFault,
     retryDelay: 1_000,
     // After a 404 too: the room may still show him there
-    onSettled: () => readAfterUndo(queryClient, sessionId),
+    onSettled: () => void readAfterUndo(queryClient, sessionId),
   });
 }
