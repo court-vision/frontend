@@ -10,11 +10,13 @@ import { signed } from "@cv/core/desks/week/format";
 import { gainSign } from "@cv/core/desks/week/market";
 import { fixesOf, sideSpots, tradesOf, versus, yourSpots, type Fix, type Versus } from "@cv/core/desks/week/spots";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
+import type { PrintedName } from "@cv/core/lib/names";
 import { pinTitle, pinsByDay } from "@cv/core/lib/steering";
 import { samePlace, withTrade } from "@cv/core/lib/week-desk";
 import type { DeskView, WeekGrid } from "@cv/core/types/week-desk";
 import { openPlayer } from "~/player";
 import { Bust, Icon, T } from "~/ui/bits";
+import { Name } from "~/ui/name";
 import { alpha, useGrounds, useTheme } from "~/ui/theme";
 import { SetToRun } from "./SetToRun";
 import { Game, HEADS, ROW, SUM, Slot, Table, starters, topOf } from "./Table";
@@ -69,15 +71,16 @@ export function Lineups({ model, desk, grid, day, width, word, seam, peek, scrol
   const inHand = useRef<typeof held>(null);
   const aim = useRef<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
-  const [going, setGoing] = useState<Going | null>(null);
+  const [sent, setSent] = useState<Going[]>([]);
+  const going = sent.find((g) => g.day === day);
 
-  const spots = useMemo(() => yourSpots(grid, day), [grid, day]);
+  const spots = useMemo(() => yourSpots(grid, day, duel), [grid, day, duel]);
   const theirs = useMemo(() => (duel ? sideSpots(duel, "opp", grid.days[day]?.date ?? null) : []), [duel, grid.days, day]);
   const trades = useMemo(() => (held ? tradesOf(desk, grid, day, held.player) : null), [held, desk, grid, day]);
   const onto = over != null ? trades?.get(over) : undefined;
-  const shown: Shown | null = onto ? { day, from: onto.from, to: onto.to } : going?.day === day && going.on === samePlace(desk.choices.staged[day]) ? going : null;
+  const shown: Shown | null = onto ? { day, from: onto.from, to: onto.to } : going?.on === samePlace(desk.choices.staged[day]) ? going : null;
   const [from, to] = [shown?.from, shown?.to];
-  const drawn = useMemo(() => (from && to ? yourSpots(withTrade(grid, day, from, to), day) : spots), [from, to, grid, day, spots]);
+  const drawn = useMemo(() => (from && to ? yourSpots(withTrade(grid, day, from, to), day, duel) : spots), [from, to, grid, day, duel, spots]);
   const rows = useMemo(() => versus(drawn, theirs), [drawn, theirs]);
   const active = starters(rows);
 
@@ -97,6 +100,7 @@ export function Lineups({ model, desk, grid, day, width, word, seam, peek, scrol
   const high = (key: string) => topOf(rows.findIndex((r) => r.key === key), active);
   const lift = useLatestCallback((row: number) => {
     const { key, you } = rows[row] ?? {};
+    // One at a time on a day: the last one there is still on its way
     if (!key || !you?.player || going) return;
     top.value = high(key);
     up.value = 1;
@@ -130,9 +134,10 @@ export function Lineups({ model, desk, grid, day, width, word, seam, peek, scrol
     slide.value = withTiming(0, { duration: 160 });
     up.value = withTiming(0, { duration: 200 });
     if (trade) {
-      setGoing({ day, from: trade.from, to: trade.to, on: samePlace(desk.choices.staged[day]) });
+      const it: Going = { day, from: trade.from, to: trade.to, on: samePlace(desk.choices.staged[day]) };
+      setSent((all) => [...all, it]);
       void impactAsync(ImpactFeedbackStyle.Light);
-      void tray.press({ do: "move", day, moves: trade.place.target.moves }).finally(() => setGoing(null));
+      void tray.press({ do: "move", day, moves: trade.place.target.moves }).finally(() => setSent((all) => all.filter((g) => g !== it)));
     } else {
       top.value = high(his.row);
       if (!off && Math.abs(slid) > SLID) onPlayer(his.player);
@@ -191,7 +196,7 @@ export function Lineups({ model, desk, grid, day, width, word, seam, peek, scrol
     if (key === holds) return null;
     const [trade, fix] = [trades?.get(key), shown || held ? undefined : fixes.get(key)];
     if (trade && !left(key)) return <Worth gain={trade.place.target.gain} />;
-    return fix ? <FixIt fix={fix} name={nameOf(fix.comesIn)?.short ?? "him"} onPress={() => void tray.press({ do: "move", day, moves: fix.target.moves })} /> : undefined;
+    return fix ? <FixIt fix={fix} who={nameOf(fix.comesIn) ?? undefined} onPress={() => void tray.press({ do: "move", day, moves: fix.target.moves })} /> : undefined;
   };
   const who = held && drawn.find((s) => s.player?.id === held.player);
   const under = holds != null ? rows.findIndex((r) => r.key === holds) : -1;
@@ -226,7 +231,7 @@ export function Lineups({ model, desk, grid, day, width, word, seam, peek, scrol
               <>
                 <Bust id={who.player.nbaId} name={who.player.name} width={38} height={ROW - 3} faded={who.state === "out"} />
                 <View style={{ flex: 1, gap: 1 }}>
-                  <T size={15} face="semi" lines={1} grows={1.05} style={{ letterSpacing: -0.3, color: mine.ink }}>{who.player.name}</T>
+                  <Name of={who.player} size={15} face="semi" grows={1.05} style={{ letterSpacing: -0.3, color: mine.ink }} />
                   <Game spot={who} ground={mine} />
                 </View>
                 {onto ? <T size={17} face="monoSemi" lines={1} grows={1.05} style={{ letterSpacing: -0.8, color: gainSign(onto.place.target.gain) === "down" ? mine.out : mine.ink }}>{signed(onto.place.target.gain)}</T> : null}
@@ -274,12 +279,12 @@ function Worth({ gain }: { gain: number }) {
 }
 
 /** One press for a spot that will score nothing: who would start there. */
-function FixIt({ fix, name, onPress }: { fix: Fix; name: string; onPress: () => void }) {
+function FixIt({ fix, who = { short: "him", last: "him" }, onPress }: { fix: Fix; who?: PrintedName; onPress: () => void }) {
   const { c } = useTheme();
   const { you } = useGrounds();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Start ${name}, ${signed(fix.target.gain)} to your week`} onPress={onPress} hitSlop={{ top: 6, bottom: 6, left: 6 }} style={({ pressed }) => ({ height: 31, paddingHorizontal: 11, justifyContent: "center", borderRadius: 7 * c.round, backgroundColor: you.bg, opacity: pressed ? 0.7 : 1 })}>
-      <T size={14} face="semi" lines={1} grows={1.05} style={{ letterSpacing: -0.2, color: you.ink }}>Start {name}</T>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Start ${who.short}, ${signed(fix.target.gain)} to your week`} onPress={onPress} hitSlop={{ top: 6, bottom: 6, left: 6 }} style={({ pressed }) => ({ height: 31, paddingHorizontal: 11, justifyContent: "center", borderRadius: 7 * c.round, backgroundColor: you.bg, opacity: pressed ? 0.7 : 1 })}>
+      <Name of={who} lead="Start" size={14} face="semi" grows={1.05} style={{ letterSpacing: -0.2, color: you.ink }} />
     </Pressable>
   );
 }

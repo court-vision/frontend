@@ -13,7 +13,7 @@ import type { LeagueDetail, LeagueSummary, TeamResponseData } from "@cv/core/typ
 import type { YahooLeague, YahooTeam } from "@cv/core/types/yahoo";
 import type { Capabilities } from "@cv/core/lib/account";
 import type { BrowserPush } from "@cv/core/platform/device-push";
-import { AI_ROWS, ROW_LABEL, LEVEL_LABEL, lineupLevel, lineupPrefs, offersAi, tableOf } from "@cv/core/lib/ai-autonomy";
+import { AI_ROWS, ROW_LABEL, LEVEL_LABEL, lineupLevel, lineupPrefs, offersAi, runLevel, tableOf } from "@cv/core/lib/ai-autonomy";
 import { DEFAULT_9CAT } from "@cv/core/lib/category-format";
 import { sportOf, type SportKey } from "@cv/core/lib/sports";
 
@@ -381,7 +381,7 @@ export function demoDimeChange(
   const levels = Object.entries(change.levels ?? {}) as Array<[AiAutomationName, AiLevel]>;
   for (const [row, level] of levels) {
     const option = team.rows.find((r) => r.row === row)?.options.find((o) => o.level === level);
-    if (option && !option.available) throw new Error(`${ROW_LABEL[row]} can't be ${LEVEL_LABEL[level]}: ${option.reason}`);
+    if (option && !option.available) throw new Error(`${ROW_LABEL[row]} can't be ${LEVEL_LABEL[runLevel(level)]}: ${option.reason}`);
   }
   let rows = new Set(d.ai_rows);
   let autopilot = d.autopilot;

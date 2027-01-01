@@ -2,85 +2,42 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth, useClerk, useUser } from "@clerk/nextjs";
-import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { create } from "zustand";
-import { useAiCheckinsQuery, useAiUsageQuery, useSetAiAutopilot, useSetAiFeatures } from "@cv/core/hooks/useAi";
+import { DEMO_SETTINGS, NO_OVERRIDE, loaded, ready, useDemoStore, useLiveSettings, wait } from "@cv/core/desks/account/settings";
 import { useConnectEspnMutation, useConnectionsQuery, useDeleteConnectionMutation, useEspnAccountTeamsQuery, useVerifyConnectionMutation } from "@cv/core/hooks/useConnections";
-import { appKeys, useAppPhonesQuery, useRevokeAppPhone } from "@cv/core/hooks/useAppSignIn";
-import { cvKeys, useCvTerminalsQuery, useRevokeCvTerminal } from "@cv/core/hooks/useCv";
-import {
-  notificationKeys,
-  useBrowserPushQuery,
-  useDeleteTeamPreferenceMutation,
-  useNotificationPreferencesQuery,
-  usePushStateQuery,
-  useTeamNotificationPreferencesQuery,
-  useUpsertTeamPreferenceMutation,
-} from "@cv/core/hooks/useNotificationPreferences";
+import { appKeys } from "@cv/core/hooks/useAppSignIn";
+import { cvKeys } from "@cv/core/hooks/useCv";
+import { notificationKeys, useBrowserPushQuery } from "@cv/core/hooks/useNotificationPreferences";
 import { useSeason } from "@cv/core/hooks/useSeason";
 import { useSignOut } from "@/hooks/useSignOut";
 import { teamsKeys, useAddTeamMutation, useDeleteTeamMutation, useSyncTeamLeagueMutation, useTeamLeagueQuery, useTeamsQuery, useUpdateTeamMutation } from "@cv/core/hooks/useTeams";
 import { useYahooLeagues, useYahooTeams } from "@cv/core/hooks/useYahoo";
-import {
-  addPushDevice,
-  getPreferences,
-  getTeamPreferences,
-  removePushDevice,
-  testPush,
-  updatePreferences,
-  yahooAuthorize,
-} from "@cv/core/lib/generated/calls";
+import { addPushDevice, removePushDevice, testPush, yahooAuthorize } from "@cv/core/lib/generated/calls";
 import { ApiError, userMessage } from "@cv/core/lib/api-error";
 import { unwrapWithMessage } from "@cv/core/lib/http";
 import { scoringLabel } from "@cv/core/lib/category-format";
 import { seasonLabel } from "@cv/core/lib/account";
 import { autopilotLive } from "@cv/core/lib/ai-autonomy";
-import { withPick } from "@cv/core/lib/alert-channels";
 import { browserEnv, deviceLabel, pushSupport, subscribeBrowser, unsubscribeBrowser, type BrowserPush } from "@cv/core/platform/device-push";
 import {
-  DEMO_ACCOUNT_TEAMS,
+  DEMO_ACTING,
   DEMO_CAPS,
   DEMO_LEAGUES,
-  DEMO_CONNECTIONS,
-  DEMO_PREFS,
-  DEMO_PUSH_DEVICES,
-  DEMO_THIS_BROWSER,
   DEMO_TEAMS,
-  DEMO_TEAM_PREFS,
-  DEMO_PHONES,
-  DEMO_TERMINALS,
+  DEMO_THIS_BROWSER,
   DEMO_USER,
   DEMO_YAHOO_LEAGUES,
   DEMO_YAHOO_TEAMS,
-  DEMO_FEATURES,
-  DEMO_ACTING,
-  demoDime,
-  demoDimeChange,
-  demoDimeTeam,
-  idleDemoDime,
   demoLeagueDetail,
-  type DemoDime,
 } from "@cv/core/lib/account-demo";
 import { sportOf } from "@cv/core/lib/sports";
 import { useUIStore } from "@cv/core/stores/useUIStore";
-import type { AiFeatures } from "@cv/core/types/ai";
 import type { EspnAccountTeam, ProviderConnection } from "@cv/core/types/connections";
-import type { AppPhone } from "@cv/core/types/app-sign-in";
-import type { CvTerminal } from "@cv/core/types/cv";
-import type { NotificationPreference, NotificationTeamPreference, PushDevice, PushState } from "@cv/core/types/notifications";
+import type { PushDevice, PushState } from "@cv/core/types/notifications";
 import type { LeagueDetail, LeagueInfoRequest, TeamResponseData } from "@cv/core/types/team";
 import type { YahooLeague, YahooTeam } from "@cv/core/types/yahoo";
-import type { AccountModel, AddTeamModel, DimeState, Loaded, ModelStatus } from "@cv/core/desks/account/model";
-
-function loaded<T>(q: UseQueryResult<T | null>): Loaded<NonNullable<T>> {
-  return {
-    data: (q.data as NonNullable<T> | null | undefined) ?? null,
-    loading: q.isLoading,
-    error: q.error ? userMessage(q.error) : null,
-    refetch: () => void q.refetch(),
-  };
-}
+import type { AccountModel, AddTeamModel, Loaded, ModelStatus } from "@cv/core/desks/account/model";
 
 // ---------------------------------------------------------------------------
 // Live: the API, through the shared hooks
@@ -90,32 +47,7 @@ const useLiveLeague = (teamId: number | null): Loaded<LeagueDetail> => loaded(us
 const useLiveAccountTeams = (connectionId: number | null): Loaded<EspnAccountTeam[]> => loaded(useEspnAccountTeamsQuery(connectionId));
 const useLiveYahooLeagues = (connectionId: number | null): Loaded<YahooLeague[]> => loaded(useYahooLeagues(connectionId));
 const useLiveYahooTeams = (connectionId: number | null, leagueKey: string | null): Loaded<YahooTeam[]> => loaded(useYahooTeams(connectionId, leagueKey));
-const useLivePrefs = (): Loaded<NotificationPreference> => loaded(useNotificationPreferencesQuery());
-const useLiveTeamPrefs = (): Loaded<NotificationTeamPreference[]> => loaded(useTeamNotificationPreferencesQuery());
-const useLiveTerminals = (): Loaded<CvTerminal[]> => loaded(useCvTerminalsQuery());
-const useLivePhones = (): Loaded<AppPhone[]> => loaded(useAppPhonesQuery());
-const useLivePush = (): Loaded<PushState> => loaded(usePushStateQuery());
 const useLiveThisBrowser = (): Loaded<BrowserPush> => loaded(useBrowserPushQuery());
-
-/** Dime's teams, the server's switches and the features, out of the AI desk's check-ins read: only with CV AI. */
-function useLiveDime(): Loaded<DimeState> {
-  const usage = useAiUsageQuery();
-  const access = usage.data?.access === true;
-  const { data, isLoading, error, refetch } = useAiCheckinsQuery(access);
-  // Still loading until CV AI access is known, so a team never shows the no-AI controls first. A failed
-  // access read is the AI desk switched off (AI_DISABLED), which counts as no CV AI; a failed check-ins
-  // read with access is an error, since the team's AI levels are then unknown.
-  const usageLoading = usage.isLoading;
-  return useMemo(
-    () => ({
-      data: access && data ? { teams: data.teams, acting: data.acting ?? null, features: data.features ?? null } : null,
-      loading: usageLoading || (access && isLoading),
-      error: access && error ? userMessage(error) : null,
-      refetch: () => void refetch(),
-    }),
-    [access, data, usageLoading, isLoading, error, refetch]
-  );
-}
 
 /** The add-team flow's needs, from the API. The Week desk uses this on its own. */
 export function useLiveAddTeam(): AddTeamModel {
@@ -196,12 +128,7 @@ export function useLiveAccount(): AccountModel {
   const sync = useSyncTeamLeagueMutation();
   const verify = useVerifyConnectionMutation();
   const disconnect = useDeleteConnectionMutation();
-  const saveTeamPrefs = useUpsertTeamPreferenceMutation();
-  const clearTeamPrefs = useDeleteTeamPreferenceMutation();
-  const setAutopilot = useSetAiAutopilot();
-  const setFeatures = useSetAiFeatures();
-  const revokeTerminal = useRevokeCvTerminal();
-  const revokePhone = useRevokeAppPhone();
+  const settings = useLiveSettings();
 
   let status: ModelStatus = "ready";
   let message: string | null = null;
@@ -221,12 +148,6 @@ export function useLiveAccount(): AccountModel {
   const syncAsync = sync.mutateAsync;
   const verifyAsync = verify.mutateAsync;
   const disconnectAsync = disconnect.mutateAsync;
-  const saveTeamPrefsAsync = saveTeamPrefs.mutateAsync;
-  const clearTeamPrefsAsync = clearTeamPrefs.mutateAsync;
-  const setAutopilotAsync = setAutopilot.mutateAsync;
-  const setFeaturesAsync = setFeatures.mutateAsync;
-  const revokeTerminalAsync = revokeTerminal.mutateAsync;
-  const revokePhoneAsync = revokePhone.mutateAsync;
 
   /** The update route wants the whole league_info back; blanks keep what is stored. */
   const updateTeam = useCallback(
@@ -253,6 +174,7 @@ export function useLiveAccount(): AccountModel {
 
   const model: AccountModel = {
     ...addTeamModel,
+    ...settings,
     status,
     message,
     teams: teams.data ?? [],
@@ -294,35 +216,6 @@ export function useLiveAccount(): AccountModel {
     disconnect: async (connectionId) => {
       await disconnectAsync(connectionId);
     },
-    usePrefs: useLivePrefs,
-    patchPrefs: async (patch) => {
-      // The stored set as it stands, so a change lands on what is stored now and nothing else moves. The
-      // delivery goes back only when the patch names it: read back, an account that never picked would
-      // store "email", and its first device turning push on would then leave it on email.
-      const current = await getPreferences({ getToken });
-      const { delivery: _read, ...rest } = current;
-      void _read;
-      const change = patch(current);
-      const saved = await updatePreferences({ getToken, body: { ...rest, ...change } });
-      // A read still on its way began before this save: drop it, so it can't land over what was saved
-      await queryClient.cancelQueries({ queryKey: notificationKeys.preferences(), exact: true });
-      queryClient.setQueryData(notificationKeys.preferences(), saved);
-      if ("delivery" in change) void queryClient.invalidateQueries({ queryKey: notificationKeys.push(), exact: true });
-    },
-    useTeamPrefs: useLiveTeamPrefs,
-    saveTeamPrefs: async (teamId, data) => {
-      await saveTeamPrefsAsync({ teamId, data });
-    },
-    pickTeamChannel: async (teamId, kind, channel) => {
-      // The team's picks as stored now, not as this page last read them (the save sends the whole map)
-      const stored = await getTeamPreferences({ getToken }, []);
-      const current = stored.find((p) => p.team_id === teamId);
-      await saveTeamPrefsAsync({ teamId, data: { channels: withPick(current?.channels, kind, channel) } });
-    },
-    clearTeamPrefs: async (teamId) => {
-      await clearTeamPrefsAsync(teamId);
-    },
-    usePush: useLivePush,
     useThisBrowser: useLiveThisBrowser,
     turnOnPush: async (publicKey, label) => {
       const keys = await subscribeBrowser(publicKey);
@@ -351,15 +244,6 @@ export function useLiveAccount(): AccountModel {
       queryClient.setQueryData<PushState>(notificationKeys.push(), (old) => (old ? { ...old, devices: data.devices } : old));
       return { result: data, message };
     },
-    useDime: useLiveDime,
-    setDime: (teamId, change) => setAutopilotAsync({ teamId, change }),
-    setFeatures: async (change) => {
-      await setFeaturesAsync(change);
-    },
-    useTerminals: useLiveTerminals,
-    revokeTerminal: (terminalId) => revokeTerminalAsync(terminalId),
-    usePhones: useLivePhones,
-    revokePhone: (phoneId) => revokePhoneAsync(phoneId),
     user: isSignedIn
       ? {
           name: user?.fullName ?? user?.firstName ?? null,
@@ -377,44 +261,6 @@ export function useLiveAccount(): AccountModel {
 // Demo: a made-up account, every write in memory
 // ---------------------------------------------------------------------------
 
-interface DemoState {
-  teams: TeamResponseData[];
-  connections: ProviderConnection[];
-  accountTeams: EspnAccountTeam[];
-  prefs: NotificationPreference;
-  teamPrefs: NotificationTeamPreference[];
-  /** The account's push devices, and this browser's endpoint once push is on here. */
-  pushDevices: PushDevice[];
-  thisEndpoint: string | null;
-  terminals: CvTerminal[];
-  phones: AppPhone[];
-  dime: DemoDime[];
-  features: AiFeatures;
-  selectedTeamId: number | null;
-  nextTeamId: number;
-  set: (patch: Partial<DemoState> | ((s: DemoState) => Partial<DemoState>)) => void;
-}
-
-const useDemoStore = create<DemoState>()((set) => ({
-  teams: DEMO_TEAMS,
-  connections: DEMO_CONNECTIONS,
-  accountTeams: DEMO_ACCOUNT_TEAMS,
-  prefs: DEMO_PREFS,
-  teamPrefs: DEMO_TEAM_PREFS,
-  pushDevices: DEMO_PUSH_DEVICES,
-  thisEndpoint: null,
-  terminals: DEMO_TERMINALS,
-  phones: DEMO_PHONES,
-  dime: demoDime(),
-  features: DEMO_FEATURES,
-  selectedTeamId: 1,
-  nextTeamId: 4,
-  set: (patch) => set(patch),
-}));
-
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const ready = <T,>(data: T | null): Loaded<T> => ({ data, loading: false, error: null, refetch: () => {} });
-
 const useDemoLeague = (teamId: number | null): Loaded<LeagueDetail> => {
   const teams = useDemoStore((s) => s.teams);
   return useMemo(() => ready<LeagueDetail>(teamId != null ? demoLeagueDetail(teamId, teams) : null), [teamId, teams]);
@@ -427,15 +273,6 @@ const useDemoYahooLeagues = (connectionId: number | null): Loaded<YahooLeague[]>
   useMemo(() => ready(connectionId != null ? DEMO_YAHOO_LEAGUES : []), [connectionId]);
 const useDemoYahooTeams = (connectionId: number | null, leagueKey: string | null): Loaded<YahooTeam[]> =>
   useMemo(() => ready(connectionId != null && leagueKey ? (DEMO_YAHOO_TEAMS[leagueKey] ?? []) : []), [connectionId, leagueKey]);
-const useDemoPrefs = (): Loaded<NotificationPreference> => ready(useDemoStore((s) => s.prefs));
-const useDemoTeamPrefs = (): Loaded<NotificationTeamPreference[]> => ready(useDemoStore((s) => s.teamPrefs));
-const useDemoTerminals = (): Loaded<CvTerminal[]> => ready(useDemoStore((s) => s.terminals));
-const useDemoPhones = (): Loaded<AppPhone[]> => ready(useDemoStore((s) => s.phones));
-const useDemoPush = (): Loaded<PushState> => {
-  const delivery = useDemoStore((s) => s.prefs.delivery);
-  const devices = useDemoStore((s) => s.pushDevices);
-  return useMemo(() => ready<PushState>({ enabled: true, public_key: "demo", delivery: delivery ?? "email", devices }), [delivery, devices]);
-};
 const useDemoThisBrowser = (): Loaded<BrowserPush> => {
   const endpoint = useDemoStore((s) => s.thisEndpoint);
   // The real browser's support and name (an iPhone in Safari sees the Home Screen steps); the rest is pretend
@@ -449,26 +286,6 @@ const useDemoThisBrowser = (): Loaded<BrowserPush> => {
     [endpoint, real]
   );
 };
-const useDemoDime = (): Loaded<DimeState> => {
-  const teams = useDemoStore((s) => s.teams);
-  const dime = useDemoStore((s) => s.dime);
-  const prefs = useDemoStore((s) => s.prefs);
-  const teamPrefs = useDemoStore((s) => s.teamPrefs);
-  const features = useDemoStore((s) => s.features);
-  return useMemo(
-    () =>
-      ready<DimeState>({
-        // Every team of the account, as the server lists them for CV AI; one never switched on reads idle
-        teams: teams.map((t) =>
-          demoDimeTeam(dime.find((d) => d.team_id === t.team_id) ?? idleDemoDime(t.team_id), prefs, teamPrefs.find((p) => p.team_id === t.team_id))
-        ),
-        acting: DEMO_ACTING,
-        features,
-      }),
-    [teams, dime, prefs, teamPrefs, features]
-  );
-};
-
 /**
  * Whether the demo's Dime is running a team on autopilot. The Week desk's demo reads it, so the
  * switch flipped in the Account demo shows in its bar as it would for a real team (both live in
@@ -477,25 +294,6 @@ const useDemoDime = (): Loaded<DimeState> => {
 export function useDemoAutopilot(teamId: number | null): boolean {
   const d = useDemoStore((s) => s.dime.find((x) => x.team_id === teamId));
   return autopilotLive(d ? { autopilot: d.autopilot, on: d.paused_at == null } : null, DEMO_ACTING);
-}
-
-/** A team's override with `patch` written over it, added when the team had none (as the server's upsert). */
-function upsertTeamPrefs(list: NotificationTeamPreference[], teamId: number, patch: Partial<NotificationTeamPreference>): NotificationTeamPreference[] {
-  const blank: NotificationTeamPreference = {
-    team_id: teamId,
-    has_override: true,
-    lineup_alerts_enabled: null,
-    alert_minutes_before: null,
-    auto_lineup_enabled: null,
-    late_scratch_level: null,
-    daily_actions_level: null,
-    email: null,
-    channels: null,
-  };
-  // As the server stores them: no picks left is none (null), every alert by the account's again
-  const write = "channels" in patch ? { ...patch, channels: patch.channels && Object.keys(patch.channels).length ? patch.channels : null } : patch;
-  const found = list.some((p) => p.team_id === teamId);
-  return found ? list.map((p) => (p.team_id === teamId ? { ...p, ...write, has_override: true } : p)) : [...list, { ...blank, ...write }];
 }
 
 /** The team a request names: ESPN numbers each sport's leagues apart, so the sport is part of it. */
@@ -570,7 +368,7 @@ export function useDemoAddTeam(): AddTeamModel {
       selectedTeamId: team.team_id,
       connections: s.connections.map((c) => (c.id === connectionId ? { ...c, teams: [...c.teams, row] } : c)),
       accountTeams: connectionId === 1 ? trackOnAccount(s.accountTeams, body, team.team_id) : s.accountTeams,
-      teamPrefs: [...s.teamPrefs, { team_id: team.team_id, has_override: false, lineup_alerts_enabled: null, alert_minutes_before: null, auto_lineup_enabled: null, late_scratch_level: null, daily_actions_level: null, email: null, channels: null }],
+      teamPrefs: [...s.teamPrefs, { ...NO_OVERRIDE, team_id: team.team_id }],
     });
     toast.success(`${body.team_name} added (demo)`);
     return { teamId: team.team_id };
@@ -607,6 +405,7 @@ export function useDemoAccount(): AccountModel {
 
   return {
     ...addTeamModel,
+    ...DEMO_SETTINGS,
     status: "ready",
     message: null,
     teams: state.teams,
@@ -698,38 +497,7 @@ export function useDemoAccount(): AccountModel {
       }));
       toast.success("Account disconnected; its teams stay (demo)");
     },
-    usePrefs: useDemoPrefs,
-    patchPrefs: async (patch) => {
-      await wait(300);
-      set((s) => ({ prefs: { ...s.prefs, ...patch(s.prefs) } }));
-    },
-    useTeamPrefs: useDemoTeamPrefs,
-    saveTeamPrefs: async (teamId, data) => {
-      await wait(300);
-      set((s) => ({ teamPrefs: upsertTeamPrefs(s.teamPrefs, teamId, data) }));
-      toast.success("Team settings saved (demo)");
-    },
-    pickTeamChannel: async (teamId, kind, channel) => {
-      await wait(300);
-      set((s) => {
-        const current = s.teamPrefs.find((p) => p.team_id === teamId);
-        return { teamPrefs: upsertTeamPrefs(s.teamPrefs, teamId, { channels: withPick(current?.channels, kind, channel) }) };
-      });
-      toast.success("Team settings saved (demo)");
-    },
-    clearTeamPrefs: async (teamId) => {
-      await wait(300);
-      set((s) => ({
-        teamPrefs: s.teamPrefs.map((p) =>
-          p.team_id === teamId
-            ? { team_id: teamId, has_override: false, lineup_alerts_enabled: null, alert_minutes_before: null, auto_lineup_enabled: null, late_scratch_level: null, daily_actions_level: null, email: null, channels: null }
-            : p
-        ),
-      }));
-      toast.success("Back to the account's settings (demo)");
-    },
     // Push: nothing asks the browser; the devices and the choice stay in memory
-    usePush: useDemoPush,
     useThisBrowser: useDemoThisBrowser,
     turnOnPush: async (_key, label) => {
       await wait(400);
@@ -758,42 +526,6 @@ export function useDemoAccount(): AccountModel {
       const devices = useDemoStore.getState().pushDevices;
       const sent = devices.filter(hit).length;
       return { result: { sent, failed: 0, gone: 0, devices }, message: `Sent to ${sent} device(s) (demo)` };
-    },
-    // Dime runs on every demo team: every change stays in memory, as the server would make it
-    useDime: useDemoDime,
-    setDime: async (teamId, change) => {
-      await wait(300);
-      const st = useDemoStore.getState();
-      if (!st.teams.some((t) => t.team_id === teamId)) throw new Error("Team not found (demo)");
-      const d = st.dime.find((x) => x.team_id === teamId) ?? idleDemoDime(teamId);
-      const override = st.teamPrefs.find((p) => p.team_id === teamId);
-      const team = demoDimeTeam(d, st.prefs, override);
-      const current = { lineup_alerts_enabled: override?.lineup_alerts_enabled ?? null, auto_lineup_enabled: override?.auto_lineup_enabled ?? null };
-      const { dime, lineup, lateScratch, dailyActions } = demoDimeChange(d, team, current, change);
-      const levels = { ...(lateScratch ? { late_scratch_level: lateScratch } : {}), ...(dailyActions ? { daily_actions_level: dailyActions } : {}) };
-      const patch = lineup || lateScratch || dailyActions ? { ...lineup, ...levels } : null;
-      set((s) => ({
-        dime: s.dime.some((x) => x.team_id === teamId) ? s.dime.map((x) => (x.team_id === teamId ? dime : x)) : [...s.dime, dime],
-        teamPrefs: patch ? upsertTeamPrefs(s.teamPrefs, teamId, patch) : s.teamPrefs,
-        features: change.autopilot ? { memory: true, draft_rooms: true } : s.features,
-      }));
-      return demoDimeTeam(dime, useDemoStore.getState().prefs, useDemoStore.getState().teamPrefs.find((p) => p.team_id === teamId));
-    },
-    setFeatures: async (change) => {
-      await wait(300);
-      set((s) => ({ features: { ...s.features, ...change } }));
-    },
-    useTerminals: useDemoTerminals,
-    revokeTerminal: async (terminalId) => {
-      await wait(300);
-      set((s) => ({ terminals: s.terminals.filter((t) => t.id !== terminalId) }));
-      toast.success("That terminal is signed out (demo)");
-    },
-    usePhones: useDemoPhones,
-    revokePhone: async (phoneId) => {
-      await wait(300);
-      set((s) => ({ phones: s.phones.filter((p) => p.id !== phoneId) }));
-      toast.success("That phone is signed out (demo)");
     },
     user: DEMO_USER,
     signOut: () => toast.info("Demo: nothing to sign out of"),

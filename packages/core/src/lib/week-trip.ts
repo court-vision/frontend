@@ -12,6 +12,8 @@ export interface BroughtMove {
   kind: DailyActionKind;
   /** The row's own sentence, for telling the user what became of it. */
   title: string;
+  /** All of it and ESPN's day it is for, for a Week that doesn't read today's moves itself (the phone app's). */
+  whole?: { action: DailyAction; period: number | null };
 }
 
 interface Row {

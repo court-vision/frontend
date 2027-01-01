@@ -4,13 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DeskDialog } from "@/components/desk/DeskDialog";
 import dk from "@/components/desk/desk.module.css";
-import { toApiError } from "@cv/core/lib/api-error";
 import { importFailure, type ImportFailure } from "@cv/core/lib/draft-import";
 import { DEMO_POOL } from "@cv/core/lib/draft-demo";
 import { DEFAULT_ROUNDS, draftableSpots } from "@cv/core/lib/draft-roster";
 import { useTeamLeagueQuery } from "@cv/core/hooks/useTeams";
 import type { DraftKind, DraftSession, DraftType, ScoringFormat } from "@cv/core/types/draft";
-import { NO_TEAM, createFormStart, importFormStart, type LobbyModel, type TeamChoice } from "@cv/core/desks/draft/model";
+import { NO_TEAM, createFormStart, importFormStart, newRoomBody, roomInTheWay, type LobbyModel, type TeamChoice } from "@cv/core/desks/draft/model";
 import s from "./draft.module.css";
 
 /** Where the picks come from — the one choice that shapes everything else about a room. */
@@ -118,24 +117,14 @@ export function CreateRoomDialog({
     setBusy(true);
     setExisting(null);
     try {
-      const session = await model.create({
-        name: name.trim() || null,
-        team_id: team?.id ?? null,
-        kind: model.demo ? "mock" : kind,
-        draft_type: model.demo ? "snake" : draftType === "" ? null : draftType,
-        my_slot: slot,
-        rounds: roundsValue,
-        // Seats for a team-less room: positional ids, only their count matters.
-        pick_order: ownSeats == null ? null : Array.from({ length: ownSeats }, (_, i) => i + 1),
-        scoring_format: team ? null : format,
-        keepers: [],
-      });
+      const session = await model.create(
+        newRoomBody({ name, team, kind, draftType: draftType === "" ? null : draftType, seats: ownSeats, slot, rounds: roundsValue, format, demo: model.demo })
+      );
       onCreated(session);
     } catch (error) {
       // One live room per league: point at the one that exists.
-      const api = toApiError(error);
-      const id = (api.data as { existing_session_id?: number } | null)?.existing_session_id;
-      if (api.code === "DRAFT_ROOM_ALREADY_LINKED" && id) setExisting(id);
+      const id = roomInTheWay(error);
+      if (id != null) setExisting(id);
     } finally {
       setBusy(false);
     }

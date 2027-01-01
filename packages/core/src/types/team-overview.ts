@@ -12,7 +12,6 @@ export type TeamState = TeamOverview["state"];
 export type OverviewItem = S["OverviewItem"];
 export type CoveredBy = NonNullable<OverviewItem["covered_by"]>;
 export type OverviewAutomation = S["OverviewAutomation"];
-export type AutomationLevel = OverviewAutomation["lineup"];
 export type OverviewSeat = S["OverviewSeat"];
 export type SeatMark = OverviewSeat["mark"];
 export type OverviewDay = S["OverviewDay"];

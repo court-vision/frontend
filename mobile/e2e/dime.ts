@@ -7,7 +7,7 @@ import { MOCK_LINEUP_STATE, lineupPlayer } from "../../packages/core/src/__fixtu
 import { aiKeys } from "../../packages/core/src/hooks/useAi";
 import { AI_DEMO_DATE, AI_DEMO_TEAM, seedAiDemo } from "../../packages/core/src/lib/ai-demo";
 import type { AiStreamEvent } from "../../packages/core/src/lib/ai-stream";
-import type { AiCheckins, AiConversation, AiConversationSummary, AiNote, AiPart, AiProposalChip, AiTimeline, MoveOutcome } from "../../packages/core/src/types/ai";
+import type { AiConversation, AiConversationSummary, AiNote, AiPart, AiProposalChip, AiTimeline, MoveOutcome } from "../../packages/core/src/types/ai";
 
 type Player = readonly [espn: number, nba: number, name: string, team: string];
 const P = {
@@ -149,13 +149,11 @@ export function dime(team: number, { moved, json, say }: Words) {
     return new Response(body, { headers: { "content-type": "text/event-stream", "cache-control": "no-cache", "access-control-allow-origin": "*" } });
   }
 
-  /** What it does on the team, beside the check-ins that Home shows. */
-  const runs = mine(kept<AiCheckins>(aiKeys.checkins(null)));
-  runs.teams[0]!.next = { kind: "pre_lock", date: today, due_at: hence(1) };
-
   /** `at`: the route, without what every one of them starts with. Null: not one of Dime's. */
-  async function route(req: Request, at: string, asked: URLSearchParams): Promise<Response | null> {
+  return async function route(req: Request, at: string, asked: URLSearchParams): Promise<Response | null> {
     const how = `${req.method} ${at.replace(/\d+/g, "#")}`;
+    // A move that Dime offered says so; any other is Week's
+    if (req.method === "POST" && at.startsWith("/teams/") && !(await req.clone().json().catch(() => null))?.proposal_id) return null;
     const [id = 0] = (at.match(/\d+/g) ?? []).slice(-1).map(Number);
     switch (how) {
       case "GET /ai/conversations":
@@ -215,6 +213,5 @@ export function dime(team: number, { moved, json, say }: Words) {
         return json({ pickup_id: 1, status: "pending" }, 200, null, "Dyson Daniels is picked up before Friday's games");
     }
     return null;
-  }
-  return { runs, route };
+  };
 }

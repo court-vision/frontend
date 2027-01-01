@@ -9,10 +9,10 @@ import type { components } from "@cv/core/types/generated/api";
 
 type S = components["schemas"];
 
-/** The Late scratches row below AI: off, notify (an alert with the swap a ruling calls for) or act (Court Vision makes it). */
+/** Late scratches below AI: act (Court Vision makes the swap a ruling calls for), notify (only an alert with it: Off with its alert on, to the user) or off. */
 export type LateScratchLevel = S["NotificationPreferenceResp"]["late_scratch_level"];
 
-/** The Daily actions row below AI: off or act (Court Vision makes the IR moves and fills open roster spots, never a drop). Notify isn't built yet. */
+/** The Daily actions row below AI: off or act (Court Vision makes the IR moves and fills open roster spots, never a drop). */
 export type DailyActionsLevel = S["NotificationPreferenceResp"]["daily_actions_level"];
 
 /**
@@ -36,7 +36,7 @@ export type AlertChannel = S["NotificationPreferenceResp"]["channels"][string];
 export type AlertChannels = Partial<Record<AlertKind, AlertChannel>>;
 
 /**
- * The account's settings. `lineup_alerts_enabled` is Lineup at Notify for teams without their own (AI and
+ * The account's settings. `lineup_alerts_enabled` sends the lineup alert, for teams without their own (AI and
  * automation's Lineup row writes it per team); `auto_lineup_enabled` lets Court Vision apply the fill-only
  * plan to ESPN before tip-off (it runs in the alerts pass, so it needs alerts on). Only the Notifications
  * table's Every alert row writes `delivery`, so an account that never picked still turns to both when its

@@ -1,66 +1,78 @@
 /**
- * The Notifications table: each kind of alert Court Vision sends, and the way it goes (Off, Email,
- * Push or Both), for the account and for any team that takes its own. The rule is the server's
+ * The Notifications table: each alert Court Vision sends, and the way it goes (Off, Email, Push or
+ * Both), for the account and for any team that takes its own. The rule is the server's
  * (cv_core.alert_channels.channel_for): a team's own pick for the kind, else the account's pick,
  * else the account's `delivery`, else email. Pure, so every rule here is unit-tested on its own.
+ *
+ * A row is what a person hears about, whoever does the work (James, 2026-12-31). The server has two
+ * kinds for the lineup, the moves it suggests and the ones it made, and asks for the first by a level
+ * of the automation (notify): here both are the one Lineup row, whose Off is the end of either.
  */
-import type { AlertChannel, AlertChannels, AlertKind, Delivery, NotificationPreference, NotificationTeamPreference } from "@cv/core/types/notifications";
+import type {
+  AlertChannel,
+  AlertChannels,
+  AlertKind,
+  Delivery,
+  NotificationPreference,
+  NotificationTeamPreference,
+  NotificationTeamPreferenceRequest,
+} from "@cv/core/types/notifications";
+import { lineupLevel } from "@cv/core/lib/ai-autonomy";
 
-export interface AlertKindInfo {
-  kind: AlertKind;
+export type AlertRow = "lineup" | Exclude<AlertKind, "lineup_alert" | "auto_lineup">;
+
+export interface AlertRowInfo {
+  row: AlertRow;
   /** The row's name. */
   label: string;
-  /** The kind inside a line ("push: late scratches · email: the rest"). */
+  /** The row inside a line ("push: late scratches · email: the rest"). */
   short: string;
   /** When it goes, and what Off keeps doing. */
   help: string;
-  /** Why Off can't be picked on this row, where it can't. */
-  offReason?: string;
   /** Only an account with CV AI gets it. */
   dime?: boolean;
 }
 
-/** Every kind, in the table's order (the server's KINDS). */
-export const ALERT_KINDS: readonly AlertKindInfo[] = [
+/** The server's kinds (its KINDS, in its order). */
+export const ALERT_KINDS: readonly AlertKind[] = ["lineup_alert", "auto_lineup", "daily_actions", "scheduled_pickup", "stream_lane", "late_scratch", "dime_paused"];
+
+/** The kinds a row stands for. */
+export const kindsOf = (row: AlertRow): readonly AlertKind[] => (row === "lineup" ? ["lineup_alert", "auto_lineup"] : [row]);
+
+/** Every row, the automations' own first and in their order. */
+export const ALERT_ROWS: readonly AlertRowInfo[] = [
   {
-    kind: "lineup_alert",
-    label: "Suggested lineup moves",
-    short: "suggested moves",
-    help: "Lineup at Notify: before the night's first tip-off, the moves your lineup needs.",
-    offReason: "These are Lineup's Notify. To stop them on a team, set its Lineup to Off in AI and automation.",
+    row: "lineup",
+    label: "Lineup",
+    short: "lineup",
+    help: "Before the night's first tip-off: the moves your lineup needs or, where Lineup runs, what was moved and why anything couldn't be. Off never stops the lineup being set.",
   },
   {
-    kind: "auto_lineup",
-    label: "Lineup set for you",
-    short: "lineup set for you",
-    help: "Lineup at Act: what Court Vision moved before tip-off, or why it couldn't. Off still sets the lineup.",
-  },
-  {
-    kind: "daily_actions",
+    row: "daily_actions",
     label: "Daily actions",
     short: "daily actions",
-    help: "Daily actions at Act: the IR moves and pickups made before tip-off, or what ESPN refused. Off still makes them.",
+    help: "Where Court Vision runs them: the IR moves and pickups made before tip-off, or what ESPN refused. Off still makes them.",
   },
   {
-    kind: "scheduled_pickup",
-    label: "Scheduled pickups",
-    short: "pickups",
-    help: "A pickup you scheduled in the Week desk: made, skipped, missed or failed.",
-  },
-  {
-    kind: "stream_lane",
+    row: "stream_lane",
     label: "Stream lanes",
     short: "stream lanes",
     help: "A lane's pickup, or why it paused or missed a day. A lane set to Desk only in the Week desk sends nothing.",
   },
   {
-    kind: "late_scratch",
+    row: "late_scratch",
     label: "Late scratches",
     short: "late scratches",
-    help: "A starter ruled out or a bench player cleared before his game: the swap made at Act, the one to make at Notify. Off at Notify means nobody hears of it.",
+    help: "A starter ruled out or a bench player cleared before his game: the swap to make or, where Late scratches runs, the one made.",
   },
   {
-    kind: "dime_paused",
+    row: "scheduled_pickup",
+    label: "Scheduled pickups",
+    short: "pickups",
+    help: "A pickup you scheduled in the Week desk: made, skipped, missed or failed.",
+  },
+  {
+    row: "dime_paused",
     label: "Dime paused itself",
     short: "Dime's pause",
     help: "When Dime's limits stop it on a team at AI. Tapping the push opens AI and automation.",
@@ -68,9 +80,9 @@ export const ALERT_KINDS: readonly AlertKindInfo[] = [
   },
 ];
 
-/** The kinds an account sees: Dime's pause only with CV AI. */
-export function alertKinds(dime: boolean): readonly AlertKindInfo[] {
-  return dime ? ALERT_KINDS : ALERT_KINDS.filter((k) => !k.dime);
+/** The rows an account sees: Dime's pause only with CV AI. */
+export function alertRows(dime: boolean): readonly AlertRowInfo[] {
+  return dime ? ALERT_ROWS : ALERT_ROWS.filter((r) => !r.dime);
 }
 
 export const CHANNELS: readonly AlertChannel[] = ["off", "email", "push", "both"];
@@ -89,9 +101,9 @@ const isChannel = (v: unknown): v is AlertChannel => typeof v === "string" && (C
 export function cleanPicks(picks: AlertChannels | null | undefined): AlertChannels {
   const out: AlertChannels = {};
   if (!picks || typeof picks !== "object") return out;
-  for (const k of ALERT_KINDS) {
-    const v = picks[k.kind];
-    if (isChannel(v)) out[k.kind] = v;
+  for (const kind of ALERT_KINDS) {
+    const v = picks[kind];
+    if (isChannel(v)) out[kind] = v;
   }
   return out;
 }
@@ -101,49 +113,119 @@ export function accountChannel(prefs: Partial<Pick<NotificationPreference, "chan
   return cleanPicks(prefs.channels)[kind] ?? prefs.delivery ?? "email";
 }
 
-/** The team's own pick for a kind, or null when it follows the account's. */
-export function teamPick(override: Pick<NotificationTeamPreference, "channels" | "has_override"> | null | undefined, kind: AlertKind): AlertChannel | null {
-  if (!override?.has_override) return null;
-  return cleanPicks(override.channels)[kind] ?? null;
-}
+/** Picks to change: a way, or null to hand that kind back to the next level. */
+export type ChannelChange = Partial<Record<AlertKind, AlertChannel | null>>;
 
-/** The way a kind goes on a team: the team's own pick, else the account's way. */
-export function teamChannel(
-  account: Pick<NotificationPreference, "channels" | "delivery">,
-  override: Pick<NotificationTeamPreference, "channels" | "has_override"> | null | undefined,
-  kind: AlertKind
-): AlertChannel {
-  return teamPick(override, kind) ?? accountChannel(account, kind);
-}
-
-/** The picks with one kind set (`channel`) or handed back to the next level (null). */
-export function withPick(picks: AlertChannels | null | undefined, kind: AlertKind, channel: AlertChannel | null): AlertChannels {
+/** The picks with a change laid over them. */
+export function withPicks(picks: AlertChannels | null | undefined, change: ChannelChange): AlertChannels {
   const next = cleanPicks(picks);
-  if (channel == null) delete next[kind];
-  else next[kind] = channel;
+  for (const kind of ALERT_KINDS) {
+    const way = change[kind];
+    if (way === null) delete next[kind];
+    else if (way) next[kind] = way;
+  }
   return next;
+}
+
+// ---------------------------------------------------------------------------
+// A row's way, and what picking one writes
+// ---------------------------------------------------------------------------
+
+/** The account's settings, or a team's with the account's under them (`effectivePrefs`). */
+export type AlertPrefs = Partial<Pick<NotificationPreference, "channels" | "delivery" | "lineup_alerts_enabled" | "auto_lineup_enabled" | "late_scratch_level">>;
+
+/** Whether Court Vision or Dime does what the row tells of. The others tell of what happens either way. */
+export function rowRuns(row: AlertRow, prefs: AlertPrefs): boolean {
+  if (row === "lineup") return lineupLevel({ lineup_alerts_enabled: !!prefs.lineup_alerts_enabled, auto_lineup_enabled: !!prefs.auto_lineup_enabled }) === "act";
+  if (row === "late_scratch") return prefs.late_scratch_level === "act";
+  return true;
+}
+
+/** Nothing runs and nobody asked to hear of it: the server's level is off, below its notify. */
+const silent = (row: AlertRow, prefs: AlertPrefs): boolean =>
+  (row === "lineup" && !prefs.lineup_alerts_enabled) || (row === "late_scratch" && (prefs.late_scratch_level ?? "off") === "off");
+
+/** The way the row's alert goes when it is sent, whatever the automation's level says. */
+export function sentWay(row: AlertRow, prefs: AlertPrefs, runs = rowRuns(row, prefs)): AlertChannel {
+  return accountChannel(prefs, row === "lineup" ? (runs ? "auto_lineup" : "lineup_alert") : row);
+}
+
+/** The way a row stands. `runs` is the automation's own word, where the preferences don't hold it (Dime does it). */
+export function alertWay(row: AlertRow, prefs: AlertPrefs, runs = rowRuns(row, prefs)): AlertChannel {
+  return !runs && silent(row, prefs) ? "off" : sentWay(row, prefs, runs);
+}
+
+/** The levels that say whether an alert is asked for while its automation is off. */
+export type AlertLevels = Pick<NotificationTeamPreferenceRequest, "lineup_alerts_enabled" | "auto_lineup_enabled" | "late_scratch_level">;
+
+/** What a pick writes: the row's kinds, and while nothing runs also whether the alert is asked for. */
+export interface AlertWrite {
+  channels: ChannelChange;
+  levels: AlertLevels;
+}
+
+const eachKind = (row: AlertRow, way: AlertChannel | null): ChannelChange => Object.fromEntries(kindsOf(row).map((k) => [k, way]));
+
+/** A team's pick. */
+export function teamAlertWrite(row: AlertRow, way: AlertChannel, runs: boolean): AlertWrite {
+  const levels: AlertLevels = {};
+  if (!runs && row === "lineup") Object.assign(levels, { lineup_alerts_enabled: way !== "off", auto_lineup_enabled: false });
+  if (!runs && row === "late_scratch") levels.late_scratch_level = way === "off" ? "off" : "notify";
+  return { channels: eachKind(row, way), levels };
+}
+
+/** Handing a team's row back to the account. */
+export function teamAlertHandBack(row: AlertRow, runs: boolean): AlertWrite {
+  const levels: AlertLevels = {};
+  if (!runs && row === "lineup") Object.assign(levels, { lineup_alerts_enabled: null, auto_lineup_enabled: null });
+  if (!runs && row === "late_scratch") levels.late_scratch_level = null;
+  return { channels: eachKind(row, null), levels };
+}
+
+/**
+ * The account's pick, as fields of its settings. Off is written on the kinds alone: a team's
+ * automation may still lean on the account's lineup alert being on, and must not stop with a message.
+ */
+export function accountAlertPatch(row: AlertRow, way: AlertChannel, current: AlertPrefs): Partial<NotificationPreference> {
+  const { channels, levels } = teamAlertWrite(row, way, rowRuns(row, current));
+  const asked = way === "off" ? {} : (levels as Partial<NotificationPreference>);
+  return { channels: withPicks(current.channels, channels), ...asked };
+}
+
+/** Whether a team's row is its own: a pick for one of its kinds, or an alert asked for (or not) unlike the account. */
+export function ownAlert(row: AlertRow, base: AlertPrefs, override: Pick<NotificationTeamPreference, "channels" | "has_override"> | null | undefined, inForce: AlertPrefs): boolean {
+  if (!override?.has_override) return false;
+  const picks = cleanPicks(override.channels);
+  if (kindsOf(row).some((k) => picks[k])) return true;
+  return !rowRuns(row, inForce) && silent(row, inForce) !== silent(row, base);
 }
 
 /**
  * What "Every alert" shows: the one way every row goes, when they all go the same way (and it
  * is one "Every alert" can set), else null for a mix.
  */
-export function everyAlert(resolve: (kind: AlertKind) => AlertChannel, kinds: readonly AlertKindInfo[]): Delivery | null {
-  const ways = new Set(kinds.map((k) => resolve(k.kind)));
+export function everyAlert(resolve: (row: AlertRow) => AlertChannel, rows: readonly AlertRowInfo[]): Delivery | null {
+  const ways = new Set(rows.map((r) => resolve(r.row)));
   if (ways.size !== 1) return null;
   const [only] = ways;
   return only === "off" ? null : only;
 }
 
+/** What "Every alert" writes: the account's way with every pick of its own cleared, and each alert asked for. */
+export function everyAlertPatch(delivery: Delivery, current: AlertPrefs): Partial<NotificationPreference> {
+  const asked = ALERT_ROWS.reduce<Partial<NotificationPreference>>((all, r) => ({ ...all, ...accountAlertPatch(r.row, delivery, current) }), {});
+  return { ...asked, delivery, channels: {} };
+}
+
 /**
  * A line saying how the alerts go: "every alert by email" when they all go one way, else each
- * way but the most common one with its kinds, and the most common one as "the rest".
+ * way but the most common one with its rows, and the most common one as "the rest".
  */
-export function channelsLine(resolve: (kind: AlertKind) => AlertChannel, kinds: readonly AlertKindInfo[]): string {
+export function channelsLine(resolve: (row: AlertRow) => AlertChannel, rows: readonly AlertRowInfo[]): string {
   const groups = new Map<AlertChannel, string[]>();
-  for (const k of kinds) {
-    const ch = resolve(k.kind);
-    groups.set(ch, [...(groups.get(ch) ?? []), k.short]);
+  for (const r of rows) {
+    const ch = resolve(r.row);
+    groups.set(ch, [...(groups.get(ch) ?? []), r.short]);
   }
   if (groups.size === 1) {
     const [only] = groups.keys();
@@ -156,10 +238,10 @@ export function channelsLine(resolve: (kind: AlertKind) => AlertChannel, kinds: 
   return `${parts.join(" · ")} · ${CHANNEL_WORD[rest[0]]}: the rest`;
 }
 
-/** A team's own picks, one part per way in the table's order of ways: "off: stream lanes". */
-export function ownPicksLine(picks: AlertChannels, kinds: readonly AlertKindInfo[]): string[] {
+/** A team's own rows, one part per way in the table's order of ways: "off: stream lanes". */
+export function ownWaysLine(own: ReadonlyMap<AlertRow, AlertChannel>, rows: readonly AlertRowInfo[]): string[] {
   return CHANNELS.flatMap((ch) => {
-    const names = kinds.filter((k) => picks[k.kind] === ch).map((k) => k.short);
+    const names = rows.filter((r) => own.get(r.row) === ch).map((r) => r.short);
     return names.length ? [`${CHANNEL_WORD[ch]}: ${names.join(", ")}`] : [];
   });
 }
@@ -191,14 +273,10 @@ export function pushBlocked(push: PushRead): string | null {
   return null;
 }
 
-/**
- * A row's choices: Off unless the row can't be off, Push and Both once a device has push on. A
- * choice that can't be picked still shows, dimmed, and says why.
- */
-export function channelOptions(info: Pick<AlertKindInfo, "offReason">, push: PushRead): ChannelOption[] {
+/** A row's choices: Push and Both once a device has push on; until then they show, dimmed, and say why. */
+export function channelOptions(push: PushRead): ChannelOption[] {
   const blocked = pushBlocked(push);
   return CHANNELS.map((channel) => {
-    if (channel === "off" && info.offReason) return { channel, available: false, reason: info.offReason };
     if ((channel === "push" || channel === "both") && blocked) return { channel, available: false, reason: blocked };
     return { channel, available: true };
   });
@@ -228,9 +306,9 @@ export interface AlertsGlance {
   uniform: boolean;
 }
 
-export function alertsGlance(resolve: (kind: AlertKind) => AlertChannel, kinds: readonly AlertKindInfo[]): AlertsGlance {
-  const ways = new Set(kinds.map((k) => resolve(k.kind)));
+export function alertsGlance(resolve: (row: AlertRow) => AlertChannel, rows: readonly AlertRowInfo[]): AlertsGlance {
+  const ways = new Set(rows.map((r) => resolve(r.row)));
   const [only] = ways;
   const uniform = ways.size === 1;
-  return { value: uniform ? CHANNEL_WORD[only] : "mixed", line: channelsLine(resolve, kinds), uniform };
+  return { value: uniform ? CHANNEL_WORD[only] : "mixed", line: channelsLine(resolve, rows), uniform };
 }

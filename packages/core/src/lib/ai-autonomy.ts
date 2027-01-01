@@ -3,9 +3,12 @@
  * services/ai/autonomy.py and services/ai/levels.py; the Dime autopilot plan's
  * "Automation levels", step 5).
  *
- * Each automation has one level: off, notify (an alert says what is due), act
- * (Court Vision does it, no AI) or ai (Dime does it: it reviews the plan, acts
- * within the limits, and logs every call and move). Below AI a level lives with
+ * Each automation has one level: off, act (Court Vision does it, no AI) or ai (Dime
+ * does it: it reviews the plan, acts within the limits, and logs every call and move).
+ * The server has a fourth between off and act, notify: nothing runs, and an alert says
+ * what is due. To a person that is Off with its alert on (James, 2026-12-31), so no
+ * screen names it: `runLevel` reads it as off, and the alert is a row of the alerts
+ * (lib/alert-channels.ts). Below AI a level lives with
  * its automation: lineup's are the notification preferences (the tip-off alert
  * and auto-lineup), late scratches' and daily actions' are their own preferences
  * (`late_scratch_level`, `daily_actions_level`), lanes run as you set them. Every level is set per team (Account's AI and
@@ -30,15 +33,21 @@ import type {
 } from "@cv/core/types/ai";
 import type { NotificationPreference } from "@cv/core/types/notifications";
 
-export const LEVELS: readonly AiLevel[] = ["off", "notify", "act", "ai"];
+/** A level as a person picks it: who does the work. */
+export type RunLevel = Exclude<AiLevel, "notify">;
+
+/** The server's levels, in its order. */
+const SERVER_LEVELS: readonly AiLevel[] = ["off", "notify", "act", "ai"];
 /** A team's levels on an account without CV AI: no AI, no check-ins. */
-export const ACCOUNT_LEVELS: readonly AiLevel[] = ["off", "notify", "act"];
+export const ACCOUNT_LEVELS: readonly RunLevel[] = ["off", "act"];
 
-export const LEVEL_LABEL: Record<AiLevel, string> = { off: "Off", notify: "Notify", act: "Act", ai: "AI" };
+/** The server's level as a person sees it: with notify nothing runs, which is off. */
+export const runLevel = (level: AiLevel): RunLevel => (level === "notify" ? "off" : level);
 
-export const LEVEL_HELP: Record<AiLevel, string> = {
-  off: "Nothing runs",
-  notify: "An alert says what is due, the way Notifications sends it",
+export const LEVEL_LABEL: Record<RunLevel, string> = { off: "Off", act: "Act", ai: "AI" };
+
+export const LEVEL_HELP: Record<RunLevel, string> = {
+  off: "Nothing runs: you do it. An alert can still say what is due (Notifications)",
   act: "Court Vision does it, no AI",
   ai: "Dime does it: it reviews the plan, acts within the limits and logs every call",
 };
@@ -46,6 +55,10 @@ export const LEVEL_HELP: Record<AiLevel, string> = {
 /** Every row the server's table has, in its order; the first four can be at AI. */
 export const ROWS: readonly AiAutomationName[] = ["lineup", "daily_actions", "lanes", "late_scratch", "checkins"];
 export const AI_ROWS: readonly AiAutomationName[] = ["lineup", "daily_actions", "lanes", "late_scratch"];
+
+/** The options a person can pick between: the server's without its notify. */
+export const runOptions = (options: readonly AiLevelOption[]): Array<AiLevelOption & { level: RunLevel }> =>
+  options.flatMap((o) => (o.level === "notify" ? [] : [{ ...o, level: o.level }]));
 
 /** The rows whose level below AI the backend saves on the team's notification override. */
 export const OVERRIDE_ROWS: readonly AiAutomationName[] = ["lineup", "daily_actions", "late_scratch"];
@@ -65,10 +78,10 @@ export const ROW_LABEL: Record<AiAutomationName, string> = {
 };
 
 export const ROW_HELP: Record<AiAutomationName, string> = {
-  lineup: "Each day's slots. Notify is the suggested moves before tip-off, Act is auto-lineup's fill; at AI Dime reviews the fill before lock and moves slots or pins players",
+  lineup: "Each day's slots. Act fills them before tip-off; at AI Dime reviews the fill before lock and moves slots or pins players",
   daily_actions: "The Week desk's IR moves and the day's pickups. Act makes the IR moves and fills open roster spots with the day's best free agents before the first game, never a drop; at AI Dime makes its own adds and drops and may cancel a pickup you scheduled",
   lanes: "Your lanes run as you set them; at AI Dime also starts, pauses, stops and steers them",
-  late_scratch: "A starter ruled out or a bench player cleared before his game. Notify sends the swap it calls for, Act makes it; at AI an event check-in answers it before the game locks",
+  late_scratch: "A starter ruled out or a bench player cleared before his game. Act makes the swap it calls for; at AI an event check-in answers it before the game locks",
   checkins: "Dime looks at the team every morning, and before lock, after the night and on news when there is something new to decide. AI needs them",
 };
 
@@ -93,7 +106,7 @@ type LineupPrefs = Pick<NotificationPreference, "lineup_alerts_enabled" | "auto_
 /** The two levels left out (an API that predates them) read as off. */
 type RowPrefs = LineupPrefs & Partial<Pick<NotificationPreference, "late_scratch_level" | "daily_actions_level">>;
 
-/** Lineup's level from the preferences in force: off, notify (the email) or act (the email and the fill). */
+/** Lineup's level from the preferences in force: off, notify (the alert) or act (the alert and the fill). */
 export function lineupLevel(p: LineupPrefs): "off" | "notify" | "act" {
   if (!p.lineup_alerts_enabled) return "off";
   return p.auto_lineup_enabled ? "act" : "notify";
@@ -128,7 +141,7 @@ export function accountOptions(row: AiAutomationName): AiLevelOption[] {
 
 /**
  * A team's table on an account without CV AI, from the preferences in force on it (its own
- * over the account's): the four automations at Off, Notify or Act, no check-ins. With CV AI
+ * over the account's): the four automations at Off or Act, no check-ins. With CV AI
  * the server sends the team's whole table instead (GET /ai/checkins).
  */
 export function prefsTable(prefs: RowPrefs): AiAutomationRow[] {
@@ -146,7 +159,7 @@ const SHORT: Record<AiAutomationName, string> = {
 
 /**
  * A team's automations in one line, for its row in AI and automation while it is folded:
- * what runs at which level ("lineup act · late scratches notify"), lanes only when they are
+ * what runs at which level ("lineup act · daily actions AI"), lanes only when they are
  * at AI (they always run as you set them), "paused" when rows are at AI and check-ins are
  * off, and "nothing runs by itself" when nothing does. Under the autopilot switch, that.
  */
@@ -155,7 +168,7 @@ export function tableLine(rows: readonly Pick<AiAutomationRow, "row" | "level">[
   const paused = checkins != null && checkins.level !== "ai";
   if (autopilot) return paused ? "every automation at AI · check-ins paused" : "every automation at AI";
   const parts = rows
-    .filter((r) => r.row !== "checkins" && r.level !== "off" && !(r.row === "lanes" && r.level === "act"))
+    .filter((r) => r.row !== "checkins" && runLevel(r.level) !== "off" && !(r.row === "lanes" && r.level === "act"))
     .map((r) => `${SHORT[r.row]} ${r.level === "ai" ? "AI" : r.level}`);
   if (!parts.length) return "nothing runs by itself";
   if (paused && rows.some((r) => r.row !== "checkins" && r.level === "ai")) parts.push("paused");
@@ -201,7 +214,7 @@ export function tableOf(t: TableState): AiAutomationRow[] {
     else if (row === "late_scratch") level = t.lateScratchBelowAi ?? "off";
     else if (row === "daily_actions") level = t.dailyActionsBelowAi ?? "off";
     else level = row === "lanes" ? "act" : "off";
-    const options = LEVELS.map((lv) => {
+    const options = SERVER_LEVELS.map((lv) => {
       const reason = NOT_OFFERED[row]?.[lv] ?? null;
       return { level: lv, available: reason == null, reason };
     });

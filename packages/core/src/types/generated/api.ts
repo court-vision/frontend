@@ -2061,6 +2061,8 @@ export interface DraftPickResp {
   /** NBA player id, when the pick resolved to one */
   player_id: number | null;
   player_name: string | null;
+  /** His primary position on ESPN (PG, SG, SF, PF or C); null while ESPN's market has no word on him */
+  position: string | null;
   /** 1-based round; None for auction drafts */
   round: number | null;
   /**
@@ -2748,11 +2750,15 @@ export interface RecommendationComponent {
  * taken.
  */
 export interface DraftRosterEntry {
+  /** As on his board row: per-game stats in the league's categories. Null in a points league */
+  categories: { [key: string]: number | null } | null;
   injury_status: string | null;
   name: string;
   player_id: number;
   positions: string[] | null;
   primary_position: string | null;
+  /** As on his board row: projected games this season */
+  projected_gp: number | null;
   team: string | null;
   value: number | null;
   value_source: "projection" | "baseline" | "season" | "live" | "market";
@@ -6891,6 +6897,45 @@ export interface PlayerSearchItem {
   team: string | null;
 }
 
+/** Response for GET /v1/players/season. */
+export interface SeasonPlayersResp {
+  data: SeasonPlayersData | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+export interface SeasonPlayersData {
+  /** (YYYY-MM-DD) */
+  as_of_date: string | null;
+  players: SeasonPlayer[];
+  season: string;
+}
+
+/** A player and his averages a game this season, fantasy points under the standard scoring. */
+export interface SeasonPlayer {
+  ast: number;
+  blk: number;
+  /** (YYYY-MM-DD) */
+  expected_return: string | null;
+  fg3m: number;
+  fg_pct: number | null;
+  fpts: number | null;
+  ft_pct: number | null;
+  gp: number;
+  injury_status: string | null;
+  min: number;
+  name: string;
+  nba_player_id: number;
+  position: string | null;
+  pts: number;
+  reb: number;
+  stl: number;
+  team: string | null;
+  tov: number;
+}
+
 export interface PlayerStatsResp {
   data: PlayerStats | null;
   error_code: string | null;
@@ -7560,6 +7605,53 @@ export interface SportStat {
   label: string;
 }
 
+/** Response for GET /v1/teams. */
+export interface NBATeamsResp {
+  data: NBATeamsData | null;
+  error_code: string | null;
+  message: string;
+  status: ApiStatus;
+  timestamp: string | null;
+}
+
+/** Every NBA team's season-to-date stats. */
+export interface NBATeamsData {
+  /** Season the stats are from; null when none are stored */
+  season: string | null;
+  /** One entry per team with games in that season, by abbreviation */
+  teams: NBATeamStatsData[];
+}
+
+/** Season-to-date stats for an NBA team. */
+export interface NBATeamStatsData {
+  as_of_date: string;
+  ast: number | null;
+  blk: number | null;
+  conference: string;
+  def_rating: number | null;
+  division: string;
+  efg_pct: number | null;
+  fg3_pct: number | null;
+  fg_pct: number | null;
+  ft_pct: number | null;
+  gp: number | null;
+  l: number | null;
+  net_rating: number | null;
+  off_rating: number | null;
+  pace: number | null;
+  pie: number | null;
+  pts: number | null;
+  reb: number | null;
+  season: string;
+  stl: number | null;
+  team: string;
+  team_name: string;
+  tov: number | null;
+  ts_pct: number | null;
+  w: number | null;
+  w_pct: number | null;
+}
+
 /** Response for GET /v1/teams/{abbrev}/live-game. */
 export interface NBATeamLiveGameResp {
   data: NBATeamLiveGameData | null;
@@ -7706,36 +7798,6 @@ export interface NBATeamStatsResp {
   message: string;
   status: ApiStatus;
   timestamp: string | null;
-}
-
-/** Season-to-date stats for an NBA team. */
-export interface NBATeamStatsData {
-  as_of_date: string;
-  ast: number | null;
-  blk: number | null;
-  conference: string;
-  def_rating: number | null;
-  division: string;
-  efg_pct: number | null;
-  fg3_pct: number | null;
-  fg_pct: number | null;
-  ft_pct: number | null;
-  gp: number | null;
-  l: number | null;
-  net_rating: number | null;
-  off_rating: number | null;
-  pace: number | null;
-  pie: number | null;
-  pts: number | null;
-  reb: number | null;
-  season: string;
-  stl: number | null;
-  team: string;
-  team_name: string;
-  tov: number | null;
-  ts_pct: number | null;
-  w: number | null;
-  w_pct: number | null;
 }
 
 /** One beacon: the calls that finished since the last. */
@@ -8564,6 +8626,9 @@ export interface components {
     "PlayerSearchResp": PlayerSearchResp;
     "PlayerSearchData": PlayerSearchData;
     "PlayerSearchItem": PlayerSearchItem;
+    "SeasonPlayersResp": SeasonPlayersResp;
+    "SeasonPlayersData": SeasonPlayersData;
+    "SeasonPlayer": SeasonPlayer;
     "PlayerStatsResp": PlayerStatsResp;
     "PlayerStats": PlayerStats;
     "AdvancedStatsData": AdvancedStatsData;
@@ -8617,6 +8682,9 @@ export interface components {
     "SportTable": SportTable;
     "SportSlot": SportSlot;
     "SportStat": SportStat;
+    "NBATeamsResp": NBATeamsResp;
+    "NBATeamsData": NBATeamsData;
+    "NBATeamStatsData": NBATeamStatsData;
     "NBATeamLiveGameResp": NBATeamLiveGameResp;
     "NBATeamLiveGameData": NBATeamLiveGameData;
     "TopPerformer": TopPerformer;
@@ -8628,7 +8696,6 @@ export interface components {
     "TeamScheduleData": TeamScheduleData;
     "ScheduleGame": ScheduleGame;
     "NBATeamStatsResp": NBATeamStatsResp;
-    "NBATeamStatsData": NBATeamStatsData;
     "BrowserTimings": BrowserTimings;
     "BrowserTiming": BrowserTiming;
     "SampleWeekResp": SampleWeekResp;
@@ -9594,7 +9661,9 @@ export interface routes {
    * recorded itself — a hand-entered pick or the autopicker's. A pick ESPN reported is ESPN's record:
    * removing it here would change nothing on their side and the next sync would restore it, so it is
    * refused with `DRAFT_PICK_NOT_UNDOABLE`. The room that hears ESPN say a pick was undone names the
-   * player in `undone_on_espn`, and then ESPN's pick goes too, while it is still his.
+   * player in `undone_on_espn`, and then ESPN's pick goes too, while it is still his. `and_later`
+   * takes the draft back to where the pick was made: every later pick goes with it, all or none,
+   * keepers left out.
    */
   "DELETE /v1/internal/drafts/{session_id}/picks/{overall_pick}": {
     path: {
@@ -9608,6 +9677,8 @@ export interface routes {
        * to undo (404)
        */
       undone_on_espn?: number;
+      /** Undo every pick made after it as well */
+      and_later?: boolean;
     };
     security: "HTTPBearer";
     takes: undefined;
@@ -11098,6 +11169,17 @@ export interface routes {
     answers: PlayerSearchResp;
   };
   /**
+   * Returns every NBA player with a game this season: his team, his averages a game and whether he is
+   * hurt, in one answer. Before opening night it is last season's.
+   */
+  "GET /v1/players/season": {
+    path: undefined;
+    query: undefined;
+    security: undefined;
+    takes: undefined;
+    answers: SeasonPlayersResp;
+  };
+  /**
    * Retrieve detailed statistics for a player by ID or name/team combination. Use the `window`
    * parameter to get averages over a specific game window.
    */
@@ -11402,6 +11484,17 @@ export interface routes {
     security: undefined;
     takes: undefined;
     answers: sqlmate.SchemaTable[];
+  };
+  /**
+   * Returns the latest season-to-date statistics of all NBA teams in one answer, for records,
+   * standings and league ranks.
+   */
+  "GET /v1/teams/": {
+    path: undefined;
+    query: undefined;
+    security: undefined;
+    takes: undefined;
+    answers: NBATeamsResp;
   };
   /** Returns the live, most recent, or next upcoming game for an NBA team. */
   "GET /v1/teams/{team_abbrev}/live-game": {
