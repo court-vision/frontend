@@ -35,6 +35,7 @@
  * 18:00 ET, 38 before 16:00, hours before most evening games.
  */
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import { toApiError } from "@cv/core/lib/api-error";
 import { liveReadMs } from "@cv/core/lib/live-beat";
 import { wireLive } from "@cv/core/lib/live-wire";
 import { etInstant } from "@cv/core/lib/local-time";
@@ -118,6 +119,20 @@ function pace(span: Span | null, now: number, fast: number, slow: number): numbe
  */
 export function livePollMs(span: Span | null, live: LiveMatchupData | null | undefined, now: number, readAt: number = 0): number {
   return livePaceMs(span, { playing: gameOn(live), ageMs: live?.live_age_ms }, now, readAt);
+}
+
+/**
+ * The same from the query's own state. A first read that failed on the way
+ * leaves nothing to show, so it is asked for again at the fast pace, whatever
+ * is on; one that was refused (an ended sign-in, no matchup) is not.
+ */
+export function liveNextMs(
+  span: Span | null,
+  state: { data: LiveMatchupData | undefined; error: unknown; dataUpdatedAt: number },
+  now: number
+): number {
+  if (state.data === undefined && state.error && toApiError(state.error).retryable) return LIVE_FAST;
+  return livePollMs(span, state.data, now, state.dataUpdatedAt);
 }
 
 /** The same by the two things it goes by: a rostered player's game is on, and how old the box scores were when read. */
