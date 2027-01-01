@@ -216,7 +216,7 @@ export function PlayerPage({ id }: { id: number }) {
             {coming.map((g) => (
               <Line key={g.date} title={g.home ? `vs ${g.opponent}` : `@${g.opponent}`} say={shortDay(g.date)} b2b={g.back_to_back} row={out && isAway(g.date, returns) ? MISSES : TO_PLAY} quiet onPress={() => toTeam(g.opponent)} />
             ))}
-            {onTonight && tonight && team ? <Line title={tonight.home === team ? `vs ${tonight.away}` : `@${tonight.home}`} say={tonight.clock} b2b={second && tonight.state === "scheduled"} row={line ? countedRow(line) : out ? MISSES : TO_PLAY} quiet={!line} live={tonight.state === "live"} onPress={() => toGame(tonight)} /> : null}
+            {onTonight && tonight && team ? <Line title={tonight.home === team ? `vs ${tonight.away}` : `@${tonight.home}`} say={tonight.state === "scheduled" ? shortDay(today) : tonight.clock} b2b={second && tonight.state === "scheduled"} row={line ? countedRow(line) : out ? MISSES : TO_PLAY} quiet={!line} live={tonight.state === "live"} onPress={() => toGame(tonight)} /> : null}
             {[...(look?.games ?? [])].reverse().map((g) => (
               <Line key={g.date} title={opponentOf(g)} say={shortDay(g.date)} result={resultOf(g)} row={countedRow(g)} />
             ))}
