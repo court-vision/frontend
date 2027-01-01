@@ -167,6 +167,7 @@ export function demoSession(room: DemoRoom, fixture: DemoFixture): DraftSession 
     id: room.id,
     team_id: null,
     league_id: null,
+    sport: "nba",
     kind: "mock",
     status: room.status,
     name: room.name,

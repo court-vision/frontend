@@ -2043,6 +2043,8 @@ export interface DraftSessionResp {
    * when a league-less room drafts for points, the default)
    */
   scoring_format: "points" | "categories" | null;
+  /** What the room drafts: its league's, or the one it was made for */
+  sport: "nba" | "nfl" | "mlb";
   /** (RFC 3339) */
   started_at: string | null;
   status: "active" | "completed" | "abandoned";
@@ -2065,7 +2067,7 @@ export interface DraftKeeperOutput {
    * once the session has a slot and a pick order.
    */
   overall_pick: number | null;
-  /** NBA player id (nba.players.id) */
+  /** Our id for the player: the NBA's in basketball (nba.players.id), ESPN's in any other sport */
   player_id: number | null;
   /** Round the keeper costs, when the league assigns one */
   round: number | null;
@@ -2080,7 +2082,10 @@ export interface DraftPickResp {
   /** The ESPN team that made the pick, when ESPN said */
   espn_team_id: number | null;
   overall_pick: number;
-  /** NBA player id, when the pick resolved to one */
+  /**
+   * Our id for the player: the NBA's in basketball (nba.players.id), ESPN's in any other sport; null
+   * until the pick resolves to one
+   */
   player_id: number | null;
   player_name: string | null;
   /** His primary position on ESPN (PG, SG, SF, PF or C); null while ESPN's market has no word on him */
@@ -2120,14 +2125,22 @@ export interface DraftSessionCreate {
   name?: string | null;
   /** Provider team ids in first-round order; defaults to the league's */
   pick_order?: number[] | null;
-  /** Defaults to the league's draftable roster spots (starters plus bench, IR excluded), else 13 */
+  /**
+   * Defaults to the league's draftable roster spots (starters plus bench, IR excluded), else to those
+   * of ESPN's default league in the sport (13 in basketball)
+   */
   rounds?: number | null;
   /**
-   * What a room with no team drafts for: `points` (the default) or `categories`, the standard 9-cat.
-   * Rejected with a `team_id` — a room that has a league takes that league's format, and the team's
-   * `scoring_preview` is how that one is overridden.
+   * What a room with no team drafts for: `points` (the default) or `categories`, the sport's standard
+   * ones (the 9-cat in basketball). Rejected with a `team_id` — a room that has a league takes that
+   * league's format, and the team's `scoring_preview` is how that one is overridden.
    */
   scoring_format?: "points" | "categories" | null;
+  /**
+   * What a room with no team drafts: basketball unless it says. Rejected with a `team_id`, whose
+   * league has one
+   */
+  sport?: "nba" | "nfl" | "mlb" | null;
   /** Owned team whose league settings the room uses; omit for generic settings */
   team_id?: number | null;
 }
@@ -2144,7 +2157,7 @@ export interface DraftKeeperInput {
    * once the session has a slot and a pick order.
    */
   overall_pick?: number | null;
-  /** NBA player id (nba.players.id) */
+  /** Our id for the player: the NBA's in basketball (nba.players.id), ESPN's in any other sport */
   player_id?: number | null;
   /** Round the keeper costs, when the league assigns one */
   round?: number | null;
@@ -2301,7 +2314,16 @@ export interface DraftBoardRow {
   /** The same since the stored board about a week back (`meta.live_ranks.week`) */
   move_7d: number | null;
   name: string;
-  /** NBA player id (nba.players.id) — the id terminal panels expect */
+  /**
+   * In a sport where no lineup slot takes everybody: his season's value over that of the last starter
+   * the league has at his position, before anybody is drafted, which is what `cv_rank` goes by there.
+   * Null in basketball, where it goes by the season's value.
+   */
+  over: number | null;
+  /**
+   * Our id for the player: the NBA's in basketball (nba.players.id), ESPN's in any other sport: the id
+   * terminal panels expect
+   */
   player_id: number;
   /**
    * Games his current NBA team plays in the league's fantasy-playoff weeks (`meta.playoffs.weeks`).
@@ -2315,7 +2337,7 @@ export interface DraftBoardRow {
    * nearly always start him.
    */
   playoff_light_games: number | null;
-  /** NBA-style position (G, F, C, F-C, ...) */
+  /** NBA-style position (G, F, C, F-C, ...). Null in any other sport */
   position: string | null;
   /**
    * ESPN lineup slots the player is eligible for, verbatim and authoritative (a pure centre is simply
@@ -2323,8 +2345,8 @@ export interface DraftBoardRow {
    */
   positions: string[] | null;
   /**
-   * ESPN primary position (PG/SG/SF/PF/C) from the market snapshot — what hard position caps are
-   * counted against. None until the market snapshot carries the player.
+   * ESPN primary position (PG/SG/SF/PF/C, or the sport's own) — what hard position caps are counted
+   * against. In basketball from the market snapshot: None until it carries the player.
    */
   primary_position: string | null;
   /** Projected games this season, when a projection exists */
@@ -2369,8 +2391,8 @@ export interface DraftBoardRow {
    */
   season_gp: number | null;
   /**
-   * Current NBA team abbreviation (nba.player_profiles), falling back to last season's stats team;
-   * None when neither knows him (a rookie before his profile syncs)
+   * Current team's abbreviation. In basketball (nba.player_profiles) falling back to last season's
+   * stats team; None when neither knows him (a rookie before his profile syncs)
    */
   team: string | null;
   /**
@@ -2604,7 +2626,8 @@ export interface DraftInSeasonResp {
    * with a weight per stat, minutes by who is out, a chance for each game left); a game he misses is
    * charged at the gap to a replacement, and no injury term is added on top. season-blend-1: the
    * projection blended with this season's games by `prior_games`, his projected share of the games
-   * left; what a board shows on a morning with no fresh live projection
+   * left; what a board shows on a morning with no fresh live projection. season-lines-1: in baseball,
+   * each player's season so far and what was projected of him, over the games his team has left
    */
   model: string;
   /**
@@ -2647,8 +2670,8 @@ export interface DraftOpenSlotResp {
 }
 
 /**
- * One of the caller's drafted players: his id, or the pick that took him when he isn't in
- * `nba.players` yet.
+ * One of the caller's drafted players: his id, or the pick that took him when our tables don't have
+ * him yet.
  */
 export interface DraftedPlayer {
   /** The overall pick; set only without a `player_id` */
@@ -3078,7 +3101,7 @@ export interface MockAdvanceResp {
 }
 
 /**
- * One pick. The player is identified by whatever the client has; the service resolves NBA id -> ESPN
+ * One pick. The player is identified by whatever the client has; the service resolves our id -> ESPN
  * id -> normalized name, in that order.
  */
 export interface DraftPickCreate {
@@ -3095,7 +3118,7 @@ export interface DraftPickCreate {
   espn_team_id?: number | null;
   /** Defaults to the session's next unused pick */
   overall_pick?: number | null;
-  /** NBA player id (nba.players.id) */
+  /** Our id for the player: the NBA's in basketball (nba.players.id), ESPN's in any other sport */
   player_id?: number | null;
   player_name?: string | null;
   /**
@@ -3216,7 +3239,11 @@ export interface RecapMeta {
   market_rank_type: "standard" | "roto";
   my_slot: number | null;
   picks_made: number;
-  /** (YYYY-MM-DD) */
+  /**
+   * Day of the projections the picks are priced on. In a sport whose prices are kept only as they are
+   * today (baseball), a completed draft is graded once and its grades are kept: the day that was
+   * (YYYY-MM-DD)
+   */
   projections_as_of: string | null;
   rounds: number | null;
   session_id: number;
@@ -9571,15 +9598,16 @@ export interface routes {
   /**
    * Creates a draft room. With a `team_id`, everything the provider already told us is prefilled from
    * that team's synced league: draft type, pick order, rounds (the league's draftable roster spots,
-   * starters plus bench) and the keeper allowance. Omit `team_id` for generic settings: a snake of 13
-   * rounds. A `live` room without a `team_id` is `league_pending`: for a league joined minutes before
-   * its draft. It opens on the generic settings and, when the Draft Tap connects, links to that ESPN
-   * draft, syncs the league and adds your team there (`sync/init`). `kind` says where the picks come
-   * from. `live` follows the team's own ESPN draft and is linked to it at once — one active live room
-   * per league, so a second is refused with the first's id. `mock` follows an ESPN mock lobby and
-   * links to the first one it reconciles with. `manual` follows nothing. `my_slot` is never prefilled.
-   * A room that follows an ESPN draft can go without it: ESPN says which seat is yours when the Draft
-   * Tap connects. In any other room only the caller knows.
+   * starters plus bench) and the keeper allowance. Omit `team_id` for generic settings: a snake of the
+   * sport's standard league, 13 rounds in basketball. A `live` room without a `team_id` is
+   * `league_pending`: for a league joined minutes before its draft. It opens on the generic settings
+   * and, when the Draft Tap connects, links to that ESPN draft, syncs the league and adds your team
+   * there (`sync/init`). `kind` says where the picks come from. `live` follows the team's own ESPN
+   * draft and is linked to it at once — one active live room per league, so a second is refused with
+   * the first's id. `mock` follows an ESPN mock lobby and links to the first one it reconciles with.
+   * `manual` follows nothing. `my_slot` is never prefilled. A room that follows an ESPN draft can go
+   * without it: ESPN says which seat is yours when the Draft Tap connects. In any other room only the
+   * caller knows.
    */
   "POST /v1/internal/drafts": {
     path: undefined;
@@ -9832,14 +9860,14 @@ export interface routes {
   /**
    * Appends a pick. `overall_pick` defaults to the session's lowest unused number, so the normal path
    * is to post the player alone; passing it explicitly is how a correction lands in a hole an undo
-   * left. The player is resolved NBA id → ESPN id → normalized name, and a pick whose player is not in
-   * `nba.players` yet is still recorded with the provider identity. A player already in the session
-   * cannot be recorded a second time — undo the earlier pick to correct it. `source: keeper` records a
-   * keeper at the pick its round costs (the session's `keepers` carry that number as `overall_pick`).
-   * A keeper pick leaves the board like any other but never counts as the draft front: whose-turn
-   * arithmetic steps over it, so it is checked against the session's designated keepers rather than
-   * taken on trust. `source: mock` is rejected here — it claims the autopicker made the pick, which
-   * only the server may say.
+   * left. The player is resolved our id → ESPN id → normalized name, and a pick whose player our
+   * tables don't have yet is still recorded with the provider identity. A player already in the
+   * session cannot be recorded a second time — undo the earlier pick to correct it. `source: keeper`
+   * records a keeper at the pick its round costs (the session's `keepers` carry that number as
+   * `overall_pick`). A keeper pick leaves the board like any other but never counts as the draft
+   * front: whose-turn arithmetic steps over it, so it is checked against the session's designated
+   * keepers rather than taken on trust. `source: mock` is rejected here — it claims the autopicker
+   * made the pick, which only the server may say.
    */
   "POST /v1/internal/drafts/{session_id}/picks": {
     path: {
