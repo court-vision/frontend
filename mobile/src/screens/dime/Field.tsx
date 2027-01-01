@@ -103,7 +103,8 @@ export function Field({ at, words, onSend, busy = false, disabled = false, draft
           maxLength={most}
           placeholder={words}
           placeholderTextColor={c.text3}
-          accessibilityLabel={words}
+          // iOS reads the placeholder too while it is empty: with a label beside it the words would be said twice
+          accessibilityLabel={text ? words : undefined}
           maxFontSizeMultiplier={1.25}
           keyboardAppearance="default"
           selectionColor={c.accent}
