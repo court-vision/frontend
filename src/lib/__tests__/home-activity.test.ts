@@ -283,6 +283,13 @@ describe("a scheduled pickup", () => {
     expect(line(pickup({ status: "expired", seated_slot: null })).why).toBe("That day's games started first.");
   });
 
+  test("one that came on a waiver claim says so, and one that didn't says what became of the claim", () => {
+    expect(line(pickup({ reason: "claim_won", claim_on_waivers: true })).say).toBe("Claimed Ayo Dosunmu off waivers for Kyle Anderson, starting at UT.");
+    expect(line(pickup({ reason: "claim_won", claim_on_waivers: true, drop: null, seated_slot: null })).say).toBe("Claimed Ayo Dosunmu off waivers, on the bench.");
+    const lost = line(pickup({ status: "skipped", reason: "claim_lost", claim_on_waivers: true, seated_slot: null }));
+    expect([lost.say, lost.why]).toEqual(["Didn't add Ayo Dosunmu for Kyle Anderson.", "Another team's claim got him."]);
+  });
+
   test("a lane's pickup names the lane's spot, and Dime's is Dime's", () => {
     expect(line(pickup({ lane_id: 3 }, { by: "stream_lane", spot: "Kyle Anderson" })).who).toBe("Stream lane · Anderson's spot");
     expect(line(pickup({}, { by: "dime" })).who).toBe("Dime");
