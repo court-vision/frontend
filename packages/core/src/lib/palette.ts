@@ -1,8 +1,9 @@
 /**
- * The command palette's matching: which of its commands a typed query keeps,
- * best first. Pure, so the palette's own entries (the desks, your teams, the
- * themes, the desk's commands) are matched and tested here; players and NBA
- * teams are matched by the Scout helpers they already have.
+ * The matching of the website's command palette and the app's search: which of
+ * their commands a typed query keeps, best first. Pure, so the entries of both
+ * (the desks, your teams, the themes, the desk's commands) are matched and
+ * tested here; players and NBA teams are matched by the Scout helpers they
+ * already have, and the app's players by `desks/search/find`.
  */
 import { fold } from "@cv/core/lib/scout";
 
@@ -55,7 +56,7 @@ export interface PaletteMatch<E extends PaletteEntry> {
  * query has to match somewhere ("matchup week" keeps Week, "week matchup"
  * too), accents aside ("jokic" finds Jokić).
  */
-function scoreCommands<E extends PaletteEntry>(q: string, entries: readonly E[]): PaletteMatch<E>[] {
+export function scoreCommands<E extends PaletteEntry>(q: string, entries: readonly E[]): PaletteMatch<E>[] {
   const tokens = fold(q).split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return entries.map((entry) => ({ entry, score: 0 }));
   return entries

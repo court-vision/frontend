@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { groupMatches, type PaletteEntry } from "@/lib/palette";
+import { groupMatches, type PaletteEntry } from "@cv/core/lib/palette";
 
 const ENTRIES: PaletteEntry[] = [
   { label: "Week", note: "Your team's matchup week", group: "Desks", keywords: ["matchup", "lineup"] },

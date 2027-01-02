@@ -30,9 +30,9 @@ export function useToday(): string {
   return getTodayDate();
 }
 
-/** Everybody who has played this season with his line, and whether he can play. */
-export function usePeople() {
-  const query = useQuery({ queryKey: ["players", "season"], queryFn: ({ signal }) => getSeasonPlayers({ signal }), staleTime: 10 * 60_000, meta: { toast: false } });
+/** Everybody who has played this season with his line, and whether he can play. `wanted`: false reads nothing yet. */
+export function usePeople(wanted = true) {
+  const query = useQuery({ enabled: wanted, queryKey: ["players", "season"], queryFn: ({ signal }) => getSeasonPlayers({ signal }), staleTime: 10 * 60_000, meta: { toast: false } });
   const people = useMemo(() => (query.data ? peopleOf(query.data.players) : null), [query.data]);
   return { ...query, people };
 }
