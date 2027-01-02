@@ -37,8 +37,9 @@ npx expo run:ios                              # on a Mac with Xcode, and a certi
 ```
 
 `.github/workflows/ios.yml` goes through it on a simulated iPhone (`e2e/`), against a stand-in server with the website's sample
-teams (and, from the real API, its sample week and what is known of the NBA's players and teams). Its pictures are kept with the
-run, a set for each half of the test.
+teams (and, from the real API, its sample week and what is known of the NBA's players and teams). The server stands in for Expo
+too: the app takes a newer version, opens a pull request's and goes back. The pictures are kept with the run, a set for each half
+of the test.
 
 ## What is compiled
 

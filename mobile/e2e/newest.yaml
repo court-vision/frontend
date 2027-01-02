@@ -1,0 +1,10 @@
+# Nothing newer is there, so the app has told Expo which version it is. What it says of that may be gone before it is seen, and
+# has to be before the page is touched again
+appId: dev.jlkendrick.vision
+---
+- tapOn: "Look for a newer one"
+- waitForAnimationToEnd:
+    timeout: 4000
+- extendedWaitUntil:
+    notVisible: "This is the newest version"
+    timeout: 30000

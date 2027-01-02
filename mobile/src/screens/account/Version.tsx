@@ -21,7 +21,7 @@ interface Pull {
   title: string;
 }
 /** The open pull requests that have a version to open. The workflow that sends one puts the label on (app-version-send.yml). */
-const LIST = "https://api.github.com/repos/court-vision/frontend/issues?state=open&labels=app%20version&per_page=50";
+const LIST = process.env.EXPO_PUBLIC_PULLS ?? "https://api.github.com/repos/court-vision/frontend/issues?state=open&labels=app%20version&per_page=50";
 async function pulls(): Promise<Pull[]> {
   const answer = await fetch(LIST, { headers: { accept: "application/vnd.github+json" } });
   if (!answer.ok) throw new Error(`GitHub answered ${answer.status}`);

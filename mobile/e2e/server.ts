@@ -3,7 +3,7 @@
  * What is not made up here is passed on from the real API: its sample week, which takes the engine, and what anybody can read of
  * the NBA's players and teams.
  * It checks the sign-in as the real server does (the code is good once, and only with the secret the app
- * started from), and it says what was asked of it. bun e2e/server.ts <folder for the log>
+ * started from), and it says what was asked of it. bun e2e/server.ts <folder for the log> <folder with a version>
  */
 import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
@@ -12,6 +12,7 @@ import { demoActivity } from "../../packages/core/src/lib/home-activity-demo";
 import { dime } from "./dime";
 import { drafts, forgetDrafts } from "./drafts";
 import { league } from "./team";
+import { versions } from "./versions";
 import { HOME_DEMO, HOME_DEMO_CHECKINS, HOME_DEMO_DATE, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "../../packages/core/src/lib/home-demo";
 import type { GamePlay, GamePlaysData, TeamScheduleData } from "../../packages/core/src/types/games";
 import type { SendLineupsData, SendLineupsRequest } from "../../packages/core/src/types/lineup-editor";
@@ -20,6 +21,7 @@ import type { TeamLinesData } from "../../packages/core/src/types/nba-team";
 const OUT = process.argv[2] ?? "out";
 mkdirSync(OUT, { recursive: true });
 const PORT = 4123;
+const version = versions(process.argv[3] ?? "version", `http://localhost:${PORT}`);
 const DAY = 86_400_000;
 
 /** The sample night is one in November: moved to now, days by whole days and instants by the minute. */
@@ -219,6 +221,9 @@ const SETTINGS: Record<string, unknown> = {
 async function answer(req: Request): Promise<Response> {
   const { pathname: at, searchParams, search } = new URL(req.url);
   if (req.method === "OPTIONS") return new Response(null, { headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
+
+  const made = version(at, searchParams, req.headers);
+  if (made) return made;
 
   // ---- the website: its sign-in page, whose person says yes with a touch, and anything else of it
   if (at === "/app/sign-in") {

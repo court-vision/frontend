@@ -7,7 +7,8 @@ import { setToaster, type ToastDraw } from "@cv/core/platform/toast.native";
 import { T } from "./bits";
 import { useTheme } from "./theme";
 
-const SHOWN_MS = 4_500;
+/** A second line takes longer to read, and may be one to act on. */
+const shownMs = (more: string | null) => (more ? 8_000 : 4_500);
 
 interface Said {
   /** Goes up with each toast, so the same words twice are shown twice. */
@@ -39,7 +40,7 @@ export function Toaster() {
     AccessibilityInfo.announceForAccessibility([said.text, said.more].filter(Boolean).join(". "));
     shown.setValue(0);
     Animated.spring(shown, { toValue: 1, useNativeDriver: true, speed: 20, bounciness: 4 }).start();
-    const t = setTimeout(close, SHOWN_MS);
+    const t = setTimeout(close, shownMs(said.more));
     return () => clearTimeout(t);
   }, [said, shown]);
   if (!said) return null;

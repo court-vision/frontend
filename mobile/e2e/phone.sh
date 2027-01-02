@@ -12,10 +12,15 @@ xcrun simctl boot "$PHONE"
 xcrun simctl bootstatus "$PHONE" -b | tail -1
 xcrun simctl ui "$PHONE" appearance dark
 xcrun simctl status_bar "$PHONE" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
-# It is this app that is gone through, not a newer version that Expo has for it
-plutil -replace EXUpdatesEnabled -bool NO "$APP/Expo.plist"
-xcrun simctl install "$PHONE" "$APP" || exit 1
-bun "$HERE/server.ts" "$OUT" &
+plutil -replace EXUpdatesURL -string http://localhost:4123/expo "$APP/Expo.plist"
+# install <YES | NO>: the app, as one that takes newer versions or not
+install() {
+  plutil -replace EXUpdatesEnabled -bool "$1" "$APP/Expo.plist"
+  xcrun simctl uninstall "$PHONE" "$ID"
+  xcrun simctl install "$PHONE" "$APP"
+}
+install NO || exit 1
+bun "$HERE/server.ts" "$OUT" "$OUT/version" &
 SERVER=$!
 # What the app itself says, touches included: Maestro's own log of the phone starts too late to show the first one
 xcrun simctl spawn "$PHONE" log stream --style compact --predicate 'process == "CourtVision" AND NOT sender == "XCTAutomationSupport"' >"$OUT/app.log" 2>&1 &
@@ -45,7 +50,15 @@ go() {
   curl -s localhost:4123/end-the-key
   try "$1" || FAILED=1
 }
-[ "$HALF" = signed-in ] || go signed-out
+if [ "$HALF" != signed-in ]; then
+  go signed-out
+  # This checkout's own JavaScript is the newer version that the app takes
+  (set -a && . "$HERE/env" && "$HERE/../scripts/make-version.sh" "$OUT/made" && node "$HERE/../scripts/clean-version.mjs" "$OUT/made" "$OUT/version" 0123456) >"$OUT/version.log" 2>&1 || { tail "$OUT/version.log"; FAILED=1; }
+  install YES
+  go versions
+  install NO
+  rm -rf "$OUT/made" "$OUT/version"
+fi
 [ "$HALF" = signed-out ] && exit $FAILED
 go signed-in
 curl -s localhost:4123/end-the-key
