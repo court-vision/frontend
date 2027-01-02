@@ -5,8 +5,15 @@ name: TestFlight
 # The key to the Apple account is in a job of its own: whatever the first one installs could take it from there. So the
 # second checks nothing out and installs nothing. Apple signs what is sent with a certificate that it keeps itself, which
 # only a key with the Admin role may ask for, so no certificate is kept here. mobile/README.md has how it is set up.
+#
+# As in ios.yml, what was compiled is kept, and the next build that differs only in JavaScript has it put into that.
 on:
   workflow_dispatch:
+    inputs:
+      compile:
+        description: "Compile the app, also when a compiled one is kept"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -36,11 +43,24 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
+      - name: What is compiled
+        id: what
+        run: |
+          HASH=$(scripts/compiled-hash.sh)
+          echo "key=iphone-archive-$HASH-${{ hashFiles('.github/workflows/testflight.yml') }}" | tee -a "$GITHUB_OUTPUT"
+
+      - name: The app as it was compiled before
+        id: compiled
+        if: ${{ !inputs.compile }}
+        uses: actions/cache/restore@v4
+        with:
+          path: mobile/compiled
+          key: ${{ steps.what.outputs.key }}
+
       - name: Make the Xcode project
+        if: steps.compiled.outputs.cache-hit != 'true'
         run: |
           npx expo prebuild --platform ios --no-install
-          # Apple takes each number once
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" ios/CourtVision/Info.plist
           # The website the app is of (app.json's associatedDomains) is something Apple has to allow an app first, and Xcode may
           # refuse to sign that by nobody, as is done below. So it is put aside here, and into the archive afterwards
           cp ios/CourtVision/CourtVision.entitlements "$RUNNER_TEMP/asked.entitlements"
@@ -50,6 +70,7 @@ jobs:
       # Signed by nobody ("-"), which keeps what the app asks iOS for (its entitlements) in it for the real signature.
       # Without this Xcode makes a developer certificate on each run, and Apple allows only a few
       - name: Archive
+        if: steps.compiled.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
           xcodebuild -workspace ios/CourtVision.xcworkspace -scheme CourtVision -configuration Release \
@@ -57,7 +78,33 @@ jobs:
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES \
             COMPILER_INDEX_STORE_ENABLE=NO archive | tee /tmp/xcodebuild.log | (xcbeautify --quiet || cat)
           codesign --force --sign - --entitlements "$RUNNER_TEMP/asked.entitlements" out/CourtVision.xcarchive/Products/Applications/CourtVision.app
-          ditto -c -k --keepParent out/CourtVision.xcarchive out/archive.zip
+          mkdir -p compiled && ditto -c -k --keepParent out/CourtVision.xcarchive compiled/archive.zip
+
+      # One that is there already stays, and this says so without failing
+      - name: Keep it
+        if: steps.compiled.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: mobile/compiled
+          key: ${{ steps.what.outputs.key }}
+
+      - name: Put this JavaScript in
+        if: steps.compiled.outputs.cache-hit == 'true'
+        run: |
+          ditto -x -k compiled/archive.zip out
+          scripts/put-js-in.sh out/CourtVision.xcarchive/Products/Applications/CourtVision.app
+
+      # Apple takes each number once. Both changes break the signature by nobody, so it is made again, for the same entitlements
+      - name: Number it
+        run: |
+          ARCHIVE=out/CourtVision.xcarchive APP=out/CourtVision.xcarchive/Products/Applications/CourtVision.app
+          codesign -d --entitlements - --xml "$APP" > "$RUNNER_TEMP/signed.entitlements"
+          /usr/libexec/PlistBuddy -c "Print :com.apple.developer.associated-domains" "$RUNNER_TEMP/signed.entitlements"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :ApplicationProperties:CFBundleVersion ${{ github.run_number }}" "$ARCHIVE/Info.plist"
+          codesign --force --sign - --entitlements "$RUNNER_TEMP/signed.entitlements" "$APP"
+          codesign --verify --deep --strict "$APP"
+          ditto -c -k --keepParent "$ARCHIVE" out/archive.zip
 
       - uses: actions/upload-artifact@v4
         with:

@@ -1,7 +1,11 @@
 name: iPhone app
 
-# The app built on a Mac and gone through on a simulated iPhone, against a stand-in server (mobile/e2e). It needs
-# no secret. The quick checks of the app (its types, its tests, that it bundles) are in frontend-tests.yml.
+# The app gone through on a simulated iPhone, against a stand-in server (mobile/e2e). It needs no secret. The quick checks of
+# the app (its types, its tests, that it bundles) are in frontend-tests.yml.
+#
+# Most changes are JavaScript only. So the compiled app is kept, and "pack" puts a change's JavaScript into it, which takes a
+# minute and no Mac. Only a change to what is compiled (mobile/scripts/compiled-hash.sh) compiles the app, in a quarter of an
+# hour. GitHub shows a pull request only what main kept and what it kept itself, so main compiles too once such a change is in.
 on:
   pull_request:
     paths:
@@ -13,6 +17,16 @@ on:
       - "packages/core/src/desks/search/**"
       - "packages/core/src/desks/week/**"
       - ".github/workflows/ios.yml"
+  push:
+    branches: ["main"]
+    paths:
+      - "mobile/app.json"
+      - "mobile/assets/**"
+      - "mobile/fingerprint.config.js"
+      - "mobile/package.json"
+      - "mobile/scripts/compiled-hash.sh"
+      - "bun.lock"
+      - ".github/workflows/ios.yml"
   workflow_dispatch:
 
 permissions:
@@ -23,7 +37,61 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_NO_TELEMETRY: "1"
+    outputs:
+      key: ${{ steps.what.outputs.key }}
+      compiled: ${{ steps.compiled.outputs.cache-hit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.14"
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      # This file is in the key because it says how the app is compiled
+      - name: What is compiled
+        id: what
+        run: |
+          HASH=$(scripts/compiled-hash.sh)
+          echo "key=iphone-simulator-$HASH-${{ hashFiles('.github/workflows/ios.yml') }}" | tee -a "$GITHUB_OUTPUT"
+
+      - name: The app as it was compiled before
+        id: compiled
+        uses: actions/cache/restore@v4
+        with:
+          path: mobile/compiled
+          key: ${{ steps.what.outputs.key }}
+
+      - name: Put this JavaScript in
+        if: steps.compiled.outputs.cache-hit == 'true' && github.event_name != 'push'
+        run: |
+          cp e2e/env .env.local
+          unzip -q compiled/app.zip -d app
+          scripts/put-js-in.sh app/CourtVision.app
+          mkdir -p out && cd app && zip -qry ../out/app.zip CourtVision.app
+
+      - uses: actions/upload-artifact@v4
+        if: steps.compiled.outputs.cache-hit == 'true' && github.event_name != 'push'
+        with:
+          name: app
+          path: mobile/out
+          retention-days: 7
+
+  compile:
+    needs: pack
+    if: needs.pack.outputs.compiled != 'true'
     runs-on: macos-26
     timeout-minutes: 60
     defaults:
@@ -52,22 +120,7 @@ jobs:
           # What Apple has to allow an app first, Xcode may not build without a certificate, and there is none here. Nothing of it
           # is gone through either: against a server on this machine the app signs in by its scheme
           /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.associated-domains" ios/CourtVision/CourtVision.entitlements
-
-      - uses: actions/cache@v4
-        with:
-          path: |
-            mobile/ios/Pods
-            ~/Library/Caches/CocoaPods
-          key: pods-${{ hashFiles('bun.lock', 'mobile/app.json') }}
-
-      - name: Pods
-        run: cd ios && pod install
-
-      - uses: actions/cache@v4
-        with:
-          path: ~/Library/Developer/Xcode/DerivedData/app
-          key: xcode-${{ hashFiles('bun.lock', 'mobile/app.json') }}-${{ github.sha }}
-          restore-keys: xcode-${{ hashFiles('bun.lock', 'mobile/app.json') }}-
+          cd ios && pod install
 
       - name: Build
         run: |
@@ -77,25 +130,44 @@ jobs:
             -derivedDataPath ~/Library/Developer/Xcode/DerivedData/app \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO build | tee /tmp/xcodebuild.log | (xcbeautify --quiet || cat)
 
-      - name: Pack the app
-        run: mkdir -p out && ditto -c -k --keepParent ~/Library/Developer/Xcode/DerivedData/app/Build/Products/Release-iphonesimulator/CourtVision.app out/app.zip
+      - name: Zip the app
+        run: mkdir -p compiled && ditto -c -k --keepParent ~/Library/Developer/Xcode/DerivedData/app/Build/Products/Release-iphonesimulator/CourtVision.app compiled/app.zip
+
+      - name: Keep it
+        uses: actions/cache/save@v4
+        with:
+          path: mobile/compiled
+          key: ${{ needs.pack.outputs.key }}
+
+      # It has this JavaScript already
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'push'
+        with:
+          name: app
+          path: mobile/compiled
+          retention-days: 7
 
       - name: Keep the build log
         if: failure()
-        run: mkdir -p out && tail -c 400000 /tmp/xcodebuild.log > out/xcodebuild.log || true
+        run: mkdir -p log && tail -c 400000 /tmp/xcodebuild.log > log/xcodebuild.log || true
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
-          name: app
-          path: mobile/out
+          name: build-log
+          path: mobile/log
           retention-days: 7
 
-  # On a phone of its own, so a flow that fails is run again without a build
+  # On phones of their own, one for each half, so a flow that fails is run again without a build
   open:
-    needs: build
+    needs: [pack, compile]
+    if: ${{ !cancelled() && github.event_name != 'push' && needs.pack.result == 'success' && (needs.compile.result == 'success' || needs.compile.result == 'skipped') }}
     runs-on: macos-26
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [signed-out, signed-in]
     defaults:
       run:
         working-directory: mobile
@@ -120,11 +192,11 @@ jobs:
 
       - run: curl -fsSL https://get.maestro.mobile.dev | bash && echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
-      - run: e2e/phone.sh app/CourtVision.app out
+      - run: e2e/phone.sh app/CourtVision.app out ${{ matrix.half }}
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures
+          name: pictures-${{ matrix.half }}
           path: mobile/out
           retention-days: 7
