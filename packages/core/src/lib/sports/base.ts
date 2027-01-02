@@ -164,6 +164,8 @@ export interface Look {
   kinds?: readonly PlayerKind[];
   /** The stats that aren't written as a count or as a share ("31", ".482"), by key. */
   figures?: Readonly<Record<string, Figure>>;
+  /** What a stat is called where a league says how much of it a side may have in a matchup, or must. Left out, its label. */
+  quotas?: Readonly<Record<string, string>>;
   /** A lineup day by name, where it stands alone: "Tue 11/10". */
   dayName: (day: { dow: string; date: string }) => string;
   /** A lineup day in a row of them: "TUE 10". */

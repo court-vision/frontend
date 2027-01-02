@@ -603,7 +603,7 @@ function Side({
     ))
   ) : (
     <span key="span" className={s.muSpan} style={{ gridColumn: `span ${columns.length}` }} data-counts={side.counts} data-incoming={side.incoming} data-outgoing={side.outgoing || undefined}>
-      {status === "dnp" ? "did not play" : status === "out" ? "ruled out" : ""}
+      {status === "dnp" ? "did not play" : status === "out" ? "ruled out" : status === "rests" ? "not starting" : ""}
     </span>
   );
   const fpts = (

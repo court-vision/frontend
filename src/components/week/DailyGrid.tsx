@@ -16,7 +16,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { Lock, Pin, Shield, X } from "lucide-react";
-import { healthOf, menuSeated, peaksOf } from "@cv/core/lib/week-grid";
+import { healthOf, isNamed, menuSeated, peaksOf, startSay, whenSay } from "@cv/core/lib/week-grid";
 import type { GridCell, Seat, SlotRowDef, WeekGrid as Grid } from "@cv/core/types/week-desk";
 import type { PickupView } from "@cv/core/lib/pickups";
 import { daySpan, holdDays, holdTag, pinTitle, pinsByDay, rowHolds } from "@cv/core/lib/steering";
@@ -32,7 +32,7 @@ import type { BoxScore, Sport, StatColumn } from "@cv/core/lib/sports";
 import { type Cursor, type DropTarget } from "./WeekGrid";
 import { monthDay, oppShort, pts, shortName, signed, weekdayTime } from "@cv/core/desks/week/format";
 import { columnEdge, columnTotal, gainText, ledMargin, ledText, lineOf, lineTitle, shortLine } from "@cv/core/desks/week/categories";
-import { PICKUP_TAG, lineSay, pickupFor, seatSay } from "@cv/core/desks/week/say";
+import { PICKUP_TAG, isIdle, lineSay, pickupFor, seatSay } from "@cv/core/desks/week/say";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 
@@ -247,7 +247,7 @@ export function DailyGrid({
     slots.forEach((def, r) => {
       if (def.group !== "active") return;
       const st = seats[i][r];
-      if (st && st.cell.state !== "none" && st.cell.state !== "out" && st.cell.state !== "dnp") playing++;
+      if (st && !isIdle(st.cell)) playing++;
       else idle++;
     });
     return { playing, idle, past: d.kind === "past" };
@@ -984,6 +984,7 @@ export const SeatPair = memo(function SeatPair({
                   {cell.state === "live" ? <span style={{ color: "var(--live)" }}>{cell.note}</span> : null}
                   {said ? <span className={s.seatSaid}>{said}</span> : null}
                   {cell.state === "upcoming" && cell.note ? <span>{gameTime(cell.note, cell.date)}</span> : null}
+                  {cell.state === "upcoming" && (phone || byStats) && cell.starts != null ? <span>{startSay(cell.starts)}</span> : null}
                   {seat?.incoming ? <span style={{ color: "var(--preview)" }}>FREE AGENT</span> : null}
                   {seat?.shifted ? <span style={{ color: "var(--preview)" }}>MOVES</span> : null}
                   {seat?.outgoing ? <span style={{ color: "var(--down)" }}>DROPPED</span> : null}
@@ -1081,11 +1082,13 @@ function CompactValue({ cell, box, byStats }: { cell: GridCell; box: BoxScore; b
     case "out":
     case "dnp":
       return <span className={s.cellMain} style={{ color: "var(--text-3)" }}>—</span>;
+    case "rests":
+      return <span className={s.cellMain}>–</span>;
     case "upcoming":
       return (
-        <span className={s.upcoming}>
+        <span className={s.upcoming} data-starts={isNamed(cell.starts) || undefined}>
           <span>{oppShort(cell.opp)}</span>
-          <span className={dk.sub}>{gameTime(cell.note, cell.date)}</span>
+          <span className={dk.sub}>{whenSay(cell, gameTime)}</span>
         </span>
       );
     case "live":
@@ -1152,6 +1155,7 @@ function FocusStats({ cell, hasPlayer, byStats, columns }: { cell: GridCell; has
   if (cell.state === "none") return <span className={s.statNote}>no game</span>;
   if (cell.state === "out") return <span className={s.statNote}>out</span>;
   if (cell.state === "dnp") return <span className={s.statNote}>didn&apos;t play</span>;
+  if (cell.state === "rests") return <span className={s.statNote}>not starting</span>;
   if (byStats) {
     const line = lineOf(cell);
     return <StatRow columns={columns} projected={cell.state === "upcoming"} cell={(x) => (line ? x.get(line) : "—")} />;
@@ -1160,7 +1164,7 @@ function FocusStats({ cell, hasPlayer, byStats, columns }: { cell: GridCell; has
     return (
       <span className={s.statRow} style={{ gridTemplateColumns: statTracks(columns, false) }}>
         <span className={s.statAhead} style={{ gridColumn: `1 / ${columns.length + 1}` }}>
-          {cell.opp} · {gameTime(cell.note, cell.date)} · projected
+          {cell.opp} · {gameTime(cell.note, cell.date)} · {startSay(cell.starts) ?? "projected"}
         </span>
         <span className={s.statFpts}>{pts(cell.value)}</span>
       </span>

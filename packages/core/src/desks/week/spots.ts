@@ -8,7 +8,7 @@ import { listNames, type PrintedName } from "@cv/core/lib/names";
 import type { BoxScore } from "@cv/core/lib/sports";
 import { placesOf, type Place } from "@cv/core/desks/week/options";
 import { movesOf, spotsOf } from "@cv/core/lib/week-desk";
-import { healthOf } from "@cv/core/lib/week-grid";
+import { healthOf, isNamed, startSay } from "@cv/core/lib/week-grid";
 import type { DeskView, DuelDay, DuelSideDay, Fighter, MoveTarget, Seat, SlotRowDef, StatLine, WeekGrid } from "@cv/core/types/week-desk";
 
 /** With his name as the table prints it, beside the others of it. */
@@ -30,6 +30,8 @@ export interface Spot {
   /** The clock of a game that is on; the ET wall time, on `date`, of one to come. */
   at: string | null;
   date: string | null;
+  /** Of who starts one game in several: how likely he is to start this one. */
+  starts: number | null;
   line: StatLine | null;
   /** His points, or the projection before his game. */
   points: number | null;
@@ -47,7 +49,7 @@ export interface Spot {
   leaving: boolean;
 }
 
-const EMPTY = { player: null, state: "none", opp: null, at: null, date: null, line: null, points: null, finish: null, expected: null, onCourt: false, doubt: null, staged: false, leaving: false } as const;
+const EMPTY = { player: null, state: "none", opp: null, at: null, date: null, starts: null, line: null, points: null, finish: null, expected: null, onCourt: false, doubt: null, staged: false, leaving: false } as const;
 
 /** "@ LAL" → "@LAL"; "vs CLE" stays: with no room for a column of its own, a home game has to say so. */
 const against = (opp: string | null | undefined) => opp?.replace(/^@\s+/, "@") ?? null;
@@ -74,6 +76,7 @@ function ofSeat({ key, slot, group }: SlotRowDef, seat: Seat | null, past: boole
     opp: against(cell.opp),
     at: cell.note,
     date: cell.date ?? date,
+    starts: cell.starts ?? null,
     line: cell.line ?? null,
     points: cell.value,
     finish: cell.state === "upcoming" ? cell.value : null,
@@ -111,6 +114,7 @@ function ofFighter(row: DuelDay["rows"][number], p: Fighter | null, past: boolea
     opp: against(p.game?.opp),
     at: state === "live" ? (p.game?.clock ?? null) : (p.game?.time ?? null),
     date: p.game?.date ?? date,
+    starts: state === "upcoming" ? (p.game?.starts ?? null) : null,
     line: p.game?.line ?? null,
     points: p.fpts,
     finish: state === "upcoming" ? p.fpts : (p.finishFpts ?? null),
@@ -129,12 +133,15 @@ export function sideSpots(day: DuelDay, side: "you" | "opp", date: string | null
 
 /** Under his name: "vs CLE", then how it stands ("Q3 5:40", "6:30P", "final"); one of the two alone where there is no more. */
 export function spotSay(spot: Spot, gameTime: GameTime): { opp: string; at: string } {
-  const { state, opp, at, date } = spot;
+  const { state, opp, at, date, starts } = spot;
   if (state === "none") return { opp: "", at: "No game" };
   if (state === "out") return { opp: opp ?? "", at: "Out" };
   if (state === "dnp") return { opp: opp ?? "", at: "didn't play" };
+  if (state === "rests") return { opp: opp ?? "", at: "not starting" };
   if (state === "final") return { opp: opp ?? "", at: "final" };
   if (state === "live") return { opp: opp ?? "", at: at ?? "live" };
+  // Who isn't named for it yet: how likely he is says more than its time
+  if (starts != null && !isNamed(starts)) return { opp: opp ?? "", at: startSay(starts)! };
   return { opp: opp ?? "", at: at ? gameTime(at, date) : "" };
 }
 
@@ -224,14 +231,14 @@ export interface Fix {
 const WORTH = 0.05;
 
 /**
- * For each starter's spot that will score nothing (nobody in it, or a player who is out or has no game), the bench player
+ * For each starter's spot that will score nothing (nobody in it, or a player who is out, has no game or doesn't start his), the bench player
  * still to play who would add the most there, by the spot's key. Each of the bench is offered once, where he adds the most:
  * for somebody who is out before one with no game. Nothing on a day that takes no more moves.
  */
 export function fixesOf(desk: DeskView, day: number, spots: readonly Spot[], slots: readonly SlotRowDef[]): Map<string, Fix> {
   const bench = new Set(spots.flatMap((s) => (s.group === "bench" && s.player && s.state === "upcoming" ? [s.player.id] : [])));
   const found = spots.flatMap((spot, i) => {
-    if (spot.group !== "active" || (spot.player && spot.state !== "out" && spot.state !== "none")) return [];
+    if (spot.group !== "active" || (spot.player && spot.state !== "out" && spot.state !== "none" && spot.state !== "rests")) return [];
     const into = spot.player
       ? placesOf(desk, day, spot.player.id).flatMap(({ with: other, target }) => (other != null && bench.has(other) ? [{ target, comesIn: other }] : []))
       : [...bench].flatMap((id) => movesOf(desk, day, id).flatMap((target) => (target.slot === slots[i]!.slotId && target.with == null ? [{ target, comesIn: id }] : [])));
