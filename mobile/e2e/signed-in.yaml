@@ -421,6 +421,20 @@ appId: dev.jlkendrick.vision
 - extendedWaitUntil:
     visible: "Paint Beasts 5.*"
     timeout: 30000
+# Closed without a choice
+- tapOn: "Search"
+- extendedWaitUntil:
+    visible: "Standings, .*"
+    timeout: 30000
+- tapOn:
+    text: "Close|Cancel"
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: 15d-search-closed
+- tapOn: "Home"
+- extendedWaitUntil:
+    visible: "Paint Beasts 5.*"
+    timeout: 30000
 # A draft held on ESPN, whose seat Dime takes, and a mock drafted from the phone
 - scrollUntilVisible:
     element:

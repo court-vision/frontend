@@ -104,7 +104,7 @@ const Results = withHome<ResultsProps>(({ q, first, onLeave, model }) => {
   const failed = directory.isError && season.isError;
   const teams = commands.filter((c) => c.under === "teams");
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: 24 }}>
+    <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: 24 }}>
       {typed ? (
         <>
           {found.map((f, i) => {
