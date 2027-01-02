@@ -142,7 +142,7 @@ export function dime(team: number, { moved, json, say }: Words) {
         const send = ({ event, data }: AiStreamEvent) => out.enqueue(to.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
         send({ event: "status", data: { kind: "tool", text: "Looking at free agents", tool: "get_free_agents" } });
         // Long enough to be seen: only a stream that is read as it comes shows it
-        await Bun.sleep(6_000);
+        await Bun.sleep(12_000);
         for (const event of events) {
           send(event);
           await Bun.sleep(60);

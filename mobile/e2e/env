@@ -2,3 +2,4 @@
 EXPO_PUBLIC_API_BASE=http://localhost:4123
 EXPO_PUBLIC_LIVE_WIRE_URL=http://localhost:4123
 EXPO_PUBLIC_SITE=http://localhost:4123
+EXPO_PUBLIC_PULLS=http://localhost:4123/pulls

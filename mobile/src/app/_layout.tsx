@@ -19,6 +19,7 @@ import { Providers } from "~/providers";
 import { openSession } from "~/session";
 import { ThemeProvider, useTheme } from "~/ui/theme";
 import { Toaster } from "~/ui/toast";
+import { useNewerVersion } from "~/version";
 
 void SplashScreen.preventAutoHideAsync();
 void openSession();
@@ -27,6 +28,7 @@ export default function Root() {
   const [fonts, failed] = useFonts({ ChakraPetch_600SemiBold, Geist_400Regular, Geist_500Medium, Geist_600SemiBold, GeistMono_400Regular, GeistMono_500Medium, GeistMono_600SemiBold });
   const { isLoaded } = useAuth();
   const theme = useLookTheme();
+  useNewerVersion();
   // Fonts that didn't load leave the phone's own: no reason to keep the app closed
   const ready = isLoaded && (fonts || failed != null);
   useEffect(() => {

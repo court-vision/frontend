@@ -433,6 +433,16 @@ appId: dev.jlkendrick.vision
 - extendedWaitUntil:
     visible: "Appearance, .*"
     timeout: 30000
+- tapOn: "Version, .*"
+- extendedWaitUntil:
+    visible: "As it came with build .*"
+    timeout: 30000
+- swipe:
+    start: 1%, 50%
+    end: 90%, 50%
+- extendedWaitUntil:
+    visible: "Version, .*"
+    timeout: 30000
 - tapOn: "Done"
 # The round button beside the tabs has the field ready to type in, and the keyboard's own key opens the first that is found
 - tapOn: "Search"

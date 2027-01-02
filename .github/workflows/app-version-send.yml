@@ -1,0 +1,74 @@
+name: Send the app version
+
+# Sends what app-version.yml made to Expo, where the phones ask for it: a pull request's under the pull request's number, what is
+# merged to every phone. It runs as it is on main, whatever the pull request changed, and never for a fork's. What was made came out
+# of the pull request's own code, so nothing of it is run here: clean-version.mjs, main's, takes the data out of it, and only the one
+# step that sends that has the key to Expo. mobile/README.md has how it is set up.
+on:
+  workflow_run:
+    workflows: ["App version"]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+
+concurrency:
+  group: app-version-send-${{ github.event.workflow_run.head_branch }}
+
+jobs:
+  send:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      ((github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.pull_requests[0].number) ||
+      (github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.head_branch == 'main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Not a deployment: GitHub's deployments for a commit on main are then Vercel's alone, which is what Backboard waits for
+    environment:
+      name: testflight
+      deployment: false
+    env:
+      PULL: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.pull_requests[0].number || '' }}
+    steps:
+      # main, since that is what this workflow runs on
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: mobile/scripts
+
+      # As the npm registry was on that day, what eas-cli itself needs included
+      - name: Expo's command line
+        run: npm install --prefix "$RUNNER_TEMP/eas" --before 2027-01-02 --ignore-scripts --no-audit --no-fund eas-cli@28.5.0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: version
+          path: ${{ runner.temp }}/made
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Take the data out of it
+        env:
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: node mobile/scripts/clean-version.mjs "$RUNNER_TEMP/made" "$RUNNER_TEMP/version" "$COMMIT"
+
+      - name: Send it
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_NO_VCS: "1"
+          EAS_SKIP_AUTO_FINGERPRINT: "1"
+          SAYS: ${{ github.event.workflow_run.display_title }}
+        run: |
+          cd "$RUNNER_TEMP/version"
+          "$RUNNER_TEMP/eas/node_modules/.bin/eas" update --channel "${PULL:+pr-}${PULL:-main}" --message "$SAYS" \
+            --input-dir dist --skip-bundler --platform ios --environment production --non-interactive
+
+      # The app lists the pull requests that have it
+      - name: Put it on the app's list
+        if: env.PULL != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/issues/$PULL/labels" -f 'labels[]=app version' --silent
