@@ -61,7 +61,7 @@ describe("a matchup", () => {
 
   test("a side's day: played, under way, ahead", () => {
     const side = { actual: 140, projected: 202.4, live: 3, done: 1, toPlay: 0 } as DuelDay["you"];
-    expect(daySide(side, "today")).toEqual({ points: 140, projected: false, facts: "proj 202.4 · 3 live · 1 final" });
+    expect(daySide(side, "today")).toEqual({ points: 140, projected: false, facts: "adj proj 202.4 · 3 live · 1 final" });
     expect(daySide({ ...side, live: 0 }, "past").facts).toBe("final");
     expect(daySide({ ...side, live: 0, toPlay: 6 }, "future")).toEqual({ points: 202.4, projected: true, facts: "6 to play" });
   });

@@ -20,6 +20,7 @@ import { oppShort, pts, tip } from "@cv/core/desks/week/format";
 import { useStatWindow } from "@cv/core/desks/week/useStatWindow";
 import { WindowPicker } from "./WindowPicker";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
+import { ADJUSTED } from "@cv/core/lib/week-grid";
 import dk from "@/components/desk/desk.module.css";
 import sc from "@/components/scout/scout.module.css";
 import s from "./week.module.css";
@@ -177,11 +178,11 @@ export function PlayerStats({ player, kind, days, todayIndex, categories, beside
   );
 }
 
-/** "1 played · 41.5 · 3 games left · 172.5 proj"; a free agent's is only what's left. A category league's has no points in it. */
+/** "1 played · 41.5 · 3 games left · 172.5 adj proj"; a free agent's is only what's left. A category league's has no points in it. */
 function weekNote(player: SourcePlayer, days: WeekDay[], todayIndex: number | null, kind: StatsKind, byStats: boolean): string {
   const w = weekSummary(player, days, todayIndex);
   const left = `${w.left} game${w.left === 1 ? "" : "s"} left`;
-  const ahead = byStats ? left : `${left} · ${pts(w.projected)} proj`;
+  const ahead = byStats ? left : `${left} · ${pts(w.projected)} ${ADJUSTED}`;
   if (kind === "fa" || w.played === 0) return ahead;
   return [`${w.played} played`, byStats ? null : pts(w.scored), ahead].filter(Boolean).join(" · ");
 }

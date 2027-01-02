@@ -13,13 +13,13 @@ const days = [{ line: line(110.4), led: 6 }, { line: line(98.6), led: 2 }] as un
 describe("in points", () => {
   test("a side has its points, and what is left of its day", () => {
     const t = pointTotals(duel("today"), null, "today");
-    expect(t).toMatchObject({ numbers: ["140.0", "176.5"], under: ["2 to play · proj 202.4", "3 live · proj 202.4"], name: "Total", soon: [false, false] });
+    expect(t).toMatchObject({ numbers: ["140.0", "176.5"], under: ["2 to play · adj proj 202.4", "3 live · adj proj 202.4"], name: "Total", soon: [false, false] });
     expect(t.lines[0]).toEqual(line(73));
-    expect(t.read).toEqual(["Total, 140.0 points, 2 to play · proj 202.4", "Total, 140.0 to 176.5", "Total, 176.5 points, 3 live · proj 202.4"]);
+    expect(t.read).toEqual(["Total, 140.0 points, 2 to play · adjusted projection 202.4", "Total, 140.0 to 176.5", "Total, 176.5 points, 3 live · adjusted projection 202.4"]);
   });
 
   test("a day ahead has no stats, and until the matchup is read only yours is known", () => {
-    expect(pointTotals(duel("future"), null, "future")).toMatchObject({ numbers: ["202.4", "202.4"], lines: [null, null], name: "Projected" });
+    expect(pointTotals(duel("future"), null, "future")).toMatchObject({ numbers: ["202.4", "202.4"], lines: [null, null], name: "Adj proj", read: ["Total, 202.4 adjusted projection", "Total, 202.4 to 202.4, adjusted projection", "Total, 202.4 adjusted projection"] });
     expect(pointTotals(null, { actual: 140, projected: 202.4, starts: 0 }, "today").numbers).toEqual(["140.0", "—"]);
   });
 });
@@ -27,8 +27,8 @@ describe("in points", () => {
 describe("in categories", () => {
   test("a roster has its stats, with what is still expected of them, and the matchup the categories each side leads so far", () => {
     const t = statTotals(duel("today"), days, "today", NBA.box);
-    expect(t).toMatchObject({ numbers: ["2", "1"], lines: [days[0].line, days[1].line], under: ["2 to play · projected", "3 live · projected"], name: "Categories so far", soon: [true, true] });
-    expect(t.read[0]).toBe("Total, MIN 138, PTS 110, REB 36, AST 26, ST 4.4, BK 4.2, 3P 7.3, TO 11, FG/FT 37/78, FT 21/26, 2 to play · projected");
+    expect(t).toMatchObject({ numbers: ["2", "1"], lines: [days[0].line, days[1].line], under: ["2 to play · adj proj", "3 live · adj proj"], name: "Categories so far", soon: [true, true] });
+    expect(t.read[0]).toBe("Total, MIN 138, PTS 110, REB 36, AST 26, ST 4.4, BK 4.2, 3P 7.3, TO 11, FG/FT 37/78, FT 21/26, 2 to play · adjusted projection");
     expect(t.read[1]).toBe("Categories so far, 2 to 1");
   });
 
@@ -40,12 +40,12 @@ describe("in categories", () => {
 
   test("once a side's games are over, its stats are its stats", () => {
     const t = statTotals(duel("today", { you: side({ live: 0, toPlay: 0 }) }), days, "today", NBA.box);
-    expect([t.under, t.soon]).toEqual([["", "3 live · projected"], [false, true]]);
+    expect([t.under, t.soon]).toEqual([["", "3 live · adj proj"], [false, true]]);
   });
 
   test("where nobody can say, a dash stands in place of a score, and nothing in place of the stats", () => {
     const t = statTotals(duel("future", { bars: [] }), [null, null], "future", NBA.box);
     expect(t).toMatchObject({ numbers: ["—", "—"], lines: [null, null], name: "Projected categories" });
-    expect(t.read).toEqual(["Total, projected", "Projected categories, — to —", "Total, projected"]);
+    expect(t.read).toEqual(["Total, adjusted projection", "Projected categories, — to —", "Total, adjusted projection"]);
   });
 });

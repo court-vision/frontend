@@ -16,7 +16,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { Lock, Pin, Shield, X } from "lucide-react";
-import { healthOf, isNamed, menuSeated, peaksOf, startSay, whenSay } from "@cv/core/lib/week-grid";
+import { ADJUSTED, chanceOf, healthOf, isNamed, isUnlikely, menuSeated, ownValue, peaksOf, playSay, startSay, whenSay } from "@cv/core/lib/week-grid";
 import type { GridCell, Seat, SlotRowDef, WeekGrid as Grid } from "@cv/core/types/week-desk";
 import type { PickupView } from "@cv/core/lib/pickups";
 import { daySpan, holdDays, holdTag, pinTitle, pinsByDay, rowHolds } from "@cv/core/lib/steering";
@@ -494,10 +494,12 @@ export function DailyGrid({
                     );
                   }
                   const t = line === "you" ? grid.you[i] : grid.opp[i];
+                  const now = d.index === todayIndex && t.actual != null ? `now ${pts(t.actual)}` : null;
+                  const sub = [i === focusDay && d.kind !== "past" && ADJUSTED, now].filter(Boolean).join(" · ");
                   return (
                     <div key={d.date} className={s.footPair} data-today={d.index === todayIndex} role="gridcell">
                       <span className={s.footMain}>{pts(t.projected)}</span>
-                      {d.index === todayIndex && t.actual != null ? <span className={s.footSub}>now {pts(t.actual)}</span> : null}
+                      {sub ? <span className={s.footSub}>{sub}</span> : null}
                     </div>
                   );
                 })}
@@ -928,7 +930,8 @@ export const SeatPair = memo(function SeatPair({
   // A phone has no box score: a line in words goes under his name, where whom he played was.
   const said = phone ? lineSay(cell, box) : null;
   const health = p ? healthOf(p.injury) : undefined;
-  const cellTitle = [gridCellTitle(cell, { tz }), byStats && lineTitle(cell, box)].filter(Boolean).join(" · ") || undefined;
+  const chance = cell.state === "upcoming" ? chanceOf(cell, p?.injury) : null;
+  const cellTitle = [gridCellTitle(cell, { tz, injury: p?.injury, byStats }), byStats && lineTitle(cell, box)].filter(Boolean).join(" · ") || undefined;
   const statusTitle = p?.injury ? p.injury.replace(/_/g, " ").toLowerCase() : "active";
   const heatLevel = heat && cell.counts && cell.value != null ? Math.min(0.32, (cell.value / peak) * 0.32) : 0;
 
@@ -984,7 +987,7 @@ export const SeatPair = memo(function SeatPair({
                   {cell.state === "live" ? <span style={{ color: "var(--live)" }}>{cell.note}</span> : null}
                   {said ? <span className={s.seatSaid}>{said}</span> : null}
                   {cell.state === "upcoming" && cell.note ? <span>{gameTime(cell.note, cell.date)}</span> : null}
-                  {cell.state === "upcoming" && (phone || byStats) && cell.starts != null ? <span>{startSay(cell.starts)}</span> : null}
+                  {cell.state === "upcoming" && (phone || byStats) ? <span data-doubt={chance != null || undefined}>{startSay(cell.starts) ?? playSay(chance)}</span> : null}
                   {seat?.incoming ? <span style={{ color: "var(--preview)" }}>FREE AGENT</span> : null}
                   {seat?.shifted ? <span style={{ color: "var(--preview)" }}>MOVES</span> : null}
                   {seat?.outgoing ? <span style={{ color: "var(--down)" }}>DROPPED</span> : null}
@@ -1015,6 +1018,7 @@ export const SeatPair = memo(function SeatPair({
           role="gridcell"
           data-day={day}
           data-state={cell.state}
+          data-unlikely={isUnlikely(chance) || undefined}
           data-counts={cell.counts}
           data-tag={cell.tag ?? undefined}
           data-today={today}
@@ -1035,6 +1039,7 @@ export const SeatPair = memo(function SeatPair({
           data-today={today}
           data-hotcol={hot}
           data-state={cell.state}
+          data-unlikely={isUnlikely(chance) || undefined}
           data-counts={cell.counts}
           data-tag={cell.tag ?? undefined}
           data-stats={byStats || undefined}
@@ -1045,7 +1050,7 @@ export const SeatPair = memo(function SeatPair({
           title={cellTitle}
         >
           {heatLevel > 0 ? <span className={s.heat} style={{ opacity: heatLevel }} /> : null}
-          <FocusStats cell={cell} hasPlayer={!!p} byStats={byStats} columns={columns ?? box.grid} />
+          <FocusStats cell={cell} chance={chance} hasPlayer={!!p} byStats={byStats} columns={columns ?? box.grid} />
         </div>
       ) : (
         <div
@@ -1054,6 +1059,7 @@ export const SeatPair = memo(function SeatPair({
           role="gridcell"
           data-day={day}
           data-state={cell.state}
+          data-unlikely={isUnlikely(chance) || undefined}
           data-counts={cell.counts}
           data-tag={cell.tag ?? undefined}
           data-today={today}
@@ -1064,7 +1070,7 @@ export const SeatPair = memo(function SeatPair({
           title={cellTitle}
         >
           {heatLevel > 0 ? <span className={s.heat} style={{ opacity: heatLevel }} /> : null}
-          <CompactValue cell={cell} box={box} byStats={byStats} />
+          <CompactValue cell={cell} chance={chance} box={box} byStats={byStats} />
         </div>
       )}
     </>
@@ -1072,7 +1078,7 @@ export const SeatPair = memo(function SeatPair({
 });
 
 /** A narrow day: points if the game has started (a category league: his line in short), else the opponent and tip. */
-function CompactValue({ cell, box, byStats }: { cell: GridCell; box: BoxScore; byStats: boolean }) {
+function CompactValue({ cell, chance, box, byStats }: { cell: GridCell; chance: number | null; box: BoxScore; byStats: boolean }) {
   const gameTime = useGameTime();
   const said = byStats ? shortLine(cell, box) : pts(cell.value);
   const main = byStats ? `${s.cellMain} ${s.cellLine}` : s.cellMain;
@@ -1088,7 +1094,7 @@ function CompactValue({ cell, box, byStats }: { cell: GridCell; box: BoxScore; b
       return (
         <span className={s.upcoming} data-starts={isNamed(cell.starts) || undefined}>
           <span>{oppShort(cell.opp)}</span>
-          <span className={dk.sub}>{whenSay(cell, gameTime)}</span>
+          <span className={dk.sub} data-doubt={chance != null || undefined}>{whenSay(cell, gameTime, chance)}</span>
         </span>
       );
     case "live":
@@ -1149,7 +1155,7 @@ function StatRow({ columns, projected, cell }: { columns: readonly StatColumn[];
 }
 
 /** The focused day: the box score so far, or the matchup and projection ahead. In a category league the projection is his stats. */
-function FocusStats({ cell, hasPlayer, byStats, columns }: { cell: GridCell; hasPlayer: boolean; byStats: boolean; columns: readonly StatColumn[] }) {
+function FocusStats({ cell, chance, hasPlayer, byStats, columns }: { cell: GridCell; chance: number | null; hasPlayer: boolean; byStats: boolean; columns: readonly StatColumn[] }) {
   const gameTime = useGameTime();
   if (!hasPlayer) return null;
   if (cell.state === "none") return <span className={s.statNote}>no game</span>;
@@ -1164,9 +1170,9 @@ function FocusStats({ cell, hasPlayer, byStats, columns }: { cell: GridCell; has
     return (
       <span className={s.statRow} style={{ gridTemplateColumns: statTracks(columns, false) }}>
         <span className={s.statAhead} style={{ gridColumn: `1 / ${columns.length + 1}` }}>
-          {cell.opp} · {gameTime(cell.note, cell.date)} · {startSay(cell.starts) ?? "projected"}
+          {cell.opp} · {gameTime(cell.note, cell.date)} · <span data-doubt={chance != null || undefined}>{startSay(cell.starts) ?? playSay(chance) ?? "projected"}</span>
         </span>
-        <span className={s.statFpts}>{pts(cell.value)}</span>
+        <span className={s.statFpts}>{pts(ownValue(cell))}</span>
       </span>
     );
   }

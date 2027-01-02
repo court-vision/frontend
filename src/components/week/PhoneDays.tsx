@@ -29,6 +29,7 @@ import { useReducedMotion } from "./TickBox";
 import { gainText, ledMargin, ledText } from "@cv/core/desks/week/categories";
 import { monthDay, pts, shortName, signed } from "@cv/core/desks/week/format";
 import { GROUP_SAY, playingText } from "@cv/core/desks/week/say";
+import { ADJUSTED } from "@cv/core/lib/week-grid";
 import dk from "@/components/desk/desk.module.css";
 import s from "./week.module.css";
 
@@ -439,7 +440,7 @@ export function PhoneDays({
           </span>
           <span className={s.phoneScore} title={`${days[day]?.kind === "past" ? "The" : "Projected for the"} day${byStats ? "'s categories" : ""}: you, then them`}>
             {score.you} <span className={s.vs}>vs</span> {score.opp}
-            {byStats ? <span className={s.vs}> cats</span> : null}
+            {byStats || days[day]?.kind !== "past" ? <span className={s.vs}> {byStats ? "cats" : ADJUSTED}</span> : null}
           </span>
           {overTarget ? (
             <span

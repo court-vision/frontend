@@ -4,6 +4,7 @@ import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { Easing, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { ADJUSTED } from "@cv/core/lib/week-grid";
 import { Icon, T } from "~/ui/bits";
 import { mix, useGrounds } from "~/ui/theme";
 
@@ -187,7 +188,7 @@ interface BandWords {
 }
 const MATCHUP: BandWords = { them: "your opponent", open: "Opens the matchup", on: "Opens their roster", back: "Back to the matchup" };
 
-const unitOf = ({ unit, soon }: BandTeam) => unit ?? (soon ? "proj" : null);
+const unitOf = ({ unit, soon }: BandTeam) => unit ?? (soon ? ADJUSTED : null);
 const less = (gain: string) => gain.startsWith("−");
 const says = ({ score, unit, gain }: BandTeam) => (score ? [score, unit, gain && `, ${gain}`].filter(Boolean).join(" ") : "no score");
 

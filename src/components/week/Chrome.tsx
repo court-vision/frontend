@@ -17,6 +17,7 @@ import { formatRelativeTime } from "@cv/core/lib/relative-time";
 import { useDataUpdatedAt } from "@cv/core/hooks/useDataUpdatedAt";
 import { addsSummary } from "@cv/core/lib/matchup-adds";
 import { weekResult, type WeekKind } from "@cv/core/lib/season-weeks";
+import { ADJUSTED } from "@cv/core/lib/week-grid";
 import type { WeekFinal } from "@cv/core/types/matchup";
 import type { BarNotice, TeamOption } from "./WeekPage";
 import { gainText, scoreAtEnd, scoreNote, scoreNow, type CategoryScore } from "@cv/core/desks/week/categories";
@@ -168,7 +169,7 @@ function ProjectedTick({ grid }: { grid: WeekGrid }) {
   return (
     <div className={s.tick} data-tick="proj">
       <span className={dk.label}>
-        Projected<span className={dk.wideOnly}> finish</span>
+        {grid.categories ? "Projected" : ADJUSTED}<span className={dk.wideOnly}> finish</span>
       </span>
       <span className={s.tickValue}>
         {grid.categories ? (

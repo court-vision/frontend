@@ -3,7 +3,7 @@ import { gainText, lineOf } from "@cv/core/desks/week/categories";
 import { oppShort, pts, shortName, whenTime } from "@cv/core/desks/week/format";
 import { laneReason } from "@cv/core/lib/lanes";
 import type { PickupView } from "@cv/core/lib/pickups";
-import { isNamed, startSay } from "@cv/core/lib/week-grid";
+import { ADJUSTED, isNamed, ownValue, startSay } from "@cv/core/lib/week-grid";
 import type { BoxScore, Sport } from "@cv/core/lib/sports";
 import type { StreamLane } from "@cv/core/types/stream-lane";
 import type { DeskSource, DuelDay, Fighter, GridCell, LaneCell, StatBar, WeekGrid, WeekScorer, WeekSide, WeekSummary } from "@cv/core/types/week-desk";
@@ -53,7 +53,7 @@ export function seatSay(cell: GridCell, box: BoxScore, byStats: boolean = false)
     if (!line || !box.short) return { points: null, why: ahead ? "" : live ? "live" : "played" };
     return { points: box.short.get(line), under: ahead ? "proj" : brief ?? box.short.label, live };
   }
-  return { points: pts(cell.value), under: ahead ? "proj" : brief ?? "fpts", live };
+  return { points: pts(ownValue(cell)), under: ahead ? "proj" : brief ?? "fpts", live };
 }
 
 /** His line in words, for a sport whose box score has no columns: it goes under his name, where whom he played was. */
@@ -153,13 +153,13 @@ export function gameNote(game: Fighter["game"], { weekly }: Pick<Sport, "weekly"
 }
 
 /**
- * A side's day: its points (projected for a day ahead), and "proj 212.4 · 2 live · 5 to play". A category league's,
+ * A side's day: its points (projected for a day ahead), and "adj proj 212.4 · 2 live · 5 to play". A category league's,
  * `byStats`, has no points to project.
  */
 export function daySide(side: DuelDay["you"], kind: DuelDay["kind"], byStats: boolean = false): { points: number | null; projected: boolean; facts: string } {
   const facts = joined(
     [
-      kind === "today" && !byStats && side.projected != null && `proj ${pts(side.projected)}`,
+      kind === "today" && !byStats && side.projected != null && `${ADJUSTED} ${pts(side.projected)}`,
       side.live > 0 && `${side.live} live`,
       side.done > 0 && kind === "today" && `${side.done} final`,
       side.toPlay > 0 && `${side.toPlay} to play`,
@@ -228,10 +228,10 @@ export function quotasOf({ limit, minimum }: Pick<WeekGrid, "limit" | "minimum">
   return out;
 }
 
-/** Under a side's score for the week: "proj 1,537.9 · 3 live"; `projected` null once it is over, and in words where it isn't points. */
+/** Under a side's score for the week: "adj proj 1,537.9 · 3 live"; `projected` null once it is over, and in words where it isn't points. */
 export function weekSide(side: WeekSide, projected: number | string | null): string {
   const live = side.players.filter((p) => p.live).length;
-  const ends = projected == null ? "final" : projected === "" ? null : `proj ${typeof projected === "string" ? projected : pts(projected)}`;
+  const ends = projected == null ? "final" : projected === "" ? null : typeof projected === "string" ? `proj ${projected}` : `${ADJUSTED} ${pts(projected)}`;
   return joined([ends, live > 0 && `${live} live`], " · ");
 }
 

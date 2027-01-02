@@ -16,7 +16,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { ArrowLeftRight, BarChart3, Lock, Repeat2, Shield } from "lucide-react";
-import { healthOf, peaksOf, whenSay } from "@cv/core/lib/week-grid";
+import { ADJUSTED, chanceOf, healthOf, isUnlikely, ownValue, peaksOf, whenSay } from "@cv/core/lib/week-grid";
 import type { GridCell, GridRow, LineupMode, WeekGrid as Grid } from "@cv/core/types/week-desk";
 import type { LineupPlayer } from "@cv/core/types/lineup-editor";
 import { Headshot } from "@/components/desk/Headshot";
@@ -286,7 +286,7 @@ export function WeekGrid({
             })}
             <div className={s.weekCell} role="columnheader" onMouseEnter={() => setHotCol(n + 1)}>
               <span className={s.headDow} style={{ color: "var(--text-2)" }}>WEEK</span>
-              <span className={s.headSub}>{byStats ? sport.box.short?.label : "projected"}</span>
+              <span className={s.headSub}>{byStats ? sport.box.short?.label : ADJUSTED}</span>
             </div>
           </div>
 
@@ -469,6 +469,7 @@ function GridRowView({
         <DayCell
           key={i}
           cell={cell}
+          injury={row.player?.injury}
           col={i + 1}
           incoming={row.kind === "incoming"}
           today={i === todayIndex}
@@ -684,6 +685,8 @@ const RosterCell = memo(function RosterCell({ row, group, board, shielded, isTod
 
 interface DayCellProps {
   cell: GridCell;
+  /** His status: with his chance to play it says whether a game is in doubt. */
+  injury?: string | null;
   /** A category league: his stats, not his points. */
   byStats?: boolean;
   col: number;
@@ -704,6 +707,7 @@ interface DayCellProps {
 
 export const DayCell = memo(function DayCell({
   cell,
+  injury,
   byStats = false,
   col,
   incoming,
@@ -731,6 +735,7 @@ export const DayCell = memo(function DayCell({
     prev.current = cell.value;
   }, [cell.value, cell.state]);
 
+  const chance = cell.state === "upcoming" ? chanceOf(cell, injury) : null;
   let main: string;
   switch (cell.state) {
     case "none":
@@ -744,7 +749,7 @@ export const DayCell = memo(function DayCell({
       main = "–";
       break;
     default:
-      main = byStats ? shortLine(cell, box) : pts(cell.value);
+      main = byStats ? shortLine(cell, box) : pts(ownValue(cell));
   }
 
   // Status is carried by styling (the bench outline, strike-throughs, the row's strip), not words.
@@ -756,7 +761,7 @@ export const DayCell = memo(function DayCell({
         {cell.note}
       </span>
     );
-  else if (cell.state === "upcoming") right = <span>{whenSay(cell, gameTime)}</span>;
+  else if (cell.state === "upcoming") right = <span data-doubt={chance != null || undefined}>{whenSay(cell, gameTime, chance)}</span>;
   else if (cell.state === "final" && today) right = <span>F</span>;
 
   return (
@@ -772,7 +777,8 @@ export const DayCell = memo(function DayCell({
       data-today={today}
       data-hotcol={hot}
       data-cursor={cursor}
-      title={[gridCellTitle(cell, { tz }), byStats && lineTitle(cell, box)].filter(Boolean).join(" · ") || undefined}
+      data-unlikely={isUnlikely(chance) || undefined}
+      title={[gridCellTitle(cell, { tz, injury, byStats }), chance != null && gameTime(cell.note, cell.date), byStats && lineTitle(cell, box)].filter(Boolean).join(" · ") || undefined}
       onMouseEnter={() => onEnter(col)}
       onClick={onClick}
     >
