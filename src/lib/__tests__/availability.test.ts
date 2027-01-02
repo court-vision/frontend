@@ -38,10 +38,21 @@ describe("rulingTitle and gridCellTitle", () => {
     expect(gridCellTitle(cell({ state: "final", value: 30, ruling }), opts)).toBeUndefined();
   });
 
+  test("a game in doubt: how likely he is to play it, and what the sums count it for", () => {
+    const cell = (extra: Partial<GridCell>): GridCell => ({ state: "upcoming", value: 2.7, ifPlays: 36.1, chance: 0.074, opp: "vs BOS", note: "19:30", counts: true, tag: null, ...extra });
+    const opts = { tz, now, injury: "DAY_TO_DAY" };
+    expect(gridCellTitle(cell({}), opts)).toBe("7% to play · adj proj 2.7");
+    expect(gridCellTitle(cell({}), { ...opts, byStats: true })).toBe("7% to play");
+    expect(gridCellTitle(cell({ tag: "BENCH", ruling: { ...ruling, verdict: "questionable" } }), opts))
+      .toBe("On the bench: this game doesn't count · 7% to play · adj proj 2.7 · Questionable: Left Ankle; Sprain (ESPN's injury list, 4:30 PM)");
+    expect(gridCellTitle(cell({ value: 28.5, ifPlays: 30.2, chance: 0.946 }), opts)).toBeUndefined();
+  });
+
   test("a pitcher's cell: named, likely, resting, or over the league's limit by then", () => {
     const cell = (extra: Partial<GridCell>): GridCell => ({ state: "upcoming", value: 12, opp: "vs SEA", note: "19:05", counts: true, tag: null, ...extra });
     expect(gridCellTitle(cell({ starts: 0.96 }))).toBe("Named to start");
     expect(gridCellTitle(cell({ starts: 0.62 }))).toBe("62% to start: what he is expected to do is at that chance");
+    expect(gridCellTitle(cell({ starts: 0.62, chance: 0.62, ifPlays: 19.4 }))).toBe("62% to start · adj proj 12.0");
     expect(gridCellTitle(cell({ state: "rests", value: null, counts: false }))).toBe("His team plays, and he isn't expected to start");
     expect(gridCellTitle(cell({ starts: 0.96, counts: false, tag: "LIMIT" }))).toBe("Over the league's limit by then: this start doesn't count");
   });

@@ -8,7 +8,7 @@ import { PlayerLink, type PlayerDoor } from "@/components/desk/PlayerLink";
 import { Credit } from "@/components/desk/Credit";
 import { useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import dk from "@/components/desk/desk.module.css";
-import { healthOf } from "@cv/core/lib/week-grid";
+import { ADJUSTED, chanceOf, healthOf, isUnlikely, playSay } from "@cv/core/lib/week-grid";
 import type { DeskSource, DuelDay, DuelRow, DuelView, Fighter, StatBar, StatLine, WeekScorer, WeekSide, WeekSummary } from "@cv/core/types/week-desk";
 import type { BoxScore, PlayerKind, Sport, StatColumn } from "@cv/core/lib/sports";
 import { columnTotal, scoreOf, type CategoryScore } from "@cv/core/desks/week/categories";
@@ -470,7 +470,7 @@ function ScoreSide({ name, side, kind, led, mirror = false }: { name: string; si
       <span className={dk.label}>{name}</span>
       <span className={s.muBig}>
         {byStats ? led : pts(points)}
-        {projected || byStats ? <span className={s.muBigSub}>{[byStats && "cats", projected && "proj"].filter(Boolean).join(" ")}</span> : null}
+        {projected || byStats ? <span className={s.muBigSub}>{[byStats && "cats", projected && (byStats ? "proj" : ADJUSTED)].filter(Boolean).join(" ")}</span> : null}
       </span>
       <span className={dk.sub}>{facts || " "}</span>
     </div>
@@ -549,8 +549,11 @@ function Side({
   // Injury status is today's: on a day already played it would misdescribe the game.
   const health = past ? "ok" : healthOf(side.injury);
   const status = gameState(g);
+  const ahead = status === "upcoming";
+  const chance = ahead ? chanceOf(g, side.injury) : null;
+  const points = (ahead ? g?.ifPlays : null) ?? side.fpts;
   // Its start says the day too where a lineup covers a week: a phone leaves his own team out to make room
-  const dated = weekly && status === "upcoming";
+  const dated = weekly && ahead;
   const name = (
     <span
       key="name"
@@ -588,16 +591,16 @@ function Side({
             {dated && !g?.opp?.startsWith("@") ? <span className={s.muVs}>vs </span> : null}
             {gameNote(g, sport, gameTime, date)}
           </span>
-          {(g?.out && !past) || health === "out" ? <span className={`${s.inj}`}>OUT</span> : health === "dtd" ? <span className={`${s.inj} ${s.injSoft}`}>DTD</span> : null}
+          {(g?.out && !past) || health === "out" ? <span className={`${s.inj}`}>OUT</span> : chance != null ? <span className={`${s.inj} ${s.injSoft}`} title={playSay(chance)!}>{chance}%</span> : health === "dtd" ? <span className={`${s.inj} ${s.injSoft}`}>DTD</span> : null}
         </span>
       </span>
     </span>
   );
-  const ahead = byStats && status === "upcoming";
-  const line = (ahead ? g?.expected : g?.line) ?? null;
+  const expected = byStats && ahead;
+  const line = (expected ? g?.expected : g?.line) ?? null;
   const stats = line ? (
     columns.map((c) => (
-      <span key={c.key} className={ahead ? `${s.muStat} ${s.muProj}` : s.muStat} data-words={c.words} data-mirror={mirror} data-counts={side.counts} data-incoming={side.incoming} data-outgoing={side.outgoing || undefined}>
+      <span key={c.key} className={expected ? `${s.muStat} ${s.muProj}` : s.muStat} data-words={c.words} data-mirror={mirror} data-counts={side.counts} data-incoming={side.incoming} data-outgoing={side.outgoing || undefined}>
         {c.get(line)}
       </span>
     ))
@@ -607,8 +610,8 @@ function Side({
     </span>
   );
   const fpts = (
-    <span key="fpts" className={byStats ? `${s.muFpts} ${s.muShort}` : s.muFpts} data-edge={edge && !byStats} data-counts={side.counts} data-status={status} data-incoming={side.incoming} data-outgoing={side.outgoing || undefined}>
-      {byStats ? <span className={ahead ? s.muProj : undefined}>{inShort(line, box)}</span> : side.fpts == null ? "—" : side.projected ? <span className={s.muProj}>{pts(side.fpts)}</span> : pts(side.fpts)}
+    <span key="fpts" className={byStats ? `${s.muFpts} ${s.muShort}` : s.muFpts} data-edge={edge && !byStats} data-counts={side.counts} data-status={status} data-unlikely={isUnlikely(chance) || undefined} title={chance != null && !byStats && points !== side.fpts ? `${playSay(chance)} · ${ADJUSTED} ${pts(side.fpts)}` : undefined} data-incoming={side.incoming} data-outgoing={side.outgoing || undefined}>
+      {byStats ? <span className={expected ? s.muProj : undefined}>{inShort(line, box)}</span> : points == null ? "—" : side.projected ? <span className={s.muProj}>{pts(points)}</span> : pts(points)}
     </span>
   );
   const cells = [name, ...(Array.isArray(stats) ? stats : [stats]), fpts];
@@ -653,7 +656,7 @@ function TotalRow({ md, score, columns }: { md: DuelDay; score: CategoryScore | 
     const line = lineOfDay(x, future, !!score);
     const cells = [
       <span key="name" className={`${s.muName} ${s.muTotalName}`} data-mirror={mirror}>
-        <span className={dk.label}>{future ? "Projected" : "Counted"}</span>
+        <span className={dk.label}>{!future ? "Counted" : score ? "Projected" : ADJUSTED}</span>
       </span>,
       ...(line
         ? columns.map((c) => (

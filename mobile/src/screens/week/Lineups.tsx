@@ -492,7 +492,7 @@ function Slab({ held: { turn, to, laid }, who, gain, byStats, hand, row, active,
           <Bust id={who.player.nbaId} name={who.player.name} width={FACE * k} height={ROW - 4} faded={who.state === "out"} />
           <View style={{ flex: 1, marginLeft: 1 }}>
             <Name of={who.player} size={13.5} face="semi" grows={1.05} style={{ letterSpacing: -0.3, color: mine.ink }} />
-            <Game spot={who} ground={mine} />
+            <Game spot={who} ground={mine} brief />
           </View>
           <Animated.View style={stays}>
             {gain != null ? (

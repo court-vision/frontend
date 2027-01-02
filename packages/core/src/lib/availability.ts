@@ -11,7 +11,7 @@
  */
 import type { VerdictWord } from "@cv/core/types/availability";
 import { localClock, localDate, localWeekdayTime } from "@cv/core/lib/local-time";
-import { isNamed, startSay } from "@cv/core/lib/week-grid";
+import { ADJUSTED, chanceOf, isNamed, playSay, startSay } from "@cv/core/lib/week-grid";
 import type { GridCell, Ruling } from "@cv/core/types/week-desk";
 
 /** The source that decided a verdict, in words (the backend's `decided_by`). */
@@ -68,18 +68,23 @@ const TAG_TITLES: Record<string, string> = {
   LIMIT: "Over the league's limit by then: this start doesn't count",
 };
 
+/** Of a game to come that is in doubt: "7% to play · adj proj 2.7", or how likely he is to start it. Null of any other. */
+function oddsTitle(cell: GridCell, injury: string | null | undefined, byStats: boolean): string | null {
+  if (cell.state !== "upcoming") return null;
+  if (isNamed(cell.starts)) return "Named to start";
+  const odds = startSay(cell.starts) ?? playSay(chanceOf(cell, injury));
+  if (!odds || cell.ifPlays == null) return odds && `${odds}: what he is expected to do is at that chance`;
+  return byStats || cell.value == null ? odds : `${odds} · ${ADJUSTED} ${cell.value.toFixed(1)}`;
+}
+
 /**
- * What a grid cell's styling means, for its tooltip (the grid itself carries no
- * status words), with our verdict on a game not yet played beside it.
+ * What a grid cell's styling means, for its tooltip (the grid itself carries no status words), with how likely he is to
+ * play a game to come and our verdict on it beside it. `injury`: his status; `byStats`: a category league, which has no points.
  */
-export function gridCellTitle(cell: GridCell, opts: { tz?: string; now?: number } = {}): string | undefined {
-  const ruled = cell.ruling && (cell.state === "out" || cell.state === "upcoming") ? rulingTitle(cell.ruling, opts) : null;
-  const tagged = cell.tag ? TAG_TITLES[cell.tag] : undefined;
+export function gridCellTitle(cell: GridCell, { injury, byStats = false, ...opts }: { tz?: string; now?: number; injury?: string | null; byStats?: boolean } = {}): string | undefined {
   if (cell.state === "rests") return "His team plays, and he isn't expected to start";
-  if (tagged) return ruled ? `${tagged} · ${ruled}` : tagged;
-  if (cell.state === "out") return ruled ?? "Out for this game";
-  if (cell.state === "dnp") return "Didn't play";
-  const turn = cell.state === "upcoming" ? startSay(cell.starts) : null;
-  if (turn) return isNamed(cell.starts) ? "Named to start" : `${turn}: what he is expected to do is at that chance`;
-  return ruled ?? undefined;
+  if (cell.state === "dnp") return cell.tag ? TAG_TITLES[cell.tag] : "Didn't play";
+  const ruled = cell.ruling && (cell.state === "out" || cell.state === "upcoming") ? rulingTitle(cell.ruling, opts) : null;
+  const said = [cell.tag ? TAG_TITLES[cell.tag] : null, cell.tag && isNamed(cell.starts) ? null : oddsTitle(cell, injury, byStats), ruled].filter(Boolean);
+  return said.join(" · ") || (cell.state === "out" ? "Out for this game" : undefined);
 }

@@ -5,8 +5,9 @@ import { useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import { columnTotal } from "@cv/core/desks/week/categories";
 import { pts } from "@cv/core/desks/week/format";
 import { isIdle } from "@cv/core/desks/week/say";
-import { headingSay, scoreSay, sideSay, spotSay, statSay, type Spot, type Versus } from "@cv/core/desks/week/spots";
+import { aheadSay, doubtSay, headingSay, scoreSay, sideSay, spotSay, statSay, type Spot, type Versus } from "@cv/core/desks/week/spots";
 import { lineSaid, pointTotals, statTotals, type Totals } from "@cv/core/desks/week/totals";
+import { ADJUSTED, isUnlikely, playSay } from "@cv/core/lib/week-grid";
 import type { DayTotal, DuelDay, StatLine } from "@cv/core/types/week-desk";
 import { Bust, T } from "~/ui/bits";
 import { Name } from "~/ui/name";
@@ -62,13 +63,14 @@ export function Slot({ children, soft, on, ground, width = CHIP }: { children: s
   );
 }
 
-/** Whom he plays and how it stands, under his name. */
-export function Game({ spot, ground, size = 11, right }: { spot: Spot; ground: Ground; size?: number; right?: boolean }) {
+/** Whom he plays and how it stands, under his name. `brief`: nothing else on the row says his chance to play, so it goes here. */
+export function Game({ spot, ground, size = 11, right, brief }: { spot: Spot; ground: Ground; size?: number; right?: boolean; brief?: boolean }) {
   const say = spotSay(spot, useGameTime());
+  const doubt = brief || spot.chance == null ? doubtSay(spot) : null;
   const loud = spot.state === "live" ? ground.live : spot.state === "out" ? ground.out : null;
   return (
     <T size={size} lines={1} grows={1.05} fits={0.82} style={{ color: ground.ink2, textAlign: right ? "right" : "left" }}>
-      {spot.doubt && spot.state === "upcoming" ? <T size={size} face="semi" grows={1.05} ink="warn">{spot.doubt} </T> : null}
+      {doubt ? <T size={size} face="semi" grows={1.05} ink="warn">{doubt} </T> : null}
       {say.opp ? `${say.opp} ` : ""}
       <T size={size} face={loud ? "semi" : "sans"} grows={1.05} style={{ color: loud ?? ground.ink2 }}>{say.at}</T>
     </T>
@@ -81,9 +83,10 @@ function Heading({ spot, ground, right, byStats }: { spot: Spot; ground: Ground;
   const { at, opp } = spotSay(spot, useGameTime());
   const loud = spot.state === "live" ? ground.live : spot.state === "out" ? ground.out : null;
   const first = headingSay(spot, box, byStats) ?? opp;
+  const doubt = doubtSay(spot);
   return (
     <T size={11} lines={1} grows={1.05} fits={0.82} style={{ color: ground.ink2, textAlign: right ? "right" : "left" }}>
-      {spot.doubt && spot.state === "upcoming" ? <T size={11} face="semi" grows={1.05} ink="warn">{spot.doubt} </T> : null}
+      {doubt ? <T size={11} face="semi" grows={1.05} ink="warn">{doubt} </T> : null}
       {first ? `${first}  ` : ""}
       <T size={11} face={loud ? "semi" : "medium"} grows={1.05} style={{ color: loud ?? ground.ink2 }}>{at}</T>
     </T>
@@ -101,7 +104,7 @@ function useSpotLabel(byStats: boolean) {
     const worth = byStats
       ? [spot.state === "upcoming" && expected && `projected ${lineSaid(expected, box)}`]
       : [points != null && `${pts(points)} ${spot.state === "upcoming" ? "projected" : "points"}`, spot.state === "live" && finish != null && `${pts(finish)} projected`];
-    return [spot.slot, p.name, spot.doubt, [opp, at].filter(Boolean).join(" "), spot.onCourt && "on the court", ...worth, played(spot) && lineSaid(line!, box), spot.leaving && "drop not sent yet", ...more].filter(Boolean).join(", ");
+    return [spot.slot, p.name, spot.doubt, playSay(spot.chance), [opp, at].filter(Boolean).join(" "), spot.onCourt && "on the court", ...worth, played(spot) && lineSaid(line!, box), spot.leaving && "drop not sent yet", ...more].filter(Boolean).join(", ");
   };
 }
 
@@ -184,14 +187,14 @@ function Under({ spot, ground, k, right, middle, byStats }: { spot: Spot | null;
   const say = (text: string, face: "semi" | "sans", color: string) => <T size={11} face={face} lines={1} grows={1.05} style={{ color, textAlign: right ? "right" : "left" }}>{text}</T>;
   return (
     <View style={{ width: (!middle ? NAME : byStats ? LONG : LINE) * k, height: BELOW, marginTop: NAMED, justifyContent: "center", [right ? "marginRight" : "marginLeft"]: IN + CHIP + FACE * k + 1 }}>
-      {spot.leaving ? say("Dropping", "semi", ground.out) : middle ? <Heading spot={spot} ground={ground} right={right} byStats={byStats} /> : words ? say(words.get(spot.line!), "sans", ground.ink2) : <Game spot={spot} ground={ground} right={right} />}
+      {spot.leaving ? say("Dropping", "semi", ground.out) : middle ? <Heading spot={spot} ground={ground} right={right} byStats={byStats} /> : words ? say(words.get(spot.line!), "sans", ground.ink2) : <Game spot={spot} ground={ground} right={right} brief={byStats} />}
     </View>
   );
 }
 
-/** `long`: a line of stats in place of a number. It stands beside his name, and what is under that goes on under it. */
-const Points = ({ children, ground, width, right, soon, long }: { children: string; ground: Ground; width: number; right?: boolean; soon?: boolean; long?: boolean }) => (
-  <T size={long ? 14 : 17} face={soon ? "monoMed" : "monoSemi"} lines={1} grows={1} fits={long ? 0.8 : undefined} style={{ width: long ? width + MORE : width, marginLeft: long && !right ? -MORE : 0, textAlign: right ? "left" : "right", letterSpacing: long ? -0.9 : -1, marginBottom: long ? BELOW : 0, color: soon ? ground.ink2 : ground.ink }}>{children}</T>
+/** `faint`: he will probably sit the game out. `long`: a line of stats in place of a number. It stands beside his name, and what is under that goes on under it. */
+const Points = ({ children, ground, width, right, soon, long, faint }: { children: string; ground: Ground; width: number; right?: boolean; soon?: boolean; long?: boolean; faint?: boolean }) => (
+  <T size={long ? 14 : 17} face={soon ? "monoMed" : "monoSemi"} lines={1} grows={1} fits={long ? 0.8 : undefined} style={{ width: long ? width + MORE : width, marginLeft: long && !right ? -MORE : 0, textAlign: right ? "left" : "right", letterSpacing: long ? -0.9 : -1, marginBottom: long ? BELOW : 0, color: soon ? ground.ink2 : ground.ink, opacity: faint ? 0.55 : 1 }}>{children}</T>
 );
 
 export interface TableProps {
@@ -286,7 +289,7 @@ export function Table({ seam, rows, duel, days, byStats, kind, width, word, peek
   /** His stats, or of a game to come what is expected of him. */
   const stats = (s: Spot | null, ground: Ground) => {
     const his = s && (played(s) ? s.line : soon(s) && byStats ? s.expected : null);
-    return his ? <Cells line={his} k={k} ground={lit(ground, s)} soon={soon(s)} byStats={byStats} /> : soon(s) && !byStats ? <T size={12} lines={1} grows={1} style={{ color: ground.ink2 }}>projected</T> : null;
+    return his ? <Cells line={his} k={k} ground={lit(ground, s)} soon={soon(s)} byStats={byStats} /> : s && soon(s) && !byStats ? <T size={12} lines={1} grows={1} ink={s.chance != null ? "warn" : undefined} style={s.chance != null ? undefined : { color: ground.ink2 }}>{aheadSay(s)}</T> : null;
   };
   const over = byStats ? (box.short?.label ?? "") : "FPTS";
   /** A row of your roster on your own ground: whose options are open. */
@@ -298,7 +301,7 @@ export function Table({ seam, rows, duel, days, byStats, kind, width, word, peek
         <View style={{ position: "absolute", top: 0, right: edge + tail, height: ROW - 1, flexDirection: "row", alignItems: "center" }}>{stats(s, you)}</View>
         <View style={{ position: "absolute", left: 0, top: 0, height: ROW - 1, justifyContent: "center" }}><Who spot={s} ground={you} k={k} mark={mark(r, you)} /></View>
         <View style={{ position: "absolute", left: 0, top: 0, height: ROW - 1, justifyContent: "center" }}><Under spot={s} ground={you} k={k} byStats={byStats} /></View>
-        {byStats ? null : <View style={{ position: "absolute", right: edge, top: 0, height: ROW - 1, justifyContent: "center" }}><Points ground={you} width={score} soon={soon(s)}>{soon(s) ? pts(s.points) : number(s)}</Points></View>}
+        {byStats ? null : <View style={{ position: "absolute", right: edge, top: 0, height: ROW - 1, justifyContent: "center" }}><Points ground={you} width={score} soon={soon(s)} faint={isUnlikely(s.chance)}>{soon(s) ? pts(s.points) : number(s)}</Points></View>}
       </>
     );
   };
@@ -329,7 +332,7 @@ export function Table({ seam, rows, duel, days, byStats, kind, width, word, peek
         <Animated.View style={[LAID, { paddingLeft: ROOM }, theirScores]}>
           <Column {...column} head={<Head width={score} ground={theirs} right={false}>{over}</Head>} of={({ opp }) => (opp && !soon(opp) ? <Points ground={theirs} width={score} right long={byStats}>{number(opp)}</Points> : null)} />
           <Animated.View style={[LAID, { left: ROOM }, middle]}><Column {...column} of={({ opp }) => (soon(opp) ? <Points ground={theirs} width={score} right soon long={byStats}>{number(opp!)}</Points> : null)} /></Animated.View>
-          <Animated.View style={[LAID, { left: ROOM }, far]}><Column {...column} of={({ opp }) => (soon(opp) && !byStats ? <Points ground={theirs} width={score} right soon>{pts(opp!.points)}</Points> : null)} /></Animated.View>
+          <Animated.View style={[LAID, { left: ROOM }, far]}><Column {...column} of={({ opp }) => (soon(opp) && !byStats ? <Points ground={theirs} width={score} right soon faint={isUnlikely(opp!.chance)}>{pts(opp!.points)}</Points> : null)} /></Animated.View>
         </Animated.View>
 
         <Animated.View style={[LAID, { width, bottom: 0, overflow: "hidden", backgroundColor: page.bg }, mine]}>
@@ -359,7 +362,7 @@ export function Table({ seam, rows, duel, days, byStats, kind, width, word, peek
             </Animated.View>
             <Animated.View style={[LAID, scores]}>
               <Column {...yours} head={<Head width={score} ground={page}>{over}</Head>} of={(r, i) => (r.you && !soon(r.you) && !shut(r, i) ? dim(r, i, <Points ground={page} width={score} long={byStats}>{number(r.you)}</Points>) : null)} />
-              <Animated.View style={[LAID, own]}><Column {...yours} of={(r, i) => (soon(r.you) && !byStats && !shut(r, i) ? dim(r, i, <Points ground={page} width={score} soon>{pts(r.you!.points)}</Points>) : null)} /></Animated.View>
+              <Animated.View style={[LAID, own]}><Column {...yours} of={(r, i) => (soon(r.you) && !byStats && !shut(r, i) ? dim(r, i, <Points ground={page} width={score} soon faint={isUnlikely(r.you!.chance)}>{pts(r.you!.points)}</Points>) : null)} /></Animated.View>
               <Animated.View style={[LAID, middle]}><Column {...column} of={({ you: s }) => (soon(s) ? <Points ground={page} width={score} soon long={byStats}>{number(s!)}</Points> : null)} /></Animated.View>
             </Animated.View>
             <Animated.View style={[LAID, near]}>
@@ -518,7 +521,7 @@ function Sum({ seam, of: { numbers, lines, soon, under: says, name }, duel, kind
           {/* Its words run under the columns a whole side leaves empty */}
           {under ? <T size={11} lines={1} grows={1.05} style={{ color: g.ink2, [right ? "marginLeft" : "marginRight"]: -60 }}>{under}</T> : null}
         </View>
-        {line ? <View style={{ flexDirection: "row" }}><Cells line={line} k={k} ground={g} total soon={soon[i]} byStats={byStats} /></View> : kind === "future" && !byStats ? <T size={12} lines={1} grows={1} style={{ color: g.ink2, marginLeft: right ? NEAR * k + 8 : 0 }}>projected</T> : null}
+        {line ? <View style={{ flexDirection: "row" }}><Cells line={line} k={k} ground={g} total soon={soon[i]} byStats={byStats} /></View> : kind === "future" && !byStats ? <T size={12} lines={1} grows={1} style={{ color: g.ink2, marginLeft: right ? NEAR * k + 8 : 0 }}>{ADJUSTED}</T> : null}
       </>
     );
   };

@@ -1504,6 +1504,20 @@ button.dayHead:hover {
   color: var(--text-3);
 }
 
+/* A game he may not play: how likely he is to, and his number fainter where he probably sits it out. */
+.cell [data-doubt],
+.seatSub [data-doubt],
+.statAhead [data-doubt] {
+  color: var(--warn);
+}
+
+.cell[data-unlikely] .cellMain,
+.statCell[data-unlikely] .statFpts,
+.cell[data-unlikely] .phonePtsMain,
+.muFpts[data-unlikely] .muProj {
+  opacity: 0.55;
+}
+
 /* Status strip: the player's health down the left edge of his spot. */
 .seatName[data-health]::before,
 .rosterCell[data-health]::before {
@@ -1610,7 +1624,7 @@ button.dayHead:hover {
   }
 
   /* A day keeps its opponent and points; the tip and the final's F wait for the daily view, a live game keeps its dot. */
-  .cellTop > :nth-child(2):not(.clock) {
+  .cellTop > :nth-child(2):not(.clock, [data-doubt]) {
     display: none;
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { fixesOf, headingSay, scoreSay, sideSpots, spotSay, statSay, tradesOf, versus, worthSay, yourSpots } from "@cv/core/desks/week/spots";
+import { aheadSay, doubtSay, fixesOf, headingSay, scoreSay, sideSpots, spotSay, statSay, tradesOf, versus, worthSay, yourSpots } from "@cv/core/desks/week/spots";
 import { sportOf } from "@cv/core/lib/sports";
 import { withTrade } from "@cv/core/lib/week-desk";
 import type { DeskView, DuelDay, MoveTarget, Seat, SlotRowDef, StatLine, WeekGrid } from "@cv/core/types/week-desk";
@@ -25,6 +25,24 @@ describe("a day's lineup as a table", () => {
     expect(center).toMatchObject({ slot: "C", player: { id: WEMBY, short: "V. Wembanyama", last: "Wembanyama" }, opp: "@LAL", points: 30, staged: false });
     expect(spotSay(center!, (at) => at ?? "")).toEqual({ opp: "@LAL", at: "7:30P" });
     expect(util).toMatchObject({ slot: "UT", player: null, state: "none", points: null });
+  });
+
+  test("who may not play has what he scores if he does, with his chance beside it; a move counts him at both", () => {
+    const his = seat(WEMBY, "Victor Wembanyama", "upcoming");
+    const out = { ...his, player: { ...his.player, injury: "DAY_TO_DAY" }, cell: { ...his.cell, value: 2.7, ifPlays: 36.1, chance: 0.074 } } as Seat;
+    const spot = yourSpots(gridOf([out, null, daniels, null]), 0)[0]!;
+    expect(spot).toMatchObject({ points: 36.1, counted: 2.7, finish: 36.1, chance: 7, doubt: "DTD" });
+    const { box } = sportOf("nba");
+    expect([aheadSay(spot), doubtSay(spot), headingSay(spot, box, false), worthSay(spot, box, false)]).toEqual(["7% to play", "7%", "proj 36.1", "2.7"]);
+  });
+
+  test("who is as good as sure to play has no chance beside him, listed day-to-day or not", () => {
+    const his = seat(WEMBY, "Victor Wembanyama", "upcoming");
+    const say = (injury: string | null) => {
+      const spot = yourSpots(gridOf([{ ...his, player: { ...his.player, injury }, cell: { ...his.cell, value: 28.5, ifPlays: 30.2, chance: 0.946 } } as Seat, null, null, null]), 0)[0]!;
+      return [spot.points, aheadSay(spot), doubtSay(spot)];
+    };
+    expect([say("DAY_TO_DAY"), say(null)]).toEqual([[30.2, "projected", "DTD"], [30.2, "projected", null]]);
   });
 
   test("a pitcher's spot says how likely he is to start, until he is named", () => {
@@ -113,6 +131,11 @@ describe("the matchup's side of the table", () => {
     expect(yours.map((s) => s.finish)).toEqual([44.5, null, 30, 30]);
     expect(theirs.map((s) => s.finish)).toEqual([30, null, null, null]);
     expect(yourSpots(grid, 0)[0]!.finish).toBeNull();
+  });
+
+  test("their players too have what they score if they play", () => {
+    const doubtful = { ...duel, rows: [row("C-0", "C", "active", null, his(JOKIC, "Nikola Jokić", game("scheduled", { ifPlays: 52.4, chance: 0.4 }), { fpts: 21, injury: "QUESTIONABLE" }))] } as unknown as DuelDay;
+    expect(sideSpots(doubtful, "opp", "2026-11-10")[0]).toMatchObject({ points: 52.4, counted: 21, finish: 52.4, chance: 40 });
   });
 
   test("who is on the court is marked on both sides", () => {

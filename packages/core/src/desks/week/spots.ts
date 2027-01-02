@@ -8,7 +8,7 @@ import { listNames, type PrintedName } from "@cv/core/lib/names";
 import type { BoxScore } from "@cv/core/lib/sports";
 import { placesOf, type Place } from "@cv/core/desks/week/options";
 import { movesOf, spotsOf } from "@cv/core/lib/week-desk";
-import { healthOf, isNamed, startSay } from "@cv/core/lib/week-grid";
+import { ADJUSTED, chanceOf, healthOf, isNamed, ownValue, playSay, startSay } from "@cv/core/lib/week-grid";
 import type { DeskView, DuelDay, DuelSideDay, Fighter, MoveTarget, Seat, SlotRowDef, StatLine, WeekGrid } from "@cv/core/types/week-desk";
 
 /** With his name as the table prints it, beside the others of it. */
@@ -33,8 +33,10 @@ export interface Spot {
   /** Of who starts one game in several: how likely he is to start this one. */
   starts: number | null;
   line: StatLine | null;
-  /** His points, or the projection before his game. */
+  /** His points, or before his game what he scores if he plays. */
   points: number | null;
+  /** The same as a sum counts it: before his game, at the chance that he plays. */
+  counted: number | null;
   /** What he is expected to have once his game is over, until it is. */
   finish: number | null;
   /** The same in a category league, where it is a line. */
@@ -43,13 +45,15 @@ export interface Spot {
   onCourt: boolean;
   /** "DTD", on a day still to play. */
   doubt: string | null;
+  /** How likely he is to play a game to come, in percent, where that has to be said (`chanceOf`). */
+  chance: number | null;
   /** He sits there by a change that isn't sent yet. */
   staged: boolean;
   /** A drop is staged for him. */
   leaving: boolean;
 }
 
-const EMPTY = { player: null, state: "none", opp: null, at: null, date: null, starts: null, line: null, points: null, finish: null, expected: null, onCourt: false, doubt: null, staged: false, leaving: false } as const;
+const EMPTY = { player: null, state: "none", opp: null, at: null, date: null, starts: null, line: null, points: null, counted: null, finish: null, expected: null, onCourt: false, doubt: null, chance: null, staged: false, leaving: false } as const;
 
 /** "@ LAL" → "@LAL"; "vs CLE" stays: with no room for a column of its own, a home game has to say so. */
 const against = (opp: string | null | undefined) => opp?.replace(/^@\s+/, "@") ?? null;
@@ -78,11 +82,13 @@ function ofSeat({ key, slot, group }: SlotRowDef, seat: Seat | null, past: boole
     date: cell.date ?? date,
     starts: cell.starts ?? null,
     line: cell.line ?? null,
-    points: cell.value,
-    finish: cell.state === "upcoming" ? cell.value : null,
+    points: ownValue(cell),
+    counted: cell.value,
+    finish: cell.state === "upcoming" ? ownValue(cell) : null,
     expected: cell.expected ?? null,
     onCourt: cell.onCourt ?? false,
     doubt: doubtOf(p.injury, past),
+    chance: cell.state === "upcoming" ? chanceOf(cell, p.injury) : null,
     staged: staged || incoming || !!shifted,
     leaving: !!outgoing || !!dropped,
   };
@@ -105,6 +111,8 @@ function ofFighter(row: DuelDay["rows"][number], p: Fighter | null, past: boolea
   const { key, slot, group } = row;
   if (!p) return { key, slot, group, ...EMPTY };
   const state = gameState(p.game);
+  const ahead = state === "upcoming";
+  const points = (ahead ? p.game?.ifPlays : null) ?? p.fpts;
   return {
     key,
     slot,
@@ -114,13 +122,15 @@ function ofFighter(row: DuelDay["rows"][number], p: Fighter | null, past: boolea
     opp: against(p.game?.opp),
     at: state === "live" ? (p.game?.clock ?? null) : (p.game?.time ?? null),
     date: p.game?.date ?? date,
-    starts: state === "upcoming" ? (p.game?.starts ?? null) : null,
+    starts: ahead ? (p.game?.starts ?? null) : null,
     line: p.game?.line ?? null,
-    points: p.fpts,
-    finish: state === "upcoming" ? p.fpts : (p.finishFpts ?? null),
+    points,
+    counted: p.fpts,
+    finish: ahead ? points : (p.finishFpts ?? null),
     expected: p.game?.expected ?? null,
     onCourt: p.game?.onCourt ?? false,
     doubt: doubtOf(p.injury, past),
+    chance: ahead ? chanceOf(p.game, p.injury) : null,
     staged: p.staged || p.incoming || p.shifted,
     leaving: p.outgoing,
   };
@@ -145,6 +155,12 @@ export function spotSay(spot: Spot, gameTime: GameTime): { opp: string; at: stri
   return { opp: opp ?? "", at: at ? gameTime(at, date) : "" };
 }
 
+/** In front of his game where there is room for one word of it: "7%" to play it, or "DTD"; null where nothing is in doubt. */
+export const doubtSay = ({ state, doubt, chance }: Pick<Spot, "state" | "doubt" | "chance">): string | null => (state !== "upcoming" ? null : chance != null ? `${chance}%` : doubt);
+
+/** What a number ahead of his game is, beside it: "7% to play", or "projected" where he is as good as sure to. */
+export const aheadSay = ({ chance }: Pick<Spot, "chance">): string => playSay(chance) ?? "projected";
+
 /** What he has scored, for a column that is read down: "–" while his game is still to start, nothing where there is none. */
 export function scoreSay({ player, state, points }: Pick<Spot, "player" | "state" | "points">, print: (n: number | null) => string): string {
   if (!player) return "";
@@ -165,9 +181,9 @@ export function headingSay({ finish, expected }: Pick<Spot, "finish" | "expected
   return finish != null ? `proj ${pts(finish)}` : null;
 }
 
-/** His game's worth in one number, so far or as it is expected, or in a category league his line in short; null where he has none. */
-export function worthSay({ state, points, line, expected }: Pick<Spot, "state" | "points" | "line" | "expected">, { short }: BoxScore, byStats: boolean): string | null {
-  if (!byStats) return points != null ? pts(points) : null;
+/** What his game counts for in a move, so far or as it is expected, or in a category league his line in short; null where he has none. What the move adds is made of these. */
+export function worthSay({ state, counted, line, expected }: Pick<Spot, "state" | "counted" | "line" | "expected">, { short }: BoxScore, byStats: boolean): string | null {
+  if (!byStats) return counted != null ? pts(counted) : null;
   const his = state === "upcoming" ? expected : line;
   return (his && short?.get(his)) ?? null;
 }
@@ -195,11 +211,11 @@ export function versus(yours: readonly Spot[], theirs: readonly Spot[]): Versus[
   return rows.sort((a, b) => RANK[a.group] - RANK[b.group]);
 }
 
-/** How a side's day stands, under its total: "2 to play · proj 268.5"; nothing once it is over. */
+/** How a side's day stands, under its total: "2 to play · adj proj 268.5"; nothing once it is over. */
 export function sideSay({ live, toPlay, projected }: Pick<DuelSideDay, "live" | "toPlay" | "projected">, kind: DuelDay["kind"], print: (n: number) => string): string {
   if (kind !== "today") return "";
   const togo = toPlay ? `${toPlay} to play` : live ? `${live} live` : "";
-  return [togo, togo && projected != null && `proj ${print(projected)}`].filter(Boolean).join(" · ");
+  return [togo, togo && projected != null && `${ADJUSTED} ${print(projected)}`].filter(Boolean).join(" · ");
 }
 
 /** Where a player can be let go of on the table: the row, what that would add, and the lineup's two spots it trades. */
