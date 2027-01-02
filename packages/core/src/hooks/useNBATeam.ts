@@ -34,7 +34,7 @@ export function useNBATeamLiveGameQuery(abbrev: string | null) {
     queryFn: ({ signal }) => getTeamLiveGame.orNull({ signal, path: { team_abbrev: abbrev! } }),
     enabled: !!abbrev,
     staleTime: 0,
-    // Not on the 15 s beat (`liveReadMs`): the server asks the NBA for this game's box score on every read.
+    // Not on the live beat (`liveReadMs`): the server asks the NBA for this game's box score on every read.
     refetchInterval: 30 * 1000,
     refetchOnWindowFocus: true,
     // Live polling: the next poll is the retry, and the panel shows its own badge

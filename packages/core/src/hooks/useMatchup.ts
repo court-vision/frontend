@@ -31,8 +31,8 @@ export const matchupKeys = {
 // Hooks
 /**
  * The current matchup with tonight's box scores on top. While rostered box
- * scores are being written it reads a second after each write (every 15 s),
- * asking the provider only every other time; around rostered games without
+ * scores are being written it reads a second after each write (every 5 s),
+ * asking the provider only every 25 s or so; around rostered games without
  * one (`span`, from today's board, and any live box score in its own answer)
  * every 30 s, and every few minutes otherwise. See `liveNextMs` and
  * `readLiveMatchup`. A return to the tab reads it again once it is a write old.

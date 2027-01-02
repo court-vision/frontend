@@ -12,8 +12,8 @@
  * So each poll runs at full speed only around the games it is about:
  *
  *   live    while rostered box scores are being written, a second after each
- *           write (every 15 s: `liveReadMs`), the provider read under them
- *           repeated only every other time (`readLiveMatchup`); with no write
+ *           write (every 5 s: `liveReadMs`), the provider read under them
+ *           repeated only every 25 s or so (`readLiveMatchup`); with no write
  *           to read by, every 30 s from 15 min before your first tip until
  *           30 min after your last and whenever a rostered player's box score
  *           (either side) says his game is on; 5 min otherwise;
@@ -154,11 +154,11 @@ export function livePaceMs(
  *
  * The answer is the provider's rosters (an ESPN or Yahoo league read and a
  * valuation, on the server) with tonight's box scores on top. The box scores
- * are written every 15 s; the rosters change when somebody makes a move. So a
+ * are written every 5 s; the rosters change when somebody makes a move. So a
  * desk that holds an answer hands back its `provider_read_ms`, and the server
  * may put fresh box scores over the provider read it made for that answer, for
- * up to 25 s (the backend's services/matchup_hold.py): on the 15 s beat the
- * provider is read every other time, as often as before.
+ * up to 25 s (the backend's services/leagues/matchup_hold.py), so the
+ * provider is read no more than about twice a minute.
  *
  * Nothing is handed back once something has asked for the matchup again: a
  * move's re-reads invalidate the query, and its rosters must then come from

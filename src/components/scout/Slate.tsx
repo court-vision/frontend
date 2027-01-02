@@ -85,7 +85,7 @@ export function SlateOverview({ today, open, live }: { today: string; open: (foc
         ]}
       />
 
-      <Block title="Tonight" note={liveCount ? "scores refresh every 15 s" : games.length ? `tip times in ${tipZone}` : undefined}>
+      <Block title="Tonight" note={liveCount ? "scores refresh every 5 s" : games.length ? `tip times in ${tipZone}` : undefined}>
         {tonight.isLoading ? (
           <Skeleton rows={4} className={s.ledgerSkel} />
         ) : tonight.error ? (

@@ -30,7 +30,6 @@ describe("ApiError.fromResponse", () => {
     [500, "INTERNAL_ERROR", "server", false],
     [502, "PROVIDER_UNAVAILABLE", "provider", true],
     [503, "DATABASE_UNAVAILABLE", "server", true],
-    [503, "LINEUP_SERVICE_UNAVAILABLE", "server", true],
     [504, "PROVIDER_TIMEOUT", "provider", true],
   ];
   for (const [status, code, kind, retryable] of cases) {
@@ -111,7 +110,6 @@ describe("ApiError.fromEnvelope (200 with an error status)", () => {
     ["bad_request", null, 400, "validation", false],
     ["validation_error", null, 422, "validation", false],
     ["rate_limited", null, 429, "rate_limited", true],
-    ["error", "LINEUP_SERVICE_UNAVAILABLE", 503, "server", true],
     ["error", "PROVIDER_UNAVAILABLE", 502, "provider", true],
     ["error", "PROVIDER_AUTH_EXPIRED", 403, "forbidden", false],
     ["error", null, 500, "server", false],

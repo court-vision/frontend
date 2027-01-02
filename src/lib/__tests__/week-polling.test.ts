@@ -156,14 +156,14 @@ describe("livePollMs on the beat", () => {
   const boxes = { [F.MINE[2].id]: F.liveStats(1628983, 2, 18) };
 
   test("while rostered box scores are being written, the read lands a second after the next write", () => {
-    // Answered at 20:00:01 with a write one second old: the next is due at 20:00:15, read at :16.
+    // Answered at 20:00:01 with a write one second old: the next is due at 20:00:05, read at :06.
     const readAt = et("20:00") + 1_000;
     const written = F.live(F.current(), boxes, { liveAgeMs: 1_000 });
-    expect(livePollMs(span, written, readAt, readAt)).toBe(15_000);
-    // Asked again four seconds on (the timer is re-armed on every state change), it names the same moment.
-    expect(livePollMs(span, written, readAt + 4_000, readAt)).toBe(11_000);
+    expect(livePollMs(span, written, readAt, readAt)).toBe(5_000);
+    // Asked again two seconds on (the timer is re-armed on every state change), it names the same moment.
+    expect(livePollMs(span, written, readAt + 2_000, readAt)).toBe(3_000);
     // An opponent's matinee with no window of yours: the box scores alone put it on the beat.
-    expect(livePollMs(null, written, readAt, readAt)).toBe(15_000);
+    expect(livePollMs(null, written, readAt, readAt)).toBe(5_000);
   });
 
   test("with no write to read by it is the 30 s pace around rostered games, as before", () => {

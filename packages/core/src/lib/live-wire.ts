@@ -6,7 +6,7 @@
  * cmd/live-wire), which streams what changed to every open tab as server-sent
  * events (packages/core/src/lib/wire-stream.ts holds one). One stream per tab, opened while a
  * screen that shows live stats is up and the pipeline is writing (the same
- * moments the 15 s beat would run: `liveReadMs`), closed when the tab is hidden.
+ * moments the live beat would run: `liveReadMs`), closed when the tab is hidden.
  * Every event carries a sheet:
  *
  *   snapshot  on connect, and on a new night: the whole of it;
@@ -314,7 +314,7 @@ export function wantLiveWire(on: boolean): void {
   else pending = Math.max(0, pending + (on ? 1 : -1));
 }
 
-/** The stream is up with tonight's sheet: live screens leave the 15 s beat for their slow timers. */
+/** The stream is up with tonight's sheet: live screens leave the beat for their slow timers. */
 export function wireLive(): boolean {
   return wire?.live() ?? false;
 }

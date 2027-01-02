@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { LATE_FOR, LATE_RETRY, LIVE_QUIET, LIVE_TICK, WRITE_MARGIN, liveReadMs, onLiveBeat } from "@cv/core/lib/live-beat";
+import { LATE_RETRY, LIVE_QUIET, LIVE_TICK, WRITE_MARGIN, liveReadMs, onLiveBeat } from "@cv/core/lib/live-beat";
 
 /** Any moment on this clock: an answer that arrived then. */
 const AT = 1_763_256_616_000;
@@ -7,41 +7,35 @@ const SEC = 1_000;
 
 describe("liveReadMs", () => {
   test("reads a second after the next write is due", () => {
-    // The answer's newest write was 1 s old: the next lands in 14 s, and is read in 15.
-    expect(liveReadMs(1 * SEC, AT, AT)).toBe(15 * SEC);
+    // The answer's newest write was 1 s old: the next lands in 4 s, and is read in 5.
+    expect(liveReadMs(1 * SEC, AT, AT)).toBe(5 * SEC);
     // A screen opened mid-tick joins the beat on its first answer.
-    expect(liveReadMs(9_500, AT, AT)).toBe(6_500);
+    expect(liveReadMs(3_500, AT, AT)).toBe(2_500);
     expect(liveReadMs(0, AT, AT)).toBe(LIVE_TICK + WRITE_MARGIN);
   });
 
   test("names the same moment however often it is asked", () => {
     // TanStack re-arms the timer whenever the query's state changes: the target must not move.
     const target = AT + (liveReadMs(1 * SEC, AT, AT) as number);
-    for (const later of [1, 4_000, 9_999, 14_000]) {
+    for (const later of [1, 1_500, 2_999, 4_000]) {
       expect(AT + later + (liveReadMs(1 * SEC, AT, AT + later) as number)).toBe(target);
     }
   });
 
   test("the viewer's clock being wrong changes nothing", () => {
     const wrong = AT - 7 * 3_600_000;
-    expect(liveReadMs(1 * SEC, wrong, wrong + 4_000)).toBe(liveReadMs(1 * SEC, AT, AT + 4_000));
+    expect(liveReadMs(1 * SEC, wrong, wrong + 2_000)).toBe(liveReadMs(1 * SEC, AT, AT + 2_000));
   });
 
-  test("a write that hasn't landed is asked for again every 2 s, for 6 s", () => {
-    // The read on the beat came back with the same write, now 16.1 s old.
-    const late = (ageMs: number) => liveReadMs(ageMs, AT, AT) as number;
-    expect(late(16_100)).toBe(1_900);
-    expect(late(18_100)).toBe(1_900);
-    expect(late(20_100)).toBe(1_900);
-    // Reads at 16, 18, 20 and 22 s: the fourth is the last of them.
-    expect(LIVE_TICK + WRITE_MARGIN + LATE_FOR).toBe(22 * SEC);
-    expect(LATE_FOR / LATE_RETRY).toBe(3);
+  test("a write that hasn't landed is asked for once more, 2 s later", () => {
+    // The read on the beat came back with the same write, now 6.1 s old.
+    expect(liveReadMs(6_100, AT, AT)).toBe(1_900);
   });
 
   test("after that the run was skipped: one read a tick, a second after each write that is due", () => {
-    // 22.1 s old: the next write is due at 30 s, read at 31.
-    expect(liveReadMs(22_100, AT, AT)).toBe(8_900);
-    expect(liveReadMs(31_100, AT, AT)).toBe(14_900);
+    // 8.1 s old: the next write is due at 10 s, read at 11.
+    expect(liveReadMs(8_100, AT, AT)).toBe(2_900);
+    expect(liveReadMs(11_100, AT, AT)).toBe(4_900);
     expect(liveReadMs(60 * SEC, AT, AT)).toBe(1 * SEC);
   });
 
@@ -67,7 +61,7 @@ describe("liveReadMs", () => {
   });
 
   test("a clock set back while the answer was on screen doesn't make the write younger", () => {
-    expect(liveReadMs(5 * SEC, AT, AT - 60 * SEC)).toBe(11 * SEC);
+    expect(liveReadMs(2 * SEC, AT, AT - 60 * SEC)).toBe(4 * SEC);
   });
 });
 
@@ -99,7 +93,7 @@ describe("a night on the beat", () => {
   const writes = Array.from({ length: TICKS }, (_, i) => i * LIVE_TICK + jitter(i));
 
   test("every write is on screen within about two seconds of landing, whenever the screen was opened", () => {
-    for (const opened of [600, 4_321, 9_876, 14_999]) {
+    for (const opened of [600, 1_321, 3_876, 4_999]) {
       const { reads, seenAfter } = follow(writes, opened, (TICKS - 1) * LIVE_TICK);
       // The first write after opening is caught on the next beat; from then on the screen is locked on.
       const locked = seenAfter.slice(1);
@@ -110,31 +104,31 @@ describe("a night on the beat", () => {
     }
   });
 
-  test("a timer of its own at the same pace is 7.5 s behind on average", () => {
-    // The comparison the beat is for: reads every 15 s from an arbitrary moment.
+  test("a timer of its own at the same pace is 2.5 s behind on average", () => {
+    // The comparison the beat is for: reads every 5 s from an arbitrary moment.
     const waits: number[] = [];
-    for (let offset = 0; offset < LIVE_TICK; offset += 500) {
+    for (let offset = 0; offset < LIVE_TICK; offset += 250) {
       const reads = Array.from({ length: TICKS }, (_, i) => offset + i * LIVE_TICK);
       for (const w of writes.slice(0, TICKS - 2)) waits.push((reads.find((r) => r >= w) as number) - w);
     }
     const mean = waits.reduce((a, b) => a + b, 0) / waits.length;
-    expect(mean).toBeGreaterThan(7_000);
-    expect(mean).toBeLessThan(8_000);
+    expect(mean).toBeGreaterThan(2_250);
+    expect(mean).toBeLessThan(2_750);
   });
 
-  test("a run that fails costs three extra asks, then the screen waits for the next one", () => {
+  test("a run that fails costs one extra ask, then the screen waits for the next one", () => {
     const missing = writes.filter((_, i) => i !== 10);
     const { reads } = follow(missing, 600, 14 * LIVE_TICK);
     const during = reads.filter((r) => r > writes[9] + LIVE_TICK && r < writes[11]);
-    expect(during.length).toBe(4);                                   // on the beat, then 2, 4 and 6 s later
+    expect(during.length).toBe(2);                                   // on the beat, then 2 s later
     const next = reads.find((r) => r >= writes[11]) as number;
     expect(next - writes[11]).toBeLessThanOrEqual(2_200);
   });
 
-  test("when the writes stop, so does the beat: a few reads, then none", () => {
+  test("when the writes stop, so does the beat: a read a tick while it may be a slow run, then none", () => {
     const { reads } = follow(writes.slice(0, 5), 600, 60 * LIVE_TICK);
     const after = reads.filter((r) => r > writes[4] + LIVE_TICK);
-    expect(after.length).toBeLessThanOrEqual(9);
+    expect(after.length).toBeLessThanOrEqual(LIVE_QUIET / LIVE_TICK + 2);
     expect(reads[reads.length - 1] - writes[4]).toBeLessThanOrEqual(LIVE_QUIET + LIVE_TICK);
   });
 });
@@ -145,8 +139,8 @@ describe("onLiveBeat", () => {
 
   test("on the beat while the pipeline writes, the screen's own timer otherwise", () => {
     const wait = pace(answered({ live_age_ms: 1_000 })) as number;
-    expect(wait).toBeGreaterThan(14_900);
-    expect(wait).toBeLessThanOrEqual(15_000);
+    expect(wait).toBeGreaterThan(4_900);
+    expect(wait).toBeLessThanOrEqual(5_000);
     expect(pace(answered({ live_age_ms: null }))).toBe(60_000);
     expect(pace(answered({ live_age_ms: 3_600_000 }))).toBe(60_000);
     expect(pace(answered(undefined, 0))).toBe(60_000);

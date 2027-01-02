@@ -1186,7 +1186,7 @@ export function WeekTerminal({
           ? "The week so far: each side's players and their stats in the games that counted"
           : "The week so far: each side's players by the points that counted · bench points apart"
         : todayIndex != null && (focusDay ?? defaultFocus) === todayIndex
-        ? `Live box scores${sport.weekly ? "" : ", refreshed every 15 s"} while games are on · ${byStats ? "stats in italics are projected" : "the spot's leader is underlined"}`
+        ? `Live box scores${sport.weekly ? "" : ", refreshed every 5 s"} while games are on · ${byStats ? "stats in italics are projected" : "the spot's leader is underlined"}`
         : `Spot against spot · ${byStats ? "stats in italics are projected" : "the leader is underlined"}`
       : view === "daily"
       ? mode === "best"
