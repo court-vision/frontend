@@ -4,6 +4,7 @@ import { deskOf } from "@cv/core/desks/desk/routes";
 let path = "/";
 /** The router says where it is each time it moves. */
 export const setPath = (p: string) => void (path = p);
+export const currentPath = () => path;
 export const currentDesk = () => deskOf(path);
 
 /** Calls back each time the app is in front again. Returns how to stop. */

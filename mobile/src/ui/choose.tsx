@@ -22,12 +22,14 @@ interface ChooseProps<K> {
   of: ReadonlyArray<Choice<K>>;
   value: K | null;
   onPick: (key: K) => void;
+  /** Over the list, where it stays however far the list is scrolled. */
+  head?: ReactNode;
   /** Under the list. */
   foot?: ReactNode;
 }
 
 /** One of a list, picked on a sheet that comes up over the page. It opens at the one picked now. */
-export function Choose<K extends string | number>({ title, open, onClose, of, value, onPick, foot }: ChooseProps<K>) {
+export function Choose<K extends string | number>({ title, open, onClose, of, value, onPick, head, foot }: ChooseProps<K>) {
   const { c } = useTheme();
   const bottom = useSafeAreaInsets().bottom;
   const list = useRef<ScrollViewInstance>(null);
@@ -40,6 +42,7 @@ export function Choose<K extends string | number>({ title, open, onClose, of, va
             <Icon name="xmark" size={16} />
           </Pressable>
         </View>
+        {head}
         <ScrollView ref={list} contentContainerStyle={{ paddingBottom: bottom + 16 }}>
           {of.map((o, i) => {
             const on = o.key === value;

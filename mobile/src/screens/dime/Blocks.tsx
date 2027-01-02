@@ -21,7 +21,9 @@ const LOBBY = `${HOME_DESK}/draft`;
 const openPath = (at: string) => {
   const path = at === DRAFT_DESK ? LOBBY : at;
   const here = path === LOBBY || /^\/draft\/\d+(\/recap)?$/.test(path) || HERE.some((d) => path === d || path.startsWith(`${d}?`));
-  return here ? router.navigate(path as Href) : openOnSite(path);
+  if (!here) return openOnSite(path);
+  // The season may be open over the week: it closes
+  return path.startsWith(WEEK_DESK) ? router.dismissTo(path as Href) : router.navigate(path as Href);
 };
 
 const box = { gap: 6, paddingHorizontal: 16, paddingVertical: 11 } as const;

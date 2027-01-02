@@ -17,6 +17,7 @@ import { currentKey, currentSession, setSession } from "@cv/core/platform/auth";
 import { toApiError } from "@cv/core/lib/api-error";
 import { APP_LINK, appSignInPath, type AppDoor } from "@cv/core/lib/app-sign-in";
 import { signOutApp, tradeAppCode, whoIsSignedIn } from "@cv/core/lib/generated/calls";
+import { forgetRecent } from "./recent";
 import { closesOnLink, keptSession, notOurs, secretOf, urlSafe, type Kept } from "./session-words";
 import { SITE } from "./site";
 
@@ -130,6 +131,7 @@ export async function signInAgain(queryClient: QueryClient): Promise<boolean> {
 export async function forgetSession(queryClient: QueryClient): Promise<void> {
   setSession({ key: null, userId: null });
   queryClient.clear();
+  forgetRecent();
   await dropKept();
 }
 

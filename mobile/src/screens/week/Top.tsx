@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Image, Pressable, View } from "react-native";
+import { router, type Href } from "expo-router";
+import { TEAM_DESK } from "@cv/core/desks/desk/routes";
 import { useSport } from "@cv/core/desks/desk/useSport";
 import { monthDay, periodRange } from "@cv/core/desks/week/format";
 import { opens, weekOpp } from "@cv/core/lib/season-weeks";
 import type { DeskView, WeekGrid } from "@cv/core/types/week-desk";
 import { setDemo } from "~/demo";
-import { Chip, Icon, T } from "~/ui/bits";
+import { Chip, Icon, Rule, T } from "~/ui/bits";
 import { Choose } from "~/ui/choose";
 import { Note } from "~/ui/page";
 import { DayBars } from "./DayBars";
@@ -72,6 +74,26 @@ export function useDayWord() {
 
 function WeekSheet({ weeks, open, onClose }: { weeks: Weeks; open: boolean; onClose: () => void }) {
   const { choices, picked, staged } = weeks;
+  const { does } = useSport();
+  const season = does.team ? (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          onClose();
+          router.push(TEAM_DESK as Href);
+        }}
+        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 54, paddingHorizontal: 20, paddingVertical: 9, opacity: pressed ? 0.6 : 1 })}
+      >
+        <View style={{ flex: 1, gap: 2 }}>
+          <T size={15.5} face="medium">Rest of season</T>
+          <T size={12.5} ink="text2" lines={1}>Each player’s worth, the standings and trades</T>
+        </View>
+        <Icon name="chevron.right" size={14} ink="text3" />
+      </Pressable>
+      <Rule />
+    </>
+  ) : null;
   return (
     <Choose
       title="Weeks"
@@ -89,6 +111,7 @@ function WeekSheet({ weeks, open, onClose }: { weeks: Weeks; open: boolean; onCl
         const kind = choices.find((w) => w.period === period)?.kind;
         weeks.pick(kind && kind !== "current" ? { period, kind } : null);
       }}
+      head={season}
       foot={weeks.reading || weeks.error ? <T size={13} ink="text3" style={{ padding: 20 }}>{weeks.error ?? "Reading the other weeks…"}</T> : null}
     />
   );

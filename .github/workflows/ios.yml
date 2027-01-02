@@ -10,6 +10,7 @@ on:
       - "packages/core/src/desks/dime/**"
       - "packages/core/src/desks/home/**"
       - "packages/core/src/desks/scout/**"
+      - "packages/core/src/desks/search/**"
       - "packages/core/src/desks/week/**"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
