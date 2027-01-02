@@ -138,6 +138,13 @@ export function useTray({ desk, lineup, roster, demo }: { desk: WeekDesk; lineup
 
   const claim = useMemo(() => (data && add ? pickupClaim(data, agents.get(add.player), add.from, claiming) : null), [data, add, agents, claiming]);
 
+  // The tick is for the add it was made on, and for the day the claim brings him. One let go of, put back or moved to another
+  // day takes it along: the next add, his too, asks again.
+  useEffect(() => {
+    if (!claim?.on) keep(() => ({ claiming: null }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [add?.player, add?.from]);
+
   // The column drops made now sit in: today's, or one of their own when today isn't on the week.
   const nowColumn = data?.today_day ?? NOW_DAY;
   const send = useCallback(
@@ -203,7 +210,8 @@ export function useTray({ desk, lineup, roster, demo }: { desk: WeekDesk; lineup
     claimScheduled: (on) => {
       if (!add || !claim) return;
       keep(() => ({ claiming: on ? add.player : null }));
-      if (on && add.from !== claim.day) void pick({ ...add, drop: add.drop ?? add.took, from: claim.day });
+      if (!on || add.from === claim.day) return;
+      void pick({ ...add, drop: add.drop ?? add.took, from: claim.day }).then((week) => week ?? keep(() => ({ claiming: null })));
     },
     toggleDrop,
     undrop,

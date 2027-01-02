@@ -74,7 +74,8 @@ export interface PickupClaim {
 
 /**
  * The claim a staged add can put in. Null for a player who isn't on waivers, for one whose waivers end on a day no pickup
- * can be scheduled for, and in a league that bids for its claims: a bid is an amount, which nobody was asked for.
+ * can be scheduled for, and unless the API says that the league doesn't bid for its claims: a bid is an amount, which nobody
+ * was asked for, and an API that doesn't say can't claim yet.
  * `claiming`: the player whose box was ticked.
  */
 export function pickupClaim(
@@ -84,7 +85,7 @@ export function pickupClaim(
   claiming: number | null
 ): PickupClaim | null {
   const adds = today == null ? null : boards?.[today]?.acquisitions;
-  if (fa?.acquisition_status !== "waivers" || !adds || adds.bids) return null;
+  if (fa?.acquisition_status !== "waivers" || adds?.bids !== false) return null;
   const day = desk.source.days.findIndex((d) => d.date === fa.waivers_until);
   const d = desk.source.days[day];
   if (d?.kind !== "future" || periods[day] == null) return null;

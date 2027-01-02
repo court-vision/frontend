@@ -206,6 +206,7 @@ describe("a player on waivers", () => {
     expect(offered(camara({ waivers_until: "2026-11-20" }), WED, 9)).toBeNull();          // another week
     expect(offered(camara(), WED, 9, { bids: true })).toBeNull();
     expect(offered(camara(), WED, 9, null)).toBeNull();
+    expect(offered(camara(), WED, 9, {})).toBeNull();                                     // an API from before claims says nothing of bids
   });
 
   test("the tray says when the claim goes in, and what winning it costs", () => {
