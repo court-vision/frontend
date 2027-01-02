@@ -37,4 +37,12 @@ describe("rulingTitle and gridCellTitle", () => {
     expect(gridCellTitle(cell({ state: "dnp", counts: false, ruling }), opts)).toBe("Didn't play");
     expect(gridCellTitle(cell({ state: "final", value: 30, ruling }), opts)).toBeUndefined();
   });
+
+  test("a pitcher's cell: named, likely, resting, or over the league's limit by then", () => {
+    const cell = (extra: Partial<GridCell>): GridCell => ({ state: "upcoming", value: 12, opp: "vs SEA", note: "19:05", counts: true, tag: null, ...extra });
+    expect(gridCellTitle(cell({ starts: 0.96 }))).toBe("Named to start");
+    expect(gridCellTitle(cell({ starts: 0.62 }))).toBe("62% to start: what he is expected to do is at that chance");
+    expect(gridCellTitle(cell({ state: "rests", value: null, counts: false }))).toBe("His team plays, and he isn't expected to start");
+    expect(gridCellTitle(cell({ starts: 0.96, counts: false, tag: "LIMIT" }))).toBe("Over the league's limit by then: this start doesn't count");
+  });
 });

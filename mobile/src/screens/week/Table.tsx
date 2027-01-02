@@ -4,6 +4,7 @@ import Animated, { interpolate, useAnimatedStyle, useSharedValue, withTiming, ty
 import { useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import { columnTotal } from "@cv/core/desks/week/categories";
 import { pts } from "@cv/core/desks/week/format";
+import { isIdle } from "@cv/core/desks/week/say";
 import { headingSay, scoreSay, sideSay, spotSay, statSay, type Spot, type Versus } from "@cv/core/desks/week/spots";
 import { lineSaid, pointTotals, statTotals, type Totals } from "@cv/core/desks/week/totals";
 import type { DayTotal, DuelDay, StatLine } from "@cv/core/types/week-desk";
@@ -38,7 +39,6 @@ const ROOM = 30;
 const played = (s: Spot) => s.line != null && (s.state === "live" || s.state === "final");
 /** What he has scored: nothing before his game. */
 const scored = (s: Spot | null) => (s && s.state !== "upcoming" ? Math.max(0, s.points ?? 0) : 0);
-const idle = (s: Spot) => s.state === "none" || s.state === "out" || s.state === "dnp";
 
 /** The first row the starters don't have: the total stands before it. */
 export const starters = (rows: readonly Pick<Versus, "group">[]) => rows.filter((r) => r.group === "active").length;
@@ -165,11 +165,11 @@ function Who({ spot, ground, k, right, mark }: { spot: Spot; ground: Ground; k: 
     <View style={{ flexDirection: way, alignItems: "center", paddingLeft: right ? 0 : IN, paddingRight: right ? IN : 0 }}>
       <Slot soft={soft} on={spot.staged} ground={ground}>{spot.slot}</Slot>
       <View style={{ width: FACE * k }}>
-        {p ? <Bust id={p.nbaId} name={p.name} width={FACE * k} height={ROW - 4} faded={idle(spot)} /> : null}
+        {p ? <Bust id={p.nbaId} name={p.name} width={FACE * k} height={ROW - 4} faded={isIdle(spot)} /> : null}
         {spot.onCourt ? <View style={{ position: "absolute", bottom: 1, [right ? "left" : "right"]: -1, width: COURT, height: COURT, borderRadius: COURT / 2, borderWidth: 2, borderColor: ground.bg, backgroundColor: ground.live }} /> : null}
       </View>
       <View style={{ width: NAME * k, height: NAMED, marginHorizontal: 1, marginBottom: p ? BELOW : 0, flexDirection: way, alignItems: "center", gap: 4 }}>
-        {p ? <Name of={p} size={13.5} face="semi" grows={1.05} right={right} style={{ letterSpacing: -0.3, color: idle(spot) ? ground.ink2 : ground.ink }} /> : <T size={13.5} face="semi" lines={1} grows={1.05} style={{ letterSpacing: -0.3, color: ground.ink2 }}>{soft ? "Empty" : "Open spot"}</T>}
+        {p ? <Name of={p} size={13.5} face="semi" grows={1.05} right={right} style={{ letterSpacing: -0.3, color: isIdle(spot) ? ground.ink2 : ground.ink }} /> : <T size={13.5} face="semi" lines={1} grows={1.05} style={{ letterSpacing: -0.3, color: ground.ink2 }}>{soft ? "Empty" : "Open spot"}</T>}
         {mark}
       </View>
     </View>

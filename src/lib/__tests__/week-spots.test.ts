@@ -27,6 +27,14 @@ describe("a day's lineup as a table", () => {
     expect(util).toMatchObject({ slot: "UT", player: null, state: "none", points: null });
   });
 
+  test("a pitcher's spot says how likely he is to start, until he is named", () => {
+    const on = (state: string, starts: number | null) => {
+      const his = seat(WEMBY, "Victor Wembanyama", state);
+      return spotSay(yourSpots(gridOf([{ ...his, cell: { ...his.cell, starts } } as Seat, null, null, null]), 0)[0]!, (at) => at ?? "").at;
+    };
+    expect([on("upcoming", 0.62), on("upcoming", 0.96), on("upcoming", null), on("rests", null)]).toEqual(["62% to start", "7:30P", "7:30P", "not starting"]);
+  });
+
   test("a change that isn't sent and a drop are marked", () => {
     const [center, util] = yourSpots(gridOf([seat(WEMBY, "Victor Wembanyama", "upcoming", { staged: true }), seat(JOKIC, "Nikola Jokić", "upcoming", { dropped: true } as Partial<Seat>), daniels, null]), 0);
     expect([center!.staged, center!.leaving, util!.staged, util!.leaving]).toEqual([true, false, false, true]);
@@ -73,6 +81,10 @@ describe("a spot that will score nothing", () => {
     const open = (player: number, gain: number): MoveTarget[] => [{ slot: UT, with: null, moves: [[player, UT]], gain }];
     expect(fixes([wemby(), null, daniels, poeltl], { [DANIELS]: open(DANIELS, 25), [POELTL]: open(POELTL, 12) })).toEqual([["UT-0", DANIELS]]);
     expect(fixes([wemby(), null, seat(DANIELS, "Dyson Daniels", "none"), poeltl], { [DANIELS]: open(DANIELS, 25), [POELTL]: open(POELTL, 0) })).toEqual([]);
+  });
+
+  test("a pitcher between two starts makes room like one with no game", () => {
+    expect(fixes([wemby("rests"), seat(JOKIC, "Nikola Jokić", "upcoming"), daniels, null], { [DANIELS]: [swap(C, DANIELS, WEMBY, BE, 9)] })).toEqual([["C-0", DANIELS]]);
   });
 
   test("a starter who plays is left alone", () => {

@@ -16,7 +16,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { ArrowLeftRight, BarChart3, Lock, Repeat2, Shield } from "lucide-react";
-import { healthOf, peaksOf } from "@cv/core/lib/week-grid";
+import { healthOf, peaksOf, whenSay } from "@cv/core/lib/week-grid";
 import type { GridCell, GridRow, LineupMode, WeekGrid as Grid } from "@cv/core/types/week-desk";
 import type { LineupPlayer } from "@cv/core/types/lineup-editor";
 import { Headshot } from "@/components/desk/Headshot";
@@ -740,6 +740,9 @@ export const DayCell = memo(function DayCell({
     case "dnp":
       main = "—";
       break;
+    case "rests":
+      main = "–";
+      break;
     default:
       main = byStats ? shortLine(cell, box) : pts(cell.value);
   }
@@ -753,7 +756,7 @@ export const DayCell = memo(function DayCell({
         {cell.note}
       </span>
     );
-  else if (cell.state === "upcoming") right = <span>{gameTime(cell.note, cell.date)}</span>;
+  else if (cell.state === "upcoming") right = <span>{whenSay(cell, gameTime)}</span>;
   else if (cell.state === "final" && today) right = <span>F</span>;
 
   return (

@@ -188,6 +188,7 @@ export const MLB = sportFrom("mlb", {
   box: { grid: LINE, matchup: LINE, phone: [], brief: () => null, short: { label: "LINE", get: shortLine } },
   kinds: KINDS,
   figures: FIGURES,
+  quotas: { gs: "Starts", outs: "Innings" },
   dayName: (d) => `${d.dow} ${monthDay(d.date)}`,
   dayTab: (d) => `${d.dow.toUpperCase()} ${monthDay(d.date).split("/")[1]}`,
   headshot: (id) => picture(`headshots/mlb/players/full/${id}.png`, 260, 190),
@@ -198,5 +199,5 @@ export const MLB = sportFrom("mlb", {
   credit: null,
   draft: { positions: ["C", "1B", "2B", "3B", "SS", "OF", "DH", "SP", "RP"], everyPosition: true, bySeason: true, rounds: 19, categories: "categories", lightDays: null },
   twoYearSeason: false,
-  does: { scout: false, slate: false, stats: false, market: false, autoslot: false, weeks: false, team: false, draft: true, dime: false, terminal: false, preview: false, automation: false },
+  does: { scout: false, slate: false, stats: false, market: false, autoslot: true, weeks: true, team: false, draft: true, dime: false, terminal: false, preview: false, automation: false },
 });

@@ -3,6 +3,7 @@ import { gainText, lineOf } from "@cv/core/desks/week/categories";
 import { oppShort, pts, shortName, whenTime } from "@cv/core/desks/week/format";
 import { laneReason } from "@cv/core/lib/lanes";
 import type { PickupView } from "@cv/core/lib/pickups";
+import { isNamed, startSay } from "@cv/core/lib/week-grid";
 import type { BoxScore, Sport } from "@cv/core/lib/sports";
 import type { StreamLane } from "@cv/core/types/stream-lane";
 import type { DeskSource, DuelDay, Fighter, GridCell, LaneCell, StatBar, WeekGrid, WeekScorer, WeekSide, WeekSummary } from "@cv/core/types/week-desk";
@@ -14,12 +15,14 @@ export type GameTime = (hhmm: string | null | undefined, date?: string | null) =
 
 // ---- a day's lineup ----
 
-const IDLE = new Set<GridCell["state"]>(["none", "out", "dnp"]);
+const IDLE = new Set<GameState>(["none", "out", "dnp", "rests"]);
+/** He sits there, and nobody counts on him that day: no game, out, or a pitcher between two starts. */
+export const isIdle = ({ state }: { state: GameState }): boolean => IDLE.has(state);
 
 /** The starters of a day: "8 playing · 2 idle", or "9 played" once it is over. */
 export function playingText({ days, lineups }: Pick<WeekGrid, "days" | "lineups">, day: number): string {
   const starters = lineups.slots.flatMap((slot, i) => (slot.group === "active" ? [lineups.seats[day]?.[i] ?? null] : []));
-  const playing = starters.filter((seat) => seat && !IDLE.has(seat.cell.state)).length;
+  const playing = starters.filter((seat) => seat && !isIdle(seat.cell)).length;
   const idle = starters.length - playing;
   return days[day]?.kind === "past" ? `${playing} played` : `${playing} playing${idle ? ` · ${idle} idle` : ""}`;
 }
@@ -41,6 +44,7 @@ export function seatSay(cell: GridCell, box: BoxScore, byStats: boolean = false)
   if (cell.state === "none") return { points: null, why: "no game" };
   if (cell.state === "out") return { points: null, why: "out" };
   if (cell.state === "dnp") return { points: null, why: "didn't play" };
+  if (cell.state === "rests") return { points: null, why: "rests" };
   const ahead = cell.state === "upcoming";
   const live = cell.state === "live";
   const brief = cell.line ? box.brief(cell.line) : null;
@@ -124,21 +128,26 @@ export function laneSummary(lane: StreamLane, tz: string, byStats: boolean = fal
 // ---- a day's matchup ----
 
 /** How a player's game stands on a day of the matchup. */
-export type GameState = "none" | "out" | "live" | "dnp" | "final" | "upcoming";
+export type GameState = GridCell["state"];
 
 export function gameState(game: Fighter["game"]): GameState {
   if (!game) return "none";
   if (game.out) return "out";
   if (game.status === "live") return "live";
   if (game.status === "final") return game.fpts == null ? "dnp" : "final";
-  return "upcoming";
+  return game.rests ? "rests" : "upcoming";
 }
 
-/** His game in a few words: "Q3 4:12", "final LAL", "@LAL · 6:30P", or its day too where a lineup covers a week of them. */
+/**
+ * His game in a few words: "Q3 4:12", "final LAL", "@LAL · 6:30P", or its day too where a lineup covers a week of them.
+ * Of who may start it, how likely that is until he is named.
+ */
 export function gameNote(game: Fighter["game"], { weekly }: Pick<Sport, "weekly">, gameTime: GameTime, date?: string): string {
   if (!game) return "no game";
   if (game.status === "live") return game.clock ?? "live";
   if (game.status === "final") return `final ${oppShort(game.opp)}`.trim();
+  if (game.rests) return joined([oppShort(game.opp), "not starting"], " · ");
+  if (game.starts != null && !isNamed(game.starts)) return joined([oppShort(game.opp), startSay(game.starts)], " · ");
   const dated = weekly && gameState(game) === "upcoming";
   return `${oppShort(game.opp)}${game.time ? `${dated ? " " : " · "}${gameTime(game.time, game.date ?? date)}` : ""}`;
 }
@@ -169,6 +178,55 @@ export function spotsNote({ spotsAsToday: { you, opp }, kind }: Pick<DuelDay, "s
 }
 
 // ---- the whole week ----
+
+/** How much of a stat each side has or is headed for, where the league counts only so much of it or asks for a least. */
+export interface Quota {
+  key: string;
+  label: string;
+  you: string;
+  opp: string;
+  /** "of 12", "min 30.0". */
+  bound: string;
+  /** You are headed past what counts, or short of what is asked. */
+  off: boolean;
+  title: string;
+}
+
+/** What the league limits over the matchup and what it asks for, where it does: a baseball league's starts and innings. */
+export function quotasOf({ limit, minimum }: Pick<WeekGrid, "limit" | "minimum">, { figures, quotas, statLabel }: Pick<Sport, "figures" | "quotas" | "statLabel">): Quota[] {
+  const write = (stat: string) => figures?.[stat]?.text ?? ((n: number) => String(Math.round(n)));
+  const named = (stat: string) => quotas?.[stat] ?? statLabel(stat);
+  const out: Quota[] = [];
+  if (limit) {
+    const { stat, most, used, toCome } = limit;
+    const [print, label] = [write(stat), named(stat)];
+    const [you, opp] = [used.you + toCome.you, used.opp + toCome.opp];
+    out.push({
+      key: "limit",
+      label,
+      you: print(you),
+      opp: print(opp),
+      bound: `of ${print(most)}`,
+      off: Math.round(you) > most,
+      title: `${label}: you have ${print(used.you)} and your lineups are headed for ${print(you)}, they have ${print(used.opp)} and are headed for ${print(opp)}. The league counts ${print(most)}: once a day begins with that many, no more of them count.`,
+    });
+  }
+  if (minimum) {
+    const { stat, least, soFar, toCome } = minimum;
+    const [print, label] = [write(stat), named(stat)];
+    const [you, opp] = [soFar.you + toCome.you, soFar.opp + toCome.opp];
+    out.push({
+      key: "minimum",
+      label,
+      you: print(you),
+      opp: print(opp),
+      bound: `min ${print(least)}`,
+      off: you < least,
+      title: `${label}: you have ${print(soFar.you)} and your lineups are headed for ${print(you)}, they have ${print(soFar.opp)} and are headed for ${print(opp)}. With fewer than ${print(least)}, a side loses the categories that go by them.`,
+    });
+  }
+  return out;
+}
 
 /** Under a side's score for the week: "proj 1,537.9 · 3 live"; `projected` null once it is over, and in words where it isn't points. */
 export function weekSide(side: WeekSide, projected: number | string | null): string {
