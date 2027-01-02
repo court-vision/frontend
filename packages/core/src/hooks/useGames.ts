@@ -18,7 +18,7 @@ export const gamesKeys = {
 
 /**
  * Today's slate's own timer: a second after each write of its scores and
- * clocks while the live pipeline is writing them (every 15 s: `liveReadMs`),
+ * clocks while the live pipeline is writing them (every 5 s: `liveReadMs`),
  * every minute otherwise, and every minute while the live wire pushes them.
  */
 export const todaySlatePollMs = onLiveBeat<GamesOnDateData | null>((slate) => slate?.live_age_ms, 60 * 1000);
