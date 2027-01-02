@@ -397,12 +397,16 @@
         [
           "--bench",
           "scheduled: he joins your bench, nobody sits for him"
+        ],
+        [
+          "--claim",
+          "on waivers: claims him for the day they end"
         ]
       ],
       "home": "own",
       "name": "add",
       "stands": [],
-      "usage": "<free agent> [drop <player>] [--bench] [-y | --dry]",
+      "usage": "<free agent> [drop <player>] [--bench] [--claim] [-y | --dry]",
       "writes": true
     },
     {
