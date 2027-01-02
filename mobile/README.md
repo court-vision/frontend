@@ -36,8 +36,19 @@ cd mobile && bun run typecheck && bun test src && bun run export:ios
 npx expo run:ios                              # on a Mac with Xcode, and a certificate in it (the link takes one)
 ```
 
-`.github/workflows/ios.yml` builds it on a Mac and goes through it on a simulated iPhone (`e2e/`), against a
-stand-in server with the website's sample teams (and, from the real API, its sample week and what is known of the NBA's players and teams). Its pictures are kept with the run.
+`.github/workflows/ios.yml` goes through it on a simulated iPhone (`e2e/`), against a stand-in server with the website's sample
+teams (and, from the real API, its sample week and what is known of the NBA's players and teams). Its pictures are kept with the
+run, a set for each half of the test.
+
+## What is compiled
+
+Compiling the app takes a Mac a quarter of an hour, and almost every change is JavaScript only. So both workflows keep the app
+they compiled, and put the JavaScript of the next change into that (`scripts/put-js-in.sh`): the same file that Xcode would have
+made, in under a minute.
+
+`scripts/compiled-hash.sh` says whether they can: one hash of the libraries, `app.json` and the icon. A new library, another
+version of one, or a change to `app.json` gives another hash, and the app is compiled again by itself. What is kept goes after a
+week in which nobody asked for it. To have a TestFlight build compiled all the same, tick "Compile the app" as you start it.
 
 ## The link
 
@@ -55,7 +66,8 @@ until the app's next update. So does the simulated iPhone, whose website is a se
 ## Sending it to TestFlight
 
 Run `.github/workflows/testflight.yml` by hand, on `main`: it builds the app against production, and TestFlight has it
-about half an hour later. What it needs, once:
+once Apple is done with it. Apple gets it after about five minutes, or after twenty when the app had to be compiled. What it
+needs, once:
 
 1. The app's record in [App Store Connect](https://appstoreconnect.apple.com/apps), with the bundle id
    `dev.jlkendrick.vision` ([registered first](https://developer.apple.com/account/resources/identifiers/list)). Its

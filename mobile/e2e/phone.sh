@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Opens the app on a simulated iPhone against a stand-in server (server.ts) and goes through it with a finger:
-# e2e/phone.sh <the .app> <folder for the pictures and logs>. The app has to be built with e2e/env as its .env.local.
+# e2e/phone.sh <the .app> <folder for the pictures and logs> [signed-out | signed-in], a half of it or else all. The app has to
+# be built with e2e/env as its .env.local.
 set -uo pipefail
-APP=$1 ID=dev.jlkendrick.vision
+APP=$1 HALF=${3:-all} ID=dev.jlkendrick.vision
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(mkdir -p "$2" && cd "$2" && pwd)
 PHONE=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("iOS-26")) | .value[] | select(.name == "iPhone 17 Pro")] | last | .udid')
@@ -42,7 +43,8 @@ go() {
   curl -s localhost:4123/end-the-key
   try "$1" || FAILED=1
 }
-go signed-out
+[ "$HALF" = signed-in ] || go signed-out
+[ "$HALF" = signed-out ] && exit $FAILED
 go signed-in
 curl -s localhost:4123/end-the-key
 go key-ended
