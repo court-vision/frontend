@@ -17,6 +17,7 @@ function session(overrides: Partial<DraftSession> = {}): DraftSession {
     id: 1,
     team_id: null,
     league_id: null,
+    sport: "nba",
     kind: "mock",
     status: "active",
     name: null,
