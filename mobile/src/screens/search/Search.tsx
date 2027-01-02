@@ -25,6 +25,7 @@ type First = RefObject<(() => void) | null>;
 /** The app's ⌘K, on the round button beside the tabs: iOS's own field, which comes up with the keyboard, and what it finds. */
 export function SearchScreen() {
   const seen = useIsFocused();
+  // Its list stands there from the start, drawn from what Home has read; the players are read once it is first opened
   const [opened, setOpened] = useState(seen);
   if (seen && !opened) setOpened(true);
   const [q, setQ] = useState("");
@@ -54,7 +55,7 @@ export function SearchScreen() {
         onChangeText={(e) => setQ(e.nativeEvent.text)}
         onSearchButtonPress={() => first.current?.()}
       />
-      {opened ? <Results q={q} first={first} onLeave={() => bar.current?.blur()} /> : null}
+      <Results q={q} first={first} opened={opened} onLeave={() => bar.current?.blur()} />
     </>
   );
 }
@@ -62,13 +63,14 @@ export function SearchScreen() {
 interface ResultsProps {
   q: string;
   first: First;
+  opened: boolean;
   /** Another page is about to open. */
   onLeave: () => void;
 }
 
-const Results = withHome<ResultsProps>(({ q, first, onLeave, model }) => {
+const Results = withHome<ResultsProps>(({ q, first, opened, onLeave, model }) => {
   const commands = useCommands(model);
-  const season = usePeople();
+  const season = usePeople(opened);
   const yours = useYours();
   const recent = useRecent((s) => s.of);
   const typed = q.trim();
