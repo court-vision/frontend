@@ -23,7 +23,6 @@ export type ApiErrorKind =
 
 /** Backend error codes with client-side meaning (backend/core/errors.py). */
 export const PROVIDER_AUTH_EXPIRED = "PROVIDER_AUTH_EXPIRED";
-export const LINEUP_SERVICE_UNAVAILABLE = "LINEUP_SERVICE_UNAVAILABLE";
 /**
  * A guest's key (packages/core/src/lib/guest.ts): 401 EXPIRED once it was forgotten or went unused for too long, 403
  * NEEDS_ACCOUNT for anything past reading their own team. Each `message` is written for the user.
@@ -211,7 +210,6 @@ function inferStatus(apiStatus: ApiStatus | null, code: string | null): number {
   const mapped = apiStatus ? STATUS_BY_API_STATUS[apiStatus] : undefined;
   if (mapped) return mapped;
   if (code === PROVIDER_AUTH_EXPIRED) return 403;
-  if (code === LINEUP_SERVICE_UNAVAILABLE) return 503;
   if (code?.startsWith("PROVIDER_")) return 502;
   return 500;
 }
