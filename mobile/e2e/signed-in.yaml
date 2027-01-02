@@ -122,19 +122,42 @@ appId: dev.jlkendrick.vision
 - extendedWaitUntil:
     visible: "Start D. White, .*"
     timeout: 60000
-# Let go of on nobody he goes back, and nothing opens. A press has his options
+# Let go of on nobody he goes back, and nothing opens
 - swipe:
     from: "G, Darius Garland.*"
     direction: RIGHT
     duration: 900
 - waitForAnimationToEnd
 - assertNotVisible: "Replace with a free agent"
-- tapOn: "G, Darius Garland.*"
+# The other way the finger brings his options in under his row, which only a film shows
+- startRecording: 10-week-options-in
+- swipe:
+    from: "G, Darius Garland.*"
+    direction: LEFT
+    duration: 900
 - extendedWaitUntil:
     visible: "Replace with a free agent"
     timeout: 60000
+- stopRecording
 - takeScreenshot: 10-week-options
-- tapOn: "Close"
+# A press does too, and takes them out again. The rows say whom he can trade places with
+- tapOn: "G, Darius Garland.*"
+- extendedWaitUntil:
+    notVisible: "Replace with a free agent"
+    timeout: 60000
+- tapOn: "G, Darius Garland.*"
+- extendedWaitUntil:
+    visible: "Swap with Derrick White, .*"
+    timeout: 60000
+- tapOn: "Swap with Derrick White, .*"
+- extendedWaitUntil:
+    visible: "D. White in.*"
+    timeout: 60000
+- takeScreenshot: 10-week-swapped
+- tapOn: "Undo the last change"
+- extendedWaitUntil:
+    visible: "Start D. White, .*"
+    timeout: 60000
 # A tap stages the swap, and the tray over the tabs has it
 - tapOn: "Start D. White, .*"
 - extendedWaitUntil:

@@ -1,6 +1,6 @@
-import type { ComponentProps, ReactNode } from "react";
+import { Fragment, type ComponentProps, type ReactNode } from "react";
 import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
-import Animated, { interpolate, useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
+import Animated, { interpolate, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import { columnTotal } from "@cv/core/desks/week/categories";
 import { pts } from "@cv/core/desks/week/format";
@@ -10,6 +10,7 @@ import type { DayTotal, DuelDay, StatLine } from "@cv/core/types/week-desk";
 import { Bust, T } from "~/ui/bits";
 import { Name } from "~/ui/name";
 import { alpha, useGrounds, useTheme, type Ground } from "~/ui/theme";
+import { loweredBy, type Placed } from "./opened";
 import { edgeAt, highOf, useSide, type Seam } from "./seam";
 
 /** Its measures are for a phone this wide; on another they go with the width. */
@@ -52,9 +53,11 @@ export function Slot({ children, soft, on, ground, width = CHIP }: { children: s
   const { c } = useTheme();
   const { you, page } = useGrounds();
   const under = ground ?? page;
+  // On your own ground, where his options are open, a spot is the other way round
+  const [fill, ink, line] = on && ground !== you ? [you.bg, you.ink, you.bg] : soft ? [under.bg, under.ink2, under.ink2] : ground === you ? [you.ink, you.bg, you.ink] : [c.slotBg, c.slotInk, c.slotLine];
   return (
-    <View style={{ width, height: 21, alignItems: "center", justifyContent: "center", borderRadius: 5 * c.round, borderWidth: 1, borderStyle: soft ? "dashed" : "solid", borderColor: on ? you.bg : soft ? under.ink2 : c.slotLine, backgroundColor: on ? you.bg : soft ? under.bg : c.slotBg }}>
-      <T size={children.length > 2 ? 9 : 11.5} face="monoSemi" lines={1} grows={1} style={{ letterSpacing: -0.4, color: on ? you.ink : soft ? under.ink2 : c.slotInk }}>{children}</T>
+    <View style={{ width, height: 21, alignItems: "center", justifyContent: "center", borderRadius: 5 * c.round, borderWidth: 1, borderStyle: soft ? "dashed" : "solid", borderColor: line, backgroundColor: fill }}>
+      <T size={children.length > 2 ? 9 : 11.5} face="monoSemi" lines={1} grows={1} style={{ letterSpacing: -0.4, color: ink }}>{children}</T>
     </View>
   );
 }
@@ -121,14 +124,29 @@ type Place = ComponentProps<typeof Animated.View>["style"];
 const LAID = { position: "absolute", left: 0, top: 0 } as const;
 const RIGHT = { position: "absolute", right: 0, top: 0 } as const;
 
-/** One column of every row, with room for the total: `head` over it, and what `of` says of each. */
-function Column({ rows, active, head, of, style, line }: { rows: readonly Versus[]; active: number; head?: ReactNode; of?: (row: Versus, i: number) => ReactNode; style?: StyleProp<ViewStyle>; line?: string }) {
+/** What a row's options take in a column, under it. */
+function Room({ gap }: { gap: SharedValue<number> }) {
+  const high = useAnimatedStyle(() => ({ height: gap.value }));
+  return <Animated.View style={high} />;
+}
+
+/** Something over the table at a row (`row`), as low as that stands with what is open above it. */
+export function Lowered({ folds, row, top, style, children, ...view }: { folds: readonly Placed[]; row: number; top: number } & Omit<ComponentProps<typeof Animated.View>, "children"> & { children?: ReactNode }) {
+  const moved = useAnimatedStyle(() => ({ transform: [{ translateY: loweredBy(folds, row) }] }), [folds, row]);
+  return <Animated.View {...view} style={[{ position: "absolute", left: 0, top }, style, moved]}>{children}</Animated.View>;
+}
+
+/** One column of every row, with room for the total: `head` over it, and what `of` says of each. With `folds` it makes room for what is open under a row. */
+function Column({ rows, active, head, of, style, line, folds }: { rows: readonly Versus[]; active: number; head?: ReactNode; of?: (row: Versus, i: number) => ReactNode; style?: StyleProp<ViewStyle>; line?: string; folds?: readonly Placed[] }) {
   const lined = line ? ({ borderBottomWidth: 1, borderColor: line } as const) : null;
   return (
     <View style={style}>
       <View style={[{ height: HEADS, justifyContent: "center" }, lined]}>{head}</View>
       {rows.map((r, i) => (
-        <View key={r.key} style={[{ height: ROW, justifyContent: "center", marginTop: i === active ? SUM : 0 }, lined]}>{of?.(r, i)}</View>
+        <Fragment key={r.key}>
+          <View style={[{ height: ROW, justifyContent: "center", marginTop: i === active ? SUM : 0 }, lined]}>{of?.(r, i)}</View>
+          {folds?.map((f) => (f.index === i ? <Room key={f.player} gap={f.gap} /> : null))}
+        </Fragment>
       ))}
     </View>
   );
@@ -191,7 +209,7 @@ export interface TableProps {
   /** How much of the other side stands beside a roster; none without an opponent. */
   peek: number;
   /** Beside one of your names: a shield, a pin. */
-  mark: (row: Versus) => ReactNode;
+  mark: (row: Versus, ground: Ground) => ReactNode;
   /** Read out with one of yours. */
   says: (row: Versus) => ReadonlyArray<string | null | false | undefined>;
   /** In place of one of your players' stats, on your roster. */
@@ -199,6 +217,10 @@ export interface TableProps {
   faint: (row: Versus, i: number) => boolean;
   /** The row whose player is in hand: it is no longer pressed. */
   away: string | null;
+  /** Your rows with something open under them, on your roster. Each is lit as that comes in. */
+  folds: readonly Placed[];
+  /** Whose options are open, and the rows that are no part of them: they step back as those come in. */
+  opened: { row: string; idle: (row: Versus) => boolean; at: SharedValue<number> } | null;
   onYours: (row: Versus) => (() => void) | undefined;
   onTheirs: (row: Versus) => (() => void) | undefined;
   /** Over it all: the row under a finger. */
@@ -211,7 +233,7 @@ export interface TableProps {
  * room of your stats, your scores go ahead of it to the middle, and your names stay where they are. Then the same with
  * the sides changed over. It is in columns, and only these are moved: nobody is drawn twice, or again on the way.
  */
-export function Table({ seam, rows, duel, days, byStats, kind, width, word, peek, mark, says, end, faint, away, onYours, onTheirs, children }: TableProps) {
+export function Table({ seam, rows, duel, days, byStats, kind, width, word, peek, mark, says, end, faint, away, folds, opened, onYours, onTheirs, children }: TableProps) {
   const { page, theirs, you, them } = useGrounds();
   const { box } = useSport();
   const { at } = seam;
@@ -224,11 +246,13 @@ export function Table({ seam, rows, duel, days, byStats, kind, width, word, peek
   // ---- how high each view is: a row nobody is in at the end of one is left out ----
   const upTo = (of: (r: Versus) => unknown) => Math.max(active, rows.findLastIndex((r) => !!of(r)) + 1);
   const highs = [upTo((r) => r.you), upTo((r) => r.you?.player || r.opp?.player), upTo((r) => r.opp?.player)].map((n) => HEADS + SUM + n * ROW);
-  const high = useAnimatedStyle(() => ({ height: highOf(at.value, highs) }), [highs.join()]);
+  const high = useAnimatedStyle(() => ({ height: highOf(at.value, highs) + loweredBy(folds, rows.length) }), [highs.join(), folds, rows.length]);
 
   // ---- what is moved ----
   const own = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - at.value * 2) }));
   const middle = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - Math.abs(1 - at.value) * 2) }));
+  // What is open makes way as soon as the other side is on its way in
+  const near = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - at.value * 8) }));
   const far = useAnimatedStyle(() => ({ opacity: Math.max(0, at.value * 2 - 3) }));
   // Beside a score in the middle stands a bar that says how much it is: the ground of who plays steps back for it
   const wash = useAnimatedStyle(() => ({ opacity: 0.35 + 0.65 * Math.abs(1 - at.value) }));
@@ -248,6 +272,8 @@ export function Table({ seam, rows, duel, days, byStats, kind, width, word, peek
   const heads = (ground: Ground) => box.phone.map((col) => <Head key={col.key} width={(byStats ? col.wide : col.width) * k} ground={ground}>{col.label}</Head>);
   const day = (right?: boolean) => <T size={11.5} face="semi" lines={1} grows={1} style={{ color: right ? theirs.ink2 : page.ink2 }}>{word}</T>;
   const column = { rows, active } as const;
+  // What is seen of your roster makes room under a row. The rest of the table is in only once nothing is open
+  const yours = { rows, active, folds } as const;
   const ahead = kind === "future";
   const totals = byStats ? statTotals(duel, days, kind, box) : pointTotals(duel, days[0], kind);
   const beside = peek + edge + tail - NEAR * k;
@@ -263,6 +289,19 @@ export function Table({ seam, rows, duel, days, byStats, kind, width, word, peek
     return his ? <Cells line={his} k={k} ground={lit(ground, s)} soon={soon(s)} byStats={byStats} /> : soon(s) && !byStats ? <T size={12} lines={1} grows={1} style={{ color: ground.ink2 }}>projected</T> : null;
   };
   const over = byStats ? (box.short?.label ?? "") : "FPTS";
+  /** A row of your roster on your own ground: whose options are open. */
+  const onYou = (r: Versus) => {
+    const s = r.you;
+    if (!s) return null;
+    return (
+      <>
+        <View style={{ position: "absolute", top: 0, right: edge + tail, height: ROW - 1, flexDirection: "row", alignItems: "center" }}>{stats(s, you)}</View>
+        <View style={{ position: "absolute", left: 0, top: 0, height: ROW - 1, justifyContent: "center" }}><Who spot={s} ground={you} k={k} mark={mark(r, you)} /></View>
+        <View style={{ position: "absolute", left: 0, top: 0, height: ROW - 1, justifyContent: "center" }}><Under spot={s} ground={you} k={k} byStats={byStats} /></View>
+        {byStats ? null : <View style={{ position: "absolute", right: edge, top: 0, height: ROW - 1, justifyContent: "center" }}><Points ground={you} width={score} soon={soon(s)}>{soon(s) ? pts(s.points) : number(s)}</Points></View>}
+      </>
+    );
+  };
   const dim = (r: Versus, i: number, it: ReactNode) => <View style={{ opacity: faint(r, i) ? 0.32 : 1 }}>{it}</View>;
   return (
     <Animated.View style={[{ width, overflow: "hidden", backgroundColor: theirs.bg }, high]}>
@@ -296,7 +335,7 @@ export function Table({ seam, rows, duel, days, byStats, kind, width, word, peek
         <Animated.View style={[LAID, { width, bottom: 0, overflow: "hidden", backgroundColor: page.bg }, mine]}>
           <Animated.View style={[{ width }, still]}>
             <Column
-              {...column}
+              {...yours}
               line={page.line}
               head={<View style={{ flexDirection: "row", alignItems: "center", paddingLeft: 7, paddingRight: peek + edge + tail }}><View style={{ flex: 1 }}>{day()}</View>{heads(page)}</View>}
               of={(r, i) => {
@@ -306,22 +345,26 @@ export function Table({ seam, rows, duel, days, byStats, kind, width, word, peek
               }}
             />
             <Animated.View style={[LAID, scores]}>
-              <Column {...column} line={page.line} style={{ width: score + ROOM, backgroundColor: page.bg }} />
+              <Column {...yours} line={page.line} style={{ width: score + ROOM, backgroundColor: page.bg }} />
             </Animated.View>
-            <Animated.View style={[LAID, { width }, wash]}><Column {...column} of={(r, i) => <Glow spot={r.you} faint={faint(r, i)} />} /></Animated.View>
-            <Column {...column} style={[LAID, { width }]} of={(r, i) => <Glow spot={r.you} faint={faint(r, i)} edge />} />
+            <Animated.View style={[LAID, { width }, wash]}><Column {...yours} of={(r, i) => <Glow spot={r.you} faint={faint(r, i)} />} /></Animated.View>
+            <Column {...yours} style={[LAID, { width }]} of={(r, i) => <Glow spot={r.you} faint={faint(r, i)} edge />} />
             <Animated.View style={[LAID, reach]}>
               <Column {...column} of={({ you: s }) => (s ? <Reach points={long(s)} most={most} live={s.state === "live"} court={s.onCourt} half={half} right lit={byStats} /> : null)} />
             </Animated.View>
             <Animated.View style={[LAID, names]}>
-              <Column {...column} of={(r, i) => (r.you ? dim(r, i, <Who spot={r.you} ground={page} k={k} mark={mark(r)} />) : null)} />
-              <Animated.View style={[LAID, own]}><Column {...column} of={(r, i) => dim(r, i, <Under spot={r.you} ground={lit(page, r.you)} k={k} byStats={byStats} />)} /></Animated.View>
+              <Column {...yours} of={(r, i) => (r.you ? dim(r, i, <Who spot={r.you} ground={page} k={k} mark={mark(r, page)} />) : null)} />
+              <Animated.View style={[LAID, own]}><Column {...yours} of={(r, i) => dim(r, i, <Under spot={r.you} ground={lit(page, r.you)} k={k} byStats={byStats} />)} /></Animated.View>
               <Animated.View style={[LAID, middle]}><Column {...column} of={({ you: s }) => <Under spot={s} ground={lit(page, s)} k={k} middle byStats={byStats} />} /></Animated.View>
             </Animated.View>
             <Animated.View style={[LAID, scores]}>
-              <Column {...column} head={<Head width={score} ground={page}>{over}</Head>} of={(r, i) => (r.you && !soon(r.you) && !shut(r, i) ? dim(r, i, <Points ground={page} width={score} long={byStats}>{number(r.you)}</Points>) : null)} />
-              <Animated.View style={[LAID, own]}><Column {...column} of={(r, i) => (soon(r.you) && !byStats && !shut(r, i) ? dim(r, i, <Points ground={page} width={score} soon>{pts(r.you!.points)}</Points>) : null)} /></Animated.View>
+              <Column {...yours} head={<Head width={score} ground={page}>{over}</Head>} of={(r, i) => (r.you && !soon(r.you) && !shut(r, i) ? dim(r, i, <Points ground={page} width={score} long={byStats}>{number(r.you)}</Points>) : null)} />
+              <Animated.View style={[LAID, own]}><Column {...yours} of={(r, i) => (soon(r.you) && !byStats && !shut(r, i) ? dim(r, i, <Points ground={page} width={score} soon>{pts(r.you!.points)}</Points>) : null)} /></Animated.View>
               <Animated.View style={[LAID, middle]}><Column {...column} of={({ you: s }) => (soon(s) ? <Points ground={page} width={score} soon long={byStats}>{number(s!)}</Points> : null)} /></Animated.View>
+            </Animated.View>
+            <Animated.View style={[LAID, near]}>
+              {opened ? <Back at={opened.at}><Column {...yours} of={(r) => (opened.idle(r) ? <View style={{ width, height: ROW - 1, backgroundColor: page.bg }} /> : null)} /></Back> : null}
+              {folds.map((f) => <Lit key={f.player} fold={f} folds={folds} under={f.index === active} top={topOf(f.index, active)} width={width - peek}>{onYou(rows[f.index]!)}</Lit>)}
             </Animated.View>
           </Animated.View>
         </Animated.View>
@@ -335,11 +378,34 @@ export function Table({ seam, rows, duel, days, byStats, kind, width, word, peek
             <Animated.View style={[{ position: "absolute", left: 0, top: 0, bottom: 0, width: peek, backgroundColor: you.bg }, yourEdge]} />
           </>
         ) : null}
-        <Sum seam={seam} top={topOf(active, active + 1)} of={totals} duel={duel} kind={kind} byStats={byStats} width={width} peek={peek} k={k} tail={tail} />
+        <Lowered folds={folds} row={active} top={topOf(active, active + 1)}>
+          <Sum seam={seam} of={totals} duel={duel} kind={kind} byStats={byStats} width={width} peek={peek} k={k} tail={tail} />
+        </Lowered>
       </View>
-      <Doors seam={seam} {...column} width={width} total={totals.read} byStats={byStats} says={says} away={away} onYours={onYours} onTheirs={onTheirs} end={end} right={8 + peek} own={own} />
+      <Doors seam={seam} {...yours} open={opened?.row ?? null} width={width} total={totals.read} byStats={byStats} says={says} away={away} onYours={onYours} onTheirs={onTheirs} end={end} right={8 + peek} own={own} />
       {children}
     </Animated.View>
+  );
+}
+
+/** What steps back while a row is open. */
+function Back({ at, children }: { at: SharedValue<number>; children: ReactNode }) {
+  const seen = useAnimatedStyle(() => ({ opacity: at.value * 0.55 }));
+  return <Animated.View style={[LAID, seen]}>{children}</Animated.View>;
+}
+
+/** The row whose options are open, on your own ground: that comes in over it from the right, as they do under it. `under`: right under the total, which has the same ground. */
+function Lit({ fold: { at, index, aside }, folds, under, top, width, children }: { fold: Placed; folds: readonly Placed[]; under: boolean; top: number; width: number; children: ReactNode }) {
+  const { you, page } = useGrounds();
+  const moved = useAnimatedStyle(() => ({ opacity: withTiming(aside ? 0 : 1, { duration: 130 }), transform: [{ translateX: (1 - at.value) * width }] }), [at, width, aside]);
+  const still = useAnimatedStyle(() => ({ transform: [{ translateX: (at.value - 1) * width }] }), [at, width]);
+  return (
+    <Lowered folds={folds} row={index} top={top} style={{ width, height: ROW - 1, overflow: "hidden" }}>
+      <Animated.View style={[{ width, height: ROW - 1, overflow: "hidden", backgroundColor: you.bg }, moved]}>
+        <Animated.View style={[{ width, height: ROW - 1 }, still]}>{children}</Animated.View>
+        {under ? <View style={{ position: "absolute", left: 0, right: 0, top: 0, height: 2, backgroundColor: page.bg }} /> : null}
+      </Animated.View>
+    </Lowered>
   );
 }
 
@@ -384,14 +450,15 @@ export function Reach({ points, most, live, court = true, half, right, lit }: { 
  * roster (`end`) is beside its row's press, not over it: iOS leaves out of its screen reader what lies in a box with no
  * height of its own. It is gone before anything passes over it.
  */
-function Doors({ seam, rows, active, width, total, byStats, says, away, onYours, onTheirs, end, right, own }: Pick<TableProps, "seam" | "rows" | "byStats" | "width" | "says" | "away" | "onYours" | "onTheirs" | "end"> & { active: number; total: readonly [string, string, string]; right: number; own: Place }) {
+function Doors({ seam, rows, active, folds, open, width, total, byStats, says, away, onYours, onTheirs, end, right, own }: Pick<TableProps, "seam" | "rows" | "folds" | "byStats" | "width" | "says" | "away" | "onYours" | "onTheirs" | "end"> & { active: number; open: string | null; total: readonly [string, string, string]; right: number; own: Place }) {
   const side = useSide(seam);
   const label = useSpotLabel(byStats);
-  const door = (spot: Spot | null, press: (() => void) | undefined, more: ReadonlyArray<string | null | false | undefined>) => (
+  const door = (spot: Spot | null, press: (() => void) | undefined, more: ReadonlyArray<string | null | false | undefined>, expanded?: boolean) => (
     <Pressable
       accessible={spot != null}
       accessibilityRole={press ? "button" : undefined}
       accessibilityLabel={spot ? label(spot, [spot.staged && "not sent yet", ...more]) : undefined}
+      accessibilityState={{ expanded }}
       disabled={!press}
       onPress={press}
       style={({ pressed }) => ({ flex: 1, height: ROW, backgroundColor: pressed ? "rgba(128,128,128,0.22)" : "transparent" })}
@@ -403,11 +470,12 @@ function Doors({ seam, rows, active, width, total, byStats, says, away, onYours,
       <Column
         rows={rows}
         active={active}
+        folds={folds}
         of={(r, i) => {
           const it = end(r, i);
           return (
             <View style={{ flexDirection: "row", height: ROW }}>
-              {side < 2 && r.key !== away ? door(r.you, onYours(r), says(r)) : <View style={{ flex: side < 2 ? 1 : 0 }} />}
+              {side < 2 && r.key !== away ? door(r.you, onYours(r), says(r), r.you?.player && side === 0 ? r.key === open : undefined) : <View style={{ flex: side < 2 ? 1 : 0 }} />}
               {side > 0 ? door(r.opp, onTheirs(r), []) : null}
               {it ? (
                 <Animated.View pointerEvents={on ? "box-none" : "none"} accessibilityElementsHidden={!on} style={[{ height: ROW, justifyContent: "center", paddingRight: right }, on ? null : { position: "absolute", right: 0, top: 0 }, own]}>
@@ -418,13 +486,13 @@ function Doors({ seam, rows, active, width, total, byStats, says, away, onYours,
           );
         }}
       />
-      <View accessible accessibilityLabel={total[side]} pointerEvents="none" style={{ position: "absolute", left: 0, top: topOf(active, active + 1), width, height: SUM }} />
+      <Lowered folds={folds} row={active} top={topOf(active, active + 1)} accessible accessibilityLabel={total[side]} pointerEvents="none" style={{ width, height: SUM }} />
     </View>
   );
 }
 
 /** What each side's starters come to: what counts stands over this line. In the matchup each has its number at its own end. */
-function Sum({ seam, top, of: { numbers, lines, soon, under: says, name }, duel, kind, byStats, width, peek, k, tail }: Pick<TableProps, "seam" | "duel" | "kind" | "byStats" | "width" | "peek"> & { top: number; of: Totals; k: number; tail: number }) {
+function Sum({ seam, of: { numbers, lines, soon, under: says, name }, duel, kind, byStats, width, peek, k, tail }: Pick<TableProps, "seam" | "duel" | "kind" | "byStats" | "width" | "peek"> & { of: Totals; k: number; tail: number }) {
   const { you: mine, them, page } = useGrounds();
   const { c } = useTheme();
   const { at } = seam;
@@ -464,7 +532,7 @@ function Sum({ seam, top, of: { numbers, lines, soon, under: says, name }, duel,
   );
   const beside = width - last + tail;
   return (
-    <View style={{ position: "absolute", left: 0, top, width, height: SUM, overflow: "hidden", backgroundColor: them.bg }}>
+    <View style={{ width, height: SUM, overflow: "hidden", backgroundColor: them.bg }}>
       <Animated.View style={[LAID, { width, bottom: 0, flexDirection: "row-reverse", alignItems: "center", paddingLeft: beside - NEAR * k, paddingRight: 10 }, far]}>{roster(them, 1, true)}</Animated.View>
       <Animated.View style={[LAID, { bottom: 0, justifyContent: "center" }, theirNumber]}>{points(them, numbers[1], theirWide)}</Animated.View>
       <Animated.View style={[LAID, { width, bottom: 0, overflow: "hidden", backgroundColor: mine.bg }, ground]}>
