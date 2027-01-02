@@ -112,7 +112,7 @@ export interface Figure {
 
 /** How the sport's drafts are shown, where sports differ in it. */
 export interface DraftLook {
-  /** The positions a board can be cut to, in the order a lineup has them. */
+  /** The positions a list of players can be cut to, the board's or the market's, in the order a lineup has them. */
   positions: readonly string[];
   /** A player counts at every one of them he may play, as ESPN seats him, rather than at the one he is listed at. */
   everyPosition: boolean;
@@ -129,6 +129,14 @@ export interface DraftLook {
   lightDays: string | null;
 }
 
+/** What the market shows beside its free agents, where that says something of the sport. */
+export interface MarketLook {
+  /** Starters who are out, and who gets their minutes. */
+  breakouts: boolean;
+  /** Who plays two days running: a hitter does nearly every day. */
+  backToBacks: boolean;
+}
+
 /** What the app does for the sport yet. A desk that doesn't do it says so instead of guessing. */
 export interface Coverage {
   /** Scout's sheets: a player's name is a door to his. */
@@ -137,8 +145,10 @@ export interface Coverage {
   slate: boolean;
   /** A player's averages and games beside the week. */
   stats: boolean;
-  /** Free agents, and what is made of them: pickups, lanes, drops, protections. */
+  /** Free agents, what each would add to the week, and whom to drop for him. */
   market: boolean;
+  /** Adds and drops are sent to the league, and what is kept of them: scheduled pickups, lanes, protections, today's moves. */
+  moves: boolean;
   /** The server's best lineup for a day, staged with one press. */
   autoslot: boolean;
   /** Another week of the season on the Week desk: a finished one, or one to come. */
@@ -176,6 +186,7 @@ export interface Look {
   /** Whose data the numbers are, where its licence asks for that to be said beside them. */
   credit: { name: string; href: string; licence: string; licenceHref: string } | null;
   draft: DraftLook;
+  market: MarketLook;
   /** A season is named by two years ("2026–27") and ESPN numbers it by the second, rather than by one ("2026"). */
   twoYearSeason: boolean;
   does: Coverage;
@@ -196,6 +207,8 @@ export interface Sport extends Look {
   slotName: (id: number) => string;
   /** A slot whose player counts. */
   isActiveSlot: (id: number) => boolean;
+  /** Its players take turns, as pitchers do: what one is worth over a season is a day's, the days he doesn't play counted, not a game's. */
+  takesTurns: boolean;
   /** The kind of player a slot is for, by its name ("SP"); null where all share a box score, and for the bench. */
   kindOf: (slot: string) => PlayerKind | null;
   /** `box` in a row of one kind, where the line in short says what his kind does. */
@@ -226,6 +239,7 @@ export function sportFrom(key: SportKey, look: Look): Sport {
     ir: only("ir"),
     slotName: (id) => slots.get(id)?.name || `Slot ${id}`,
     isActiveSlot: (id) => slots.get(id)?.kind === "start",
+    takesTurns: look.kinds != null,
     kindOf: (slot) => kinds.get(slot) ?? null,
     boxOf: (kind) => (kind && boxes.get(kind)) ?? box,
     isPosition: (name) => positions.has(name),

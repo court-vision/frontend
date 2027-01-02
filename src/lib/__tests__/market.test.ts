@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { DEMO_DAYS, DEMO_STREAMERS, DEMO_TODAY } from "@cv/core/lib/week-demo";
 import { DEFAULT_FILTERS, byStat, joinBreakouts, marketCols, matchesFilters, oneDayTarget, seasonOf } from "@cv/core/lib/market";
+import { SPORTS } from "@cv/core/lib/sports";
 import type { BreakoutCandidateResp } from "@cv/core/types/breakout";
 import type { PlayerLine } from "@cv/core/types/player-lines";
 
@@ -47,7 +48,7 @@ describe("the stats beside each free agent", () => {
   const line = (nba_player_id: number, reb: number, tov: number) => ({ nba_player_id, reb, tov }) as unknown as PlayerLine;
   const rows = [1, 2, 3, null, 4].map((nba_player_id) => ({ fa: { nba_player_id } }));
   const lines = new Map([line(1, 5, 2), line(2, 9.1, 0.4), line(4, 5, 3.1)].map((l) => [l.nba_player_id, l]));
-  const order = (key: "reb" | "tov") => byStat(rows, lines, marketCols(false).find((c) => c.key === key)!).map((r) => r.fa.nba_player_id);
+  const order = (key: "reb" | "tov") => byStat(rows, lines, marketCols(false, SPORTS.nba).find((c) => c.key === key)!).map((r) => r.fa.nba_player_id);
 
   test("sorts best first, ties as they came, and anyone without stats last", () => {
     expect(order("reb")).toEqual([2, 1, 4, 3, null]);
@@ -58,13 +59,13 @@ describe("the stats beside each free agent", () => {
   });
 
   test("before any stats are in, the list stays as it came", () => {
-    expect(byStat(rows, new Map(), marketCols(false)[0])).toEqual(rows);
+    expect(byStat(rows, new Map(), marketCols(false, SPORTS.nba)[0])).toEqual(rows);
   });
 
   test("a category league has no fantasy points to show", () => {
-    expect(marketCols(false).map((c) => c.key)).toContain("fpts");
-    expect(marketCols(true).map((c) => c.key)).not.toContain("fpts");
-    expect(marketCols(true)).toHaveLength(marketCols(false).length - 1);
+    expect(marketCols(false, SPORTS.nba).map((c) => c.key)).toContain("fpts");
+    expect(marketCols(true, SPORTS.nba).map((c) => c.key)).not.toContain("fpts");
+    expect(marketCols(true, SPORTS.nba)).toHaveLength(marketCols(false, SPORTS.nba).length - 1);
   });
 });
 

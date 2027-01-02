@@ -114,10 +114,11 @@ describe("a player's game", () => {
   test("a free agent and whom to drop for him are priced in value, never points", () => {
     const fa = { team: "ATL", valid_positions: ["PG", "SG"] } as StreamerPlayer;
     const row = (live: boolean) => ({ worth: { value: 31.4, live } }) as MarketRow;
-    expect([agentFacts(fa, row(true), true), agentFacts(fa, row(false), true)]).toEqual(["ATL · PG/SG · 31.4 val", "ATL · PG/SG · 31.4 val"]);
-    expect([agentFacts(fa, row(true)), agentFacts(fa, row(false))]).toEqual(["ATL · PG/SG · 31.4 exp", "ATL · PG/SG · 31.4/g"]);
-    expect([dropFacts({ season: 24.1, avg: 30 }, true), dropFacts({ season: null, avg: 30 }, true)]).toEqual(["24.1 value ROS", "30.0 value"]);
-    expect([dropFacts({ season: 24.1, avg: 30 }, false), dropFacts({ season: null, avg: 30 }, false)]).toEqual(["24.1 ROS", "30.0/g"]);
+    const say = (byStats: boolean) => ({ sport: NBA, byStats, day: null });
+    expect([agentFacts(fa, row(true), say(true)), agentFacts(fa, row(false), say(true))]).toEqual(["ATL · PG/SG · 31.4 val", "ATL · PG/SG · 31.4 val"]);
+    expect([agentFacts(fa, row(true), say(false)), agentFacts(fa, row(false), say(false))]).toEqual(["ATL · PG/SG · 31.4 exp", "ATL · PG/SG · 31.4/g"]);
+    expect([dropFacts({ season: 24.1, avg: 30 }, say(true)), dropFacts({ season: null, avg: 30 }, say(true))]).toEqual(["24.1 value ROS", "30.0 value"]);
+    expect([dropFacts({ season: 24.1, avg: 30 }, say(false)), dropFacts({ season: null, avg: 30 }, say(false))]).toEqual(["24.1 ROS", "30.0/g"]);
     for (const { worth } of [row(true), row(false)]) {
       expect(worthTitle(worth, "that day", true)).not.toContain("oints");
       expect(worthTitle(worth, "that day", false)).toContain("oints");

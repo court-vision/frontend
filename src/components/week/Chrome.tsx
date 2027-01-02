@@ -823,11 +823,12 @@ const AHEAD_WEEK_KEYS: Array<[string, string]> = [
 const KEYS_OF: Record<WeekKind, Array<[string, string]>> = { current: WEEK_KEYS, past: PAST_WEEK_KEYS, ahead: AHEAD_WEEK_KEYS };
 
 /** The keys as the status line lists them that work on something the sport hasn't got here yet, or on days it hasn't got. */
-const KEYS_FOR = { market: ["R", "S", "K", "P", "D"], stats: ["I"], autoslot: ["A", "⇧A"], days: ["W", "[ ]"] } as const;
+const KEYS_FOR = { market: ["R", "S", "P"], moves: ["K", "D"], stats: ["I"], autoslot: ["A", "⇧A"], days: ["W", "[ ]"] } as const;
 
 function keysOf(kind: WeekKind, does: Coverage, oneDay: boolean): Array<[string, string]> {
   const off = new Set<string>([
     ...(does.market ? [] : KEYS_FOR.market),
+    ...(does.moves ? [] : KEYS_FOR.moves),
     ...(does.stats ? [] : KEYS_FOR.stats),
     ...(does.autoslot ? [] : KEYS_FOR.autoslot),
     ...(oneDay ? KEYS_FOR.days : []),

@@ -30,7 +30,7 @@ import { boardMismatch, rowButton, sortActions, streamersHint } from "@cv/core/l
 import { AheadTape, Bar, EmptyState, LoadingGrid, PastTape, StatusLine, Tape, Toolbar, viewsFor, type WeekView } from "./Chrome";
 import { MatchupView, type MatchupScope } from "./MatchupView";
 import { MarketPane } from "./Market";
-import { marketSummary, type MarketMode } from "@cv/core/desks/week/market";
+import { marketModes, marketSummary, type MarketMode } from "@cv/core/desks/week/market";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { playerOptions, protectsIn, schedulable } from "@cv/core/desks/week/options";
 import { stagedBlock } from "@cv/core/desks/week/tray";
@@ -97,7 +97,8 @@ const BLOCKED: Record<WeekKind, ReadonlySet<string>> = {
 /** The keys of what a sport hasn't got here yet, or of days a matchup hasn't got. */
 const missingKeys = (does: Coverage, oneDay: boolean): ReadonlySet<string> =>
   new Set([
-    ...(does.market ? [] : ["p", "d", "r", "x", "k", "s"]),
+    ...(does.market ? [] : ["p", "r", "x", "s"]),
+    ...(does.moves ? [] : ["d", "k"]),
     ...(does.autoslot ? [] : ["a", "A"]),
     ...(does.stats ? [] : ["i"]),
     ...(oneDay ? ["w", "[", "]"] : []),
@@ -353,7 +354,9 @@ export function WeekTerminal({
     if (marketOpen) closeMarket();
     else setMarketOpen(true);
   }, [marketOpen, closeMarket]);
-  const [marketMode, setMarketMode] = useState<MarketMode>(initialMarket ?? "week");
+  const [modePick, setMarketMode] = useState<MarketMode>(initialMarket ?? "week");
+  // The address can name one the sport hasn't got (`?market=breakouts`).
+  const marketMode = marketModes(sport).some((m) => m.id === modePick) ? modePick : "week";
   // The one-day search follows the expanded day, but never one an add made now no longer reaches.
   const searchDay = useMemo(() => (source ? oneDayTarget(source.days, focusDay ?? defaultFocus, addFrom) : null), [source, focusDay, defaultFocus, addFrom]);
   // A scheduled pickup or a lane hovered needs its free agents known, market open or not.
@@ -378,7 +381,7 @@ export function WeekTerminal({
     void useStatWindow.persist.rehydrate();
   }, []);
   const marketPool = market.data?.pool ?? NO_AGENTS;
-  const marketStats = usePlayerLines(data, marketPool, marketOpen);
+  const marketStats = usePlayerLines(data, marketPool, marketOpen && does.stats);
   const marketDay = marketMode === "day" ? searchDay : null;
   // The picked free agent's row opens on everyone he could replace.
   const pickedPlayer = marketOpen ? pinned?.player ?? null : null;
@@ -722,7 +725,7 @@ export function WeekTerminal({
     () =>
       (replaceRows ?? []).flatMap((r) => {
         const fa = agents.get(r.player);
-        return fa ? [{ fa, gain: r.best?.week ?? 0, worth: r.worth }] : [];
+        return fa ? [{ fa, gain: r.best?.week ?? 0, worth: r.worth, turns: r.turns }] : [];
       }),
     [replaceRows, agents]
   );
@@ -1689,6 +1692,8 @@ export function WeekTerminal({
         load={data.planLane}
         onStart={(notify, plan) => data.startLane(laneFor!.id, notify, plan)}
         starting={data.startingLane}
+        // The sport's moves aren't sent yet: its plan is there to look at.
+        shut={does.moves ? null : (data.readOnly?.why ?? null)}
         error={data.laneError}
       />
       <ConfirmDialog

@@ -198,6 +198,7 @@ export const MLB = sportFrom("mlb", {
   },
   credit: null,
   draft: { positions: ["C", "1B", "2B", "3B", "SS", "OF", "DH", "SP", "RP"], everyPosition: true, bySeason: true, rounds: 19, categories: "categories", lightDays: null },
+  market: { breakouts: false, backToBacks: false },
   twoYearSeason: false,
-  does: { scout: false, slate: false, stats: false, market: false, autoslot: true, weeks: true, team: false, draft: true, dime: false, terminal: false, preview: false, automation: false },
+  does: { scout: false, slate: false, stats: false, market: true, moves: false, autoslot: true, weeks: true, team: false, draft: true, dime: false, terminal: false, preview: false, automation: false },
 });

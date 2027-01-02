@@ -94,6 +94,7 @@ export const NFL = sportFrom("nfl", {
   logo,
   credit: { name: "nflverse", href: "https://github.com/nflverse/nflverse-data", licence: "CC BY 4.0", licenceHref: "https://creativecommons.org/licenses/by/4.0/" },
   draft: { positions: ["QB", "RB", "WR", "TE", "K", "D/ST"], everyPosition: false, bySeason: true, rounds: 16, categories: "categories", lightDays: null },
+  market: { breakouts: false, backToBacks: false },
   twoYearSeason: false,
-  does: { scout: false, slate: false, stats: false, market: false, autoslot: false, weeks: false, team: false, draft: false, dime: false, terminal: false, preview: false, automation: false },
+  does: { scout: false, slate: false, stats: false, market: false, moves: false, autoslot: false, weeks: false, team: false, draft: false, dime: false, terminal: false, preview: false, automation: false },
 });

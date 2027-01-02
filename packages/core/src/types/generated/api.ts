@@ -8247,6 +8247,8 @@ export interface SampleMarketReq {
   pool?: string | null;
   /** What was sent in the demo so far, oldest first */
   sent?: (SentCancel | SentLane | SentLineup | SentLineups | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
+  /** Whose sample week: any but basketball's is one week, to look at. Left out, it reads as "nba". */
+  sport?: "nba" | "nfl" | "mlb";
 }
 
 export interface SampleLaneReq {
@@ -8254,6 +8256,8 @@ export interface SampleLaneReq {
   player_id: number;
   /** What was sent in the demo so far, oldest first */
   sent?: (SentCancel | SentLane | SentLineup | SentLineups | SentPickup | SentProtect | SentRoster | SentLaneStop | SentLaneUpdate)[];
+  /** Whose sample week: any but basketball's is one week, to look at. Left out, it reads as "nba". */
+  sport?: "nba" | "nfl" | "mlb";
 }
 
 export interface SampleTerminalMacroReq {
@@ -10970,7 +10974,7 @@ export interface routes {
    * before each day with the players available then. Nothing is stored. 422 STREAM_LANE_INVALID with
    * `data.reason` (not_on_roster, on_ir, no_matchup_end, matchup_over); 409 STREAM_LANE_EXISTS (a lane
    * already streams that spot), STREAM_LANE_LIMIT (the team has four open lanes), ROSTER_WRITE_BLOCKED
-   * for a league whose rosters can't be changed from here.
+   * for a league whose lineups can't be read from here day by day.
    */
   "POST /v1/internal/teams/{team_id}/stream-lanes/plan": {
     path: {

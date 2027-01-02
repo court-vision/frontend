@@ -4,6 +4,7 @@
  * from the server (`fantasy::desk::pool` in the features repo).
  */
 import type { BreakoutCandidateResp } from "@cv/core/types/breakout";
+import type { Sport } from "@cv/core/lib/sports";
 import type { PositionFilter } from "@cv/core/types/draft";
 import type { PlayerLine } from "@cv/core/types/player-lines";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
@@ -46,9 +47,9 @@ export function matchesFilters(fa: StreamerPlayer, f: MarketFilters): boolean {
   return true;
 }
 
-/** "PG/SG": the primary spots, without the G/F/UT catch-alls. */
-export function positionLabel(fa: Pick<StreamerPlayer, "valid_positions">): string {
-  const core = fa.valid_positions.filter((p) => ["PG", "SG", "SF", "PF", "C"].includes(p));
+/** "PG/SG", "2B/OF": the positions a list can be cut to, without the slots several of them share. */
+export function positionLabel(fa: Pick<StreamerPlayer, "valid_positions">, { draft }: Pick<Sport, "draft">): string {
+  const core = fa.valid_positions.filter((p) => draft.positions.includes(p));
   return (core.length ? core : fa.valid_positions.slice(0, 2)).join("/");
 }
 
@@ -100,8 +101,14 @@ const MARKET_COLS: readonly MarketCol[] = [
   { key: "ft_pct", label: "FT%", name: "free throw percentage", digits: 0, better: "high" },
 ];
 
-/** Fantasy points aren't the measure in a category league, and its lines carry none. */
-export function marketCols(categories: boolean): readonly MarketCol[] {
+const NO_COLS: readonly MarketCol[] = [];
+
+/**
+ * None in a sport whose players' stats aren't kept yet. Fantasy points aren't the measure in a category league, and its
+ * lines carry none.
+ */
+export function marketCols(categories: boolean, { does }: Pick<Sport, "does">): readonly MarketCol[] {
+  if (!does.stats) return NO_COLS;
   return categories ? MARKET_COLS.filter((c) => c.key !== "fpts") : MARKET_COLS;
 }
 

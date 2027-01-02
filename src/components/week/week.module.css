@@ -1075,6 +1075,12 @@ button.headCell:hover {
   background: var(--text-2);
 }
 
+/* a day he likelier sits out is a low one */
+.gameTickOn[data-unlikely] {
+  height: 4px;
+  align-self: center;
+}
+
 /* ---------------------------------------------------------------- dialog */
 
 .changeList {
@@ -2964,6 +2970,12 @@ button.marketRow:hover {
 .stripCell[data-state="past"] {
   background: var(--line-2);
   box-shadow: none;
+}
+
+/* a day he likelier sits out is a low one: how it is filled says whether there is a spot for it */
+.stripCell[data-state="open"][data-unlikely],
+.stripCell[data-state="busy"][data-unlikely] {
+  height: 5px;
 }
 
 .stripHead {
@@ -4879,7 +4891,7 @@ button.marketRow:hover {
   position: relative;
 }
 
-.marketItem .marketWho {
+.marketItem:has(> .marketStats) .marketWho {
   padding-right: 26px;
 }
 
@@ -5334,6 +5346,11 @@ button.marketRow:hover {
 
   .market .marketSearch {
     flex-basis: 110px;
+  }
+
+  /* with no stats to pick the games of, the positions would take its line */
+  .market .marketSearch:has(+ .marketPos) {
+    flex-basis: 100%;
   }
 
   .market .marketPos > button {

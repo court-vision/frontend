@@ -42,12 +42,12 @@ export interface PlayerOptions {
   pin: TeamHold | null;
 }
 
-/** Adds, drops, lanes and pickups are made from today on: the week under way's, in a sport that has them. */
+/** Adds, drops and lanes are weighed from today on: the week under way's, in a sport whose free agents are known. */
 export const dealsIn = (kind: WeekKind, { does }: Sport): boolean => kind === "current" && does.market;
 
-/** Protecting is offered where it can be set: an ESPN team (the server checks him on its roster). */
+/** Protecting is offered where it can be set: an ESPN team whose moves are sent (the server checks him on its roster). */
 export const protectsIn = ({ data: { boards, today_day: today }, kind, sport, demo }: Pick<OptionsWeek, "data" | "kind" | "sport" | "demo">): boolean =>
-  dealsIn(kind, sport) && (demo || (today != null && !!boards?.[today]));
+  dealsIn(kind, sport) && sport.does.moves && (demo || (today != null && !!boards?.[today]));
 
 /**
  * A day a pickup is scheduled for, rather than made now: after today, one ESPN has a number for,
