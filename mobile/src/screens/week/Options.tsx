@@ -149,7 +149,7 @@ export function Options({ model, desk, grid, day, player, onClose, onMarket }: O
             </>
           )}
           {p.nbaId != null && sport.does.scout ? <Act icon="chart.bar" label="Everything about him in Scout" onPress={() => leave(() => openPlayer(p.nbaId!))} /> : null}
-          {can.drop && !staged && !can.shielded ? <Act icon="person.badge.minus" label={`Drop ${shortName(p.name)}`} down refused={can.drop.note} gain={can.drop.gain} byStats={byStats} onPress={() => { tray.toggleDrop(id); onClose(); }} /> : null}
+          {can.drop && !staged && !can.shielded ? <Act icon="person.badge.minus" label={`Drop ${shortName(p.name)}`} down refused={can.drop.note} gain={can.drop.gain} byStats={byStats} onPress={() => { void tray.press({ do: "drop", player: id }); onClose(); }} /> : null}
         </>
       )}
     </Tray>

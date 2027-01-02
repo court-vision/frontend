@@ -16,6 +16,7 @@ import { Say } from "~/ui/page";
 import { useTheme } from "~/ui/theme";
 import { MarketSheet, type Replacing } from "./Market";
 import { useBrought, usePickupBrought } from "./brought";
+import { useComing } from "./coming";
 import { Doing, Lineups } from "./Lineups";
 import { Facts } from "./Matchup";
 import { Options } from "./Options";
@@ -65,8 +66,10 @@ function scoresOf({ kind, weeks, desk }: WeekModel, grid: WeekGrid | null): read
   return [{ score: pts(you) }, { score: pts(opp) }];
 }
 
-function Body({ model }: { model: WeekModel }) {
+function Body({ model: week }: { model: WeekModel }) {
   const { c } = useTheme();
+  const { tray, coming } = useComing(week.tray);
+  const model: WeekModel = { ...week, tray };
   const { width } = useWindowDimensions();
   const { status, desk: line, again, team, weeks } = model;
   const { link } = line;
@@ -165,7 +168,7 @@ function Body({ model }: { model: WeekModel }) {
           </Unders>
         </Pulls>
       </Animated.ScrollView>
-      <Staged model={model} desk={desk} grid={grid} onHeight={setTall} />
+      <Staged model={model} desk={desk} grid={grid} coming={coming} onHeight={setTall} />
       <Options
         model={model}
         desk={desk}
