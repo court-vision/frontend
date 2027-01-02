@@ -18,12 +18,13 @@ const agent = (team: string, ...valid_positions: string[]) => ({ team, valid_pos
 const row = (value: number, turns?: MarketRow["turns"]) => ({ worth: { value, live: true }, turns }) as MarketRow;
 
 describe("a player who takes turns", () => {
-  test("is counted in starts when those are most of his games", () => {
+  test("is counted in starts when he does nothing else", () => {
     expect([ACE, CLOSER, BAT].map(turnOf)).toEqual(["start", "game", "game"]);
     expect([ACE, CLOSER, BAT].map(turnsSay)).toEqual(["1.4 starts", "2.2 games", "4.6 games"]);
     expect(turnsSay({ games: 1.02, starts: 0.98, days: [] })).toBe("1 start");
-    // A long man who starts one game in four is counted in games.
+    // One who starts and relieves is counted in games, also when he mostly starts.
     expect(turnsSay({ games: 2, starts: 0.5, days: [] })).toBe("2 games");
+    expect(turnsSay({ games: 2, starts: 1.2, days: [] })).toBe("2 games");
   });
 
   test("a day says his chance of it, and which days he likelier sits out", () => {

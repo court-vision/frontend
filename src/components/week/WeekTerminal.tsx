@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { userMessage } from "@cv/core/lib/api-error";
 import { etInstant } from "@cv/core/lib/local-time";
-import type { LineupState } from "@cv/core/types/lineup-editor";
+import { writeBlockedCopy, type LineupState } from "@cv/core/types/lineup-editor";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
 import type {
   GridCell,
@@ -1694,7 +1694,7 @@ export function WeekTerminal({
         onStart={(notify, plan) => data.startLane(laneFor!.id, notify, plan)}
         starting={data.startingLane}
         // The sport's moves aren't sent yet: its plan is there to look at.
-        shut={does.moves ? null : (data.readOnly?.why ?? null)}
+        shut={does.moves ? null : (data.readOnly?.why ?? writeBlockedCopy("sport_not_supported"))}
         error={data.laneError}
       />
       <ConfirmDialog

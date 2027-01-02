@@ -121,20 +121,22 @@ export function LaneSheet({ player, container, demo, byStats, onClose, load, onS
           <div className={dk.dialogFoot}>
             <Dialog.Close asChild>
               <button type="button" className={dk.btn}>
-                Cancel
+                {shut ? "Close" : "Cancel"}
               </button>
             </Dialog.Close>
-            <button
-              type="button"
-              className={`${dk.btn} ${dk.btnPrimary}`}
-              disabled={!plan || starting || shut != null}
-              onClick={() => {
-                if (!plan) return;
-                void onStart(notify, plan).then((outcome) => outcome === "ok" && onClose());
-              }}
-            >
-              {starting ? "Starting…" : "Start streaming"}
-            </button>
+            {shut ? null : (
+              <button
+                type="button"
+                className={`${dk.btn} ${dk.btnPrimary}`}
+                disabled={!plan || starting}
+                onClick={() => {
+                  if (!plan) return;
+                  void onStart(notify, plan).then((outcome) => outcome === "ok" && onClose());
+                }}
+              >
+                {starting ? "Starting…" : "Start streaming"}
+              </button>
+            )}
           </div>
         </Dialog.Content>
       </Dialog.Portal>

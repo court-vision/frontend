@@ -11,6 +11,7 @@ import { useSeasonLine } from "@cv/core/desks/week/usePlayerLines";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
 import { marketCols } from "@cv/core/lib/market";
 import { fmtStat } from "@cv/core/lib/scout";
+import { writeBlockedCopy } from "@cv/core/types/lineup-editor";
 import type { LaneNotify, StreamLanePlan } from "@cv/core/types/stream-lane";
 import type { DeskView, SourcePlayer, WeekGrid } from "@cv/core/types/week-desk";
 import { openPlayer } from "~/player";
@@ -101,7 +102,7 @@ export function Options({ model, desk, grid, day, player: id, open, width, spare
         {waits ? (
           <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}><SignInAgain open={open} then={waits} /></View>
         ) : (
-          <LanePlan width={width} name={p.name} plan={lane.plan} error={lane.error ?? deals.laneError} notify={notify} onNotify={setNotify} byStats={byStats} busy={deals.startingLane} shut={sport.does.moves ? null : (model.readOnly?.why ?? null)} onStart={start} />
+          <LanePlan width={width} name={p.name} plan={lane.plan} error={lane.error ?? deals.laneError} notify={notify} onNotify={setNotify} byStats={byStats} busy={deals.startingLane} shut={sport.does.moves ? null : (model.readOnly?.why ?? writeBlockedCopy("sport_not_supported"))} onStart={start} />
         )}
       </View>
     );

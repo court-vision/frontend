@@ -5,8 +5,9 @@
  */
 import type { FreeAgentTurns } from "typestry/features";
 
-/** What he is counted in: starts, when he starts most of the games he is expected to play. */
-export const turnOf = ({ games, starts }: FreeAgentTurns): "start" | "game" => (starts > games / 2 ? "start" : "game");
+/** What he is counted in: starts, when he starts all but every game he is expected to play. One who relieves too is
+ * counted in games, as his chances and his worth are. */
+export const turnOf = ({ games, starts }: FreeAgentTurns): "start" | "game" => (starts > games * 0.9 ? "start" : "game");
 
 /** "1.4 starts", "1 start", "4.6 games". */
 export function turnsSay(turns: FreeAgentTurns): string {
