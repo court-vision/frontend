@@ -68,8 +68,8 @@ so the way out is to send a good one. Apple wants new features in a build of the
 requests, has to go from that one.
 
 `app-version.yml` makes a version and has no secret, because it runs a pull request's own code. `app-version-send.yml` sends it, as
-that file is on `main`, and never for a fork. It needs, once: the project at Expo, whose id is in `app.json`, and a token of
-that account with the role Developer, as the secret `EXPO_TOKEN` in the environment `testflight` (below).
+that file is on `main`, and never for a fork. It runs nothing of what was made: `scripts/clean-version.mjs` takes only the data out. It
+needs, once: the project at Expo, whose id is in `app.json`, and a token of that account with the role Developer, as the secret `EXPO_TOKEN` in the environment `testflight` (below).
 
 ## The link
 

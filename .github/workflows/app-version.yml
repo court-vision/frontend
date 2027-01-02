@@ -55,8 +55,6 @@ jobs:
           [ "$THIS" = "$THAT" ] || { echo "::error::A library or app.json has changed since the last TestFlight build (of ${BUILT:0:7}), so no phone would take this. Run the TestFlight workflow instead."; exit 1; }
 
       - name: Make it
-        env:
-          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: mobile/scripts/make-version.sh "$RUNNER_TEMP/version"
 
       - uses: actions/upload-artifact@v4
