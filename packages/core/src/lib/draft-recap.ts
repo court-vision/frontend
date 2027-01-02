@@ -8,6 +8,8 @@
  * the seats against each other and said on what (`meta.graded_by`); this
  * module only orders, labels and tones what it was told.
  */
+import { signedWorth } from "@cv/core/desks/draft/format";
+import { SPORTS, type Sport } from "@cv/core/lib/sports";
 import type {
   PickSortKey,
   PickSource,
@@ -125,7 +127,7 @@ function espnListDay(meta: RecapMeta | null): string {
   return meta?.espn_ranks_as_of ? `as of ${meta.espn_ranks_as_of}` : "before the draft";
 }
 
-function basePickColumns(meta: RecapMeta | null): PickColumn[] {
+function basePickColumns(meta: RecapMeta | null, { league, draft }: Sport): PickColumn[] {
   const board = espnBoard(meta);
   const adp = meta?.espn_ranks_as_of && meta.market_as_of
     ? `Average draft position across real ESPN drafts, as of ${meta.market_as_of}: before the season, and not what the grade goes by`
@@ -135,9 +137,11 @@ function basePickColumns(meta: RecapMeta | null): PickColumn[] {
     { key: "round", label: "Rd", align: "right", title: "Round" },
     { key: "slot", label: "Seat", align: "left", title: "The seat that made the pick" },
     { key: "player_name", label: "Player", align: "left" },
-    { key: "team", label: "Team", align: "left", title: "NBA team" },
-    { key: "value", label: "Value", align: "right",
-      title: "Per-game value under this league's scoring" },
+    { key: "team", label: "Team", align: "left", title: `${league} team` },
+    { key: "value", label: draft.bySeason ? "VOR" : "Value", align: "right",
+      title: draft.bySeason
+        ? "What his season is worth over that of the last starter at his position, under this league's scoring"
+        : "Per-game value under this league's scoring" },
     { key: "cv_rank", label: "CV", align: "right",
       title: "CV rank over the full pool, before the draft" },
     { key: "surplus_cv", label: "±CV", align: "right",
@@ -177,8 +181,8 @@ function tailColumns(meta: RecapMeta | null): PickColumn[] {
  * slot and ESPN's; an auction (which has no ladder to price a pick against)
  * in the bid and ESPN's value over it.
  */
-export function pickColumnsFor(meta: RecapMeta | null): PickColumn[] {
-  return [...basePickColumns(meta), ...tailColumns(meta)];
+export function pickColumnsFor(meta: RecapMeta | null, sport: Sport = SPORTS.nba): PickColumn[] {
+  return [...basePickColumns(meta, sport), ...tailColumns(meta)];
 }
 
 /** Which columns share a cell on a phone, the second under the first: each pair is read together anyway. */
@@ -192,8 +196,8 @@ const PHONE_PAIRS: readonly (readonly PickSortKey[])[] = [
 ];
 
 /** Every priced column of the pick table, two to a cell. The pick, its seat and the player have a place of their own. */
-export function pickPairsFor(meta: RecapMeta | null): PickColumn[][] {
-  const byKey = new Map(pickColumnsFor(meta).map((c) => [c.key, c]));
+export function pickPairsFor(meta: RecapMeta | null, sport: Sport = SPORTS.nba): PickColumn[][] {
+  const byKey = new Map(pickColumnsFor(meta, sport).map((c) => [c.key, c]));
   return PHONE_PAIRS.map((pair) => pair.flatMap((key) => byKey.get(key) ?? [])).filter((pair) => pair.length > 0);
 }
 
@@ -314,13 +318,18 @@ export function gradedLabel(gradedBy: RecapGradedBy | null | undefined): { short
   }
 }
 
+/** What a pick or a seat gained in what the seats were graded on: a player's worth, or ESPN's dollars. */
+export const signedGain = (v: number | null, gradedBy: RecapGradedBy | null | undefined, sport: Sport = SPORTS.nba): string =>
+  gradedBy === "market_value_over_slot" || gradedBy === "market_value_over_bid" ? signed(v) : signedWorth(v, sport);
+
 /** The headline number as text: signed for a surplus, plain for a total, a dash for nothing. */
 export function formatGradedTotal(
   total: number | null,
-  gradedBy: RecapGradedBy | null | undefined
+  gradedBy: RecapGradedBy | null | undefined,
+  sport: Sport = SPORTS.nba
 ): string {
   if (total === null) return "—";
-  return gradedBy === "value" ? total.toFixed(0) : signed(total);
+  return gradedBy === "value" ? total.toFixed(0) : signedGain(total, gradedBy, sport);
 }
 
 // ---- standings ------------------------------------------------------------------

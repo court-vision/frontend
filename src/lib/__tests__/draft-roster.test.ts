@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-  DEFAULT_ROUNDS,
   canonicalSlot,
   draftableSpots,
   congestionSummary,
@@ -74,7 +73,6 @@ describe("draftableSpots", () => {
     expect(draftableSpots({})).toBeNull();
     expect(draftableSpots(null)).toBeNull();
     expect(draftableSpots(undefined)).toBeNull();
-    expect(DEFAULT_ROUNDS).toBe(13);
   });
 });
 
@@ -145,7 +143,8 @@ describe("keeperStatuses", () => {
 describe("myRoster and lastPick", () => {
   const entry = (player_id: number, extra: Partial<DraftRosterEntry> = {}): DraftRosterEntry => ({
     player_id, name: `P${player_id}`, team: "DEN", primary_position: "C", positions: ["C", "UT"],
-    value: 40, value_source: "baseline", injury_status: null, projected_gp: null, categories: null, ...extra,
+    value: 40, value_source: "baseline", injury_status: null, projected_gp: null, categories: null,
+    season_value: null, season_games: null, ...extra,
   });
 
   test("my picks in order, joined to the board's roster entries; a pick with no entry still shows", () => {

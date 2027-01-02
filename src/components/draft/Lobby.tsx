@@ -10,13 +10,15 @@ import { DeskDialog } from "@/components/desk/DeskDialog";
 import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink } from "@/components/desk/PlayerLink";
 import { SegRail } from "@/components/desk/SegRail";
+import { SportProvider } from "@cv/core/desks/desk/useSport";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import { usePhone } from "@/hooks/usePhone";
 import dk from "@/components/desk/desk.module.css";
 import { formatRelativeTime } from "@cv/core/lib/relative-time";
 import type { DraftSession } from "@cv/core/types/draft";
 import { CreateRoomDialog, ImportDialog } from "./LobbyDialogs";
-import { apiTime, pickSource, roomTitle, roomsInOrder, seatToCome } from "@cv/core/desks/draft/format";
+import { leagueTag } from "@cv/core/lib/sports";
+import { apiTime, pickSource, roomTitle, roomsInOrder, scoringSay, seatToCome } from "@cv/core/desks/draft/format";
 import type { LobbyModel } from "@cv/core/desks/draft/model";
 import s from "./draft.module.css";
 import { DRAFT_DESK } from "@cv/core/desks/desk/routes";
@@ -206,13 +208,15 @@ export function Lobby({ model }: { model: LobbyModel }) {
             </div>
             <aside ref={detailRef} className={s.detail}>
               {detail ? (
-                <RoomDetail
-                  room={detail}
-                  hrefFor={model.hrefFor}
-                  onRename={() => setRenaming(detail)}
-                  onFinish={() => void model.finish(detail.id).catch(() => undefined)}
-                  onDelete={() => setDeleting(detail)}
-                />
+                <SportProvider sport={detail.sport}>
+                  <RoomDetail
+                    room={detail}
+                    hrefFor={model.hrefFor}
+                    onRename={() => setRenaming(detail)}
+                    onFinish={() => void model.finish(detail.id).catch(() => undefined)}
+                    onDelete={() => setDeleting(detail)}
+                  />
+                </SportProvider>
               ) : model.status === "ready" && rooms.length ? null : (
                 <div className={dk.empty} style={{ color: "var(--text-3)" }}>
                   {model.status === "loading" ? "" : "Pick a room to see it here."}
@@ -297,7 +301,7 @@ function BlotterRow({ room, selected, onSelect, onOpen }: { room: DraftSession; 
       </span>
       <span className={s.cellText}>{pickSource(room)}</span>
       <span className={s.cellText}>
-        {[room.league_size ? `${room.league_size} teams` : "no order", room.scoring_format === "categories" ? "9-cat" : room.scoring_format ?? "league", room.draft_type].join(" · ")}
+        {[leagueTag(room.sport), room.league_size ? `${room.league_size} teams` : "no order", scoringSay(room) ?? "league", room.draft_type].filter(Boolean).join(" · ")}
       </span>
       <span className={s.cellText} style={room.my_slot == null && !seatToCome(room) ? { color: "var(--warn)" } : undefined}>
         {room.my_slot ?? (seatToCome(room) ? "ESPN" : "unset")}

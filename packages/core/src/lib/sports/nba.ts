@@ -66,6 +66,7 @@ export const NBA = sportFrom("nba", {
   headshot: (id) => `https://cdn.nba.com/headshots/nba/latest/260x190/${id}.png`,
   logo: teamLogoUrl,
   credit: null,
+  draft: { positions: ["PG", "SG", "SF", "PF", "C"], everyPosition: false, bySeason: false, rounds: 13, categories: "9-cat", lightDays: "light nights" },
   twoYearSeason: true,
   does: { scout: true, slate: true, stats: true, market: true, autoslot: true, weeks: true, team: true, draft: true, dime: true, terminal: true, preview: true, automation: true },
 });

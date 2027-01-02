@@ -3,7 +3,7 @@ import { Keyboard, TextInput, View, useWindowDimensions } from "react-native";
 import { router, type Href } from "expo-router";
 import { ImpactFeedbackStyle, NotificationFeedbackType, impactAsync, notificationAsync } from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { SportProvider } from "@cv/core/desks/desk/useSport";
+import { SportProvider, useSport } from "@cv/core/desks/desk/useSport";
 import { roomTitle, seatToCome } from "@cv/core/desks/draft/format";
 import { printedName } from "@cv/core/lib/names";
 import type { RoomModel } from "@cv/core/desks/draft/model";
@@ -11,7 +11,6 @@ import { catColumns, isMyTurn, lastMade, rosterSpots, type RosterMan } from "@cv
 import { useRoomPlay, type RoomPlay } from "@cv/core/desks/draft/useRoomPlay";
 import { roundsOpen, roundsSay, sessionAt, wallOf, type Wall, type WallCell } from "@cv/core/desks/draft/wall";
 import { snakeSeat } from "@cv/core/lib/draft-tape";
-import { SPORTS } from "@cv/core/lib/sports";
 import type { DraftBoardRow, DraftSession } from "@cv/core/types/draft";
 import { useMayMove } from "~/session";
 import { openOnSite } from "~/site";
@@ -41,7 +40,7 @@ export function RoomScreen({ model }: { model: RoomModel }) {
   const wall = wallOf(session);
   if (!wall) return <Instead title={title} say={{ title: "Waiting for ESPN's draft room", text: "Open the draft on ESPN on your computer. Its teams and rounds come in from there." }} door="Look again" onPress={model.refetch} />;
   return (
-    <SportProvider sport={SPORTS.nba.key}>
+    <SportProvider sport={session.sport}>
       <Play key={session.id} model={model} session={session} />
     </SportProvider>
   );
@@ -66,7 +65,8 @@ function Play({ model, session: whole }: { model: RoomModel; session: DraftSessi
   const { session, board, rows, left } = play;
   const wall = useMemo(() => wallOf(session)!, [session]);
   const meta = board?.meta ?? null;
-  const cats = useMemo(() => catColumns(meta), [meta]);
+  const sport = useSport();
+  const cats = useMemo(() => catColumns(meta, sport), [meta, sport]);
   const mine = isMyTurn(session);
   const over = session.status !== "active";
 
@@ -104,7 +104,7 @@ function Play({ model, session: whole }: { model: RoomModel; session: DraftSessi
   };
   const onCell = (cell: WallCell) => {
     const man = cell.mine ? (spots.find((s) => s.man?.pick === cell.overall)?.man ?? null) : null;
-    show(ofPick(cell, man, null, null, cats.length > 0));
+    show(ofPick(cell, man, null, null, cats.length > 0, sport));
   };
   const onMan = (man: RosterMan) => {
     const cell = man.pick != null ? wall.rows.flat().find((c) => c.overall === man.pick) : null;
@@ -201,7 +201,7 @@ function Play({ model, session: whole }: { model: RoomModel; session: DraftSessi
             seam={seam}
             slide={slide}
             search={search ?? ""}
-            onPlayer={(r) => show(ofRow(r, about(r), cats.length > 0))}
+            onPlayer={(r) => show(ofRow(r, about(r), cats.length > 0, sport))}
             onDraft={drafts && mine ? (r) => void take(r) : null}
             busy={play.drafting}
             bottom={bottom}

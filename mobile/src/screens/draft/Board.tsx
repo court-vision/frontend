@@ -1,7 +1,10 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
-import { boardItems, catColumns, catSay, gamesOf, isMyTurn, positionsOf, valueSay, type BoardItem, type CatColumn } from "@cv/core/desks/draft/tables";
+import { boardItems, catColumns, catSay, gamesOf, isMyTurn, positionsOf, valueSay, worthOf, type BoardItem, type CatColumn } from "@cv/core/desks/draft/tables";
+import { useSport } from "@cv/core/desks/desk/useSport";
+import { positionsAt } from "@cv/core/lib/draft-board";
+import type { Sport } from "@cv/core/lib/sports";
 import { printedName } from "@cv/core/lib/names";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import type { DraftBoardMeta, DraftBoardRow, DraftSession } from "@cv/core/types/draft";
@@ -53,7 +56,8 @@ export function Board({ session, rows, meta, error, loading, onAgain, seam, slid
   // Everybody who is likely gone was asked for once, for this wait
   const [all, setAll] = useState<number | null>(null);
   const items = useMemo(() => boardItems(rows, session, { position, search, all: all != null && all === session.my_next_pick }), [rows, session, position, search, all]);
-  const cats = useMemo(() => catColumns(meta), [meta]);
+  const sport = useSport();
+  const cats = useMemo(() => catColumns(meta, sport), [meta, sport]);
   const lay = useMemo(() => (cats.length ? layOut(width, catNums(cats, rows.map((r) => r.categories)), null, true) : layOut(width, POINTS, FPTS, false)), [cats, rows, width]);
 
   const list = useRef<FlatList<BoardItem>>(null);
@@ -78,7 +82,7 @@ export function Board({ session, rows, meta, error, loading, onAgain, seam, slid
   }, [items, under]);
   const show = useLatestCallback(onPlayer);
   const take = useLatestCallback((row: DraftBoardRow) => onDraft?.(row));
-  const choices = useMemo(() => [{ key: "", title: "All positions" }, ...positionsOf(rows, meta).map((p) => ({ key: p, title: p }))], [rows, meta]);
+  const choices = useMemo(() => [{ key: "", title: "All positions" }, ...positionsOf(rows, sport).map((p) => ({ key: p, title: p }))], [rows, sport]);
   const showAll = useCallback(() => setAll(session.my_next_pick), [session.my_next_pick]);
   return (
     <>
@@ -153,27 +157,28 @@ interface RowProps {
 }
 
 /** What a row says to a screen reader. */
-const says = (r: DraftBoardRow, gone: boolean, cats: readonly CatColumn[]) =>
+const says = (r: DraftBoardRow, gone: boolean, cats: readonly CatColumn[], sport: Sport) =>
   [
     r.name,
-    r.primary_position,
+    positionsAt(r, sport).join(" and "),
     r.team,
     r.injury_status && r.injury_status.toLowerCase().replaceAll("_", " "),
     gone && "likely gone first",
     r.cap_blocked && "your position cap is full",
     r.market_rank != null && `ESPN ${r.market_rank}`,
     r.cv_rank != null && `Court Vision ${r.cv_rank}`,
-    ...(cats.length ? cats.map((col) => `${col.label} ${catSay(r.categories, col)}`) : [r.value != null && `${valueSay(r.value)} fantasy points`]),
+    ...(cats.length ? cats.map((col) => `${col.label} ${catSay(r.categories, col)}`) : [r.value != null && `${valueSay(worthOf(r), sport)} fantasy points`]),
   ].filter(Boolean).join(", ");
 
 const Row = memo(function Row({ row: r, gone, top, mine, lay, cats, slide, onPress, onDraft, busy }: RowProps) {
   const { page } = useGrounds();
   const { c } = useTheme();
+  const sport = useSport();
   const bg = top ? mix(c.text, c.bg, 0.09) : page.bg;
   const faint = gone || r.cap_blocked;
   const rank = mine ? r.market_rank != null && `ESPN ${r.market_rank}` : r.cv_rank != null && `CV ${r.cv_rank}`;
   const sub = [r.team, cats.length > 0 && rank, r.cap_blocked && "cap full"].filter(Boolean).join(" · ");
-  const value = (n: Num): string => (n.key === "espn" ? dash(r.market_rank) : n.key === "cv" ? dash(r.cv_rank) : n.key === "gp" ? dash(gamesOf(r)) : n.key === "fpts" ? valueSay(r.value) : catSay(r.categories, cats.find((col) => col.key === n.key)!));
+  const value = (n: Num): string => (n.key === "espn" ? dash(r.market_rank) : n.key === "cv" ? dash(r.cv_rank) : n.key === "gp" ? dash(gamesOf(r)) : n.key === "fpts" ? valueSay(worthOf(r), sport) : catSay(r.categories, cats.find((col) => col.key === n.key)!));
   const beside = lay.last != null;
   const button = top && onDraft ? <Small busy={busy} onPress={() => onDraft(r)}>{`Draft ${printedName(r.name).short}`}</Small> : null;
   // The button stands beside the row's press, not in it, so that a screen reader has both
@@ -182,7 +187,7 @@ const Row = memo(function Row({ row: r, gone, top, mine, lay, cats, slide, onPre
   const makesRoom = useAnimatedStyle(() => ({ transform: [{ translateX: button && beside ? -(wide - lay.edge) * Math.min(1, Math.max(0, (190 / 390 - at.value) * 3.5)) : 0 }] }), [wide, beside, lay.edge, button != null]);
   return (
     <View style={{ borderBottomWidth: 1, borderColor: page.line, height: top ? TOP + (button && !beside ? UNDER : 0) : ROW, backgroundColor: bg }}>
-      <Pressable accessible accessibilityRole="button" accessibilityLabel={says(r, gone, cats)} testID={top ? "board-top" : undefined} onPress={() => onPress(r)} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+      <Pressable accessible accessibilityRole="button" accessibilityLabel={says(r, gone, cats, sport)} testID={top ? "board-top" : undefined} onPress={() => onPress(r)} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
         <Line
           lay={button && beside ? { ...lay, nums: [] } : lay}
           high={(top ? TOP : ROW) - 1}
@@ -190,7 +195,7 @@ const Row = memo(function Row({ row: r, gone, top, mine, lay, cats, slide, onPre
           lead={slide.lead}
           fades={slide.fades}
           trail={button && beside ? makesRoom : undefined}
-          who={<Who lay={lay} slot={r.primary_position ?? "-"} id={r.player_id} name={r.name} sub={sub} ground={page} faint={faint} />}
+          who={<Who lay={lay} slot={positionsAt(r, sport)[0] ?? "-"} id={r.player_id} name={r.name} sub={sub} ground={page} faint={faint} />}
           num={(n) => <Value n={n} ground={page} faint={faint || (n.key === "fpts" && r.value == null)}>{value(n)}</Value>}
         />
       </Pressable>

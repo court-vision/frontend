@@ -1,7 +1,7 @@
 import { memo, useMemo, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import Animated from "react-native-reanimated";
-import { signed } from "@cv/core/desks/draft/format";
+import { useSport } from "@cv/core/desks/desk/useSport";
 import { catSay, startersTotal, valueSay, type CatColumn, type RosterMan, type RosterSpot } from "@cv/core/desks/draft/tables";
 import { T } from "~/ui/bits";
 import { useGrounds } from "~/ui/theme";
@@ -30,6 +30,8 @@ interface RosterProps {
   /** The draft is over: its total is what your picks gained. */
   gained: string | null;
   over: boolean;
+  /** What a pick gained, as it is written. */
+  gainSay?: (gain: number) => string;
   seam: Seam;
   slide: Slide;
   onMan: (man: RosterMan) => void;
@@ -37,8 +39,9 @@ interface RosterProps {
 }
 
 /** Your roster, every slot of it: who is in it, and what they come to. */
-export function Roster({ spots, cats, ranks, gained, over, seam, slide, onMan, bottom }: RosterProps) {
+export function Roster({ spots, cats, ranks, gained, over, gainSay, seam, slide, onMan, bottom }: RosterProps) {
   const { page, you } = useGrounds();
+  const sport = useSport();
   const { width } = seam;
   const lay = useMemo(() => {
     if (cats.length) return layOut(width, catNums(cats, spots.map((s) => s.man?.categories ?? null)), over ? CAT_GAIN : null, true);
@@ -46,9 +49,9 @@ export function Roster({ spots, cats, ranks, gained, over, seam, slide, onMan, b
   }, [cats, spots, over, width]);
   const starters = spots.filter((s) => !s.bench);
   const bench = spots.filter((s) => s.bench);
-  const total = over ? gained : cats.length ? null : valueSay(startersTotal(spots));
+  const total = over ? gained : cats.length ? null : valueSay(startersTotal(spots), sport);
   const some = spots.some((s) => s.man);
-  const list = (of: readonly RosterSpot[]) => of.map((spot) => <Spot key={spot.key} spot={spot} lay={lay} cats={cats} over={over} slide={slide} onMan={onMan} />);
+  const list = (of: readonly RosterSpot[]) => of.map((spot) => <Spot key={spot.key} spot={spot} lay={lay} cats={cats} over={over} gainSay={gainSay} slide={slide} onMan={onMan} />);
   const sum = cats.length && !over ? "Your rank" : "Total";
   // Your place in a category stands under its name; what the draft gained you, at the end
   const said = cats.length && ranks ? cats.map((col) => `${col.label} ${ranks.get(col.key) ?? "none yet"}`).join(", ") : total;
@@ -83,8 +86,9 @@ export function Roster({ spots, cats, ranks, gained, over, seam, slide, onMan, b
   );
 }
 
-const Spot = memo(function Spot({ spot, lay, cats, over, slide, onMan }: { spot: RosterSpot; lay: Lay; cats: readonly CatColumn[]; over: boolean; slide: Slide; onMan: (man: RosterMan) => void }) {
+const Spot = memo(function Spot({ spot, lay, cats, over, gainSay, slide, onMan }: { spot: RosterSpot; lay: Lay; cats: readonly CatColumn[]; over: boolean; gainSay: RosterProps["gainSay"]; slide: Slide; onMan: (man: RosterMan) => void }) {
   const { page, you } = useGrounds();
+  const sport = useSport();
   const { man, slot, bench, trying } = spot;
   const pick = man?.pick != null ? `#${man.pick}` : null;
   const box = (row: ReactNode) => <View style={{ height: ROW, borderBottomWidth: 1, borderColor: page.line }}>{row}</View>;
@@ -98,8 +102,8 @@ const Spot = memo(function Spot({ spot, lay, cats, over, slide, onMan }: { spot:
   const value = (n: Num) => {
     if (n.key === "pick") return pick ?? "-";
     if (n.key === "gp") return man.games != null ? String(man.games) : "-";
-    if (n.key === "fpts") return valueSay(man.value);
-    if (n.key === "gain") return man.gain != null ? signed(man.gain) : "-";
+    if (n.key === "fpts") return valueSay(man.value, sport);
+    if (n.key === "gain") return man.gain != null && gainSay ? gainSay(man.gain) : "-";
     return catSay(man.categories, cats.find((col) => col.key === n.key)!);
   };
   const ink = (n: Num) => (n.key !== "gain" || man.gain == null || Math.abs(man.gain) < 0.05 ? undefined : man.gain > 0 ? "up" : "down");

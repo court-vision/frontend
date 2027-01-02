@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, ChevronDown, Search } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { Headshot } from "@/components/desk/Headshot";
 import { useDeskPortal } from "@/components/desk/DeskFrame";
+import { useSport } from "@cv/core/desks/desk/useSport";
 import { SegRail } from "@/components/desk/SegRail";
 import dk from "@/components/desk/desk.module.css";
 import {
@@ -15,10 +16,12 @@ import {
   countCapped,
   espnSinceDetail,
   espnSinceText,
+  gamesOf,
   moveDetail,
   playoffDetail,
   playoffTone,
   playoffWeightLabel,
+  positionsAt,
   yieldsNeeded,
   type BoardColumn,
 } from "@cv/core/lib/draft-board";
@@ -27,13 +30,15 @@ import { healthOf } from "@cv/core/lib/week-grid";
 import { useBoardView } from "@cv/core/hooks/useBoardView";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import { useDraftRoomStore } from "@cv/core/stores/useDraftRoomStore";
-import { POSITION_FILTERS, type BoardSource, type DraftBoardMeta, type DraftBoardRow } from "@cv/core/types/draft";
-import { catValue, num, signed } from "@cv/core/desks/draft/format";
+import type { BoardSource, DraftBoardMeta, DraftBoardRow } from "@cv/core/types/draft";
+import { big, catValue, num, signed, signedWorth } from "@cv/core/desks/draft/format";
 import s from "./draft.module.css";
 
 /** Each column's floor in px; the spare width is shared out so a wide board never strands a gap. */
 const MIN: Record<string, number> = {
   value: 58,
+  season_value: 56,
+  over: 52,
   fit_rank: 46,
   cv_rank: 46,
   market_rank: 50,
@@ -43,6 +48,7 @@ const MIN: Record<string, number> = {
   adp: 52,
   market_delta: 44,
   projected_gp: 40,
+  season_games: 40,
   playoff_games: 40,
 };
 const CAT_MIN = 46;
@@ -99,6 +105,8 @@ export const BoardToolbar = memo(forwardRef<HTMLInputElement, ToolbarProps>(func
         setPlayoffWeight: st.setPlayoffWeight,
       }))
     );
+  const { positions } = useSport().draft;
+  const position = positions.includes(positionFilter) ? positionFilter : "all";
   const capped = useMemo(() => countCapped(rows), [rows]);
   const note = basisNote(meta);
   const playoffs = meta?.playoffs ?? null;
@@ -121,9 +129,9 @@ export const BoardToolbar = memo(forwardRef<HTMLInputElement, ToolbarProps>(func
         />
         <span className={`${dk.kbd} ${s.searchKey}`}>/</span>
       </label>
-      <SegRail label="Position" active={positionFilter}>
-        {POSITION_FILTERS.map((p) => {
-          const on = positionFilter === p;
+      <SegRail label="Position" active={position}>
+        {["all", ...positions].map((p) => {
+          const on = position === p;
           return (
             <button key={p} type="button" role="radio" aria-checked={on} className={`${dk.seg} ${on ? dk.segOn : ""}`} onClick={() => setPositionFilter(p)}>
               <span className={dk.segLabel}>{p === "all" ? "ALL" : p}</span>
@@ -260,8 +268,10 @@ interface BoardTableProps extends BoardActions {
  * board measured 15 ms on an M3 and 62 ms at 4x CPU throttle; a highlight is now about 1 ms.
  */
 export const BoardTable = memo(function BoardTable({ meta, rows, visible, activeId, onActivate, keeperIds, loading, message, dimePick, pickLine, ...actions }: BoardTableProps) {
-  const every = useMemo(() => columnsFor(meta), [meta]);
+  const sport = useSport();
   const view = useBoardView(meta);
+  const { positionFilter } = view;
+  const every = useMemo(() => columnsFor(meta, sport, positionFilter), [meta, sport, positionFilter]);
   const toggleSort = useDraftRoomStore((st) => st.toggleSort);
   const wrap = useRef<HTMLDivElement>(null);
   // How many of the in-season columns step aside so the rest fit. A count, not the width,
@@ -326,7 +336,7 @@ export const BoardTable = memo(function BoardTable({ meta, rows, visible, active
               data-sorted={sorted}
               data-punted={c.punted ?? false}
               title={c.title}
-              onClick={() => c.sortable && toggleSort(c.key)}
+              onClick={() => c.sortable && toggleSort(c.key, view)}
             >
               {c.label}
               {sorted ? view.sortDirection === "asc" ? <ArrowUp size={10} /> : <ArrowDown size={10} /> : null}
@@ -539,6 +549,7 @@ const BoardRow = memo(function BoardRow({ row, meta, columns, template, minWidth
 });
 
 function Cell({ column, row, meta, keeper, zMax }: { column: BoardColumn; row: DraftBoardRow; meta: DraftBoardMeta | null; keeper: boolean; zMax: number }) {
+  const sport = useSport();
   const td = (content: React.ReactNode, extra?: string, title?: string) => (
     <span className={`${s.td} ${extra ?? ""}`} data-align={column.align} title={title}>
       {content}
@@ -552,7 +563,8 @@ function Cell({ column, row, meta, keeper, zMax }: { column: BoardColumn; row: D
     return (
       <span className={`${s.td} ${s.cat}`} data-align="right" title={z != null ? `${def.label}: z ${signed(z, 2)}` : undefined} style={column.punted ? { opacity: 0.35 } : undefined}>
         <span className={s.catHeat} style={{ background: tone }} />
-        <span className={s.catValue}>{catValue(row.categories?.[def.key], !!def.is_rate)}</span>
+        {/* Nothing where he has other categories but not this one: a hitter has no ERA */}
+        <span className={s.catValue}>{row.categories && row.categories[def.key] == null ? "" : catValue(row.categories?.[def.key], def, sport)}</span>
       </span>
     );
   }
@@ -571,7 +583,7 @@ function Cell({ column, row, meta, keeper, zMax }: { column: BoardColumn; row: D
           <span className={s.playerText}>
             <span className={s.playerName}>{row.name}</span>
             <span className={s.playerMeta}>
-              {row.team ?? "FA"} · {row.primary_position ?? row.position ?? "—"}
+              {row.team ?? "FA"} · {positionsAt(row, sport).join("/") || row.position || "—"}
               {keeper ? <span className={`${s.tag} ${s.tagAccent}`}>KEEPER</span> : null}
               {row.cap_blocked ? <span className={`${s.tag} ${s.tagDown}`}>CAP</span> : null}
               {row.injury_status && healthOf(row.injury_status) !== "ok" ? (
@@ -586,6 +598,10 @@ function Cell({ column, row, meta, keeper, zMax }: { column: BoardColumn; row: D
       );
     case "value":
       return td(num(row.value), s.strong, meta?.value_kind === "cat_value" ? "Category value on the fantasy-points scale" : "Fantasy points per game under this league's scoring");
+    case "season_value":
+      return td(big(row.season_value), s.strong, row.value != null ? `${num(row.value)} a game` : undefined);
+    case "over":
+      return td(signedWorth(row.over, sport));
     case "fit_rank":
       return td(row.fit_rank ?? "—", undefined, row.fit_value != null ? `Fit value ${num(row.fit_value)}` : undefined);
     case "cv_rank":
@@ -606,9 +622,11 @@ function Cell({ column, row, meta, keeper, zMax }: { column: BoardColumn; row: D
       return td(row.market_delta == null ? "—" : signed(row.market_delta, 0), row.market_delta == null || row.market_delta === 0 ? undefined : row.market_delta > 0 ? s.pos : s.neg);
     case "projected_gp":
       return td(row.projected_gp ?? row.last_season_gp ?? "—");
+    case "season_games":
+      return td(gamesOf(row) ?? "—");
     case "playoff_games": {
       const tone = playoffTone(row.playoff_games, meta?.playoffs);
-      return td(row.playoff_games ?? "—", tone === "high" ? s.pos : tone === "low" ? s.neg : undefined, playoffDetail(row, meta?.playoffs) ?? undefined);
+      return td(row.playoff_games ?? "—", tone === "high" ? s.pos : tone === "low" ? s.neg : undefined, playoffDetail(row, meta?.playoffs, sport) ?? undefined);
     }
     default:
       return td("—");

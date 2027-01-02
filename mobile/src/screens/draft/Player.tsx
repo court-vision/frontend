@@ -2,16 +2,18 @@ import { useRef, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
-import { catSay, gamesOf, valueSay, type CatColumn, type RosterMan } from "@cv/core/desks/draft/tables";
+import { useSport } from "@cv/core/desks/desk/useSport";
+import { positionsAt } from "@cv/core/lib/draft-board";
+import type { Sport } from "@cv/core/lib/sports";
+import { catSay, gamesOf, valueSay, worthOf, type CatColumn, type RosterMan } from "@cv/core/desks/draft/tables";
 import type { WallCell } from "@cv/core/desks/draft/wall";
-import { signed } from "@cv/core/desks/draft/format";
 import type { DraftBoardRow, DraftRosterEntry, RecapPick } from "@cv/core/types/draft";
 import { openPlayer } from "~/player";
 import { Bust, Icon, T } from "~/ui/bits";
 import { MainButton } from "~/ui/main-button";
 import { Tray } from "~/ui/tray";
 import { useTheme } from "~/ui/theme";
-import { Slot } from "../week/Table";
+import { CHIP, Slot } from "../week/Table";
 
 /** A player as his tray has him, whichever table or cell he was pressed on. */
 export interface Seen {
@@ -28,10 +30,11 @@ export interface Seen {
 
 const num = (n: number | null | undefined) => (n == null ? "-" : String(n));
 
-export function ofRow(row: DraftBoardRow, about: string | null, cats: boolean): Seen {
-  const { player_id: id, name, primary_position: position, team } = row;
+export function ofRow(row: DraftBoardRow, about: string | null, cats: boolean, sport: Sport): Seen {
+  const { player_id: id, name, team } = row;
+  const position = positionsAt(row, sport).join("/") || null;
   const stats = [
-    !cats && (["FPTS", valueSay(row.value)] as const),
+    !cats && (["FPTS", valueSay(worthOf(row), sport)] as const),
     ["CV", num(row.cv_rank)] as const,
     ["ESPN", num(row.market_rank)] as const,
     ["GP", num(gamesOf(row))] as const,
@@ -41,15 +44,17 @@ export function ofRow(row: DraftBoardRow, about: string | null, cats: boolean): 
 }
 
 /** One who was drafted. `read` is what the recap has of his pick. */
-export function ofPick({ player, overall, seat, mine }: Pick<WallCell, "player" | "overall" | "seat" | "mine">, man: RosterMan | null, read: RecapPick | null, gain: number | null, cats: boolean): Seen {
+export function ofPick({ player, overall, seat, mine }: Pick<WallCell, "player" | "overall" | "seat" | "mine">, man: RosterMan | null, read: RecapPick | null, gain: string | null, cats: boolean, sport: Sport): Seen {
   const value = man?.value ?? read?.value;
+  // Of a pick that isn't yours there is only what the recap says of him, and that is over the last starter at his position
+  const unit = man?.value == null && sport.draft.bySeason ? "VOR" : "FPTS";
   const stats = [
-    !cats && value != null && (["FPTS", valueSay(value)] as const),
+    !cats && value != null && ([unit, valueSay(value, sport)] as const),
     ["PICK", `#${overall}`] as const,
     read?.cv_rank != null && (["CV", num(read.cv_rank)] as const),
     read?.market_rank != null && (["ESPN", num(read.market_rank)] as const),
     man?.games != null && (["GP", num(man.games)] as const),
-    gain != null && (["±", signed(gain)] as const),
+    gain != null && (["±", gain] as const),
   ].filter((s) => s !== false);
   const team = man?.team ?? read?.team;
   return { id: player?.id ?? null, name: player?.name ?? "", position: player?.position ?? null, about: [team, mine ? "yours" : `drafted by seat ${seat}`].filter(Boolean).join(", "), stats, line: man?.categories ?? null, row: null };
@@ -71,6 +76,7 @@ interface PlayerTrayProps {
 /** One player: what he is worth, the button to draft him, and the ways on. */
 export function PlayerTray({ seen, open, onClose, onClosed, cats, act, onTry, foot }: PlayerTrayProps) {
   const { c } = useTheme();
+  const { does } = useSport();
   // Where it goes on to, once the tray is gone
   const next = useRef<(() => void) | null>(null);
   if (!seen) return null;
@@ -98,7 +104,7 @@ export function PlayerTray({ seen, open, onClose, onClosed, cats, act, onTry, fo
           <View style={{ flex: 1, alignSelf: "center", gap: 6 }}>
             <T size={22} face="display" lines={2} grows={1.1} fits={0.8} style={{ lineHeight: 25 }}>{seen.name}</T>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-              {seen.position ? <Slot>{seen.position}</Slot> : null}
+              {seen.position ? <Slot width={Math.max(CHIP, 10 + 5 * seen.position.length)}>{seen.position}</Slot> : null}
               <T size={13} face="medium" ink="text2" lines={2} grows={1.15} style={{ flex: 1 }}>{seen.about}</T>
             </View>
           </View>
@@ -119,7 +125,7 @@ export function PlayerTray({ seen, open, onClose, onClosed, cats, act, onTry, fo
         </View>
       ) : null}
       {onTry ? <Way icon="person.crop.rectangle.stack" onPress={onTry}>See your roster with him</Way> : null}
-      {seen.id != null ? (
+      {seen.id != null && does.scout ? (
         <Way
           icon="magnifyingglass"
           onPress={() => {

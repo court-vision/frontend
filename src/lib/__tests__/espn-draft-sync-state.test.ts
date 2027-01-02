@@ -172,6 +172,18 @@ describe("init-result and pick-reserve", () => {
     expect(after.state.stats.pausedFrames).toBe(1);
   });
 
+  test("another sport's room is refused like another league's, in the server's words", () => {
+    const opened = run([openRec()]).state;
+    const said = "That ESPN room drafts basketball, and this one is for baseball";
+    const s = reduce(
+      opened,
+      { type: "init-result", ok: false, openedAt: opened.room!.openedAt, error: said, code: "DRAFT_INIT_SPORT_MISMATCH", fallbackFront: 1 },
+      CTX()
+    ).state;
+    expect(chipStatus(s, false)).toMatchObject({ label: "Wrong ESPN room", detail: said });
+    expect(reduce(s, { type: "record", record: frameRec("SELECTED 8 100 2") }, CTX()).effects).toHaveLength(0);
+  });
+
   test("pick-skipped counts a shelved queued pick", () => {
     const s = reduce(initialState(), { type: "pick-skipped" }, CTX()).state;
     expect(s.stats.pausedFrames).toBe(1);

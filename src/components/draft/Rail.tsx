@@ -4,10 +4,11 @@ import { useMemo } from "react";
 import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink } from "@/components/desk/PlayerLink";
 import dk from "@/components/desk/desk.module.css";
-import { needBar, needsByUrgency, paceLabel } from "@cv/core/lib/draft-board";
+import { useSport } from "@cv/core/desks/desk/useSport";
+import { needBar, needsByUrgency, paceLabel, positionsAt } from "@cv/core/lib/draft-board";
 import { ordinal } from "@cv/core/lib/draft-recap";
 import { congestionSummary, myRoster, seatedRoster, type KeeperStatus } from "@cv/core/lib/draft-roster";
-import type { DraftBoardResult, DraftRecommendation, DraftSession } from "@cv/core/types/draft";
+import type { DraftBoardResult, DraftBoardRow, DraftRecommendation, DraftSession } from "@cv/core/types/draft";
 import { big, shortName, signed } from "@cv/core/desks/draft/format";
 import s from "./draft.module.css";
 
@@ -17,6 +18,8 @@ import s from "./draft.module.css";
 
 interface CallsProps {
   recommendations: DraftRecommendation[];
+  /** The board they are of. */
+  rows: readonly DraftBoardRow[];
   onTheClock: boolean;
   nextPick: number | null;
   activeId: number | null;
@@ -35,7 +38,8 @@ const TERM_COLOR: Record<string, string> = {
   category_fit: "var(--preview)",
 };
 
-export function Calls({ recommendations, onTheClock, nextPick, activeId, onFocus, onTake, onEspn, espnDisabled, marking, loading, dimeId }: CallsProps) {
+export function Calls({ recommendations, rows, onTheClock, nextPick, activeId, onFocus, onTake, onEspn, espnDisabled, marking, loading, dimeId }: CallsProps) {
+  const sport = useSport();
   const max = Math.max(1, ...recommendations.map((r) => Math.max(r.score, r.vorp)));
   return (
     <section className={s.section} aria-label="Calls">
@@ -63,6 +67,7 @@ export function Calls({ recommendations, onTheClock, nextPick, activeId, onFocus
       ) : (
         recommendations.slice(0, 5).map((rec, i) => {
           const top = i === 0;
+          const row = rows.find((r) => r.player_id === rec.player_id);
           const penalty = rec.components.filter((c) => c.in_score && c.key !== "vorp" && c.value < 0).reduce((a, c) => a + c.value, 0);
           const fit = rec.components.find((c) => c.key === "category_fit")?.value ?? 0;
           return (
@@ -86,7 +91,7 @@ export function Calls({ recommendations, onTheClock, nextPick, activeId, onFocus
                   ) : null}
                 </div>
                 <div className={s.callMeta}>
-                  {rec.primary_position ?? "—"} · ESPN {rec.market_rank != null ? `#${rec.market_rank}` : "unranked"} · CV {rec.cv_rank != null ? `#${rec.cv_rank}` : "—"}
+                  {positionsAt(row ?? rec, sport).join("/") || "—"} · ESPN {rec.market_rank != null ? `#${rec.market_rank}` : "unranked"} · CV {rec.cv_rank != null ? `#${rec.cv_rank}` : "—"}
                 </div>
               </span>
               <span className={s.callScore}>{signed(rec.score, 0)}</span>

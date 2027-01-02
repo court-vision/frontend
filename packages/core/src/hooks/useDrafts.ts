@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useAuth } from "@cv/core/platform/auth";
 import { toast } from "@cv/core/platform/toast";
 
@@ -17,6 +18,7 @@ import {
   syncDraftInit,
   updateDraftSession,
 } from "@cv/core/lib/generated/calls";
+import { rosterEntryOf } from "@cv/core/lib/draft-roster";
 import { useDraftRoomStore } from "@cv/core/stores/useDraftRoomStore";
 import type {
   DraftBoardResult,
@@ -28,7 +30,6 @@ import type {
   MockUntil,
   DraftPick,
   DraftPickCreate,
-  DraftRosterEntry,
   DraftSession,
   DraftSessionCreate,
   DraftSessionUpdate,
@@ -115,22 +116,51 @@ export function useDraftBoardQuery(sessionId: number | null) {
   });
 }
 
+type GetToken = ReturnType<typeof useAuth>["getToken"];
+
+const recapQuery = (getToken: GetToken, sessionId: number) =>
+  queryOptions<DraftRecapResult>({
+    queryKey: draftKeys.recap(sessionId),
+    queryFn: async ({ signal }) => {
+      const recap = await getDraftRecap.whole({ getToken, signal, path: { session_id: sessionId } });
+      return { picks: recap.data, seats: recap.seats, standings: recap.standings, meta: recap.meta, message: recap.message };
+    },
+    staleTime: 1000 * 60 * 5,
+  });
+
 /**
  * The finished draft read back. Every write path invalidates it, so it can sit
  * for a while between reads: the page is a report, not a live board.
  */
 export function useDraftRecapQuery(sessionId: number | null) {
   const { getToken, isSignedIn } = useAuth();
+  return useQuery({ ...recapQuery(getToken, sessionId!), enabled: !!sessionId && isSignedIn === true });
+}
 
-  return useQuery<DraftRecapResult>({
-    queryKey: draftKeys.recap(sessionId!),
-    queryFn: async ({ signal }) => {
-      const recap = await getDraftRecap.whole({ getToken, signal, path: { session_id: sessionId! } });
-      return { picks: recap.data, seats: recap.seats, standings: recap.standings, meta: recap.meta, message: recap.message };
-    },
-    enabled: !!sessionId && isSignedIn === true,
-    staleTime: 1000 * 60 * 5,
-  });
+/** Reads the recap of a draft that is over, and nothing of one that isn't (why: `useReadRecap`). */
+function readIfOver(queryClient: QueryClient, getToken: GetToken, session: DraftSession | undefined): void {
+  if (session?.status === "completed") void queryClient.prefetchQuery(recapQuery(getToken, session.id));
+}
+
+/**
+ * The room was saved, so its recap is out of date, and so is one still on its way, which the next to ask would be
+ * handed. Called by the save and not by the screen: whoever presses "Sim to end" may leave before the picks are in.
+ */
+export function renewRecap(queryClient: QueryClient, getToken: GetToken, session: DraftSession): void {
+  const recap = { queryKey: draftKeys.recap(session.id) };
+  void queryClient.cancelQueries(recap);
+  void queryClient.invalidateQueries(recap);
+  readIfOver(queryClient, getToken, session);
+}
+
+/**
+ * Reads a room's recap as its draft ends, before anybody opens it. In a sport whose projections are only ever
+ * today's, the server keeps the first recap it gives: read a week later, a draft would be graded on that week's numbers.
+ */
+export function useReadRecap(): (sessionId: number) => void {
+  const { getToken } = useAuth();
+  const queryClient = useQueryClient();
+  return useCallback((sessionId) => void queryClient.prefetchQuery(recapQuery(getToken, sessionId)), [getToken, queryClient]);
 }
 
 /**
@@ -151,7 +181,7 @@ export function useDraftImportMutation() {
     onSuccess: (result, sessionId) => {
       queryClient.setQueryData(draftKeys.detail(sessionId), result.session);
       queryClient.invalidateQueries({ queryKey: draftKeys.board(sessionId) });
-      queryClient.invalidateQueries({ queryKey: draftKeys.recap(sessionId) });
+      renewRecap(queryClient, getToken, result.session);
       queryClient.invalidateQueries({ queryKey: draftKeys.lists() });
     },
     onError: (error) => {
@@ -196,7 +226,7 @@ export function useUpdateDraftSessionMutation(sessionId: number) {
       // my_slot and rounds change what the board recommends, and whose seat
       // the recap calls mine.
       queryClient.invalidateQueries({ queryKey: draftKeys.board(sessionId) });
-      queryClient.invalidateQueries({ queryKey: draftKeys.recap(sessionId) });
+      renewRecap(queryClient, getToken, session);
     },
     onError: (error) => {
       console.error("Update draft session error:", error);
@@ -224,22 +254,6 @@ export function useDeleteDraftSessionMutation(opts: { silent?: boolean } = {}) {
       console.error("Delete draft session error:", error);
     },
   });
-}
-
-/** The roster entry a board row becomes once drafted by the caller. */
-function rosterEntryOf(row: DraftBoardRow): DraftRosterEntry {
-  return {
-    player_id: row.player_id,
-    name: row.name,
-    team: row.team,
-    primary_position: row.primary_position,
-    positions: row.positions,
-    value: row.value,
-    value_source: row.value_source,
-    injury_status: row.injury_status,
-    projected_gp: row.projected_gp,
-    categories: row.categories,
-  };
 }
 
 /** What `onMutate` snapshots so `onError` can put the cache back exactly. */
@@ -355,9 +369,12 @@ export function useDraftPickMutation(sessionId: number, opts: { silent?: boolean
     // reconciled with the server.
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: draftKeys.board(sessionId) });
-      queryClient.invalidateQueries({ queryKey: draftKeys.detail(sessionId) });
       queryClient.invalidateQueries({ queryKey: draftKeys.recap(sessionId) });
       queryClient.invalidateQueries({ queryKey: draftKeys.lists() });
+      // The answer doesn't say whether that was the last pick, so the room is read for it even when its screen is gone
+      void queryClient
+        .invalidateQueries({ queryKey: draftKeys.detail(sessionId), refetchType: "all" })
+        .then(() => readIfOver(queryClient, getToken, queryClient.getQueryData<DraftSession>(draftKeys.detail(sessionId))));
     },
   });
 }
@@ -381,7 +398,7 @@ export function useDraftInitSyncMutation(sessionId: number) {
     onSuccess: (result) => {
       queryClient.setQueryData(draftKeys.detail(sessionId), result.session);
       queryClient.invalidateQueries({ queryKey: draftKeys.board(sessionId) });
-      queryClient.invalidateQueries({ queryKey: draftKeys.recap(sessionId) });
+      renewRecap(queryClient, getToken, result.session);
       queryClient.invalidateQueries({ queryKey: draftKeys.lists() });
     },
     onError: (error) => {
@@ -415,7 +432,7 @@ export function useMockAdvanceMutation(sessionId: number) {
     onSuccess: (result) => {
       queryClient.setQueryData(draftKeys.detail(sessionId), result.session);
       queryClient.invalidateQueries({ queryKey: draftKeys.board(sessionId) });
-      queryClient.invalidateQueries({ queryKey: draftKeys.recap(sessionId) });
+      renewRecap(queryClient, getToken, result.session);
       queryClient.invalidateQueries({ queryKey: draftKeys.lists() });
     },
     onError: (error) => {
@@ -428,8 +445,10 @@ export function useMockAdvanceMutation(sessionId: number) {
 }
 
 /** What an undo changes: read again, never `removeQueries`, since the board row has to come *back*. Done once the room is read. */
-function readAfterUndo(queryClient: QueryClient, sessionId: number): Promise<void> {
+export function readAfterUndo(queryClient: QueryClient, sessionId: number): Promise<void> {
   void queryClient.invalidateQueries({ queryKey: draftKeys.board(sessionId) });
+  // A recap still on its way has graded the pick that is out now, and the next to ask would be handed it
+  void queryClient.cancelQueries({ queryKey: draftKeys.recap(sessionId) });
   void queryClient.invalidateQueries({ queryKey: draftKeys.recap(sessionId) });
   void queryClient.invalidateQueries({ queryKey: draftKeys.lists() });
   return queryClient.invalidateQueries({ queryKey: draftKeys.detail(sessionId) });

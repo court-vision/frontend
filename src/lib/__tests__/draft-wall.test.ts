@@ -99,7 +99,7 @@ describe("the board's rows", () => {
     const centers = boardItems(board.rows, session, { ...ask, position: "C" });
     expect(centers.every((i) => i.kind === "row" && i.row.primary_position === "C")).toBe(true);
     expect(centers.filter((i) => i.kind === "row" && i.top)).toHaveLength(1);
-    expect(positionsOf(board.rows, board.meta)).toEqual(["PG", "SG", "SF", "PF", "C"]);
+    expect(positionsOf(board.rows)).toEqual(["PG", "SG", "SF", "PF", "C"]);
   });
   it("leaves out whoever went since it was read, and your keepers", () => {
     const [a, b] = board.rows;

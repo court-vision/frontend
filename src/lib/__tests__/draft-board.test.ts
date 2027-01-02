@@ -49,6 +49,7 @@ function row(overrides: Partial<DraftBoardRow> & { player_id: number }): DraftBo
     season_fpts_avg: null,
     projected_gp: null,
     season_games: 65,
+    season_value: null,
     playoff_games: null,
     playoff_light_games: null,
     playoff_games_by_week: null,

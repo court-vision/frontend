@@ -9,6 +9,7 @@ import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink } from "@/components/desk/PlayerLink";
 import { AI_DESK } from "@cv/core/desks/desk/routes";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
+import { SportProvider, useSport } from "@cv/core/desks/desk/useSport";
 import dk from "@/components/desk/desk.module.css";
 import {
   asOfLabel,
@@ -26,6 +27,7 @@ import {
   rankTone,
   recapCaveats,
   resolvePick,
+  signedGain,
   sortPicks,
   sortSeats,
   sortStandings,
@@ -36,7 +38,7 @@ import { useDimeDraftQuery } from "@cv/core/hooks/useDimeDraft";
 import { usePhone } from "@/hooks/usePhone";
 import { failedLine, noteLabel, notePreview } from "@cv/core/lib/draft-dime";
 import type { DimeDraftNote, DraftRecapResult, PickSortKey, RecapPick, RecapSeat, SortDirection } from "@cv/core/types/draft";
-import { num, roomFacts, roomTitle, shortName, signed } from "@cv/core/desks/draft/format";
+import { num, roomFacts, roomTitle, shortName, signed, signedWorth, worthSay } from "@cv/core/desks/draft/format";
 import { recapExit, type RecapModel } from "@cv/core/desks/draft/model";
 import s from "./draft.module.css";
 
@@ -116,7 +118,9 @@ export function RecapView({ model }: { model: RecapModel }) {
           )}
         </div>
       ) : (
-        <RecapBody recap={model.recap} roomHref={session.kind === "import" ? null : model.hrefs.room} dimeRoom={model.demo ? null : session.id} />
+        <SportProvider sport={session.sport}>
+          <RecapBody recap={model.recap} roomHref={session.kind === "import" ? null : model.hrefs.room} dimeRoom={model.demo ? null : session.id} />
+        </SportProvider>
       )}
       <DeskStatus keys={[["R", exit.label], ["T", "theme"]]}>
         {model.recap ? <span>{asOfLabel(model.recap.meta)}</span> : null}
@@ -126,6 +130,7 @@ export function RecapView({ model }: { model: RecapModel }) {
 }
 
 function RecapBody({ recap, roomHref, dimeRoom }: { recap: DraftRecapResult; roomHref: string | null; dimeRoom: number | null }) {
+  const sport = useSport();
   const meta = recap.meta;
   const gradedBy = meta?.graded_by ?? null;
   const seats = useMemo(() => sortSeats(recap.seats), [recap.seats]);
@@ -157,7 +162,7 @@ function RecapBody({ recap, roomHref, dimeRoom }: { recap: DraftRecapResult; roo
             </div>
             <div className={s.tick} title={label.title}>
               <span className={dk.label}>{label.short}</span>
-              <span className={s.tickValue}>{formatGradedTotal(gradedTotal(me, gradedBy), gradedBy)}</span>
+              <span className={s.tickValue}>{formatGradedTotal(gradedTotal(me, gradedBy), gradedBy, sport)}</span>
             </div>
             {best ? <PickTick label="Best pick" pick={best} gradedBy={gradedBy} /> : null}
             {worst && worst.overall_pick !== best?.overall_pick ? <PickTick label="Reach" pick={worst} gradedBy={gradedBy} /> : null}
@@ -279,6 +284,7 @@ function DimeNoteRow({ note }: { note: DimeDraftNote }) {
 }
 
 function PickTick({ label, pick, gradedBy }: { label: string; pick: RecapPick; gradedBy: Parameters<typeof gradedPickValue>[1] }) {
+  const sport = useSport();
   const v = gradedPickValue(pick, gradedBy);
   return (
     <div className={s.tick}>
@@ -289,7 +295,7 @@ function PickTick({ label, pick, gradedBy }: { label: string; pick: RecapPick; g
           {shortName(pick.player_name ?? "—")}
         </PlayerLink>
         <span className={s.tickSub}>
-          #{pick.overall_pick} · <span style={{ color: v == null ? undefined : v >= 0 ? "var(--up)" : "var(--down)" }}>{signed(v)}</span>
+          #{pick.overall_pick} · <span style={{ color: v == null ? undefined : v >= 0 ? "var(--up)" : "var(--down)" }}>{signedGain(v, gradedBy, sport)}</span>
         </span>
       </span>
     </div>
@@ -311,6 +317,7 @@ function SeatRow({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const sport = useSport();
   const best = resolvePick(picks, seat.best_pick);
   return (
     <button type="button" className={s.seatRow} aria-pressed={selected} data-me={seat.is_me} onClick={onSelect} title={selected ? "Show every pick" : "Show only this seat's picks"}>
@@ -325,7 +332,7 @@ function SeatRow({
         </div>
       </span>
       <span className={s.mono} style={{ fontSize: 12.5 }}>
-        {formatGradedTotal(gradedTotal(seat, gradedBy), gradedBy)}
+        {formatGradedTotal(gradedTotal(seat, gradedBy), gradedBy, sport)}
       </span>
     </button>
   );
@@ -336,7 +343,8 @@ function widthOf(c: PickColumn): string {
 }
 
 function PickTable({ recap, seatFilter, onClearFilter }: { recap: DraftRecapResult; seatFilter: number | null; onClearFilter: () => void }) {
-  const columns = useMemo(() => pickColumnsFor(recap.meta), [recap.meta]);
+  const sport = useSport();
+  const columns = useMemo(() => pickColumnsFor(recap.meta, sport), [recap.meta, sport]);
   // A provenance mark only says something when the picks came from more than one place.
   const mixed = useMemo(() => new Set(recap.picks.map((p) => p.source)).size > 1, [recap.picks]);
   const [sort, setSort] = useState<{ key: PickSortKey; dir: SortDirection }>({ key: "overall_pick", dir: "asc" });
@@ -346,7 +354,7 @@ function PickTable({ recap, seatFilter, onClearFilter }: { recap: DraftRecapResu
   }, [recap.picks, seatFilter, sort]);
   const phone = usePhone();
   // A phone: the pick over its round, the player, then two prices to a cell, so every column is there without sliding sideways.
-  const pairs = useMemo(() => pickPairsFor(recap.meta), [recap.meta]);
+  const pairs = useMemo(() => pickPairsFor(recap.meta, sport), [recap.meta, sport]);
   const number = columns.filter((c) => c.key === "overall_pick" || c.key === "round");
   const player = columns.filter((c) => c.key === "player_name");
   const template = phone ? `36px minmax(0, 1fr) repeat(${pairs.length - 1}, 40px) 48px` : columns.map(widthOf).join(" ");
@@ -411,6 +419,7 @@ function PickTable({ recap, seatFilter, onClearFilter }: { recap: DraftRecapResu
 }
 
 function PickCell({ column, pick, graded, marks, phone }: { column: PickColumn; pick: RecapPick; graded: number | null; marks: boolean; phone: boolean }) {
+  const sport = useSport();
   const td = (content: React.ReactNode, color?: string, title?: string) => (
     <span className={s.td} data-align={column.align} style={color ? { color } : undefined} title={title}>
       {content}
@@ -459,7 +468,7 @@ function PickCell({ column, pick, graded, marks, phone }: { column: PickColumn; 
     case "team":
       return td(pick.team ?? "—");
     case "value":
-      return td(num(pick.value), "var(--text)");
+      return td(worthSay(pick.value, sport), "var(--text)");
     case "cv_rank":
       return td(pick.cv_rank ?? "—");
     case "market_rank":
@@ -477,7 +486,7 @@ function PickCell({ column, pick, graded, marks, phone }: { column: PickColumn; 
     case "surplus_market":
       return td(signed(pick.surplus_market, 0), tone(pick.surplus_market));
     case "value_over_slot":
-      return td(signed(pick.value_over_slot), tone(pick.value_over_slot));
+      return td(signedWorth(pick.value_over_slot, sport), tone(pick.value_over_slot));
     case "market_value_over_slot":
       return td(signed(pick.market_value_over_slot), tone(pick.market_value_over_slot), graded != null ? "What this pick was graded on" : undefined);
     case "market_value_over_bid":
@@ -489,6 +498,7 @@ function PickCell({ column, pick, graded, marks, phone }: { column: PickColumn; 
 
 function Standings({ recap, mode }: { recap: DraftRecapResult; mode: "categories" | "points" }) {
   const phone = usePhone();
+  const { draft } = useSport();
   const standings = sortStandings(recap.standings, mode);
   const seats = recap.seats.length;
   const mySlot = recap.seats.find((x) => x.is_me)?.slot ?? null;
@@ -498,7 +508,7 @@ function Standings({ recap, mode }: { recap: DraftRecapResult; mode: "categories
       <section>
         <div className={s.panelHead} style={{ borderTop: "1px solid var(--line)" }}>
           <span className={dk.label}>Projected season</span>
-          <span className={dk.sub}>Σ value × projected games, each roster as drafted</span>
+          <span className={dk.sub}>{draft.bySeason ? "Σ each player's season" : "Σ value × projected games"}, each roster as drafted</span>
         </div>
         <div className={s.bars}>
           {standings.map((x) => (

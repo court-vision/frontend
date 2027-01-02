@@ -22,6 +22,12 @@ export function openSports(also: string | undefined): Sport[] {
 
 export const OPEN_SPORTS: readonly Sport[] = openSports(process.env.NEXT_PUBLIC_OPEN_SPORTS);
 
+/** Those a draft room can be opened for. */
+export const DRAFT_SPORTS: readonly Sport[] = OPEN_SPORTS.filter((sport) => sport.does.draft);
+
+/** What a new room with no league behind it starts on: the sport of the team somebody is on, where it has draft rooms. */
+export const draftSportOf = (team: { sport: SportKey } | undefined): SportKey => (DRAFT_SPORTS.find((sport) => sport.key === team?.sport) ?? SPORTS.nba).key;
+
 /** Whether users see the sport a league is of. One this build has never heard of is not open. */
 export const isOpen = (key: string | null | undefined): boolean => !key || OPEN_SPORTS.some((sport) => sport.key === key);
 

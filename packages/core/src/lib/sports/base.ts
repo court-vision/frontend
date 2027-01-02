@@ -100,12 +100,33 @@ export interface PlayerKind {
   did: (line: StatLine) => boolean;
   /** `BoxScore.short` of what his kind does: a pitcher's innings, whatever he hit. */
   short: (line: StatLine) => string;
+  /** Whether a stat is of what his kind does: an ERA is a pitcher's. */
+  has: (stat: string) => boolean;
 }
 
 /** A stat with a name or a way of writing its number of its own: 20 outs are "6.2" innings. */
 export interface Figure {
   label?: string;
   text: (n: number) => string;
+}
+
+/** How the sport's drafts are shown, where sports differ in it. */
+export interface DraftLook {
+  /** The positions a board can be cut to, in the order a lineup has them. */
+  positions: readonly string[];
+  /** A player counts at every one of them he may play, as ESPN seats him, rather than at the one he is listed at. */
+  everyPosition: boolean;
+  /**
+   * What a player is worth is told by his season rather than by a game of his: a pitcher's start is worth five of a
+   * hitter's games, and he has a fifth of them. The server sends both (`season_value`).
+   */
+  bySeason: boolean;
+  /** Rounds in a draft that no league is behind. */
+  rounds: number;
+  /** A room that is scored by categories, in a line about it: "9-cat". */
+  categories: string;
+  /** Days so few teams play that whoever does can nearly always start: "light nights". None where that says little. */
+  lightDays: string | null;
 }
 
 /** What the app does for the sport yet. A desk that doesn't do it says so instead of guessing. */
@@ -152,6 +173,7 @@ export interface Look {
   logo: (team: string, ground: Ground) => string | null;
   /** Whose data the numbers are, where its licence asks for that to be said beside them. */
   credit: { name: string; href: string; licence: string; licenceHref: string } | null;
+  draft: DraftLook;
   /** A season is named by two years ("2026–27") and ESPN numbers it by the second, rather than by one ("2026"). */
   twoYearSeason: boolean;
   does: Coverage;

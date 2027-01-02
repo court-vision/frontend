@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useAuth } from "@cv/core/platform/auth";
 import { toast } from "@cv/core/platform/toast";
 import { userMessage } from "@cv/core/lib/api-error";
@@ -27,13 +27,14 @@ import {
   useDraftSessionQuery,
   useDraftSessionsQuery,
   useMockAdvanceMutation,
+  useReadRecap,
   useUndoDraftPickMutation,
   useUpdateDraftSessionMutation,
 } from "@cv/core/hooks/useDrafts";
 import { useSelectedTeam } from "@cv/core/hooks/useSelectedTeam";
 import { useDraftRoomStore } from "@cv/core/stores/useDraftRoomStore";
 import { updateDraftSession } from "@cv/core/lib/generated/calls";
-import { notYet, sportOf } from "@cv/core/lib/sports";
+import { isOpen, leagueTag, notYet, sportOf } from "@cv/core/lib/sports";
 import { useQueryClient } from "@tanstack/react-query";
 import { draftKeys } from "@cv/core/hooks/useDrafts";
 import type { DraftSession, DraftSessionUpdate } from "@cv/core/types/draft";
@@ -72,6 +73,17 @@ export function useRoom(sessionId: number): RoomModel {
     status = "error";
     message = userMessage(session.error, "This draft room could not be loaded.");
   }
+
+  // The draft ended while the room was open, whoever made the last pick (Dime's seat is drafted by the server): a room
+  // that was over when it was opened has had its recap read. Who leaves early: the saves ask for it too (`renewRecap`)
+  const readRecap = useReadRecap();
+  const was = useRef<{ id: number; status: string } | null>(null);
+  const stands = s?.status;
+  useEffect(() => {
+    if (!stands) return;
+    if (stands === "completed" && was.current?.id === sessionId && was.current.status === "active") readRecap(sessionId);
+    was.current = { id: sessionId, status: stands };
+  }, [sessionId, stands, readRecap]);
 
   const refetchSession = session.refetch;
   const refetchBoard = board.refetch;
@@ -138,7 +150,8 @@ function teamChoices(teams: ReturnType<typeof useSelectedTeam>["teams"]): Pick<L
     return {
       id: t.team_id,
       name: t.league_info?.team_name ?? `Team ${t.team_id}`,
-      tag: `${provider.toUpperCase()} · ${format}`,
+      tag: [leagueTag(t.league_info?.sport), provider.toUpperCase(), format].filter(Boolean).join(" · "),
+      sport: sportOf(t.league_info?.sport).key,
       espn: provider === "espn",
     };
   });
@@ -156,6 +169,7 @@ export function useLobby(selectedId: number | null, select: (id: number | null) 
   const deleteSession = useDeleteDraftSessionMutation();
   const deleteSilently = useDeleteDraftSessionMutation({ silent: true });
   const importDraft = useDraftImportMutation();
+  const readRecap = useReadRecap();
 
   let status: LobbyModel["status"] = "ready";
   let message: string | null = null;
@@ -178,7 +192,7 @@ export function useLobby(selectedId: number | null, select: (id: number | null) 
     [getToken, queryClient]
   );
 
-  const rooms = list.data ?? [];
+  const rooms = useMemo(() => (list.data ?? []).filter((r) => isOpen(r.sport)), [list.data]);
   return {
     demo: false,
     status,
@@ -203,6 +217,7 @@ export function useLobby(selectedId: number | null, select: (id: number | null) 
     finish: async (id) => {
       try {
         await update(id, { status: "completed" });
+        readRecap(id);
         toast.success("Draft finished");
       } catch (err) {
         toast.error(userMessage(err, "The draft could not be finished"));

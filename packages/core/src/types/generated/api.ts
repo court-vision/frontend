@@ -2391,6 +2391,12 @@ export interface DraftBoardRow {
    */
   season_gp: number | null;
   /**
+   * What he is worth over his season, in a sport where a game isn't worth the same to everybody (a
+   * starter's 28 games are not a hitter's 140): `value` over `season_games`, each of a two-way
+   * player's kinds over its own games. Null in basketball.
+   */
+  season_value: number | null;
+  /**
    * Current team's abbreviation. In basketball (nba.player_profiles) falling back to last season's
    * stats team; None when neither knows him (a rookie before his profile syncs)
    */
@@ -2804,6 +2810,10 @@ export interface DraftRosterEntry {
   primary_position: string | null;
   /** As on his board row: projected games this season */
   projected_gp: number | null;
+  /** As on his board row: the games `season_value` is over. Null in basketball */
+  season_games: number | null;
+  /** As on his board row. Null in basketball */
+  season_value: number | null;
   team: string | null;
   value: number | null;
   value_source: "projection" | "baseline" | "season" | "live" | "market";
