@@ -294,6 +294,14 @@ appId: dev.jlkendrick.vision
     timeout: 30000
 # The season, over the weeks: what each of yours adds a week, the average team pulled in beside it, and then the standings
 - tapOn: "Week"
+# Week is still at the end of its page
+- swipe:
+    start: 50%, 25%
+    end: 50%, 75%
+- swipe:
+    start: 50%, 25%
+    end: 50%, 75%
+- waitForAnimationToEnd
 - tapOn: "Week 4, .*"
 - extendedWaitUntil:
     visible: "Rest of season.*"
