@@ -73,7 +73,8 @@ export function Course({ of, game, seam }: { of: Went; game: GameRow; seam: Seam
     failOffsetY: [-12, 12],
     onUpdate: (e) => {
       let near = 0;
-      for (let i = 1; i < places.length; i++) if (Math.abs(places[i]! - e.x) < Math.abs(places[near]! - e.x)) near = i;
+      // Two scores can stand at one place, as free throws do: the later one is what the score came to
+      for (let i = 1; i < places.length; i++) if (Math.abs(places[i]! - e.x) <= Math.abs(places[near]! - e.x)) near = i;
       if (near === finger.value) return;
       finger.value = near;
       scheduleOnRN(setHeld, near);
