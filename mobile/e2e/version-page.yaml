@@ -1,0 +1,21 @@
+# From the first screen, where the app is after each start, to the page Version
+appId: dev.jlkendrick.vision
+---
+- extendedWaitUntil:
+    visible: "Look around with sample teams"
+    timeout: 90000
+- tapOn: "Look around with sample teams"
+- extendedWaitUntil:
+    visible: "These are sample teams."
+    timeout: 60000
+- tapOn: "Account and appearance"
+- extendedWaitUntil:
+    visible: "Paint Beasts, Lineup: .*"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Version, .*"
+    direction: DOWN
+- tapOn: "Version, .*"
+- extendedWaitUntil:
+    visible: "One that changes a library"
+    timeout: 30000

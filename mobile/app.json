@@ -44,6 +44,20 @@
           }
         }
       ]
-    ]
+    ],
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/6393f8ff-34fd-4b44-aded-038b200a0b28",
+      "requestHeaders": {
+        "expo-channel-name": "main"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "6393f8ff-34fd-4b44-aded-038b200a0b28"
+      }
+    }
   }
 }

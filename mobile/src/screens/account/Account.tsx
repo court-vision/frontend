@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Image, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { router, type Href } from "expo-router";
-import Constants from "expo-constants";
 import { useQueryClient } from "@tanstack/react-query";
 import { ACCOUNT, deskHref } from "@cv/core/desks/desk/routes";
 import { useTable, type AccountSource } from "@cv/core/desks/account/useTable";
@@ -20,10 +19,11 @@ import { LevelTray } from "./LevelTray";
 import { Table, type Cell } from "./Table";
 import { toAdd, toEspn } from "./add/go";
 import { Foot } from "./parts";
+import { versionLine } from "./Version";
 
 const mark = require("../../../assets/mark.png") as number;
 
-const page = (name: "early" | "dime" | "appearance" | "devices") => () => router.push(`${ACCOUNT.href}/${name}` as Href);
+const page = (name: "early" | "dime" | "appearance" | "devices" | "version") => () => router.push(`${ACCOUNT.href}/${name}` as Href);
 
 /** What runs by itself on each team and how you hear of it, in one table, and the account under it. */
 export function AccountScreen({ source }: { source: AccountSource }) {
@@ -73,10 +73,10 @@ export function AccountScreen({ source }: { source: AccountSource }) {
           {features ? <Foot title="Dime" value={featuresLine(features)} site={false} onPress={page("dime")} /> : null}
           <Foot title="Appearance" value={MODES.find(([m]) => m === mode)![1]} site={false} onPress={page("appearance")} />
           <Foot title="Signed-in devices" value={devices == null ? null : String(devices)} site={false} onPress={page("devices")} />
+          <Foot title="Version" value={versionLine} site={false} onPress={page("version")} />
           {demo ? null : <Foot title={source.me.data?.email ?? "Your account"} site onPress={() => onSite(focusToSearch({ kind: "account" }))} />}
           {demo ? null : <SignOut />}
         </View>
-        <T size={12} ink="text3" style={{ textAlign: "center", paddingTop: 20 }}>Court Vision {Constants.expoConfig?.version}</T>
       </ScrollView>
       <LevelTray key={dime ? "dime" : "plain"} table={table} cell={cell} open={open} onClose={() => setOpen(false)} email={source.me.data?.email ?? null} mayMove={mayMove} />
     </View>

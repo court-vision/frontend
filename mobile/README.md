@@ -37,8 +37,9 @@ npx expo run:ios                              # on a Mac with Xcode, and a certi
 ```
 
 `.github/workflows/ios.yml` goes through it on a simulated iPhone (`e2e/`), against a stand-in server with the website's sample
-teams (and, from the real API, its sample week and what is known of the NBA's players and teams). Its pictures are kept with the
-run, a set for each half of the test.
+teams (and, from the real API, its sample week and what is known of the NBA's players and teams). The server stands in for Expo
+too: the app takes a newer version, opens a pull request's and goes back. The pictures are kept with the run, a set for each half
+of the test.
 
 ## What is compiled
 
@@ -49,6 +50,29 @@ made, in under a minute.
 `scripts/compiled-hash.sh` says whether they can: one hash of the libraries, `app.json` and the icon. A new library, another
 version of one, or a change to `app.json` gives another hash, and the app is compiled again by itself. What is kept goes after a
 week in which nobody asked for it. To have a TestFlight build compiled all the same, tick "Compile the app" as you start it.
+
+## Versions
+
+An app on a phone takes new JavaScript without a new build, by way of [Expo](https://expo.dev) (`src/version.ts`): it looks as it is
+opened and as it comes back to the front, says when a newer version is there, and starts it at a touch or the next time it is
+opened. So most changes need no TestFlight build, which takes longer and has to be installed.
+
+- **What is merged** goes out when `.github/workflows/app-version.yml` is run by hand on `main`. Like builds, not after every merge.
+- **A pull request's** is made at every push, and can be opened from Account, Version, and left again there. It is the real app, on
+  the real API, with the account that is signed in.
+
+Only a phone whose build was compiled from the same things takes a version (`scripts/compiled-hash.sh`). The workflow stops when the
+last TestFlight build wouldn't, and then a new build is the way. A pull request with such a change is on the list, and the app says
+that it can't open it. A version that closes the app the first time it opens is given up: the next start is the one before it, or
+the one that came with the build. One that opened well before and closes the app now is not: send a good one, which the app looks
+for as it closes, or install the app again. Apple wants new features in a build of their own once the app is in its store
+([2.5.2](https://developer.apple.com/app-store/review/guidelines/#software-requirements)): the page Version, which opens pull
+requests, has to go from that one.
+
+`app-version.yml` makes a version and has no secret, because it runs a pull request's own code. `app-version-send.yml` sends it, as
+that file is on `main`, and never for a fork. It runs nothing of what was made: `scripts/clean-version.mjs` takes only the data
+out. It needs, once: the project at Expo, whose id is in `app.json`, and a token of that account with the role Developer, as the
+secret `EXPO_TOKEN` in the environment `testflight` (below).
 
 ## The link
 

@@ -1,0 +1,40 @@
+# What comes over the air: a newer version of what is merged, a pull request's, why one can't be opened, the way back, and the
+# word that a new one is here. By the stand-in for Expo (versions.ts), which the app tells its version whenever it looks for one
+appId: dev.jlkendrick.vision
+---
+- evalScript: ${http.get('http://localhost:4123/expo/none')}
+- launchApp:
+    clearState: true
+- runFlow: version-page.yaml
+- takeScreenshot: 6-version-as-it-came
+- evalScript: ${http.get('http://localhost:4123/expo/send?channel=main&name=first')}
+- evalScript: ${http.get('http://localhost:4123/expo/send?channel=pr-9&name=pretend')}
+- tapOn: "Look for a newer one"
+- runFlow: version-page.yaml
+- runFlow: newest.yaml
+- assertTrue: ${http.get('http://localhost:4123/expo/on').body == 'first'}
+- tapOn: "One that changes a library"
+- extendedWaitUntil:
+    visible: "That version can't be opened.*"
+    timeout: 30000
+- takeScreenshot: 6-version-not-this-one
+- tapOn: "A pretend pull request"
+- runFlow: version-page.yaml
+- runFlow: newest.yaml
+- assertTrue: ${http.get('http://localhost:4123/expo/on').body == 'pretend'}
+- takeScreenshot: 6-version-pull-request
+- tapOn: "What is merged"
+- runFlow: version-page.yaml
+- runFlow: newest.yaml
+- assertTrue: ${http.get('http://localhost:4123/expo/on').body == 'first'}
+# The app looks by itself as it starts. What is then said is there for a few seconds, and a touch on it opens the new one
+- evalScript: ${http.get('http://localhost:4123/expo/send?channel=main&name=second')}
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "A new version of the app is here.*"
+    timeout: 60000
+- tapOn: "A new version of the app is here.*"
+- runFlow: version-page.yaml
+- runFlow: newest.yaml
+- assertTrue: ${http.get('http://localhost:4123/expo/on').body == 'second'}

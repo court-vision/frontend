@@ -1,0 +1,64 @@
+name: App version
+
+# The JavaScript of the iPhone app, as a version that the app on a phone opens without a new build (mobile/README.md, "Versions").
+# A pull request's can be opened from the app's Account, before it is merged. Started by hand on main, it is what is merged, and
+# every phone gets it. This workflow only makes it and has no secret, because it runs the pull request's own code: what is made
+# here is sent by app-version-send.yml, which runs as it is on main.
+on:
+  pull_request:
+    paths:
+      - "mobile/**"
+      - "packages/core/**"
+      - "bun.lock"
+      - ".github/workflows/app-version.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: app-version-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.14"
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      # A phone takes only what fits the libraries of its build, and says nothing of the rest
+      - name: Does the last TestFlight build take it?
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BUILT=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/testflight.yml/runs?status=success&branch=main&per_page=1" --jq '.workflow_runs[0].head_sha')
+          git fetch --quiet --depth 1 origin "$BUILT"
+          git worktree add --quiet --detach "$RUNNER_TEMP/built" "$BUILT"
+          (cd "$RUNNER_TEMP/built" && bun install --frozen-lockfile > /dev/null)
+          cp mobile/scripts/compiled-hash.sh "$RUNNER_TEMP/built/mobile/scripts/"
+          THIS=$(mobile/scripts/compiled-hash.sh)
+          THAT=$("$RUNNER_TEMP/built/mobile/scripts/compiled-hash.sh")
+          [ "$THIS" = "$THAT" ] || { echo "::error::A library or app.json has changed since the last TestFlight build (of ${BUILT:0:7}), so no phone would take this. Run the TestFlight workflow instead."; exit 1; }
+
+      - name: Make it
+        run: mobile/scripts/make-version.sh "$RUNNER_TEMP/version"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: version
+          path: ${{ runner.temp }}/version
+          retention-days: 3
