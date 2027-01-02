@@ -4891,7 +4891,7 @@ button.marketRow:hover {
   position: relative;
 }
 
-.marketItem:has(> .marketStats) .marketWho {
+.marketItem:where(:has(> .marketStats)) .marketWho {
   padding-right: 26px;
 }
 
