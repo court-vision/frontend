@@ -35,12 +35,12 @@ const player = (games: Array<DayGame | null>, avg = 30): SourcePlayer => ({
 describe("weekSummary", () => {
   test("counts finals and a live game as played, games to tip as left", () => {
     const p = player([game({ status: "final", fpts: 40 }), null, game({ status: "live", fpts: 12.5, remaining: 0.5 }), game(), game()]);
-    expect(weekSummary(p, days, 2)).toEqual({ played: 2, scored: 52.5, left: 2, projected: 60 });
+    expect(weekSummary(p, days, 2)).toEqual({ played: 2, scored: 52.5, left: 2, projected: 60, adjusted: false });
   });
 
   test("a game ruled out counts neither way", () => {
     const p = player([null, null, game({ out: true }), game(), null]);
-    expect(weekSummary(p, days, 2)).toEqual({ played: 0, scored: 0, left: 1, projected: 30 });
+    expect(weekSummary(p, days, 2)).toEqual({ played: 0, scored: 0, left: 1, projected: 30, adjusted: false });
   });
 
   test("a scheduled game before today (no box score came) is not left", () => {
@@ -50,12 +50,20 @@ describe("weekSummary", () => {
 
   test("a final with no points on record (a DNP) is not played", () => {
     const p = player([game({ status: "final", fpts: null }), game({ status: "final", fpts: 22 }), game(), null, null]);
-    expect(weekSummary(p, days, 2)).toEqual({ played: 1, scored: 22, left: 1, projected: 30 });
+    expect(weekSummary(p, days, 2)).toEqual({ played: 1, scored: 22, left: 1, projected: 30, adjusted: false });
   });
 
   test("outside the period every scheduled game is left", () => {
     const p = player([game(), null, game(), null, game()], 20);
-    expect(weekSummary(p, days, null)).toEqual({ played: 0, scored: 0, left: 3, projected: 60 });
+    expect(weekSummary(p, days, null)).toEqual({ played: 0, scored: 0, left: 3, projected: 60, adjusted: false });
+  });
+
+  test("a game left counts at his chance to play it", () => {
+    const doubtful = game({ ifPlays: 40, chance: 0.1 });
+    expect(weekSummary(player([null, null, doubtful, null, game({ ifPlays: 40, chance: 1 })]), days, 2)).toMatchObject({ projected: 44, adjusted: true });
+    // the day's own price goes first, as in his row
+    expect(weekSummary({ ...player([null, null, doubtful, null, null]), dayAvg: [null, null, 3.8, null, null] }, days, 2)).toMatchObject({ projected: 3.8, adjusted: true });
+    expect(weekSummary(player([null, null, doubtful, game(), null]), days, 2)).toMatchObject({ projected: 34, adjusted: false });
   });
 });
 
