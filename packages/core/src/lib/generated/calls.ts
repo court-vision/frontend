@@ -270,15 +270,16 @@ export const listDraftSessions = /* @__PURE__ */ caller("GET /v1/internal/drafts
 /**
  * Creates a draft room. With a `team_id`, everything the provider already told us is prefilled from
  * that team's synced league: draft type, pick order, rounds (the league's draftable roster spots,
- * starters plus bench) and the keeper allowance. Omit `team_id` for generic settings: a snake of 13
- * rounds. A `live` room without a `team_id` is `league_pending`: for a league joined minutes before
- * its draft. It opens on the generic settings and, when the Draft Tap connects, links to that ESPN
- * draft, syncs the league and adds your team there (`sync/init`). `kind` says where the picks come
- * from. `live` follows the team's own ESPN draft and is linked to it at once — one active live room
- * per league, so a second is refused with the first's id. `mock` follows an ESPN mock lobby and links
- * to the first one it reconciles with. `manual` follows nothing. `my_slot` is never prefilled. A room
- * that follows an ESPN draft can go without it: ESPN says which seat is yours when the Draft Tap
- * connects. In any other room only the caller knows.
+ * starters plus bench) and the keeper allowance. Omit `team_id` for generic settings: a snake of the
+ * sport's standard league, 13 rounds in basketball. A `live` room without a `team_id` is
+ * `league_pending`: for a league joined minutes before its draft. It opens on the generic settings
+ * and, when the Draft Tap connects, links to that ESPN draft, syncs the league and adds your team
+ * there (`sync/init`). `kind` says where the picks come from. `live` follows the team's own ESPN draft
+ * and is linked to it at once — one active live room per league, so a second is refused with the
+ * first's id. `mock` follows an ESPN mock lobby and links to the first one it reconciles with.
+ * `manual` follows nothing. `my_slot` is never prefilled. A room that follows an ESPN draft can go
+ * without it: ESPN says which seat is yours when the Draft Tap connects. In any other room only the
+ * caller knows.
  */
 export const createDraftSession = /* @__PURE__ */ caller("POST /v1/internal/drafts");
 
@@ -419,14 +420,14 @@ export const advanceMockDraft = /* @__PURE__ */ caller("POST /v1/internal/drafts
 /**
  * Appends a pick. `overall_pick` defaults to the session's lowest unused number, so the normal path is
  * to post the player alone; passing it explicitly is how a correction lands in a hole an undo left.
- * The player is resolved NBA id → ESPN id → normalized name, and a pick whose player is not in
- * `nba.players` yet is still recorded with the provider identity. A player already in the session
- * cannot be recorded a second time — undo the earlier pick to correct it. `source: keeper` records a
- * keeper at the pick its round costs (the session's `keepers` carry that number as `overall_pick`). A
- * keeper pick leaves the board like any other but never counts as the draft front: whose-turn
- * arithmetic steps over it, so it is checked against the session's designated keepers rather than
- * taken on trust. `source: mock` is rejected here — it claims the autopicker made the pick, which only
- * the server may say.
+ * The player is resolved our id → ESPN id → normalized name, and a pick whose player our tables don't
+ * have yet is still recorded with the provider identity. A player already in the session cannot be
+ * recorded a second time — undo the earlier pick to correct it. `source: keeper` records a keeper at
+ * the pick its round costs (the session's `keepers` carry that number as `overall_pick`). A keeper
+ * pick leaves the board like any other but never counts as the draft front: whose-turn arithmetic
+ * steps over it, so it is checked against the session's designated keepers rather than taken on trust.
+ * `source: mock` is rejected here — it claims the autopicker made the pick, which only the server may
+ * say.
  */
 export const addDraftPick = /* @__PURE__ */ caller("POST /v1/internal/drafts/{session_id}/picks");
 

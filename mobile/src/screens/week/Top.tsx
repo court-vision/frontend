@@ -18,35 +18,48 @@ const HEAD = 44;
 /** The days under it, down to the band. */
 const DAYS = 124;
 
-/** Which week, and its days: a bar for each, to pick one on. */
+/** What a press picks another of: its name, and a chevron where there are others. */
+function Pick({ children, label, hint, strong, onPress }: { children: string; label?: string; hint: string; strong?: boolean; onPress?: () => void }) {
+  return (
+    <Pressable
+      accessible
+      disabled={!onPress}
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={label ?? children}
+      accessibilityHint={onPress ? hint : undefined}
+      hitSlop={10}
+      onPress={onPress}
+      style={({ pressed }) => ({ flexShrink: strong ? 1 : 0, flexDirection: "row", alignItems: "center", gap: 6, opacity: pressed ? 0.6 : 1 })}
+    >
+      <T size={strong ? 16 : 15} face={strong ? "display" : "medium"} ink={strong ? "text" : "text2"} lines={1} grows={1.15} style={{ flexShrink: 1 }}>{children}</T>
+      {onPress ? <Icon name="chevron.down" size={11} ink="text3" /> : null}
+    </Pressable>
+  );
+}
+
+/** Whose week and which, and its days: a bar for each, to pick one on. */
 export function Top({ model, desk, grid, seam, day, onDay }: { model: WeekModel; desk: DeskView | null; grid: WeekGrid | null; seam: Seam; day: number; onDay: (day: number) => void }) {
-  const [open, setOpen] = useState(false);
-  const { weeks } = model;
+  const [open, setOpen] = useState<"teams" | "weeks" | null>(null);
+  const { weeks, team, teams } = model;
   const source = desk?.source ?? null;
   const picked = weeks?.picked ? weeks.choices.find((w) => w.kind === weeks.picked!.kind && w.period === weeks.picked!.period) : null;
   const period = picked?.period ?? source?.period;
   const days = source?.days ?? [];
   const range = days.length ? periodRange(days[0]!.date, days[days.length - 1]!.date) : picked ? periodRange(picked.start, picked.end) : null;
+  const week = period != null ? `Week ${period}` : "This week";
+  const shut = () => setOpen(null);
   return (
     <View style={{ width: seam.width }}>
       {model.demo ? <View style={{ paddingHorizontal: 14, paddingTop: 6 }}><Note say="This is a sample team." door="Sign in" onPress={() => setDemo(false)} /></View> : null}
       <View style={{ height: HEAD, flexDirection: "row", alignItems: "center", paddingLeft: 12, paddingRight: 14, gap: 9 }}>
         <Image source={mark} alt="" accessibilityIgnoresInvertColors style={{ width: 30, height: 30 }} />
-        <Pressable
-          disabled={!weeks}
-          accessibilityRole={weeks ? "button" : undefined}
-          accessibilityLabel={[period != null ? `Week ${period}` : "This week", range].filter(Boolean).join(", ")}
-          accessibilityHint={weeks ? "Pick a week" : undefined}
-          hitSlop={10}
-          onPress={() => { weeks?.want(); setOpen(true); }}
-          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 6, opacity: pressed ? 0.6 : 1 })}
-        >
-          <T size={15} face="medium" ink="text2" lines={1} grows={1.15}>{period != null ? `Week ${period}` : "This week"}</T>
-          {weeks ? <Icon name="chevron.down" size={11} ink="text3" /> : null}
-        </Pressable>
+        {team ? <Pick strong hint="Pick a team" onPress={teams.length > 1 ? () => setOpen("teams") : undefined}>{team.name}</Pick> : null}
+        <View style={{ flex: 1 }} />
+        <Pick label={[week, range].filter(Boolean).join(", ")} hint="Pick a week" onPress={weeks ? () => { weeks.want(); setOpen("weeks"); } : undefined}>{week}</Pick>
       </View>
       {desk && grid ? <DayBars source={desk.source} grid={grid} seam={seam} high={DAYS} day={day} onDay={onDay} /> : null}
-      {weeks ? <WeekSheet weeks={weeks} open={open} onClose={() => setOpen(false)} /> : null}
+      <Choose title="Your teams" open={open === "teams"} onClose={shut} of={teams.map((t) => ({ key: t.id, title: t.name, say: t.tag }))} value={team?.id ?? null} onPick={model.selectTeam} />
+      {weeks ? <WeekSheet weeks={weeks} open={open === "weeks"} onClose={shut} /> : null}
     </View>
   );
 }

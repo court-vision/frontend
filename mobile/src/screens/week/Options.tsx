@@ -253,8 +253,8 @@ function Places({ places, more, onMore, spots, byStats, onPick }: { places: Plac
         );
       })}
       {more > 0 ? (
-        <Pressable accessibilityRole="button" onPress={onMore} style={({ pressed }) => ({ minHeight: 46, paddingHorizontal: 16, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
-          <T size={15} face="medium" ink="text2">Show {more} more</T>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${more} more`} onPress={onMore} style={({ pressed }) => ({ minHeight: 46, paddingHorizontal: 16, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+          <T size={15} face="medium" ink="text2">More</T>
         </Pressable>
       ) : null}
     </View>

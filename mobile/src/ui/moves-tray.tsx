@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Pressable, View, useWindowDimensions } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { Easing, interpolate, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
@@ -173,11 +173,13 @@ function Moves({ stops, made, slide, width }: { stops: readonly TrayStop[]; made
   const n = stops.length;
   const room = width - 2 * SIDE - GAP * (n - 1);
   const shut = n > 1 ? Math.max(0, Math.min(SHUT, (room - OPEN) / (n - 1))) : 0;
-  const highs = useSharedValue<number[]>([]);
+  // How high each card's full face is, by its stop: one that only stands in another place now is not measured again
+  const highs = useSharedValue<Record<string, number>>({});
+  const keys = useMemo(() => stops.map((s) => s.key), [stops]);
   const { held, over } = slide;
   const high = useDerivedValue(() => {
     let open = 0;
-    for (let i = 0; i < n; i++) open += near(i, n, over.value) * Math.max(REST, highs.value[i] ?? REST);
+    for (let i = 0; i < n; i++) open += near(i, n, over.value) * Math.max(REST, highs.value[keys[i]!] ?? REST);
     return REST + held.value * (open - REST);
   });
   const tall = useAnimatedStyle(() => ({ height: high.value }));
@@ -222,7 +224,7 @@ interface MoveProps {
   shut: number;
   /** They are of different days, so each says its own. */
   dated: boolean;
-  highs: SharedValue<number[]>;
+  highs: SharedValue<Record<string, number>>;
 }
 
 function Move({ stop, made, i, n, slide: { at, held, over }, places, high, rest, open, shut, dated, highs }: MoveProps) {
@@ -235,7 +237,7 @@ function Move({ stop, made, i, n, slide: { at, held, over }, places, high, rest,
   }));
   const full = useAnimatedStyle(() => ({ opacity: Math.max(0, held.value * near(i, n, over.value) * 1.5 - 0.5) }));
   const words = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - held.value * 2) }));
-  const { whole, lines, when, gain } = stop;
+  const { key, whole, lines, when, gain } = stop;
   const [lead] = lines;
   const day = when.split(" ")[0]!;
   const out = lines.find((l) => l.tone === "out" && l !== lead);
@@ -290,8 +292,13 @@ function Move({ stop, made, i, n, slide: { at, held, over }, places, high, rest,
         <Animated.View style={[{ position: "absolute", left: 0, top: 0, bottom: 0, width: open, backgroundColor: c.surface2 }, full]}>
           <View
             onLayout={(e) => {
-              const high = e.nativeEvent.layout.height + 2 * EDGE;
-              highs.value = Array.from({ length: n }, (_, j) => (j === i ? high : (highs.value[j] ?? REST)));
+              const face = e.nativeEvent.layout.height + 2 * EDGE;
+              // Put in on the UI thread: the cards are measured all at once, and what is read here doesn't have the others' yet
+              highs.modify((all) => {
+                "worklet";
+                all[key] = face;
+                return all;
+              });
             }}
             style={{ position: "absolute", left: 0, top: 0, width: open }}
           >

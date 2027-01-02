@@ -53,6 +53,7 @@ function row(overrides: Partial<DraftBoardRow> & { player_id: number }): DraftBo
     playoff_light_games: null,
     playoff_games_by_week: null,
     fpts_avg: 50,
+    over: null,
     market_rank: null,
     espn_rank_since: null,
     espn_rank_since_first_stored: false,

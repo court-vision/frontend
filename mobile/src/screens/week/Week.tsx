@@ -12,7 +12,6 @@ import { openGrid } from "@cv/core/lib/week-desk";
 import { toast } from "@cv/core/platform/toast";
 import type { WeekGrid } from "@cv/core/types/week-desk";
 import { toAdd } from "~/screens/account/add/go";
-import { Choose } from "~/ui/choose";
 import { Say } from "~/ui/page";
 import { useTheme } from "~/ui/theme";
 import { MarketSheet, type Replacing } from "./Market";
@@ -69,7 +68,7 @@ function scoresOf({ kind, weeks, desk }: WeekModel, grid: WeekGrid | null): read
 function Body({ model }: { model: WeekModel }) {
   const { c } = useTheme();
   const { width } = useWindowDimensions();
-  const { status, desk: line, again, team, teams, weeks } = model;
+  const { status, desk: line, again, team, weeks } = model;
   const { link } = line;
   const data = status === "ready" ? line.data : null;
   const desk = data?.desk ?? null;
@@ -94,7 +93,6 @@ function Body({ model }: { model: WeekModel }) {
   const scroller = useScroller();
   const [player, setPlayer] = useState<number | null>(null);
   const [market, setMarket] = useState<{ open: boolean; replacing: Replacing | null; first?: Pickup["add"] }>({ open: false, replacing: null });
-  const [picking, setPicking] = useState(false);
   /** How high what is staged stands over the page. */
   const [tall, setTall] = useState(0);
   const add = useCallback(() => setMarket({ open: true, replacing: null }), []);
@@ -116,8 +114,7 @@ function Body({ model }: { model: WeekModel }) {
   }, [alone, seam]);
   const [yours, theirs] = scoresOf(model, grid);
   const top = <Top model={model} desk={desk} grid={grid} seam={seam} day={day} onDay={setDay} />;
-  const band = team ? <Band seam={seam} you={{ name: team.name, ...yours }} opp={theirName && desk ? { name: theirName, ...theirs } : null} onTeam={teams.length > 1 ? () => setPicking(true) : undefined} /> : null;
-  const pick = <Choose title="Your teams" open={picking} onClose={() => setPicking(false)} of={teams.map((t) => ({ key: t.id, title: t.name, say: t.tag }))} value={team?.id ?? null} onPick={model.selectTeam} />;
+  const band = team ? <Band seam={seam} you={{ name: team.name, ...yours }} opp={theirName && desk ? { name: theirName, ...theirs } : null} /> : null;
 
   if (!desk || !grid) {
     return (
@@ -133,7 +130,6 @@ function Body({ model }: { model: WeekModel }) {
         ) : (
           <Say title="No week to show" say="This team has no matchup now." door="Look again" onPress={() => void pull()} busy={pulled} />
         )}
-        {pick}
       </ScrollView>
     );
   }
@@ -180,7 +176,6 @@ function Body({ model }: { model: WeekModel }) {
         onMarket={(drop, from) => setMarket({ open: true, replacing: drop != null ? { player: drop, from } : null })}
       />
       <MarketSheet open={market.open} model={model} io={model.market} desk={desk} day={day} onDay={setDay} replacing={market.replacing} first={market.first} onClose={closeMarket} />
-      {pick}
     </>
   );
 }
