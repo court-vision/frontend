@@ -315,6 +315,27 @@ appId: dev.jlkendrick.vision
 - swipe:
     start: 1%, 50%
     end: 90%, 50%
+# A suggested move that is slid all the way to the left is put away, and a press brings it back
+- extendedWaitUntil:
+    visible: ".*, Move to IR"
+    timeout: 30000
+- waitForAnimationToEnd
+- swipe:
+    from: ".*, Move to IR"
+    direction: LEFT
+    duration: 400
+- extendedWaitUntil:
+    visible: "1 dismissed"
+    timeout: 30000
+- tapOn: "1 dismissed"
+- extendedWaitUntil:
+    visible: ".*, Move to IR. Dismissed"
+    timeout: 30000
+- takeScreenshot: 14k-dismissed
+- tapOn: ".*, Move to IR. Dismissed"
+- extendedWaitUntil:
+    visible: ".*, Move to IR"
+    timeout: 30000
 # Home's button goes to Week with the move staged there
 - tapOn: ".*, Start D. White"
 - extendedWaitUntil:
