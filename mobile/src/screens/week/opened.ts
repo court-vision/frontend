@@ -85,8 +85,8 @@ export function useOpened(away: SharedValue<number>): Opened {
 
   const show = useLatestCallback((row: string, player: number, byHand = false) => {
     if (open?.player === player) return;
-    // Opened again before it was shut
-    if (shutting?.player === player) {
+    // Opened again before it was shut, or somebody else is in that row by now: one row has one fold
+    if (shutting && (shutting.player === player || shutting.row === row)) {
       cancelAnimation(leaves[shutting.leaf].at);
       return set({ open: { row, player, leaf: shutting.leaf }, shutting: open, held: byHand ? { before: open } : null });
     }
@@ -96,7 +96,7 @@ export function useOpened(away: SharedValue<number>): Opened {
     leaves[leaf].high.value = HIGH;
     set({ open: { row, player, leaf }, shutting: open ?? shutting, held: byHand ? { before: open } : null });
   });
-  const leave = useLatestCallback((opens: boolean) => set((s) => (opens || !s.open ? { ...s, held: null } : { open: s.held?.before ?? null, shutting: s.open, held: null })));
+  const leave = useLatestCallback((opens: boolean) => set((s) => (!s.held ? s : opens || !s.open ? { ...s, held: null } : { open: s.held.before, shutting: s.open, held: null })));
   const close = useLatestCallback(() => set((s) => (s.open ? { open: null, shutting: s.open, held: null } : s)));
   const rest = useLatestCallback(() => set((s) => (s.open ? { ...s, open: { ...s.open, aside: true }, held: null } : s)));
   const stay = useLatestCallback(() => {

@@ -262,12 +262,17 @@ export function Lineups({ model, desk, grid, day, width, word, seam, peek, scrol
   const hold = useSharedValue<0 | 1 | 2>(0);
   // Where it came down: how far it has gone is counted from where the slide is taken for one
   const came = useSharedValue(0);
+  // Whether it brings somebody's in: a quick finger has let go before that was drawn
+  const brings = useRef(false);
   const bring = useLatestCallback((row: number) => {
     const { key, you } = rows[row] ?? {};
-    if (key && you?.player && !held && open?.player !== you.player.id) opened.show(key, you.player.id, true);
+    if (!key || !you?.player || held || open?.player === you.player.id) return;
+    brings.current = true;
+    opened.show(key, you.player.id, true);
   });
   const leave = useLatestCallback((opens: boolean) => {
-    if (!opened.held) return;
+    if (!brings.current) return;
+    brings.current = false;
     if (opens) void impactAsync(ImpactFeedbackStyle.Light);
     opened.leave(opens);
   });
