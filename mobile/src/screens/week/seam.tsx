@@ -160,6 +160,10 @@ export const BAND = 42;
 export const PEEK = 5;
 /** The corner of theirs that stands over your roster, and what is left of yours over theirs. */
 const [EAR, OWN] = [132, 152];
+/** How wide the handle of theirs is to a finger, where a press on their name picks another team. */
+const GRIP = 44;
+/** A finger that goes this far along the band pulls it. A thumb that only taps a name can slide further than the first. */
+const [PULL, PULL_BY_NAME] = [4, 10];
 export interface BandTeam {
   name: string;
   score: string | null;
@@ -178,6 +182,8 @@ interface BandWords {
   open: string;
   on: string;
   back: string;
+  /** What the handle is called that opens their side, where a press on their name picks another team. */
+  grip?: string;
 }
 const MATCHUP: BandWords = { them: "your opponent", open: "Opens the matchup", on: "Opens their roster", back: "Back to the matchup" };
 
@@ -188,8 +194,9 @@ const says = ({ score, unit, gain }: BandTeam) => (score ? [score, unit, gain &&
 /**
  * The two teams over the table: your ground from the left, theirs from the right, each with its name and score. The line
  * between them is the one between the two sides of the table, so either is what its roster is pulled by, or pressed for.
+ * With `onOpp` their name picks who stands there, and only their handle opens their side.
  */
-export function Band({ seam, you, opp, onTeam, picks: theyPick, words = MATCHUP }: { seam: Seam; you: BandTeam; opp: BandTeam | null; onTeam?: () => void; picks?: boolean; words?: BandWords }) {
+export function Band({ seam, you, opp, onTeam, onOpp, words = MATCHUP }: { seam: Seam; you: BandTeam; opp: BandTeam | null; onTeam?: () => void; onOpp?: () => void; words?: BandWords }) {
   const { you: mine, them } = useGrounds();
   const { at, width, now, go } = seam;
   const side = useSide(seam);
@@ -202,7 +209,7 @@ export function Band({ seam, you, opp, onTeam, picks: theyPick, words = MATCHUP 
     then(came.current ?? now());
     came.current = null;
   };
-  const pull = useSeamPull(seam, opp != null, 4);
+  const pull = useSeamPull(seam, opp != null, onOpp ? PULL_BY_NAME : PULL);
   const line = useDerivedValue(() => {
     const [p, half] = [at.value, width / 2];
     return p <= 1 ? half + (half - EAR) * (1 - p) : half + (OWN - half) * (p - 1);
@@ -214,6 +221,7 @@ export function Band({ seam, you, opp, onTeam, picks: theyPick, words = MATCHUP 
   // How wide each one's part is where it rests
   const [left, right] = side === 0 ? [width - (opp ? EAR : 0), EAR] : side === 1 ? [width / 2, width / 2] : [OWN, width - OWN];
   const picks = side === 0 && onTeam != null;
+  const theyPick = side === 1 && onOpp != null;
   return (
     <GestureDetector gesture={pull}>
       <View collapsable={false} style={{ width, height: BAND, backgroundColor: mine.bg, overflow: "hidden" }}>
@@ -249,17 +257,28 @@ export function Band({ seam, you, opp, onTeam, picks: theyPick, words = MATCHUP 
             disabled={side === 2}
             accessibilityRole={side < 2 ? "button" : undefined}
             accessibilityLabel={`${opp.name}, ${words.them}, ${says(opp)}`}
-            accessibilityHint={side === 0 ? words.open : side === 1 ? words.on : undefined}
+            accessibilityHint={side === 0 ? words.open : theyPick ? "Picks another team" : side === 1 ? words.on : undefined}
             onPressIn={down}
-            onPress={press((from) => go(Math.min(2, from + 1) as Side))}
+            onPress={press((from) => (from === 1 && onOpp ? now() === 1 && onOpp() : go(Math.min(2, from + 1) as Side)))}
             style={({ pressed }) => ({ position: "absolute", right: 0, top: 0, bottom: 0, width: right, paddingLeft: 17, paddingRight: 12, justifyContent: "center", alignItems: "flex-end", opacity: pressed ? 0.6 : 1 })}
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
               <T size={12.5} face="display" lines={1} grows={1.05} style={{ color: them.ink, flexShrink: 1 }}>{opp.name}</T>
-              {theyPick && side === 1 ? <Icon name="chevron.down" size={10} color={them.ink2} /> : null}
+              {theyPick ? <Icon name="chevron.down" size={10} color={them.ink2} /> : null}
             </View>
             {opp.score ? <T size={17} face="monoSemi" lines={1} grows={1.05} style={{ color: them.ink, letterSpacing: -0.9 }}>{opp.gain && side > 0 ? <T size={13} face="monoSemi" grows={1.05} style={{ color: less(opp.gain) ? them.out : them.live, letterSpacing: -0.6 }}>{opp.gain} </T> : null}{unitOf(opp) ? <T size={11} face="medium" grows={1.05} style={{ color: them.ink2, letterSpacing: 0 }}>{unitOf(opp)} </T> : null}{opp.score}</T> : null}
           </Pressable>
+        ) : null}
+        {opp && theyPick ? (
+          <Pressable
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel={words.grip}
+            accessibilityHint={words.on}
+            onPressIn={down}
+            onPress={press((from) => go(Math.min(2, from + 1) as Side))}
+            style={{ position: "absolute", left: width / 2, top: 0, bottom: 0, width: GRIP }}
+          />
         ) : null}
       </View>
     </GestureDetector>

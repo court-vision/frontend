@@ -321,7 +321,18 @@ appId: dev.jlkendrick.vision
     duration: 600
 - waitForAnimationToEnd
 - takeScreenshot: 14n-season-average
+# Their name has the list of who can stand there
 - tapOn: "League average, beside your team, .*"
+- extendedWaitUntil:
+    visible: "Glass Cleaners.*8th.*"
+    timeout: 30000
+- takeScreenshot: 14n-season-across
+- tapOn: "Glass Cleaners.*8th.*"
+- extendedWaitUntil:
+    visible: "Glass Cleaners, beside your team, .*"
+    timeout: 30000
+# Their handle opens the standings
+- tapOn: "Standings"
 - extendedWaitUntil:
     visible: "2nd, Splash Dept., .*"
     timeout: 30000

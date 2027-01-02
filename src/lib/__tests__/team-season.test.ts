@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { MOST, besides, change, foundGains, foundIn, foundOver, gainUnit, gainWords, hurtSay, pickupsOf, seasonOf, shortSay, standSay, testedGains, toggled, tradesWith, triedOf, weeksIn, weeksOf, whole, tenths, windowsOf } from "@cv/core/desks/team/season";
+import { MOST, acrossOf, besides, change, foundGains, foundIn, foundOver, gainUnit, gainWords, hurtSay, pickupsOf, seasonOf, shortSay, standSay, testedGains, toggled, tradesWith, triedOf, weeksIn, weeksOf, whole, tenths, windowsOf } from "@cv/core/desks/team/season";
 import { TEAM_DEMO } from "@cv/core/lib/team-desk-demo";
 import type { FreeAgentMove, LeagueMoveTestData, LeagueProjectionData, ValueWindowKey } from "@cv/core/types/team-desk";
 
@@ -47,6 +47,15 @@ describe("the season table", () => {
     const now = weeksOf(P, null, null).you[0]!;
     expect(Math.abs(you!.week - (now.all! - now.had))).toBeLessThan(1);
     expect(season("next_4").unit).toBe("a week");
+  });
+
+  test("anybody but you can be picked to stand across from you, the average team first", () => {
+    const across = acrossOf(season("rest_of_season"));
+    expect(across).toHaveLength(8);
+    expect(across[0]).toEqual({ id: null, name: "League average", say: "1,347 a week" });
+    expect(across[1]!.say).toMatch(/^1st · 5–0 · [\d,]+ a week$/);
+    expect(across.map((t) => t.name)).not.toContain(season("rest_of_season").you!.name);
+    expect(acrossOf(season("this_week"))[0]!.say).toMatch(/ to come$/);
   });
 
   test("the average team, place by place, adds up to the league's average", () => {
