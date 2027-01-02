@@ -40,8 +40,8 @@ interface DraftRoomStore {
 
   setBoardSource: (boardSource: BoardSource) => void;
   setPlayoffWeight: (playoffWeight: number | null) => void;
-  /** Sorting the current column flips it; a new column starts on its natural side. */
-  toggleSort: (key: BoardSortKey) => void;
+  /** Sorting the current column flips it; a new column starts on its natural side. `shown`: how the board is sorted now, where that isn't the sort remembered (`sortInUse`). */
+  toggleSort: (key: BoardSortKey, shown?: { sortKey: BoardSortKey; sortDirection: SortDirection }) => void;
   setPositionFilter: (position: PositionFilter) => void;
   setHideCapped: (hide: boolean) => void;
   setOnlyLikelyGone: (only: boolean) => void;
@@ -83,12 +83,12 @@ export const useDraftRoomStore = create<DraftRoomStore>()(
 
       setBoardSource: (boardSource) => set({ boardSource }),
       setPlayoffWeight: (playoffWeight) => set({ playoffWeight }),
-      toggleSort: (key) =>
-        set((state) =>
-          state.sortKey === key
-            ? { sortDirection: state.sortDirection === "asc" ? "desc" : "asc" }
-            : { sortKey: key, sortDirection: naturalDirection(key) }
-        ),
+      toggleSort: (key, shown) =>
+        set((state) => {
+          const now = shown ?? state;
+          const turned = now.sortDirection === "asc" ? "desc" : "asc";
+          return { sortKey: key, sortDirection: now.sortKey === key ? turned : naturalDirection(key) };
+        }),
       setPositionFilter: (positionFilter) => set({ positionFilter }),
       setHideCapped: (hideCapped) => set({ hideCapped }),
       setOnlyLikelyGone: (onlyLikelyGone) => set({ onlyLikelyGone }),

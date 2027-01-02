@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { catValue, scoringSay, signedWorth, worthSay } from "@cv/core/desks/draft/format";
-import { catColumns, catSay, positionsOf, valueSay } from "@cv/core/desks/draft/tables";
+import { catColumns, catSay, positionsOf, rosterSpots, valueSay } from "@cv/core/desks/draft/tables";
 import { columnsFor, gamesOf, matchesView, playoffDetail, positionsAt, sortInUse, worthOf, type BoardView } from "@cv/core/lib/draft-board";
 import { formatGradedTotal, pickColumnsFor, signedGain } from "@cv/core/lib/draft-recap";
 import { rosterEntryOf } from "@cv/core/lib/draft-roster";
 import { SPORT_TABLES } from "@cv/core/lib/generated/sports";
 import { SPORTS } from "@cv/core/lib/sports";
-import type { DraftBoardMeta, DraftBoardRow } from "@cv/core/types/draft";
+import { useDraftRoomStore } from "@cv/core/stores/useDraftRoomStore";
+import type { DraftBoardMeta, DraftBoardResult, DraftBoardRow, DraftRecapResult, DraftSession } from "@cv/core/types/draft";
 
 // What a draft room shows when it drafts another sport than basketball: a player is worth his season, counts at
 // every position he may play, and a category is written the way its sport writes it.
@@ -66,6 +67,10 @@ describe("a baseball board", () => {
     const top = { sortKey: "board_rank", sortDirection: "asc" } as const;
     expect(sortInUse(byHomers, columnsFor(cats, mlb, "SP"))).toEqual(top);
     expect(sortInUse(byHomers, columnsFor(meta({})))).toEqual(top);
+    // And the first press on its header turns it round, whatever column is remembered
+    useDraftRoomStore.setState(byHomers);
+    useDraftRoomStore.getState().toggleSort("board_rank", top);
+    expect(useDraftRoomStore.getState()).toMatchObject({ sortKey: "board_rank", sortDirection: "desc" });
     // Turned round by hand, the big board stays that way
     expect(sortInUse({ sortKey: "board_rank", sortDirection: "desc" }, columnsFor(cats, mlb))).toEqual({ sortKey: "board_rank", sortDirection: "desc" });
   });
@@ -100,6 +105,16 @@ describe("the rest of a baseball room", () => {
     expect(rosterEntryOf(ACE)).toMatchObject({ season_value: 424.3, season_games: 28.4 });
     expect(rosterEntryOf(CENTER)).toMatchObject({ season_value: null, season_games: null, projected_gp: 70 });
     expect([valueSay(424.3, mlb), valueSay(58.2), valueSay(null, mlb)]).toEqual(["424", "58.2", "-"]);
+  });
+
+  test("the recap's roster has whole seasons, never what one is over the last starter", () => {
+    const players = [{ ...ACE, player_id: 1, name: "An Ace" }, row({ player_id: 2, name: "Nobody projects him", positions: ["SP", "P"] })];
+    const picks = players.map((p, i) => ({ overall_pick: i + 1, player_id: p.player_id, player_name: p.name, by_me: true }));
+    const board = { roster: players.map((p, i) => ({ ...rosterEntryOf(p), overall_pick: i + 1 })), meta: null } as unknown as DraftBoardResult;
+    const recap = { picks: picks.map((p) => ({ ...p, value: 173 })), meta: null } as unknown as DraftRecapResult;
+    const worth = (sport: string) => rosterSpots({ sport, picks } as unknown as DraftSession, board, recap).flatMap((s) => (s.man ? [s.man.value] : []));
+    expect(worth("mlb")).toEqual([424.3, null]);
+    expect(worth("nba")).toEqual([173, 173]);
   });
 
   test("the recap's worth is over the last starter, and ESPN's dollars stay dollars", () => {

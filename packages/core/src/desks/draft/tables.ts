@@ -167,11 +167,12 @@ const BENCH = new Set(["BE", "BN", "IR", "IL"]);
  * Your players by slot, as the board seated them. One it hasn't seated yet takes the first open slot he can play, and so
  * does one you only want to see there (`trying`).
  */
-export function rosterSpots(session: Pick<DraftSession, "picks">, board: Pick<DraftBoardResult, "roster" | "meta"> | null, recap: DraftRecapResult | null = null, trying: DraftBoardRow | null = null): RosterSpot[] {
+export function rosterSpots(session: Pick<DraftSession, "picks" | "sport">, board: Pick<DraftBoardResult, "roster" | "meta"> | null, recap: DraftRecapResult | null = null, trying: DraftBoardRow | null = null): RosterSpot[] {
   const entries = new Map((board?.roster ?? []).map((e) => [e.player_id, e]));
   const picks = new Map(session.picks.filter((p) => p.by_me).map((p) => [p.overall_pick, p]));
   const read = new Map((recap?.picks ?? []).map((p) => [p.overall_pick, p]));
   const by = recap?.meta?.graded_by ?? null;
+  const { bySeason } = sportOf(session.sport).draft;
   const manOf = (p: RosterPlayer): RosterMan => {
     const entry = entries.get(p.player_id);
     const made = p.overall_pick != null ? picks.get(p.overall_pick) : undefined;
@@ -183,7 +184,8 @@ export function rosterSpots(session: Pick<DraftSession, "picks">, board: Pick<Dr
       position: entry?.primary_position ?? made?.position ?? null,
       pick: p.overall_pick,
       games: entry ? gamesOf(entry) : null,
-      value: entry?.season_value ?? priced?.value ?? entry?.value ?? null,
+      // The recap has a season as what it is over the last starter at his position, which doesn't add up with whole ones
+      value: (bySeason ? entry?.season_value : (priced?.value ?? entry?.value)) ?? null,
       categories: entry?.categories ?? null,
       keeper: p.keeper,
       gain: priced ? gradedPickValue(priced, by) : null,

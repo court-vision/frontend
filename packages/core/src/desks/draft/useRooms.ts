@@ -74,7 +74,8 @@ export function useRoom(sessionId: number): RoomModel {
     message = userMessage(session.error, "This draft room could not be loaded.");
   }
 
-  // The draft ended here: a room that was over when it was opened has had its recap read
+  // The draft ended while the room was open, whoever made the last pick (Dime's seat is drafted by the server): a room
+  // that was over when it was opened has had its recap read. Who leaves early: the saves ask for it too (`renewRecap`)
   const readRecap = useReadRecap();
   const was = useRef<{ id: number; status: string } | null>(null);
   const stands = s?.status;

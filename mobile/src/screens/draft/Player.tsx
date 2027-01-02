@@ -13,7 +13,7 @@ import { Bust, Icon, T } from "~/ui/bits";
 import { MainButton } from "~/ui/main-button";
 import { Tray } from "~/ui/tray";
 import { useTheme } from "~/ui/theme";
-import { Slot } from "../week/Table";
+import { CHIP, Slot } from "../week/Table";
 
 /** A player as his tray has him, whichever table or cell he was pressed on. */
 export interface Seen {
@@ -46,8 +46,10 @@ export function ofRow(row: DraftBoardRow, about: string | null, cats: boolean, s
 /** One who was drafted. `read` is what the recap has of his pick. */
 export function ofPick({ player, overall, seat, mine }: Pick<WallCell, "player" | "overall" | "seat" | "mine">, man: RosterMan | null, read: RecapPick | null, gain: string | null, cats: boolean, sport: Sport): Seen {
   const value = man?.value ?? read?.value;
+  // Of a pick that isn't yours there is only what the recap says of him, and that is over the last starter at his position
+  const unit = man?.value == null && sport.draft.bySeason ? "VOR" : "FPTS";
   const stats = [
-    !cats && value != null && (["FPTS", valueSay(value, sport)] as const),
+    !cats && value != null && ([unit, valueSay(value, sport)] as const),
     ["PICK", `#${overall}`] as const,
     read?.cv_rank != null && (["CV", num(read.cv_rank)] as const),
     read?.market_rank != null && (["ESPN", num(read.market_rank)] as const),
@@ -102,7 +104,7 @@ export function PlayerTray({ seen, open, onClose, onClosed, cats, act, onTry, fo
           <View style={{ flex: 1, alignSelf: "center", gap: 6 }}>
             <T size={22} face="display" lines={2} grows={1.1} fits={0.8} style={{ lineHeight: 25 }}>{seen.name}</T>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-              {seen.position ? <Slot>{seen.position}</Slot> : null}
+              {seen.position ? <Slot width={Math.max(CHIP, 10 + 5 * seen.position.length)}>{seen.position}</Slot> : null}
               <T size={13} face="medium" ink="text2" lines={2} grows={1.15} style={{ flex: 1 }}>{seen.about}</T>
             </View>
           </View>

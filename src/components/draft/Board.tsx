@@ -336,7 +336,7 @@ export const BoardTable = memo(function BoardTable({ meta, rows, visible, active
               data-sorted={sorted}
               data-punted={c.punted ?? false}
               title={c.title}
-              onClick={() => c.sortable && toggleSort(c.key)}
+              onClick={() => c.sortable && toggleSort(c.key, view)}
             >
               {c.label}
               {sorted ? view.sortDirection === "asc" ? <ArrowUp size={10} /> : <ArrowDown size={10} /> : null}
