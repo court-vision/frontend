@@ -2,7 +2,7 @@
 
 import { useEffect, useId } from "react";
 import { create } from "zustand";
-import type { PaletteEntry } from "@/lib/palette";
+import type { PaletteEntry } from "@cv/core/lib/palette";
 
 /** One thing the command palette can do: a line to read, and what ⏎ does. */
 export interface PaletteCommand extends PaletteEntry {

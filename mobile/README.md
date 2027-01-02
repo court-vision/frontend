@@ -3,16 +3,20 @@
 React Native with Expo. It is a second front of the website, not a copy: what a screen knows and says comes from
 `packages/core`, which the website's desks use too, and only the drawing is here.
 
-- `src/app/` the screens' addresses, which are the website's (`/home`, `/week`, `/team`, `/scout`, `/ai`, `/account`)
+- `src/app/` the screens' addresses, which are the website's (`/home`, `/week`, `/team`, `/scout`, `/ai`, `/account`), and
+  `/search`, which has Scout's pages under it so that Back from them is what was found
 - `src/screens/` the screens. Home, a team's page and Week draw the website's own models (`@cv/core/desks/home`
   and `week`), and Week sends to ESPN by the website's own steps (`useTray`). Account is one table of every team, whose rules
   and saves are `@cv/core/desks/account` (`table.ts`, `useTable.ts`), and adding a team is there too
   (`account/add/`): ESPN's own sign-in page in a web view, of which the app reads the two cookies that the website's bookmark
   reads, and nothing that is typed (`espn-page.ts`). Team is the website's
-  model too (`@cv/core/desks/team`), as one table over the season (`season.ts`), and it lies on Week's table and its two sides.
+  model too (`@cv/core/desks/team`), as one table over the season (`season.ts`), and it lies on Week's table and its two sides. It opens over
+  Week, from the list of weeks: iOS has room for five in its bar, the search included, and hides the rest under "More".
   Scout (`scout/`) is laid out for the phone, on reads and words of its own (`@cv/core/desks/scout`). Dime (`dime/`, its rules and
   words in `@cv/core/desks/dime`) is one chat with a sidebar: what it did today, what it keeps, how its moves went, then the past
-  chats. A move it offers goes into the tray at the bottom, by the website's own `useChipTray`
+  chats. A move it offers goes into the tray at the bottom, by the website's own `useChipTray`. Search (`search/`, the round button
+  beside the tabs) is the website's ⌘K: what it finds and in which order is `@cv/core/desks/search/find`, what it can open besides
+  players and NBA teams is its `commands.ts`, and a page that is added to the app gets a line there
 - `src/ui/` the pieces they are drawn with. The themes are written from the website's stylesheet: `bun run themes`
 - `src/session.ts` signing in: the website's `/app/sign-in` in the system's sheet, a code, and a key of the app's
   own in the Keychain. The key opens only what the backend lists (`core/app_keys.py`): a new screen that reads

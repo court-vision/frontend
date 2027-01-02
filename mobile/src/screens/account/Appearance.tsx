@@ -7,7 +7,8 @@ import { THEMES } from "~/ui/themes.generated";
 import { Choice } from "./parts";
 
 export const MODES: readonly (readonly [LookMode, string])[] = [["system", "Automatic"], ["light", "Light"], ["dark", "Dark"]];
-const PAIRS = DESK_THEMES.filter((t) => t.scheme === "light");
+/** The website's colors, a light theme and its dark one, by the name of the two. */
+export const PAIRS = DESK_THEMES.filter((t) => t.scheme === "light").map((t) => ({ id: t.id, title: t.id === "neutral-light" ? "Neutral" : `${t.label} and ${DESK_THEMES.find((d) => d.id === t.pair)!.label}` }));
 
 /** Light or dark, and in which of the website's colors. */
 export function AppearanceScreen() {
@@ -21,7 +22,7 @@ export function AppearanceScreen() {
       {PAIRS.map((t) => (
         <Choice
           key={t.id}
-          title={t.id === "neutral-light" ? "Neutral" : `${t.label} and ${DESK_THEMES.find((d) => d.id === t.pair)!.label}`}
+          title={t.title}
           on={t.id === light}
           lead={() => (
             <View style={{ flexDirection: "row" }}>

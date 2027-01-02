@@ -1,11 +1,9 @@
 import { useMemo, useRef, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
-import { router, type Href } from "expo-router";
 import { GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { WEEK_DESK } from "@cv/core/desks/desk/routes";
 import type { PartnerPickState, TeamModel } from "@cv/core/desks/team/model";
-import { besides, change, foundGains, foundIn, foundOver, gainUnit, pickupsOf, seasonOf, shortSay, testedGains, toggled, tradesWith, triedOf, weeksOf, whole, windowsOf, type SeasonTeam, type Tried } from "@cv/core/desks/team/season";
+import { acrossOf, besides, change, foundGains, foundIn, foundOver, gainUnit, pickupsOf, seasonOf, shortSay, testedGains, toggled, tradesWith, triedOf, weeksOf, whole, windowsOf, type SeasonTeam, type Tried } from "@cv/core/desks/team/season";
 import { useDebouncedValue } from "@cv/core/hooks/useDebouncedValue";
 import { useMoveTestQuery } from "@cv/core/hooks/useTeamDesk";
 import { userMessage } from "@cv/core/lib/api-error";
@@ -15,7 +13,7 @@ import { toast } from "@cv/core/platform/toast";
 import type { ValueWindowKey } from "@cv/core/types/team-desk";
 import { openPlayer } from "~/player";
 import { toAdd } from "~/screens/account/add/go";
-import { toPickup } from "~/to-week";
+import { openWeek, toPickup } from "~/to-week";
 import { Choose } from "~/ui/choose";
 import { Quiet, Say } from "~/ui/page";
 import { useTheme } from "~/ui/theme";
@@ -25,7 +23,9 @@ import { Top } from "./Top";
 import { TRYING_BAR, Trying, type TryingSay } from "./Trying";
 import { Trades } from "./Trades";
 
-const WORDS = { them: "beside your team", open: "Sets it beside your team", on: "Opens the standings", back: "Back to the two side by side" };
+const WORDS = { them: "beside your team", open: "Sets it beside your team", on: "Opens the standings", back: "Back to the two side by side", grip: "Standings" };
+/** The average team in the list of who can stand across from yours. ESPN counts a league's teams from 1. */
+const AVERAGE = 0;
 /** A trade is asked about once nobody was tapped for this long. */
 const HELD = 450;
 
@@ -60,6 +60,7 @@ export function TeamScreen({ model, window, onWindow, onPick }: TeamScreenProps)
   const seam = useSeam(width);
   const page = useRef<ScrollViewInstance>(null);
   const [picking, setPicking] = useState(false);
+  const [across, setAcross] = useState(false);
   const [pulled, setPulled] = useState(false);
   const [bar, setBar] = useState(TRYING_BAR);
   const again = async () => {
@@ -110,6 +111,7 @@ export function TeamScreen({ model, window, onWindow, onPick }: TeamScreenProps)
     seam.go(1);
   };
   const pick = <Choose title="Your teams" open={picking} onClose={() => setPicking(false)} of={teams.map((t) => ({ key: t.id, title: t.name, say: t.tag }))} value={teamId} onPick={model.onTeam} />;
+  const pickAcross = season && <Choose title="Beside your team" open={across} onClose={() => setAcross(false)} of={acrossOf(season).map(({ id, name, say }) => ({ key: id ?? AVERAGE, title: name, say }))} value={them?.id ?? AVERAGE} onPick={(id) => pickTeam(id === AVERAGE ? null : id)} />;
   const head = <Top demo={demo} seam={seam} season={season} weeks={model.unsupported ? { weeks: [], you: [], them: [] } : weeks} window={window} windows={windowsOf(p)} onWindow={onWindow} />;
   const unit = season?.unit;
   const plus = (n: number | undefined) => (n != null && gains ? change(n) : null);
@@ -119,7 +121,7 @@ export function TeamScreen({ model, window, onWindow, onPick }: TeamScreenProps)
       you={{ name: team.name, score: you ? whole(you.week + (gains?.you ?? 0)) : null, unit, gain: plus(gains?.you) }}
       opp={season && you ? { name: them?.name ?? "League average", score: whole((them?.week ?? season.average) + (them ? (gains?.them ?? 0) : 0)), unit, gain: them ? plus(gains?.them) : null } : null}
       onTeam={teams.length > 1 ? () => setPicking(true) : undefined}
-      picks
+      onOpp={() => setAcross(true)}
       words={WORDS}
     />
   ) : null;
@@ -137,7 +139,7 @@ export function TeamScreen({ model, window, onWindow, onPick }: TeamScreenProps)
           ) : status === "error" ? (
             <Say title="Your teams could not be read" say={model.message} door="Try again" onPress={() => void again()} busy={pulled} />
           ) : model.unsupported ? (
-            <Say title="This league can't be read here yet" say={model.unsupported} door={teams.length > 1 ? "Pick another team" : "Open its week"} onPress={() => (teams.length > 1 ? setPicking(true) : router.navigate(WEEK_DESK as Href))} />
+            <Say title="This league can't be read here yet" say={model.unsupported} door={teams.length > 1 ? "Pick another team" : "Open its week"} onPress={() => (teams.length > 1 ? setPicking(true) : openWeek())} />
           ) : failed || season ? (
             <Say title="The league could not be read" say={failed ? userMessage(failed, "Check your connection.") : "Court Vision could not tell which team in this league is yours."} door="Try again" onPress={() => void again()} busy={pulled} />
           ) : (
@@ -202,6 +204,7 @@ export function TeamScreen({ model, window, onWindow, onPick }: TeamScreenProps)
       </ScrollView>
       {trying ? <Trying of={trying} onClear={() => setTried(null)} onHigh={setBar} /> : null}
       {pick}
+      {pickAcross}
     </View>
   );
 }
