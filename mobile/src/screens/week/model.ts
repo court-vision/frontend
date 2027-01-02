@@ -126,7 +126,7 @@ export function useLiveWeek(seen: boolean): WeekModel {
   const teamId = team?.team_id ?? null;
   const sport = sportOf(team?.league_info?.sport);
   const espn = (team?.league_info?.provider ?? "espn") === "espn";
-  const deals = espn && sport.does.market;
+  const deals = espn && sport.does.moves;
   const browses = espn && sport.does.weeks;
 
   const now = useWeekDesk(useMemo(() => (teamId != null ? teamIo(getToken, teamId) : null), [getToken, teamId]), seen);
@@ -204,7 +204,7 @@ export function useLiveWeek(seen: boolean): WeekModel {
         }
       : null,
     beside: over ? NOTHING : beside,
-    market: deals && !over && teamId != null ? lines : null,
+    market: espn && sport.does.market && !over && teamId != null ? lines : null,
     lines,
     marks: useMemo(() => marksOf(beside), [beside]),
     breakouts: { rows: breakouts.data?.candidates ?? NOBODY, loading: wantsBreakouts && breakouts.isLoading },
@@ -227,7 +227,7 @@ export function useLaterWeek(base: WeekModel & { team: object; ahead: object }, 
     kind: "ahead",
     tray,
     deals: { ...LATER, clearHold, clearingHold },
-    again: useAgain(desk, base.market ? base.team.id : null),
+    again: useAgain(desk, base.market && sportOf(base.sport).does.moves ? base.team.id : null),
     beside: useMemo(() => ({ ...NOTHING, protectedIds, holds }), [protectedIds, holds]),
     market: null,
   };

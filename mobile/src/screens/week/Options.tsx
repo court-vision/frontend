@@ -11,6 +11,7 @@ import { useSeasonLine } from "@cv/core/desks/week/usePlayerLines";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
 import { marketCols } from "@cv/core/lib/market";
 import { fmtStat } from "@cv/core/lib/scout";
+import { writeBlockedCopy } from "@cv/core/types/lineup-editor";
 import type { LaneNotify, StreamLanePlan } from "@cv/core/types/stream-lane";
 import type { DeskView, SourcePlayer, WeekGrid } from "@cv/core/types/week-desk";
 import { openPlayer } from "~/player";
@@ -101,7 +102,7 @@ export function Options({ model, desk, grid, day, player: id, open, width, spare
         {waits ? (
           <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}><SignInAgain open={open} then={waits} /></View>
         ) : (
-          <LanePlan width={width} name={p.name} plan={lane.plan} error={lane.error ?? deals.laneError} notify={notify} onNotify={setNotify} byStats={byStats} busy={deals.startingLane} onStart={start} />
+          <LanePlan width={width} name={p.name} plan={lane.plan} error={lane.error ?? deals.laneError} notify={notify} onNotify={setNotify} byStats={byStats} busy={deals.startingLane} shut={sport.does.moves ? null : (model.readOnly?.why ?? writeBlockedCopy("sport_not_supported"))} onStart={start} />
         )}
       </View>
     );
@@ -137,12 +138,13 @@ export function Options({ model, desk, grid, day, player: id, open, width, spare
 
 /** What he is worth from here on and his season so far, in two lines. Why he can't move (`blocked`) stands in place of how many games that is, and what there is to say of him (`says`) in place of both. */
 function Season({ model, player: p, byStats, blocked, says }: { model: WeekModel; player: SourcePlayer; byStats: boolean; blocked: string | null; says: string | null }) {
-  const { does } = useSport();
+  const sport = useSport();
+  const { does } = sport;
   const season = useSeasonLine(model.lines, does.stats ? p.nbaId : null);
   const line = season?.line ?? null;
   const games = line ? `Season, ${line.gp} ${line.gp === 1 ? "game" : "games"}` : season?.season ? `No games in ${season.season}` : "";
   const value = byStats ? "value " : "";
-  const [worth, when] = p.season != null ? [pts(p.season), `${value}a game from here on`] : [pts(p.avg), `${value}a game`];
+  const [worth, when] = p.season != null ? [pts(p.season), `${value}a ${sport.takesTurns ? "day" : "game"} from here on`] : [pts(p.avg), `${value}a game`];
   return (
     <>
       <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12, paddingLeft: 12, paddingRight: 13, paddingTop: 9 }}>
@@ -151,7 +153,7 @@ function Season({ model, player: p, byStats, blocked, says }: { model: WeekModel
       </View>
       {does.stats ? (
         <View style={{ flexDirection: "row", paddingHorizontal: 8, paddingTop: 9 }}>
-          {marketCols(byStats).filter((s) => s.key !== "gp").map((s, i) => {
+          {marketCols(byStats, sport).filter((s) => s.key !== "gp").map((s, i) => {
             const n = line ? fmtStat(line[s.key], s.digits) : "–";
             return (
               <View key={s.key} accessible accessibilityLabel={`${n} ${s.name}`} style={{ flex: 1, alignItems: "center", gap: 2 }}>
@@ -203,7 +205,7 @@ function Verb({ icon, word, label, no, down, busy, onPress }: VerbProps) {
 const DAYS = 7;
 
 /** What a lane would do with his spot, day by day, before it is started. */
-function LanePlan({ width, name, plan, error, notify, onNotify, byStats, busy, onStart }: { width: number; name: string; plan: StreamLanePlan | null; error: string | null; notify: LaneNotify; onNotify: (to: LaneNotify) => void; byStats: boolean; busy: boolean; onStart: (plan: StreamLanePlan) => void }) {
+function LanePlan({ width, name, plan, error, notify, onNotify, byStats, busy, shut, onStart }: { width: number; name: string; plan: StreamLanePlan | null; error: string | null; notify: LaneNotify; onNotify: (to: LaneNotify) => void; byStats: boolean; busy: boolean; /** Why none can be started, where one can only be looked at. */ shut: string | null; onStart: (plan: StreamLanePlan) => void }) {
   const { c } = useTheme();
   const { page } = useGrounds();
   const tz = useViewerZone();
@@ -247,7 +249,7 @@ function LanePlan({ width, name, plan, error, notify, onNotify, byStats, busy, o
         </View>
       ) : null}
       {wrong ? <View style={{ paddingTop: 10 }}>{wrong}</View> : null}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 4, paddingRight: 12, paddingTop: 6, paddingBottom: 12 }}>
+      {shut ? <T size={13} ink="text2" grows={1.15} style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 14, lineHeight: 18 }}>{shut}</T> : <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 4, paddingRight: 12, paddingTop: 6, paddingBottom: 12 }}>
         <Pressable accessibilityRole="switch" accessibilityLabel={LANE_SAY.notify[0][2]} accessibilityState={{ checked: tells }} onPress={() => onNotify(LANE_SAY.notify[tells ? 1 : 0][0])} style={({ pressed }) => ({ flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 10, opacity: pressed ? 0.6 : 1 })}>
           <Icon name={tells ? "bell.fill" : "bell.slash"} size={16} ink={tells ? "text" : "text2"} />
           <T size={13} face="medium" ink={tells ? "text" : "text2"} lines={2} grows={1.15} style={{ flex: 1 }}>{LANE_SAY.notify[tells ? 0 : 1][2]}</T>
@@ -255,7 +257,7 @@ function LanePlan({ width, name, plan, error, notify, onNotify, byStats, busy, o
         <Pressable accessibilityRole="button" accessibilityState={{ busy, disabled: busy }} disabled={busy} onPress={() => onStart(plan)} style={({ pressed }) => ({ height: 42, paddingHorizontal: 16, justifyContent: "center", borderRadius: 8 * c.round, backgroundColor: c.primaryBg, opacity: pressed || busy ? 0.6 : 1 })}>
           <T size={14.5} face="semi" ink="primaryInk" lines={1} grows={1.15}>{busy ? "Starting…" : "Start streaming"}</T>
         </Pressable>
-      </View>
+      </View>}
     </>
   );
 }

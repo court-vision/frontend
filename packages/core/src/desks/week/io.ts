@@ -11,7 +11,7 @@ import {
   postWeekDeskMarket,
 } from "@cv/core/lib/generated/calls";
 import type { WeekPick } from "@cv/core/lib/season-weeks";
-import type { SportKey } from "@cv/core/lib/sports";
+import { SPORTS, type SportKey } from "@cv/core/lib/sports";
 import type { StatWindow } from "@cv/core/lib/statWindow";
 import type { Viewer } from "@cv/core/lib/viewer";
 import type { DeskIo } from "@cv/core/lib/week-desk-link";
@@ -64,12 +64,12 @@ export const demoIo = (period?: number): DeskIo => ({
   market: (body, signal) => postSampleMarket({ signal, body: { ...body, sent: useDemoWeek.getState().sent } }, null),
 });
 
-/** The demo of a sport whose leagues take no sends yet: a week to look at. */
+/** The demo of a sport whose leagues take no sends yet: a week to look at, and its free agents where they are known. */
 export const demoLookIo = (sport: SportKey): DeskIo => ({
   key: [...DEMO_KEY, "desk", sport],
   changes: "never",
   desk: (body, signal) => postSampleDesk({ signal, body: { ...body, sport } }, null),
-  market: async () => null,
+  market: async (body, signal) => (SPORTS[sport].does.market ? postSampleMarket({ signal, body: { ...body, sport } }, null) : null),
 });
 
 export const DEMO_MARKET_IO: MarketIo = {
@@ -78,3 +78,6 @@ export const DEMO_MARKET_IO: MarketIo = {
   // Everyone in the demo comes in one answer, whoever is asked for.
   readLines: (_nbaIds, window, signal) => getSamplePlayerLines({ signal, query: { window } }),
 };
+
+/** Its market, apart from the other demos'. */
+export const demoLookMarketIo = (sport: SportKey): MarketIo => ({ ...DEMO_MARKET_IO, marketKey: [...DEMO_MARKET_IO.marketKey, sport] });

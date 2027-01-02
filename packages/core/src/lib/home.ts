@@ -77,7 +77,7 @@ export function moreItems(team: TeamOverview): number {
  * moves it deals in.
  */
 export function stageable(team: TeamOverview, item: OverviewItem): boolean {
-  return sportOf(team.sport).does.market && item.standing !== "covered" && item.action.blocked_reason == null;
+  return sportOf(team.sport).does.moves && item.standing !== "covered" && item.action.blocked_reason == null;
 }
 
 /** The move a team's row offers to stage: the one it leads with, when it can be staged. */

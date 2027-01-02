@@ -13,6 +13,8 @@ import { monthDay, pts, shortName, signed } from "@cv/core/desks/week/format";
 import { OPTION_SAY, type PlayerOptions } from "@cv/core/desks/week/options";
 import dk from "@/components/desk/desk.module.css";
 import { worthTitle } from "@cv/core/desks/week/market";
+import { positionLabel } from "@cv/core/lib/market";
+import { daySay, mayPlay, turnOf, turnsSay, unlikely } from "@cv/core/lib/turns";
 import type { MarketFailed } from "@cv/core/desks/week/useWeekDesk";
 import s from "./week.module.css";
 
@@ -104,7 +106,8 @@ interface MoveMenuProps extends Anchored {
 }
 
 export function MoveMenu({ byStats, player, currentSlot, options, days, nameOf, busy, onPick, onReplace, onDrop, onStream, onProtect, onUnpin, onStats, ...shell }: MoveMenuProps) {
-  const { slotName } = useSport();
+  const { slotName, takesTurns } = useSport();
+  const price = `${priceText(player.avg, byStats)}${takesTurns ? " a day" : ""}`;
   // Protected, he can't be replaced, dropped or streamed over: one line says so in place of the three.
   const { blocked, targets, shielded, replace, drop, stream, protect, pin } = options;
   const staged = !!drop?.staged;
@@ -148,7 +151,7 @@ export function MoveMenu({ byStats, player, currentSlot, options, days, nameOf, 
           // His row is right above, face and name: the drawer says only where he sits.
           <div className={`${dk.menuHead} ${s.drawerHead}`}>
             <span className={dk.sub}>
-              {currentSlot} · {player.team} · {priceText(player.avg, byStats)}
+              {currentSlot} · {player.team} · {price}
             </span>
             <DrawerClose onClose={onClose} />
           </div>
@@ -158,7 +161,7 @@ export function MoveMenu({ byStats, player, currentSlot, options, days, nameOf, 
             <span className={s.who}>
               <span className={dk.menuTitle}>{player.name}</span>
               <span className={dk.sub}>
-                {currentSlot} · {player.team} · {priceText(player.avg, byStats)}
+                {currentSlot} · {player.team} · {price}
               </span>
             </span>
           </div>
@@ -279,6 +282,8 @@ export interface ReplaceOption {
   gain: number;
   /** Points a game over the games this pickup reaches: expected (`live`), or his recent average. */
   worth: MarketRow["worth"];
+  /** How often he is expected to play on those days, where players take turns: `worth` is then one of his. */
+  turns: MarketRow["turns"];
 }
 
 interface ReplaceMenuProps extends Anchored {
@@ -315,12 +320,14 @@ export function ReplaceMenu({
   onBack,
   ...shell
 }: ReplaceMenuProps) {
+  const sport = useSport();
   const { inline, onClose } = shell;
   const upcoming = days.filter((d) => d.kind !== "past");
   const day = from != null ? days[from] : null;
   // The first day the pickup counts: his games before it are not his to play for you.
   const start = from ?? addFrom;
   const live = options.filter(({ worth }) => worth.live).length;
+  const each = options.some(({ turns }) => turns) ? "a start or a game" : "a game";
   return (
     <Shell {...shell} wide>
       <Command
@@ -378,7 +385,7 @@ export function ReplaceMenu({
             </div>
           ) : null}
           {loading || failed ? null : <Command.Empty className={dk.menuEmpty}>No free agent matches.</Command.Empty>}
-          {options.map(({ fa, gain, worth }) => {
+          {options.map(({ fa, gain, worth, turns }) => {
             const playing = new Set(fa.game_days);
             const waivers = fa.acquisition_status === "waivers";
             return (
@@ -393,23 +400,25 @@ export function ReplaceMenu({
                 <span className={s.who}>
                   <span className={s.name}>{fa.name}</span>
                   <span className={s.meta}>
-                    {fa.team} · {fa.valid_positions.filter((p) => p.length <= 2 && p !== "UT").join("/")}
+                    {fa.team} · {positionLabel(fa, sport)}{turns ? ` · ${turnsSay(turns)}` : ""}
                     {waivers ? <span className={`${s.inj} ${s.injSoft}`}>WAIVERS</span> : null}
                     {fa.injury_status ? <span className={s.inj}>{fa.injury_status}</span> : null}
                   </span>
                 </span>
-                <span className={s.games} title={`${fa.games_remaining} games left`}>
+                <span className={s.games} title={turns ? `${turnsSay(turns)} expected` : `${fa.games_remaining} games left`}>
                   {upcoming.map((d) => (
                     <span
                       key={d.index}
-                      className={`${s.gameTick} ${playing.has(d.index) && (start == null || d.index >= start) ? s.gameTickOn : ""}`}
+                      className={`${s.gameTick} ${playing.has(d.index) && mayPlay(turns, d.index) && (start == null || d.index >= start) ? s.gameTickOn : ""}`}
+                      data-unlikely={unlikely(turns, d.index) || undefined}
+                      title={daySay(turns, d.index, d.dow)}
                     />
                   ))}
                 </span>
                 <span
                   className={dk.mono}
                   style={{ width: 40, textAlign: "right", color: "var(--text-2)" }}
-                  title={worthTitle(worth, "a game over the games this pickup reaches", byStats)}
+                  title={worthTitle(worth, `a ${turns ? turnOf(turns) : "game"} over the games this pickup reaches`, byStats)}
                 >
                   {pts(worth.value)}
                 </span>
@@ -427,7 +436,7 @@ export function ReplaceMenu({
           Sorted by {byStats ? "the value each adds" : "projected change"} to your week · bars are his games left · column is{" "}
           {live === 0
             ? `his recent average${byStats ? " value" : ""}`
-            : `his expected ${byStats ? "value" : "points"} a game${live === options.length ? "" : ", or his recent average where he has no price"}`}
+            : `his expected ${byStats ? "value" : "points"} ${each}${live === options.length ? "" : ", or his recent average where he has no price"}`}
         </div>
       </Command>
     </Shell>

@@ -7,6 +7,7 @@
  */
 import { laneReason } from "@cv/core/lib/lanes";
 import { sportOf, type Sport } from "@cv/core/lib/sports";
+import { turnsSay } from "@cv/core/lib/turns";
 import type { DailyAction } from "@cv/core/types/daily-actions";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
 import type {
@@ -173,12 +174,13 @@ export function madeNow(days: readonly WeekDay[], addsFrom: number | null): stri
 /** The add in a tray day, as its card reads. */
 export function addCopy(add: NonNullable<DeskTrayDay["add"]>, days: readonly WeekDay[], addsFrom: number | null, fa: StreamerPlayer | undefined) {
   const lands = add.lands == null ? null : days[add.lands]?.dow ?? null;
+  const games = add.turns ? turnsSay(add.turns) : plural(add.games, "game");
   return {
     add: {
       id: add.player.id,
       name: add.player.name,
       team: fa?.team ?? "",
-      games: add.lands == null ? `${plural(add.games, "game")} left` : lands ? `${plural(add.games, "game")} from ${lands}` : "no games left this week",
+      games: add.lands == null ? `${games} left` : lands ? `${games} from ${lands}` : "no games left this week",
     },
     drop: add.drop ? { ...add.drop, staged: add.rides || undefined } : null,
     from: add.from,

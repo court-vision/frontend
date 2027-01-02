@@ -23,6 +23,8 @@ interface LaneSheetProps {
   load: (player: number) => Promise<StreamLanePlan>;
   onStart: (notify: LaneNotify, plan: StreamLanePlan) => Promise<"ok" | "refused">;
   starting: boolean;
+  /** Why none can be started here, where one can only be looked at. */
+  shut?: string | null;
   error: string | null;
 }
 
@@ -32,7 +34,7 @@ interface LaneSheetProps {
  * When the team's other lanes decide the same days, it is planned with them
  * (they share the adds), and their projections then are shown too.
  */
-export function LaneSheet({ player, container, demo, byStats, onClose, load, onStart, starting, error }: LaneSheetProps) {
+export function LaneSheet({ player, container, demo, byStats, onClose, load, onStart, starting, shut = null, error }: LaneSheetProps) {
   const open = player != null;
   const tz = useViewerZone();
   const [notify, setNotify] = useState<LaneNotify>("email");
@@ -99,15 +101,19 @@ export function LaneSheet({ player, container, demo, byStats, onClose, load, onS
                     ))}
                   </div>
                 ) : null}
-                <fieldset className={s.laneNotify}>
-                  <legend className={dk.label}>Tell me</legend>
-                  {LANE_SAY.notify.map(([to, say]) => (
-                    <label key={to}>
-                      <input type="radio" name="lane-notify" checked={notify === to} onChange={() => setNotify(to)} />
-                      {say}
-                    </label>
-                  ))}
-                </fieldset>
+                {shut ? (
+                  <span className={dk.sub}>{shut}</span>
+                ) : (
+                  <fieldset className={s.laneNotify}>
+                    <legend className={dk.label}>Tell me</legend>
+                    {LANE_SAY.notify.map(([to, say]) => (
+                      <label key={to}>
+                        <input type="radio" name="lane-notify" checked={notify === to} onChange={() => setNotify(to)} />
+                        {say}
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
               </>
             ) : null}
             {error ? <span className={dk.error}>{error}</span> : null}
@@ -115,20 +121,22 @@ export function LaneSheet({ player, container, demo, byStats, onClose, load, onS
           <div className={dk.dialogFoot}>
             <Dialog.Close asChild>
               <button type="button" className={dk.btn}>
-                Cancel
+                {shut ? "Close" : "Cancel"}
               </button>
             </Dialog.Close>
-            <button
-              type="button"
-              className={`${dk.btn} ${dk.btnPrimary}`}
-              disabled={!plan || starting}
-              onClick={() => {
-                if (!plan) return;
-                void onStart(notify, plan).then((outcome) => outcome === "ok" && onClose());
-              }}
-            >
-              {starting ? "Starting…" : "Start streaming"}
-            </button>
+            {shut ? null : (
+              <button
+                type="button"
+                className={`${dk.btn} ${dk.btnPrimary}`}
+                disabled={!plan || starting}
+                onClick={() => {
+                  if (!plan) return;
+                  void onStart(notify, plan).then((outcome) => outcome === "ok" && onClose());
+                }}
+              >
+                {starting ? "Starting…" : "Start streaming"}
+              </button>
+            )}
           </div>
         </Dialog.Content>
       </Dialog.Portal>

@@ -15,7 +15,7 @@ import { useViewer } from "@cv/core/lib/viewer";
 import { GUEST_BLOCK, sendBlock, type SendBlock } from "@cv/core/lib/send-block";
 import type { TeamHold } from "@cv/core/types/team-hold";
 import { useStreamLanesQuery } from "@cv/core/hooks/useStreamLanes";
-import { getSampleWeek, postSampleActions } from "@cv/core/lib/generated/calls";
+import { getSampleWeek, postSampleActions, postSampleLanePlan } from "@cv/core/lib/generated/calls";
 import { useConnectionsQuery } from "@cv/core/hooks/useConnections";
 import { useDailyActionsQuery } from "@cv/core/hooks/useDailyActions";
 import { useSelectedTeam } from "@cv/core/hooks/useSelectedTeam";
@@ -45,7 +45,7 @@ import { NO_PROTECTED } from "@cv/core/lib/week-desk-link";
 import { NOT_YET, OVER, noDeals, noLineups, useDemoTeam, useTeamDeals, type WeekDeals } from "@cv/core/desks/week/deals";
 import { marksOf } from "@cv/core/desks/week/marks";
 import { readOnlyBlock } from "@cv/core/desks/week/tray";
-import { DEMO_KEY, DEMO_MARKET_IO, demoIo, demoLookIo, teamIo, teamMarketIo, type MarketIo } from "@cv/core/desks/week/io";
+import { DEMO_KEY, DEMO_MARKET_IO, demoIo, demoLookIo, demoLookMarketIo, teamIo, teamMarketIo, type MarketIo } from "@cv/core/desks/week/io";
 import type { MarketMode } from "@cv/core/desks/week/market";
 import { NONE_STAGED, useAheadWeek, useAheadWeeks, type AheadWeeks } from "@cv/core/desks/week/useAheadWeeks";
 import { useLineupWrites, useRosterWrites, type LineupWrites, type RosterWrites } from "@cv/core/desks/week/useTeamWrites";
@@ -217,7 +217,7 @@ const finalOf = (weeks: readonly PastWeek[] | null, period: number | null): Week
 /** `demo`: the sport whose made-up week is shown, or null for the team's own. */
 export function WeekPage({ demo, view, market }: { demo: SportKey | null; view?: WeekView; market?: MarketMode }) {
   if (!demo) return <LiveWeek view={view} market={market} />;
-  return sportOf(demo).does.market ? <DemoWeek view={view} market={market} /> : <DemoLook sport={demo} view={view} />;
+  return sportOf(demo).does.moves ? <DemoWeek view={view} market={market} /> : <DemoLook sport={demo} view={view} market={market} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -331,10 +331,12 @@ function DemoWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   );
 }
 
-/** The demo of a sport whose leagues take no sends yet: a week to look at. */
-function DemoLook({ sport, view }: { sport: SportKey; view?: WeekView }) {
+/** The demo of a sport whose leagues take no sends yet: a week to look at, whose moves can be tried in the tray. */
+function DemoLook({ sport, view, market }: { sport: SportKey; view?: WeekView; market?: MarketMode }) {
   const team = DEMO_TEAMS[sport];
   const io = useMemo(() => demoLookIo(sport), [sport]);
+  const marketIo = useMemo(() => demoLookMarketIo(sport), [sport]);
+  const planLane = useCallback((player: number) => postSampleLanePlan({ body: { sport, player_id: player } }), [sport]);
   const desk = useWeekDesk(io);
   const block = sendBlock("sport_not_supported", team.id);
   return (
@@ -345,9 +347,10 @@ function DemoLook({ sport, view }: { sport: SportKey; view?: WeekView }) {
         teamId: team.id,
         sport,
         desk,
-        ...DEMO_MARKET_IO,
+        ...marketIo,
         ...settled(block.why),
         ...undealt(block.why),
+        planLane,
         teams: [team],
         selectTeam: () => {},
         addTeam: null,
@@ -361,6 +364,7 @@ function DemoLook({ sport, view }: { sport: SportKey; view?: WeekView }) {
         ahead: null,
       }}
       initialView={view}
+      initialMarket={market}
     />
   );
 }
@@ -490,7 +494,7 @@ function LiveWeek({ view, market }: { view?: WeekView; market?: MarketMode }) {
   const { does } = selected.sport;
   const espn = selected.provider === "espn";
   const browses = espn && does.weeks;
-  const deals = espn && does.market;
+  const deals = espn && does.moves;
   // Another week picked in the bar: a finished one, read from the stored lineups and shown read-only,
   // or a later one, its lineups to set. It belongs to the team it was picked on.
   const [pick, setPick] = useState<(WeekPick & { team: number }) | null>(null);

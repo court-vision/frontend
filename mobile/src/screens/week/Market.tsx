@@ -5,7 +5,7 @@ import { useSport } from "@cv/core/desks/desk/useSport";
 import type { Pickup } from "@cv/core/desks/team/season";
 import { gainText } from "@cv/core/desks/week/categories";
 import { monthDay, pts, shortName, signed } from "@cv/core/desks/week/format";
-import { MARKET_MODES, MARKET_POSITIONS, agentFacts, breakoutSignals, breakoutWhy, emptySay, gainFor, gainSign, injuryTag, marketSummary, useMarketList, waiversTag, windowWords, type MarketMode } from "@cv/core/desks/week/market";
+import { agentFacts, breakoutSignals, breakoutWhy, emptySay, gainFor, gainSign, injuryTag, marketModes, marketPositions, marketSummary, useMarketList, waiversTag, windowWords, type MarketMode } from "@cv/core/desks/week/market";
 import type { MarketIo } from "@cv/core/desks/week/io";
 import { usePlayerLines, type MarketStats } from "@cv/core/desks/week/usePlayerLines";
 import { useStatWindow } from "@cv/core/desks/week/useStatWindow";
@@ -14,6 +14,7 @@ import { useSeason } from "@cv/core/hooks/useSeason";
 import { oneDayTarget, type BreakoutRow, type MarketCol } from "@cv/core/lib/market";
 import { fmtStat } from "@cv/core/lib/scout";
 import { windowLabel } from "@cv/core/lib/statWindow";
+import { unlikely } from "@cv/core/lib/turns";
 import { pickAgain, weekRoster, type Pick } from "@cv/core/lib/week-desk";
 import type { DeskView, MarketRow, StripState, WeekDay, WeekMarketAsk } from "@cv/core/types/week-desk";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
@@ -28,7 +29,7 @@ import { Strip, useDayTabs } from "./Days";
 import type { WeekModel } from "./model";
 
 const NOBODY: StreamerPlayer[] = [];
-const MODES = MARKET_MODES.map((m) => [m.id, { week: "Week", day: "One day", breakouts: "Breakouts" }[m.id]] as const);
+const MODE_WORDS = { week: "Week", day: "One day", breakouts: "Breakouts" } satisfies Record<MarketMode, string>;
 const WINDOWS = ["season", "l5", "l10", "l15", "l30"];
 const GAIN_INK = { none: "text3", flat: "text3", up: "up", down: "down" } as const;
 
@@ -68,6 +69,7 @@ export function MarketSheet({ open, ...rest }: Omit<MarketProps, "io" | "desk"> 
 /** The free agents, by what each adds to the week or to one day of it. A tap opens who would leave for him, and one of those stages the two. */
 function Market({ model, io, desk, day, onDay, replacing, first, onClose }: MarketProps) {
   const { c } = useTheme();
+  const sport = useSport();
   const { source, addsFrom } = desk;
   const { days } = source;
   const tabs = useDayTabs(days, source.todayIndex);
@@ -86,8 +88,8 @@ function Market({ model, io, desk, day, onDay, replacing, first, onClose }: Mark
   );
   const read = useWeekMarket(model.desk, io.marketKey, ask, model.marks);
   const pool = read.data?.pool ?? NOBODY;
-  const stats = usePlayerLines(io, pool, true);
-  const list = useMarketList({ mode, answer: read.data?.market ?? null, pool, lines: stats.lines, categories: source.format === "categories", breakouts: model.breakouts.rows });
+  const stats = usePlayerLines(io, pool, sport.does.stats);
+  const list = useMarketList({ mode, answer: read.data?.market ?? null, pool, lines: stats.lines, categories: source.format === "categories", sport, breakouts: model.breakouts.rows });
   const { filters, setFilters, sort } = list;
   const { wantBreakouts } = model;
   useEffect(() => {
@@ -115,7 +117,7 @@ function Market({ model, io, desk, day, onDay, replacing, first, onClose }: Mark
   const top = (
     <>
       <View style={{ paddingHorizontal: 16, gap: 11, paddingBottom: 12 }}>
-        {replacing ? null : <Segments value={mode} onChange={setMode} of={MODES} />}
+        {replacing ? null : <Segments value={mode} onChange={setMode} of={marketModes(sport).map((m) => [m.id, MODE_WORDS[m.id]] as const)} />}
         {mode === "breakouts" ? (
           <Quiet>A starter is out and his minutes go to someone.</Quiet>
         ) : (
@@ -139,14 +141,18 @@ function Market({ model, io, desk, day, onDay, replacing, first, onClose }: Mark
       {mode === "day" && days.length > 1 && target != null ? <Strip tabs={tabs} at={target} onAt={onDay} shut={(i) => days[i].kind === "past" || i < (addsFrom ?? 0)} /> : null}
       {mode !== "breakouts" ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: mode === "day" ? 11 : 0, gap: 7 }} style={{ flexGrow: 0 }}>
-          <Pill on={sort != null} onPress={() => setSheet("sort")} more>{sort ? `By ${sort.label}` : source.format === "categories" ? "By value" : "By gain"}</Pill>
-          <Pill on={false} onPress={() => setSheet("window")} more>{windowLabel(window)}</Pill>
-          {MARKET_POSITIONS.filter((p) => p !== "all").map((p) => (
+          {list.cols.length ? (
+            <>
+              <Pill on={sort != null} onPress={() => setSheet("sort")} more>{sort ? `By ${sort.label}` : source.format === "categories" ? "By value" : "By gain"}</Pill>
+              <Pill on={false} onPress={() => setSheet("window")} more>{windowLabel(window)}</Pill>
+            </>
+          ) : null}
+          {marketPositions(sport).filter((p) => p !== "all").map((p) => (
             <Pill key={p} on={filters.position === p} onPress={() => setFilters({ position: filters.position === p ? "all" : p })}>{p}</Pill>
           ))}
           <Pill on={filters.hideInjured} onPress={() => setFilters({ hideInjured: !filters.hideInjured })}>Healthy</Pill>
           <Pill on={filters.hideWaivers} onPress={() => setFilters({ hideWaivers: !filters.hideWaivers })}>No waivers</Pill>
-          <Pill on={filters.b2bOnly} onPress={() => setFilters({ b2bOnly: !filters.b2bOnly })}>B2B</Pill>
+          {sport.market.backToBacks ? <Pill on={filters.b2bOnly} onPress={() => setFilters({ b2bOnly: !filters.b2bOnly })}>B2B</Pill> : null}
         </ScrollView>
       ) : null}
       <View style={{ paddingHorizontal: 18, paddingTop: 12, paddingBottom: 8, gap: 4 }}>
@@ -287,6 +293,7 @@ function Agent({ item, open, onOpen, ...rest }: AgentProps) {
 
 function Row({ fa, row, desk, target, sort, stats, open, onOpen }: { fa: StreamerPlayer; row: MarketRow } & Omit<AgentProps, "item" | "model" | "io" | "cols" | "replacing" | "onPick" | "onScout">) {
   const byStats = desk.source.format === "categories";
+  const facts = agentFacts(fa, row, { sport: useSport(), byStats, day: target });
   const gain = row.best ? gainFor(row.best, target) : null;
   const waivers = waiversTag(fa);
   const injured = injuryTag(fa);
@@ -298,7 +305,7 @@ function Row({ fa, row, desk, target, sort, stats, open, onOpen }: { fa: Streame
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ expanded: open }}
-      accessibilityLabel={[fa.name, agentFacts(fa, row, byStats), waivers, injured, stat && `${stat} ${sort!.name}`, gain != null && `${gainText(gain, byStats)} to your ${target != null ? "day" : "week"}`].filter(Boolean).join(", ")}
+      accessibilityLabel={[fa.name, facts, waivers, injured, stat && `${stat} ${sort!.name}`, gain != null && `${gainText(gain, byStats)} to your ${target != null ? "day" : "week"}`].filter(Boolean).join(", ")}
       onPress={onOpen}
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 16, minHeight: 62, opacity: pressed ? 0.6 : 1 })}
     >
@@ -308,9 +315,9 @@ function Row({ fa, row, desk, target, sort, stats, open, onOpen }: { fa: Streame
           <Name of={fa.name} size={15} face="medium" />
           {injured ? <T size={10.5} face="monoMed" ink="warn">{injured}</T> : null}
         </View>
-        <T size={12} ink="text3" lines={1}>{agentFacts(fa, row, byStats)}{waivers ? <T size={12} ink="warn"> · {waivers.toLowerCase()}</T> : null}</T>
+        <T size={12} ink="text3" lines={1}>{facts}{waivers ? <T size={12} ink="warn"> · {waivers.toLowerCase()}</T> : null}</T>
       </View>
-      <DaysOf states={row.strip} days={desk.source.days} target={target} />
+      <DaysOf row={row} days={desk.source.days} target={target} />
       <View style={{ width: 58, alignItems: "flex-end", gap: 1 }}>
         {sort ? (
           <>
@@ -325,15 +332,15 @@ function Row({ fa, row, desk, target, sort, stats, open, onOpen }: { fa: Streame
   );
 }
 
-/** The week in a strip: a filled day is a game that would count, a pale one a game with no spot open for it. */
-function DaysOf({ states, days, target }: { states: readonly StripState[]; days: readonly WeekDay[]; target: number | null }) {
+/** The week in a strip: a filled day is a game that would count, a pale one a game with no spot open for it, a low one a game he likelier sits out. */
+function DaysOf({ row: { strip: states, turns }, days, target }: { row: MarketRow; days: readonly WeekDay[]; target: number | null }) {
   const { c } = useTheme();
   const fill = { open: c.preview, busy: mix(c.preview, c.bg, 0.3), past: c.line2, none: c.surface2 } satisfies Record<StripState, string>;
   // A long week goes on a second line rather than into his name
   return (
-    <View accessibilityElementsHidden style={{ flexDirection: "row", flexWrap: "wrap", gap: 2, width: 7 * 9 }}>
+    <View accessibilityElementsHidden style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 2, width: 7 * 9 }}>
       {states.map((s, i) => (
-        <View key={days[i]?.date ?? i} style={{ width: 7, height: 14, borderRadius: 2 * c.round, backgroundColor: fill[s], opacity: target != null && target !== i ? 0.35 : 1 }} />
+        <View key={days[i]?.date ?? i} style={{ width: 7, height: unlikely(turns, i) ? 6 : 14, marginVertical: unlikely(turns, i) ? 4 : 0, borderRadius: 2 * c.round, backgroundColor: fill[s], opacity: target != null && target !== i ? 0.35 : 1 }} />
       ))}
     </View>
   );
@@ -358,7 +365,7 @@ function Elsewhere({ breakout: { candidate }, onScout }: { breakout: BreakoutRow
 /** Under a free agent: his averages, and everyone he could take the place of, the least to lose first. */
 function Opened({ fa, model, io, desk, target, cols, stats, replacing, onPick, onScout }: { fa: StreamerPlayer } & Omit<AgentProps, "item" | "open" | "onOpen" | "sort">) {
   const { c } = useTheme();
-  const { does } = useSport();
+  const sport = useSport();
   const window = useStatWindow((s) => s.window);
   const roster = useMemo(() => new Map(weekRoster(desk.source).map((p) => [p.id, p])), [desk.source]);
   const asked = useMemo<WeekMarketAsk | null>(() => (replacing ? null : { ask: "drops", player: fa.player_id, day: target, from: null }), [replacing, fa.player_id, target]);
@@ -400,7 +407,7 @@ function Opened({ fa, model, io, desk, target, cols, stats, replacing, onPick, o
             market.drops.map((o) => {
               const p = o.drop != null ? roster.get(o.drop) : null;
               const gain = gainFor(o, target);
-              const facts = [p && (p.season != null ? `${priced(p.season)} rest of season` : `${priced(p.avg)} a game`), target != null && `${signed(o.week)} week`].filter(Boolean).join(" · ");
+              const facts = [p && (p.season != null ? `${priced(p.season)}${sport.takesTurns ? " a day, " : " "}rest of season` : `${priced(p.avg)} a game`), target != null && `${signed(o.week)} week`].filter(Boolean).join(" · ");
               const name = o.drop == null ? "Open roster spot" : (p?.name ?? `#${o.drop}`);
               const on = staged?.player === fa.player_id && staged.drop === o.drop;
               return (
@@ -422,7 +429,7 @@ function Opened({ fa, model, io, desk, target, cols, stats, replacing, onPick, o
           )}
         </View>
       )}
-      {fa.nba_player_id != null && does.scout ? <View style={{ flexDirection: "row" }}><Btn onPress={() => onScout(fa.nba_player_id!)}>Scout him</Btn></View> : null}
+      {fa.nba_player_id != null && sport.does.scout ? <View style={{ flexDirection: "row" }}><Btn onPress={() => onScout(fa.nba_player_id!)}>Scout him</Btn></View> : null}
     </View>
   );
 }

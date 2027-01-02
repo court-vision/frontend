@@ -6,31 +6,34 @@ import { BarChart3, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { Headshot } from "@/components/desk/Headshot";
 import { PlayerLink } from "@/components/desk/PlayerLink";
 import dk from "@/components/desk/desk.module.css";
+import { useSport } from "@cv/core/desks/desk/useSport";
 import { useSeason } from "@cv/core/hooks/useSeason";
 import { seasonOf, type BreakoutRow, type MarketCol } from "@cv/core/lib/market";
 import { fmtStat } from "@cv/core/lib/scout";
 import type { StatWindow } from "@cv/core/lib/statWindow";
+import { daySay, unlikely } from "@cv/core/lib/turns";
 import type { Pick } from "@cv/core/lib/week-desk";
-import type { LineupMode, MarketAnswer, MarketRow, StripState, WeekAdd, WeekDay } from "@cv/core/types/week-desk";
+import type { LineupMode, MarketAnswer, MarketRow, WeekAdd, WeekDay } from "@cv/core/types/week-desk";
 import type { BreakoutCandidateResp } from "@cv/core/types/breakout";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
 import { monthDay, signed } from "@cv/core/desks/week/format";
 import {
-  MARKET_MODES,
-  MARKET_POSITIONS,
   agentFacts,
+  agentTitle,
   breakoutSignals,
   breakoutWhy,
   dropFacts,
+  dropTitle,
   emptySay,
   gainFor,
   gainSign,
   injuryTag,
+  marketModes,
+  marketPositions,
   marketSummary,
   useMarketList,
   waiversTag,
   windowWords,
-  worthTitle,
   type MarketMode,
 } from "@cv/core/desks/week/market";
 import type { MarketStats } from "@cv/core/desks/week/usePlayerLines";
@@ -95,23 +98,25 @@ interface MarketProps {
   inline?: boolean;
 }
 
-const NO_OPEN: number[] = [];
-
 /** The stat line's columns, by how wide each one's numbers run: "10", "34", "39.4", "6.8". */
 const lineColumns = (cols: readonly MarketCol[]) =>
   cols.map((c) => (c.key === "gp" ? "20px" : `minmax(0, ${c.digits === 0 ? 0.9 : c.key === "fpts" || c.key === "pts" ? 1.2 : 1}fr)`)).join(" ");
 
 export function MarketPane(props: MarketProps) {
   const { days, todayIndex, answer, mode, onMode, day, onDay, pool, stats, categories, pinned, onHover, onClose, inline = false } = props;
+  const sport = useSport();
   const window = useStatWindow((st) => st.window);
   const target = mode === "day" ? day : null;
-  const open = answer?.open ?? NO_OPEN;
+  // A day's open spots: a number for each kind of player they are for, where a sport has several.
+  const byKind = answer?.open_by_kind?.length ? answer.open_by_kind : null;
+  const openOn = (day: number): readonly number[] => byKind?.[day] ?? [answer?.open[day] ?? 0];
   const { filters, setFilters: set, ranked, rowOf, cols, sort, setSort, shown, breakoutRows } = useMarketList({
     mode,
     answer,
     pool,
     lines: stats.lines,
     categories,
+    sport,
     breakouts: props.breakouts,
   });
   const list = useRef<HTMLDivElement>(null);
@@ -177,7 +182,7 @@ export function MarketPane(props: MarketProps) {
 
       <div className={s.marketBar}>
         <div className={dk.rail} role="radiogroup" aria-label="Market mode">
-          {MARKET_MODES.map((m) => {
+          {marketModes(sport).map((m) => {
             const on = mode === m.id;
             return (
               <button key={m.id} type="button" role="radio" aria-checked={on} className={`${dk.seg} ${on ? dk.segOn : ""}`} onClick={() => onMode(m.id)} title={m.title}>
@@ -209,11 +214,11 @@ export function MarketPane(props: MarketProps) {
             <input value={filters.query} onChange={(e) => set({ query: e.target.value })} placeholder="Name or team" spellCheck={false} aria-label="Search free agents" />
           </label>
         ) : null}
-        <WindowPicker />
+        {cols.length ? <WindowPicker /> : null}
         {mode !== "breakouts" ? (
           <>
             <div className={`${dk.rail} ${s.marketPos}`} role="radiogroup" aria-label="Position">
-              {MARKET_POSITIONS.map((p) => {
+              {marketPositions(sport).map((p) => {
                 const on = filters.position === p;
                 return (
                   <button key={p} type="button" role="radio" aria-checked={on} className={`${dk.seg} ${on ? dk.segOn : ""}`} onClick={() => set({ position: p })}>
@@ -224,9 +229,11 @@ export function MarketPane(props: MarketProps) {
               })}
             </div>
             <span className={s.marketToggles}>
-              <Toggle on={filters.b2bOnly} onClick={() => set({ b2bOnly: !filters.b2bOnly })} title="Only teams with a back-to-back left">
-                B2B
-              </Toggle>
+              {sport.market.backToBacks ? (
+                <Toggle on={filters.b2bOnly} onClick={() => set({ b2bOnly: !filters.b2bOnly })} title="Only teams with a back-to-back left">
+                  B2B
+                </Toggle>
+              ) : null}
               <Toggle on={filters.hideInjured} onClick={() => set({ hideInjured: !filters.hideInjured })} title="Hide anyone with an injury tag">
                 Healthy
               </Toggle>
@@ -270,13 +277,18 @@ export function MarketPane(props: MarketProps) {
             {sort ? windowWords(window, "each player's") : `vs ${props.lineupMode === "best" ? "best lineups" : "lineups as set"}`}
           </span>
         </span>
-        <span className={s.strip} title="Your open spots each day: where a game counts without benching anyone">
+        <span
+          className={s.strip}
+          title={`Your open spots each day${byKind && sport.kinds ? `, ${sport.kinds.map((k) => `${k.label.toLowerCase()}'`).join(" above ")}` : ""}: where a game counts without benching anyone`}
+        >
           {days.map((d) => (
             <span key={d.index} className={s.stripHead} data-today={d.index === todayIndex} data-target={d.index === target}>
               <span>{d.dow[0]}</span>
-              <span className={s.stripOpen} data-open={(open[d.index] ?? 0) > 0}>
-                {d.kind === "past" ? "·" : open[d.index] ?? 0}
-              </span>
+              {openOn(d.index).map((spots, k) => (
+                <span key={k} className={s.stripOpen} data-open={spots > 0}>
+                  {d.kind === "past" ? "·" : spots}
+                </span>
+              ))}
             </span>
           ))}
         </span>
@@ -297,7 +309,7 @@ export function MarketPane(props: MarketProps) {
             {valueNote}
           </button>
         )}
-        <span className={s.marketLine} role="group" aria-label={`Stats, ${windowWords(window, "each player's")}`}>
+        {cols.length ? <span className={s.marketLine} role="group" aria-label={`Stats, ${windowWords(window, "each player's")}`}>
           {cols.map((c) =>
             mode === "breakouts" ? (
               <span key={c.key} className={dk.label}>
@@ -317,7 +329,7 @@ export function MarketPane(props: MarketProps) {
               </button>
             )
           )}
-        </span>
+        </span> : null}
       </div>
 
       <div
@@ -380,11 +392,12 @@ function Failed({ why, again }: MarketFailed) {
   );
 }
 
-function Strip({ states }: { states: StripState[] }) {
+/** His games this week, a cell a day: fainter on a day he likelier sits out. */
+function Strip({ row: { strip, turns }, days }: { row: MarketRow; days: readonly WeekDay[] }) {
   return (
     <span className={s.strip} aria-hidden>
-      {states.map((st, i) => (
-        <span key={i} className={s.stripCell} data-state={st} />
+      {strip.map((st, i) => (
+        <span key={i} className={s.stripCell} data-state={st} data-unlikely={unlikely(turns, i) || undefined} title={daySay(turns, i, days[i]?.dow ?? "")} />
       ))}
     </span>
   );
@@ -393,6 +406,7 @@ function Strip({ states }: { states: StripState[] }) {
 /** One free agent's averages over the window, under the headings they sort by. */
 function StatLine({ fa, stats, cols, sort, window }: ItemProps) {
   const line = fa.nba_player_id != null ? stats.lines.get(fa.nba_player_id) : undefined;
+  if (!cols.length) return null;
   return (
     // His numbers in full, read out, are the stats button's to give.
     <span className={s.marketLine} data-stale={stats.stale || undefined} title={line ? `A game, ${windowWords(window, "his")}` : undefined} aria-hidden>
@@ -424,10 +438,12 @@ interface ItemProps extends MarketProps, StatShow {
 }
 
 function FaItem(props: ItemProps) {
-  const { fa, row, target, categories, selected, onHover, onPin, statsId, statsFollow, onStats } = props;
+  const sport = useSport();
+  const { fa, row, days, target, categories, selected, onHover, onPin, statsId, statsFollow, onStats } = props;
   // `worth` is the price his gain is built on: the day's expected points, or those of the games an
   // add made now still reaches, when the live projection has them; his recent average when it does not.
-  const { best, worth } = row;
+  const { best } = row;
+  const say = { sport, byStats: categories, day: target };
   const statsOpen = statsId === fa.player_id;
   const gain = best ? gainFor(best, target) : null;
   const waivers = waiversTag(fa);
@@ -449,7 +465,7 @@ function FaItem(props: ItemProps) {
         }}
         onBlur={() => onHover(null)}
         onKeyDown={(e) => {
-          if (e.key !== "i" || e.metaKey || e.ctrlKey || e.altKey) return;
+          if (e.key !== "i" || !sport.does.stats || e.metaKey || e.ctrlKey || e.altKey) return;
           e.preventDefault();
           onStats(statsOpen ? null : fa);
         }}
@@ -460,10 +476,8 @@ function FaItem(props: ItemProps) {
         <span className={s.marketWho}>
           <span className={s.marketName}>{fa.name}</span>
           <span className={s.marketMeta}>
-            <span title={worthTitle(worth, `${target != null ? "that day" : "a game over his games left this week"}: his role and his chance of playing counted`, categories)}>
-              {agentFacts(fa, row, categories)}
-            </span>
-            {fa.has_b2b ? <span className={s.marketTag}>B2B</span> : null}
+            <span title={agentTitle(row, say)}>{agentFacts(fa, row, say)}</span>
+            {sport.market.backToBacks && fa.has_b2b ? <span className={s.marketTag}>B2B</span> : null}
             {waivers ? (
               <span className={`${s.marketTag} ${s.marketTagWarn}`} title={fa.waivers_until ? `Clears waivers ${fa.waivers_until}` : "On waivers"}>
                 {waivers}
@@ -477,22 +491,24 @@ function FaItem(props: ItemProps) {
             ) : null}
           </span>
         </span>
-        <Strip states={row.strip} />
+        <Strip row={row} days={days} />
         <span className={s.marketGain} data-sign={gainSign(gain)}>
           {gain == null ? "—" : signed(gain)}
         </span>
         <StatLine {...props} />
       </button>
-      <button
-        type="button"
-        className={`${dk.iconBtn} ${s.marketStats}`}
-        aria-label={`${fa.name}'s stats`}
-        aria-pressed={statsOpen}
-        title="Stats (I)"
-        onClick={() => onStats(statsOpen ? null : fa)}
-      >
-        <BarChart3 size={13} />
-      </button>
+      {sport.does.stats ? (
+        <button
+          type="button"
+          className={`${dk.iconBtn} ${s.marketStats}`}
+          aria-label={`${fa.name}'s stats`}
+          aria-pressed={statsOpen}
+          title="Stats (I)"
+          onClick={() => onStats(statsOpen ? null : fa)}
+        >
+          <BarChart3 size={13} />
+        </button>
+      ) : null}
       {selected ? <DropOptions {...props} /> : null}
     </div>
   );
@@ -502,6 +518,7 @@ function FaItem(props: ItemProps) {
 function DropOptions({ fa, target, categories, days, offers, offersFailed, nameOf, avgOf, seasonOf, pinned, pinnedBlocked, onHover, onPin }: ItemProps) {
   const pick = pinned && pinned.player === fa.player_id ? pinned : null;
   const day = pick?.from != null ? days[pick.from] : null;
+  const say = { sport: useSport(), byStats: categories };
   if (!offers) {
     return (
       <div className={s.marketDetail}>
@@ -526,11 +543,8 @@ function DropOptions({ fa, target, categories, days, offers, offersFailed, nameO
                 onPin({ player: fa.player_id, drop: o.drop });
               }}>
               <span className={s.marketOptionName}>{o.drop == null ? "Open roster spot" : nameOf(o.drop)}</span>
-              <span
-                className={dk.sub}
-                title={season != null ? worthTitle({ value: season, live: true }, "a game over the rest of the season, the games he is expected to miss counted", categories) : undefined}
-              >
-                {o.drop == null ? "" : dropFacts({ season, avg: avgOf(o.drop) }, categories)}
+              <span className={dk.sub} title={season != null ? dropTitle(say) : undefined}>
+                {o.drop == null ? "" : dropFacts({ season, avg: avgOf(o.drop) }, say)}
                 {target != null ? ` · ${signed(o.week)} wk` : ""}
               </span>
               <span className={s.marketGain} data-sign={gainSign(value)}>
