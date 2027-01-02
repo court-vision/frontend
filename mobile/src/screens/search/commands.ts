@@ -40,12 +40,12 @@ export function useCommands(model: HomeModel): Command[] {
   const light = useLook((s) => s.light);
   const { data, picked, pick, demo } = model;
   return useMemo(() => {
-    const [standings, draft] = [lensInfo("teams"), desk("draft")];
+    const [standings, draft, team] = [lensInfo("teams"), desk("draft"), desk("team")];
     const account = `${ACCOUNT.href}`;
     return [
       ...TABS.map((t): Command => {
         const d = DESKS.find((x) => x.href === t.href)!;
-        return { key: t.name, label: t.label, note: d.note, icon: t.sf, group: "Pages", keywords: d.keywords, run: go(t.href) };
+        return { key: t.name, label: t.label, note: d.note, icon: t.sf, group: "Pages", keywords: d.keywords, run: () => router.dismissTo(t.href as Href) };
       }),
       ...(data?.teams ?? []).map((team): Command => ({
         key: `team-${team.team_id}`,
@@ -58,6 +58,7 @@ export function useCommands(model: HomeModel): Command[] {
         under: "teams",
         run: () => toWeek({ demo, pick }, team),
       })),
+      { key: "team", label: team.label, note: "The rest of its season, the standings and trades", icon: "person", group: "Pages", keywords: [...team.keywords, "season", "trade"], under: "more", run: go(team.href) },
       { key: "players", label: "Players", note: "Tonight, the season, and who is being added", icon: "list.number", group: "Scout", keywords: ["scout", "rankings", "market", "adds", "drops", "free agents", "leaders"], under: "more", run: list("pool") },
       { key: "standings", label: standings.overview, note: "Every NBA team, its record and ratings", icon: "trophy", group: "Scout", keywords: ["scout", "nba", "teams", "ratings"], under: "more", run: list("teams") },
       { key: "slate", label: "Slate", note: "The week's games, as they run", icon: "sportscourt", group: "Scout", keywords: ["scout", "games", "scores", "tonight", "live", "tracker", "schedule"], run: list("slate") },

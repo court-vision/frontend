@@ -292,8 +292,14 @@ appId: dev.jlkendrick.vision
 - extendedWaitUntil:
     visible: "Paint Beasts 5.*"
     timeout: 30000
-# The season: what each of yours adds a week, the average team pulled in beside it, and then the standings
-- tapOn: "Team"
+# The season, over the weeks: what each of yours adds a week, the average team pulled in beside it, and then the standings
+- tapOn: "Week"
+- tapOn: "Week 4, .*"
+- extendedWaitUntil:
+    visible: "Rest of season.*"
+    timeout: 30000
+- takeScreenshot: 14l-weeks
+- tapOn: "Rest of season.*"
 - extendedWaitUntil:
     visible: "1, Jamal Murray, .*"
     timeout: 60000
@@ -399,7 +405,11 @@ appId: dev.jlkendrick.vision
     visible: "Victor Wembanyama, recent"
     timeout: 30000
 - takeScreenshot: 15d-search-recent
-- tapOn: "Home"
+- inputText: "home"
+- extendedWaitUntil:
+    visible: "Home, .*"
+    timeout: 30000
+- pressKey: Enter
 - extendedWaitUntil:
     visible: "Paint Beasts 5.*"
     timeout: 30000

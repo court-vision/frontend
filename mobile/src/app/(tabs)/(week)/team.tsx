@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useIsFocused } from "expo-router";
 import { useDemoTeam, useLiveTeam, type PartnerPickState } from "@cv/core/desks/team/model";
 import { SPORTS } from "@cv/core/lib/sports";
 import { DEFAULT_WINDOW } from "@cv/core/lib/team-desk";
@@ -8,13 +7,7 @@ import { useDemo } from "~/demo";
 import { TeamScreen } from "~/screens/team/Team";
 
 export default function Team() {
-  const seen = useIsFocused();
-  const demo = useDemo((s) => s.on);
-  // Every tab is there from the start: this one reads nothing before it is first opened
-  const [opened, setOpened] = useState(seen);
-  if (seen && !opened) setOpened(true);
-  if (!opened) return null;
-  return demo ? <Sample /> : <Mine />;
+  return useDemo((s) => s.on) ? <Sample /> : <Mine />;
 }
 
 function useLook() {

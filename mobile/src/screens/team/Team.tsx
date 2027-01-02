@@ -1,9 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
-import { router, type Href } from "expo-router";
 import { GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { WEEK_DESK } from "@cv/core/desks/desk/routes";
 import type { PartnerPickState, TeamModel } from "@cv/core/desks/team/model";
 import { besides, change, foundGains, foundIn, foundOver, gainUnit, pickupsOf, seasonOf, shortSay, testedGains, toggled, tradesWith, triedOf, weeksOf, whole, windowsOf, type SeasonTeam, type Tried } from "@cv/core/desks/team/season";
 import { useDebouncedValue } from "@cv/core/hooks/useDebouncedValue";
@@ -15,7 +13,7 @@ import { toast } from "@cv/core/platform/toast";
 import type { ValueWindowKey } from "@cv/core/types/team-desk";
 import { openPlayer } from "~/player";
 import { toAdd } from "~/screens/account/add/go";
-import { toPickup } from "~/to-week";
+import { openWeek, toPickup } from "~/to-week";
 import { Choose } from "~/ui/choose";
 import { Quiet, Say } from "~/ui/page";
 import { useTheme } from "~/ui/theme";
@@ -137,7 +135,7 @@ export function TeamScreen({ model, window, onWindow, onPick }: TeamScreenProps)
           ) : status === "error" ? (
             <Say title="Your teams could not be read" say={model.message} door="Try again" onPress={() => void again()} busy={pulled} />
           ) : model.unsupported ? (
-            <Say title="This league can't be read here yet" say={model.unsupported} door={teams.length > 1 ? "Pick another team" : "Open its week"} onPress={() => (teams.length > 1 ? setPicking(true) : router.navigate(WEEK_DESK as Href))} />
+            <Say title="This league can't be read here yet" say={model.unsupported} door={teams.length > 1 ? "Pick another team" : "Open its week"} onPress={() => (teams.length > 1 ? setPicking(true) : openWeek())} />
           ) : failed || season ? (
             <Say title="The league could not be read" say={failed ? userMessage(failed, "Check your connection.") : "Court Vision could not tell which team in this league is yours."} door="Try again" onPress={() => void again()} busy={pulled} />
           ) : (
