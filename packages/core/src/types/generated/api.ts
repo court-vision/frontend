@@ -6651,6 +6651,12 @@ export interface OpAdd {
    * reads as true.
    */
   bench?: boolean;
+  /**
+   * Claim him off waivers: a pickup for the day they end, whose plan says what a won claim costs.
+   * False: not, and the answer says where he could be claimed. A `cv` too old to ask for it leaves it
+   * out
+   */
+  claim?: boolean | null;
   /** Who leaves for him; null: an open spot */
   drop?: number | null;
   /** The free agent's ESPN player id */

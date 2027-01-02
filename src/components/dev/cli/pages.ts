@@ -265,7 +265,9 @@ A pipe searches the whole game: \`plays spurs | grep dunk\` prints every dunk so
     team: true,
     body: `Picks up a free agent, with the drop that makes room for him when your roster is full. The plan says when he counts from, what he adds to your week and how many adds you have left.
 
-In a later day's folder, or with \`at thu\`, the pickup is scheduled: Thursday's is first tried at Wednesday's first tip-off. An add counts for Thursday from then on, and the player you drop still plays out Wednesday. With no games on Wednesday, it is tried as Wednesday begins. \`pickups\` lists what is waiting.`,
+In a later day's folder, or with \`at thu\`, the pickup is scheduled: Thursday's is first tried at Wednesday's first tip-off. An add counts for Thursday from then on, and the player you drop still plays out Wednesday. With no games on Wednesday, it is tried as Wednesday begins. \`pickups\` lists what is waiting.
+
+Nobody on waivers can be added, only claimed. \`--claim\` schedules a pickup for the day his waivers end: the claim goes in the evening before, and ESPN runs the league's claims early that day. If you win him your team goes to the back of the waiver order, and \`cancel\` takes the claim back until ESPN has run it. A pickup without it waits for him to clear, and a team that claims him gets him first. Leagues that bid for players on waivers aren't covered.`,
     takes: [
       ["add ausar thompson", "with a roster spot open"],
       ["add ausar thompson drop kessler", "and who goes"],
@@ -274,8 +276,9 @@ In a later day's folder, or with \`at thu\`, the pickup is scheduled: Thursday's
     examples: [
       { line: "add ausar thompson drop kessler" },
       { line: "at thu add ausar thompson drop kessler", says: "The same on Thursday, scheduled." },
+      { line: "add bub carrington drop kessler --claim", says: "He is on waivers, so he is claimed." },
     ],
-    see: ["fa", "drop", "pickups", "at"],
+    see: ["fa", "drop", "pickups", "cancel", "at"],
   },
   {
     id: "drop",
