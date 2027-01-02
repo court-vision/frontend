@@ -48,6 +48,21 @@ appId: dev.jlkendrick.vision
     visible: "October"
     timeout: 60000
 - takeScreenshot: 8-player-month
+# His team's page goes by a slider of its own
+- tapOn: "Suns, his team"
+- extendedWaitUntil:
+    visible: "Devin Booker, .*"
+    timeout: 60000
+- takeScreenshot: 8-team
+- tapOn: "October, .*"
+- extendedWaitUntil:
+    visible: "October"
+    timeout: 60000
+- takeScreenshot: 8-team-month
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Suns, his team"
+    timeout: 60000
 # Under him is the slate, where a game opens in its place
 - tapOn: "Back"
 - extendedWaitUntil:

@@ -1198,6 +1198,12 @@ export const getSchema = /* @__PURE__ */ caller("GET /v1/sqlmate/schema");
  */
 export const getNbaTeams = /* @__PURE__ */ caller("GET /v1/teams/");
 
+/**
+ * Returns each player's box score line in each of the team's games this season, for averages over any
+ * days of it. A traded player has only the games he played for this team.
+ */
+export const getTeamLines = /* @__PURE__ */ caller("GET /v1/teams/{team_abbrev}/lines");
+
 /** Returns the live, most recent, or next upcoming game for an NBA team. */
 export const getTeamLiveGame = /* @__PURE__ */ caller("GET /v1/teams/{team_abbrev}/live-game");
 

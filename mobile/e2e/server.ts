@@ -13,8 +13,9 @@ import { dime } from "./dime";
 import { drafts, forgetDrafts } from "./drafts";
 import { league } from "./team";
 import { HOME_DEMO, HOME_DEMO_CHECKINS, HOME_DEMO_DATE, HOME_DEMO_NOW, HOME_DEMO_SLATE, demoLiveMatchup } from "../../packages/core/src/lib/home-demo";
-import type { GamePlay, GamePlaysData } from "../../packages/core/src/types/games";
+import type { GamePlay, GamePlaysData, TeamScheduleData } from "../../packages/core/src/types/games";
 import type { SendLineupsData, SendLineupsRequest } from "../../packages/core/src/types/lineup-editor";
+import type { TeamLinesData } from "../../packages/core/src/types/nba-team";
 
 const OUT = process.argv[2] ?? "out";
 mkdirSync(OUT, { recursive: true });
@@ -194,6 +195,15 @@ function plays(id: string): Response {
   return json({ game_id: id, rev: 2, final: false, plays: [made(1, "BOS", 1628401, "D. White", "makes 25-ft three", 3, 38, 39), made(2, "ORL", 1630532, "F. Wagner", "makes dunk", 2, 38, 41)] } satisfies GamePlaysData);
 }
 
+/** What a team's players did in the games it has played: two of them, the same in each. */
+async function linesOf(team: string): Promise<Response> {
+  const { data } = (await (await fetch(`https://api.courtvision.dev/v1/teams/${team}/schedule?limit=82`)).json()) as { data: TeamScheduleData };
+  const days = data.schedule.filter((g) => g.status === "final").map((g) => g.date);
+  const line = { min: 34, pts: 26, reb: 4, ast: 7, stl: 1, blk: 0, tov: 3, fg3m: 3, fgm: 9, fga: 19, ftm: 5, fta: 6, fpts: 41 };
+  const player = (nba_player_id: number, name: string, position: string, less: number) => ({ nba_player_id, name, position, games: days.map((date) => ({ ...line, date, pts: line.pts - less, fpts: line.fpts - less })) });
+  return json({ team, season: "2026-27", players: [player(1626164, "Devin Booker", "G", 0), player(1628384, "OG Anunoby", "F", 9)] } satisfies TeamLinesData);
+}
+
 /** What Account reads: the first two teams are set as the website's sample ones are, the last one's ESPN sign-in has ended. */
 const IDS = TEAMS.teams.map((t) => t.team_id);
 const DIME = IDS.map((team_id, i) => demoDimeTeam({ ...(demoDime()[i] ?? idleDemoDime(team_id)), team_id }, DEMO_PREFS, undefined));
@@ -236,6 +246,8 @@ async function answer(req: Request): Promise<Response> {
     return json({ key: KEY });
   }
   if (at.startsWith("/v1/week/sample")) return passOn(await sample(at.slice("/v1/week/sample".length) + search, req.method === "POST" ? ((await req.json()) as object) : undefined));
+  const of = at.match(/^\/v1\/teams\/([A-Z]{3})\/lines$/);
+  if (of) return linesOf(of[1]!);
   if (/^\/v1\/(players|teams|rankings|ownership)\//.test(at)) return passOn(await fetch(`https://api.courtvision.dev${at}${search}`));
   const one = at.match(/^\/v1\/games\/[\d-]+\/([^/]+)$/);
   if (one) return inside(one[1]!);

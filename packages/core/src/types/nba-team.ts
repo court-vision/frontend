@@ -11,3 +11,5 @@ type S = components["schemas"];
 export type NBATeamStatsData = S["NBATeamStatsData"];
 export type NBATeamRosterPlayer = S["NBATeamRosterPlayer"];
 export type NBATeamRosterData = S["NBATeamRosterData"];
+export type TeamLinesData = S["TeamLinesData"];
+export type TeamPlayerLines = S["TeamPlayerLines"];

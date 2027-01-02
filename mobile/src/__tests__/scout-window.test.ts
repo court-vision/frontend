@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { lookAt, noneIn, ranksOf } from "@cv/core/desks/scout/player";
-import { monthsOf, movedOver, windowWords } from "@cv/core/desks/scout/window";
+import { lookAt, ranksOf } from "@cv/core/desks/scout/player";
+import { monthsOf, movedOver, noneIn, windowWords } from "@cv/core/desks/scout/window";
 import { dayAt, dayIndex } from "@cv/core/lib/scout-glance";
 import type { GameLog, PlayerStats } from "@cv/core/types/player";
 
