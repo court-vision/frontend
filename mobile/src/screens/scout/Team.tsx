@@ -123,7 +123,7 @@ export function TeamPage({ team }: { team: string }) {
           <None>{noneIn(look.name)}</None>
         ) : (
           <>
-            <Heads>{look.head}</Heads>
+            {box?.players.length ? <Heads>{look.head}</Heads> : <None>{look.games.length === 1 ? "No box score of this game is in yet." : "No box scores of these games are in yet."}</None>}
             {box?.players.map((p) => {
               const person = people?.byId.get(p.id);
               const gone = person?.team && person.team !== team ? person.team : null;
