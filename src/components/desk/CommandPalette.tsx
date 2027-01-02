@@ -34,7 +34,7 @@ import { useSignOut } from "@/hooks/useSignOut";
 import { useTeamsQuery } from "@cv/core/hooks/useTeams";
 import { leagueName, teamName, teamTag } from "@cv/core/lib/account";
 import { demoSport } from "@cv/core/lib/demo-team";
-import { groupMatches, type PaletteGroup } from "@/lib/palette";
+import { groupMatches, type PaletteGroup } from "@cv/core/lib/palette";
 import { directoryMatches, focusToSearch, LENSES, matchTeams, type Lens } from "@cv/core/lib/scout";
 import { useUIStore } from "@cv/core/stores/useUIStore";
 import { Headshot } from "./Headshot";

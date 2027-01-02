@@ -1,16 +1,16 @@
 import { useState } from "react";
-import { Alert, Image, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { Image, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { router, type Href } from "expo-router";
 import Constants from "expo-constants";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "@cv/core/platform/toast";
 import { ACCOUNT, deskHref } from "@cv/core/desks/desk/routes";
 import { useTable, type AccountSource } from "@cv/core/desks/account/useTable";
 import { earlyLine, featuresLine } from "@cv/core/desks/account/table";
 import { focusToSearch } from "@cv/core/lib/account";
 import { setDemo } from "~/demo";
 import { useLook } from "~/look";
-import { signOut, useMayMove } from "~/session";
+import { useMayMove } from "~/session";
+import { askToSignOut } from "~/sign-out";
 import { openOnSite } from "~/site";
 import { T } from "~/ui/bits";
 import { Note, Say } from "~/ui/page";
@@ -102,14 +102,5 @@ function Waiting() {
 function SignOut() {
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const leave = async () => {
-    setBusy(true);
-    if (!(await signOut(client))) toast.warning("Signed out here", { description: "The server couldn't be told. Sign this phone out on the website's Account page too." });
-  };
-  const ask = () =>
-    Alert.alert("Sign out of this iPhone?", undefined, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Sign out", style: "destructive", onPress: () => void leave() },
-    ]);
-  return <Foot title="Sign out" busy={busy} onPress={ask} />;
+  return <Foot title="Sign out" busy={busy} onPress={() => askToSignOut(client, () => setBusy(true))} />;
 }
