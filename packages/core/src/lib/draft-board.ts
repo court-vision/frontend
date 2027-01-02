@@ -629,6 +629,15 @@ export function sortableKey(key: BoardSortKey, columns: BoardColumn[]): BoardSor
   return columns.some((column) => column.key === key) ? key : "board_rank";
 }
 
+/** The sort to actually use: one sent back to the big board reads from its top, whichever way the column it lost was read. */
+export function sortInUse(
+  picked: Pick<BoardView, "sortKey" | "sortDirection">,
+  columns: BoardColumn[]
+): Pick<BoardView, "sortKey" | "sortDirection"> {
+  const sortKey = sortableKey(picked.sortKey, columns);
+  return { sortKey, sortDirection: sortKey === picked.sortKey ? picked.sortDirection : naturalDirection(sortKey) };
+}
+
 /**
  * One category-need bar: where the roster sits between two standard deviations
  * behind pace and two ahead.

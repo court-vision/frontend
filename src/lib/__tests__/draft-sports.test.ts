@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { catValue, scoringSay, signedWorth, worthSay } from "@cv/core/desks/draft/format";
 import { catColumns, catSay, positionsOf, valueSay } from "@cv/core/desks/draft/tables";
-import { columnsFor, gamesOf, matchesView, playoffDetail, positionsAt, worthOf, type BoardView } from "@cv/core/lib/draft-board";
+import { columnsFor, gamesOf, matchesView, playoffDetail, positionsAt, sortInUse, worthOf, type BoardView } from "@cv/core/lib/draft-board";
 import { formatGradedTotal, pickColumnsFor, signedGain } from "@cv/core/lib/draft-recap";
 import { rosterEntryOf } from "@cv/core/lib/draft-roster";
 import { SPORT_TABLES } from "@cv/core/lib/generated/sports";
@@ -57,6 +57,17 @@ describe("a baseball board", () => {
     const scored = (position?: string) => columnsFor(cats, mlb, position).flatMap((c) => c.category?.key ?? []);
     expect([scored(), scored("SP"), scored("C")]).toEqual([["hr", "avg", "k", "era"], ["k", "era"], ["hr", "avg"]]);
     expect(columnsFor(cats, nba, "C").flatMap((c) => c.category?.key ?? [])).toHaveLength(4);
+  });
+
+  test("sorted by a column that isn't there any more, it opens at the top of the big board, not at its bottom", () => {
+    const cats = meta({ value_kind: "cat_value", categories: SCORED });
+    const byHomers = { sortKey: "cat:hr", sortDirection: "desc" } as const;
+    expect(sortInUse(byHomers, columnsFor(cats, mlb))).toEqual(byHomers);
+    const top = { sortKey: "board_rank", sortDirection: "asc" } as const;
+    expect(sortInUse(byHomers, columnsFor(cats, mlb, "SP"))).toEqual(top);
+    expect(sortInUse(byHomers, columnsFor(meta({})))).toEqual(top);
+    // Turned round by hand, the big board stays that way
+    expect(sortInUse({ sortKey: "board_rank", sortDirection: "desc" }, columnsFor(cats, mlb))).toEqual({ sortKey: "board_rank", sortDirection: "desc" });
   });
 
   test("writes a season's counts whole and an ERA to two places", () => {

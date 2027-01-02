@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 
-import { columnsFor, sortableKey, visibleRows, type BoardView } from "@cv/core/lib/draft-board";
+import { columnsFor, sortInUse, visibleRows, type BoardView } from "@cv/core/lib/draft-board";
 import { useSport } from "@cv/core/desks/desk/useSport";
 import { useDraftRoomStore } from "@cv/core/stores/useDraftRoomStore";
 import type { DraftBoardMeta, DraftBoardRow } from "@cv/core/types/draft";
@@ -20,7 +20,7 @@ import type { DraftBoardMeta, DraftBoardRow } from "@cv/core/types/draft";
 export function useBoardView(meta: DraftBoardMeta | null = null): BoardView {
   // Only the fields the view is made of: the board table calls this too, and a highlight
   // (the store's busiest field) must not re-render it from here.
-  const { sortKey, sortDirection, positionFilter: picked, hideCapped, onlyLikelyGone, search } =
+  const { sortKey: lastKey, sortDirection: lastDirection, positionFilter: picked, hideCapped, onlyLikelyGone, search } =
     useDraftRoomStore(
       useShallow((st) => ({
         sortKey: st.sortKey,
@@ -37,10 +37,13 @@ export function useBoardView(meta: DraftBoardMeta | null = null): BoardView {
   // sent back to the big board when the next room is scored by points, and a
   // position when the next room drafts another sport.
   const positionFilter = sport.draft.positions.includes(picked) ? picked : "all";
-  const key = useMemo(() => sortableKey(sortKey, columnsFor(meta, sport, positionFilter)), [sortKey, meta, sport, positionFilter]);
+  const { sortKey, sortDirection } = useMemo(
+    () => sortInUse({ sortKey: lastKey, sortDirection: lastDirection }, columnsFor(meta, sport, positionFilter)),
+    [lastKey, lastDirection, meta, sport, positionFilter]
+  );
   return useMemo(
-    () => ({ sortKey: key, sortDirection, positionFilter, hideCapped, onlyLikelyGone, search }),
-    [key, sortDirection, positionFilter, hideCapped, onlyLikelyGone, search]
+    () => ({ sortKey, sortDirection, positionFilter, hideCapped, onlyLikelyGone, search }),
+    [sortKey, sortDirection, positionFilter, hideCapped, onlyLikelyGone, search]
   );
 }
 

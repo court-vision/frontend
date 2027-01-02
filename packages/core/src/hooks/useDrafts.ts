@@ -424,8 +424,11 @@ export function useMockAdvanceMutation(sessionId: number) {
 }
 
 /** What an undo changes: read again, never `removeQueries`, since the board row has to come *back*. Done once the room is read. */
-function readAfterUndo(queryClient: QueryClient, sessionId: number): Promise<void> {
+export function readAfterUndo(queryClient: QueryClient, sessionId: number): Promise<void> {
   void queryClient.invalidateQueries({ queryKey: draftKeys.board(sessionId) });
+  // A recap still on its way has graded the pick that is out now, and whoever asks next would be handed it. Only an
+  // undo stops one: what else is saved as a draft ends leaves its picks alone, and a read stopped then stays stopped
+  void queryClient.cancelQueries({ queryKey: draftKeys.recap(sessionId) });
   void queryClient.invalidateQueries({ queryKey: draftKeys.recap(sessionId) });
   void queryClient.invalidateQueries({ queryKey: draftKeys.lists() });
   return queryClient.invalidateQueries({ queryKey: draftKeys.detail(sessionId) });
