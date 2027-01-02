@@ -1,7 +1,7 @@
 /** The numbers of a player's page: the span of games it looks at, and what they come to against his season. */
 import { seasonOf } from "@cv/core/lib/market";
 import { ageOn, averageLine, lineFromAvg, sortLogs } from "@cv/core/lib/scout";
-import { dayAt, dayIndex, gameResult, gamesIn, spanDays, spanOf, startFor, type DateSpan, type Span } from "@cv/core/lib/scout-glance";
+import { dayAt, gameResult, gamesIn, spanOf, startFor, type DateSpan, type Span } from "@cv/core/lib/scout-glance";
 import type { GameLog, PercentileData, PlayerStats } from "@cv/core/types/player";
 import type { LivePlayerRankData, PlayerProfileDetails } from "@cv/core/types/scout";
 import { nth } from "./people";
@@ -100,9 +100,6 @@ export function aboutOf(p: PlayerProfileDetails | null | undefined, today: strin
 /** A game that is still to be played, as a line of its own: every number has its place already. */
 export const TO_PLAY: Row = { cells: CELLS.map(() => "–"), fg: "–", ft: "", value: "–" };
 
-/** Why a window has no numbers: "No games in the last 7 days." */
-export const noneIn = (name: string): string => `No games ${name === "Today" ? "today" : name.startsWith("Last") ? `in the ${name.toLowerCase()}` : /\d/.test(name) ? "in these days" : `in ${name}`}.`;
-
 /** His rank on every day that ranks were stored, ours or ESPN's. */
 export function ranksOf(rank: LivePlayerRankData | null | undefined, of: "points" | "espn_points"): DayValue[] {
   if (!rank) return [];
@@ -116,9 +113,3 @@ export function beatsRow(p: PercentileData | null | undefined): Row | null {
   const say = (n: number | null | undefined) => (n == null ? "–" : String(Math.round(n)));
   return { cells: [p.avg_minutes, p.avg_points, p.avg_rebounds, p.avg_assists, p.avg_steals, p.avg_blocks, p.avg_fg3m, p.avg_turnovers].map(say), fg: say(p.avg_fg_pct), ft: say(p.avg_ft_pct), value: say(p.avg_fpts) };
 }
-
-/** Where each of his games lies on the days of the span's slider, from 0 to 1. */
-export const ticksOf = (logs: readonly GameLog[], today: string): number[] => {
-  const days = spanDays(logs[0]!.date, today);
-  return logs.map((g) => (days > 1 ? dayIndex(logs[0]!.date, g.date) / (days - 1) : 0));
-};

@@ -1,7 +1,7 @@
 /** The app's slate: the season's weeks, and each night's games as rows. */
 import { addDays } from "@cv/core/lib/calendar-day";
 import { NBA_TEAM_BY_ABBREV } from "@cv/core/lib/nbaTeams";
-import { daysBetween, dow, gameState, gameStatusText, periodName, tipText, type GameState } from "@cv/core/lib/scout";
+import { clockText, daysBetween, dow, gameState, gameStatusText, periodName, tipText, type GameState } from "@cv/core/lib/scout";
 import type { GameInfo } from "@cv/core/types/games";
 
 /** The Monday of a day's week. */
@@ -26,6 +26,16 @@ export function nickOf(abbrev: string): string {
 }
 export const fullOf = (abbrev: string): string => NBA_TEAM_BY_ABBREV[abbrev]?.name ?? abbrev;
 
+const [PERIOD, OVERTIME] = [12 * 60, 5 * 60];
+/** When a period ends, in seconds from the tip. */
+export const periodEnd = (period: number) => Math.min(period, 4) * PERIOD + Math.max(0, period - 4) * OVERTIME;
+
+/** How far into the game a clock is; null where there is none to go by. */
+export function playedAt(period: number | null | undefined, clock: string | null | undefined): number | null {
+  const left = /^(\d+):(\d\d)$/.exec(clockText(clock));
+  return period && left ? Math.max(periodEnd(period - 1), periodEnd(period) - Number(left[1]) * 60 - Number(left[2])) : null;
+}
+
 export interface GameRow {
   key: string;
   date: string;
@@ -38,13 +48,15 @@ export interface GameRow {
   /** The visitors' first; null before the tip. */
   score: readonly [number, number] | null;
   period: number;
+  /** So many seconds of it are played; null where no clock says it. */
+  played: number | null;
 }
 
 /** A game's row. `today`: a night that is over and still has a game to come had it called off. */
 export function gameRow(g: GameInfo, today: string, tz?: string): GameRow {
   const state = gameState(g.status);
   const clock = state !== "scheduled" ? gameStatusText(g.status, g.period, g.game_clock, null, g.game_date, tz) : g.game_date < today ? "Not played" : g.start_time_et ? tipText(g.start_time_et, g.game_date, { tz }) : "No time yet";
-  return { key: g.game_id ?? `${g.away_team}@${g.home_team}`, date: g.game_date, id: g.game_id, away: g.away_team, home: g.home_team, state, clock, score: state === "scheduled" ? null : [g.away_score ?? 0, g.home_score ?? 0], period: g.period ?? 0 };
+  return { key: g.game_id ?? `${g.away_team}@${g.home_team}`, date: g.game_date, id: g.game_id, away: g.away_team, home: g.home_team, state, clock, score: state === "scheduled" ? null : [g.away_score ?? 0, g.home_score ?? 0], period: g.period ?? 0, played: state === "live" ? playedAt(g.period, g.game_clock) : null };
 }
 
 export const gameRows = (games: readonly GameInfo[], today: string, tz?: string): GameRow[] =>

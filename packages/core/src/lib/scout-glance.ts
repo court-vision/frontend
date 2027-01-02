@@ -103,7 +103,7 @@ export function dayAt(first: string, i: number): string {
  * the day of the Nth-latest game, so the summary shows the same games as the page.
  * `logs` is oldest first and not empty.
  */
-export function startFor(logs: readonly GameLog[], today: string, w: Window | "default"): number {
+export function startFor(logs: readonly { date: string }[], today: string, w: Window | "default"): number {
   const first = logs[0].date;
   if (w === "season") return 0;
   if (w === "default") {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { ActivityIndicator, Pressable, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { hurtOf, type SeasonPlayer } from "@cv/core/desks/scout/people";
@@ -12,11 +12,12 @@ import { Btn, Bust, Icon, T } from "~/ui/bits";
 import { Logo } from "~/ui/logo";
 import { Name } from "~/ui/name";
 import { alpha, mix, useGrounds, useTheme } from "~/ui/theme";
+import { Course } from "./Course";
 import { toPlayer, toTeam } from "./go";
 import { Bar, Heads, MOST, None, POINT, Person, Total, spot, useScale, useStrong, type Under } from "./parts";
 import { usePlays } from "./Plays";
 import { Handles, Sides, type Last } from "./Sides";
-import { useSeam, useSide } from "../week/seam";
+import { useSeam, useSide, type Side as Stop } from "../week/seam";
 
 export const GAME = 52;
 /** The middle of a game's row: its clock, and what opens it. */
@@ -165,8 +166,9 @@ export function OpenGameView({ row, today, yours, count }: { row: GameRow; today
   const open = useOpenGame(row, today);
   const { game } = open;
   const begun = game.state !== "scheduled";
-  // It opens on the side with more of yours, and the tip, when the plays come in between, leaves it on the one that is on
-  const home = useRef(count[1] > count[0]);
+  // It opens on the side with more of yours, which may be known later than the game. Once he has moved it, it stays where it is, also at the tip, when the plays come in between
+  const more = count[1] > count[0] ? 1 : 0;
+  const moved = useRef<number | null>(null);
   return (
     <Animated.View entering={FadeIn.duration(160)}>
       {open.periods ? <ByPeriod game={game} periods={open.periods} /> : null}
@@ -176,25 +178,38 @@ export function OpenGameView({ row, today, yours, count }: { row: GameRow; today
           <Btn onPress={open.again}>Try again</Btn>
         </View>
       ) : (
-        <Teams key={String(begun)} open={open} today={today} yours={yours} home={home} last={begun ? 2 : 1} />
+        <Teams key={`${begun}${more}`} open={open} today={today} yours={yours} more={more} moved={moved} last={begun ? 2 : 1} />
       )}
       <Bar title="" style={{ height: 12 }} />
     </Animated.View>
   );
 }
 
-function Teams({ open, today, yours, home, last }: { open: OpenGame; today: string; yours: ReadonlySet<number>; home: RefObject<boolean>; last: Last }) {
+interface TeamsProps {
+  open: OpenGame;
+  today: string;
+  yours: ReadonlySet<number>;
+  /** The side it opens on. */
+  more: 0 | 1;
+  /** Where he has moved it, as a part of the way from the away team to the home team. */
+  moved: RefObject<number | null>;
+  last: Last;
+}
+
+function Teams({ open, today, yours, more, moved, last }: TeamsProps) {
   const { width } = useWindowDimensions();
-  const seam = useSeam(width, home.current ? last : 0);
+  const [from] = useState(() => Math.round((moved.current ?? more) * last) as Stop);
+  const seam = useSeam(width, from);
   const on = useSide(seam);
   useEffect(() => {
-    home.current = on === last;
-  }, [home, on, last]);
+    if (on !== from || moved.current != null) moved.current = on / last;
+  }, [moved, on, from, last]);
   const plays = usePlays(open, today);
   const { game, sides } = open;
   return (
     <>
       <Handles seam={seam} last={last} names={[nickOf(game.away), nickOf(game.home)]} />
+      {last === 2 && open.course ? <Course of={open.course} game={game} seam={seam} /> : null}
       <Sides seam={seam} last={last} teams={[<Box key={0} open={open} side={sides[0]} yours={yours} />, <Box key={1} open={open} side={sides[1]} yours={yours} right />]} between={last === 2 ? plays : null} />
     </>
   );

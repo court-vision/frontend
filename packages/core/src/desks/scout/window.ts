@@ -1,7 +1,6 @@
-/** The part of his season a player's page looks at: its months, what it is called, and what a number did over it. */
+/** The part of a season that a player's page or a team's looks at: its months, what it is called, and what a number did over it. */
 import { daysBetween } from "@cv/core/lib/scout";
 import { dayAt, dayIndex, spanDays, type Span } from "@cv/core/lib/scout-glance";
-import type { GameLog } from "@cv/core/types/player";
 import { shortDay } from "./slate";
 
 const monthWord = (month: "short" | "long") => new Intl.DateTimeFormat("en-US", { month, timeZone: "UTC" });
@@ -18,15 +17,15 @@ export interface Month {
   label: string;
   /** "December". */
   name: string;
-  /** Its days, counted from his first game: the first month starts there, and the last one ends today. */
+  /** Its days, counted from the first game: the first month starts there, and the last one ends today. */
   span: Span;
   games: number;
   /** How much of it the window has, by its games. */
   held: "all" | "some" | "none";
 }
 
-/** The months between his first game and today, and how much of each the span holds. */
-export function monthsOf(logs: readonly GameLog[], first: string, today: string, span: Span): Month[] {
+/** The months between the first game and today, and how much of each the span holds. */
+export function monthsOf(logs: readonly { date: string }[], first: string, today: string, span: Span): Month[] {
   const last = spanDays(first, today) - 1;
   const months: Month[] = [];
   for (let start = 0, end = 0; start <= last; start = end + 1) {
@@ -83,3 +82,12 @@ export function movedOver(days: readonly DayValue[], { from, to }: { from: strin
   // No "-0"
   return { by: Math.round((end.value - base.value) * 10) / 10 || 0, since: reaches ? null : base.day };
 }
+
+/** Where each game lies on the days of the span's slider, from 0 to 1. */
+export const ticksOf = (games: readonly { date: string }[], today: string): number[] => {
+  const days = spanDays(games[0]!.date, today);
+  return games.map((g) => (days > 1 ? dayIndex(games[0]!.date, g.date) / (days - 1) : 0));
+};
+
+/** Why a window has no numbers: "No games in the last 7 days." */
+export const noneIn = (name: string): string => `No games ${name === "Today" ? "today" : name.startsWith("Last") ? `in the ${name.toLowerCase()}` : /\d/.test(name) ? "in these days" : `in ${name}`}.`;
