@@ -11,6 +11,7 @@ import { getTodayDate } from "@cv/core/lib/nba-date";
 import type { PrintedName } from "@cv/core/lib/names";
 import { gameDetailPollMs, gameState } from "@cv/core/lib/scout";
 import { useUIStore } from "@cv/core/stores/useUIStore";
+import { courseOf, type Course } from "./course";
 import { boxOf, basketsOf, missing, toCome, type Basket, type BoxLine } from "./game";
 import { namesOf, peopleOf, yoursOf, type People, type SeasonPlayer } from "./people";
 import { gameRow, gameRows, periodsOf, type GameRow, type Periods } from "./slate";
@@ -82,6 +83,8 @@ export interface OpenGame {
   /** As the game itself has it: the final comes here first. */
   game: GameRow;
   periods: Periods | null;
+  /** Its score from the tip on; null until it is read, and for a game whose scores were not kept. */
+  course: Course | null;
   sides: readonly [Side, Side];
   names: ReadonlyMap<number, PrintedName>;
   people: People;
@@ -136,6 +139,7 @@ export function useOpenGame(row: GameRow, today: string): OpenGame {
     return {
       game,
       periods: detail ? periodsOf(game, detail.away_periods, detail.home_periods) : null,
+      course: detail ? courseOf(detail.score_history, game) : null,
       sides,
       names: namesOf(sides.flatMap(everybodyOf)),
       people,

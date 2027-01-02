@@ -183,7 +183,9 @@ function inside(id: string): Response {
   const game = slate().games.find((g) => g.game_id === id);
   if (!game) return json(null, 404, "NOT_FOUND", "No such game");
   const line = (player_id: number, player_name: string, team: string, fpts: number) => ({ player_id, player_name, team, fpts, pts: fpts - 6, reb: 2, ast: 1, stl: 0, blk: 0, tov: 1, min: 17, fgm: 5, fga: 9, fg3m: 1, fg3a: 3, ftm: 2, fta: 2 });
-  return json({ game, away_periods: [19], home_periods: [22], lines: [line(1628401, "Derrick White", "BOS", 21), line(1630532, "Franz Wagner", "ORL", 18)] });
+  const then = (period: number, game_clock: string, away_score: number, home_score: number, home_win_chance: number) => ({ game_status: 2, period, game_clock, away_score, home_score, home_win_chance, captured_at: new Date().toISOString() });
+  const score_history = [then(1, "PT11M20.00S", 3, 0, 0.52), then(1, "PT06M10.00S", 11, 9, 0.5), then(1, "PT00M00.00S", 19, 22, 0.55), then(2, "PT06M45.00S", 35, 39, 0.58)];
+  return json({ game, score_history, away_periods: [19], home_periods: [22], lines: [line(1628401, "Derrick White", "BOS", 21), line(1630532, "Franz Wagner", "ORL", 18)] });
 }
 
 /** Its plays: each side has made one. */

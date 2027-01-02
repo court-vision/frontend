@@ -63,6 +63,8 @@ appId: dev.jlkendrick.vision
 - extendedWaitUntil:
     visible: "F. Wagner, Dunk, .*"
     timeout: 60000
+# Over them is how the game went: the lead, now that both teams are on
+- assertVisible: "Lead, Magic by 3, .*"
 - takeScreenshot: 8-scout-plays
 - swipe:
     from: "F. Wagner, Dunk, .*"

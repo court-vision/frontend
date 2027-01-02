@@ -12,6 +12,7 @@ import { Btn, Bust, Icon, T } from "~/ui/bits";
 import { Logo } from "~/ui/logo";
 import { Name } from "~/ui/name";
 import { alpha, mix, useGrounds, useTheme } from "~/ui/theme";
+import { Course } from "./Course";
 import { toPlayer, toTeam } from "./go";
 import { Bar, Heads, MOST, None, POINT, Person, Total, spot, useScale, useStrong, type Under } from "./parts";
 import { usePlays } from "./Plays";
@@ -208,6 +209,7 @@ function Teams({ open, today, yours, more, moved, last }: TeamsProps) {
   return (
     <>
       <Handles seam={seam} last={last} names={[nickOf(game.away), nickOf(game.home)]} />
+      {last === 2 && open.course ? <Course of={open.course} game={game} seam={seam} /> : null}
       <Sides seam={seam} last={last} teams={[<Box key={0} open={open} side={sides[0]} yours={yours} />, <Box key={1} open={open} side={sides[1]} yours={yours} right />]} between={last === 2 ? plays : null} />
     </>
   );
