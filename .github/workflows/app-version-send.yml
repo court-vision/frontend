@@ -1,0 +1,59 @@
+name: Send the app version
+
+# Sends what app-version.yml made to Expo, where the phones ask for it: a pull request's under the pull request's number, what is
+# merged to every phone. It runs as it is on main, whatever the pull request changed, and never for a fork's. Nothing of what was
+# made is run here, and the key to Expo is given to the one step that sends. mobile/README.md has how it is set up.
+on:
+  workflow_run:
+    workflows: ["App version"]
+    types: [completed]
+
+permissions:
+  actions: read
+  pull-requests: write
+
+concurrency:
+  group: app-version-send-${{ github.event.workflow_run.head_branch }}
+
+jobs:
+  send:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.pull_requests[0].number || (github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.head_branch == 'main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Not a deployment: GitHub's deployments for a commit on main are then Vercel's alone, which is what Backboard waits for
+    environment:
+      name: testflight
+      deployment: false
+    env:
+      PULL: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.pull_requests[0].number || '' }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: version
+          path: version
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Expo's command line
+        run: npm install --prefix "$RUNNER_TEMP/eas" --ignore-scripts --no-audit --no-fund eas-cli@28.5.0
+
+      - name: Send it
+        working-directory: version
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_NO_VCS: "1"
+          EAS_SKIP_AUTO_FINGERPRINT: "1"
+          SAYS: ${{ github.event.workflow_run.display_title }}
+        run: |
+          "$RUNNER_TEMP/eas/node_modules/.bin/eas" update --channel "${PULL:+pr-}${PULL:-main}" --message "$SAYS" \
+            --input-dir dist --skip-bundler --platform ios --environment production --non-interactive
+
+      # The app lists the pull requests that have it
+      - name: Put it on the app's list
+        if: env.PULL != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/issues/$PULL/labels" -f 'labels[]=app version' --silent

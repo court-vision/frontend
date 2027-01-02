@@ -12,6 +12,8 @@ xcrun simctl boot "$PHONE"
 xcrun simctl bootstatus "$PHONE" -b | tail -1
 xcrun simctl ui "$PHONE" appearance dark
 xcrun simctl status_bar "$PHONE" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+# It is this app that is gone through, not a newer version that Expo has for it
+plutil -replace EXUpdatesEnabled -bool NO "$APP/Expo.plist"
 xcrun simctl install "$PHONE" "$APP" || exit 1
 bun "$HERE/server.ts" "$OUT" &
 SERVER=$!

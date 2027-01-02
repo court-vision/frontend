@@ -50,6 +50,27 @@ made, in under a minute.
 version of one, or a change to `app.json` gives another hash, and the app is compiled again by itself. What is kept goes after a
 week in which nobody asked for it. To have a TestFlight build compiled all the same, tick "Compile the app" as you start it.
 
+## Versions
+
+An app on a phone takes new JavaScript without a new build, by way of [Expo](https://expo.dev) (`src/version.ts`): it looks as it is
+opened and as it comes back to the front, says when a newer version is there, and starts it at a touch or the next time it is
+opened. So most changes need no TestFlight build, which takes longer and has to be installed.
+
+- **What is merged** goes out when `.github/workflows/app-version.yml` is run by hand on `main`. Like builds, not after every merge.
+- **A pull request's** is made at every push, and can be opened from Account, Version, and left again there. It is the real app, on
+  the real API, with the account that is signed in.
+
+Only a phone whose build was compiled from the same things takes a version (`scripts/compiled-hash.sh`). The workflow stops when the
+last TestFlight build wouldn't, and then a new build is the way. A pull request with such a change is on the list, and the app says
+that it can't open it. A version that closes the app as it opens is given up: the next start is the one that came with the build,
+so the way out is to send a good one. Apple wants new features in a build of their own once the app is in its store
+([2.5.2](https://developer.apple.com/app-store/review/guidelines/#software-requirements)): the page Version, which opens pull
+requests, has to go from that one.
+
+`app-version.yml` makes a version and has no secret, because it runs a pull request's own code. `app-version-send.yml` sends it, as
+that file is on `main`, and never for a fork. It needs, once: the project at Expo, whose id is in `app.json`, and a token of
+that account with the role Developer, as the secret `EXPO_TOKEN` in the environment `testflight` (below).
+
 ## The link
 
 Any app can claim the scheme `visionapp://`, so a sign-in that comes back that way gets a key that only reads. The other

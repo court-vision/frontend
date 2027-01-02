@@ -14,3 +14,8 @@ NODE_ENV=production npx expo export:embed --entry-file index.ts --platform ios -
 "$HERMES/hermesc/$ON/hermesc" -emit-binary -O -w -out "$NEW/app/main.jsbundle" "$NEW/main.js"
 rm -rf "$APP/assets" "$APP/main.jsbundle"
 cp -R "$NEW/app/." "$APP/"
+# What expo-updates reads of it: when it was made, since the newest on the phone is the one that is started, and its pictures
+UPDATES=$(node -p 'require("path").dirname(require.resolve("expo-updates/package.json"))')
+FITS=$(cat "$APP/EXUpdates.bundle/fingerprint")
+node "$UPDATES/utils/build/createUpdatesResources.js" ios "$PWD" "$APP/EXUpdates.bundle" all index.ts production > /dev/null
+[ "$FITS" = "$(cat "$APP/EXUpdates.bundle/fingerprint")" ] || { echo "This app was compiled from other libraries"; exit 1; }

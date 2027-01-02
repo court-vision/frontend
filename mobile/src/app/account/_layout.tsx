@@ -13,6 +13,7 @@ export default function AccountStack() {
       <Stack.Screen name="dime" options={{ title: "Dime" }} />
       <Stack.Screen name="appearance" options={{ title: "Appearance" }} />
       <Stack.Screen name="devices" options={{ title: "Signed-in devices" }} />
+      <Stack.Screen name="version" options={{ title: "Version" }} />
       <Stack.Screen name="add" options={{ title: "Add a team" }} />
       <Stack.Screen name="espn" options={{ title: "espn.com" }} />
       <Stack.Screen name="found" options={{ title: "Add a team" }} />
