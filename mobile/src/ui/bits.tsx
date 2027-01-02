@@ -21,10 +21,13 @@ interface TProps {
   fits?: number;
 }
 
+/** Numbers as wide as each other. A text without them leaves this out: `fontVariant: undefined` ends the app when a text that had it loses it. */
+const TABULAR: TextStyle = { fontVariant: ["tabular-nums"] };
+
 export function T({ children, size = 15, face = "sans", ink = "text", style, lines, caps, grows = 1.35, fits }: TProps) {
   const { c } = useTheme();
   return (
-    <Text numberOfLines={lines} maxFontSizeMultiplier={grows} adjustsFontSizeToFit={fits != null} minimumFontScale={fits} style={[{ fontFamily: FACE[face], fontSize: size, color: c[ink], fontVariant: face.startsWith("mono") ? ["tabular-nums"] : undefined }, caps && { textTransform: "uppercase", letterSpacing: size * 0.08 }, style]}>
+    <Text numberOfLines={lines} maxFontSizeMultiplier={grows} adjustsFontSizeToFit={fits != null} minimumFontScale={fits} style={[{ fontFamily: FACE[face], fontSize: size, color: c[ink] }, face.startsWith("mono") && TABULAR, caps && { textTransform: "uppercase", letterSpacing: size * 0.08 }, style]}>
       {children}
     </Text>
   );

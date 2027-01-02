@@ -73,6 +73,12 @@ appId: dev.jlkendrick.vision
     visible: "Derrick White, .*"
     timeout: 60000
 - takeScreenshot: 8-scout
+# A finger goes through the chart and lets go: the time in the game over it is the word it was again
+- swipe:
+    from: "Celtics, points through the game.*"
+    direction: LEFT
+    duration: 1000
+- assertVisible: "Celtics, points through the game.*"
 # With both teams on are the plays, and then the other team's players
 - tapOn: "Magic"
 - extendedWaitUntil:
