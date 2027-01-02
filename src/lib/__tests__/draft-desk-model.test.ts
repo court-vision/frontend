@@ -4,9 +4,9 @@ import { NO_TEAM, createFormStart, importFormStart, newRoomBody, recapExit, room
 import { ApiError } from "@cv/core/lib/api-error";
 import type { DraftSession } from "@cv/core/types/draft";
 
-const HOME: TeamChoice = { id: 22, name: "The Sunday Run", tag: "ESPN · PTS", espn: true };
-const WORK: TeamChoice = { id: 40, name: "Office League", tag: "ESPN · CATS", espn: true };
-const YAHOO: TeamChoice = { id: 31, name: "Paint Beasts", tag: "YAHOO · PTS", espn: false };
+const HOME: TeamChoice = { id: 22, name: "The Sunday Run", tag: "ESPN · PTS", sport: "nba", espn: true };
+const WORK: TeamChoice = { id: 40, name: "Office League", tag: "ESPN · CATS", sport: "nba", espn: true };
+const YAHOO: TeamChoice = { id: 31, name: "Paint Beasts", tag: "YAHOO · PTS", sport: "nba", espn: false };
 
 describe("createFormStart", () => {
   test("starts on the selected team; an ESPN league's room follows its ESPN draft", () => {
@@ -75,6 +75,11 @@ describe("newRoomBody", () => {
 
   test("a league says both itself", () => {
     expect(newRoomBody({ ...asked, team: HOME, kind: "live", name: " Sunday " })).toMatchObject({ name: "Sunday", team_id: HOME.id, kind: "live", pick_order: null, scoring_format: null });
+  });
+
+  test("without a league it says which sport it drafts, and with one the league does", () => {
+    expect(newRoomBody({ ...asked, sport: "mlb" }).sport).toBe("mlb");
+    expect("sport" in newRoomBody({ ...asked, sport: "mlb", team: HOME })).toBe(false);
   });
 
   test("a sample room is always a snake mock", () => {

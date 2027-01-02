@@ -1,13 +1,12 @@
 import { useCallback, useMemo, useState } from "react";
 import { ScrollView, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { SportProvider } from "@cv/core/desks/desk/useSport";
-import { apiTime, big, roomTitle, signed } from "@cv/core/desks/draft/format";
+import { SportProvider, useSport } from "@cv/core/desks/desk/useSport";
+import { apiTime, big, roomTitle } from "@cv/core/desks/draft/format";
 import type { RecapModel, RoomModel } from "@cv/core/desks/draft/model";
 import { catColumns, gainTone, gainsOf, rosterSpots, type RosterMan } from "@cv/core/desks/draft/tables";
 import { roundsSay, wallOf, type WallCell } from "@cv/core/desks/draft/wall";
-import { formatGradedTotal, gradedTotal, ordinal, positionLabel, recapCaveats, sortSeats, sortStandings, standingsMode } from "@cv/core/lib/draft-recap";
-import { SPORTS } from "@cv/core/lib/sports";
+import { formatGradedTotal, gradedTotal, ordinal, positionLabel, recapCaveats, signedGain, sortSeats, sortStandings, standingsMode } from "@cv/core/lib/draft-recap";
 import type { DraftRecapResult, DraftSession, RecapStanding } from "@cv/core/types/draft";
 import { openOnSite } from "~/site";
 import { T } from "~/ui/bits";
@@ -36,7 +35,7 @@ export function RecapScreen({ model, room }: { model: RecapModel; room: Pick<Roo
   if (!recap.picks.length) return <Instead title={title} say={{ title: "Nothing to look back on yet", text: recap.message || "Nobody has been drafted here." }} />;
   if (!wallOf(session)) return <Instead title={title} say={{ title: "This one is on the website", text: "The app's wall goes by rounds, which this draft doesn't have." }} door="Open the website" onPress={() => openOnSite(model.hrefs.recap)} />;
   return (
-    <SportProvider sport={SPORTS.nba.key}>
+    <SportProvider sport={session.sport}>
       <Look key={session.id} session={session} recap={recap} board={room.board} />
     </SportProvider>
   );
@@ -57,8 +56,10 @@ function Look({ session, recap, board }: { session: DraftSession; recap: DraftRe
   const scroll = useWallScroll(wall.rounds, false);
   const seam = useSeam(width, recap.seats.some((s) => s.is_me) ? ROSTER : BOARD);
   const slide = useSlide(seam);
-  const cats = useMemo(() => catColumns(board?.meta ?? null), [board]);
+  const sport = useSport();
+  const cats = useMemo(() => catColumns(board?.meta ?? null, sport), [board, sport]);
   const by = recap.meta?.graded_by ?? null;
+  const gainSay = useCallback((gain: number) => signedGain(gain, by, sport), [by, sport]);
   const [gains, tone] = useMemo(() => {
     const all = gainsOf(recap);
     return [all, gainTone(all)] as const;
@@ -66,19 +67,20 @@ function Look({ session, recap, board }: { session: DraftSession; recap: DraftRe
   const grades = useMemo(() => new Map(recap.seats.map((s) => [s.slot, s.grade])), [recap]);
   const spots = useMemo(() => rosterSpots(session, board, recap), [session, board, recap]);
   const me = recap.seats.find((s) => s.is_me) ?? null;
-  const total = me ? formatGradedTotal(gradedTotal(me, by), by) : null;
+  const total = me ? formatGradedTotal(gradedTotal(me, by), by, sport) : null;
   const finish = finishOf(recap, me?.slot ?? null);
   const place = me ? (finish ? `projected ${finish}` : `${positionLabel(me.position, recap.seats.map((s) => s.position))} of ${recap.seats.length}`) : `${recap.seats.length} seats`;
 
   const chipOf = useCallback((cell: WallCell) => {
     const gain = cell.mine ? gains.get(cell.overall) : null;
-    return gain != null ? signed(gain) : null;
-  }, [gains]);
+    return gain != null ? gainSay(gain) : null;
+  }, [gains, gainSay]);
   const [tray, setTray] = useState<{ seen: Seen; open: boolean } | null>(null);
   const onCell = (cell: WallCell) => {
     const man = cell.mine ? (spots.find((s) => s.man?.pick === cell.overall)?.man ?? null) : null;
     const read = recap.picks.find((p) => p.overall_pick === cell.overall) ?? null;
-    setTray({ seen: ofPick(cell, man, read, gains.get(cell.overall) ?? null, cats.length > 0), open: true });
+    const gain = gains.get(cell.overall);
+    setTray({ seen: ofPick(cell, man, read, gain != null ? gainSay(gain) : null, cats.length > 0, sport), open: true });
   };
   const onMan = (man: RosterMan) => {
     const cell = man.pick != null ? wall.rows.flat().find((c) => c.overall === man.pick) : null;
@@ -107,7 +109,7 @@ function Look({ session, recap, board }: { session: DraftSession; recap: DraftRe
       <Sheets
         seam={seam}
         slide={slide}
-        roster={<Roster spots={spots} cats={cats} ranks={null} gained={total} over seam={seam} slide={slide} onMan={onMan} bottom={bottom} />}
+        roster={<Roster spots={spots} cats={cats} ranks={null} gained={total} over gainSay={gainSay} seam={seam} slide={slide} onMan={onMan} bottom={bottom} />}
         board={<TheRoom recap={recap} seam={seam} slide={slide} bottom={bottom} />}
       />
       <PlayerTray seen={tray?.seen ?? null} open={tray?.open ?? false} onClose={() => setTray((t) => t && { ...t, open: false })} cats={cats} act={null} onTry={null} />
@@ -121,6 +123,7 @@ const GRADE: Num = { key: "grade", label: "GRADE", width: 50, size: 15, strong: 
 function TheRoom({ recap, seam, slide, bottom }: { recap: DraftRecapResult; seam: Seam; slide: Slide; bottom: number }) {
   const { page, you } = useGrounds();
   const { width } = seam;
+  const sport = useSport();
   const { meta, seats, standings } = recap;
   const mode = standingsMode(meta, standings);
   const by = meta?.graded_by ?? null;
@@ -142,7 +145,7 @@ function TheRoom({ recap, seam, slide, bottom }: { recap: DraftRecapResult; seam
           const roto = standing?.roto_points;
           const value = (n: Num): string => {
             if (n.key === "grade") return seat?.grade ?? "-";
-            if (n.key === "season") return standing ? big(standing.season_value) : seat ? formatGradedTotal(gradedTotal(seat, by), by) : "-";
+            if (n.key === "season") return standing ? big(standing.season_value) : seat ? formatGradedTotal(gradedTotal(seat, by), by, sport) : "-";
             const rank = standing?.categories.find((c) => c.key === n.key)?.rank;
             return rank != null ? String(Math.round(rank)) : "-";
           };

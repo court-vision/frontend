@@ -1,4 +1,5 @@
 import { followsEspnDraft } from "@cv/core/lib/draft-undo";
+import { leagueTag, sportOf, type Sport } from "@cv/core/lib/sports";
 import type { DraftSession } from "@cv/core/types/draft";
 
 /** "Nikola Jokić" → "N. Jokić"; suffixes (Jr., III) dropped. */
@@ -28,10 +29,25 @@ export function seatName(seat: number | null | undefined, mySlot: number | null 
   return seat === mySlot ? "You" : `Seat ${seat}`;
 }
 
-/** A category value as the board shows it: percentages as .xxx, counts to one place. */
-export function catValue(v: number | null | undefined, isRate: boolean): string {
+/** What a player is worth, in points or in categories: a season's in whole numbers, a game's to one place. */
+export const worthSay = (v: number | null | undefined, { draft }: Sport): string => (draft.bySeason ? big(v) : num(v));
+/** The same as a gain or a loss. */
+export const signedWorth = (v: number | null | undefined, { draft }: Sport): string => {
+  if (v == null || !draft.bySeason) return signed(v);
+  const r = Math.round(v);
+  return r > 0 ? `+${big(r)}` : big(r);
+};
+
+/**
+ * A player's number in a category as the board shows it: a percentage as .xxx, a count to one place or, where it is
+ * his season's, whole, and a stat the sport writes its own way ("3.16", an ERA) that way.
+ */
+export function catValue(v: number | null | undefined, { key, is_rate }: { key: string; is_rate: boolean }, { figures, draft }: Sport): string {
   if (v == null) return "—";
-  return isRate ? v.toFixed(3).replace(/^0/, "") : v.toFixed(1);
+  const figure = figures?.[key];
+  if (figure) return figure.text(v);
+  if (is_rate) return v.toFixed(3).replace(/^0/, "");
+  return draft.bySeason ? String(Math.round(v)) : v.toFixed(1);
 }
 
 /** API timestamps are ISO with an offset, or naive UTC. */
@@ -62,11 +78,16 @@ export function roomTitle(session: Pick<DraftSession, "id" | "name" | "kind">): 
   return `Draft #${session.id}`;
 }
 
+/** How a room is scored, in a line about it: "9-cat", "points". Null while the league hasn't said. */
+export const scoringSay = ({ scoring_format: format, sport }: Pick<DraftSession, "scoring_format" | "sport">): string | null =>
+  format === "categories" ? sportOf(sport).draft.categories : (format ?? null);
+
 export function roomFacts(session: DraftSession): string {
   const parts = [
+    leagueTag(session.sport),
     pickSource(session),
     session.league_size ? `${session.league_size} teams` : null,
-    session.scoring_format === "categories" ? "9-cat" : session.scoring_format === "points" ? "points" : null,
+    scoringSay(session),
     session.draft_type,
   ];
   return parts.filter(Boolean).join(" · ");

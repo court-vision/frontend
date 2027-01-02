@@ -8,6 +8,7 @@
  * can be seen and exercised without an account, and nothing in it is sent
  * anywhere. The server stays the authority for real rooms.
  */
+import { rosterEntryOf } from "@cv/core/lib/draft-roster";
 import { snakeSeat } from "@cv/core/lib/draft-tape";
 import type {
   CategoryNeed,
@@ -411,9 +412,7 @@ export function demoBoard(room: DemoRoom, fixture: DemoFixture, source: BoardSou
     .sort((a, b) => a.overall - b.overall)
     .flatMap((p) => {
       const r = byId.get(p.playerId);
-      return r
-        ? [{ player_id: r.player_id, name: r.name, team: r.team, primary_position: r.primary_position, positions: r.positions, value: r.value, value_source: r.value_source, injury_status: r.injury_status, projected_gp: r.projected_gp, categories: r.categories }]
-        : [];
+      return r ? [rosterEntryOf(r)] : [];
     });
   const meta: DraftBoardMeta = {
     ...meta0,

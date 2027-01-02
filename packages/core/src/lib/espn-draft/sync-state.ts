@@ -74,7 +74,8 @@ export interface SyncState {
     openedAt: number;
     closed: boolean;
   } | null;
-  mismatch: { espnLeagueId: number; expected: number } | null;
+  /** The tab shows another draft than this room's. `said`: the server's word on it, where it isn't about the league. */
+  mismatch: { espnLeagueId: number; expected: number; said?: string } | null;
   myTeamId: number | null;
   initSeen: boolean;
   reconciled: Reconciled;
@@ -445,12 +446,15 @@ export function reduce(state: SyncState, event: SyncEvent, ctx: SyncContext): { 
           effects,
         };
       }
-      // A server-side league refusal is terminal, not a degraded mode: latch the
-      // mismatch so nothing else is posted into this session from that room.
+      // A server-side refusal of the room (another league's, or another sport's) is
+      // terminal, not a degraded mode: latch the mismatch so nothing else is posted
+      // into this session from that room.
       const mismatch =
         event.code === "DRAFT_INIT_LEAGUE_MISMATCH"
           ? { espnLeagueId: state.room?.leagueId ?? 0, expected: ctx.expectedLeagueId ?? 0 }
-          : state.mismatch;
+          : event.code === "DRAFT_INIT_SPORT_MISMATCH"
+            ? { espnLeagueId: state.room?.leagueId ?? 0, expected: ctx.expectedLeagueId ?? 0, said: event.error }
+            : state.mismatch;
       return {
         state: {
           ...state,
@@ -664,7 +668,7 @@ export function canDraftLabel(reason: DraftGateReason): string {
     case "paused":
       return "Sync is paused";
     case "mismatch":
-      return "The ESPN room is a different league";
+      return "The ESPN room is a different draft";
     case "reset":
       return "ESPN reset the draft";
     case "draft-over":
@@ -731,7 +735,7 @@ export function chipStatus(state: SyncState, paused: boolean): { tone: ChipTone;
     return {
       tone: "warn",
       label: "Wrong ESPN room",
-      detail: `That tab is league ${state.mismatch.espnLeagueId}; this room follows league ${state.mismatch.expected}. Open your league's draft room.`,
+      detail: state.mismatch.said ?? `That tab is league ${state.mismatch.espnLeagueId}; this room follows league ${state.mismatch.expected}. Open your league's draft room.`,
     };
   if (state.connection === "connecting") return { tone: "muted", label: "Connecting to tap…", detail: null };
   if (state.connection === "disconnected")

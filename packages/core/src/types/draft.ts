@@ -141,6 +141,10 @@ export type BoardSortKey =
   | "availability"
   | "projected_gp"
   | "playoff_games"
+  // A sport whose players are worth what their season is (`Sport.draft.bySeason`)
+  | "season_value"
+  | "over"
+  | "season_games"
   | `cat:${string}`;
 
 export type SortDirection = "asc" | "desc";
@@ -168,10 +172,8 @@ export type PickSortKey =
   | "market_value_over_bid"
   | "bid";
 
-/** Position filter over a row's ESPN primary position; `all` disables it. */
-export type PositionFilter = "all" | "PG" | "SG" | "SF" | "PF" | "C";
-
-export const POSITION_FILTERS: PositionFilter[] = ["all", "PG", "SG", "SF", "PF", "C"];
+/** What a list of players is cut to: one of the sport's positions, or `all`. */
+export type PositionFilter = string;
 
 /**
  * Dime in a draft room (`/v1/internal/drafts/{id}/dime`; the Dime autopilot

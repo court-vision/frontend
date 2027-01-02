@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 
 import { columnsFor, sortableKey, visibleRows, type BoardView } from "@cv/core/lib/draft-board";
+import { useSport } from "@cv/core/desks/desk/useSport";
 import { useDraftRoomStore } from "@cv/core/stores/useDraftRoomStore";
 import type { DraftBoardMeta, DraftBoardRow } from "@cv/core/types/draft";
 
@@ -19,7 +20,7 @@ import type { DraftBoardMeta, DraftBoardRow } from "@cv/core/types/draft";
 export function useBoardView(meta: DraftBoardMeta | null = null): BoardView {
   // Only the fields the view is made of: the board table calls this too, and a highlight
   // (the store's busiest field) must not re-render it from here.
-  const { sortKey, sortDirection, positionFilter, hideCapped, onlyLikelyGone, search } =
+  const { sortKey, sortDirection, positionFilter: picked, hideCapped, onlyLikelyGone, search } =
     useDraftRoomStore(
       useShallow((st) => ({
         sortKey: st.sortKey,
@@ -30,10 +31,13 @@ export function useBoardView(meta: DraftBoardMeta | null = null): BoardView {
         search: st.search,
       }))
     );
-  // The store remembers the last sort across reloads *and* across rooms, so a
-  // fit or category column chosen in a category league has to be sent back to
-  // the big board when the next room is scored by points.
-  const key = useMemo(() => sortableKey(sortKey, columnsFor(meta)), [sortKey, meta]);
+  const sport = useSport();
+  // The store remembers the last sort and position across reloads *and* across
+  // rooms, so a fit or category column chosen in a category league has to be
+  // sent back to the big board when the next room is scored by points, and a
+  // position when the next room drafts another sport.
+  const positionFilter = sport.draft.positions.includes(picked) ? picked : "all";
+  const key = useMemo(() => sortableKey(sortKey, columnsFor(meta, sport, positionFilter)), [sortKey, meta, sport, positionFilter]);
   return useMemo(
     () => ({ sortKey: key, sortDirection, positionFilter, hideCapped, onlyLikelyGone, search }),
     [key, sortDirection, positionFilter, hideCapped, onlyLikelyGone, search]
@@ -46,5 +50,6 @@ export function useVisibleRows(
   meta: DraftBoardMeta | null = null
 ): DraftBoardRow[] {
   const view = useBoardView(meta);
-  return useMemo(() => visibleRows(rows, view), [rows, view]);
+  const sport = useSport();
+  return useMemo(() => visibleRows(rows, view, sport), [rows, view, sport]);
 }

@@ -6,7 +6,8 @@ import { DeskDialog } from "@/components/desk/DeskDialog";
 import dk from "@/components/desk/desk.module.css";
 import { importFailure, type ImportFailure } from "@cv/core/lib/draft-import";
 import { DEMO_POOL } from "@cv/core/lib/draft-demo";
-import { DEFAULT_ROUNDS, draftableSpots } from "@cv/core/lib/draft-roster";
+import { draftableSpots } from "@cv/core/lib/draft-roster";
+import { DRAFT_SPORTS, draftSportOf, sportOf, type SportKey } from "@cv/core/lib/sports";
 import { useTeamLeagueQuery } from "@cv/core/hooks/useTeams";
 import type { DraftKind, DraftSession, DraftType, ScoringFormat } from "@cv/core/types/draft";
 import { NO_TEAM, createFormStart, importFormStart, newRoomBody, roomInTheWay, seatFromEspn, type LobbyModel, type TeamChoice } from "@cv/core/desks/draft/model";
@@ -59,6 +60,7 @@ export function CreateRoomDialog({
 }) {
   const [name, setName] = useState("");
   const [teamId, setTeamId] = useState<number>(NO_TEAM);
+  const [noLeague, setNoLeague] = useState<SportKey>("nba");
   const [kind, setKind] = useState<DraftKind>("mock");
   const [draftType, setDraftType] = useState<DraftType | "">("");
   const [seats, setSeats] = useState("10");
@@ -73,10 +75,12 @@ export function CreateRoomDialog({
   // every lobby render: a reset then would wipe what the dialog is showing,
   // such as the link to the league's existing room.
   const { teamId: startTeam, kind: startKind } = createFormStart(model.teams, model.selectedTeamId);
+  const startSport = draftSportOf(model.teams.find((t) => t.id === startTeam));
   useEffect(() => {
     if (!open) return;
     setName("");
     setTeamId(startTeam);
+    setNoLeague(startSport);
     setKind(startKind);
     setDraftType("");
     setSeats("10");
@@ -84,9 +88,10 @@ export function CreateRoomDialog({
     setSlot(null);
     setFormat("points");
     setExisting(null);
-  }, [open, startTeam, startKind]);
+  }, [open, startTeam, startSport, startKind]);
 
   const team: TeamChoice | null = model.teams.find((t) => t.id === teamId) ?? null;
+  const sport = sportOf(team ? team.sport : noLeague);
   const sources = SOURCES.filter((src) => (!src.espnOnly || team?.espn) && (!src.noTeamOnly || !team));
   useEffect(() => {
     if (!sources.some((src) => src.value === kind)) setKind("mock");
@@ -107,8 +112,8 @@ export function CreateRoomDialog({
   }, [seatCount]);
   const roundsValue = rounds === "" ? null : Math.max(1, Math.floor(Number(rounds)));
   // What a blank field means, as the backend fills it: the league's draftable
-  // roster (starters plus bench) when it has synced one, else the standard 13.
-  const defaultRounds = (team ? draftableSpots(league.data?.roster_slots) : null) ?? DEFAULT_ROUNDS;
+  // roster (starters plus bench) when it has synced one, else the sport's usual.
+  const defaultRounds = (team ? draftableSpots(league.data?.roster_slots) : null) ?? sport.draft.rounds;
   const tooBig = model.demo && ownSeats != null && ownSeats * (roundsValue ?? defaultRounds) > DEMO_POOL;
   const espnSeat = seatFromEspn(kind);
   const slotRequired = leagueSeats > 0 && !espnSeat;
@@ -119,7 +124,7 @@ export function CreateRoomDialog({
     setExisting(null);
     try {
       const session = await model.create(
-        newRoomBody({ name, team, kind, draftType: draftType === "" ? null : draftType, seats: ownSeats, slot, rounds: roundsValue, format, demo: model.demo })
+        newRoomBody({ name, team, sport: model.demo ? undefined : sport.key, kind, draftType: draftType === "" ? null : draftType, seats: ownSeats, slot, rounds: roundsValue, format, demo: model.demo })
       );
       onCreated(session);
     } catch (error) {
@@ -181,6 +186,13 @@ export function CreateRoomDialog({
         </div>
       ) : null}
 
+      {!team && !model.demo && DRAFT_SPORTS.length > 1 ? (
+        <div className={s.field}>
+          <span className={s.fieldLabel}>Sport</span>
+          <Choice label="Sport" value={sport.key} onChange={setNoLeague} of={DRAFT_SPORTS.map((x) => [x.key, x.name.toUpperCase()] as const)} />
+        </div>
+      ) : null}
+
       {!team ? (
         <div className={s.row2}>
           <div className={s.field}>
@@ -189,14 +201,7 @@ export function CreateRoomDialog({
           </div>
           <div className={s.field}>
             <span className={s.fieldLabel}>Scoring</span>
-            <div className={dk.rail} role="radiogroup" aria-label="Scoring">
-              {(["points", "categories"] as const).map((f) => (
-                <button key={f} type="button" role="radio" aria-checked={format === f} className={`${dk.seg} ${format === f ? dk.segOn : ""}`} onClick={() => setFormat(f)} style={{ flex: 1, justifyContent: "center" }}>
-                  {format === f ? <span className={dk.segPill} /> : null}
-                  <span className={dk.segLabel}>{f === "points" ? "POINTS" : "9-CAT"}</span>
-                </button>
-              ))}
-            </div>
+            <Choice label="Scoring" value={format} onChange={setFormat} of={[["points", "POINTS"], ["categories", sport.draft.categories.toUpperCase()]]} />
           </div>
         </div>
       ) : null}
@@ -261,6 +266,20 @@ export function CreateRoomDialog({
       </div>
       {tooBig ? <span className={dk.error}>The demo pool holds {DEMO_POOL} players: fewer teams or rounds.</span> : null}
     </DeskDialog>
+  );
+}
+
+/** One of a few, side by side. */
+function Choice<K extends string>({ label, value, onChange, of }: { label: string; value: K; onChange: (to: K) => void; of: ReadonlyArray<readonly [K, string]> }) {
+  return (
+    <div className={dk.rail} role="radiogroup" aria-label={label}>
+      {of.map(([key, title]) => (
+        <button key={key} type="button" role="radio" aria-checked={value === key} className={`${dk.seg} ${value === key ? dk.segOn : ""}`} onClick={() => onChange(key)} style={{ flex: 1, justifyContent: "center" }}>
+          {value === key ? <span className={dk.segPill} /> : null}
+          <span className={dk.segLabel}>{title}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 

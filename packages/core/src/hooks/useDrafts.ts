@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useAuth } from "@cv/core/platform/auth";
 import { toast } from "@cv/core/platform/toast";
 
@@ -17,6 +18,7 @@ import {
   syncDraftInit,
   updateDraftSession,
 } from "@cv/core/lib/generated/calls";
+import { rosterEntryOf } from "@cv/core/lib/draft-roster";
 import { useDraftRoomStore } from "@cv/core/stores/useDraftRoomStore";
 import type {
   DraftBoardResult,
@@ -28,7 +30,6 @@ import type {
   MockUntil,
   DraftPick,
   DraftPickCreate,
-  DraftRosterEntry,
   DraftSession,
   DraftSessionCreate,
   DraftSessionUpdate,
@@ -115,22 +116,33 @@ export function useDraftBoardQuery(sessionId: number | null) {
   });
 }
 
+const recapQuery = (getToken: ReturnType<typeof useAuth>["getToken"], sessionId: number) =>
+  queryOptions<DraftRecapResult>({
+    queryKey: draftKeys.recap(sessionId),
+    queryFn: async ({ signal }) => {
+      const recap = await getDraftRecap.whole({ getToken, signal, path: { session_id: sessionId } });
+      return { picks: recap.data, seats: recap.seats, standings: recap.standings, meta: recap.meta, message: recap.message };
+    },
+    staleTime: 1000 * 60 * 5,
+  });
+
 /**
  * The finished draft read back. Every write path invalidates it, so it can sit
  * for a while between reads: the page is a report, not a live board.
  */
 export function useDraftRecapQuery(sessionId: number | null) {
   const { getToken, isSignedIn } = useAuth();
+  return useQuery({ ...recapQuery(getToken, sessionId!), enabled: !!sessionId && isSignedIn === true });
+}
 
-  return useQuery<DraftRecapResult>({
-    queryKey: draftKeys.recap(sessionId!),
-    queryFn: async ({ signal }) => {
-      const recap = await getDraftRecap.whole({ getToken, signal, path: { session_id: sessionId! } });
-      return { picks: recap.data, seats: recap.seats, standings: recap.standings, meta: recap.meta, message: recap.message };
-    },
-    enabled: !!sessionId && isSignedIn === true,
-    staleTime: 1000 * 60 * 5,
-  });
+/**
+ * Reads a room's recap as its draft ends, before anybody opens it. In a sport whose projections are only ever
+ * today's, the server keeps the first recap it gives: read a week later, a draft would be graded on that week's numbers.
+ */
+export function useReadRecap(): (sessionId: number) => void {
+  const { getToken } = useAuth();
+  const queryClient = useQueryClient();
+  return useCallback((sessionId) => void queryClient.prefetchQuery(recapQuery(getToken, sessionId)), [getToken, queryClient]);
 }
 
 /**
@@ -224,22 +236,6 @@ export function useDeleteDraftSessionMutation(opts: { silent?: boolean } = {}) {
       console.error("Delete draft session error:", error);
     },
   });
-}
-
-/** The roster entry a board row becomes once drafted by the caller. */
-function rosterEntryOf(row: DraftBoardRow): DraftRosterEntry {
-  return {
-    player_id: row.player_id,
-    name: row.name,
-    team: row.team,
-    primary_position: row.primary_position,
-    positions: row.positions,
-    value: row.value,
-    value_source: row.value_source,
-    injury_status: row.injury_status,
-    projected_gp: row.projected_gp,
-    categories: row.categories,
-  };
 }
 
 /** What `onMutate` snapshots so `onError` can put the cache back exactly. */

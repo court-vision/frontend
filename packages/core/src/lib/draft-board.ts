@@ -10,6 +10,7 @@
  */
 import { polarityGlyph } from "@cv/core/lib/category-format";
 import { monthDay } from "@cv/core/lib/scout";
+import { SPORTS, type Sport } from "@cv/core/lib/sports";
 import type {
   Availability,
   BoardSortKey,
@@ -61,6 +62,19 @@ export function categorySortKey(key: BoardSortKey): string | null {
   return key.startsWith("cat:") ? key.slice(4) : null;
 }
 
+/** The positions a player counts for on the board: the one he is listed at, or in some sports every one he may play. */
+export function positionsAt(row: { primary_position?: string | null; positions?: string[] | null }, { draft }: Sport = SPORTS.nba): string[] {
+  const at = draft.everyPosition ? draft.positions.filter((p) => row.positions?.includes(p)) : [];
+  return at.length ? at : row.primary_position ? [row.primary_position] : [];
+}
+
+/** What a points league has a player worth: his season where the sport goes by it, else a game of his. */
+export const worthOf = (row: { value?: number | null; season_value?: number | null }): number | null => row.season_value ?? row.value ?? null;
+
+/** The games his worth is counted over, or those he played last season when nothing projects him. */
+export const gamesOf = (row: { season_value?: number | null; season_games?: number | null; projected_gp?: number | null; last_season_gp?: number | null }): number | null =>
+  row.season_value != null && row.season_games != null ? Math.round(row.season_games) : (row.projected_gp ?? row.last_season_gp ?? null);
+
 export interface BoardView {
   sortKey: BoardSortKey;
   sortDirection: SortDirection;
@@ -103,6 +117,12 @@ export function sortValue(row: DraftBoardRow, key: BoardSortKey): number | strin
       return row.availability === null ? null : AVAILABILITY_ORDER[row.availability];
     case "projected_gp":
       return row.projected_gp ?? row.last_season_gp;
+    case "season_value":
+      return row.season_value ?? null;
+    case "over":
+      return row.over ?? null;
+    case "season_games":
+      return gamesOf(row);
     case "playoff_games":
       return row.playoff_games;
     default: {
@@ -115,13 +135,13 @@ export function sortValue(row: DraftBoardRow, key: BoardSortKey): number | strin
   }
 }
 
-export function matchesView(row: DraftBoardRow, view: BoardView): boolean {
+export function matchesView(row: DraftBoardRow, view: BoardView, sport: Sport = SPORTS.nba): boolean {
   if (view.hideCapped && row.cap_blocked) return false;
   // A row with no market data has no availability, and "likely gone" is a
   // claim about the market — so it filters those out rather than keeping them
   // on the grounds that nothing said otherwise.
   if (view.onlyLikelyGone && row.availability !== "gone") return false;
-  if (view.positionFilter !== "all" && row.primary_position !== view.positionFilter) return false;
+  if (view.positionFilter !== "all" && !positionsAt(row, sport).includes(view.positionFilter)) return false;
   const needle = view.search.trim().toLowerCase();
   if (needle && !row.name.toLowerCase().includes(needle)) return false;
   return true;
@@ -133,9 +153,9 @@ export function matchesView(row: DraftBoardRow, view: BoardView): boolean {
  * is also the server's rule, so two players ESPN ranks the same, or the
  * unranked tail, read in the same order here as on the wire.
  */
-export function visibleRows(rows: DraftBoardRow[], view: BoardView): DraftBoardRow[] {
+export function visibleRows(rows: DraftBoardRow[], view: BoardView, sport: Sport = SPORTS.nba): DraftBoardRow[] {
   const direction = view.sortDirection === "asc" ? 1 : -1;
-  return rows.filter((row) => matchesView(row, view)).sort((a, b) => {
+  return rows.filter((row) => matchesView(row, view, sport)).sort((a, b) => {
     const av = sortValue(a, view.sortKey);
     const bv = sortValue(b, view.sortKey);
     if (av === null || bv === null) {
@@ -368,18 +388,26 @@ const GUTTER_TITLE: Record<RankBasis, string> = {
  *
  * A board read in season adds two columns from the stored daily boards
  * (`rankColumns`): the places he moved, and how long ESPN's rank has stood.
+ *
+ * A sport that goes by the season has its numbers over one: what his is worth, in a points league how
+ * much that is over the last starter at his position (which is what Court Vision ranks by), and his games.
  */
 function baseColumns(
   basis: RankBasis,
   playoffs: DraftPlayoffs | null,
-  live: DraftLiveRanks | null
+  live: DraftLiveRanks | null,
+  points: boolean,
+  { draft }: Sport
 ): BoardColumn[] {
+  const season = draft.bySeason;
   const columns: BoardColumn[] = [
     { key: "board_rank", label: "#", align: "center", sortable: true,
       title: GUTTER_TITLE[basis] },
     { key: "name", label: "Player", align: "left", sortable: true },
-    { key: "value", label: "Value", align: "right", sortable: true,
-      title: "Per-game value under this league's scoring" },
+    ...(season && points ? SEASON_WORTH : [{
+      key: "value", label: "Value", align: "right", sortable: true,
+      title: season ? "What his season is worth across this league's categories" : "Per-game value under this league's scoring",
+    } satisfies BoardColumn]),
     ...rankColumns(basis, live),
     { key: "adp", label: "ADP", align: "right", sortable: true,
       title: live?.espn_as_of
@@ -387,12 +415,15 @@ function baseColumns(
         : "Average draft position across real ESPN drafts" },
     { key: "market_delta", label: "Δ", align: "right", sortable: true,
       title: "ESPN rank − CV rank; positive means CV likes him more than ESPN does" },
-    { key: "projected_gp", label: "GP", align: "right", sortable: true,
-      title: "Projected games this season" },
+    season
+      ? { key: "season_games", label: "GP", align: "right", sortable: true, title: "The games his season is projected at: a starting pitcher's are his starts" }
+      : { key: "projected_gp", label: "GP", align: "right", sortable: true, title: "Projected games this season" },
   ];
   if (playoffs) {
     columns.push({
       key: "playoff_games", label: "PO", align: "right", sortable: true,
+      // Where a season's worth stands beside it, two games more or less say the least of all the columns
+      ...(season ? { yields: 3 } : {}),
       title:
         `Games his team plays in your fantasy playoffs (${playoffs.label}). ` +
         `Teams play ${playoffs.games_min}–${playoffs.games_max}; the average is ${playoffs.games_mean}`,
@@ -400,6 +431,12 @@ function baseColumns(
   }
   return columns;
 }
+
+/** Where a game isn't worth the same to everybody: what Court Vision ranks by, and what it comes from. */
+const SEASON_WORTH: BoardColumn[] = [
+  { key: "season_value", label: "PTS", align: "right", sortable: true, title: "The points his season is projected at under this league's scoring" },
+  { key: "over", label: "VOR", align: "right", sortable: true, title: "Value over replacement: his season's points over those of the last starter at his position. Court Vision ranks by it" },
+];
 
 /** "2×", "1.5×": a playoff weight as the control shows it. */
 export function playoffWeightLabel(weight: number): string {
@@ -429,7 +466,8 @@ export function playoffTone(
  */
 export function playoffDetail(
   row: Pick<DraftBoardRow, "team" | "playoff_games" | "playoff_light_games" | "playoff_games_by_week">,
-  playoffs: DraftPlayoffs | null | undefined
+  playoffs: DraftPlayoffs | null | undefined,
+  { draft }: Sport = SPORTS.nba
 ): string | null {
   if (row.playoff_games == null || !playoffs) return null;
   const weeks = row.playoff_games_by_week ?? [];
@@ -438,7 +476,7 @@ export function playoffDetail(
       ? `: ${playoffs.weeks.map((week, i) => `wk ${week} · ${weeks[i]}`).join(", ")}`
       : "";
   const light =
-    row.playoff_light_games != null ? ` ${row.playoff_light_games} on light nights.` : "";
+    row.playoff_light_games != null && draft.lightDays ? ` ${row.playoff_light_games} on ${draft.lightDays}.` : "";
   return (
     `${row.team ?? "His team"} plays ${row.playoff_games} in the fantasy playoffs${byWeek}.` +
     `${light} League average ${playoffs.games_mean}.`
@@ -453,11 +491,14 @@ const FIT_COLUMN: BoardColumn = {
   title: "The same board re-scored for your roster, with punted categories at zero",
 };
 
-export function columnsFor(meta: DraftBoardMeta | null): BoardColumn[] {
-  const base = baseColumns(meta?.rank_basis ?? "cv", meta?.playoffs ?? null, meta?.live_ranks ?? null);
-  if (meta?.value_kind !== "cat_value") return base;
+/** The board's columns. `position`: cut to one whose players have only some of the categories, it has those. */
+export function columnsFor(meta: DraftBoardMeta | null, sport: Sport = SPORTS.nba, position = "all"): BoardColumn[] {
+  const cats = meta?.value_kind === "cat_value";
+  const base = baseColumns(meta?.rank_basis ?? "cv", meta?.playoffs ?? null, meta?.live_ranks ?? null, !cats, sport);
+  if (!cats) return base;
   const punts = new Set(meta.punts ?? []);
-  const categories: BoardColumn[] = (meta.categories ?? []).map((def) => ({
+  const kind = sport.kindOf(position);
+  const categories: BoardColumn[] = (meta.categories ?? []).filter((def) => kind?.has(def.key) ?? true).map((def) => ({
     key: `cat:${def.key}` as BoardSortKey,
     label: `${def.label}${polarityGlyph(def)}`,
     title: def.higher_is_better

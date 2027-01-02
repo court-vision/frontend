@@ -8,6 +8,7 @@ import { useShallow } from "zustand/react/shallow";
 import { FastForward, RotateCcw, SkipForward } from "lucide-react";
 import { DeskBar, DeskStatus } from "@/components/desk/DeskBar";
 import { DeskDialog } from "@/components/desk/DeskDialog";
+import { SportProvider } from "@cv/core/desks/desk/useSport";
 import { useDeskTheme } from "@/components/desk/useDeskTheme";
 import dk from "@/components/desk/desk.module.css";
 import { toApiError, userMessage } from "@cv/core/lib/api-error";
@@ -48,7 +49,11 @@ export function RoomView({ model }: { model: DeskRoom }) {
       </>
     );
   }
-  return <Room model={model} session={session} board={board} />;
+  return (
+    <SportProvider sport={session.sport}>
+      <Room model={model} session={session} board={board} />
+    </SportProvider>
+  );
 }
 
 function RoomState({ model }: { model: DeskRoom }) {
@@ -771,6 +776,7 @@ function Room({ model, session, board }: { model: DeskRoom; session: DraftSessio
           {boardFailed ? <div className={`${s.phoneNote} ${dk.phoneOnly}`}>{boardFailed}</div> : null}
           <Calls
             recommendations={board?.recommendations ?? []}
+            rows={rows}
             onTheClock={onTheClock}
             nextPick={upcoming[0] ?? null}
             activeId={activeId}
@@ -829,7 +835,7 @@ function Room({ model, session, board }: { model: DeskRoom; session: DraftSessio
         open={confirmEnd}
         onOpenChange={setConfirmEnd}
         title="Simulate the rest of the draft?"
-        description="Every remaining pick is made, yours included: your seat takes the top call each time. Undo works pick by pick afterwards."
+        description="Every remaining pick is made, yours included. Undo works pick by pick afterwards."
         footer={
           <button
             type="button"

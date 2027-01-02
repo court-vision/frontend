@@ -61,6 +61,7 @@ const PITCHING = new Set([
   "qs", "nh", "pg", "decisions", "era", "whip", "k9", "kbb", "wpct", "svpct",
 ]);
 const isPitching = (key: string): boolean => PITCHING.has(key) || key.startsWith("p_");
+const isHitting = (key: string): boolean => !isPitching(key);
 
 // ---- the columns ----
 
@@ -110,9 +111,10 @@ const KINDS: readonly PlayerKind[] = [
   {
     key: "hitter",
     label: "Hitters",
-    columns: (categories) => (categories ? [AT_BAT, ...categories.filter((c) => !isPitching(c.key)).map(scored)] : HITTER),
+    columns: (categories) => (categories ? [AT_BAT, ...categories.filter((c) => isHitting(c.key)).map(scored)] : HITTER),
     did: (line) => batted(countsOf(line)),
     short: shortHitting,
+    has: isHitting,
   },
   {
     key: "pitcher",
@@ -124,6 +126,7 @@ const KINDS: readonly PlayerKind[] = [
     },
     did: (line) => pitched(countsOf(line)),
     short: shortPitching,
+    has: isPitching,
   },
 ];
 
@@ -193,6 +196,7 @@ export const MLB = sportFrom("mlb", {
     return TEAMS.has(code) ? picture(`teamlogos/mlb/500${ground === "dark" ? "-dark" : ""}/${code.toLowerCase()}.png`, 120, 120) : null;
   },
   credit: null,
+  draft: { positions: ["C", "1B", "2B", "3B", "SS", "OF", "DH", "SP", "RP"], everyPosition: true, bySeason: true, rounds: 19, categories: "categories", lightDays: null },
   twoYearSeason: false,
-  does: { scout: false, slate: false, stats: false, market: false, autoslot: false, weeks: false, team: false, draft: false, dime: false, terminal: false, preview: false, automation: false },
+  does: { scout: false, slate: false, stats: false, market: false, autoslot: false, weeks: false, team: false, draft: true, dime: false, terminal: false, preview: false, automation: false },
 });

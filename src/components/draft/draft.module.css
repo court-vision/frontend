@@ -269,7 +269,9 @@
   position: relative;
   display: flex;
   align-items: center;
-  width: 280px;
+  /* Gives way first where the bar runs out of room: nine positions in baseball, five in basketball */
+  flex: 0 1 280px;
+  min-width: 132px;
 }
 
 .searchInput {

@@ -12,7 +12,7 @@ import { sessionAt, wallOf } from "@cv/core/desks/draft/wall";
 import { importFailure } from "@cv/core/lib/draft-import";
 import { mockBlocker } from "@cv/core/lib/draft-mock";
 import { settled } from "@cv/core/lib/draft-dime";
-import { SPORTS } from "@cv/core/lib/sports";
+import { leagueTag, sportOf } from "@cv/core/lib/sports";
 import { toast } from "@cv/core/platform/toast";
 import type { DraftRecapResult, DraftSession } from "@cv/core/types/draft";
 import { setDemo } from "~/demo";
@@ -73,41 +73,43 @@ export function LobbyScreen({ model }: { model: LobbyModel }) {
   const card = (width - 32 - GAP) / 2;
   const Card = model.demo ? SampleCard : LiveCard;
   return (
-    <SportProvider sport={SPORTS.nba.key}>
-      <Page>
-        <Title><TitleWords first="Draft" /></Title>
-        <ScrollView contentContainerStyle={{ paddingBottom: 28 }} refreshControl={model.demo ? undefined : <RefreshControl refreshing={pulled} onRefresh={() => void pull()} tintColor={c.text3} />}>
-          {model.demo ? <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}><Note say="These are sample drafts." door="Sign in" onPress={() => setDemo(false)} /></View> : null}
-          {model.status === "loading" ? (
-            <ActivityIndicator color={c.text3} accessibilityLabel="Reading your drafts" style={{ paddingVertical: 120 }} />
-          ) : model.status === "error" ? (
-            <Say title="Your drafts could not be read" say={model.message} door="Try again" onPress={model.refetch} />
-          ) : (
-            <>
-              {open ? <UnderWay room={model.selected?.id === open.id ? model.selected : open} team={model.teams.find((t) => t.id === open.team_id)?.name ?? null} width={width} onOpen={() => go(model.hrefFor(open.id))} /> : null}
-              {!rooms.length ? (
-                <View style={{ padding: 24, paddingTop: 60, gap: 8 }}>
-                  <T size={19} face="semi" style={{ textAlign: "center" }}>No drafts yet</T>
-                  <T size={14.5} ink="text2" style={{ textAlign: "center", lineHeight: 21 }}>Try a mock against Court Vision. It takes a few minutes, and you see how your team would do.</T>
-                </View>
-              ) : null}
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP, paddingHorizontal: 16, paddingTop: 16 }}>
-                {shown.map((r) => <Card key={r.id} room={r} width={card} onOpen={() => go(model.hrefFor(r.id, r.status === "active" && r.kind !== "import" ? "room" : "recap"))} />)}
+    <Page>
+      <Title><TitleWords first="Draft" /></Title>
+      <ScrollView contentContainerStyle={{ paddingBottom: 28 }} refreshControl={model.demo ? undefined : <RefreshControl refreshing={pulled} onRefresh={() => void pull()} tintColor={c.text3} />}>
+        {model.demo ? <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}><Note say="These are sample drafts." door="Sign in" onPress={() => setDemo(false)} /></View> : null}
+        {model.status === "loading" ? (
+          <ActivityIndicator color={c.text3} accessibilityLabel="Reading your drafts" style={{ paddingVertical: 120 }} />
+        ) : model.status === "error" ? (
+          <Say title="Your drafts could not be read" say={model.message} door="Try again" onPress={model.refetch} />
+        ) : (
+          <>
+            {open ? (
+              <SportProvider sport={open.sport}>
+                <UnderWay room={model.selected?.id === open.id ? model.selected : open} team={model.teams.find((t) => t.id === open.team_id)?.name ?? null} width={width} onOpen={() => go(model.hrefFor(open.id))} />
+              </SportProvider>
+            ) : null}
+            {!rooms.length ? (
+              <View style={{ padding: 24, paddingTop: 60, gap: 8 }}>
+                <T size={19} face="semi" style={{ textAlign: "center" }}>No drafts yet</T>
+                <T size={14.5} ink="text2" style={{ textAlign: "center", lineHeight: 21 }}>Try a mock against Court Vision. It takes a few minutes, and you see how your team would do.</T>
               </View>
-              {others.length > shown.length ? <View style={{ paddingHorizontal: 16, paddingTop: 14 }}><Btn onPress={() => setAll(true)}>{`Show all ${others.length}`}</Btn></View> : null}
-              <View style={{ paddingHorizontal: 16, paddingTop: 20, gap: 10 }}>
-                <MainButton wide onPress={() => (mayMove ? go("/draft/new") : setAsking(true))}>New draft</MainButton>
-                {model.importDraft && espn.length ? <Btn large busy={bringing} onPress={() => (mayMove ? setPicking(true) : setAsking(true))}>{bringing ? "Bringing it in…" : "Bring one from ESPN"}</Btn> : null}
-              </View>
-            </>
-          )}
-        </ScrollView>
-        <Choose title="Whose draft?" open={picking} onClose={() => setPicking(false)} of={espn.map((t) => ({ key: t.id, title: t.name, say: "Its finished ESPN draft" }))} value={null} onPick={(id) => void bring(id)} />
-        <Tray open={asking} onClose={() => setAsking(false)} label="Sign in again" head={<T size={18} face="semi">Draft from this phone</T>}>
-          <View style={{ padding: 16 }}><SignInAgain open={asking} then={() => setAsking(false)} /></View>
-        </Tray>
-      </Page>
-    </SportProvider>
+            ) : null}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP, paddingHorizontal: 16, paddingTop: 16 }}>
+              {shown.map((r) => <Card key={r.id} room={r} width={card} onOpen={() => go(model.hrefFor(r.id, r.status === "active" && r.kind !== "import" ? "room" : "recap"))} />)}
+            </View>
+            {others.length > shown.length ? <View style={{ paddingHorizontal: 16, paddingTop: 14 }}><Btn onPress={() => setAll(true)}>{`Show all ${others.length}`}</Btn></View> : null}
+            <View style={{ paddingHorizontal: 16, paddingTop: 20, gap: 10 }}>
+              <MainButton wide onPress={() => (mayMove ? go("/draft/new") : setAsking(true))}>New draft</MainButton>
+              {model.importDraft && espn.length ? <Btn large busy={bringing} onPress={() => (mayMove ? setPicking(true) : setAsking(true))}>{bringing ? "Bringing it in…" : "Bring one from ESPN"}</Btn> : null}
+            </View>
+          </>
+        )}
+      </ScrollView>
+      <Choose title="Whose draft?" open={picking} onClose={() => setPicking(false)} of={espn.map((t) => ({ key: t.id, title: t.name, say: "Its finished ESPN draft" }))} value={null} onPick={(id) => void bring(id)} />
+      <Tray open={asking} onClose={() => setAsking(false)} label="Sign in again" head={<T size={18} face="semi">Draft from this phone</T>}>
+        <View style={{ padding: 16 }}><SignInAgain open={asking} then={() => setAsking(false)} /></View>
+      </Tray>
+    </Page>
   );
 }
 
@@ -153,7 +155,7 @@ const SampleCard = (props: CardProps) => <DraftCard {...props} recap={useDemoRec
 function DraftCard({ room, width, onOpen, recap }: CardProps & { recap: DraftRecapResult | null }) {
   const { c, dark } = useTheme();
   const over = room.status !== "active" || room.kind === "import";
-  const [size, rounds] = [room.league_size ?? 10, room.rounds ?? 13];
+  const [size, rounds] = [room.league_size ?? 10, room.rounds ?? sportOf(room.sport).draft.rounds];
   const tone = useMemo(() => (over && recap ? gainTone(gainsOf(recap)) : null), [over, recap]);
   const me = recap?.seats.find((s) => s.is_me) ?? null;
   const cell = (round: number, seat: number): MiniTone => {
@@ -162,7 +164,7 @@ function DraftCard({ room, width, onOpen, recap }: CardProps & { recap: DraftRec
     return tone?.(overall) ?? "made";
   };
   const place = over && recap ? finishOf(recap, me?.slot ?? null) : null;
-  const say = [dayOf(room), over ? place : `pick ${room.next_overall_pick} of ${room.total_picks ?? "?"}`].filter(Boolean).join(" · ");
+  const say = [leagueTag(room.sport), dayOf(room), over ? place : `pick ${room.next_overall_pick} of ${room.total_picks ?? "?"}`].filter(Boolean).join(" · ");
   const title = roomTitle(room);
   return (
     <Pressable

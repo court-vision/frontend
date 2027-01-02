@@ -2,9 +2,11 @@ import { useRef, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
-import { catSay, gamesOf, valueSay, type CatColumn, type RosterMan } from "@cv/core/desks/draft/tables";
+import { useSport } from "@cv/core/desks/desk/useSport";
+import { positionsAt } from "@cv/core/lib/draft-board";
+import type { Sport } from "@cv/core/lib/sports";
+import { catSay, gamesOf, valueSay, worthOf, type CatColumn, type RosterMan } from "@cv/core/desks/draft/tables";
 import type { WallCell } from "@cv/core/desks/draft/wall";
-import { signed } from "@cv/core/desks/draft/format";
 import type { DraftBoardRow, DraftRosterEntry, RecapPick } from "@cv/core/types/draft";
 import { openPlayer } from "~/player";
 import { Bust, Icon, T } from "~/ui/bits";
@@ -28,10 +30,11 @@ export interface Seen {
 
 const num = (n: number | null | undefined) => (n == null ? "-" : String(n));
 
-export function ofRow(row: DraftBoardRow, about: string | null, cats: boolean): Seen {
-  const { player_id: id, name, primary_position: position, team } = row;
+export function ofRow(row: DraftBoardRow, about: string | null, cats: boolean, sport: Sport): Seen {
+  const { player_id: id, name, team } = row;
+  const position = positionsAt(row, sport).join("/") || null;
   const stats = [
-    !cats && (["FPTS", valueSay(row.value)] as const),
+    !cats && (["FPTS", valueSay(worthOf(row), sport)] as const),
     ["CV", num(row.cv_rank)] as const,
     ["ESPN", num(row.market_rank)] as const,
     ["GP", num(gamesOf(row))] as const,
@@ -41,15 +44,15 @@ export function ofRow(row: DraftBoardRow, about: string | null, cats: boolean): 
 }
 
 /** One who was drafted. `read` is what the recap has of his pick. */
-export function ofPick({ player, overall, seat, mine }: Pick<WallCell, "player" | "overall" | "seat" | "mine">, man: RosterMan | null, read: RecapPick | null, gain: number | null, cats: boolean): Seen {
+export function ofPick({ player, overall, seat, mine }: Pick<WallCell, "player" | "overall" | "seat" | "mine">, man: RosterMan | null, read: RecapPick | null, gain: string | null, cats: boolean, sport: Sport): Seen {
   const value = man?.value ?? read?.value;
   const stats = [
-    !cats && value != null && (["FPTS", valueSay(value)] as const),
+    !cats && value != null && (["FPTS", valueSay(value, sport)] as const),
     ["PICK", `#${overall}`] as const,
     read?.cv_rank != null && (["CV", num(read.cv_rank)] as const),
     read?.market_rank != null && (["ESPN", num(read.market_rank)] as const),
     man?.games != null && (["GP", num(man.games)] as const),
-    gain != null && (["±", signed(gain)] as const),
+    gain != null && (["±", gain] as const),
   ].filter((s) => s !== false);
   const team = man?.team ?? read?.team;
   return { id: player?.id ?? null, name: player?.name ?? "", position: player?.position ?? null, about: [team, mine ? "yours" : `drafted by seat ${seat}`].filter(Boolean).join(", "), stats, line: man?.categories ?? null, row: null };
@@ -71,6 +74,7 @@ interface PlayerTrayProps {
 /** One player: what he is worth, the button to draft him, and the ways on. */
 export function PlayerTray({ seen, open, onClose, onClosed, cats, act, onTry, foot }: PlayerTrayProps) {
   const { c } = useTheme();
+  const { does } = useSport();
   // Where it goes on to, once the tray is gone
   const next = useRef<(() => void) | null>(null);
   if (!seen) return null;
@@ -119,7 +123,7 @@ export function PlayerTray({ seen, open, onClose, onClosed, cats, act, onTry, fo
         </View>
       ) : null}
       {onTry ? <Way icon="person.crop.rectangle.stack" onPress={onTry}>See your roster with him</Way> : null}
-      {seen.id != null ? (
+      {seen.id != null && does.scout ? (
         <Way
           icon="magnifyingglass"
           onPress={() => {

@@ -1,4 +1,5 @@
 import { toApiError } from "@cv/core/lib/api-error";
+import type { SportKey } from "@cv/core/lib/sports";
 import type {
   DraftBoardResult,
   DraftKind,
@@ -57,8 +58,9 @@ export interface RecapModel {
 export interface TeamChoice {
   id: number;
   name: string;
-  /** "ESPN · PTS" */
+  /** "ESPN · PTS", "MLB · ESPN · PTS" */
   tag: string;
+  sport: SportKey;
   espn: boolean;
 }
 
@@ -122,6 +124,8 @@ export interface NewRoom {
   name?: string;
   /** The team whose league it goes by, or none. */
   team: TeamChoice | null;
+  /** What a room that no league is behind drafts. */
+  sport?: SportKey;
   kind: DraftKind;
   draftType: DraftType | null;
   /** How many teams, where no league says it. */
@@ -133,9 +137,10 @@ export interface NewRoom {
   demo: boolean;
 }
 
-export const newRoomBody = ({ name, team, kind, draftType, seats, slot, rounds, format, demo }: NewRoom): DraftSessionCreate => ({
+export const newRoomBody = ({ name, team, sport, kind, draftType, seats, slot, rounds, format, demo }: NewRoom): DraftSessionCreate => ({
   name: name?.trim() || null,
   team_id: team?.id ?? null,
+  ...(team || !sport ? {} : { sport }),
   kind: demo ? "mock" : kind,
   draft_type: demo ? "snake" : draftType,
   my_slot: slot,

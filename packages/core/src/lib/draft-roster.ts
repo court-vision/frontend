@@ -4,7 +4,7 @@
  * still to be recorded. Who sits where, what is open and the position caps are
  * the server's answer (`meta.lineup`).
  */
-import type { DraftCongestion, DraftKeeperOut, DraftLineup, DraftPick, DraftRosterEntry } from "@cv/core/types/draft";
+import type { DraftBoardRow, DraftCongestion, DraftKeeperOut, DraftLineup, DraftPick, DraftRosterEntry } from "@cv/core/types/draft";
 
 /**
  * Provider spellings of the same slot. The backend's own map emits `UT`, but
@@ -54,13 +54,10 @@ export function seatedRoster(lineup: DraftLineup | null | undefined, players: Ro
   return { slots, overflow, waiting: [...waiting.values()] };
 }
 
-/** Rounds a room drafts when its league cannot say: ESPN's standard ten starters and a three-deep bench. */
-export const DEFAULT_ROUNDS = 13;
-
 /**
  * Rounds a full draft of these slots takes — every seat but IR, which is filled
  * from the roster. Null when the league has not synced a roster, so the caller
- * can fall back to `DEFAULT_ROUNDS` the way the backend does.
+ * can fall back to the sport's usual (`draft.rounds`) the way the backend does.
  */
 export function draftableSpots(rosterSlots: Record<string, number> | null | undefined): number | null {
   let total = 0;
@@ -212,4 +209,22 @@ export function weekSpan(weeks: number[]): string {
   return run && weeks.length > 2
     ? `weeks ${weeks[0]}–${weeks[weeks.length - 1]}`
     : `weeks ${weeks.join(", ")}`;
+}
+
+/** The roster entry a board row becomes once drafted by the caller. */
+export function rosterEntryOf(row: DraftBoardRow): DraftRosterEntry {
+  return {
+    player_id: row.player_id,
+    name: row.name,
+    team: row.team,
+    primary_position: row.primary_position,
+    positions: row.positions,
+    value: row.value,
+    value_source: row.value_source,
+    injury_status: row.injury_status,
+    projected_gp: row.projected_gp,
+    categories: row.categories,
+    season_value: row.season_value,
+    season_games: row.season_value != null ? row.season_games : null,
+  };
 }

@@ -5,6 +5,8 @@ import { X } from "lucide-react";
 import { DeskDialog } from "@/components/desk/DeskDialog";
 import { Headshot } from "@/components/desk/Headshot";
 import dk from "@/components/desk/desk.module.css";
+import { useSport } from "@cv/core/desks/desk/useSport";
+import { positionsAt } from "@cv/core/lib/draft-board";
 import type { DraftBoardRow, DraftKeeper, DraftSession } from "@cv/core/types/draft";
 import s from "./draft.module.css";
 
@@ -99,6 +101,7 @@ export function KeepersDialog({
     const chosen = new Set(list.map((k) => k.player_id));
     return rows.filter((r) => !chosen.has(r.player_id) && r.name.toLowerCase().includes(q)).slice(0, 6);
   }, [query, rows, list]);
+  const sport = useSport();
   const allowance = session.keeper_count ?? null;
   const over = allowance != null && list.length > allowance;
 
@@ -133,7 +136,7 @@ export function KeepersDialog({
                   <Headshot nbaId={r.player_id} name={r.name} size={22} />
                   <span className={dk.grow}>{r.name}</span>
                   <span className={dk.sub}>
-                    {r.team} · {r.primary_position}
+                    {r.team} · {positionsAt(r, sport).join("/")}
                   </span>
                 </button>
               ))}

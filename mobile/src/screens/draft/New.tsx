@@ -6,7 +6,8 @@ import { selectionAsync } from "expo-haptics";
 import { NO_TEAM, createFormStart, newRoomBody, roomInTheWay, seatFromEspn, type LobbyModel } from "@cv/core/desks/draft/model";
 import { useTeamLeagueQuery } from "@cv/core/hooks/useTeams";
 import { DEMO_POOL } from "@cv/core/lib/draft-demo";
-import { DEFAULT_ROUNDS, draftableSpots } from "@cv/core/lib/draft-roster";
+import { draftableSpots } from "@cv/core/lib/draft-roster";
+import { DRAFT_SPORTS, draftSportOf, sportOf, type SportKey } from "@cv/core/lib/sports";
 import { snakeSeat } from "@cv/core/lib/draft-tape";
 import type { DraftKind, ScoringFormat } from "@cv/core/types/draft";
 import { Icon, Rule, Segments, T } from "~/ui/bits";
@@ -37,6 +38,8 @@ export function NewDraftScreen({ model }: { model: LobbyModel }) {
   const team = model.teams.find((t) => t.id === (teamId ?? start.teamId)) ?? null;
   const [wanted, setKind] = useState<DraftKind>("mock");
   const kind = wanted === "live" && !team?.espn ? "mock" : wanted;
+  const [noLeague, setNoLeague] = useState<SportKey | null>(null);
+  const sport = sportOf(team ? team.sport : (noLeague ?? draftSportOf(model.teams.find((t) => t.id === start.teamId))));
   const [size, setSize] = useState(10);
   const [rounds, setRounds] = useState<number | null>(null);
   const [format, setFormat] = useState<ScoringFormat>("points");
@@ -50,7 +53,7 @@ export function NewDraftScreen({ model }: { model: LobbyModel }) {
   const order = league.data?.draft_settings.pick_order?.length ?? 0;
   const seats = team ? order : size;
   const mine = seat != null && seat <= seats ? seat : null;
-  const usual = (team ? draftableSpots(league.data?.roster_slots) : null) ?? DEFAULT_ROUNDS;
+  const usual = (team ? draftableSpots(league.data?.roster_slots) : null) ?? sport.draft.rounds;
   const long = rounds ?? usual;
   // The sample's players are enough for so many picks
   const most = model.demo ? Math.min(20, Math.floor(DEMO_POOL / size)) : 25;
@@ -58,7 +61,7 @@ export function NewDraftScreen({ model }: { model: LobbyModel }) {
   const begin = async () => {
     setBusy(true);
     try {
-      const session = await model.create(newRoomBody({ team, kind, draftType: null, seats: team ? null : size, slot: mine, rounds: rounds == null ? null : Math.min(rounds, most), format, demo: model.demo }));
+      const session = await model.create(newRoomBody({ team, sport: model.demo ? undefined : sport.key, kind, draftType: null, seats: team ? null : size, slot: mine, rounds: rounds == null ? null : Math.min(rounds, most), format, demo: model.demo }));
       if (session.kind === "mock") setClock(session.id, seconds);
       router.replace(model.hrefFor(session.id) as Href);
     } catch (error) {
@@ -81,6 +84,7 @@ export function NewDraftScreen({ model }: { model: LobbyModel }) {
       <ScrollView contentContainerStyle={{ paddingBottom: 20 }}>
         {model.demo ? null : <Ask title="League" value={team?.name ?? "No league"} onPress={() => setAsked("team")} />}
         {model.demo ? null : <Ask title="Other seats" value={KINDS.find((k) => k.kind === kind)!.title} onPress={() => setAsked("kind")} />}
+        {team || model.demo || DRAFT_SPORTS.length < 2 ? null : <Pick title="Sport"><Segments value={sport.key} onChange={(key) => { setNoLeague(key); setRounds(null); }} of={DRAFT_SPORTS.map((s) => [s.key, s.name] as const)} /></Pick>}
         {team ? null : <Ask title="Teams" value={String(size)} onPress={() => setAsked("size")} />}
         <Ask title="Rounds" value={reading || unread ? "…" : String(Math.min(long, most))} onPress={() => setAsked("rounds")} />
         {team ? null : <Pick title="Scoring"><Segments value={format} onChange={setFormat} of={[["points", "Points"], ["categories", "Categories"]]} /></Pick>}

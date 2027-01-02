@@ -5,8 +5,12 @@
 import { keeperStatuses, myRoster, samePlayer, seatedRoster, type RosterPlayer } from "@cv/core/lib/draft-roster";
 import { snakeSeat } from "@cv/core/lib/draft-tape";
 import { gradedPickValue } from "@cv/core/lib/draft-recap";
+import { gamesOf, positionsAt, worthOf } from "@cv/core/lib/draft-board";
+import { SPORTS, sportOf, type Sport } from "@cv/core/lib/sports";
 import type { DraftBoardMeta, DraftBoardResult, DraftBoardRow, DraftRecapResult, DraftRosterEntry, DraftSession, RecapGradedBy } from "@cv/core/types/draft";
-import { catValue, num } from "./format";
+import { catValue, worthSay } from "./format";
+
+export { gamesOf, worthOf };
 
 /** So many of the players who are likely gone before your pick stay in view above the line. */
 const LAST_GONE = 4;
@@ -81,7 +85,8 @@ export const topCall = (rows: readonly DraftBoardRow[]): DraftBoardRow | null =>
  */
 export function boardItems(rows: readonly DraftBoardRow[], session: DraftSession, { position, search, all }: BoardAsk): BoardItem[] {
   const needle = search.trim().toLowerCase();
-  const fits = (r: DraftBoardRow) => (position == null || r.primary_position === position) && (!needle || r.name.toLowerCase().includes(needle));
+  const sport = sportOf(session.sport);
+  const fits = (r: DraftBoardRow) => (position == null || positionsAt(r, sport).includes(position)) && (!needle || r.name.toLowerCase().includes(needle));
   const plain = (list: readonly DraftBoardRow[], top: DraftBoardRow | null = null): BoardItem[] =>
     list.filter(fits).map((row) => ({ kind: "row", row, gone: false, top: row === top }));
   if (isMyTurn(session)) {
@@ -102,37 +107,33 @@ export function boardItems(rows: readonly DraftBoardRow[], session: DraftSession
   ];
 }
 
-/** The positions a board can be cut to, in the order a lineup has them. */
-export function positionsOf(rows: readonly DraftBoardRow[], meta: Pick<DraftBoardMeta, "roster_slots"> | null): string[] {
-  const found = new Set(rows.flatMap((r) => r.primary_position ?? []));
-  const slots = Object.keys(meta?.roster_slots ?? {});
-  const at = (p: string) => (slots.includes(p) ? slots.indexOf(p) : blank);
-  return [...found].sort((a, b) => at(a) - at(b) || a.localeCompare(b));
+/** The positions a board can be cut to, in the order a lineup has them: those somebody on it plays. */
+export function positionsOf(rows: readonly DraftBoardRow[], sport: Sport = SPORTS.nba): string[] {
+  const found = new Set(rows.flatMap((r) => positionsAt(r, sport)));
+  return sport.draft.positions.filter((p) => found.has(p));
 }
-
-/** The games a player is expected to play, or played last season. */
-export const gamesOf = (r: Pick<DraftBoardRow, "projected_gp" | "last_season_gp">): number | null => r.projected_gp ?? r.last_season_gp;
 
 // ---- the numbers of a category league ----------------------------------------------------------
 
 export interface CatColumn {
   key: string;
   label: string;
-  rate: boolean;
+  /** A player's number in it, as it is written. */
+  say: (n: number) => string;
   /** You concede it in this draft. */
   punted: boolean;
 }
 
 /** The league's own categories, which stand in the tables where a points league has its points. Empty in a points league. */
-export function catColumns(meta: Pick<DraftBoardMeta, "value_kind" | "categories" | "punts"> | null): CatColumn[] {
+export function catColumns(meta: Pick<DraftBoardMeta, "value_kind" | "categories" | "punts"> | null, sport: Sport = SPORTS.nba): CatColumn[] {
   if (meta?.value_kind !== "cat_value") return [];
-  return meta.categories.map((c) => ({ key: c.key, label: c.label, rate: c.is_rate, punted: meta.punts.includes(c.key) }));
+  return meta.categories.map((c) => ({ key: c.key, label: c.label, say: (n) => catValue(n, c, sport), punted: meta.punts.includes(c.key) }));
 }
 
-export const catSay = (line: DraftRosterEntry["categories"] | undefined, col: Pick<CatColumn, "key" | "rate">): string => {
+export const catSay = (line: DraftRosterEntry["categories"] | undefined, col: Pick<CatColumn, "key" | "say">): string => {
   const v = line?.[col.key];
   // Nothing there says nothing: a dash in each of nine columns would shout
-  return v == null ? "" : catValue(v, col.rate);
+  return v == null ? "" : col.say(v);
 };
 
 // ---- your roster -------------------------------------------------------------------------------
@@ -181,8 +182,8 @@ export function rosterSpots(session: Pick<DraftSession, "picks">, board: Pick<Dr
       team: entry?.team ?? priced?.team ?? null,
       position: entry?.primary_position ?? made?.position ?? null,
       pick: p.overall_pick,
-      games: entry?.projected_gp ?? null,
-      value: priced?.value ?? entry?.value ?? null,
+      games: entry ? gamesOf(entry) : null,
+      value: entry?.season_value ?? priced?.value ?? entry?.value ?? null,
       categories: entry?.categories ?? null,
       keeper: p.keeper,
       gain: priced ? gradedPickValue(priced, by) : null,
@@ -200,8 +201,8 @@ export function rosterSpots(session: Pick<DraftSession, "picks">, board: Pick<Dr
     seat(man, entries.get(player.player_id)?.positions ?? (man.position ? [man.position] : []));
   }
   if (trying) {
-    const { player_id: id, name, team, primary_position: position, value, categories } = trying;
-    seat({ id, name, team, position, pick: null, games: gamesOf(trying), value, categories, keeper: false, gain: null }, trying.positions ?? (position ? [position] : []), true);
+    const { player_id: id, name, team, primary_position: position, categories } = trying;
+    seat({ id, name, team, position, pick: null, games: gamesOf(trying), value: worthOf(trying), categories, keeper: false, gain: null }, trying.positions ?? (position ? [position] : []), true);
   }
   return spots;
 }
@@ -229,4 +230,5 @@ export function gainTone(gains: ReadonlyMap<number, number | null>): (overall: n
   };
 }
 
-export const valueSay = (v: number | null | undefined): string => (v == null ? "-" : num(v));
+/** What a player is worth in a points league, as `worthOf` has it. */
+export const valueSay = (v: number | null | undefined, sport: Sport = SPORTS.nba): string => (v == null ? "-" : worthSay(v, sport));
