@@ -129,7 +129,7 @@ export function TeamPage({ team }: { team: string }) {
               const gone = person?.team && person.team !== team ? person.team : null;
               const doubt = toToday && !picked && !gone && person ? hurt(person) : null;
               const games = `${p.games} ${p.games === 1 ? "game" : "games"}`;
-              return <Person key={p.id} id={p.id} name={p.name} as={names.get(p.id)} spot={spot(p.position)} yours={yours.has(p.id)} away={doubt?.tone === "down"} under={doubt ?? { say: picked ? p.position : gone ? `Now ${gone}` : games }} row={p.row} onPress={() => toPlayer(p.id)} />;
+              return <Person key={p.id} id={p.id} name={p.name} as={names.get(p.id)} spot={spot(p.position)} yours={yours.has(p.id)} away={doubt?.tone === "down"} under={doubt ?? { say: gone ? `Now ${gone}` : picked ? p.position : games }} row={p.row} onPress={() => toPlayer(p.id)} />;
             })}
             {box?.total ? <Total title="The team" say={picked ? "the game" : "a game"} row={box.total} /> : null}
             {out.map((p) => <Person key={p.nba_player_id} id={p.nba_player_id} name={p.name} as={names.get(p.nba_player_id)} spot={spot(p.position)} yours={yours.has(p.nba_player_id)} away under={hurt(p) ?? {}} row={null} onPress={() => toPlayer(p.nba_player_id)} />)}
