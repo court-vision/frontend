@@ -5,6 +5,7 @@ import { ACCOUNT, HOME_DESK } from "@cv/core/desks/desk/routes";
 import { SportProvider, useGameTime } from "@cv/core/desks/desk/useSport";
 import { draftingNow } from "@cv/core/desks/draft/format";
 import { bandOf, countsOf, needsOf, noBandSay } from "@cv/core/desks/home/bands";
+import { dismissKey, sortOut } from "@cv/core/desks/home/dismissed";
 import { hasSlate, type HomeModel } from "@cv/core/desks/home/model";
 import { useDraftSessionsQuery } from "@cv/core/hooks/useDrafts";
 import { useViewerZone } from "@cv/core/hooks/useViewerZone";
@@ -12,8 +13,9 @@ import { userMessage } from "@cv/core/lib/api-error";
 import type { MoveGame } from "@cv/core/lib/home-moves";
 import { localClock, localClockBack, localDate } from "@cv/core/lib/local-time";
 import { toast } from "@cv/core/platform/toast";
-import type { TeamOverview, TeamsOverviewData } from "@cv/core/types/team-overview";
+import type { OverviewItem, TeamOverview, TeamsOverviewData } from "@cv/core/types/team-overview";
 import { setDemo } from "~/demo";
+import { bringBack, dismiss, useDismissed } from "~/dismissed";
 import { toAdd, toEspn } from "~/screens/account/add/go";
 import { toWeek } from "~/to-week";
 import { Btn, Icon, T } from "~/ui/bits";
@@ -21,7 +23,8 @@ import { Note, Say } from "~/ui/page";
 import { useGrounds, useTheme } from "~/ui/theme";
 import { BAND, Band, holds } from "./home/Band";
 import { Counts } from "./home/Counts";
-import { CoveredNeed, Need } from "./home/Need";
+import { Dismissable } from "./home/Dismissable";
+import { CoveredNeed, DismissedNeed, Need } from "./home/Need";
 
 const mark = require("../../assets/mark.png") as number;
 
@@ -125,9 +128,19 @@ function Waiting() {
 /** Up to so many teams the bands have room to be tall: on any night, and on one with nothing to do. */
 const [COUPLE, FEW] = [2, 5];
 
-function Teams({ model, data, tz }: { model: HomeModel; data: TeamsOverviewData; tz: string }) {
-  const { teams } = data;
+function Teams({ model, data: read, tz }: { model: HomeModel; data: TeamsOverviewData; tz: string }) {
   const { now } = model;
+  const { page } = useGrounds();
+  const demo = model.demo != null;
+  const dismissed = useDismissed((s) => s.of);
+  // Nothing on the page counts a move that was put away
+  const { data, away, n } = useMemo(() => sortOut(read, dismissed, now, demo), [read, dismissed, now, demo]);
+  const { teams } = data;
+  const [aside, setAside] = useState(false);
+  // The last one is back: the next one that is put away is out of sight again
+  if (aside && !n) setAside(false);
+  // The one row whose "Dismiss" stands open
+  const [slid, setSlid] = useState<string | null>(null);
   const games = model.useGames(teams.find((t) => t.nba_date && hasSlate(t))?.nba_date ?? "");
   const [covers, setCovers] = useState(false);
   const counts = useMemo(() => countsOf(data, now, tz), [data, now, tz]);
@@ -141,10 +154,16 @@ function Teams({ model, data, tz }: { model: HomeModel; data: TeamsOverviewData;
       <View style={{ gap: 8 }}>
         {teams.map((team) => (
           <SportProvider key={team.team_id} sport={team.sport}>
-            <Team team={team} model={model} games={games} on={on} covers={covers} tall={teams.length <= (quiet ? FEW : COUPLE)} />
+            <Team team={team} model={model} games={games} on={on} covers={covers} away={aside ? away.get(team.team_id) : undefined} slid={slid} onSlid={setSlid} tall={teams.length <= (quiet ? FEW : COUPLE)} />
           </SportProvider>
         ))}
       </View>
+      {n ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`${n} dismissed`} accessibilityState={{ expanded: aside }} accessibilityHint={aside ? "Hides those moves" : "Shows those moves"} onPress={() => setAside(!aside)} style={({ pressed }) => ({ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, opacity: pressed ? 0.6 : 1 })}>
+          <T size={14} face="medium" ink="text2" lines={1} grows={1.15}>{n} dismissed</T>
+          <Icon name={aside ? "chevron.up" : "chevron.down"} size={10} color={page.ink2} />
+        </Pressable>
+      ) : null}
     </>
   );
 }
@@ -170,15 +189,21 @@ interface TeamProps {
   games: Map<string, MoveGame> | null;
   on: boolean;
   covers: boolean;
+  /** The team with the moves that were put away, while those are shown. */
+  away: TeamOverview | undefined;
+  slid: string | null;
+  onSlid: (key: string | null) => void;
   tall: boolean;
 }
 
-function Team({ team, model, games, on, covers, tall }: TeamProps) {
+function Team({ team, model, games, on, covers, away, slid, onSlid, tall }: TeamProps) {
   const { width } = useWindowDimensions();
   const { page } = useGrounds();
   const gameTime = useGameTime();
   const band = useMemo(() => bandOf(team, on), [team, on]);
   const { open, covered } = useMemo(() => needsOf(team, games, gameTime), [team, games, gameTime]);
+  const back = useMemo(() => (away ? needsOf(away, games, gameTime).open : []), [away, games, gameTime]);
+  const keyOf = (item: OverviewItem) => dismissKey(team, item, model.demo != null);
   const [all, setAll] = useState(false);
   const more = all ? 0 : open.length - MOST;
   const week = () => toWeek(model, team);
@@ -189,13 +214,25 @@ function Team({ team, model, games, on, covers, tall }: TeamProps) {
   return (
     <View>
       {band ? <Band band={band} width={width} tall={tall} testID={`team-${team.team_id}`} onPress={week} onHold={log} /> : <NoBand team={team} onPress={team.state === "cant_read" ? log : week} onHold={log} />}
-      {open.slice(0, all ? undefined : MOST).map((need) => <Need key={need.key} need={need} onPress={() => toWeek(model, team, need.item)} />)}
+      {open.slice(0, all ? undefined : MOST).map((need) => {
+        const key = keyOf(need.item);
+        const gone = () => {
+          onSlid(null);
+          dismiss(key, model.now);
+        };
+        return (
+          <Dismissable key={key} open={slid === key} onOpen={(to) => onSlid(to ? key : null)} onDismiss={gone}>
+            <Need need={need} onPress={() => toWeek(model, team, need.item)} onDismiss={gone} />
+          </Dismissable>
+        );
+      })}
       {more > 0 ? (
         <Pressable accessibilityRole="button" onPress={() => setAll(true)} style={({ pressed }) => ({ minHeight: 40, justifyContent: "center", paddingHorizontal: 12, borderBottomWidth: 1, borderColor: page.line, opacity: pressed ? 0.6 : 1 })}>
           <T size={14} face="medium" ink="text2">{more} more</T>
         </Pressable>
       ) : null}
       {covers ? covered.map((need) => <CoveredNeed key={need.key} need={need} onPress={log} />) : null}
+      {back.map((need) => <DismissedNeed key={need.key} need={need} onBack={() => bringBack(keyOf(need.item))} />)}
     </View>
   );
 }
