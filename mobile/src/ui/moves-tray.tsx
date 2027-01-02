@@ -92,7 +92,8 @@ function Standing({ stops, sending, waits, title, brings, instead, onSend, onOpe
   const { width } = useWindowDimensions();
   const slide = useSlide();
   const rise = useSharedValue(0);
-  const high = useSharedValue(400);
+  // As high as it is most of the time, until it was measured: from further down, it would rise out of sight first
+  const high = useSharedValue(MOVES_TRAY + under);
   useEffect(() => {
     rise.value = phase === "out" ? withTiming(0, SINK, (through) => {
       if (through) scheduleOnRN(onGone);

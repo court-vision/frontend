@@ -4,11 +4,12 @@ import { useGameTime, useSport } from "@cv/core/desks/desk/useSport";
 import { SAID, SIGN } from "@cv/core/desks/home/say";
 import { gainText } from "@cv/core/desks/week/categories";
 import { shortName } from "@cv/core/desks/week/format";
+import { withComing } from "@cv/core/desks/week/coming";
 import { spotSay, worthSay, yourSpots } from "@cv/core/desks/week/spots";
 import { trayStops } from "@cv/core/desks/week/stops";
 import { sendableDays, stagedBlock, startLine, startNote, trayTitle, type PickupStart, type TrayDay } from "@cv/core/desks/week/tray";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
-import type { DeskView, MoveRole, WeekGrid } from "@cv/core/types/week-desk";
+import type { DeskView, MoveRole, WeekAct, WeekGrid } from "@cv/core/types/week-desk";
 import { openOnSite } from "~/site";
 import { Btn, Icon, T } from "~/ui/bits";
 import { MainButton } from "~/ui/main-button";
@@ -28,7 +29,7 @@ const TONE_INK = { in: "up", out: "down", slot: "text3" } as const;
 type Shows = "list" | "sign";
 
 /** What is staged on the week, in the tray at the bottom: the slide sends it, and a touch opens the list of it, each thing with its own way back. */
-export function Staged({ model, desk: { source }, grid, onHeight }: { model: WeekModel; desk: DeskView; grid: WeekGrid; onHeight: (height: number) => void }) {
+export function Staged({ model, desk: { source }, grid, coming, onHeight }: { model: WeekModel; desk: DeskView; grid: WeekGrid; coming: readonly WeekAct[]; onHeight: (height: number) => void }) {
   const { slotName, box } = useSport();
   const byStats = source.format === "categories";
   const gameTime = useGameTime();
@@ -59,9 +60,11 @@ export function Staged({ model, desk: { source }, grid, onHeight }: { model: Wee
   });
 
   const { agents } = desk;
+  // The tray is up with a press, not with its answer
+  const shown = useMemo(() => withComing(days, coming, desk.data, agents), [days, coming, desk.data, agents]);
   const stops = useMemo(() => {
-    const onDay = new Map(days.map((d) => [d.day, new Map(yourSpots(grid, d.day).map((s) => [s.player?.id, s]))]));
-    return trayStops(days, {
+    const onDay = new Map(shown.days.map((d) => [d.day, new Map(yourSpots(grid, d.day).map((s) => [s.player?.id, s]))]));
+    return trayStops(shown.days, {
       slotName,
       unit: byStats ? "value" : undefined,
       when: ({ day, dow }) => (source.days[day] ? dayWord(source.days[day], source.todayIndex) : dow),
@@ -73,12 +76,12 @@ export function Staged({ model, desk: { source }, grid, onHeight }: { model: Wee
       },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the words are made again with each draw
-  }, [days, grid, source, agents]);
+  }, [shown, grid, source, agents]);
 
   // An add that is staged is still a preview to the server: what it brings is told apart from the lineup moves
   const { staged = 0, preview = null } = desk.data?.desk.gains ?? {};
-  const title = trayTitle(days);
-  const brings = `${gainText(staged + (preview ?? 0), byStats)} to your week`;
+  const title = trayTitle(shown.days);
+  const brings = shown.gain == null ? null : `${gainText(staged + (preview ?? 0) + shown.gain, byStats)} to your week`;
   const no = blocked ? (
     <View style={{ gap: 12, paddingVertical: 4 }}>
       <T size={15} ink="text2" style={{ lineHeight: 21 }}><T size={15} face="semi">{blocked.title}.</T> {blocked.why}</T>
@@ -91,12 +94,13 @@ export function Staged({ model, desk: { source }, grid, onHeight }: { model: Wee
       <MovesTray
         stops={stops}
         sending={sending}
-        waits={busy}
+        // A finger can have the slide while a press is out. At its end `send` holds it back until the answer is in
+        waits={busy && !coming.length}
         title={title}
         brings={brings}
         instead={no ?? (days.length && !ready.length ? <Btn large onPress={() => setView("list")}>See what is staged</Btn> : null)}
         onSend={send}
-        onOpen={() => setView("list")}
+        onOpen={() => days.length && setView("list")}
         onBack={() => void tray.back()}
         onHeight={onHeight}
       />
