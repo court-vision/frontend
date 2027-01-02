@@ -13,10 +13,9 @@ export function versions(dir: string, base: string) {
   const newest = new Map<string, { id: string; at: string }>();
   const names = new Map<string, string>();
   let on = "";
-  const read = (path: string) => readFileSync(`${dir}/${path}`);
-  const json = (path: string) => JSON.parse(read(path).toString());
+  const json = (path: string) => JSON.parse(readFileSync(`${dir}/${path}`, "utf8"));
   const file = (path: string, ext?: string) => {
-    const hash = (how: string, as: "hex" | "base64url") => createHash(how).update(read(`dist/${path}`)).digest(as);
+    const hash = (how: string, as: "hex" | "base64url") => createHash(how).update(new Uint8Array(readFileSync(`${dir}/dist/${path}`))).digest(as);
     return { hash: hash("sha256", "base64url"), key: hash("md5", "hex"), contentType: ext ? (TYPES[ext] ?? "application/octet-stream") : "application/javascript", ...(ext && { fileExtension: `.${ext}` }), url: `${base}/expo/${path}` };
   };
   return (at: string, asked: URLSearchParams, headers: Headers): Response | null => {
