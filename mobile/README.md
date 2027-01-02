@@ -62,14 +62,16 @@ opened. So most changes need no TestFlight build, which takes longer and has to 
 
 Only a phone whose build was compiled from the same things takes a version (`scripts/compiled-hash.sh`). The workflow stops when the
 last TestFlight build wouldn't, and then a new build is the way. A pull request with such a change is on the list, and the app says
-that it can't open it. A version that closes the app as it opens is given up: the next start is the one that came with the build,
-so the way out is to send a good one. Apple wants new features in a build of their own once the app is in its store
+that it can't open it. A version that closes the app the first time it opens is given up: the next start is the one before it, or
+the one that came with the build. One that opened well before and closes the app now is not: send a good one, which the app looks
+for as it closes, or install the app again. Apple wants new features in a build of their own once the app is in its store
 ([2.5.2](https://developer.apple.com/app-store/review/guidelines/#software-requirements)): the page Version, which opens pull
 requests, has to go from that one.
 
 `app-version.yml` makes a version and has no secret, because it runs a pull request's own code. `app-version-send.yml` sends it, as
-that file is on `main`, and never for a fork. It runs nothing of what was made: `scripts/clean-version.mjs` takes only the data out. It
-needs, once: the project at Expo, whose id is in `app.json`, and a token of that account with the role Developer, as the secret `EXPO_TOKEN` in the environment `testflight` (below).
+that file is on `main`, and never for a fork. It runs nothing of what was made: `scripts/clean-version.mjs` takes only the data
+out. It needs, once: the project at Expo, whose id is in `app.json`, and a token of that account with the role Developer, as the
+secret `EXPO_TOKEN` in the environment `testflight` (below).
 
 ## The link
 

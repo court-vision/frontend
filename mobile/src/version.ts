@@ -44,21 +44,24 @@ export async function openVersion(pull: number | null): Promise<string> {
   try {
     ask(pull);
     const said = await Updates.checkForUpdateAsync();
-    if (said.isAvailable || said.isRollBackToEmbedded) await Updates.fetchUpdateAsync();
-    else if (pull != null) {
+    if (said.isAvailable || (pull == null && said.isRollBackToEmbedded)) {
+      const got = await Updates.fetchUpdateAsync();
+      if (pull != null && !got.isNew) throw new Error("It was gone before it was read");
+    } else if (pull != null) {
       ask(openPull);
       return whyNot(said.reason);
     }
+    await restart();
   } catch (error) {
     // The way back needs no network: what is merged, or came with the app, is on the phone
-    if (pull != null) {
+    if (pull == null) await restart();
+    else {
       ask(openPull);
       throw error;
     }
   } finally {
     opening = false;
   }
-  await restart();
   return "";
 }
 
