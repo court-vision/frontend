@@ -1602,6 +1602,7 @@ export function WeekTerminal({
             onDiscardAll={tray.clearAll}
             onTiming={tray.retime}
             onStart={(_, start) => tray.startScheduled(start)}
+            onClaim={tray.claimScheduled}
             onCancelSwap={() => void pin(null)}
             onSend={tray.send}
             onHeight={setTrayHeight}

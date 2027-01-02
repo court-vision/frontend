@@ -54,6 +54,7 @@ function pickup(rest: Partial<ScheduledPickup> = {}, on: Partial<ActivityEntry> 
       not_before_at: AT,
       deadline_at: null,
       start_over_idle: false,
+      claim_on_waivers: false,
       next_attempt_at: null,
       attempts: 1,
       audit_id: null,

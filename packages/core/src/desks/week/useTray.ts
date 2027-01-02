@@ -11,7 +11,7 @@ import { nothingStaged, type WeekDeskLink } from "@cv/core/lib/week-desk-link";
 import { toast } from "@cv/core/platform/toast";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import type { WeekDeals } from "@cv/core/desks/week/deals";
-import { NOW_DAY, madeKey, trayColumns, type TrayDay, type TrayLeft } from "@cv/core/desks/week/tray";
+import { NOW_DAY, madeKey, pickupClaim, trayColumns, type TrayDay, type TrayLeft } from "@cv/core/desks/week/tray";
 import { sendTray } from "@cv/core/desks/week/tray-send";
 import type { LineupWrites, RosterWrites } from "@cv/core/desks/week/useTeamWrites";
 import type { WeekDesk } from "@cv/core/desks/week/useWeekDesk";
@@ -31,8 +31,10 @@ interface Kept extends Omit<TrayLeft, "scheduleError"> {
   link: WeekDeskLink;
   sendingDays: readonly number[];
   sent: SentTray;
+  /** The player whose box to claim him is ticked. */
+  claiming: number | null;
 }
-const fresh = (link: WeekDeskLink): Kept => ({ link, sendingDays: NONE_GOING, made: NOTHING_MADE, dayErrors: {}, dropErrors: {}, addError: null, sent: { n: 0, clean: false, empty: false } });
+const fresh = (link: WeekDeskLink): Kept => ({ link, sendingDays: NONE_GOING, made: NOTHING_MADE, dayErrors: {}, dropErrors: {}, addError: null, sent: { n: 0, clean: false, empty: false }, claiming: null });
 
 const without = <V>(of: Readonly<Record<number, V>>, ids: readonly number[]) => Object.fromEntries(Object.entries(of).filter(([id]) => !ids.includes(Number(id)))) as Record<number, V>;
 
@@ -54,6 +56,8 @@ export interface WeekTray {
   retime: (day: number | null) => void;
   /** The box of a scheduled add: on a full lineup he starts over a starter with no game, or joins the bench. */
   startScheduled: (start: boolean) => void;
+  /** The box of an add on waivers: a claim is put in for him, so the add moves to the day his waivers end. */
+  claimScheduled: (on: boolean) => void;
   /** Stages his drop, or takes it back. One that can't be made says why. */
   toggleDrop: (player: number) => void;
   undrop: (player: number) => Promise<WeekDeskData | null>;
@@ -75,7 +79,7 @@ export function useTray({ desk, lineup, roster, demo }: { desk: WeekDesk; lineup
   // Another week's link has a tray of its own: how the last one's send went isn't about it
   const [kept, setKept] = useState(() => fresh(link));
   if (kept.link !== link) setKept(fresh(link));
-  const { sendingDays, made, dayErrors, dropErrors, addError, sent } = kept;
+  const { sendingDays, made, dayErrors, dropErrors, addError, sent, claiming } = kept;
   const keep = useCallback((next: (was: Kept) => Partial<Kept>) => setKept((was) => (was.link === link ? { ...was, ...next(was) } : was)), [link]);
 
   const tell = useCallback(async (asked: Promise<WeekDeskData | null>) => {
@@ -132,6 +136,8 @@ export function useTray({ desk, lineup, roster, demo }: { desk: WeekDesk; lineup
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addKey]);
 
+  const claim = useMemo(() => (data && add ? pickupClaim(data, agents.get(add.player), add.from, claiming) : null), [data, add, agents, claiming]);
+
   // The column drops made now sit in: today's, or one of their own when today isn't on the week.
   const nowColumn = data?.today_day ?? NOW_DAY;
   const send = useCallback(
@@ -149,6 +155,7 @@ export function useTray({ desk, lineup, roster, demo }: { desk: WeekDesk; lineup
           lineup,
           roster,
           freeAgent: (id) => agents.get(id),
+          claiming: claim?.on ?? false,
           onSending: (days) => keep(() => ({ sendingDays: days })),
           onMade: (part) => keep((was) => ({ made: new Set([...was.made, madeKey(part)]) })),
         });
@@ -173,15 +180,15 @@ export function useTray({ desk, lineup, roster, demo }: { desk: WeekDesk; lineup
         keep((was) => ({ sendingDays: NONE_GOING, sent: { n: was.sent.n + 1, clean, empty } }));
       }
     },
-    [link, keep, nowColumn, lineup, roster, agents, demo, refetch]
+    [link, keep, nowColumn, lineup, roster, agents, claim, demo, refetch]
   );
 
   const days = useMemo(() => {
     if (!data) return [];
     // They stay out of the tray after the send too, until the week on screen has let go of them
     const out = sendingDays.length > 0 || link.owes ? made : NOTHING_MADE;
-    return trayColumns(data.desk, agents, { made: out, dayErrors, dropErrors, addError, scheduleError });
-  }, [data, agents, link, sendingDays, made, dayErrors, dropErrors, addError, scheduleError]);
+    return trayColumns(data.desk, agents, { made: out, dayErrors, dropErrors, addError, scheduleError }, claim);
+  }, [data, agents, link, sendingDays, made, dayErrors, dropErrors, addError, scheduleError, claim]);
 
   return {
     press,
@@ -193,6 +200,11 @@ export function useTray({ desk, lineup, roster, demo }: { desk: WeekDesk; lineup
     pick,
     retime: (day) => add && void pick({ ...add, drop: add.drop ?? add.took, from: day }),
     startScheduled: (start) => add && void pick({ ...add, drop: add.drop ?? add.took, bench: !start }),
+    claimScheduled: (on) => {
+      if (!add || !claim) return;
+      keep(() => ({ claiming: on ? add.player : null }));
+      if (on && add.from !== claim.day) void pick({ ...add, drop: add.drop ?? add.took, from: claim.day });
+    },
     toggleDrop,
     undrop,
     protect,

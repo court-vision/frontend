@@ -36,6 +36,17 @@ describe("the Week desk's tray", () => {
     expect(slider(drawn(false))).toContain('aria-disabled="false"');
   });
 
+  test("a player on waivers has a box of his own, unticked until it is asked for", () => {
+    const claimed = (on: boolean) => {
+      const day = { ...saturday, swap: { ...saturday.swap!, start: null, claim: { day: 5, dow: "Sat", on } } };
+      return renderToString(h(Tray, { days: [day], blocked: null, sendingDays: [], onUnstage: noop, onUndrop: noop, onDiscardDay: noop, onDiscardAll: noop, onTiming: noop, onClaim: noop, onCancelSwap: noop, onSend: async () => {} }));
+    };
+    expect(claimed(false)).toContain("Claim him off waivers");
+    expect(claimed(false)).toMatch(/role="checkbox" aria-checked="false"/);
+    expect(claimed(true)).toMatch(/role="checkbox" aria-checked="true"/);
+    expect(drawn(false)).not.toContain("waivers");
+  });
+
   test("says who sits, in a box that is ticked", () => {
     expect(drawn(false)).toContain("Start him over J. Hart, who has no game");
     expect(drawn(false)).toMatch(/role="checkbox" aria-checked="true"/);

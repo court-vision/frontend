@@ -6,7 +6,7 @@ import { gainText } from "@cv/core/desks/week/categories";
 import { shortName } from "@cv/core/desks/week/format";
 import { spotSay, worthSay, yourSpots } from "@cv/core/desks/week/spots";
 import { trayStops } from "@cv/core/desks/week/stops";
-import { sendableDays, stagedBlock, startLine, startNote, trayTitle, type PickupStart, type TrayDay } from "@cv/core/desks/week/tray";
+import { CLAIM_LINE, claimNote, sendableDays, stagedBlock, startLine, startNote, trayTitle, type TrayDay } from "@cv/core/desks/week/tray";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import type { DeskView, MoveRole, WeekGrid } from "@cv/core/types/week-desk";
 import { openOnSite } from "~/site";
@@ -145,7 +145,8 @@ function Day({ of: d, model, first }: { of: TrayDay; model: WeekModel; first: bo
       ))}
       {swap ? <Line tone="in" name={swap.add.name} end="add" back={`Don't add ${swap.add.name}`} onBack={() => void tray.pick(null)} /> : null}
       {swap?.drop ? <Line tone="out" name={swap.drop.name} end="drop" back={`Keep ${swap.drop.name}`} onBack={swap.drop.staged ? () => void tray.undrop(swap.drop!.id) : undefined} /> : null}
-      {swap?.start ? <StartBox of={swap.start} onChange={tray.startScheduled} /> : null}
+      {swap?.claim ? <TrayBox on={swap.claim.on} line={CLAIM_LINE} note={claimNote(swap.claim)} onChange={tray.claimScheduled} /> : null}
+      {swap?.start ? <TrayBox on={!swap.start.bench} line={startLine(swap.start)} note={startNote(swap.start)} onChange={tray.startScheduled} /> : null}
       {d.drops.map((x) => <Line key={`drop-${x.id}`} tone="out" name={x.name} end="drop" back={`Keep ${x.name}`} onBack={() => void tray.undrop(x.id)} />)}
       {swap && swap.timings.length > 1 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="radiogroup" accessibilityLabel="When to make it" contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 6, gap: 8 }}>
@@ -165,18 +166,16 @@ function Day({ of: d, model, first }: { of: TrayDay; model: WeekModel; first: bo
   );
 }
 
-/** On a full lineup, whether the pickup of that day starts over a starter with no game, and what that means after it. */
-export function StartBox({ of, onChange }: { of: PickupStart; onChange: (start: boolean) => void }) {
+/** A choice on a staged pickup, and what it means. */
+export function TrayBox({ on, line, note, onChange }: { on: boolean; line: string; note: string | null; onChange: (on: boolean) => void }) {
   const { c } = useTheme();
-  const on = !of.bench;
-  const note = startNote(of);
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={[startLine(of), note].filter(Boolean).join(". ")} onPress={() => onChange(!on)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingHorizontal: 16, paddingVertical: 6, opacity: pressed ? 0.6 : 1 })}>
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={[line, note].filter(Boolean).join(". ")} onPress={() => onChange(!on)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingHorizontal: 16, paddingVertical: 6, opacity: pressed ? 0.6 : 1 })}>
       <View style={{ width: 22, height: 22, alignItems: "center", justifyContent: "center", borderRadius: 6 * c.round, borderWidth: on ? 0 : 1.5, borderColor: c.line2, backgroundColor: on ? c.primaryBg : "transparent" }}>
         {on ? <Icon name="checkmark" size={13} ink="primaryInk" /> : null}
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <T size={15}>{startLine(of)}</T>
+        <T size={15}>{line}</T>
         {note ? <T size={13.5} ink="text2">{note}</T> : null}
       </View>
     </Pressable>

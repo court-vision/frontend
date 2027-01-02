@@ -94,6 +94,7 @@ function pickup(by: ActivityBy, date: string, hhmm: string, added: Who, dropped:
       created_at: when,
       executed_at: status === "executed" ? when : null,
       start_over_idle: false,
+      claim_on_waivers: false,
       lane_id: spot ? 1 : null,
       ...rest,
     },

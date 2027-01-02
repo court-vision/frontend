@@ -141,8 +141,8 @@ export function useDemoTeam(desk: WeekDesk): { lineup: LineupWrites; roster: Ros
   const nameOf = useLatestCallback((player: number) => desk.data?.desk.source.mine.find((p) => p.id === player)?.name ?? "the player");
 
   const schedulePickup = useCallback<RosterWrites["schedulePickup"]>(
-    async (add, drop, day, start) => {
-      const r = await schedule(add, drop, day, start);
+    async (add, drop, day, as) => {
+      const r = await schedule(add, drop, day, as);
       if (r === "ok") toast.success(`Pickup of ${add.name} scheduled for ${dayName(day)} (demo)`);
       return r;
     },
