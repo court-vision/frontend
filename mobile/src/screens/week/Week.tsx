@@ -19,10 +19,10 @@ import { useBrought, usePickupBrought } from "./brought";
 import { useComing } from "./coming";
 import { Doing, Lineups } from "./Lineups";
 import { Facts } from "./Matchup";
-import { Options } from "./Options";
 import { Staged } from "./Staged";
 import { Top, useDayWord } from "./Top";
 import { useLaterWeek, type WeekModel } from "./model";
+import { useOpened } from "./opened";
 import { useScroller } from "./scroller";
 import { Band, PEEK, Unders, useSeam, useSeamPull, useSide, type BandTeam, type Seam } from "./seam";
 
@@ -88,25 +88,30 @@ function Body({ model: week }: { model: WeekModel }) {
   // A day is one of its own matchup's: when the next one starts, the desk opens on that one's today
   const period = desk?.source.period ?? null;
   const [asked, setAsked] = useState<{ period: number | null; day: number } | null>(null);
-  const setDay = useCallback((to: number) => setAsked({ period, day: to }), [period]);
+  const seam = useSeam(width);
+  const opened = useOpened(seam.at);
+  const { clear } = opened;
+  const setDay = useCallback((to: number) => {
+    setAsked({ period, day: to });
+    clear();
+  }, [period, clear]);
   const day = (asked?.period === period ? asked.day : null) ?? desk?.source.todayIndex ?? data?.today_day ?? desk?.grid.viewDay ?? 0;
   const dayWord = useDayWord();
 
-  const seam = useSeam(width);
   const scroller = useScroller();
-  const [player, setPlayer] = useState<number | null>(null);
   const [market, setMarket] = useState<{ open: boolean; replacing: Replacing | null; first?: Pickup["add"] }>({ open: false, replacing: null });
   /** How high what is staged stands over the page. */
   const [tall, setTall] = useState(0);
   const add = useCallback(() => setMarket({ open: true, replacing: null }), []);
+  const replace = useCallback((player: number, from: number | null) => setMarket({ open: true, replacing: { player, from } }), []);
   const closeMarket = useCallback(() => setMarket((m) => ({ ...m, open: false })), []);
 
   useBrought(model, useCallback(() => {
     seam.go(0);
     setAsked(null);
-    setPlayer(null);
+    clear();
     closeMarket();
-  }, [seam, closeMarket]));
+  }, [seam, clear, closeMarket]));
   usePickupBrought(model, useCallback((drop, add) => setMarket({ open: true, replacing: { player: drop, from: null }, first: add }), []));
 
   const theirName = desk?.source.opp.name || weeks?.choices.find((w) => w.period === weeks.picked?.period)?.opp || null;
@@ -160,7 +165,7 @@ function Body({ model: week }: { model: WeekModel }) {
         {top}
         <View style={{ zIndex: 1 }}>{band}</View>
         <Pulls seam={seam} enabled={!alone}>
-          <Lineups model={model} desk={desk} grid={grid} day={day} width={width} word={word} seam={seam} peek={peek} scroller={scroller} onPlayer={setPlayer} onAdd={add} />
+          <Lineups model={model} desk={desk} grid={grid} day={day} width={width} word={word} seam={seam} peek={peek} scroller={scroller} opened={opened} tall={tall} onAdd={add} onMarket={replace} />
           <Unders seam={seam}>
             <Doing model={model} desk={desk} grid={grid} day={day} word={word} onAdd={add} />
             {matchup ? <Facts view={matchup} source={source} day={day} width={width} word={word} /> : theirName ? unread : null}
@@ -169,15 +174,6 @@ function Body({ model: week }: { model: WeekModel }) {
         </Pulls>
       </Animated.ScrollView>
       <Staged model={model} desk={desk} grid={grid} coming={coming} onHeight={setTall} />
-      <Options
-        model={model}
-        desk={desk}
-        grid={grid}
-        day={day}
-        player={player}
-        onClose={() => setPlayer(null)}
-        onMarket={(drop, from) => setMarket({ open: true, replacing: drop != null ? { player: drop, from } : null })}
-      />
       <MarketSheet open={market.open} model={model} io={model.market} desk={desk} day={day} onDay={setDay} replacing={market.replacing} first={market.first} onClose={closeMarket} />
     </>
   );
