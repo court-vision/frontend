@@ -849,7 +849,8 @@ export const listProtections = /* @__PURE__ */ caller("GET /v1/internal/teams/{t
  * changes nothing. What would drop him goes: the open stream lanes holding his spot are stopped and
  * the pending pickups dropping him are cancelled, each named in `cancelled`. One already being sent to
  * ESPN can't be cancelled and is named in `not_cancelled` (the check before ESPN still refuses it
- * unless it was out already). 422 PROTECTION_NOT_ON_ROSTER.
+ * unless it was out already), and so is one whose waiver claim ESPN couldn't take back. 422
+ * PROTECTION_NOT_ON_ROSTER.
  */
 export const protectPlayer = /* @__PURE__ */ caller("PUT /v1/internal/teams/{team_id}/protections/{player_id}");
 

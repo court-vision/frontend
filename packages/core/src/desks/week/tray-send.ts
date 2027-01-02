@@ -24,6 +24,8 @@ export interface TraySendIo {
   lineup: LineupWrites;
   roster: Pick<RosterWrites, "transact" | "schedulePickup">;
   freeAgent: (id: number) => StreamerPlayer | undefined;
+  /** Whether the staged add is to claim him: the tray's box. */
+  claiming: boolean;
   /** The columns going out now: one for a drop or an add, all of the lineups' together. */
   onSending?: (days: number[]) => void;
   onMade?: (made: Made) => void;
@@ -112,7 +114,7 @@ export async function sendTray({ desk, boards, today_day: todayDay }: WeekDeskDa
     const fa = io.freeAgent(player.id);
     const r =
       from != null
-        ? { status: fa ? await io.roster.schedulePickup(fa, drop?.id ?? null, from, choice && !benched) : ("refused" as const) }
+        ? { status: fa ? await io.roster.schedulePickup(fa, drop?.id ?? null, from, { start: choice && !benched, claim: io.claiming }) : ("refused" as const) }
         : today
           ? await io.roster.transact(player.id, drop?.id ?? null, today)
           : ({ status: "refused" } as const);

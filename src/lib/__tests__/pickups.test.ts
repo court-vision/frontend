@@ -71,6 +71,16 @@ describe("pickupNote", () => {
     expect(pickupNote({ status: "expired", reason: "some_new_reason", seated_slot: null, detail: null })).toBe("Expired: some new reason");
   });
 
+  test("a pickup that claims him off waivers says where the claim is, and how it ended", () => {
+    const note = (status: ScheduledPickup["status"], reason: string | null, over: Partial<ScheduledPickup> = {}) =>
+      pickupNote({ status, reason, seated_slot: null, detail: null, claim_on_waivers: true, ...over });
+    expect(note("pending", null)).toBe("Claims him off waivers");
+    expect(note("pending", "claim_in")).toBe("Waiting: the claim is in, and ESPN runs it overnight");
+    expect(note("executed", "claim_won", { seated_slot: "UT" })).toBe("Won on a waiver claim, starting at UT");
+    expect(note("skipped", "claim_lost")).toBe("Skipped: another team's claim got him");
+    expect(note("failed", "claim_failed", { detail: "ESPN ran the claim and said NEWRULE" })).toBe("Failed: ESPN ran the claim and said NEWRULE");
+  });
+
   test("a pickup whose drop was protected since is an add only, or skipped", () => {
     expect(pickupNote({ status: "executed", reason: "drop_protected", seated_slot: null, detail: null })).toBe(
       "Added, on the bench, nothing dropped: the player to drop is protected"

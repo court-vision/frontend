@@ -29,7 +29,7 @@ const adding = (over: Partial<NonNullable<DeskTrayDay["add"]>> = {}): NonNullabl
  * ESPN behind the desk's writes: each change to the roster moves the version the next write must
  * match, and a day whose moves put a player where someone still to be dropped sits is refused.
  */
-function espn(tray: DeskTrayDay[], over: { choices?: Partial<WeekChoices>; addsFrom?: number | null; refuse?: number[]; needs?: Record<number, number>; stale?: number[]; fail?: number } = {}) {
+function espn(tray: DeskTrayDay[], over: { claiming?: boolean; choices?: Partial<WeekChoices>; addsFrom?: number | null; refuse?: number[]; needs?: Record<number, number>; stale?: number[]; fail?: number } = {}) {
   const log: string[] = [];
   const made: Made[] = [];
   let version = 1;
@@ -49,6 +49,7 @@ function espn(tray: DeskTrayDay[], over: { choices?: Partial<WeekChoices>; addsF
   } as unknown as WeekDeskData;
   const io: TraySendIo = {
     freeAgent: (id) => (id === CAMARA ? ({ player_id: id, name: NAMES[id] } as StreamerPlayer) : undefined),
+    claiming: over.claiming ?? false,
     onMade: (m) => made.push(m),
     roster: {
       transact: async (add, drop, against) => {
@@ -60,8 +61,8 @@ function espn(tray: DeskTrayDay[], over: { choices?: Partial<WeekChoices>; addsF
         version++;
         return { status: "ok" } as never;
       },
-      schedulePickup: async (fa, drop, from, start) => {
-        log.push(`schedule ${fa.player_id} for ${drop} from ${from}${start ? ", starting" : ""}`);
+      schedulePickup: async (fa, drop, from, { start, claim }) => {
+        log.push(`schedule ${fa.player_id} for ${drop} from ${from}${start ? ", starting" : ""}${claim ? ", claiming" : ""}`);
         return "ok" as never;
       },
     },
@@ -140,6 +141,12 @@ describe("the order a tray goes in", () => {
     expect(await sent({ choice: true, over: named(DANIELS) })).toBe("schedule 9 for 4 from 2, starting");
     expect(await sent({ choice: true, over: named(DANIELS), benched: true })).toBe("schedule 9 for 4 from 2");
     expect(await sent({ choice: false, benched: true })).toBe("schedule 9 for 4 from 2");
+  });
+
+  test("it claims him only when that box is ticked", async () => {
+    const s = espn([column(2, { add: adding({ from: 2, lands: 2, drop: named(HUFF) }) })], { claiming: true });
+    await s.send();
+    expect(s.log).toEqual(["schedule 9 for 4 from 2, claiming"]);
   });
 });
 

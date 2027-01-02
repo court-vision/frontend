@@ -3,6 +3,7 @@ import { Keyboard, Pressable, StyleSheet, View } from "react-native";
 import { useSport } from "@cv/core/desks/desk/useSport";
 import { offerOf } from "@cv/core/desks/dime/offer";
 import { stagedOffers } from "@cv/core/desks/dime/staged";
+import { startLine, startNote } from "@cv/core/desks/week/tray";
 import { useLatestCallback } from "@cv/core/hooks/useLatestCallback";
 import { startOf } from "@cv/core/lib/ai-proposals";
 import { openOnSite } from "~/site";
@@ -12,7 +13,7 @@ import { MovesTray } from "~/ui/moves-tray";
 import { SlideToSend, useSlide } from "~/ui/slide-to-send";
 import { useTheme } from "~/ui/theme";
 import { Tray } from "~/ui/tray";
-import { StartBox } from "../week/Staged";
+import { TrayBox } from "../week/Staged";
 import { useLeave } from "./Sign";
 import type { DimeModel } from "./model";
 
@@ -106,7 +107,7 @@ export function Moves({ model, onHeight }: { model: DimeModel; onHeight: (high: 
                   <Icon name="xmark" size={15} />
                 </Pressable>
               </View>
-              {start ? <StartBox of={start} onChange={(on) => change(() => tray.setStart(x.chip.day, on))()} /> : null}
+              {start ? <TrayBox on={!start.bench} line={startLine(start)} note={startNote(start)} onChange={(on) => change(() => tray.setStart(x.chip.day, on))()} /> : null}
               {wrong ? <T size={14} ink="down" style={{ paddingHorizontal: 16, paddingBottom: 10, lineHeight: 20 }}>{wrong}</T> : null}
             </View>
           );

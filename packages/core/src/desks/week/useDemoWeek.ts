@@ -11,7 +11,7 @@ import type { ScheduledPickup } from "@cv/core/types/scheduled-pickup";
 import type { StreamLaneList } from "@cv/core/types/stream-lane";
 import type { StreamerPlayer } from "@cv/core/types/streamer";
 import type { SampleSent, Staged } from "@cv/core/types/week-desk";
-import { refusedDays, type DayWent, type LineupWrites, type RosterWrites } from "@cv/core/desks/week/useTeamWrites";
+import { refusedDays, type DayWent, type LineupWrites, type PickupBoxes, type RosterWrites } from "@cv/core/desks/week/useTeamWrites";
 
 export { DEMO_TEAM } from "@cv/core/lib/demo-team";
 
@@ -162,10 +162,10 @@ export function useDemoWrites(): { lineup: LineupWrites; roster: RosterWrites } 
     }
   }, []);
 
-  const schedulePickup = useCallback(async (add: StreamerPlayer, drop: number | null, day: number, start: boolean) => {
+  const schedulePickup = useCallback(async (add: StreamerPlayer, drop: number | null, day: number, { start, claim }: PickupBoxes) => {
     setScheduleError(null);
     try {
-      await demoSend({ do: "pickup", add: add.player_id, drop, day, start_over_idle: start });
+      await demoSend({ do: "pickup", add: add.player_id, drop, day, start_over_idle: start, claim_on_waivers: claim });
       return "ok" as const;
     } catch (err) {
       setScheduleError(userMessage(err));

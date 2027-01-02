@@ -121,13 +121,19 @@ export function useLineupWrites(teamId: number | null, todayDay: number | null, 
  */
 export type TransactOutcome = { status: "ok" } | { status: "stale" } | { status: "refused"; message: string };
 
+export interface PickupBoxes {
+  /** On a full lineup he starts over a starter with no game. */
+  start: boolean;
+  /** He is claimed if he is still on waivers on the evening before. */
+  claim: boolean;
+}
+
 /** The writes that change who is on a team: an add and/or drop made now, or a pickup scheduled for a later day. */
 export interface RosterWrites {
   /** Add and/or drop on the provider, pinned to `board`. */
   transact: (add: number | null, drop: number | null, board: LineupState) => Promise<TransactOutcome>;
-  /** Schedule an add (with a drop, or into an open spot) for a later day of the week. `start`: on a full
-   * lineup he starts over a starter with no game, as the tray's box says. */
-  schedulePickup: (add: StreamerPlayer, drop: number | null, day: number, start: boolean) => Promise<"ok" | "refused">;
+  /** Schedule an add (with a drop, or into an open spot) for a later day of the week, as the tray's boxes say. */
+  schedulePickup: (add: StreamerPlayer, drop: number | null, day: number, as: PickupBoxes) => Promise<"ok" | "refused">;
   scheduleError: string | null;
   clearScheduleError: () => void;
 }
@@ -168,11 +174,11 @@ export function useRosterWrites(teamId: number | null, periodOf: (day: number) =
 
   const scheduleAsync = pickupSchedule.mutateAsync;
   const schedulePickup = useCallback(
-    async (add: StreamerPlayer, drop: number | null, day: number, start: boolean) => {
+    async (add: StreamerPlayer, drop: number | null, day: number, { start, claim }: PickupBoxes) => {
       const period = periodOf(day);
       if (period == null || teamId == null) return "refused" as const;
       try {
-        await scheduleAsync({ teamId, body: { add_player_id: add.player_id, drop_player_id: drop, scoring_period_id: period, start_over_idle: start } });
+        await scheduleAsync({ teamId, body: { add_player_id: add.player_id, drop_player_id: drop, scoring_period_id: period, start_over_idle: start, claim_on_waivers: claim } });
         return "ok" as const;
       } catch {
         return "refused" as const;

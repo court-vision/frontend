@@ -42,6 +42,8 @@ export interface TraySwap {
   timing: string | null;
   /** The box that starts a scheduled one on a full lineup; none when there is nothing to choose. */
   start?: PickupStart | null;
+  /** The box that claims him; none when he is free to add. */
+  claim?: PickupClaim | null;
 }
 
 /** On his day's full lineup he can start over a starter with no game. */
@@ -59,6 +61,46 @@ export const startLine = (start: PickupStart): string =>
  *  nobody sits. */
 export const startNote = (start: PickupStart): string | null =>
   start.over && !start.bench ? `${shortName(start.over)} then sits until you or auto-lineup start him again` : null;
+
+/** He is on waivers, and the pickup can put in a claim for him. */
+export interface PickupClaim {
+  /** The day his waivers end. ESPN runs the claims as it begins, so a claim brings him for that day and no other. */
+  day: number;
+  /** "Thu" */
+  dow: string;
+  /** The box is ticked: the pickup is for that day, and claims him on the evening before. */
+  on: boolean;
+}
+
+/**
+ * The claim a staged add can put in. Null for a player who isn't on waivers, for one whose waivers end on a day no pickup
+ * can be scheduled for, and unless the API says that the league doesn't bid for its claims: a bid is an amount, which nobody
+ * was asked for, and an API that doesn't say can't claim yet.
+ * `claiming`: the player whose box was ticked.
+ */
+export function pickupClaim(
+  { desk, periods, boards, today_day: today }: Pick<WeekDeskData, "desk" | "periods" | "boards" | "today_day">,
+  fa: StreamerPlayer | undefined,
+  from: number | null,
+  claiming: number | null
+): PickupClaim | null {
+  const adds = today == null ? null : boards?.[today]?.acquisitions;
+  if (fa?.acquisition_status !== "waivers" || adds?.bids !== false) return null;
+  const day = desk.source.days.findIndex((d) => d.date === fa.waivers_until);
+  const d = desk.source.days[day];
+  if (d?.kind !== "future" || periods[day] == null) return null;
+  return { day, dow: d.dow, on: claiming === fa.player_id && from === day };
+}
+
+export const CLAIM_LINE = "Claim him off waivers";
+
+/** What the box means, ticked or not. */
+export const claimNote = ({ dow, on }: PickupClaim): string =>
+  on ? "Win him and your team goes to the back of the waiver order" : `He's on waivers until ${dow}: a team that claims him gets him first`;
+
+/** When a pickup's claim goes in, from when the pickup would be made. */
+const claimTiming = (timing: string | null, { day, dow }: PickupClaim): string =>
+  `${day > 0 && timing?.startsWith("Made ") ? timing.replace("Made ", "Claimed ") : "Claimed the evening before"}; ESPN runs claims early ${dow}`;
 
 /** A day's column in the tray. */
 export interface TrayDay {
@@ -99,7 +141,7 @@ export interface TrayLeft {
 }
 
 /** The columns still in the tray. */
-export function trayColumns({ tray, source, addsFrom }: DeskView, agents: ReadonlyMap<number, StreamerPlayer>, left: TrayLeft): TrayDay[] {
+export function trayColumns({ tray, source, addsFrom }: DeskView, agents: ReadonlyMap<number, StreamerPlayer>, left: TrayLeft, claim: PickupClaim | null = null): TrayDay[] {
   const { weekly } = sportOf(source.sport);
   return tray.flatMap((c) => {
     const day = c.day ?? NOW_DAY;
@@ -108,6 +150,7 @@ export function trayColumns({ tray, source, addsFrom }: DeskView, agents: Readon
     const add = c.add && !left.made.has(madeKey({ add: true })) ? c.add : null;
     const moves = left.made.has(madeKey({ day })) ? [] : c.moves;
     const drops = c.drops.filter((x) => !left.made.has(madeKey({ drop: x.id })));
+    const swap = add ? addCopy(add, source.days, addsFrom, agents.get(add.player.id)) : null;
     if (!add && !moves.length && !drops.length) return [];
     const failed = drops.map((x) => left.dropErrors[x.id]).find(Boolean) ?? null;
     return [
@@ -118,7 +161,7 @@ export function trayColumns({ tray, source, addsFrom }: DeskView, agents: Readon
         moves: moves.map((m) => ({ playerId: m.player.id, name: m.player.name, from: m.from, to: m.to, role: m.role })),
         drops,
         dropsTiming: drops.length ? madeNow(source.days, addsFrom) : null,
-        swap: add ? addCopy(add, source.days, addsFrom, agents.get(add.player.id)) : null,
+        swap: swap && { ...swap, claim, timing: claim?.on ? claimTiming(swap.timing, claim) : swap.timing },
         delta: c.gain,
         problems: c.problems,
         // Why a drop failed says more than the days waiting on it.
@@ -165,7 +208,7 @@ export function trayTitle(days: readonly TrayDay[]): string {
   const { moves, drops, swap } = only;
   const parts = (moves.length ? 1 : 0) + drops.length + (swap ? 1 : 0);
   if (parts !== 1) return count;
-  if (swap) return `Add ${shortName(swap.add.name)}${swap.drop ? `, drop ${shortName(swap.drop.name)}` : ""}`;
+  if (swap) return `${swap.claim?.on ? "Claim" : "Add"} ${shortName(swap.add.name)}${swap.drop ? `, drop ${shortName(swap.drop.name)}` : ""}`;
   if (drops.length) return `Drop ${shortName(drops[0].name)}`;
   const named = (role: MoveRole) => moves.filter((m) => m.role === role).map((m) => shortName(m.name));
   const [inn, out] = [named("start"), named("bench")];
@@ -180,16 +223,19 @@ export function askFirst(days: readonly TrayDay[]): { title: string; say: string
   if (!swap && !out.length) return null;
   const many = out.length > 1;
   const who = many ? `${out.slice(0, -1).join(", ")} and ${out[out.length - 1]}` : out[0];
-  const title = [swap && `Add ${shortName(swap.add.name)}`, who && `${swap ? "drop" : "Drop"} ${who}`].filter(Boolean).join(" and ");
+  const claim = swap?.claim?.on ? swap.claim : null;
+  const title = [swap && `${claim ? "Claim" : "Add"} ${shortName(swap.add.name)}`, who && `${swap ? "drop" : "Drop"} ${who}`].filter(Boolean).join(" and ");
   const them = many ? "them" : "him";
   // One made for a later day can be called off until then
   const later = swap?.from != null && out.length === (swap.drop ? 1 : 0);
   return {
     title: `${title}?`,
-    say: later
+    say: claim
+      ? `${swap!.timing}. You can take it back until then. ${swap!.drop ? `${shortName(swap!.drop.name)} goes only if you win him, and a` : "A"} won claim sends your team to the back of the waiver order.`
+      : later
       ? `${swap.timing ?? "Made before that day's games"}. You can cancel it until then.`
       : `${who ? `${who} ${many ? "go" : "goes"} to waivers on ESPN, where another team can claim ${them}. ` : ""}This can't be undone.`,
-    yes: later ? "Schedule it" : swap ? (who ? "Add and drop" : "Add him") : `Drop ${them}`,
+    yes: claim && later ? "Claim him" : later ? "Schedule it" : swap ? (who ? "Add and drop" : "Add him") : `Drop ${them}`,
     leaves: out.length > 0 && !later,
   };
 }

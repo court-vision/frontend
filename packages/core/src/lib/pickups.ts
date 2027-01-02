@@ -88,17 +88,24 @@ const REASONS: Record<string, string> = {
   dime_not_allowed: "the account no longer has Dime",
   dime_not_acting: "daily actions aren't at AI on this team any more",
   dime_reserve: "it would have used the add Dime keeps for you",
+  // A waiver claim the pickup put in
+  claim_in: "the claim is in, and ESPN runs it overnight",
+  claim_unseen: "ESPN hasn't said what became of the claim",
+  claim_lost: "another team's claim got him",
+  claim_canceled: "the claim was taken back on ESPN",
+  claim_failed: "ESPN didn't grant the claim",
 };
 
 const words = (reason: string) => REASONS[reason] ?? reason.replace(/_/g, " ");
 
 /** A pickup's state in words: why it waits, or what became of it. */
-export function pickupNote(p: Pick<ScheduledPickup, "status" | "reason" | "seated_slot" | "detail">): string | null {
+export function pickupNote(p: Pick<ScheduledPickup, "status" | "reason" | "seated_slot" | "detail"> & Partial<Pick<ScheduledPickup, "claim_on_waivers">>): string | null {
   switch (p.status) {
     case "pending":
-      return p.reason ? `Waiting: ${words(p.reason)}` : null;
+      return p.reason ? `Waiting: ${words(p.reason)}` : p.claim_on_waivers ? "Claims him off waivers" : null;
     case "executed": {
-      const added = p.seated_slot ? `Added, starting at ${p.seated_slot}` : "Added, on the bench";
+      const came = p.reason === "claim_won" ? "Won on a waiver claim" : "Added";
+      const added = p.seated_slot ? `${came}, starting at ${p.seated_slot}` : `${came}, on the bench`;
       // Protected after it was scheduled: made as an add only (a seat was free)
       return p.reason === "drop_protected" ? `${added}, nothing dropped: ${words(p.reason)}` : added;
     }
