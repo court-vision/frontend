@@ -278,7 +278,8 @@ function pickupLine(p: ScheduledPickup, filed: string): Pick<ActivityLine, "tone
   if (p.status === "executed") {
     const on = p.nba_date !== filed ? ` on ${dowOf(p.nba_date)}` : "";
     const seat = p.seated_slot ? `starting at ${p.seated_slot}${on}` : `on the bench${on}`;
-    return { tone: "done", say: `Added ${names}, ${seat}.`, why: kept ? "Nothing dropped: the player to drop is protected." : null };
+    const made = p.reason === "claim_won" ? `Claimed ${p.add.name} off waivers${p.drop ? ` for ${p.drop.name}` : ""}` : `Added ${names}`;
+    return { tone: "done", say: `${made}, ${seat}.`, why: kept ? "Nothing dropped: the player to drop is protected." : null };
   }
   if (p.status === "failed") return { tone: "down", say: `Couldn't add ${names}.`, why: tail };
   return { tone: "warn", say: `Didn't add ${names}.`, why: tail };

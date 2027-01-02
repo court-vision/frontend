@@ -178,6 +178,7 @@ export function demoBoard(
       season_limit: null,
       season_used: 9,
       waiver_hours: 24,
+      bids: false,
     },
     limit: null,
   };
@@ -338,6 +339,7 @@ export function demoScheduledPickup(
     executed_at: null,
     lane_id: null,
     start_over_idle: false,
+    claim_on_waivers: false,
   };
 }
 

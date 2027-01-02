@@ -4876,6 +4876,7 @@ export interface LineupState {
  * any day: `per` says how ESPN sets it.
  */
 export interface AcquisitionState {
+  bids: boolean;
   game_days: number | null;
   limit: number | null;
   /** (YYYY-MM-DD) */
@@ -5049,6 +5050,7 @@ export interface ScheduledPickup {
   add: ScheduledPickupPlayer;
   attempts: number;
   audit_id: number | null;
+  claim_on_waivers: boolean;
   /** (RFC 3339) */
   created_at: string;
   /** (RFC 3339) */
@@ -6144,6 +6146,12 @@ export interface ScheduledPickupListData {
 
 export interface SchedulePickupReq {
   add_player_id: number;
+  /**
+   * Put in a waiver claim when he is still on waivers the evening before and clears on that day;
+   * false: wait until he clears. Sent true only by what told the user that a won claim moves the team
+   * to the back of the waiver order. Refused in a league that bids for its claims
+   */
+  claim_on_waivers?: boolean;
   drop_player_id?: number | null;
   proposal_id?: number | null;
   scoring_period_id: number;
@@ -6206,7 +6214,8 @@ export interface RosterProtectionsData {
   cancelled: ProtectionCancelled[];
   /**
    * Protecting only: what would drop him and was already being sent to ESPN, so it could not be
-   * cancelled; the check before ESPN still refuses it unless it was out already
+   * cancelled; the check before ESPN still refuses it unless it was out already. A pickup whose waiver
+   * claim ESPN couldn't take back too: that one still drops him if it is won
    */
   not_cancelled: string[];
   players: ProtectedPlayer[];
@@ -8136,6 +8145,7 @@ export interface SentDay {
 /** A pickup scheduled for a later day. Its id is its place in the list, from 1. */
 export interface SentPickup {
   add: number;
+  claim_on_waivers?: boolean;
   day: number;
   do: "pickup";
   drop?: number | null;
@@ -10890,7 +10900,8 @@ export interface routes {
    * changes nothing. What would drop him goes: the open stream lanes holding his spot are stopped and
    * the pending pickups dropping him are cancelled, each named in `cancelled`. One already being sent
    * to ESPN can't be cancelled and is named in `not_cancelled` (the check before ESPN still refuses it
-   * unless it was out already). 422 PROTECTION_NOT_ON_ROSTER.
+   * unless it was out already), and so is one whose waiver claim ESPN couldn't take back. 422
+   * PROTECTION_NOT_ON_ROSTER.
    */
   "PUT /v1/internal/teams/{team_id}/protections/{player_id}": {
     path: {

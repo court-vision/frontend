@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { OPTION_SAY, placesOf, playerOptions, type OptionsWeek } from "@cv/core/desks/week/options";
-import { askFirst, trayColumns, trayCount, trayTitle, type TrayDay, type TrayLeft } from "@cv/core/desks/week/tray";
+import { askFirst, claimNote, pickupClaim, trayColumns, trayCount, trayTitle, type PickupClaim, type TrayDay, type TrayLeft } from "@cv/core/desks/week/tray";
 import { sportOf } from "@cv/core/lib/sports";
+import type { StreamerPlayer } from "@cv/core/types/streamer";
 import type { TeamHold } from "@cv/core/types/team-hold";
 import type { DeskTrayDay, MoveTarget, WeekDay, WeekDeskData } from "@cv/core/types/week-desk";
 
@@ -151,10 +152,10 @@ const swapped = (up: number, down: number): DeskTrayDay["moves"] => [
 const adding = (over: object = {}) =>
   ({ player: named(9), drop: null, rides: false, from: null, lands: null, games: 3, timing: null, choice: false, over: null, benched: false, gain: 20, timings: [], refusal: null, ...over }) as NonNullable<DeskTrayDay["add"]>;
 const NOTHING: TrayLeft = { made: new Set(), dayErrors: {}, dropErrors: {}, addError: null, scheduleError: null };
-const columns = (tray: Array<Partial<DeskTrayDay>>, left: Partial<TrayLeft> = {}): TrayDay[] => {
+const columns = (tray: Array<Partial<DeskTrayDay>>, left: Partial<TrayLeft> = {}, claim: PickupClaim | null = null): TrayDay[] => {
   const { desk } = week().data;
   const full = tray.map((c) => ({ day: TUE, moves: [], drops: [], add: null, gain: 0, problems: [], ...c }));
-  return trayColumns({ ...desk, tray: full, source: { ...desk.source, sport: "nba" } } as unknown as typeof desk, new Map(), { ...NOTHING, ...left });
+  return trayColumns({ ...desk, tray: full, source: { ...desk.source, sport: "nba" } } as unknown as typeof desk, new Map(), { ...NOTHING, ...left }, claim);
 };
 
 describe("what is staged, in words", () => {
@@ -179,6 +180,56 @@ describe("what is staged, in words", () => {
     const later = ask({ day: WED, add: adding({ from: WED, drop: named(POELTL) }) });
     expect(later).toMatchObject({ title: "Add T. Camara and drop J. Poeltl?", yes: "Schedule it", leaves: false });
     expect(later?.say).toEndWith("You can cancel it until then.");
+  });
+});
+
+describe("a player on waivers", () => {
+  const camara = (over: Partial<StreamerPlayer> = {}) => ({ player_id: 9, acquisition_status: "waivers", waivers_until: days[WED].date, ...over }) as StreamerPlayer;
+  const offered = (fa: StreamerPlayer | undefined, from: number | null, claiming: number | null, adds: object | null = { bids: false }) => {
+    const { data } = week();
+    return pickupClaim({ ...data, boards: data.boards!.map((b) => b && { ...b, acquisitions: adds }) } as unknown as WeekDeskData, fa, from, claiming);
+  };
+
+  test("can be claimed for the day his waivers end, whatever day he is staged for", () => {
+    const box = { day: WED, dow: "Wed", on: false };
+    expect([offered(camara(), null, null), offered(camara(), WED, null)]).toEqual([box, box]);
+    expect(offered(camara(), WED, 9)).toEqual({ ...box, on: true });
+    // The box was ticked, and then he was moved to another day, or it was another player's
+    expect([offered(camara(), THU, 9), offered(camara(), WED, WEMBY)]).toEqual([box, box]);
+  });
+
+  test("has no box where no claim can go in", () => {
+    expect(offered(undefined, WED, 9)).toBeNull();
+    expect(offered(camara({ acquisition_status: "free_agent", waivers_until: null }), WED, 9)).toBeNull();
+    expect(offered(camara({ waivers_until: days[TUE].date }), WED, 9)).toBeNull();        // ESPN has run today's claims
+    expect(offered(camara({ waivers_until: days[THU].date }), WED, 9)).toBeNull();        // a day ESPN has no number for
+    expect(offered(camara({ waivers_until: "2026-11-20" }), WED, 9)).toBeNull();          // another week
+    expect(offered(camara(), WED, 9, { bids: true })).toBeNull();
+    expect(offered(camara(), WED, 9, null)).toBeNull();
+    expect(offered(camara(), WED, 9, {})).toBeNull();                                     // an API from before claims says nothing of bids
+  });
+
+  test("the tray says when the claim goes in, and what winning it costs", () => {
+    const staged = { day: WED, add: adding({ from: WED, drop: named(POELTL), timing: "Made at Tue's first tip-off" }) };
+    const claim = { day: WED, dow: "Wed", on: true };
+    const [wed] = columns([staged], {}, claim);
+    expect(wed.swap).toMatchObject({ claim, timing: "Claimed at Tue's first tip-off; ESPN runs claims early Wed" });
+    expect(trayTitle([wed])).toBe("Claim T. Camara, drop J. Poeltl");
+    expect(askFirst([wed])).toEqual({
+      title: "Claim T. Camara and drop J. Poeltl?",
+      say: "Claimed at Tue's first tip-off; ESPN runs claims early Wed. You can take it back until then. J. Poeltl goes only if you win him, and a won claim sends your team to the back of the waiver order.",
+      yes: "Claim him",
+      leaves: false,
+    });
+    expect(claimNote(claim)).toBe("Win him and your team goes to the back of the waiver order");
+  });
+
+  test("unticked, it is a pickup like any other, and the box says what that risks", () => {
+    const claim = { day: WED, dow: "Wed", on: false };
+    const [wed] = columns([{ day: WED, add: adding({ from: WED, timing: "Made at Tue's first tip-off" }) }], {}, claim);
+    expect(wed.swap?.timing).toBe("Made at Tue's first tip-off");
+    expect(askFirst([wed])).toMatchObject({ title: "Add T. Camara?", yes: "Schedule it" });
+    expect(claimNote(claim)).toBe("He's on waivers until Wed: a team that claims him gets him first");
   });
 });
 

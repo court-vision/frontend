@@ -1,6 +1,6 @@
 /** What is staged, as the app's tray holds it: a stop for each change, which the slide that sends them passes one by one. Pure. */
 import { listNames, type PrintedName } from "@cv/core/lib/names";
-import { askFirst, startLine, startNote, type TrayDay, type TrayMove } from "@cv/core/desks/week/tray";
+import { CLAIM_LINE, askFirst, startLine, startNote, type TrayDay, type TrayMove } from "@cv/core/desks/week/tray";
 import type { MoveRole } from "@cv/core/types/week-desk";
 
 /** More changes than this, and each day is one stop. */
@@ -103,7 +103,7 @@ export function trayStops(days: readonly TrayDay[], { slotName, when, about, uni
         gain: all.length === 1 ? d.delta : null,
         unit: unit ?? null,
         lines,
-        notes: [start, swap && swap.from == null ? swap.timing : drops.length ? d.dropsTiming : null, askFirst([{ ...d, moves: [], drops, swap }])?.say].filter((x): x is string => !!x),
+        notes: [start, swap?.claim?.on ? CLAIM_LINE : null, swap && swap.from == null ? swap.timing : drops.length ? d.dropsTiming : null, askFirst([{ ...d, moves: [], drops, swap }])?.say].filter((x): x is string => !!x),
         wrong: d.error ?? d.problems[0] ?? null,
       };
     })
