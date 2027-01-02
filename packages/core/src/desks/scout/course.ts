@@ -20,6 +20,8 @@ export interface Course {
   ends: number[];
 }
 
+const pointsOf = ([away, home]: readonly [number, number]) => away + home;
+
 /**
  * The scores that were kept of a game, each at the moment it was first seen. They are read again now and then, and the score
  * of a game that is on is pushed: so its row says where it stands. Null for a game whose scores were not kept.
@@ -42,8 +44,11 @@ export function courseOf(history: readonly GameScoreSnapshot[], game: Pick<GameR
     add(end);
     periods = Math.max(periods, h.period!);
   }
-  if (game.state === "live" && game.score && game.played != null) end = { at: game.played, clock: game.clock, score: game.score, chance: end?.chance ?? null };
   if (!end) return null;
+  // The two are read apart, so either can be behind: the row is the newer one where its clock or its points are further on
+  if (game.state === "live" && game.score && game.played != null && (game.played > end.at || pointsOf(game.score) > pointsOf(end.score))) {
+    end = { at: game.played, clock: game.clock, score: game.score, chance: end.chance };
+  }
   if (game.state === "final" && game.score) end = { at: periodEnd(periods), clock: "Final", score: game.score, chance: null };
   add(end);
   const last = moments[moments.length - 1]!;

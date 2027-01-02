@@ -43,8 +43,20 @@ describe("how a game went", () => {
     expect(course.moments.map((m) => m.at)).toEqual([0, 120, 120, 180]);
   });
 
+  test("a row that is behind the kept scores does not turn the line around either", () => {
+    const at = (clock: string, away: number, home: number) => courseOf([...HISTORY, kept(2, "PT03M00.00S", 52, 40)], row({ period: 2, game_clock: clock, away_score: away, home_score: home }))!.moments.at(-1)!;
+    expect(at("PT04M00.00S", 50, 40)).toMatchObject({ clock: "Q2 3:00", score: [52, 40] });
+    // Free throws: the clock stands, and the points say which is newer
+    expect(at("PT03M00.00S", 51, 40)).toMatchObject({ score: [52, 40] });
+    expect(at("PT03M00.00S", 53, 40)).toMatchObject({ score: [53, 40] });
+    // A basket that was taken back, and a clock that was put back with one more in
+    expect(at("PT02M50.00S", 50, 40)).toMatchObject({ clock: "Q2 2:50", score: [50, 40] });
+    expect(at("PT03M05.00S", 52, 42)).toMatchObject({ score: [52, 42] });
+  });
+
   test("there is none of a game whose scores were not kept, and none before the first basket", () => {
     expect(courseOf([], row({ status: "final", away_score: 99, home_score: 90 }))).toBeNull();
+    expect(courseOf([], row({ period: 2, game_clock: "PT04M00.00S", away_score: 50, home_score: 40 }))).toBeNull();
     expect(courseOf(HISTORY.slice(0, 1), row({}))).toBeNull();
     expect(courseOf([kept(0, "", 0, 0, null, 1)], row({ status: "scheduled" }))).toBeNull();
   });
