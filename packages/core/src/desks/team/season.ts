@@ -142,6 +142,12 @@ export function seasonOf(p: LeagueProjectionData, v: LeagueValuesData): Season {
 /** "5–5, 4th of 8" */
 export const standSay = ({ you, teams }: Pick<Season, "you" | "teams">): string => (you ? [you.record, you.place && `${ordinal(you.place)} of ${teams.length}`].filter(Boolean).join(", ") : "");
 
+/** Who can stand across from your team, for a list to pick from: the average one (no id), then the others as they stand. */
+export const acrossOf = ({ teams, average, unit }: Pick<Season, "teams" | "average" | "unit">): { id: number | null; name: string; say: string }[] => [
+  { id: null, name: "League average", say: `${whole(average)} ${unit}` },
+  ...teams.filter((t) => !t.mine).map((t) => ({ id: t.id, name: t.name, say: [t.place && ordinal(t.place), t.record, `${whole(t.week)} ${unit}`].filter(Boolean).join(" · ") })),
+];
+
 // ---- its matchups to come ----
 
 export interface SeasonWeek {

@@ -3,7 +3,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, View, useWindowDimension
 import { GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { PartnerPickState, TeamModel } from "@cv/core/desks/team/model";
-import { besides, change, foundGains, foundIn, foundOver, gainUnit, pickupsOf, seasonOf, shortSay, testedGains, toggled, tradesWith, triedOf, weeksOf, whole, windowsOf, type SeasonTeam, type Tried } from "@cv/core/desks/team/season";
+import { acrossOf, besides, change, foundGains, foundIn, foundOver, gainUnit, pickupsOf, seasonOf, shortSay, testedGains, toggled, tradesWith, triedOf, weeksOf, whole, windowsOf, type SeasonTeam, type Tried } from "@cv/core/desks/team/season";
 import { useDebouncedValue } from "@cv/core/hooks/useDebouncedValue";
 import { useMoveTestQuery } from "@cv/core/hooks/useTeamDesk";
 import { userMessage } from "@cv/core/lib/api-error";
@@ -23,7 +23,9 @@ import { Top } from "./Top";
 import { TRYING_BAR, Trying, type TryingSay } from "./Trying";
 import { Trades } from "./Trades";
 
-const WORDS = { them: "beside your team", open: "Sets it beside your team", on: "Opens the standings", back: "Back to the two side by side" };
+const WORDS = { them: "beside your team", open: "Sets it beside your team", on: "Opens the standings", back: "Back to the two side by side", grip: "Standings" };
+/** The average team in the list of who can stand across from yours. ESPN counts a league's teams from 1. */
+const AVERAGE = 0;
 /** A trade is asked about once nobody was tapped for this long. */
 const HELD = 450;
 
@@ -58,6 +60,7 @@ export function TeamScreen({ model, window, onWindow, onPick }: TeamScreenProps)
   const seam = useSeam(width);
   const page = useRef<ScrollViewInstance>(null);
   const [picking, setPicking] = useState(false);
+  const [across, setAcross] = useState(false);
   const [pulled, setPulled] = useState(false);
   const [bar, setBar] = useState(TRYING_BAR);
   const again = async () => {
@@ -108,6 +111,7 @@ export function TeamScreen({ model, window, onWindow, onPick }: TeamScreenProps)
     seam.go(1);
   };
   const pick = <Choose title="Your teams" open={picking} onClose={() => setPicking(false)} of={teams.map((t) => ({ key: t.id, title: t.name, say: t.tag }))} value={teamId} onPick={model.onTeam} />;
+  const pickAcross = season && <Choose title="Beside your team" open={across} onClose={() => setAcross(false)} of={acrossOf(season).map(({ id, name, say }) => ({ key: id ?? AVERAGE, title: name, say }))} value={them?.id ?? AVERAGE} onPick={(id) => pickTeam(id === AVERAGE ? null : id)} />;
   const head = <Top demo={demo} seam={seam} season={season} weeks={model.unsupported ? { weeks: [], you: [], them: [] } : weeks} window={window} windows={windowsOf(p)} onWindow={onWindow} />;
   const unit = season?.unit;
   const plus = (n: number | undefined) => (n != null && gains ? change(n) : null);
@@ -117,7 +121,7 @@ export function TeamScreen({ model, window, onWindow, onPick }: TeamScreenProps)
       you={{ name: team.name, score: you ? whole(you.week + (gains?.you ?? 0)) : null, unit, gain: plus(gains?.you) }}
       opp={season && you ? { name: them?.name ?? "League average", score: whole((them?.week ?? season.average) + (them ? (gains?.them ?? 0) : 0)), unit, gain: them ? plus(gains?.them) : null } : null}
       onTeam={teams.length > 1 ? () => setPicking(true) : undefined}
-      picks
+      onOpp={() => setAcross(true)}
       words={WORDS}
     />
   ) : null;
@@ -200,6 +204,7 @@ export function TeamScreen({ model, window, onWindow, onPick }: TeamScreenProps)
       </ScrollView>
       {trying ? <Trying of={trying} onClear={() => setTried(null)} onHigh={setBar} /> : null}
       {pick}
+      {pickAcross}
     </View>
   );
 }
