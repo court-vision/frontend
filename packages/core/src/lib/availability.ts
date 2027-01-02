@@ -11,6 +11,7 @@
  */
 import type { VerdictWord } from "@cv/core/types/availability";
 import { localClock, localDate, localWeekdayTime } from "@cv/core/lib/local-time";
+import { isNamed, startSay } from "@cv/core/lib/week-grid";
 import type { GridCell, Ruling } from "@cv/core/types/week-desk";
 
 /** The source that decided a verdict, in words (the backend's `decided_by`). */
@@ -64,6 +65,7 @@ const TAG_TITLES: Record<string, string> = {
   SITS: "No room in the best lineup that day",
   IR: "On IR",
   DROP: "Leaves the roster: this game doesn't count",
+  LIMIT: "Over the league's limit by then: this start doesn't count",
 };
 
 /**
@@ -73,8 +75,11 @@ const TAG_TITLES: Record<string, string> = {
 export function gridCellTitle(cell: GridCell, opts: { tz?: string; now?: number } = {}): string | undefined {
   const ruled = cell.ruling && (cell.state === "out" || cell.state === "upcoming") ? rulingTitle(cell.ruling, opts) : null;
   const tagged = cell.tag ? TAG_TITLES[cell.tag] : undefined;
+  if (cell.state === "rests") return "His team plays, and he isn't expected to start";
   if (tagged) return ruled ? `${tagged} · ${ruled}` : tagged;
   if (cell.state === "out") return ruled ?? "Out for this game";
   if (cell.state === "dnp") return "Didn't play";
+  const turn = cell.state === "upcoming" ? startSay(cell.starts) : null;
+  if (turn) return isNamed(cell.starts) ? "Named to start" : `${turn}: what he is expected to do is at that chance`;
   return ruled ?? undefined;
 }

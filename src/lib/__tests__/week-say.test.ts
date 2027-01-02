@@ -1,7 +1,7 @@
 /** What the Week desk says in words, which the website and the app both print. */
 import { describe, expect, test } from "bun:test";
 import { emptySay, gainSign } from "@cv/core/desks/week/market";
-import { barLabel, barShare, barText, daySide, gameNote, laneSummary, playingText, scorerFacts, spotsNote, tonightOf, type GameTime } from "@cv/core/desks/week/say";
+import { barLabel, barShare, barText, daySide, gameNote, gameState, laneSummary, playingText, quotasOf, scorerFacts, seatSay, spotsNote, tonightOf, type GameTime } from "@cv/core/desks/week/say";
 import { weekOpp, type WeekChoice } from "@cv/core/lib/season-weeks";
 import { SPORTS } from "@cv/core/lib/sports";
 import type { StreamLane } from "@cv/core/types/stream-lane";
@@ -21,6 +21,8 @@ describe("a day's lineup", () => {
   test("counts the starters with a game, an empty spot among the idle", () => {
     expect(playingText(grid("today", ["live", "upcoming", "out"]), 0)).toBe("2 playing · 2 idle");
     expect(playingText(grid("past", ["final", "dnp"]), 0)).toBe("1 played");
+    expect(playingText(grid("today", ["upcoming", "rests"]), 0)).toBe("1 playing · 2 idle");
+    expect(seatSay(cell("rests", { value: null }), mlb.box)).toEqual({ points: null, why: "rests" });
   });
 
   test("today's games are the ones that count, the next of them by its own date", () => {
@@ -49,6 +51,14 @@ describe("a matchup", () => {
     expect(gameNote(game({}), { weekly: false }, time, "2026-11-10")).toBe("@LAL · 22:00 on 2026-11-10");
   });
 
+  test("of who starts one game in several, whether this is his", () => {
+    const say = (more: object) => gameNote(game(more), { weekly: false }, time, "2027-04-09");
+    expect([say({ starts: 0.62 }), say({ starts: 0.96 }), say({ rests: true })]).toEqual(["@LAL · 62% to start", "@LAL · 22:00 on 2027-04-09", "@LAL · not starting"]);
+    expect([gameState(game({ rests: true })), gameState(game({ starts: 0.62 }))]).toEqual(["rests", "upcoming"]);
+    // ESPN's word on how he is goes first, and a game that is on or over is told as any other
+    expect([gameState(game({ rests: true, out: true })), gameState(game({ rests: true, status: "live" }))]).toEqual(["out", "live"]);
+  });
+
   test("a side's day: played, under way, ahead", () => {
     const side = { actual: 140, projected: 202.4, live: 3, done: 1, toPlay: 0 } as DuelDay["you"];
     expect(daySide(side, "today")).toEqual({ points: 140, projected: false, facts: "proj 202.4 · 3 live · 1 final" });
@@ -75,6 +85,24 @@ describe("a matchup", () => {
     expect([barText(era, "you", mlb), barText(era, "opp", mlb), barShare(era), barShare({ ...era, without: null })]).toEqual(["3.60", "—", 0.5, 0]);
     const outs = { ...era, key: "outs", label: "OUTS", isRate: false, you: 20 } as StatBar;
     expect([barLabel(outs, mlb), barText(outs, "you", mlb), barLabel(era, mlb), barLabel({ ...outs, key: "reb", label: "REB" }, nba)]).toEqual(["IP", "6.2", "ERA", "REB"]);
+  });
+});
+
+describe("what the league counts only so much of, or asks for", () => {
+  const limit = { stat: "gs", most: 12, used: { you: 5, opp: 7 }, toCome: { you: 4.8, opp: 6.7 } };
+  const minimum = { stat: "outs", least: 30, soFar: { you: 20, opp: 76 }, toCome: { you: 5.4, opp: 130 } };
+
+  test("where each side is headed, as the sport writes it", () => {
+    const [starts, innings] = quotasOf({ limit, minimum }, mlb);
+    expect([starts!.label, starts!.you, starts!.opp, starts!.bound, starts!.off]).toEqual(["Starts", "10", "14", "of 12", false]);
+    expect([innings!.label, innings!.you, innings!.opp, innings!.bound, innings!.off]).toEqual(["Innings", "8.1", "68.2", "min 10.0", true]);
+    expect(starts!.title).toContain("once a day begins with that many, no more of them count");
+    expect(innings!.title).toContain("With fewer than 10.0, a side loses the categories that go by them");
+  });
+
+  test("past what counts is marked, and a league with neither says nothing", () => {
+    expect(quotasOf({ limit: { ...limit, toCome: { you: 8, opp: 0 } } }, mlb).map((q) => q.off)).toEqual([true]);
+    expect(quotasOf({}, nba)).toEqual([]);
   });
 });
 

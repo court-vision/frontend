@@ -86,6 +86,11 @@
   letter-spacing: 0;
 }
 
+/* Headed past what the league counts of a stat, or short of what it asks. */
+.tickValue [data-off] {
+  color: var(--warn);
+}
+
 /* The bar's week picker (WeekPicker): the week's label as a button. */
 .weekPick {
   gap: 6px;
@@ -682,6 +687,8 @@
 }
 
 .cell[data-tag="SITS"] .cellMain,
+.cell[data-tag="LIMIT"] .cellMain,
+.cell[data-tag="LIMIT"] .upcoming,
 .cell[data-tag="DROP"] .cellMain {
   text-decoration: line-through;
 }
@@ -693,11 +700,13 @@
 }
 
 .cell[data-state="dnp"] .cellMain,
+.cell[data-state="rests"] .cellMain,
 .cell[data-state="none"] .cellMain {
   color: var(--text-3);
 }
 
-.cell[data-state="none"] .cellMain {
+.cell[data-state="none"] .cellMain,
+.cell[data-state="rests"] .cellMain {
   text-align: center;
   opacity: 0.5;
 }
@@ -1371,6 +1380,8 @@ button.dayHead:hover {
 
 .statCell[data-tag="SITS"] .statFpts,
 .statCell[data-tag="SITS"][data-stats] .statRow,
+.statCell[data-tag="LIMIT"] .statFpts,
+.statCell[data-tag="LIMIT"][data-stats] .statRow,
 .statCell[data-tag="DROP"] .statRow {
   text-decoration: line-through;
 }
@@ -1481,6 +1492,12 @@ button.dayHead:hover {
   font-family: var(--desk-mono), ui-monospace, monospace;
   font-size: 11.5px;
   color: var(--text-2);
+}
+
+/* He is named to start: one game in five, so it stands out of the row's others. */
+.upcoming[data-starts] {
+  color: var(--text);
+  font-weight: 600;
 }
 
 .cell[data-counts="false"] .upcoming {
@@ -5193,6 +5210,7 @@ button.marketRow:hover {
   color: var(--preview);
 }
 
+.phoneValue[data-tag="LIMIT"] .phonePtsMain,
 .phoneValue[data-tag="SITS"] .phonePtsMain {
   text-decoration: line-through;
 }

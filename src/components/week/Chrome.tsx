@@ -20,7 +20,7 @@ import { weekResult, type WeekKind } from "@cv/core/lib/season-weeks";
 import type { WeekFinal } from "@cv/core/types/matchup";
 import type { BarNotice, TeamOption } from "./WeekPage";
 import { gainText, scoreAtEnd, scoreNote, scoreNow, type CategoryScore } from "@cv/core/desks/week/categories";
-import { weekScopeTitle } from "@cv/core/desks/week/say";
+import { quotasOf, weekScopeTitle, type Quota } from "@cv/core/desks/week/say";
 import { marginText, periodRange, pts, signed } from "@cv/core/desks/week/format";
 import { WeekPicker, type WeekLabel, type WeekPickerModel } from "./WeekPicker";
 import dk from "@/components/desk/desk.module.css";
@@ -218,6 +218,21 @@ function StartsTick({ grid, left = false }: { grid: WeekGrid; left?: boolean }) 
   );
 }
 
+/** What a league counts only so much of, or asks for a least of, over the matchup. */
+function QuotaTick({ quota: { label, you, opp, bound, off, title } }: { quota: Quota }) {
+  return (
+    <div className={s.tick} data-tick="quota" title={title}>
+      <span className={dk.label}>{label}</span>
+      <span className={s.tickValue}>
+        <span data-off={off || undefined}>{you}</span>
+        <span className={s.vs}>vs</span>
+        <span className={s.tickSub}>{opp}</span>
+        <span className={s.tickNote}>{bound}</span>
+      </span>
+    </div>
+  );
+}
+
 /** What is staged and what is previewed, each with its change to the week. */
 function PendingTick({ staged, stagedDelta, previewDelta, byStats }: { staged: string; stagedDelta: number; previewDelta: number | null; byStats: boolean }) {
   return (
@@ -256,8 +271,10 @@ function BackTick({ onBack }: { onBack: () => void }) {
 const movesWord = (n: number) => (n > 0 ? `${n} move${n === 1 ? "" : "s"}` : "");
 
 export function Tape({ grid, race, stagedDelta, stagedCount, dropCount = 0, previewDelta, tonight, today, edge, adds }: TapeProps) {
-  const { words } = useSport();
+  const sport = useSport();
+  const { words } = sport;
   const gameTime = useGameTime();
+  const quotas = quotasOf(grid, sport);
   const pending = [movesWord(stagedCount), dropCount > 0 ? `${dropCount} drop${dropCount === 1 ? "" : "s"}` : ""]
     .filter(Boolean)
     .join(" · ");
@@ -266,7 +283,7 @@ export function Tape({ grid, race, stagedDelta, stagedCount, dropCount = 0, prev
   // A phone shows the score now and where it's headed (and today's moves while there are any); the
   // rest of the tape folds under them.
   const [more, setMore] = useState(false);
-  const folded = ["edge", `${words.spots.toLowerCase()} left`, adds ? "adds" : "", words.during, pending || previewDelta != null ? "pending" : ""].filter(Boolean).join(" · ");
+  const folded = ["edge", `${words.spots.toLowerCase()} left`, ...quotas.map((q) => q.label.toLowerCase()), adds ? "adds" : "", words.during, pending || previewDelta != null ? "pending" : ""].filter(Boolean).join(" · ");
   return (
     <section className={s.tape} aria-label="This week" data-fold={more ? "open" : "shut"}>
       <div className={s.tick} data-tick="now">
@@ -297,6 +314,7 @@ export function Tape({ grid, race, stagedDelta, stagedCount, dropCount = 0, prev
       </button>
       {edge ?? <EdgeBar grid={grid} />}
       <StartsTick grid={grid} left />
+      {quotas.map((q) => <QuotaTick key={q.key} quota={q} />)}
       {adds ? <AddsTick adds={adds} /> : null}
       <div className={s.tick} data-tick="tonight">
         <span className={dk.label}>{words.now}</span>
@@ -322,10 +340,12 @@ export function Tape({ grid, race, stagedDelta, stagedCount, dropCount = 0, prev
  * lineups stand, the starts on each side, what is staged, and the way back.
  */
 export function AheadTape({ grid, stagedDelta, stagedCount, edge, onBack }: { grid: WeekGrid; stagedDelta: number; stagedCount: number; edge?: React.ReactNode; onBack: () => void }) {
+  const sport = useSport();
   return (
     <section className={s.tape} aria-label="Week to come">
       <ProjectedTick grid={grid} />
       <StartsTick grid={grid} />
+      {quotasOf(grid, sport).map((q) => <QuotaTick key={q.key} quota={q} />)}
       {edge ?? <EdgeBar grid={grid} />}
       {stagedCount > 0 ? <PendingTick staged={movesWord(stagedCount)} stagedDelta={stagedDelta} previewDelta={null} byStats={!!grid.categories} /> : null}
       <BackTick onBack={onBack} />

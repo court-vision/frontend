@@ -54,7 +54,7 @@ export const WRITE_BLOCKED_COPY: Record<WriteBlockedReason, string> = {
   not_team_owner: "The stored ESPN login doesn't own this team.",
   no_scoring_period: "ESPN hasn't opened today's lineup yet.",
   provider_not_supported: "Lineup editing is available for ESPN teams.",
-  sport_not_supported: "Football lineups can be looked at here for now, so make your changes on ESPN.",
+  sport_not_supported: "These lineups can only be looked at here for now, so make your changes on ESPN.",
   provider_read_only: "This Yahoo connection is read-only, so make lineup changes on Yahoo.",
   team_id_unresolved:
     "Couldn't match this team on ESPN — check the team name in Account.",
