@@ -34,6 +34,11 @@ type Ask<R extends Route> = Pick<FetchJsonOptions, "signal" | "raw"> &
 const ESPN_WRITE_MS = 45_000;
 /** A read of a whole league or week from ESPN. */
 const LEAGUE_READ_MS = 40_000;
+/**
+ * What the backend hands to the durable flows: settings, and stopping what was planned. With no answer from them it
+ * waits 15 s, then does it itself, so a page that gave up by then would show an error for what is stored.
+ */
+const FLOW_MS = 30_000;
 /** The routes that take longer than most (`DEFAULT_TIMEOUT_MS`), and how long each is given. */
 const SLOW: { [R in Route]?: number } = {
   // Up to a week of days, one after another.
@@ -43,6 +48,15 @@ const SLOW: { [R in Route]?: number } = {
   "POST /v1/internal/teams/{team_id}/stream-lanes/plan": ESPN_WRITE_MS,
   "POST /v1/internal/teams/{team_id}/stream-lanes": ESPN_WRITE_MS,
   "PATCH /v1/internal/teams/{team_id}/stream-lanes/{lane_id}": ESPN_WRITE_MS,
+  "PUT /v1/internal/notifications/preferences": FLOW_MS,
+  "PUT /v1/internal/notifications/team-preferences/{team_id}": FLOW_MS,
+  "DELETE /v1/internal/notifications/team-preferences/{team_id}": FLOW_MS,
+  "PUT /v1/internal/ai/autopilot/{team_id}": FLOW_MS,
+  "DELETE /v1/internal/ai/asks/{ask_id}": FLOW_MS,
+  "DELETE /v1/internal/teams/{team_id}/pickups/{pickup_id}": FLOW_MS,
+  "DELETE /v1/internal/teams/{team_id}/stream-lanes/{lane_id}": FLOW_MS,
+  // Protecting a player stops the lanes and the pickups that would drop him.
+  "PUT /v1/internal/teams/{team_id}/protections/{player_id}": ESPN_WRITE_MS,
   // It plans the write again on a fresh read of the team, then makes it as the desk would.
   "POST /v1/internal/terminal/{team_id}/plans/{plan_id}/send": ESPN_WRITE_MS + 15_000,
   "GET /v1/internal/teams/{team_id}/league/projections": LEAGUE_READ_MS,
